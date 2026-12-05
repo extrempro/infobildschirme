@@ -16,7 +16,8 @@ Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben
 - Das gespeicherte Manifest wird beim Start nicht erneut gegen die Zertifikatslaufzeit geprüft: Ein Player, der lange ohne Netz war, spielt weiter.
 - Dateien, die kein Manifest mehr braucht, werden nach 7 Tagen gelöscht, bei knappem Speicher sofort (Spec 6.5).
 - Lokaler Server nur auf Loopback, zusätzlich Prüfung des `Host`-Headers; `POST /api/lebenszeichen` nur als JSON von derselben Herkunft.
-- Display aus/an, Neustart und Kiosk-Neustart sind einstellbare Befehle ohne Shell. Ob die Mini-PCs HDMI-CEC können, zeigt der Pilot; ohne CEC bleibt das Bild in der Abschaltzeit schwarz.
+- Display aus/an (`cec-ctl`), Neustart und Kiosk-Neustart (`systemctl`) sind **fest hinterlegte Programme** ohne Shell; die Einstellungen schalten sie nur ein und nennen das CEC-Gerät (`/dev/cecN`, geprüft). Frei einstellbare Befehle gibt es bewusst nicht. Ob die Mini-PCs HDMI-CEC können, zeigt der Pilot; ohne CEC bleibt das Bild in der Abschaltzeit schwarz. Steuerung per LAN/RS-232 des Displays käme als eigene Aktion hinzu.
+- Der WebSocket-Handshake verlangt SHA-1 (RFC 6455). Dafür steht an genau einer Stelle eine begründete Ausnahme für Semgrep (`nosemgrep`), sonst sind alle Funde behoben.
 - Eine Quelle für „was läuft“: Die Oberfläche rechnet mit `packages/schedule` und meldet dem Agent ihren Zustand; der Agent rechnet den Zeitplan nicht nach.
 
 **Oberfläche**

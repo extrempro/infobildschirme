@@ -49,7 +49,7 @@ Vor dem Ausrollen in `mkosi.extra/etc/` anpassen (nicht ins Repository übernehm
 |---|---|
 | VA-API aktiv | `vainfo`; in Chromium `chrome://gpu` („Video Decode: Hardware accelerated“) – sonst Flags in `usr/local/bin/infobildschirme-chromium` anpassen oder Plan B mpv (Spec 3.3) |
 | CPU-Last und Temperatur bei 1080p-Video | `top`, Temperatur in der Verwaltung (Warnung ab 70 °C) |
-| HDMI-CEC vorhanden | `ls /dev/cec*`, `cec-ctl -d /dev/cec0 --playback`, dann `--standby` / `--image-view-on`. Viele Mini-PCs haben **kein** CEC: dann die beiden Display-Befehle in `agent.env` leeren (Bild bleibt in der Abschaltzeit schwarz) und Steuerung per LAN/RS-232 des Displays klären |
+| HDMI-CEC vorhanden | `ls /dev/cec*`, `cec-ctl -d /dev/cec0 --playback`, dann `--standby` / `--image-view-on`. Viele Mini-PCs haben **kein** CEC: dann `INFOBILDSCHIRME_CEC_DEVICE` in `agent.env` leeren (Bild bleibt in der Abschaltzeit schwarz) und Steuerung per LAN/RS-232 des Displays klären |
 | Schreibschutz | `findmnt /` zeigt `ro`; `touch /usr/test` scheitert |
 | Updates | `sudo unattended-upgrade -d` – läuft durch, danach ist `/` wieder `ro`; Kernel-Update übersteht den Neustart |
 | Watchdog | `sudo pkill chromium` – der Kiosk startet neu; Oberfläche „einfrieren“ (`kill -STOP`) – nach etwa 90 Sekunden Neustart des Kiosks |

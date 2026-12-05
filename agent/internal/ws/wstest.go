@@ -2,8 +2,6 @@ package ws
 
 import (
 	"bufio"
-	"crypto/sha1" //nolint:gosec // RFC 6455 handshake
-	"encoding/base64"
 	"encoding/binary"
 	"io"
 	"net"
@@ -27,9 +25,8 @@ func Accept(w http.ResponseWriter, r *http.Request) (*ServerConn, error) {
 	if err != nil {
 		return nil, err
 	}
-	sum := sha1.Sum([]byte(r.Header.Get("Sec-WebSocket-Key") + guid)) //nolint:gosec // see import
 	_, _ = rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " +
-		base64.StdEncoding.EncodeToString(sum[:]) + "\r\n\r\n")
+		acceptKey(r.Header.Get("Sec-WebSocket-Key")) + "\r\n\r\n")
 	if err := rw.Flush(); err != nil {
 		conn.Close()
 		return nil, err

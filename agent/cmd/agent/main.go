@@ -55,7 +55,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 	if err != nil {
 		return fmt.Errorf("Schlüssel: %w", err)
 	}
-	ctl := control.New(cfg.Commands, log.Printf)
+	ctl := control.New(cfg.Actions, log.Printf)
 	sy := &syncer.Syncer{
 		Dir: dir, Log: log.Printf,
 		NightOnly: cfg.NightOnly, NightFrom: 1, NightTo: 5, LargeBytes: 50 << 20,

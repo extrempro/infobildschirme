@@ -26,10 +26,21 @@ type Config struct {
 	// NightOnly loads large videos only between 1 and 5 o'clock (spec 6.5); off until
 	// the admin UI can request "sofort".
 	NightOnly bool
-	Commands  control.Commands
+	Actions   control.Enabled
 }
 
 const prefix = "INFOBILDSCHIRME_"
+
+func flag(get func(name, def string) string, name string) (bool, error) {
+	switch v := strings.ToLower(get(name, "0")); v {
+	case "1", "true", "ja":
+		return true, nil
+	case "0", "false", "nein":
+		return false, nil
+	default:
+		return false, fmt.Errorf("%s%s: %q ist weder 1 noch 0", prefix, name, v)
+	}
+}
 
 // Load reads the configuration; getenv is os.Getenv.
 func Load(getenv func(string) string) (*Config, error) {
@@ -46,20 +57,22 @@ func Load(getenv func(string) string) (*Config, error) {
 		WebDir:    get("WEB_DIR", "/usr/share/infobildschirme/player"),
 		LogoPath:  get("LOGO", "/etc/infobildschirme/logo.svg"),
 		Image:     get("IMAGE", "unbekannt"),
-		Commands: control.Commands{
-			// Commands are split at spaces and run without a shell.
-			Reboot:       strings.Fields(get("REBOOT_CMD", "")),
-			KioskRestart: strings.Fields(get("KIOSK_RESTART_CMD", "")),
-			DisplayOn:    strings.Fields(get("DISPLAY_ON_CMD", "")),
-			DisplayOff:   strings.Fields(get("DISPLAY_OFF_CMD", "")),
-		},
+		Actions:   control.Enabled{CECDevice: get("CEC_DEVICE", "")},
 	}
-	switch v := strings.ToLower(get("NIGHT_ONLY", "0")); v {
-	case "1", "true", "ja":
-		c.NightOnly = true
-	case "0", "false", "nein":
-	default:
-		return nil, fmt.Errorf("%sNIGHT_ONLY: %q ist weder 1 noch 0", prefix, v)
+	// The programs behind these actions are fixed (package control); the settings only
+	// switch them on.
+	var err error
+	if c.Actions.Reboot, err = flag(get, "REBOOT"); err != nil {
+		return nil, err
+	}
+	if c.Actions.KioskRestart, err = flag(get, "KIOSK_RESTART"); err != nil {
+		return nil, err
+	}
+	if c.NightOnly, err = flag(get, "NIGHT_ONLY"); err != nil {
+		return nil, err
+	}
+	if c.Actions.CECDevice != "" && !control.ValidCECDevice(c.Actions.CECDevice) {
+		return nil, errors.New(prefix + "CEC_DEVICE muss ein Gerät wie /dev/cec0 sein")
 	}
 	if c.ServerURL == "" {
 		return nil, errors.New(prefix + "SERVER_URL fehlt (Adresse der Verwaltung, z. B. https://signage.example.com)")

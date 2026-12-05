@@ -32,6 +32,14 @@ const (
 	guid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 )
 
+// acceptKey computes the Sec-WebSocket-Accept value. RFC 6455 prescribes SHA-1 here; it
+// only proves that the peer speaks WebSocket and protects nothing (TLS does that).
+func acceptKey(key string) string {
+	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1
+	sum := sha1.Sum([]byte(key + guid)) //nolint:gosec // prescribed by RFC 6455
+	return base64.StdEncoding.EncodeToString(sum[:])
+}
+
 // MaxMessage is the largest message accepted from the server.
 const MaxMessage = 64 * 1024
 
@@ -112,8 +120,7 @@ func Dial(ctx context.Context, rawURL string, cfg *tls.Config) (*Conn, error) {
 		conn.Close()
 		return nil, &HandshakeError{Status: res.StatusCode}
 	}
-	sum := sha1.Sum([]byte(key + guid)) //nolint:gosec // see import
-	if res.Header.Get("Sec-WebSocket-Accept") != base64.StdEncoding.EncodeToString(sum[:]) {
+	if res.Header.Get("Sec-WebSocket-Accept") != acceptKey(key) {
 		conn.Close()
 		return nil, errors.New("WebSocket: falsche Antwort auf den Handshake")
 	}

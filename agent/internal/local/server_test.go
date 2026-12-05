@@ -52,7 +52,7 @@ func setup(t *testing.T) (*httptest.Server, *control.Control, string) {
 	logo := filepath.Join(t.TempDir(), "logo.svg")
 	_ = os.WriteFile(logo, []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`), 0o644)
 
-	ctl := control.New(control.Commands{}, t.Logf)
+	ctl := control.New(control.Enabled{}, t.Logf)
 	srv := httptest.NewServer((&Server{Control: ctl, Sync: sy, WebDir: web, LogoPath: logo, Version: "test"}).Handler())
 	t.Cleanup(srv.Close)
 	return srv, ctl, sha

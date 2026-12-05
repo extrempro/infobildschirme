@@ -13,10 +13,12 @@ type recorder struct {
 	calls []string
 }
 
-func (r *recorder) run(_ context.Context, argv []string) error {
+var names = map[Action]string{Reboot: "reboot", KioskRestart: "kiosk restart", DisplayOn: "display an", DisplayOff: "display aus"}
+
+func (r *recorder) run(_ context.Context, a Action) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.calls = append(r.calls, strings.Join(argv, " "))
+	r.calls = append(r.calls, names[a])
 	return nil
 }
 
@@ -36,10 +38,7 @@ func (r *recorder) wait(t *testing.T, n int) []string {
 
 func newControl(t *testing.T) (*Control, *recorder) {
 	rec := &recorder{}
-	c := New(Commands{
-		Reboot: []string{"reboot"}, KioskRestart: []string{"kiosk", "restart"},
-		DisplayOn: []string{"display", "an"}, DisplayOff: []string{"display", "aus"},
-	}, t.Logf)
+	c := New(Enabled{Reboot: true, KioskRestart: true, CECDevice: "/dev/cec0"}, t.Logf)
 	c.Run = rec.run
 	c.RebootDelay = time.Millisecond
 	return c, rec
@@ -80,7 +79,7 @@ func TestStatusAndCommands(t *testing.T) {
 }
 
 func TestRebootNotConfigured(t *testing.T) {
-	c := New(Commands{}, t.Logf)
+	c := New(Enabled{}, t.Logf)
 	if ok, msg := c.Execute("neu_starten"); ok || !strings.Contains(msg, "nicht eingerichtet") {
 		t.Fatalf("ok=%v %q", ok, msg)
 	}
@@ -130,5 +129,22 @@ func TestWatchdogKeepsQuietWhileUIReports(t *testing.T) {
 		if call == "kiosk restart" {
 			t.Fatal("Kiosk trotz Lebenszeichen neu gestartet")
 		}
+	}
+}
+
+func TestCECDeviceMustBeADevicePath(t *testing.T) {
+	for _, ok := range []string{"/dev/cec0", "/dev/cec12"} {
+		if !ValidCECDevice(ok) {
+			t.Errorf("%s abgelehnt", ok)
+		}
+	}
+	for _, bad := range []string{"", "cec0", "/dev/cec0; reboot", "/dev/sda", "/dev/cec0 --help", "../dev/cec0"} {
+		if ValidCECDevice(bad) {
+			t.Errorf("%q angenommen", bad)
+		}
+	}
+	// Without a valid device the display action does not start any program.
+	if err := execute(context.Background(), DisplayOff, "/dev/sda"); err == nil {
+		t.Fatal("ungültiges Gerät ausgeführt")
 	}
 }

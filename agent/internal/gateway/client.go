@@ -8,12 +8,13 @@ package gateway
 import (
 	"context"
 	"crypto"
+	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
-	"math/rand/v2"
+	"math/big"
 	"net/http"
 	"net/url"
 	"time"
@@ -101,6 +102,18 @@ type incoming struct {
 	Version string `json:"version"`
 }
 
+// jitter returns a random duration up to max, so players do not reconnect in step.
+func jitter(max time.Duration) time.Duration {
+	if max <= 0 {
+		return 0
+	}
+	n, err := rand.Int(rand.Reader, big.NewInt(int64(max)+1))
+	if err != nil {
+		return 0
+	}
+	return time.Duration(n.Int64())
+}
+
 func orDefault(d, def time.Duration) time.Duration {
 	if d <= 0 {
 		return def
@@ -129,7 +142,7 @@ func (c *Client) Run(ctx context.Context) error {
 		if time.Since(start) > time.Minute {
 			pause = minB
 		}
-		wait := pause + time.Duration(rand.Int64N(int64(pause)/2+1))
+		wait := pause + jitter(pause/2)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/extrempro/infobildschirme/agent/internal/control"
 	"github.com/extrempro/infobildschirme/agent/internal/syncer"
@@ -99,15 +100,11 @@ func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Kein Manifest", http.StatusNotFound)
 		return
 	}
-	etag := `"` + env.Version + `"`
-	w.Header().Set("ETag", etag)
+	w.Header().Set("ETag", `"`+env.Version+`"`)
 	w.Header().Set("Cache-Control", "no-cache")
-	if r.Header.Get("If-None-Match") == etag {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	_, _ = w.Write([]byte(env.Inhalt))
+	// ServeContent answers If-None-Match with 304.
+	http.ServeContent(w, r, "", time.Time{}, strings.NewReader(env.Inhalt))
 }
 
 func (s *Server) media(w http.ResponseWriter, r *http.Request) {
