@@ -2,7 +2,7 @@
 
 > Vorlage. Rechtsgrundlagen, Fristen und Bewertung sind mit dem Datenschutzbeauftragten abzustimmen. Einträge mit **[OFFEN]** sind noch nicht entschieden. Die Einführung ist mitbestimmungspflichtig (Spec 16).
 
-> **Stand:** Etappe 1, Phase 4. Anmeldung, Konten, Bildschirme, Medien und Playlists.
+> **Stand:** Etappe 1, Phase 5. Anmeldung, Konten, Bildschirme, Medien, Playlists und Player.
 
 ## 1. Zweck der Verarbeitung
 
@@ -27,6 +27,7 @@
 | Kopplungsanfragen (Gerätekennung, gekürzte Adresse der Anfrage) | `kopplungen` | Player | Koppeln | wartende und abgelehnte nach 24 Std. gelöscht (`kopplungen.aufraeumen`); bestätigte **[OFFEN]** | in Betrieb |
 | Bilder und Videos (können Personen zeigen); wer hochgeladen hat | `medien`, `dateien`, Volume `medien` | Redaktion (Upload) | Anzeige auf den Bildschirmen | bis zum Löschen durch die Redaktion; Dateien ohne Verwendung einen Tag danach. Ablauf der Bildrechte („Rechte bis“) folgt in Etappe 3 **[OFFEN]** | in Betrieb |
 | Manifeste je Bildschirm (Namen von Bildschirm, Playlists, keine Personendaten) | `manifeste` | Worker | Abspielen auf dem Player | jeweils der aktuelle Stand | in Betrieb |
+| Daten auf dem Player: Geräteschlüssel, Zertifikat, Manifest, Medien, technische Logs (journald) | Datenpartition des Players | Kopplung, Synchronisation | Abspielen ohne Netz | Medien bis 7 Tage nach der letzten Verwendung; keine Personendaten außer Abgebildeten in Medien. Datenträger-Verschlüsselung **[OFFEN]** (Pilot) | Phase 5 |
 | Screenshots der Bildschirme | `screenshots` | Player | Fehlersuche | 30 Tage | Etappe 3 |
 | Technische Logs (ohne Personendaten) | – | Player, Server | Betrieb | 14 Tage | Phase 3 |
 | Kürzel von Personen in Plänen (Bereich C) | `plaene` | Upload | Anzeige in Räumen für Beschäftigte | bis Ablauf der Gültigkeit **[OFFEN]** | Etappe 4 |

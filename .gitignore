@@ -17,3 +17,7 @@ deploy/ca/
 build-dienste/
 data/
 ca-einrichtung/
+os-image/*.raw
+os-image/*.efi
+os-image/mkosi.cache/
+os-image/mkosi.builddir/

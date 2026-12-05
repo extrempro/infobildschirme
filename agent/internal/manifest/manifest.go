@@ -1,0 +1,165 @@
+// Package manifest checks the signed manifest envelope from the gateway (spec 6.7) and
+// reads the parts the agent needs. The player UI validates the full schema itself
+// (packages/manifest). Steps: docs/gateway-protokoll.md, section 3.
+package manifest
+
+import (
+	"crypto/ecdsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"regexp"
+	"time"
+)
+
+// Envelope is the signed manifest as delivered by the gateway.
+type Envelope struct {
+	Version    string `json:"version"`
+	ErstelltAm string `json:"erstellt_am"`
+	// Inhalt is the manifest as JSON text; the signature covers exactly these bytes.
+	Inhalt     string `json:"inhalt"`
+	Signatur   string `json:"signatur"`
+	Zertifikat string `json:"zertifikat"`
+}
+
+// File is one media file of the manifest.
+type File struct {
+	SHA256  string `json:"sha256"`
+	Groesse int64  `json:"groesse"`
+	MIME    string `json:"mime"`
+}
+
+// Content holds the fields of the manifest the agent uses.
+type Content struct {
+	Schema     int `json:"schema"`
+	Bildschirm struct {
+		ID      string `json:"id"`
+		Kuerzel string `json:"kuerzel"`
+		Name    string `json:"name"`
+	} `json:"bildschirm"`
+	Playlists []struct {
+		Folien []struct {
+			Datei string `json:"datei"`
+		} `json:"folien"`
+	} `json:"playlists"`
+	Dateien []File `json:"dateien"`
+}
+
+var (
+	shaRe     = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	versionRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
+)
+
+// MaxFileSize guards against absurd sizes in a manifest (16 GiB).
+const MaxFileSize = 16 << 30
+
+// SchemaVersion is the manifest schema this agent understands.
+const SchemaVersion = 1
+
+// ParseRoot reads the root certificate from the pairing into a pool.
+func ParseRoot(rootPEM string) (*x509.CertPool, error) {
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM([]byte(rootPEM)) {
+		return nil, errors.New("Wurzel-Zertifikat ist nicht lesbar")
+	}
+	return pool, nil
+}
+
+func parseChain(chainPEM string) ([]*x509.Certificate, error) {
+	var certs []*x509.Certificate
+	rest := []byte(chainPEM)
+	for {
+		var block *pem.Block
+		block, rest = pem.Decode(rest)
+		if block == nil {
+			break
+		}
+		if block.Type != "CERTIFICATE" {
+			continue
+		}
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return nil, err
+		}
+		certs = append(certs, cert)
+	}
+	if len(certs) == 0 {
+		return nil, errors.New("Manifest ohne Zertifikat")
+	}
+	return certs, nil
+}
+
+// Verify checks the envelope against the root CA from the pairing and returns the
+// parsed content: certificate chain with the usage codeSigning, signature over the
+// bytes of Inhalt, version = first 32 hex digits of their SHA-256, known schema, and
+// consistent file references.
+func Verify(env *Envelope, roots *x509.CertPool, now time.Time) (*Content, error) {
+	if !versionRe.MatchString(env.Version) {
+		return nil, errors.New("Manifest: ungültige Version")
+	}
+	certs, err := parseChain(env.Zertifikat)
+	if err != nil {
+		return nil, err
+	}
+	intermediates := x509.NewCertPool()
+	for _, c := range certs[1:] {
+		intermediates.AddCert(c)
+	}
+	leaf := certs[0]
+	if _, err := leaf.Verify(x509.VerifyOptions{
+		Roots:         roots,
+		Intermediates: intermediates,
+		CurrentTime:   now,
+		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageCodeSigning},
+	}); err != nil {
+		return nil, fmt.Errorf("Manifest: Zertifikat nicht vertrauenswürdig: %w", err)
+	}
+	pub, ok := leaf.PublicKey.(*ecdsa.PublicKey)
+	if !ok {
+		return nil, errors.New("Manifest: Zertifikat ohne EC-Schlüssel")
+	}
+	sig, err := base64.StdEncoding.DecodeString(env.Signatur)
+	if err != nil {
+		return nil, errors.New("Manifest: Signatur nicht lesbar")
+	}
+	sum := sha256.Sum256([]byte(env.Inhalt))
+	if !ecdsa.VerifyASN1(pub, sum[:], sig) {
+		return nil, errors.New("Manifest: Signatur stimmt nicht")
+	}
+	if hex.EncodeToString(sum[:])[:32] != env.Version {
+		return nil, errors.New("Manifest: Version passt nicht zum Inhalt")
+	}
+	var c Content
+	if err := json.Unmarshal([]byte(env.Inhalt), &c); err != nil {
+		return nil, fmt.Errorf("Manifest: Inhalt nicht lesbar: %w", err)
+	}
+	if c.Schema != SchemaVersion {
+		return nil, fmt.Errorf("Manifest: Schema %d wird nicht unterstützt", c.Schema)
+	}
+	known := make(map[string]bool, len(c.Dateien))
+	for _, f := range c.Dateien {
+		if !shaRe.MatchString(f.SHA256) || f.Groesse <= 0 || f.Groesse > MaxFileSize {
+			return nil, errors.New("Manifest: ungültige Datei")
+		}
+		if f.MIME != "image/webp" && f.MIME != "video/mp4" {
+			return nil, fmt.Errorf("Manifest: Dateityp %q wird nicht unterstützt", f.MIME)
+		}
+		if known[f.SHA256] {
+			return nil, errors.New("Manifest: Datei doppelt")
+		}
+		known[f.SHA256] = true
+	}
+	for _, p := range c.Playlists {
+		for _, f := range p.Folien {
+			if !known[f.Datei] {
+				return nil, errors.New("Manifest: Folie verweist auf unbekannte Datei")
+			}
+		}
+	}
+	return &c, nil
+}

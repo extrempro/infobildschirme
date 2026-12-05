@@ -1,0 +1,221 @@
+// Package control holds what agent and player UI share (pairing code, reload and
+// identify requests, life sign of the UI) and carries out commands on the device:
+// reload, identify, reboot, display on/off and the watchdog for the kiosk (spec 3.3, 6.3).
+package control
+
+import (
+	"context"
+	"errors"
+	"os/exec"
+	"regexp"
+	"sync"
+	"time"
+)
+
+// IdentifyFor is how long the screen shows its name after "identifizieren".
+const IdentifyFor = 30 * time.Second
+
+// Action is something the agent does on the device with a fixed program.
+type Action int
+
+// The actions and their programs are fixed; the configuration only switches them on.
+const (
+	// Reboot restarts the player: systemctl reboot.
+	Reboot Action = iota
+	// KioskRestart restarts cage and Chromium: systemctl restart infobildschirme-kiosk.service.
+	KioskRestart
+	// DisplayOn and DisplayOff switch the display via HDMI-CEC: cec-ctl on the configured device.
+	DisplayOn
+	DisplayOff
+)
+
+// Enabled says which actions are set up on this device.
+type Enabled struct {
+	Reboot       bool
+	KioskRestart bool
+	// CECDevice is the CEC adapter, e.g. /dev/cec0; empty = no display control.
+	CECDevice string
+}
+
+var cecDeviceRe = regexp.MustCompile(`^/dev/cec[0-9]{1,2}$`)
+
+// ValidCECDevice checks the device path from the configuration.
+func ValidCECDevice(path string) bool { return cecDeviceRe.MatchString(path) }
+
+// execute runs the fixed program of an action (no shell, no configurable command).
+func execute(ctx context.Context, a Action, cecDevice string) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	switch a {
+	case Reboot:
+		return exec.CommandContext(ctx, "systemctl", "reboot").Run()
+	case KioskRestart:
+		return exec.CommandContext(ctx, "systemctl", "restart", "infobildschirme-kiosk.service").Run()
+	case DisplayOn, DisplayOff:
+		if !ValidCECDevice(cecDevice) {
+			return errors.New("CEC-Gerät ungültig")
+		}
+		what := "--standby"
+		if a == DisplayOn {
+			what = "--image-view-on"
+		}
+		return exec.CommandContext(ctx, "cec-ctl", "-d", cecDevice, "--to", "0", what).Run()
+	default:
+		return errors.New("unbekannte Aktion")
+	}
+}
+
+// Status is what the player UI gets from the local server.
+type Status struct {
+	// Zustand: "koppeln" (not paired yet), "bereit", "gesperrt" (certificate revoked;
+	// the last content keeps playing).
+	Zustand string `json:"zustand"`
+	// Code to show while pairing; empty until the server accepted one.
+	Code string `json:"code,omitempty"`
+	// NeuLaden increases with every "neu_laden" command; the UI reloads on change.
+	NeuLaden int `json:"neu_laden"`
+	// IdentifizierenBis is set while the screen should show its name.
+	IdentifizierenBis *time.Time `json:"identifizieren_bis,omitempty"`
+}
+
+// Control is safe for concurrent use.
+type Control struct {
+	On  Enabled
+	Log func(format string, args ...any)
+	// Run carries out an action; replaceable in tests.
+	Run func(ctx context.Context, a Action) error
+	Now func() time.Time
+	// RebootDelay gives the acknowledgement time to reach the server.
+	RebootDelay time.Duration
+
+	mu            sync.Mutex
+	zustand       string
+	code          string
+	reload        int
+	identifyUntil time.Time
+	lastUI        time.Time
+	displayOn     *bool
+}
+
+// New returns a Control in the state "koppeln".
+func New(on Enabled, log func(string, ...any)) *Control {
+	c := &Control{On: on, Log: log, Now: time.Now, RebootDelay: 2 * time.Second, zustand: "koppeln"}
+	c.Run = func(ctx context.Context, a Action) error { return execute(ctx, a, c.On.CECDevice) }
+	return c
+}
+
+// SetZustand switches between "koppeln", "bereit" and "gesperrt".
+func (c *Control) SetZustand(z string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.zustand = z
+	if z != "koppeln" {
+		c.code = ""
+	}
+}
+
+// SetCode sets the pairing code to show.
+func (c *Control) SetCode(code string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.code = code
+}
+
+// Status returns the snapshot for the player UI.
+func (c *Control) Status() Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s := Status{Zustand: c.zustand, Code: c.code, NeuLaden: c.reload}
+	if c.Now().Before(c.identifyUntil) {
+		t := c.identifyUntil
+		s.IdentifizierenBis = &t
+	}
+	return s
+}
+
+// Execute carries out a command from the server and returns the result for the ack.
+func (c *Control) Execute(befehl string) (ok bool, meldung string) {
+	switch befehl {
+	case "neu_laden":
+		c.mu.Lock()
+		c.reload++
+		c.mu.Unlock()
+		return true, ""
+	case "identifizieren":
+		c.mu.Lock()
+		c.identifyUntil = c.Now().Add(IdentifyFor)
+		c.mu.Unlock()
+		return true, ""
+	case "neu_starten":
+		if !c.On.Reboot {
+			return false, "Neustart ist auf diesem Gerät nicht eingerichtet"
+		}
+		go func() {
+			time.Sleep(c.RebootDelay)
+			if err := c.Run(context.Background(), Reboot); err != nil {
+				c.Log("Neustart fehlgeschlagen: %v", err)
+			}
+		}()
+		return true, "Neustart in Kürze"
+	default:
+		return false, "Unbekannter Befehl"
+	}
+}
+
+// LifeSign records that the player UI is alive and what it shows ("playlist",
+// "rueckfall", "aus", "koppeln"). In the shutdown time ("aus") the display is switched
+// off, otherwise on; the command only runs when the state changes.
+func (c *Control) LifeSign(zustand string) {
+	on := zustand != "aus"
+	c.mu.Lock()
+	c.lastUI = c.Now()
+	changed := c.displayOn == nil || *c.displayOn != on
+	c.displayOn = &on
+	c.mu.Unlock()
+	if !changed {
+		return
+	}
+	if c.On.CECDevice == "" {
+		return
+	}
+	action := DisplayOff
+	if on {
+		action = DisplayOn
+	}
+	go func() {
+		if err := c.Run(context.Background(), action); err != nil {
+			c.Log("Display %s: %v", map[bool]string{true: "an", false: "aus"}[on], err)
+		}
+	}()
+}
+
+// Watchdog restarts the kiosk when the UI sent no life sign for `timeout`. After a
+// start or restart it waits `grace` before it judges again.
+func (c *Control) Watchdog(ctx context.Context, every, timeout, grace time.Duration) {
+	if !c.On.KioskRestart {
+		return
+	}
+	c.mu.Lock()
+	notBefore := c.Now().Add(grace)
+	c.mu.Unlock()
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		c.mu.Lock()
+		now, last := c.Now(), c.lastUI
+		c.mu.Unlock()
+		if now.Before(notBefore) || now.Sub(last) < timeout {
+			continue
+		}
+		c.Log("Oberfläche meldet sich nicht – Kiosk wird neu gestartet")
+		if err := c.Run(ctx, KioskRestart); err != nil {
+			c.Log("Kiosk-Neustart fehlgeschlagen: %v", err)
+		}
+		notBefore = c.Now().Add(grace)
+	}
+}

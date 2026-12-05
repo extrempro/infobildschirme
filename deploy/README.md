@@ -2,7 +2,7 @@
 
 Server, Worker und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
 
-> **Stand:** Etappe 1, Phase 4 – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Zeitplänen und Hintergrundaufträgen. Sicherung folgt.
+> **Stand:** Etappe 1, Phase 5 – Verwaltung mit Anmeldung, Koppeln, Player-Gateway (Manifest und Dateien für die Player), Medien, Playlists, Zeitplänen und Hintergrundaufträgen. Sicherung folgt. Player: `os-image/README.md`.
 
 ## Voraussetzungen
 
@@ -26,7 +26,7 @@ Was beim ersten Start passiert:
 2. **worker** meldet sich als Eigentümer an, wendet alle offenen Migrationen an (`apps/server/migrations`) und richtet das Schema der Warteschlange (pg-boss) ein. Danach arbeitet er als `signage_wk`: Medien umrechnen, Manifeste bauen und signieren, aufräumen (Spec 15.3).
 3. **server** meldet sich als `signage_app` an. Diese Rolle unterliegt der Row Level Security.
 
-Server und Worker teilen sich das Volume `medien` (Uploads und umgerechnete Fassungen, nach SHA-256).
+Server und Worker teilen sich das Volume `medien` (Uploads und umgerechnete Fassungen, nach SHA-256). Das Gateway hängt es nur lesend ein und liefert daraus die Dateien an die Player.
 
 ## Secrets
 

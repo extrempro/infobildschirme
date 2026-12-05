@@ -2,6 +2,7 @@
 import pg from 'pg';
 import { databaseUrl, readSetting, requireSetting } from './lib/server/config.ts';
 import { startGateway } from './lib/server/gateway/server.ts';
+import { medienPfad } from './lib/server/medien/ablage.ts';
 
 async function main(): Promise<void> {
   const connectionString = databaseUrl('GATEWAY_DATABASE');
@@ -21,6 +22,7 @@ async function main(): Promise<void> {
     listen: { connectionString, application_name: 'infobildschirme-gateway-listen' },
     port: Number(readSetting('GATEWAY_PORT') ?? 8443),
     host: readSetting('GATEWAY_HOST_BIND') ?? '0.0.0.0',
+    medienRoot: medienPfad(),
   });
   const stop = async () => {
     await gateway.close();

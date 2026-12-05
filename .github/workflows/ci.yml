@@ -79,13 +79,22 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @infobildschirme/design-tokens build
-      - run: pnpm --filter @infobildschirme/e2e exec playwright install --with-deps chromium
+      # Go für den Test mit dem echten Agent (e2e/tests/zusammenspiel.spec.ts)
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: agent/go.mod
+      # Chrome für die Player-Oberfläche: der Kiosk spielt H.264
+      - run: pnpm --filter @infobildschirme/e2e exec playwright install --with-deps chromium chrome
       - run: pnpm e2e
+      - run: pnpm e2e:player
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
-          path: e2e/playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/playwright-report-player
           retention-days: 7
 
   agent:
@@ -102,4 +111,4 @@ jobs:
           cache-dependency-path: agent/go.mod
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
-      - run: go test ./...
+      - run: go test -race ./...

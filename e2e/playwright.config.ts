@@ -32,10 +32,11 @@ export default defineConfig({
     },
     { name: 'handy', use: { ...devices['Pixel 7'], ...(channel ? { channel } : {}) } },
   ],
-  // Builds the server, then starts test database, OIDC mock and server (server/start.ts).
+  // Builds server and player UI, then starts test database, OIDC mock, worker, gateway and
+  // server (server/start.ts).
   webServer: {
     command:
-      'pnpm --filter @infobildschirme/server build && node --env-file-if-exists=../.env server/start.ts',
+      'pnpm --filter @infobildschirme/server build && pnpm --filter @infobildschirme/player-web build && node --env-file-if-exists=../.env server/start.ts',
     url: `http://localhost:${port}/healthz`,
     reuseExistingServer: false,
     timeout: 240_000,

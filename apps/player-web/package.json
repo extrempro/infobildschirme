@@ -3,5 +3,24 @@
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @infobildschirme/design-tokens build && vite dev",
+    "build": "pnpm --filter @infobildschirme/design-tokens build && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "check": "pnpm --filter @infobildschirme/server exec svelte-check --workspace ../player-web --tsconfig ../player-web/tsconfig.json --fail-on-warnings"
+  },
+  "dependencies": {
+    "@infobildschirme/manifest": "workspace:*",
+    "@infobildschirme/schedule": "workspace:*"
+  },
+  "devDependencies": {
+    "@fontsource/inter": "5.3.0",
+    "@fontsource/space-grotesk": "5.3.0",
+    "@infobildschirme/design-tokens": "workspace:*",
+    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "svelte": "5.59.1",
+    "vite": "8.3.8"
+  }
 }

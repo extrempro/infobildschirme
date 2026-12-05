@@ -2,6 +2,37 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Player: Agent, Oberfläche, Image (Phase 5)
+
+**Mit der Person abgestimmt**
+- **Geräteschlüssel:** jetzt als Datei (EC P-256, Modus 0600, eigenes Konto) hinter der Schnittstelle `keystore.Store`; die TPM-Anbindung folgt im Pilot mit echter Hardware. Die Gerätekennung ist bis dahin der SHA-256 des öffentlichen Schlüssels statt des Endorsement-Schlüssels.
+- **Schreibschutz und Updates:** Die Systempartition ist schreibgeschützt eingehängt (kein flüchtiges Overlay); apt hängt sie nur während `dpkg` schreibbar ein, `/var` liegt auf einer eigenen Partition. So bleiben `unattended-upgrades` erhalten. Spec 3.3 angepasst.
+- **Nacht-Fenster:** im Agent eingebaut (Videos ab 50 MB nur 1–5 Uhr, Erstbefüllung sofort), aber **abgeschaltet** (`INFOBILDSCHIRME_NIGHT_ONLY=0`), bis die Verwaltung „sofort“ anbietet. Spec 6.5 ergänzt.
+- **Logo im Rückfall:** neutrales Zeichen im Repository; liegt auf dem Gerät `/etc/infobildschirme/logo.svg`, wird diese Datei gezeigt.
+
+**Agent**
+- Go nur mit der Standardbibliothek, auch der WebSocket-Client (`agent/internal/ws`, etwa 250 Zeilen: Text, Ping/Pong, Close, Fragmente). Grund: keine Fremdmodule auf dem Gerät, keine Lieferkette zu pflegen. Getestet gegen einen eigenen Test-Server und im Zusammenspiel gegen das echte Gateway (`ws`).
+- Der Agent prüft vom Manifest, was er selbst braucht (Kette, Signatur, Version, Schema-Nummer, Dateiliste); das vollständige Schema prüft die Oberfläche mit `packages/manifest`. Ein ungültiges Manifest ersetzt nie den laufenden Stand.
+- Das gespeicherte Manifest wird beim Start nicht erneut gegen die Zertifikatslaufzeit geprüft: Ein Player, der lange ohne Netz war, spielt weiter.
+- Dateien, die kein Manifest mehr braucht, werden nach 7 Tagen gelöscht, bei knappem Speicher sofort (Spec 6.5).
+- Lokaler Server nur auf Loopback, zusätzlich Prüfung des `Host`-Headers; `POST /api/lebenszeichen` nur als JSON von derselben Herkunft.
+- Display aus/an (`cec-ctl`), Neustart und Kiosk-Neustart (`systemctl`) sind **fest hinterlegte Programme** ohne Shell; die Einstellungen schalten sie nur ein und nennen das CEC-Gerät (`/dev/cecN`, geprüft). Frei einstellbare Befehle gibt es bewusst nicht. Ob die Mini-PCs HDMI-CEC können, zeigt der Pilot; ohne CEC bleibt das Bild in der Abschaltzeit schwarz. Steuerung per LAN/RS-232 des Displays käme als eigene Aktion hinzu.
+- Der WebSocket-Handshake verlangt SHA-1 (RFC 6455). Dafür steht an genau einer Stelle eine begründete Ausnahme für Semgrep (`nosemgrep`), sonst sind alle Funde behoben.
+- Eine Quelle für „was läuft“: Die Oberfläche rechnet mit `packages/schedule` und meldet dem Agent ihren Zustand; der Agent rechnet den Zeitplan nicht nach.
+
+**Oberfläche**
+- Eigene statische Svelte-App (kein SvelteKit), vom Agent ausgeliefert, strikte CSP. Fragt alle 2 Sekunden den Status ab (localhost) statt einer dauerhaften Verbindung.
+- Bilder füllen den Bildschirm (vom Server passend zugeschnitten), Videos behalten ihr Format. Eine einzelne Bild-Folie bleibt stehen, ein einzelnes Video läuft in Schleife.
+- Ist keine Datei einer Playlist abspielbar, zeigt sie eine Minute den Rückfall und versucht es dann erneut.
+- E2E mit Chrome statt Playwrights Chromium, weil dieses kein H.264 abspielt.
+
+**Gateway**
+- Dateien über `GET /v1/dateien/<sha256>`, nur aus dem aktuellen Manifest des Bildschirms (`gateway_datei`), mit `Range` zum Fortsetzen; 600 Anfragen je Player und Minute. Das Gateway hat die Medienablage nur lesend.
+
+**Image**
+- `mkosi` mit Debian trixie; `cage` 0.2.0 aus Debian reicht (Bericht in `os-image/README.md`). Das Image ist **noch nicht gebaut und nicht auf Hardware geprüft**.
+- `svelte-check` für die Player-Oberfläche läuft über die Installation der Server-App: Eine zweite Installation scheiterte an der pnpm-Regel `trustPolicy: no-downgrade` (chokidar 4.0.3 ohne Provenienz); die Regel bleibt unverändert.
+
 ## 2026-12 – Medien, Playlists, Manifest (Phase 4)
 
 **Hintergrundaufträge**

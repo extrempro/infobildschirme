@@ -10,6 +10,7 @@ import pg from 'pg';
 import {
   createIntermediate,
   createRoot,
+  issueGatewayCert,
   issueManifestCert,
 } from '../../apps/server/src/lib/server/ca/ca.ts';
 import { migrate } from '../../apps/server/src/lib/server/db/migrate.ts';
@@ -17,6 +18,7 @@ import { startOidcMock } from './oidc-mock.ts';
 
 const port = Number(process.env.E2E_PORT ?? 4173);
 const idpPort = Number(process.env.E2E_IDP_PORT ?? 4174);
+const gatewayPort = Number(process.env.E2E_GATEWAY_PORT ?? 4175);
 const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
 if (!adminUrl) throw new Error('TEST_DATABASE_ADMIN_URL fehlt (siehe .env.example)');
 
@@ -55,6 +57,13 @@ await owner.query(
   `${jobsExists.rowCount ? 'ALTER' : 'CREATE'} ROLE signage_e2e_jobs LOGIN PASSWORD ${owner.escapeLiteral(jobsPassword)}`,
 );
 await owner.query('GRANT signage_jobs TO signage_e2e_jobs');
+// Login role of the gateway (only the functions gateway_*)
+const gwExists = await owner.query("SELECT 1 FROM pg_roles WHERE rolname = 'signage_e2e_gw'");
+await owner.query(
+  `${gwExists.rowCount ? 'ALTER' : 'CREATE'} ROLE signage_e2e_gw LOGIN PASSWORD ${owner.escapeLiteral(jobsPassword)}`,
+);
+await owner.query('GRANT signage_gateway TO signage_e2e_gw');
+await owner.query(`GRANT CONNECT ON DATABASE ${owner.escapeIdentifier(dbName)} TO signage_e2e_gw`);
 await owner.query(
   `GRANT CONNECT ON DATABASE ${owner.escapeIdentifier(dbName)} TO signage_e2e_jobs`,
 );
@@ -68,6 +77,7 @@ await owner.end();
 const wurzel = await createRoot('Test Wurzel-CA');
 const zwischen = await createIntermediate(wurzel, 'Test Zwischen-CA');
 const manifestCert = await issueManifestCert(zwischen);
+const gatewayCert = await issueGatewayCert(zwischen, ['localhost', '127.0.0.1']);
 const medien = await mkdtemp(join(tmpdir(), 'signage-e2e-medien-'));
 
 const clientId = 'infobildschirme-e2e';
@@ -86,6 +96,22 @@ const worker = spawn(process.execPath, ['src/worker.ts'], {
     MEDIEN_PFAD: medien,
     MANIFEST_SIGNATUR_KEY: manifestCert.keyPem,
     MANIFEST_SIGNATUR_CERT: manifestCert.certPem + zwischen.certPem,
+  },
+});
+// Player gateway (mTLS) for the test with the real agent (tests/zusammenspiel.spec.ts).
+const gateway = spawn(process.execPath, ['src/gateway.ts'], {
+  cwd: serverDir,
+  stdio: 'inherit',
+  env: {
+    ...process.env,
+    GATEWAY_DATABASE_URL: urlFor(dbName, 'signage_e2e_gw', jobsPassword),
+    GATEWAY_PORT: String(gatewayPort),
+    GATEWAY_HOST_BIND: '127.0.0.1',
+    GATEWAY_TLS_KEY: gatewayCert.keyPem,
+    GATEWAY_TLS_CERT: gatewayCert.certPem,
+    CA_ROOT_CERT: wurzel.certPem,
+    CA_INTERMEDIATE_CERT: zwischen.certPem,
+    MEDIEN_PFAD: medien,
   },
 });
 const child = spawn(process.execPath, ['build'], {
@@ -109,7 +135,7 @@ const child = spawn(process.execPath, ['build'], {
     CA_ROOT_CERT: wurzel.certPem,
     CA_INTERMEDIATE_CERT: zwischen.certPem,
     CA_INTERMEDIATE_KEY: zwischen.keyPem,
-    GATEWAY_URL: 'wss://localhost:4175/v1/verbinden',
+    GATEWAY_URL: `wss://localhost:${gatewayPort}/v1/verbinden`,
     // All test logins come from one address; the per-address limit is tested in unit tests.
     RATE_LIMIT_ANMELDUNG_IP: '100000',
     RATE_LIMIT_KOPPLUNG_IP: '100000',
@@ -125,6 +151,7 @@ async function stop() {
     child.kill('SIGTERM');
     await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5_000))]);
   }
+  if (gateway.exitCode === null) gateway.kill('SIGTERM');
   if (worker.exitCode === null) {
     const beendet = new Promise((resolve) => worker.once('exit', resolve));
     worker.kill('SIGTERM');

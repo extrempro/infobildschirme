@@ -1,0 +1,10 @@
+enable infobildschirme-agent.service
+enable infobildschirme-kiosk.service
+enable systemd-timesyncd.service
+enable systemd-networkd.service
+enable systemd-resolved.service
+enable nftables.service
+enable ssh.service
+enable infobildschirme-ssh-hostkey.service
+enable unattended-upgrades.service
+disable getty@tty1.service

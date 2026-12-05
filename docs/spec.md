@@ -1,6 +1,6 @@
 # Infobildschirme – Spezifikation
 
-Stand: Version 0.5 vom 05.12.2026 (Medien, Manifest-Signatur, Aufräum-Aufträge; davor 0.4: Gateway mit eigenem TLS-Port) · Grundlage: klickbarer Entwurf, Architektur-Whiteboard, Design-Bausteine und die Entscheidungen aus der Planung.
+Stand: Version 0.6 vom 05.12.2026 (Player: Schreibschutz ohne Overlay, Nacht-Fenster vorerst aus; davor 0.5: Medien, Manifest-Signatur) · Grundlage: klickbarer Entwurf, Architektur-Whiteboard, Design-Bausteine und die Entscheidungen aus der Planung.
 Diese Datei ist die Quelle der Wahrheit für den Funktionsumfang. Was hier nicht steht, wird nicht gebaut, ohne vorher nachzufragen. Offene Entscheidungen stehen in Abschnitt 20.
 
 Alle Beispiele in diesem Repository verwenden **Platzhalter** (Standort A, B, …, Mandant A, B, …, Produktion X, `example.com`, `10.0.0.0/24`). Echte Namen von Unternehmen, Personen, Standorten, Domains oder Adressen gehören nicht ins Repository.
@@ -70,7 +70,7 @@ Browser (Verwaltung) ──HTTPS──▶ Server (SvelteKit) ──▶ PostgreSQ
 
 ### 3.3 Player
 - **Hardware:** lüfterloser Mini-PC mit Intel N150/N355 (VA-API), 8 GB RAM, SSD, TPM 2.0, LAN (WLAN nur als Notlösung), Ausgabe in 1080p auch auf 4K-Panels. Pilot: zwei Geräte unterschiedlicher Hersteller.
-- **Betriebssystem:** Debian 13 minimal, Systempartition schreibgeschützt (Overlay), `unattended-upgrades` mit Neustart zwischen 3 und 4 Uhr, Secure Boot, verschlüsselter Datenträger, USB und BIOS gesperrt.
+- **Betriebssystem:** Debian 13 minimal, Systempartition schreibgeschützt eingehängt (apt hängt sie nur für Updates schreibbar ein; veränderliche Daten auf eigener Partition), `unattended-upgrades` mit Neustart zwischen 3 und 4 Uhr, Secure Boot, verschlüsselter Datenträger, USB und BIOS gesperrt.
 - **Anzeige:** `cage` (Wayland-Kiosk) mit Chromium im Kiosk-Modus, Videowiedergabe per VA-API. Plan B, falls Videos ruckeln: mpv für Video-Zonen.
 - **Agent (Go, systemd-Dienst):**
   - Verbindung zum Gateway, Kopplung, Zertifikat im TPM.
@@ -189,7 +189,7 @@ Seite neu laden, Player neu starten, Display aus/an, Testbild, Identifizieren (N
 ### 6.5 Synchronisation
 - Ändert sich etwas, baut der Server das Manifest der betroffenen Bildschirme neu und meldet die neue Version über das Gateway.
 - Der Agent lädt Manifest und fehlende Dateien (nach SHA-256), prüft Prüfsummen und schaltet erst um, wenn alles vollständig ist.
-- Große Dateien (Videos) im **Nacht-Fenster 1–5 Uhr**, auf Wunsch sofort. Kleine Datenpakete (Termine, News) sofort.
+- Große Dateien (Videos) im **Nacht-Fenster 1–5 Uhr**, auf Wunsch sofort. Kleine Datenpakete (Termine, News) sofort. Bis die Verwaltung „sofort“ anbietet, ist das Nacht-Fenster am Gerät abgeschaltet: alles lädt sofort.
 - Abgebrochene Downloads werden fortgesetzt. Nicht mehr benötigte Dateien löscht der Agent nach 7 Tagen oder wenn der Speicher knapp wird.
 - **Ohne Netz** spielt der Player den letzten Stand weiter und blendet vergangene Termine selbst aus.
 

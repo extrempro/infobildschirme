@@ -1,0 +1,148 @@
+// Stand-in for the agent's local API (agent/internal/local) in the player E2E tests:
+// status, manifest, media files and the life sign, with example manifests per orientation.
+import type { Manifest } from '@infobildschirme/manifest';
+import type { Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+export type Ausrichtung = 'quer' | 'hoch';
+
+function datei(name: string, mime: 'image/webp' | 'video/mp4') {
+  const inhalt = readFileSync(
+    fileURLToPath(new URL(`../fixtures/player/${name}`, import.meta.url)),
+  );
+  return { sha256: createHash('sha256').update(inhalt).digest('hex'), inhalt, mime };
+}
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+export const PLAYLIST = id(101);
+export const FOLIE = { a: id(301), b: id(302), c: id(303) };
+
+/**
+ * Example manifest: playlist „Foyer“ daily 07:00–22:00, shutdown 23:00–06:00.
+ * Landscape: image A (10 s), image B (5 s), video (2 s). Portrait: images A, B and C –
+ * the server leaves out the video, which has no portrait version.
+ */
+export function beispiel(ausrichtung: Ausrichtung) {
+  const a = datei(`bild-a-${ausrichtung}.webp`, 'image/webp');
+  const b = datei(`bild-b-${ausrichtung}.webp`, 'image/webp');
+  const c =
+    ausrichtung === 'quer'
+      ? datei('video-quer.mp4', 'video/mp4')
+      : datei('bild-c-hoch.webp', 'image/webp');
+  const dateien = [a, b, c];
+  const manifest: Manifest = {
+    schema: 1,
+    bildschirm: {
+      id: id(1),
+      kuerzel: 'S-03',
+      name: 'Foyer links',
+      ausrichtung,
+      aufloesung:
+        ausrichtung === 'quer' ? { breite: 1920, hoehe: 1080 } : { breite: 1080, hoehe: 1920 },
+      zeitzone: 'Europe/Berlin',
+    },
+    layout: { art: 'vollbild', zonen: [{ id: 'haupt' }] },
+    abschaltzeit: { aus_ab: '23:00', an_um: '06:00', wochenende: false },
+    zeitplan: [
+      {
+        id: id(201),
+        art: 'standard',
+        modus: 'fest',
+        playlist_id: PLAYLIST,
+        tage: [1, 2, 3, 4, 5, 6, 7],
+        von: '07:00',
+        bis: '22:00',
+        gueltig_ab: null,
+        gueltig_bis: null,
+      },
+    ],
+    playlists: [
+      {
+        id: PLAYLIST,
+        name: 'Foyer',
+        folien: [
+          { id: FOLIE.a, art: 'bild', dauer_ms: 10_000, datei: a.sha256 },
+          { id: FOLIE.b, art: 'bild', dauer_ms: 5_000, datei: b.sha256 },
+          ausrichtung === 'quer'
+            ? { id: FOLIE.c, art: 'video', dauer_ms: 2_000, datei: c.sha256 }
+            : { id: FOLIE.c, art: 'bild', dauer_ms: 8_000, datei: c.sha256 },
+        ],
+      },
+    ],
+    dateien: dateien.map((d) => ({ sha256: d.sha256, groesse: d.inhalt.length, mime: d.mime })),
+  };
+  return { manifest, dateien };
+}
+
+export interface AgentZustand {
+  status: {
+    zustand: 'koppeln' | 'bereit' | 'gesperrt';
+    code?: string;
+    neu_laden: number;
+    identifizieren_bis?: string;
+    manifest_version?: string;
+    logo: boolean;
+    agent: string;
+  };
+  /** Manifest content as the agent would deliver it; null = none (404). */
+  manifest: unknown;
+  /** false: the agent does not answer at all (stopped, crashed). */
+  erreichbar: boolean;
+  /** false: media files answer 404 (deleted, damaged). */
+  medien: boolean;
+  lebenszeichen: string[];
+  statusAbfragen: number;
+}
+
+/** Installs the routes and returns the mutable state. */
+export async function agent(
+  page: Page,
+  ausrichtung: Ausrichtung,
+  mitManifest = true,
+): Promise<AgentZustand> {
+  const { manifest, dateien } = beispiel(ausrichtung);
+  const z: AgentZustand = {
+    status: {
+      zustand: 'bereit',
+      neu_laden: 0,
+      manifest_version: mitManifest ? 'v1' : undefined,
+      logo: false,
+      agent: 'infobildschirme-agent/test',
+    },
+    manifest: mitManifest ? manifest : null,
+    erreichbar: true,
+    medien: true,
+    lebenszeichen: [],
+    statusAbfragen: 0,
+  };
+  await page.route('**/api/status', (route) => {
+    z.statusAbfragen += 1;
+    return z.erreichbar ? route.fulfill({ json: z.status }) : route.abort('connectionrefused');
+  });
+  await page.route('**/api/manifest', (route) => {
+    if (!z.erreichbar) return route.abort('connectionrefused');
+    return z.manifest
+      ? route.fulfill({ json: z.manifest })
+      : route.fulfill({ status: 404, body: 'Kein Manifest' });
+  });
+  await page.route('**/api/lebenszeichen', (route) => {
+    if (!z.erreichbar) return route.abort('connectionrefused');
+    z.lebenszeichen.push((route.request().postDataJSON() as { zustand: string }).zustand);
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/medien/*', (route) => {
+    const sha = route.request().url().split('/').pop();
+    const d = dateien.find((x) => x.sha256 === sha);
+    if (!d || !z.medien) return route.fulfill({ status: 404 });
+    return route.fulfill({ body: d.inhalt, contentType: d.mime });
+  });
+  await page.route('**/logo', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>',
+    }),
+  );
+  return z;
+}

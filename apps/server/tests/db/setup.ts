@@ -91,6 +91,13 @@ export async function createTestDb(): Promise<TestDb> {
   const gatewayUrl = withDatabase(base, name, 'signage_test_gw', password);
   const gatewayPool = new pg.Pool({ connectionString: gatewayUrl, max: 3 });
 
+  // Dropping the database (WITH FORCE) can end a connection that is still closing; such
+  // an error at teardown must not fail the run. Queries of tests still reject normally.
+  for (const pool of [appPool, jobsPool, gatewayPool, owner]) {
+    pool.on('error', () => undefined);
+    pool.on('connect', (client) => client.on('error', () => undefined));
+  }
+
   return {
     ownerUrl,
     appPool,

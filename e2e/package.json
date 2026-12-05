@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "e2e": "playwright test",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "e2e:player": "playwright test --config playwright.player.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
@@ -14,6 +15,7 @@
     "@types/pg": "8.23.1",
     "jose": "6.2.18",
     "otplib": "13.6.0",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "@infobildschirme/manifest": "workspace:*"
   }
 }

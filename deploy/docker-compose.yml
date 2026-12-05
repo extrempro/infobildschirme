@@ -110,9 +110,12 @@ services:
       GATEWAY_TLS_CERT_FILE: /run/ca/gateway.crt.pem
       CA_ROOT_CERT_FILE: /run/ca/wurzel.crt.pem
       CA_INTERMEDIATE_CERT_FILE: /run/ca/zwischen.crt.pem
+      # Medien nur lesend: die Player laden ihre Dateien über das Gateway
+      MEDIEN_PFAD: /data/medien
     secrets: [db_gateway_password, gateway_tls_key]
     volumes:
       - ./ca:/run/ca:ro
+      - medien:/data/medien:ro
     ports:
       - '${GATEWAY_BIND:-0.0.0.0}:${GATEWAY_PORT:-8443}:8443'
     depends_on:

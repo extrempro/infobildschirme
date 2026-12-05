@@ -1,12 +1,31 @@
-// Command agent is the service on the player (spec 3.3). Phase 1 only provides the
-// skeleton; pairing, sync, local server and display control follow in phase 5.
+// Command agent is the service on the player (spec 3.3): it pairs the device, keeps the
+// connection to the gateway, synchronises manifest and media, serves the player UI on
+// localhost and carries out commands. Without network it keeps serving the last state.
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"log"
+	"net"
+	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
+	"github.com/extrempro/infobildschirme/agent/internal/config"
+	"github.com/extrempro/infobildschirme/agent/internal/control"
+	"github.com/extrempro/infobildschirme/agent/internal/gateway"
+	"github.com/extrempro/infobildschirme/agent/internal/keystore"
+	"github.com/extrempro/infobildschirme/agent/internal/local"
+	"github.com/extrempro/infobildschirme/agent/internal/manifest"
+	"github.com/extrempro/infobildschirme/agent/internal/metrics"
+	"github.com/extrempro/infobildschirme/agent/internal/pairing"
+	"github.com/extrempro/infobildschirme/agent/internal/store"
+	"github.com/extrempro/infobildschirme/agent/internal/syncer"
 	"github.com/extrempro/infobildschirme/agent/internal/version"
 )
 
@@ -17,6 +36,150 @@ func main() {
 		fmt.Println(version.String())
 		return
 	}
-	fmt.Fprintln(os.Stderr, "Agent: noch keine Funktionen (folgt in Phase 5)")
-	os.Exit(2)
+	// journald adds the time itself.
+	log.SetFlags(0)
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		log.Fatalf("Konfiguration: %v", err)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	if err := run(ctx, cfg); err != nil && !errors.Is(err, context.Canceled) {
+		log.Fatalf("Agent: %v", err)
+	}
+}
+
+func run(ctx context.Context, cfg *config.Config) error {
+	dir := store.Dir(cfg.DataDir)
+	keys, err := keystore.OpenFile(dir.Keys())
+	if err != nil {
+		return fmt.Errorf("Schlüssel: %w", err)
+	}
+	ctl := control.New(cfg.Actions, log.Printf)
+	sy := &syncer.Syncer{
+		Dir: dir, Log: log.Printf,
+		NightOnly: cfg.NightOnly, NightFrom: 1, NightTo: 5, LargeBytes: 50 << 20,
+	}
+	if err := sy.Load(); err != nil {
+		log.Printf("Gespeichertes Manifest nicht lesbar: %v", err)
+	}
+
+	// Local server first: the kiosk shows the pairing code or the last content at once.
+	listener, err := net.Listen("tcp", cfg.Listen)
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{
+		Handler:           (&local.Server{Control: ctl, Sync: sy, WebDir: cfg.WebDir, LogoPath: cfg.LogoPath, Version: version.String()}).Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	go func() {
+		if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Printf("Lokaler Server: %v", err)
+		}
+	}()
+	defer srv.Close()
+	log.Printf("%s gestartet, Oberfläche auf http://%s", version.String(), listener.Addr())
+	go ctl.Watchdog(ctx, 15*time.Second, 90*time.Second, 3*time.Minute)
+
+	p, err := dir.LoadPairing()
+	if err != nil {
+		return fmt.Errorf("Kopplung: %w", err)
+	}
+	if p == nil {
+		log.Printf("Gerät ist nicht gekoppelt – Code erscheint am Display")
+		pc := &pairing.Client{
+			BaseURL: cfg.ServerURL, HTTP: &http.Client{Timeout: 30 * time.Second}, Keys: keys,
+			OnCode: ctl.SetCode, Log: log.Printf,
+		}
+		if p, err = pc.Run(ctx); err != nil {
+			return err
+		}
+		if err := dir.SavePairing(p); err != nil {
+			return fmt.Errorf("Kopplung speichern: %w", err)
+		}
+		log.Printf("Gerät gekoppelt")
+	}
+	ctl.SetZustand("bereit")
+
+	roots, err := manifest.ParseRoot(p.Wurzel)
+	if err != nil {
+		return err
+	}
+	tlsCfg, err := gateway.TLSConfig(p.Zertifikat, keys.Signer(), roots)
+	if err != nil {
+		return err
+	}
+	base, err := gateway.BaseURL(p.Gateway)
+	if err != nil {
+		return err
+	}
+	sy.Roots, sy.BaseURL = roots, base
+	sy.HTTP = &http.Client{Transport: &http.Transport{
+		TLSClientConfig:       tlsCfg.Clone(),
+		ResponseHeaderTimeout: 60 * time.Second,
+		IdleConnTimeout:       90 * time.Second,
+		ForceAttemptHTTP2:     false,
+	}}
+
+	// Sync on request (new version announced), after errors and every few minutes.
+	trigger := make(chan struct{}, 1)
+	request := func() {
+		select {
+		case trigger <- struct{}{}:
+		default:
+		}
+	}
+	go func() {
+		retry := time.NewTicker(5 * time.Minute)
+		daily := time.NewTicker(24 * time.Hour)
+		defer retry.Stop()
+		defer daily.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-daily.C:
+				sy.Cleanup()
+				continue
+			case <-trigger:
+			case <-retry.C:
+			}
+			if _, err := sy.Sync(ctx); err != nil && ctx.Err() == nil {
+				log.Printf("Synchronisation: %v", err)
+			}
+		}
+	}()
+	request()
+
+	reader := metrics.Reader{SysRoot: "/sys", ProcRoot: "/proc", DataDir: cfg.DataDir}
+	gw := &gateway.Client{
+		URL: p.Gateway, TLS: tlsCfg, Version: version.String(), Image: cfg.Image,
+		Metrics: func() metrics.Values {
+			v := reader.Read()
+			v.ManifestVersion = sy.ActiveVersion()
+			return v
+		},
+		Execute: ctl.Execute,
+		OnManifest: func(v string) {
+			if v != sy.ActiveVersion() {
+				request()
+			}
+		},
+		OnConnected: func(on bool) {
+			if on {
+				log.Printf("Mit dem Gateway verbunden")
+			}
+		},
+		Log: log.Printf,
+	}
+	err = gw.Run(ctx)
+	if errors.Is(err, gateway.ErrLocked) {
+		// Revoked: no reconnect; the last content keeps playing (spec 6.1).
+		log.Printf("Gerät ist gesperrt – spielt den letzten Stand weiter")
+		ctl.SetZustand("gesperrt")
+		<-ctx.Done()
+		return nil
+	}
+	return err
 }
