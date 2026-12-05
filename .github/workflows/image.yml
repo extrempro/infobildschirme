@@ -1,0 +1,127 @@
+name: Container-Image
+
+# Baut das Image für Server, Worker und Gateway (deploy/Dockerfile) und lädt es in die
+# Container-Registry von GitHub (ghcr.io/<owner>/<repo>):
+#   Tag v1.2.3  → :1.2.3 und :1.2
+#   main        → :main und :sha-<commit>
+#   Pull Request → nur bauen (prüft den Bau), nichts hochladen
+#   von Hand    → Image zu einem vorhandenen Versions-Tag nachbauen
+# Nur Docker vom Runner, keine weiteren Actions; Geheimnisse gehören nicht ins Image.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Vorhandener Versions-Tag, z. B. v0.1.0'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Image bauen
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # Werte aus dem Ereignis nur über Umgebungsvariablen in die Skripte (keine Einbettung).
+      EREIGNIS: ${{ github.event_name }}
+      REF: ${{ github.ref }}
+      REF_NAME: ${{ github.ref_name }}
+      SHA: ${{ github.sha }}
+      EINGABE: ${{ inputs.version }}
+      REPO: ${{ github.repository }}
+      SERVER: ${{ github.server_url }}
+    steps:
+      - name: Version prüfen (von Hand)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          case "$EINGABE" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::Version muss die Form v1.2.3 haben"; exit 1 ;;
+          esac
+          echo "$EINGABE" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::Version ungültig"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.version) || '' }}
+
+      - name: Namen und Tags festlegen
+        id: tags
+        run: |
+          image="ghcr.io/$(echo "$REPO" | tr '[:upper:]' '[:lower:]')"
+          commit="$(git rev-parse HEAD)"
+          tags=""
+          if [ "$EREIGNIS" = workflow_dispatch ]; then
+            version="${EINGABE#v}"
+          elif [ "${REF#refs/tags/}" != "$REF" ]; then
+            version="${REF_NAME#v}"
+          else
+            version=""
+          fi
+          if [ -n "$version" ]; then
+            tags="$image:$version $image:${version%.*}"
+          elif [ "$REF" = refs/heads/main ]; then
+            tags="$image:main $image:sha-${commit:0:12}"
+          else
+            tags="$image:pr-test"
+          fi
+          {
+            echo "image=$image"
+            echo "commit=$commit"
+            echo "version=${version:-${commit:0:12}}"
+            echo "tags=$tags"
+          } >> "$GITHUB_OUTPUT"
+          echo "Tags: $tags"
+
+      - name: Bauen
+        env:
+          TAGS: ${{ steps.tags.outputs.tags }}
+          COMMIT: ${{ steps.tags.outputs.commit }}
+          VERSION: ${{ steps.tags.outputs.version }}
+        run: |
+          set --
+          for t in $TAGS; do set -- "$@" --tag "$t"; done
+          docker build \
+            --file deploy/Dockerfile \
+            --pull \
+            --label "org.opencontainers.image.source=$SERVER/$REPO" \
+            --label "org.opencontainers.image.revision=$COMMIT" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            --label "org.opencontainers.image.title=Infobildschirme" \
+            "$@" .
+
+      - name: Rauchtest
+        env:
+          TAGS: ${{ steps.tags.outputs.tags }}
+        run: |
+          tag="${TAGS%% *}"
+          # Gebündelte Dienste und Werkzeuge sind im Image vorhanden und starten.
+          docker run --rm "$tag" node -e "require('node:fs').accessSync('build/index.js'); require('node:fs').accessSync('build-dienste/worker.js'); require('node:fs').accessSync('build-dienste/gateway.js')"
+          docker run --rm "$tag" ffmpeg -hide_banner -version > /dev/null
+          # Das CA-Werkzeug zeigt ohne Argumente seine Hilfe und endet mit Code 2.
+          hilfe="$(docker run --rm "$tag" node build-dienste/ca-cli.js 2>&1 || true)"
+          echo "$hilfe" | grep -q "Aufruf"
+          [ "$(docker run --rm "$tag" id -un)" = node ]
+
+      - name: Anmelden und hochladen
+        if: github.event_name != 'pull_request'
+        env:
+          TAGS: ${{ steps.tags.outputs.tags }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          for t in $TAGS; do docker push "$t"; done
+          docker logout ghcr.io
