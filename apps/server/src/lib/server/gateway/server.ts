@@ -2,10 +2,13 @@
 // Only players connect, outgoing from their side. The gateway uses only its own database
 // functions (gateway_*), never the tables directly.
 import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import { createServer, type Server } from 'node:https';
 import type { TLSSocket } from 'node:tls';
 import pg from 'pg';
 import { WebSocket, WebSocketServer } from 'ws';
+import { dateiPfad } from '../medien/ablage.ts';
+import { RateLimiter } from '../ratelimit.ts';
 import {
   commandNachricht,
   manifestNachricht,
@@ -18,6 +21,7 @@ import {
 const CLIENT_AUTH_OID = '1.3.6.1.5.5.7.3.2';
 export const PFAD = '/v1/verbinden';
 export const MANIFEST_PFAD = '/v1/manifest';
+export const DATEI_PFAD = /^\/v1\/dateien\/([0-9a-f]{64})$/;
 
 export interface GatewayOptions {
   /** Server certificate of the gateway and the CA chain for checking device certificates. */
@@ -28,6 +32,10 @@ export interface GatewayOptions {
   listen: pg.ClientConfig;
   port: number;
   host?: string;
+  /** Media root (read-only) for file downloads; without it files answer 503. */
+  medienRoot?: string | null;
+  /** HTTPS requests per player and minute (manifest, files); default 600. */
+  anfragenProMinute?: number;
   /** Without a message for this long the connection is closed (heartbeat every 30 s). */
   timeoutMs?: number;
   log?: (msg: string) => void;
@@ -55,6 +63,7 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
   const log = opts.log ?? ((m: string) => console.log(m));
   const timeoutMs = opts.timeoutMs ?? 90_000;
   const verbindungen = new Map<string, Verbindung>();
+  const limit = new RateLimiter(opts.anfragenProMinute ?? 600, 60_000);
 
   const server: Server = createServer({
     key: opts.tls.key,
@@ -105,17 +114,69 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
     return rows[0];
   }
 
-  // HTTPS requests of the agent: the signed manifest of its screen (spec 6.5).
+  /** A file of the player's current manifest, whole or from an offset (resumable). */
+  async function dateiSenden(
+    playerId: string,
+    sha256: string,
+    range: string | undefined,
+    res: import('node:http').ServerResponse,
+    kopf: Record<string, string>,
+  ): Promise<void> {
+    if (!opts.medienRoot) return void res.writeHead(503, kopf).end();
+    const { rows } = await opts.pool.query<{ mime: string; groesse: string }>(
+      'SELECT mime, groesse::text FROM gateway_datei($1, $2)',
+      [playerId, sha256],
+    );
+    const d = rows[0];
+    if (!d) return void res.writeHead(404, kopf).end();
+    const groesse = Number(d.groesse);
+    const basis = {
+      ...kopf,
+      'Content-Type': d.mime,
+      'Accept-Ranges': 'bytes',
+      ETag: `"${sha256}"`,
+    };
+    let start = 0;
+    // Only "bytes=<start>-" (continue a download); anything else gets the whole file.
+    const m = /^bytes=(\d+)-$/.exec(range ?? '');
+    if (m) {
+      start = Number(m[1]);
+      if (start >= groesse) {
+        return void res.writeHead(416, { ...basis, 'Content-Range': `bytes */${groesse}` }).end();
+      }
+    }
+    const strom = createReadStream(dateiPfad(opts.medienRoot, sha256), { start });
+    strom.once('error', (err) => {
+      log(`Gateway: Datei ${sha256.slice(0, 12)}… nicht lesbar: ${err.message}`);
+      if (!res.headersSent) res.writeHead(404, kopf).end();
+      else res.destroy();
+    });
+    strom.once('open', () => {
+      res.writeHead(start > 0 ? 206 : 200, {
+        ...basis,
+        'Content-Length': String(groesse - start),
+        ...(start > 0 ? { 'Content-Range': `bytes ${start}-${groesse - 1}/${groesse}` } : {}),
+      });
+      strom.pipe(res);
+    });
+  }
+
+  // HTTPS requests of the agent: the signed manifest of its screen and its files (spec 6.5).
   server.on('request', async (req, res) => {
     const kopf = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
     try {
       const url = new URL(req.url ?? '/', 'https://gateway');
-      if (url.pathname !== MANIFEST_PFAD) return void res.writeHead(404, kopf).end();
+      const datei = DATEI_PFAD.exec(url.pathname)?.[1];
+      if (url.pathname !== MANIFEST_PFAD && !datei) return void res.writeHead(404, kopf).end();
       if (req.method !== 'GET') {
         return void res.writeHead(405, { ...kopf, Allow: 'GET' }).end();
       }
       const p = await playerAus(req.socket as TLSSocket);
       if ('status' in p) return void res.writeHead(p.status, kopf).end();
+      if (!limit.hit(p.playerId)) {
+        return void res.writeHead(429, { ...kopf, 'Retry-After': '60' }).end();
+      }
+      if (datei) return void (await dateiSenden(p.playerId, datei, req.headers.range, res, kopf));
       const m = await manifestVon(p.playerId);
       if (!m) {
         return void res

@@ -1,7 +1,10 @@
 // Acceptance of phase 3: a simulated player pairs, connects via mTLS, sends heartbeats,
 // receives a command and acknowledges it; a locked player is rejected.
 import { randomBytes } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { request } from 'node:https';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import {
@@ -14,6 +17,7 @@ import {
 import { withContext, type DbContext } from '../../src/lib/server/db/context.ts';
 import { lockPlayer, sendBefehl } from '../../src/lib/server/bildschirme.ts';
 import { startGateway, type Gateway } from '../../src/lib/server/gateway/server.ts';
+import { speichern } from '../../src/lib/server/medien/ablage.ts';
 import {
   confirmPairing,
   findWaiting,
@@ -30,6 +34,7 @@ let db: TestDb;
 let root: PemPaar;
 let zwischen: PemPaar;
 let gateway: Gateway;
+let medien: string;
 let voll: DbContext;
 let gruppeId: string;
 let standortId: string;
@@ -84,13 +89,14 @@ function verbinden(p: { keyPem: string; zertifikat?: string }): Promise<WebSocke
 function holen(
   p: { keyPem: string; zertifikat?: string },
   kopf: Record<string, string> = {},
-): Promise<{ status: number; body: string; etag?: string }> {
+  pfad = '/v1/manifest',
+): Promise<{ status: number; body: string; etag?: string; range?: string }> {
   return new Promise((resolve, reject) => {
     const req = request(
       {
         host: 'localhost',
         port: gateway.port,
-        path: '/v1/manifest',
+        path: pfad,
         key: p.keyPem,
         cert: p.zertifikat,
         ca: root.certPem,
@@ -101,7 +107,12 @@ function holen(
         let body = '';
         res.on('data', (d: Buffer) => (body += d.toString()));
         res.on('end', () =>
-          resolve({ status: res.statusCode ?? 0, body, etag: res.headers.etag as string }),
+          resolve({
+            status: res.statusCode ?? 0,
+            body,
+            etag: res.headers.etag as string,
+            range: res.headers['content-range'] as string,
+          }),
         );
       },
     );
@@ -148,7 +159,9 @@ beforeAll(async () => {
       "INSERT INTO standorte (kuerzel, name) VALUES ('a', 'Standort A') RETURNING id",
     )
   ).rows[0]!.id;
+  medien = await mkdtemp(join(tmpdir(), 'gateway-medien-'));
   gateway = await startGateway({
+    medienRoot: medien,
     tls: {
       key: gw.keyPem,
       cert: gw.certPem + zwischen.certPem,
@@ -165,6 +178,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await gateway?.close();
   await db?.drop();
+  await rm(medien, { recursive: true, force: true });
 });
 
 describe('Gateway mit mTLS', () => {
@@ -237,6 +251,36 @@ describe('Gateway mit mTLS', () => {
 
     // Without a client certificate the TLS handshake already fails.
     await expect(holen({ keyPem: undefined as unknown as string })).rejects.toThrow();
+  });
+
+  it('Player lädt nur Dateien aus seinem Manifest, auch ab einer Stelle (Fortsetzen)', async () => {
+    const p: SimPlayer = await simPlayer();
+    await koppeln(p, 'DT4P7Q', 'Kasse');
+    const inhalt = Buffer.from('0123456789abcdefghij');
+    const sha = await speichern(medien, inhalt);
+    const fremd = await speichern(medien, Buffer.from('gehört zu einem anderen Bildschirm'));
+    await db.owner.query(
+      `INSERT INTO dateien (sha256, mime, groesse) VALUES ($1, 'image/webp', 20), ($2, 'image/webp', 33)`,
+      [sha, fremd],
+    );
+    await db.owner.query(
+      `INSERT INTO manifeste (bildschirm_id, version, inhalt, signatur, zertifikat)
+       VALUES ($1, $2, $3, 'c2ln', 'x')`,
+      [
+        p.bildschirmId,
+        'c'.repeat(32),
+        JSON.stringify({ dateien: [{ sha256: sha, groesse: 20, mime: 'image/webp' }] }),
+      ],
+    );
+    const ganz = await holen(p, {}, `/v1/dateien/${sha}`);
+    expect([ganz.status, ganz.body, ganz.etag]).toEqual([200, inhalt.toString(), `"${sha}"`]);
+    const rest = await holen(p, { Range: 'bytes=10-' }, `/v1/dateien/${sha}`);
+    expect([rest.status, rest.body, rest.range]).toEqual([206, 'abcdefghij', 'bytes 10-19/20']);
+    expect((await holen(p, { Range: 'bytes=20-' }, `/v1/dateien/${sha}`)).status).toBe(416);
+    // Not in this player's manifest, unknown, malformed
+    expect((await holen(p, {}, `/v1/dateien/${fremd}`)).status).toBe(404);
+    expect((await holen(p, {}, `/v1/dateien/${'f'.repeat(64)}`)).status).toBe(404);
+    expect((await holen(p, {}, '/v1/dateien/..%2F..%2Fetc')).status).toBe(404);
   });
 
   it('Player empfängt einen Befehl und bestätigt ihn; Ergebnis steht im Protokoll', async () => {
