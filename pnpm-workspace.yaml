@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+# Keine Version installieren, die jünger als 14 Tage ist (CLAUDE.md). Angabe in Minuten.
+minimumReleaseAge: 20160
+
+onlyBuiltDependencies:
+  - esbuild
