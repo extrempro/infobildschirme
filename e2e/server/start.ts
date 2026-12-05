@@ -2,9 +2,16 @@
 // mapping), the OIDC mock and the built server. Used as Playwright webServer command.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { createIntermediate, createRoot } from '../../apps/server/src/lib/server/ca/ca.ts';
+import {
+  createIntermediate,
+  createRoot,
+  issueManifestCert,
+} from '../../apps/server/src/lib/server/ca/ca.ts';
 import { migrate } from '../../apps/server/src/lib/server/db/migrate.ts';
 import { startOidcMock } from './oidc-mock.ts';
 
@@ -15,6 +22,7 @@ if (!adminUrl) throw new Error('TEST_DATABASE_ADMIN_URL fehlt (siehe .env.exampl
 
 const dbName = `signage_e2e_${randomBytes(4).toString('hex')}`;
 const appPassword = randomBytes(18).toString('base64url');
+const jobsPassword = randomBytes(18).toString('base64url');
 
 function urlFor(db: string, user?: string, password?: string) {
   const u = new URL(adminUrl!);
@@ -41,6 +49,15 @@ await owner.query(
 );
 await owner.query('GRANT signage_rw TO signage_e2e_app');
 await owner.query(`GRANT CONNECT ON DATABASE ${owner.escapeIdentifier(dbName)} TO signage_e2e_app`);
+// Login role of the worker (jobs role, spec 15.3)
+const jobsExists = await owner.query("SELECT 1 FROM pg_roles WHERE rolname = 'signage_e2e_jobs'");
+await owner.query(
+  `${jobsExists.rowCount ? 'ALTER' : 'CREATE'} ROLE signage_e2e_jobs LOGIN PASSWORD ${owner.escapeLiteral(jobsPassword)}`,
+);
+await owner.query('GRANT signage_jobs TO signage_e2e_jobs');
+await owner.query(
+  `GRANT CONNECT ON DATABASE ${owner.escapeIdentifier(dbName)} TO signage_e2e_jobs`,
+);
 await owner.query(
   `INSERT INTO sso_gruppen (gruppe, rolle, bereich_id)
    SELECT 'grp-redaktion-oeffentlich', 'redaktion', id FROM bereiche WHERE kuerzel = 'oeffentlich'`,
@@ -50,12 +67,27 @@ await owner.end();
 // Own CA for pairing (test only, new each run).
 const wurzel = await createRoot('Test Wurzel-CA');
 const zwischen = await createIntermediate(wurzel, 'Test Zwischen-CA');
+const manifestCert = await issueManifestCert(zwischen);
+const medien = await mkdtemp(join(tmpdir(), 'signage-e2e-medien-'));
 
 const clientId = 'infobildschirme-e2e';
 const clientSecret = randomBytes(16).toString('hex');
 const idp = await startOidcMock({ port: idpPort, clientId, clientSecret });
 
 const serverDir = fileURLToPath(new URL('../../apps/server/', import.meta.url));
+// Worker: converts uploads and builds manifests (runs from source, Node type stripping).
+const worker = spawn(process.execPath, ['src/worker.ts'], {
+  cwd: serverDir,
+  stdio: 'inherit',
+  env: {
+    ...process.env,
+    MIGRATION_DATABASE_URL: ownerUrl,
+    JOBS_DATABASE_URL: urlFor(dbName, 'signage_e2e_jobs', jobsPassword),
+    MEDIEN_PFAD: medien,
+    MANIFEST_SIGNATUR_KEY: manifestCert.keyPem,
+    MANIFEST_SIGNATUR_CERT: manifestCert.certPem + zwischen.certPem,
+  },
+});
 const child = spawn(process.execPath, ['build'], {
   cwd: serverDir,
   stdio: 'inherit',
@@ -66,6 +98,9 @@ const child = spawn(process.execPath, ['build'], {
     ORIGIN: `http://localhost:${port}`,
     PUBLIC_URL: `http://localhost:${port}`,
     DATABASE_URL: urlFor(dbName, 'signage_e2e_app', appPassword),
+    MEDIEN_PFAD: medien,
+    // Uploads stream to disk with their own limits (hooks keep other bodies small).
+    BODY_SIZE_LIMIT: 'Infinity',
     SETTINGS_KEY: randomBytes(32).toString('base64'),
     OIDC_ISSUER: `http://localhost:${idpPort}`,
     OIDC_CLIENT_ID: clientId,
@@ -90,7 +125,13 @@ async function stop() {
     child.kill('SIGTERM');
     await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5_000))]);
   }
+  if (worker.exitCode === null) {
+    const beendet = new Promise((resolve) => worker.once('exit', resolve));
+    worker.kill('SIGTERM');
+    await Promise.race([beendet, new Promise((resolve) => setTimeout(resolve, 5_000))]);
+  }
   idp.close();
+  await rm(medien, { recursive: true, force: true }).catch(() => undefined);
   const c = new pg.Client({ connectionString: adminUrl });
   await c.connect().catch(() => undefined);
   await c
@@ -101,6 +142,12 @@ async function stop() {
 }
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
+worker.on('exit', (code) => {
+  if (!stopping) {
+    console.error(`Worker beendet (Code ${code})`);
+    void stop();
+  }
+});
 child.on('exit', (code) => {
   if (!stopping) {
     console.error(`Server beendet (Code ${code})`);

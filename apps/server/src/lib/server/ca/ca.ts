@@ -16,6 +16,9 @@ const BACKDATE_MS = 5 * 60_000;
 
 export const GERAET_TAGE = 365;
 export const GATEWAY_TAGE = 397;
+export const MANIFEST_TAGE = 397;
+/** Name of the manifest signing certificate (spec 6.7). */
+export const MANIFEST_CN = 'Infobildschirme Manifest-Signatur';
 
 export interface PemPaar {
   keyPem: string;
@@ -158,6 +161,37 @@ export async function issueGatewayCert(
       new x509.KeyUsagesExtension(x509.KeyUsageFlags.digitalSignature, true),
       new x509.ExtendedKeyUsageExtension([x509.ExtendedKeyUsage.serverAuth]),
       new x509.SubjectAlternativeNameExtension(names),
+      await x509.SubjectKeyIdentifierExtension.create(keys.publicKey),
+      await x509.AuthorityKeyIdentifierExtension.create(ca.cert),
+    ],
+  });
+  return { keyPem: await exportKey(keys.privateKey), certPem: cert.toString('pem') + '\n' };
+}
+
+/**
+ * Certificate for signing manifests (spec 6.7). The player trusts it via the root CA and
+ * checks the extended key usage codeSigning.
+ */
+export async function issueManifestCert(
+  intermediate: PemPaar,
+  tage = MANIFEST_TAGE,
+): Promise<PemPaar> {
+  const ca = await loadCa(intermediate);
+  const keys = (await subtle.generateKey(LEAF_ALG, true, ['sign', 'verify'])) as CryptoKeyPair;
+  const now = Date.now();
+  const cert = await x509.X509CertificateGenerator.create({
+    serialNumber: serial(),
+    subject: `CN=${MANIFEST_CN}`,
+    issuer: ca.cert.subject,
+    notBefore: new Date(now - BACKDATE_MS),
+    notAfter: new Date(Math.min(now + tage * DAY_MS, ca.cert.notAfter.getTime())),
+    publicKey: keys.publicKey,
+    signingKey: ca.key,
+    signingAlgorithm: signingAlgOf(ca),
+    extensions: [
+      new x509.BasicConstraintsExtension(false, undefined, true),
+      new x509.KeyUsagesExtension(x509.KeyUsageFlags.digitalSignature, true),
+      new x509.ExtendedKeyUsageExtension([x509.ExtendedKeyUsage.codeSigning]),
       await x509.SubjectKeyIdentifierExtension.create(keys.publicKey),
       await x509.AuthorityKeyIdentifierExtension.create(ca.cert),
     ],

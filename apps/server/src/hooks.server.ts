@@ -9,7 +9,7 @@ import {
 } from '#lib/server/auth/sessions.ts';
 import { getPool } from '#lib/server/db/pool.ts';
 import { applySecurityHeaders } from '#lib/server/headers.ts';
-import { isPublicPath } from '#lib/server/request.ts';
+import { bodyPruefen, isPublicPath } from '#lib/server/request.ts';
 
 export const handle: Handle = async ({ event, resolve }) => {
   event.locals.sitzung = null;
@@ -17,6 +17,11 @@ export const handle: Handle = async ({ event, resolve }) => {
   event.locals.sitzungsToken = null;
 
   const path = event.url.pathname;
+  const zuGross = bodyPruefen(event.request, path);
+  if (zuGross) {
+    applySecurityHeaders(zuGross.headers);
+    return zuGross;
+  }
   const token = event.cookies.get(SESSION_COOKIE);
   if (token && path !== '/healthz' && !path.startsWith('/_app/')) {
     const pool = getPool();

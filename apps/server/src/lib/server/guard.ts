@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import type { PoolClient } from 'pg';
 import { withContext } from './db/context.ts';
 import { getPool } from './db/pool.ts';
-import { darf, type Recht, type Zugriff } from './auth/rights.ts';
+import { darf, inhaltsKontext, type Recht, type Zugriff } from './auth/rights.ts';
 import type { Sitzung } from './auth/sessions.ts';
 
 export interface Angemeldet {
@@ -32,4 +32,12 @@ export function handelnd(a: Angemeldet) {
 /** Runs database work with the area context of the request (Row Level Security). */
 export function mitKontext<T>(a: Angemeldet, fn: (client: PoolClient) => Promise<T>): Promise<T> {
   return withContext(getPool(), a.zugriff.kontext, fn);
+}
+
+/** Database work on contents: only the areas the person edits (inhaltsBereiche). */
+export function mitInhaltsKontext<T>(
+  a: Angemeldet,
+  fn: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  return withContext(getPool(), inhaltsKontext(a.zugriff), fn);
 }

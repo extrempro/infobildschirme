@@ -2,6 +2,37 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Medien, Playlists, Manifest (Phase 4)
+
+**Hintergrundaufträge**
+- pg-boss läuft **nur im Worker**. Der Server spricht nie mit pg-boss: Trigger melden neue Medien (`signage_medien`) und geänderte Inhalte (`signage_inhalte`, je Anweisung) per `NOTIFY`, der Worker hört mit `LISTEN` zu und legt die Aufträge an. So braucht die Anwendungsrolle keine Rechte am pg-boss-Schema.
+- Der Worker richtet als Eigentümer beim Start das Schema `pgboss` und die Warteschlangen ein (wie die Migrationen) und arbeitet danach mit der eigenen Anmelde-Rolle `signage_wk` (Mitglied nur von `signage_jobs`, nicht von `signage_rw`). Diese Rolle liest Inhalte, Gruppen und Bildschirme aller Bereiche (eigene RLS-Richtlinien `…_worker`) und schreibt nur Status und Meldung der Medien (Spaltenrechte), Varianten, Dateien und Manifeste.
+- Nach einem Neustart setzt der Worker Medien in „in_arbeit“ auf „neu“ zurück und holt verpasste Aufträge nach. Das setzt **einen** Worker voraus (wie bisher).
+- `manifest.bauen` wird mit `sendDebounced` (3 s) gebündelt und baut die Manifeste aller aktiven Bildschirme. Ein Manifest bekommt nur eine neue Version, wenn sich sein Inhalt ändert; dann meldet ein Trigger dem Gateway die neue Version.
+- Neu gegenüber Spec 15.3: `anmeldung.aufraeumen` (stündlich, abgelaufene Sitzungen und Anmeldevorgänge) und `dateien.aufraeumen` (täglich, Dateien ohne Medium und Variante nach einem Tag, Reste abgebrochener Uploads). Spec ergänzt.
+
+**Medienablage**
+- Docker-Volume `medien` (`MEDIEN_PFAD`), Dateien nach SHA-256: `dateien/ab/abcd…`. Uploads laufen in `eingang/`, die Arbeit des Workers in `arbeit/` auf demselben Volume (große Videos nicht im tmpfs).
+- Tabellen: `dateien` (nach SHA-256, ohne Bereich, Zugriff nur über Medien), `medien` (Bereich, Name, Fokuspunkt, Status) und `medien_varianten` (quer, hoch, vorschau). Das weicht von der Skizze in Spec 18 ab (dort Varianten und Fokuspunkt an `dateien`), weil dieselbe Datei in mehreren Bereichen vorkommen kann. Spec 18 angepasst.
+- Upload als **Rohdaten** (`application/octet-stream`, kein Multipart) an `/inhalte/medien/hochladen`: wird beim Empfang gehasht, die Art am Inhalt erkannt (JPEG, PNG, WebP, MP4/MOV, WebM; kein HEIC/SVG/PDF). Grenzen: Bilder 50 MB, Videos 2.048 MB (`MEDIEN_MAX_BILD_MB`, `MEDIEN_MAX_VIDEO_MB`). Nach Überschreiten liest der Server noch bis 32 MB weiter (ohne zu speichern), damit der Browser die Meldung bekommt. Alle anderen Anfragen begrenzt der Server auf 1 MiB, weil `BODY_SIZE_LIMIT` für den Upload aufgehoben ist.
+- Bilder: Zuschnitt quer 1920 × 1080 und hoch 1080 × 1920 um den Fokuspunkt (Vorgabe Mitte), EXIF-Drehung angewendet, Metadaten entfernt, WebP. Kleinere Bilder werden vergrößert, die Oberfläche weist darauf hin.
+- Videos: erste Videospur, Ton/Untertitel/Metadaten entfernt, H.264 High, yuv420p, höchstens 1920 × 1080 (hochkant 1080 × 1920), höchstens 60 Bilder/s, nicht vergrößert, `faststart`, höchstens 30 Minuten. Ein Video hat **eine** Fassung in seiner Ausrichtung; die andere Ausrichtung überspringt es (Spec 7.2).
+- Ein neuer Fokuspunkt setzt das Medium auf „neu“; bis die neuen Zuschnitte fertig sind, laufen die alten weiter.
+
+**Manifest und Signatur**
+- Signatur: ECDSA P-256 mit SHA-256 (DER, base64) über die UTF-8-Bytes des Manifest-Textes. Der Umschlag trägt `inhalt` als Text, damit der Player genau die signierten Bytes prüft (kein Kanonisieren im Go-Agent). `version` = erste 32 Hex-Zeichen des SHA-256 von `inhalt`.
+- Eigenes Zertifikat „Manifest-Signatur“ aus der Zwischen-CA mit `codeSigning` (`ca manifest`), Schlüssel als Docker-Secret `manifest_signatur_key`. Der Player vertraut nur der Wurzel-CA aus der Kopplung. Ohne Schlüssel baut der Worker keine Manifeste.
+- Der Agent holt das Manifest über das Gateway (`GET /v1/manifest`, mTLS, ETag), nicht über den Server: das Gateway ist der einzige Dienst mit Client-Zertifikaten. Die Dateien folgen in Phase 5 auf demselben Weg.
+- Inhalt in Etappe 1: Bildschirm, Layout „Vollbild“, Abschaltzeit, Standard-Einträge mit fester Uhrzeit, Playlists mit den Dateien der passenden Ausrichtung, Dateiliste. Ausnahmen, Sonder-Einträge, Daten-Schnappschüsse und Notfall kommen mit Etappe 2 hinzu.
+
+**Umfang in Phase 4**
+- Zuweisung im Zeitplan nur „täglich, Uhrzeit“; das Datenmodell kennt schon Tage und Gültigkeit. Ein Ende vor dem Beginn läuft über Mitternacht, 00:00 als Ende ist Mitternacht.
+- Überschneidungen fester Einträge einer Gruppe werden beim Speichern abgelehnt. Kommen sie trotzdem vor, gewinnt im Player der später beginnende Eintrag (eindeutig auf allen Playern).
+- Abschaltzeit „Am Wochenende aus“: Samstag und Sonntag ganztägig aus.
+- Die Ausrichtung einer Playlist bestimmt, für welche Bildschirme ihre Folien gelten (quer, hoch, beides).
+- Inhalte bearbeiten Redaktion, Lokale Redaktion und Verwaltung. „Bildschirme pflegen“ darf laut Spec 4.2 Inhalte zuweisen; das folgt mit den Zeitplänen in Etappe 2, weil die Rolle je Standort gilt und Gruppen je Bereich.
+- Image: Worker, Gateway und CA-Werkzeug werden mit Vite gebündelt (`build-dienste/`), weil Node keine TypeScript-Dateien aus `node_modules` ausführt und `pnpm deploy` die Workspace-Pakete dorthin kopiert. In der Entwicklung laufen sie weiter direkt aus `src/`.
+
 ## 2026-12 – Sicherheitsfunde in Unterabhängigkeiten
 
 - **glob 14.0.6 und minimatch 11.0.9** per pnpm-Override unter `node-pg-migrate` (moderate Funde). Entfernen, sobald `node-pg-migrate` 9.0.1 oder neuer älter als 14 Tage ist und übernommen wird.
@@ -79,8 +110,9 @@ Selbst entschieden:
 | `signage_rw` | nein | Rechte der Anwendung (Lesen/Schreiben, Protokoll nur anhängen) |
 | `signage_jobs` | nein | Zusätzliche Rechte für Aufträge (z. B. Protokoll bereinigen) |
 | `signage_app` | ja | Anmeldung des Servers, Mitglied von `signage_rw` |
+| `signage_wk` | ja | Anmeldung des Workers für Aufträge, Mitglied von `signage_jobs` (ab Phase 4) |
 
-Ab Phase 4 bekommt der Worker für die Aufträge eine eigene Anmelde-Rolle mit `signage_rw` und `signage_jobs`.
+Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `signage_wk` an, Mitglied nur von `signage_jobs` (siehe Phase 4). Das Gateway nutzt `signage_gw` (nur Funktionen `gateway_*`).
 
 ## 2026-12 – Bereichskontext
 
@@ -91,4 +123,4 @@ Ab Phase 4 bekommt der Worker für die Aufträge eine eigene Anmelde-Rolle mit `
 
 - TypeScript 6.0 statt 7.0: `typescript-eslint` unterstützt TypeScript 7 noch nicht.
 - SvelteKit 3: Konfiguration im Vite-Plugin (`vite.config.ts`), kein `svelte.config.js`; Pfad-Alias über Subpath-Imports (`#lib/*` in `package.json`), den auch Node direkt versteht (Worker).
-- Node 24 führt TypeScript-Dateien direkt aus (Type Stripping); der Worker braucht deshalb keinen Build.
+- Node 24 führt TypeScript-Dateien direkt aus (Type Stripping); in der Entwicklung brauchen Worker und Gateway keinen Build. Im Image sind sie gebündelt (Phase 4).

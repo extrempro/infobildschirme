@@ -67,3 +67,6 @@ export const kopplungGeraetLimit = new RateLimiter(
 );
 /** Fetching the certificate (agents poll every few seconds). */
 export const abholLimit = new RateLimiter(limitFromEnv('RATE_LIMIT_ABHOLEN_IP', 1200), WINDOW_MS);
+
+/** Media uploads per person (spec 7.1). */
+export const uploadLimit = new RateLimiter(limitFromEnv('RATE_LIMIT_UPLOAD', 120), WINDOW_MS);

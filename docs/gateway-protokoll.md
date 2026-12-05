@@ -1,6 +1,6 @@
 # Player-Protokoll (Version 1)
 
-Beschreibung für den Agent auf dem Player (Etappe 1, Phase 5). Grundlage: Spec 3.2 und 6.1–6.3. Quelltext: `apps/server/src/lib/server/kopplung.ts`, `apps/server/src/lib/server/gateway/`.
+Beschreibung für den Agent auf dem Player (Etappe 1, Phase 5). Grundlage: Spec 3.2, 6.1–6.3, 6.5 und 6.7. Quelltext: `apps/server/src/lib/server/kopplung.ts`, `apps/server/src/lib/server/gateway/`.
 
 ## 1. Koppeln (HTTPS über den Reverse Proxy)
 
@@ -63,7 +63,7 @@ Das Gerätezertifikat gilt 1 Jahr, `CN` und der URI-Name `urn:infobildschirme:pl
 | Typ | Inhalt |
 |---|---|
 | `command` | `{"v":1,"typ":"command","id":"<uuid>","befehl":"neu_laden" \| "neu_starten" \| "identifizieren"}` |
-| `manifest` | `{"v":1,"typ":"manifest","version":"…"}` (ab Phase 4) |
+| `manifest` | `{"v":1,"typ":"manifest","version":"<32 Hex-Zeichen>"}` – direkt nach `hello` (aktueller Stand) und bei jeder neuen Version. Weicht die Version vom geladenen Manifest ab: Manifest holen (Abschnitt 3) |
 
 ### Schließen
 
@@ -76,7 +76,52 @@ Das Gerätezertifikat gilt 1 Jahr, `CN` und der URI-Name `urn:infobildschirme:pl
 
 Nach Verbindungsabbruch verbindet der Agent mit wachsender Pause neu (1 s bis 5 min, mit Zufall). Ohne Verbindung spielt er den letzten Stand weiter.
 
-## 3. Status in der Verwaltung (Spec 6.2)
+## 3. Manifest holen (HTTPS, mTLS)
+
+`GET https://gateway.signage.example.com:8443/v1/manifest` – gleiche TLS-Einstellungen und Zertifikatsprüfung wie beim WebSocket.
+
+| Antwort | Bedeutung |
+|---|---|
+| `200` mit Umschlag (unten), `ETag: "<version>"` | Aktuelles Manifest |
+| `304` | Unverändert (Anfrage mit `If-None-Match: "<version>"`) |
+| `404 {"code":"kein_manifest"}` | Für den Bildschirm gibt es noch kein Manifest: Rückfall zeigen |
+| `401` / `403` | Zertifikat ungültig / gesperrt, ersetzt oder unbekannt |
+
+### Umschlag
+
+```json
+{
+  "version": "0123456789abcdef0123456789abcdef",
+  "erstellt_am": "2027-01-13T10:00:00.000Z",
+  "inhalt": "{\"abschaltzeit\":…}",
+  "signatur": "<base64, ECDSA P-256 / SHA-256, DER>",
+  "zertifikat": "-----BEGIN CERTIFICATE-----\n… (Signatur-Zertifikat, dann Zwischen-CA)"
+}
+```
+
+### Prüfen, bevor umgeschaltet wird
+
+1. Kette: erstes Zertifikat von der Zwischen-CA signiert, Zwischen-CA von der **Wurzel-CA aus der Kopplung**, beide gültig; Zwischen-CA ist eine CA; das erste Zertifikat hat den Verwendungszweck `codeSigning` (1.3.6.1.5.5.7.3.3).
+2. Signatur über die UTF-8-Bytes von `inhalt` (genau diese Bytes, nicht neu formatieren).
+3. `version` = erste 32 Hex-Zeichen von SHA-256(`inhalt`).
+4. `inhalt` parsen und gegen das Schema prüfen (`packages/manifest`, `manifestSchema`).
+5. Alle Dateien aus `dateien` laden und ihre SHA-256 prüfen (Phase 5), erst dann umschalten. Schlägt etwas fehl: alten Stand behalten.
+
+### Inhalt (Schema 1)
+
+| Feld | Bedeutung |
+|---|---|
+| `schema` | `1` |
+| `bildschirm` | `id`, `kuerzel` (`S-01`), `name`, `ausrichtung` (`quer`/`hoch`), `aufloesung` (`breite`, `hoehe` in Pixeln, bei hoch gedreht), `zeitzone` (`Europe/Berlin`) |
+| `layout` | Etappe 1: `{"art":"vollbild","zonen":[{"id":"haupt"}]}` |
+| `abschaltzeit` | `{"aus_ab":"23:00","an_um":"06:00","wochenende":false}` oder `null` |
+| `zeitplan` | Standard-Einträge: `id`, `art` `"standard"`, `modus` `"fest"`, `playlist_id`, `tage` (1 = Montag … 7 = Sonntag), `von`, `bis` (`HH:MM`, `bis` auch `24:00`; Ende vor Beginn = über Mitternacht), `gueltig_ab`, `gueltig_bis` (`JJJJ-MM-TT` oder `null`) |
+| `playlists` | `id`, `name`, `folien`: `id`, `art` (`bild`/`video`), `dauer_ms`, `datei` (SHA-256 der Fassung für diese Ausrichtung) |
+| `dateien` | `sha256`, `groesse` (Bytes), `mime` (`image/webp`, `video/mp4`) |
+
+Was gerade läuft, rechnet der Player mit `aufloesen(planAus(manifest), jetzt)` aus `packages/schedule` und `packages/manifest` (Spec 9.2): Abschaltzeit → aus; sonst fester Eintrag → Playlist; sonst Rückfall.
+
+## 4. Status in der Verwaltung (Spec 6.2)
 
 | Status | Bedingung |
 |---|---|

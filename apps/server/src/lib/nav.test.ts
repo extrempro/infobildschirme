@@ -3,41 +3,44 @@ import { MAX_HAUPTBEREICHE, activeItem, buildNav, currentSub, isCurrent } from '
 
 describe('Navigation', () => {
   it('zeigt Bereiche nur mit dem Recht (weglassen statt ausgrauen)', () => {
-    expect(buildNav({ verwaltung: false, bildschirme: false }).map((i) => i.label)).toEqual([
-      'Übersicht',
-    ]);
-    expect(buildNav({ verwaltung: false, bildschirme: true }).map((i) => i.label)).toEqual([
-      'Übersicht',
-      'Bildschirme',
-    ]);
-    expect(buildNav({ verwaltung: true, bildschirme: true }).map((i) => i.label)).toEqual([
-      'Übersicht',
-      'Bildschirme',
-      'Verwaltung',
-    ]);
+    expect(
+      buildNav({ verwaltung: false, bildschirme: false, inhalte: false }).map((i) => i.label),
+    ).toEqual(['Übersicht']);
+    expect(
+      buildNav({ verwaltung: false, bildschirme: true, inhalte: false }).map((i) => i.label),
+    ).toEqual(['Übersicht', 'Bildschirme']);
+    expect(
+      buildNav({ verwaltung: true, bildschirme: true, inhalte: true }).map((i) => i.label),
+    ).toEqual(['Übersicht', 'Bildschirme', 'Inhalte', 'Zeitpläne', 'Verwaltung']);
+  });
+
+  it('Inhalte und Zeitpläne für die Redaktion', () => {
+    const nav = buildNav({ verwaltung: false, bildschirme: true, inhalte: true });
+    expect(nav.map((i) => i.label)).toEqual(['Übersicht', 'Bildschirme', 'Inhalte', 'Zeitpläne']);
+    expect(nav[2]!.sub?.map((s) => s.label)).toEqual(['Medien', 'Playlists']);
   });
 
   it('Koppeln und Gruppen nur für die Verwaltung', () => {
-    const red = buildNav({ verwaltung: false, bildschirme: true })[1]!;
+    const red = buildNav({ verwaltung: false, bildschirme: true, inhalte: false })[1]!;
     expect(red.sub?.map((s) => s.label)).toEqual(['Liste']);
-    const it = buildNav({ verwaltung: true, bildschirme: true })[1]!;
+    const it = buildNav({ verwaltung: true, bildschirme: true, inhalte: true })[1]!;
     expect(it.sub?.map((s) => s.label)).toEqual(['Liste', 'Gruppen', 'Koppeln']);
   });
 
   it('markiert den passendsten Unterbereich', () => {
-    const sub = buildNav({ verwaltung: true, bildschirme: true })[1]!.sub!;
+    const sub = buildNav({ verwaltung: true, bildschirme: true, inhalte: true })[1]!.sub!;
     expect(currentSub(sub, '/bildschirme/gruppen')?.label).toBe('Gruppen');
     expect(currentSub(sub, '/bildschirme/1234')?.label).toBe('Liste');
   });
 
   it('hat höchstens fünf Hauptbereiche', () => {
-    expect(buildNav({ verwaltung: true, bildschirme: true }).length).toBeLessThanOrEqual(
-      MAX_HAUPTBEREICHE,
-    );
+    expect(
+      buildNav({ verwaltung: true, bildschirme: true, inhalte: true }).length,
+    ).toBeLessThanOrEqual(MAX_HAUPTBEREICHE);
   });
 
   it('findet den aktiven Hauptbereich', () => {
-    const nav = buildNav({ verwaltung: true, bildschirme: true });
+    const nav = buildNav({ verwaltung: true, bildschirme: true, inhalte: true });
     expect(activeItem(nav, '/')?.label).toBe('Übersicht');
     expect(activeItem(nav, '/verwaltung/benutzer/x')?.label).toBe('Verwaltung');
     expect(activeItem(nav, '/konto')).toBeUndefined();

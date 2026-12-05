@@ -10,5 +10,9 @@
   "scripts": {
     "test": "vitest run --passWithNoTests",
     "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@infobildschirme/schedule": "workspace:*",
+    "zod": "4.6.7"
   }
 }

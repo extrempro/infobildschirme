@@ -11,7 +11,8 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/db_owner_password
       APP_DB_PASSWORD_FILE: /run/secrets/db_app_password
       GATEWAY_DB_PASSWORD_FILE: /run/secrets/db_gateway_password
-    secrets: [db_owner_password, db_app_password, db_gateway_password]
+      WORKER_DB_PASSWORD_FILE: /run/secrets/db_worker_password
+    secrets: [db_owner_password, db_app_password, db_gateway_password, db_worker_password]
     volumes:
       - db:/var/lib/postgresql
       - ./db/init:/docker-entrypoint-initdb.d:ro
@@ -28,11 +29,22 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
     restart: unless-stopped
-    command: ['node', 'src/worker.ts']
+    command: ['node', 'build-dienste/worker.js']
     environment:
+      # Migrationen und Einrichtung von pg-boss als Eigentümer
       MIGRATION_DATABASE_URL: postgres://signage_owner@db:5432/signage
       MIGRATION_DATABASE_PASSWORD_FILE: /run/secrets/db_owner_password
-    secrets: [db_owner_password]
+      # Hintergrundaufträge mit eigener Rolle (liest alle Bereiche, schreibt Varianten und Manifeste)
+      JOBS_DATABASE_URL: postgres://signage_wk@db:5432/signage
+      JOBS_DATABASE_PASSWORD_FILE: /run/secrets/db_worker_password
+      MEDIEN_PFAD: /data/medien
+      # Signatur der Manifeste (Zertifikat aus der eigenen CA, siehe deploy/README.md)
+      MANIFEST_SIGNATUR_KEY_FILE: /run/secrets/manifest_signatur_key
+      MANIFEST_SIGNATUR_CERT_FILE: /run/ca/manifest.crt.pem
+    secrets: [db_owner_password, db_worker_password, manifest_signatur_key]
+    volumes:
+      - medien:/data/medien
+      - ./ca:/run/ca:ro
     healthcheck:
       disable: true
     depends_on:
@@ -64,9 +76,15 @@ services:
       # Client-IP hinter dem Reverse Proxy (für Protokoll und Ratenbegrenzung)
       ADDRESS_HEADER: ${ADDRESS_HEADER:-}
       XFF_DEPTH: ${XFF_DEPTH:-1}
+      # Medien (Uploads); Grenzen in MB
+      MEDIEN_PFAD: /data/medien
+      MEDIEN_MAX_BILD_MB: ${MEDIEN_MAX_BILD_MB:-50}
+      MEDIEN_MAX_VIDEO_MB: ${MEDIEN_MAX_VIDEO_MB:-2048}
+      RATE_LIMIT_UPLOAD: ${RATE_LIMIT_UPLOAD:-120}
     secrets: [db_app_password, settings_key, oidc_client_secret, ca_intermediate_key]
     volumes:
       - ./ca:/run/ca:ro
+      - medien:/data/medien
     ports:
       - '${BIND:-127.0.0.1}:${PORT:-80}:3000'
     depends_on:
@@ -83,7 +101,7 @@ services:
     image: ${IMAGE:-infobildschirme:dev}
     profiles: [gateway]
     restart: unless-stopped
-    command: ['node', 'src/gateway.ts']
+    command: ['node', 'build-dienste/gateway.js']
     environment:
       GATEWAY_DATABASE_URL: postgres://signage_gw@db:5432/signage
       GATEWAY_DATABASE_PASSWORD_FILE: /run/secrets/db_gateway_password
@@ -121,9 +139,15 @@ secrets:
     file: ./secrets/ca_intermediate_key
   gateway_tls_key:
     file: ./secrets/gateway_tls_key
+  db_worker_password:
+    file: ./secrets/db_worker_password
+  manifest_signatur_key:
+    file: ./secrets/manifest_signatur_key
 
 volumes:
   db:
+  # Medien nach SHA-256 (Uploads, Varianten); gehört in die Sicherung
+  medien:
 
 networks:
   intern:

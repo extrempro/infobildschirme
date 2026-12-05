@@ -3,7 +3,7 @@
 Automatisch: axe-core in jedem E2E-Test (Profile Desktop, Tablet, Handy), Ziel: keine Verstöße „serious“ und „critical“ (`e2e/tests/a11y.ts`). Lighthouse CI mit Barrierefreiheit ≥ 95 folgt (offen, siehe unten).
 Automatische Tests finden nur einen Teil der Probleme. Diese Checkliste wird bei jedem neuen Screen manuell geprüft.
 
-> **Stand:** Etappe 1, Phase 3 (Bildschirme, Koppeln, Gruppen, Standorte). ✅ heißt: durch Umsetzung und automatische Tests belegt. ⚠️ heißt: umgesetzt, die manuelle Prüfung (Tastatur, Zoom, Screenreader, echte Geräte) steht aus.
+> **Stand:** Etappe 1, Phase 4 (Medien, Playlists, Zeitpläne). ✅ heißt: durch Umsetzung und automatische Tests belegt. ⚠️ heißt: umgesetzt, die manuelle Prüfung (Tastatur, Zoom, Screenreader, echte Geräte) steht aus.
 
 Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 
@@ -24,6 +24,11 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 | Bildschirm-Detail (Fakten, Gerät, Befehle, Sperren) | ✅ `bildschirme.spec.ts` | ❌ | Sperren mit Bestätigungsdialog; Befehlsergebnisse als Tabelle |
 | Bildschirm koppeln (Code, Gerät prüfen, anlegen) | ✅ `bildschirme.spec.ts` | ❌ | Ausrichtung als Radiogruppe mit `fieldset`/`legend` |
 | Gruppen, Standorte | ✅ `bildschirme.spec.ts` | ❌ | |
+| Inhalte › Medien (Liste, Hochladen) | ✅ `inhalte.spec.ts` | ❌ | Datei-Feld mit Hinweis zu Formaten und Grenzen; Fortschritt als `progress` mit sichtbarem Label; Fehler am Feld mit `aria-invalid`; Status als Chip mit Wort („Wird umgerechnet“, „Fertig“, „Fehler“ mit Meldung) |
+| Medium (Name, Fokuspunkt, Fassungen, Löschen) | ✅ `inhalte.spec.ts` | ❌ | Fokuspunkt per Klick **oder** Pfeiltasten auf der Bildfläche (Knopf mit Name, der die Werte nennt) **oder** Zahlenfelder; Rahmen der Zuschnitte durch Linienart unterschieden (durchgezogen/gestrichelt), Legende als Text; Fassungen mit Alternativtext; Videos ohne Ton, `controls` |
+| Inhalte › Playlists (Liste, anlegen) | ✅ `inhalte.spec.ts` | ❌ | Zuweisung als Chip mit Wort („Entwurf“, „1 Eintrag“) |
+| Playlist (Folien, Reihenfolge, Dauer, Zeitplan, Einstellungen) | ✅ `inhalte.spec.ts` | ❌ | Reihenfolge mit Pfeil-Knöpfen (kein Ziehen, 2.5.7), Name nennt Folie und Richtung; der Fokus bleibt beim Verschieben am Knopf der Folie; Dauer-Feld mit verstecktem Label je Folie und Fehler am Feld |
+| Zeitpläne (Einträge, Abschaltzeit je Gruppe) | ✅ `inhalte.spec.ts` | ❌ | Je Gruppe ein Abschnitt (Landmark mit Gruppennamen); native Zeitfelder; Überschneidung als `role="alert"` mit Name des anderen Eintrags; Beenden mit Bestätigungsdialog |
 | Fehlerseite (Kein Zugriff) | ✅ `rechte.spec.ts` (Inhalt) | ❌ | axe noch nicht auf der Fehlerseite |
 
 ## Prüfpunkte
@@ -43,7 +48,8 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 | Zoom | Text bis 200 % (1.4.4) | ❌ | Manuelle Prüfung offen |
 | Kontrast | Text 4,5:1, Bedienelemente 3:1 (1.4.3, 1.4.11) | ✅ | Farben aus den Design-Bausteinen; axe-core ohne Verstöße |
 | Farbe | Keine Information nur über Farbe (1.4.1) | ✅ | Status als Text („Aktiv“, „Gesperrt“, „Eingeladen“); Bildschirm-Status als Chip mit Wort („Online“, „Warnung“ mit Grund, „Offline“, „Noch nie verbunden“) |
-| Aktualisierung | Inhalt ändert sich ohne Zutun (Befehlsergebnis) | ⚠️ | Seite lädt nur, solange ein Befehl auf sein Ergebnis wartet (höchstens 20 s); Ansage für Screenreader noch prüfen |
+| Aktualisierung | Inhalt ändert sich ohne Zutun (Befehlsergebnis, Umrechnen von Medien) | ⚠️ | Seite lädt nur, solange ein Befehl auf sein Ergebnis wartet (höchstens 20 s) bzw. solange Medien umgerechnet werden (alle 3 s, nur bei sichtbarem Tab); Hinweis „Wird umgerechnet“ in einem `role="status"`-Bereich; Ansage für Screenreader noch prüfen |
+| Ziehen | Keine Funktion nur durch Ziehen (2.5.7) | ✅ | Reihenfolge der Folien mit Pfeil-Knöpfen; Fokuspunkt auch per Tastatur und Zahlenfeld |
 | Bewegung | `prefers-reduced-motion` (2.3.3) | ✅ | Global; Anmeldebild steht still (E2E prüft `animation: none`) |
 | Bewegung | Anmeldeseite: weicher Folienwechsel ohne Pause-Knopf (2.2.2) | ⚠️ | **Bewusste Ausnahme** laut Spec 5.4: rein dekorativ, 12 s Zyklus, steht bei „Bewegung reduzieren“ still |
 | Ziele | Klickflächen 44 px | ✅ | Knöpfe, Felder, Menüeinträge `--size-touch`; Textknöpfe („Entfernen“) ebenfalls 44 px hoch |

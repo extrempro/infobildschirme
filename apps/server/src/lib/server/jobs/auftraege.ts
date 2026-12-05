@@ -1,0 +1,162 @@
+// Background jobs (spec 15.3). The handlers work with the jobs role (no RLS area context,
+// see migration 0004) and are called by pg-boss in the worker container.
+import type { Pool } from 'pg';
+import { entfernen, resteEntfernen } from '../medien/ablage.ts';
+import { bildUmrechnen, MedienFehler, videoUmrechnen, type Ergebnis } from '../medien/umrechnen.ts';
+import { manifesteBauen, type BauErgebnis } from '../manifest/bauen.ts';
+import type { Signierer } from '../manifest/signatur.ts';
+
+export type Log = (msg: string) => void;
+
+const FEHLER_ALLGEMEIN = 'Umrechnen fehlgeschlagen. Lade die Datei noch einmal hoch.';
+
+/**
+ * Converts one medium. Marks it „in_arbeit“, computes the variants and swaps them in one
+ * transaction – unless the medium changed meanwhile (new focal point: status back to „neu“),
+ * then the result is dropped and the next job does the work.
+ */
+export async function mediumUmrechnen(
+  pool: Pool,
+  root: string,
+  mediumId: string,
+  log: Log,
+): Promise<'fertig' | 'fehler' | 'uebersprungen'> {
+  const start = await pool.query<{
+    art: 'bild' | 'video';
+    original: string;
+    fokus_x: number;
+    fokus_y: number;
+  }>(
+    `UPDATE medien SET status = 'in_arbeit', geaendert_am = now()
+      WHERE id = $1 AND status = 'neu'
+      RETURNING art, original, fokus_x, fokus_y`,
+    [mediumId],
+  );
+  const m = start.rows[0];
+  if (!m) return 'uebersprungen';
+
+  let ergebnis: Ergebnis;
+  try {
+    ergebnis =
+      m.art === 'bild'
+        ? await bildUmrechnen(root, m.original, { x: m.fokus_x, y: m.fokus_y })
+        : await videoUmrechnen(root, m.original);
+  } catch (err) {
+    const meldung = err instanceof MedienFehler ? err.message : FEHLER_ALLGEMEIN;
+    if (!(err instanceof MedienFehler)) {
+      log(`Medium ${mediumId}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    await pool.query(
+      `UPDATE medien SET status = 'fehler', fehler = $2, geaendert_am = now()
+        WHERE id = $1 AND status = 'in_arbeit'`,
+      [mediumId, meldung],
+    );
+    return 'fehler';
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const v of ergebnis.varianten) {
+      await client.query(
+        `INSERT INTO dateien (sha256, mime, groesse, breite, hoehe, dauer_ms)
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (sha256) DO NOTHING`,
+        [v.sha256, v.mime, v.groesse, v.breite, v.hoehe, v.dauer_ms],
+      );
+    }
+    const fertig = await client.query(
+      `UPDATE medien SET status = 'fertig', fehler = NULL, geaendert_am = now()
+        WHERE id = $1 AND status = 'in_arbeit'`,
+      [mediumId],
+    );
+    if (fertig.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return 'uebersprungen';
+    }
+    await client.query('DELETE FROM medien_varianten WHERE medium_id = $1', [mediumId]);
+    for (const v of ergebnis.varianten) {
+      await client.query(
+        'INSERT INTO medien_varianten (medium_id, art, sha256) VALUES ($1, $2, $3)',
+        [mediumId, v.art, v.sha256],
+      );
+    }
+    await client.query('COMMIT');
+    return 'fertig';
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Media left in „in_arbeit“ by a stopped worker start again (single worker assumed). */
+export async function liegengebliebeneMedien(pool: Pool): Promise<{ id: string; art: string }[]> {
+  await pool.query("UPDATE medien SET status = 'neu' WHERE status = 'in_arbeit'");
+  const r = await pool.query<{ id: string; art: string }>(
+    "SELECT id, art FROM medien WHERE status = 'neu' ORDER BY erstellt_am",
+  );
+  return r.rows;
+}
+
+export async function mediumArt(pool: Pool, id: string): Promise<'bild' | 'video' | null> {
+  const r = await pool.query<{ art: 'bild' | 'video' }>(
+    "SELECT art FROM medien WHERE id = $1 AND status = 'neu'",
+    [id],
+  );
+  return r.rows[0]?.art ?? null;
+}
+
+export async function manifesteAktualisieren(
+  pool: Pool,
+  signierer: Signierer | null,
+  log: Log,
+): Promise<BauErgebnis | null> {
+  if (!signierer) {
+    log('Manifest-Signatur nicht eingerichtet – Manifeste werden nicht gebaut');
+    return null;
+  }
+  const ergebnis = await manifesteBauen(pool, signierer);
+  if (ergebnis.neu > 0) log(`Manifeste: ${ergebnis.neu} von ${ergebnis.bildschirme} neu`);
+  return ergebnis;
+}
+
+/** Spec 12.1: deletes log entries older than the configured retention. */
+export async function protokollBereinigen(pool: Pool): Promise<number> {
+  const e = await pool.query<{ wert: unknown }>(
+    "SELECT wert FROM einstellungen WHERE schluessel = 'protokoll.aufbewahrung_tage'",
+  );
+  const tage = Number(e.rows[0]?.wert ?? 90);
+  const r = await pool.query<{ n: string }>('SELECT audit_log_bereinigen($1) AS n', [tage]);
+  return Number(r.rows[0]?.n ?? 0);
+}
+
+export async function kopplungenAufraeumen(pool: Pool): Promise<number> {
+  const r = await pool.query<{ n: string }>('SELECT kopplungen_aufraeumen() AS n');
+  return Number(r.rows[0]?.n ?? 0);
+}
+
+/** Expired sessions (idle limit from spec 5.3) and login steps. */
+export async function anmeldungAufraeumen(pool: Pool, leerlaufMin = 30): Promise<number> {
+  const r = await pool.query<{ n: string }>('SELECT anmeldung_aufraeumen($1) AS n', [leerlaufMin]);
+  return Number(r.rows[0]?.n ?? 0);
+}
+
+/**
+ * Removes files no medium and no variant uses any more (after a day, so a running upload or
+ * a player still on the previous manifest is not affected), plus leftovers of aborted work.
+ */
+export async function dateienAufraeumen(pool: Pool, root: string): Promise<number> {
+  const r = await pool.query<{ sha256: string }>(
+    `DELETE FROM dateien d
+      WHERE d.erstellt_am < now() - interval '1 day'
+        AND NOT EXISTS (SELECT 1 FROM medien m WHERE m.original = d.sha256)
+        AND NOT EXISTS (SELECT 1 FROM medien_varianten v WHERE v.sha256 = d.sha256)
+      RETURNING sha256`,
+  );
+  for (const { sha256 } of r.rows) {
+    await entfernen(root, sha256);
+  }
+  await resteEntfernen(root, 24 * 60 * 60 * 1000);
+  return r.rows.length;
+}

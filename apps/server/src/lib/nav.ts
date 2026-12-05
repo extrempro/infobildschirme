@@ -10,6 +10,7 @@ export interface NavItem {
 export interface NavRechte {
   verwaltung: boolean;
   bildschirme: boolean;
+  inhalte: boolean;
 }
 
 export const MAX_HAUPTBEREICHE = 5;
@@ -24,7 +25,17 @@ export function buildNav(rechte: NavRechte): NavItem[] {
     }
     items.push({ href: '/bildschirme', label: 'Bildschirme', sub });
   }
-  // Inhalte and Zeitpläne follow with their pages (phase 4).
+  if (rechte.inhalte) {
+    items.push({
+      href: '/inhalte',
+      label: 'Inhalte',
+      sub: [
+        { href: '/inhalte/medien', label: 'Medien' },
+        { href: '/inhalte/playlists', label: 'Playlists' },
+      ],
+    });
+    items.push({ href: '/zeitplaene', label: 'Zeitpläne' });
+  }
   if (rechte.verwaltung) {
     items.push({
       href: '/verwaltung',

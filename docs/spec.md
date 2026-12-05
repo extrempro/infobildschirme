@@ -1,6 +1,6 @@
 # Infobildschirme – Spezifikation
 
-Stand: Version 0.4 vom 05.12.2026 (Gateway mit eigenem TLS-Port; davor 0.3: Anmeldung) · Grundlage: klickbarer Entwurf, Architektur-Whiteboard, Design-Bausteine und die Entscheidungen aus der Planung.
+Stand: Version 0.5 vom 05.12.2026 (Medien, Manifest-Signatur, Aufräum-Aufträge; davor 0.4: Gateway mit eigenem TLS-Port) · Grundlage: klickbarer Entwurf, Architektur-Whiteboard, Design-Bausteine und die Entscheidungen aus der Planung.
 Diese Datei ist die Quelle der Wahrheit für den Funktionsumfang. Was hier nicht steht, wird nicht gebaut, ohne vorher nachzufragen. Offene Entscheidungen stehen in Abschnitt 20.
 
 Alle Beispiele in diesem Repository verwenden **Platzhalter** (Standort A, B, …, Mandant A, B, …, Produktion X, `example.com`, `10.0.0.0/24`). Echte Namen von Unternehmen, Personen, Standorten, Domains oder Adressen gehören nicht ins Repository.
@@ -205,6 +205,7 @@ JSON je Bildschirm, versioniert und signiert:
 - Daten-Schnappschüsse für dynamische Folien (Termine der nächsten 30 Tage, News), mit Zeitstempel.
 - Notfall-Zustand.
 Der Player berechnet daraus selbst, was gerade gilt (Abschnitt 9.2).
+- **Signatur:** ECDSA P-256 über den Manifest-Text mit einem eigenen Zertifikat aus der Zwischen-CA (Verwendungszweck codeSigning); der Player prüft gegen die Wurzel-CA aus der Kopplung. Der Agent holt das Manifest über das Gateway (mTLS). Format und Prüfschritte: `docs/gateway-protokoll.md`.
 
 ## 7. Inhalte
 
@@ -410,6 +411,8 @@ Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, d
 | `sicherung.lauf` | täglich zur eingestellten Uhrzeit |
 | `zertifikate.pruefen` (Ablauf überwachen, Warnung 14 Tage vorher; die Erneuerung stößt der Agent an) | täglich |
 | `kopplungen.aufraeumen` (wartende Geräte nach 24 Std.) | stündlich |
+| `anmeldung.aufraeumen` (abgelaufene Sitzungen und Anmeldevorgänge) | stündlich |
+| `dateien.aufraeumen` (Dateien ohne Medium nach einem Tag, Reste abgebrochener Uploads) | täglich |
 
 ### 15.4 Monitoring
 Prometheus-Endpunkt mit: Player je Status, letzter Heartbeat, Temperatur, Speicher; Alter des letzten erfolgreichen API-Abrufs; Länge der Job-Warteschlange; letzte Sicherung und Kopie außer Haus. Alarme regelt das Monitoring.
@@ -438,8 +441,9 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | `bildschirme` | bereich_id, gruppe_id, standort_id, mandant_id, Name, Ausrichtung, Auflösung, Status, letzter Heartbeat, Ring |
 | `player` | bildschirm_id, Gerätekennung (TPM), Zertifikat (Fingerabdruck, gültig bis, erneuert am), Version, Image, gesperrt |
 | `kopplungen` | Art (neu, erneut, Tausch), Code (gehasht), CSR, Gerätekennung, Netz der Anfrage, läuft ab, Versuche, Status |
-| `dateien` | sha256, MIME, Größe, Varianten (quer/hoch/seite), Fokuspunkt, Rechte bis |
-| `folien` | bereich_id, Art, Dauer, datei_id, vorlage, Felder (JSON), Hochformat |
+| `dateien` | sha256, MIME, Größe, Breite, Höhe, Dauer (Ablage nach Inhalt, ohne Bereich) |
+| `medien`, `medien_varianten` | bereich_id, Name, Art, Original (sha256), Fokuspunkt, Status; Varianten quer/hoch/vorschau → `dateien` (Rechte bis: Etappe 3) |
+| `folien` | bereich_id, Art, Dauer, medium_id, vorlage, Felder (JSON); Hochformat ergibt sich aus den Varianten |
 | `playlists`, `playlist_folien` | Name, Ausrichtung, Reihenfolge |
 | `kampagnen` | produktion_id, Start, Ende-Regel, Rechte bis, Einblendung, Häufigkeit, Tageszeiten, Gruppen |
 | `zeitplan_eintraege` | gruppe_id, Ebene, playlist_id, Tage, von, bis, Modus (fest/Spielplan), Gültigkeit, Termin |
@@ -453,6 +457,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | `benutzer`, `rollen_zuweisungen`, `einladungen`, `passkeys`, `totp`, `sitzungen` | Konten und Anmeldung |
 | `sso_gruppen`, `anmeldevorgaenge` | Zuordnung Gruppe → Rolle; laufende Anmeldeschritte (SSO, zweiter Faktor, Einladung) |
 | `befehle` | bildschirm_id, Art, Ergebnis, Zeit |
+| `manifeste` | bildschirm_id, Version, Inhalt, Signatur, Zertifikat (aktueller Stand je Bildschirm) |
 | `screenshots` | bildschirm_id, datei, Zeit (Löschung nach 30 Tagen) |
 | `notfaelle` | Bereich, Ziel, Text, von, bis |
 | `audit_log` | Zeit, Person, Bereich, Modul, Aktion, Objekt, Ergebnis, Details, IP gekürzt |
