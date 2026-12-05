@@ -2,6 +2,12 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Container-Image in der Registry
+
+- `.github/workflows/image.yml` baut `deploy/Dockerfile` bei jedem PR (nur Prüfung mit Rauchtest), bei jedem Merge in `main` (`:main`, `:sha-<commit>`) und bei jedem Versions-Tag (`:1.2.3`, `:1.2`) und lädt nach `ghcr.io/extrempro/infobildschirme`. Kein `:latest`: Der Betrieb nennt die Version ausdrücklich in `IMAGE`.
+- Nur Docker vom Runner und das `GITHUB_TOKEN` des Laufs (Recht `packages: write` nur in diesem Job), keine Actions von Dritten – weniger Lieferkette. Auf Build-Cache wird dafür verzichtet.
+- Ein Image zu einem vorhandenen Tag lässt sich von Hand nachbauen (`workflow_dispatch` mit Version), etwa für `v0.1.0`.
+
 ## 2026-12 – Player: Agent, Oberfläche, Image (Phase 5)
 
 **Mit der Person abgestimmt**

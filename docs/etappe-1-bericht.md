@@ -18,7 +18,7 @@ Tests beim Abschluss: rund 160 Unit-Tests (TypeScript), 48 Datenbank-Tests, 17 I
 
 - **Player-Image bauen und am Mini-PC testen** (Testplan in `os-image/README.md`): VA-API, CEC, Schreibschutz, Updates, Watchdog, Start ohne Netz.
 - **TPM** für den Geräteschlüssel (heute Datei 0600 hinter einer Schnittstelle); Secure Boot, verschlüsselter Datenträger, USB- und BIOS-Sperre.
-- **Bau des Container-Images** wird in der CI nicht geprüft.
+- **Bau des Container-Images** wird seit dem Workflow `image.yml` in der CI geprüft; das Image zu `v0.1.0` von Hand nachbauen (`deploy/README.md`).
 - **Lighthouse CI** (Barrierefreiheit ≥ 95) und die **manuellen** Prüfungen (Tastatur, Zoom, Screenreader) – `docs/a11y-wcag22.md`.
 - **Handbuch** gibt es noch nicht.
 - **Sicherheitsprüfung** mit unabhängigem Prüfer (ASVS L2) vor dem Pilot.

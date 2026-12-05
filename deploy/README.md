@@ -112,10 +112,33 @@ GRANT signage_jobs TO signage_wk;
 GRANT CONNECT ON DATABASE signage TO signage_wk;
 ```
 
+## Fertiges Image aus der Container-Registry
+
+Der Workflow `.github/workflows/image.yml` baut das Image bei jedem Versions-Tag und bei jedem Merge in `main` und legt es in der Container-Registry von GitHub ab:
+
+| Stand im Repository | Image |
+|---|---|
+| Tag `v0.1.0` | `ghcr.io/extrempro/infobildschirme:0.1.0` und `:0.1` |
+| Merge in `main` | `ghcr.io/extrempro/infobildschirme:main` und `:sha-<commit>` |
+
+Im Image stecken keine Geheimnisse; die kommen weiter als Docker-Secrets dazu. In `deploy/.env`:
+
+```sh
+IMAGE=ghcr.io/extrempro/infobildschirme:0.1.0
+```
+
+Ist das Paket auf GitHub privat, meldet sich der Server einmal an – mit einem Token, das nur Pakete lesen darf (klassisch mit `read:packages`):
+
+```sh
+docker login ghcr.io -u <GitHub-Konto>
+```
+
+Für einen schon vorhandenen Tag lässt sich das Image unter **Actions → Container-Image → Run workflow** mit der Version (z. B. `v0.1.0`) nachbauen.
+
 ## Aktualisieren
 
 ```sh
-docker compose pull            # bei fertigen Images, sonst: docker compose build
+docker compose pull            # mit IMAGE aus der Registry; ohne IMAGE: docker compose build
 docker compose up -d
 ```
 
