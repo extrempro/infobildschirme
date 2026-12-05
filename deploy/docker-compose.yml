@@ -10,7 +10,8 @@ services:
       POSTGRES_USER: signage_owner
       POSTGRES_PASSWORD_FILE: /run/secrets/db_owner_password
       APP_DB_PASSWORD_FILE: /run/secrets/db_app_password
-    secrets: [db_owner_password, db_app_password]
+      GATEWAY_DB_PASSWORD_FILE: /run/secrets/db_gateway_password
+    secrets: [db_owner_password, db_app_password, db_gateway_password]
     volumes:
       - db:/var/lib/postgresql
       - ./db/init:/docker-entrypoint-initdb.d:ro
@@ -55,12 +56,47 @@ services:
       OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
       OIDC_GROUPS_CLAIM: ${OIDC_GROUPS_CLAIM:-groups}
       OIDC_VERWALTUNG_GRUPPE: ${OIDC_VERWALTUNG_GRUPPE:-}
+      # Eigene CA für das Koppeln (ohne Schlüssel ist Koppeln aus), siehe deploy/README.md
+      CA_ROOT_CERT_FILE: /run/ca/wurzel.crt.pem
+      CA_INTERMEDIATE_CERT_FILE: /run/ca/zwischen.crt.pem
+      CA_INTERMEDIATE_KEY_FILE: /run/secrets/ca_intermediate_key
+      GATEWAY_URL: ${GATEWAY_URL:-wss://localhost:8443/v1/verbinden}
       # Client-IP hinter dem Reverse Proxy (für Protokoll und Ratenbegrenzung)
       ADDRESS_HEADER: ${ADDRESS_HEADER:-}
       XFF_DEPTH: ${XFF_DEPTH:-1}
-    secrets: [db_app_password, settings_key, oidc_client_secret]
+    secrets: [db_app_password, settings_key, oidc_client_secret, ca_intermediate_key]
+    volumes:
+      - ./ca:/run/ca:ro
     ports:
       - '${BIND:-127.0.0.1}:${PORT:-80}:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+      worker:
+        condition: service_started
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [intern]
+
+  # Player-Gateway (mTLS, eigener Port). Start mit: docker compose --profile gateway up -d
+  gateway:
+    image: ${IMAGE:-infobildschirme:dev}
+    profiles: [gateway]
+    restart: unless-stopped
+    command: ['node', 'src/gateway.ts']
+    environment:
+      GATEWAY_DATABASE_URL: postgres://signage_gw@db:5432/signage
+      GATEWAY_DATABASE_PASSWORD_FILE: /run/secrets/db_gateway_password
+      GATEWAY_PORT: 8443
+      GATEWAY_TLS_KEY_FILE: /run/secrets/gateway_tls_key
+      GATEWAY_TLS_CERT_FILE: /run/ca/gateway.crt.pem
+      CA_ROOT_CERT_FILE: /run/ca/wurzel.crt.pem
+      CA_INTERMEDIATE_CERT_FILE: /run/ca/zwischen.crt.pem
+    secrets: [db_gateway_password, gateway_tls_key]
+    volumes:
+      - ./ca:/run/ca:ro
+    ports:
+      - '${GATEWAY_BIND:-0.0.0.0}:${GATEWAY_PORT:-8443}:8443'
     depends_on:
       db:
         condition: service_healthy
@@ -79,6 +115,12 @@ secrets:
     file: ./secrets/settings_key
   oidc_client_secret:
     file: ./secrets/oidc_client_secret
+  db_gateway_password:
+    file: ./secrets/db_gateway_password
+  ca_intermediate_key:
+    file: ./secrets/ca_intermediate_key
+  gateway_tls_key:
+    file: ./secrets/gateway_tls_key
 
 volumes:
   db:

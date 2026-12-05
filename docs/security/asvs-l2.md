@@ -1,6 +1,6 @@
 # Sicherheitsnachweis – OWASP ASVS Stufe 2
 
-> **Stand:** Etappe 1, Phase 2 (Anmeldung, Rollen, Oberfläche).
+> **Stand:** Etappe 1, Phase 3 (Gateway und Koppeln).
 > **Grundlage:** OWASP ASVS **5.0.0**, Stufe 2. Verweise im Format `v5.0.0-<Kapitel>.<Abschnitt>.<Anforderung>` werden mit der ersten vollständigen Prüfung ergänzt.
 > **Letzte Prüfung:** noch keine. Erstprüfung mit unabhängigem Prüfer vor dem Pilot (Ende Etappe 2).
 
@@ -28,6 +28,9 @@ Status: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ offen · n/a nicht
 | **Container** | Server und Worker laufen als Benutzer `node`, Dateisystem schreibgeschützt (`read_only`), Datenbank nur im internen Netz, Server-Port standardmäßig nur an `127.0.0.1` | – | ⚠️ Bau des Images noch nicht in der CI geprüft |
 | **Abhängigkeiten** | Versionen gepinnt, keine Version jünger als 14 Tage (`minimumReleaseAge` in `pnpm-workspace.yaml`); Dependabot mit 7 Tagen Wartezeit; GitHub Actions auf Commit-SHA gepinnt | CI | ✅ |
 | **Statische Prüfung** | CodeQL (`security-extended`, TypeScript und Go), Semgrep (`p/default`, `p/typescript`, `p/golang`) | CI | ✅ |
-| **Ratenbegrenzung Kopplung und API** | – | – | ❌ Phase 3 |
-| **Player-Gateway (mTLS, Sperrliste, Schema)** | – | – | ❌ Phase 3 |
+| **Eigene CA** | Wurzel (P-384, 10 Jahre, Schlüssel offline), Zwischen-CA (P-384, 3 Jahre, `pathLen 0`, Schlüssel als Docker-Secret), Geräte- und Gateway-Zertifikate (P-256) mit passenden Key Usages; CA-Werkzeug überschreibt nie, Schlüsseldateien `0600` | `ca.test.ts` (Kette, Laufzeiten, Erweiterungen), OpenSSL-Kettenprüfung | ✅ |
+| **Koppeln** | Code 15 Minuten, als HMAC gespeichert, ein wartendes Gerät je Code; CSR muss EC P-256 mit gültiger Signatur sein; Inhaber setzt der Server; Zertifikat nur einmal abholbar; Bestätigung nur durch die Verwaltung; Ratenbegrenzung je Adresse, Gerätekennung und Person; Protokoll | `gateway.test.ts`, E2E `bildschirme.spec.ts` | ✅ |
+| **Player-Gateway** | mTLS (TLS 1.3, Kette bis zur eigenen Wurzel, `clientAuth` geprüft); bei jeder Verbindung Ablauf, Sperrliste und aktiver Player geprüft; Sperren trennt sofort (`NOTIFY`); Nachrichten gegen Schema (zod), höchstens 64 KiB, Binärrahmen abgelehnt; Befehle nur vom Server; Gateway-Rolle ohne Tabellenrechte | `gateway.test.ts`: Kopplung, mTLS, Heartbeat, Befehl mit Ergebnis, gesperrter Player abgewiesen, fremde CA, ohne Client-Zertifikat, ungültige Nachrichten | ✅ |
+| **Rechte an Bildschirmen** | Sicht per RLS nach Bereich oder Standort; Steuern nur Verwaltung und „Bildschirme pflegen“ am eigenen Standort (serverseitig je Aktion); Koppeln, Sperren, Gruppen, Standorte nur Verwaltung | `rights.test.ts`, E2E Redaktion (403) | ✅ |
+| **Ratenbegrenzung API** | – | – | ❌ mit der Player-API (Phase 4/5) |
 | **Uploads** | Prüfung am Inhalt, Größengrenzen, Verarbeitung nur im Worker | – | ❌ Phase 4 |

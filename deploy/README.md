@@ -2,7 +2,7 @@
 
 Server, Worker und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
 
-> **Stand:** Etappe 1, Phase 1 – eine leere Verwaltung. Anmeldung, Gateway und Sicherung folgen.
+> **Stand:** Etappe 1, Phase 3 – Verwaltung mit Anmeldung, Koppeln von Bildschirmen und Player-Gateway. Sicherung folgt.
 
 ## Voraussetzungen
 
@@ -34,6 +34,9 @@ Was beim ersten Start passiert:
 | `db_app_password` | Passwort der Anwendung | db (Einrichtung), server |
 | `settings_key` | App-Schlüssel (32 Byte, base64), verschlüsselt z. B. TOTP-Geheimnisse in der Datenbank. Verlust = alle Authenticator-Apps neu einrichten | server |
 | `oidc_client_secret` | Client-Secret der App beim Identity Provider (von Hand eintragen) | server |
+| `db_gateway_password` | Passwort der Gateway-Rolle (nur Funktionen `gateway_*`) | db (Einrichtung), gateway |
+| `ca_intermediate_key` | Schlüssel der Zwischen-CA; signiert die Gerätezertifikate. Leer = Koppeln aus | server |
+| `gateway_tls_key` | TLS-Schlüssel des Gateways | gateway |
 
 - Die Dateien liegen in `deploy/secrets/` (steht in `.gitignore`) und gehören zusätzlich in den Passwort-Tresor.
 - `db_app_password` wird nur beim **ersten** Start der Datenbank gesetzt. Zum Wechseln: `ALTER ROLE signage_app PASSWORD '…'` als Eigentümer, dann das Secret ändern und den Server neu starten.
@@ -51,6 +54,8 @@ Was beim ersten Start passiert:
 | `OIDC_GROUPS_CLAIM` | Claim mit den Gruppen im ID-Token | `groups` |
 | `OIDC_VERWALTUNG_GRUPPE` | Gruppe, die immer die Rolle Verwaltung (IT) ergibt | – |
 | `ADDRESS_HEADER`, `XFF_DEPTH` | Client-Adresse hinter dem Reverse Proxy (Protokoll, Ratenbegrenzung) | – / `1` |
+| `GATEWAY_URL` | Adresse, mit der sich die Player verbinden (`wss://…:8443/v1/verbinden`) | `wss://localhost:8443/v1/verbinden` |
+| `GATEWAY_BIND`, `GATEWAY_PORT` | Adresse und Port des Gateways auf dem Host | `0.0.0.0` / `8443` |
 
 ## Anmeldung einrichten
 
@@ -58,6 +63,36 @@ Was beim ersten Start passiert:
 2. Client-ID und Aussteller in `deploy/.env`, das Client-Secret in `deploy/secrets/oidc_client_secret`.
 3. `OIDC_VERWALTUNG_GRUPPE` auf die Gruppe der IT setzen. Wer in dieser Gruppe ist, hat nach der ersten Anmeldung die Rolle Verwaltung und legt unter **Verwaltung › SSO-Gruppen** die übrigen Zuordnungen an.
 4. Lokale Konten (Bereich C, externe Partner) unter **Verwaltung › Einladungen**: Der Link wird einmal angezeigt und ist 7 Tage gültig.
+
+## Koppeln einrichten (eigene CA und Gateway)
+
+Einmalig, **auf einem vertrauenswürdigen Rechner** (nicht auf dem Server). Das Werkzeug liegt im Image und im Repository (`pnpm --filter @infobildschirme/server ca …`).
+
+```sh
+# 1. Wurzel-CA (10 Jahre). Den Schlüssel danach verschlüsselt und offline im Passwort-Tresor ablegen und hier löschen.
+node apps/server/src/ca-cli.ts wurzel ./ca-einrichtung
+# 2. Zwischen-CA (3 Jahre)
+node apps/server/src/ca-cli.ts zwischen ./ca-einrichtung/wurzel.key.pem ./ca-einrichtung/wurzel.crt.pem ./ca-einrichtung
+# 3. Gateway-Zertifikat (397 Tage) für den Hostnamen, unter dem die Player das Gateway erreichen
+node apps/server/src/ca-cli.ts gateway ./ca-einrichtung/zwischen.key.pem ./ca-einrichtung/zwischen.crt.pem ./ca-einrichtung gateway.signage.example.com
+```
+
+Danach auf dem Server:
+
+| Datei | Ziel |
+|---|---|
+| `wurzel.crt.pem`, `zwischen.crt.pem`, `gateway.crt.pem` | `deploy/ca/` (öffentlich, steht in `.gitignore`) |
+| `zwischen.key.pem` | Inhalt nach `deploy/secrets/ca_intermediate_key`, zusätzlich in den Passwort-Tresor |
+| `gateway.key.pem` | Inhalt nach `deploy/secrets/gateway_tls_key` |
+| `wurzel.key.pem` | **nicht** auf den Server – nur offline im Passwort-Tresor |
+
+`GATEWAY_URL` in `deploy/.env` auf `wss://gateway.signage.example.com:8443/v1/verbinden` setzen, Port 8443 in der Firewall öffnen (oder am Proxy als reine TCP-Weiterleitung, ohne TLS-Ende) und starten:
+
+```sh
+docker compose --profile gateway up -d
+```
+
+Das Gateway-Zertifikat rechtzeitig vor Ablauf (397 Tage) mit Schritt 3 erneuern und das Gateway neu starten. Die Zwischen-CA 6 Monate vor Ablauf ersetzen (Spec 3.2).
 
 ## Aktualisieren
 

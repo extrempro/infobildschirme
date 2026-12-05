@@ -13,3 +13,4 @@ playwright-report/
 deploy/secrets/
 agent/bin/
 .DS_Store
+deploy/ca/

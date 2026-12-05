@@ -2,7 +2,7 @@
 
 Prüfung bei jedem größeren Feature und vor jedem Minor-Release. Grundlage: ISO 9241-110 (Interaktionsprinzipien) und ISO 9241-11 (Effektivität, Effizienz, Zufriedenstellung, Messung vor Version 1.0).
 
-> **Stand:** Etappe 1, Phase 2. Anmeldung und Benutzerverwaltung selbst geprüft; Prüfung mit Testpersonen steht aus.
+> **Stand:** Etappe 1, Phase 3. Anmeldung, Benutzerverwaltung und Koppeln selbst geprüft; Prüfung mit Testpersonen steht aus.
 
 Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 
@@ -24,6 +24,8 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 |---|---|---|---|
 | Anmeldung (SSO, lokal mit zweitem Faktor) | 1 / 2 | 05.12.2026 (selbst) | Aufgabenangemessen: Firmenkonto mit einem Klick, lokales Konto aufgeklappt hinter einem Knopf. Selbstbeschreibend: Zustände „abgemeldet“ und „abgelaufen“ mit eigener Überschrift, Rückkehr zur Seite. Fehlerrobust: Meldungen sagen, was zu tun ist, verbleibende Versuche vor der Sperre werden genannt. Offen: Prüfung mit Testpersonen |
 | Einladung und Einrichtung | 1 / 2 | 05.12.2026 (selbst) | Zwei Schritte (Passwort, zweiter Faktor), Passkey oder App frei wählbar, QR-Code mit Schlüssel als Text. Link wird nur einmal gezeigt, mit „Link kopieren“. Offen: Prüfung mit einer externen Testperson |
+| Bildschirm koppeln | 1 / 3 | 05.12.2026 (selbst) | Drei sichtbare Schritte (Code, Gerät prüfen, anlegen). Code unempfindlich gegen Groß-/Kleinschreibung und Leerzeichen, ohne verwechselbare Zeichen. Gerät wird vor dem Anlegen angezeigt (Kennung, Netz, Zeit). Fehlende Gruppen oder Standorte werden vorher mit Link genannt. Offen: Test mit echtem Display |
+| Bildschirm-Detail und Befehle | 1 / 3 | 05.12.2026 (selbst) | Status mit Wort und Grund, Befehle als Knöpfe mit Verben, Ergebnis erscheint ohne Neuladen. Sperren nur mit Bestätigung. Offen: Flottenbefehle mit Anzahl (Etappe 3) |
 | Benutzer und SSO-Gruppen | 1 / 2 | 05.12.2026 (selbst) | Rollen als lesbarer Text („Redaktion · Öffentlich“), Herkunft der Rolle sichtbar („aus SSO-Gruppe“), Zurücksetzen nur mit Bestätigung. Offen: Filter und Suche bei vielen Konten |
 
 ## ISO 9241-11 – Messung (vor Version 1.0)

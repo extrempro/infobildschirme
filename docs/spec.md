@@ -1,6 +1,6 @@
 # Infobildschirme – Spezifikation
 
-Stand: Version 0.3 vom 05.12.2026 (Anmeldung: Gruppen aus dem Token, Einladungslink, Sitzungsdauer) · Grundlage: klickbarer Entwurf, Architektur-Whiteboard, Design-Bausteine und die Entscheidungen aus der Planung.
+Stand: Version 0.4 vom 05.12.2026 (Gateway mit eigenem TLS-Port; davor 0.3: Anmeldung) · Grundlage: klickbarer Entwurf, Architektur-Whiteboard, Design-Bausteine und die Entscheidungen aus der Planung.
 Diese Datei ist die Quelle der Wahrheit für den Funktionsumfang. Was hier nicht steht, wird nicht gebaut, ohne vorher nachzufragen. Offene Entscheidungen stehen in Abschnitt 20.
 
 Alle Beispiele in diesem Repository verwenden **Platzhalter** (Standort A, B, …, Mandant A, B, …, Produktion X, `example.com`, `10.0.0.0/24`). Echte Namen von Unternehmen, Personen, Standorten, Domains oder Adressen gehören nicht ins Repository.
@@ -60,6 +60,9 @@ Browser (Verwaltung) ──HTTPS──▶ Server (SvelteKit) ──▶ PostgreSQ
 
 ### 3.2 Player-Gateway
 - WebSocket über TLS mit **gegenseitiger Zertifikatsprüfung (mTLS)**. Die Zertifikate stellt eine **eigene CA** der Anwendung beim Koppeln aus.
+- Das Gateway ist ein **eigener Dienst mit eigenem TLS-Port** (Vorgabe 8443, gleiches Image wie der Server). Sein Serverzertifikat stammt aus der eigenen Zwischen-CA; die Player vertrauen nur der eigenen Wurzel. Der Reverse Proxy ist am Gateway nicht beteiligt (Port direkt offen oder reine TCP-Weiterleitung). Entscheidung 12/2026.
+- Das Gateway nutzt nur eigene Datenbankfunktionen (`gateway_*`), keinen direkten Tabellenzugriff. Befehle und Sperren erreichen es per `LISTEN/NOTIFY`; in v1 läuft genau eine Gateway-Instanz.
+- Protokoll im Detail: `docs/gateway-protokoll.md`.
 - **Nur der Player baut die Verbindung auf**, ausgehend über das Internet. Kein eingehender Port am Player.
 - Nachrichten (JSON, versioniert): `hello` (Player meldet Version, Image, Speicher), `manifest` (neue Version verfügbar), `command` (Befehl mit ID), `ack` (Ergebnis), `heartbeat` (alle 30 s, mit Messwerten), `screenshot` (Bild hochladen), `log` (Auszug auf Anforderung).
 - Gesperrte Zertifikate stehen in einer Sperrliste, die das Gateway bei jeder Verbindung prüft.
@@ -135,10 +138,10 @@ Nach dem Baustein „Anmeldung“ der Design-Bausteine: links dunkle Fläche mit
 ### 6.1 Koppeln, Erneuern, Neu koppeln, Gerät tauschen
 
 **Erstkopplung**
-1. Ein neuer Player ohne Zertifikat zeigt am Display einen **Kopplungscode** (6 Zeichen) und erzeugt im TPM ein Schlüsselpaar.
+1. Ein neuer Player ohne Zertifikat zeigt am Display einen **Kopplungscode** (6 Zeichen aus `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, ohne verwechselbare Zeichen) und erzeugt im TPM ein Schlüsselpaar (EC P-256).
 2. Der Agent meldet sich am Kopplungs-Endpunkt (TLS nur serverseitig) mit Code, Zertifikatsanfrage (CSR) und der **Gerätekennung des TPM** (Hash des Endorsement-Schlüssels).
 3. Die Verwaltung gibt den Code ein und legt Name, Standort, Gruppe, Ausrichtung und ggf. Mandant fest.
-4. Der Server signiert die CSR mit der Zwischen-CA (Gültigkeit **1 Jahr**), speichert die Gerätekennung am Bildschirm und der Agent verbindet sich danach per mTLS.
+4. Der Server signiert die CSR mit der Zwischen-CA (Gültigkeit **1 Jahr**), speichert die Gerätekennung am Bildschirm und der Agent verbindet sich danach per mTLS. Der Agent holt Zertifikat, Wurzel-Zertifikat und Gateway-Adresse mit einem Abhol-Token ab, das er bei der Anfrage erhalten hat; das Zertifikat wird nur einmal ausgegeben.
 
 **Automatische Erneuerung**
 1. Der Agent prüft täglich das Ablaufdatum. Ab **30 Tagen vor Ablauf** erzeugt er im TPM ein neues Schlüsselpaar und sendet eine CSR über die bestehende, noch gültige mTLS-Verbindung.
@@ -390,8 +393,8 @@ Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, d
 
 ### 15.2 Umgebungen
 - **Staging** (eigene Instanz, eigener Player im Ring 0) und **Produktion**. Pilot vor jedem breiten Rollout.
-- **TLS des Servers:** öffentlich gültiges Zertifikat für Verwaltung und Gateway, automatisch per ACME (z. B. Let's Encrypt) über den Reverse Proxy. Getrennt davon die eigene CA für die Gerätezertifikate.
-- Konfiguration über Umgebungsvariablen (`PUBLIC_URL`, `DATABASE_URL`, `OIDC_*`, `S3_*` optional, `BIND`) und Docker-Secrets (`settings_key`, `backup_key`, Schlüssel der Zwischen-CA). Der Schlüssel der Wurzel-CA liegt nicht auf dem Server.
+- **TLS des Servers:** öffentlich gültiges Zertifikat für die Verwaltung und den Kopplungs-Endpunkt, automatisch per ACME (z. B. Let's Encrypt) über den Reverse Proxy. Das Gateway hat ein Zertifikat aus der eigenen CA (Abschnitt 3.2), das die IT jährlich mit dem CA-Werkzeug erneuert.
+- Konfiguration über Umgebungsvariablen (`PUBLIC_URL`, `DATABASE_URL`, `OIDC_*`, `S3_*` optional, `BIND`) und Docker-Secrets (`settings_key`, `backup_key`, Schlüssel der Zwischen-CA, TLS-Schlüssel des Gateways). Der Schlüssel der Wurzel-CA liegt nicht auf dem Server.
 
 ### 15.3 Hintergrundaufträge (pg-boss)
 | Auftrag | Takt |
