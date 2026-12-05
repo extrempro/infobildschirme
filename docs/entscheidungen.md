@@ -2,6 +2,12 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Sicherheitsfunde in Unterabhängigkeiten
+
+- **glob 14.0.6 und minimatch 11.0.9** per pnpm-Override unter `node-pg-migrate` (moderate Funde). Entfernen, sobald `node-pg-migrate` 9.0.1 oder neuer älter als 14 Tage ist und übernommen wird.
+- **cross-spawn 7.1.1** (unter ESLint, nur Windows betroffen): **bewusste Ausnahme** von der 14-Tage-Regel, mit der Person abgestimmt (`minimumReleaseAgeExclude`). Ab 12.12.2026 die Ausnahme entfernen.
+- **minimatch 11.0.10** (niedrig, unter ESLint): noch zu jung; ab 14.12.2026 aktualisieren.
+
 ## 2026-12 – Gateway und Koppeln (Phase 3)
 
 Mit der Person abgestimmt (Spec 0.4):

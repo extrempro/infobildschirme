@@ -5,6 +5,11 @@ packages:
 
 # Keine Version installieren, die jünger als 14 Tage ist (CLAUDE.md). Angabe in Minuten.
 minimumReleaseAge: 20160
+# Bewusste Ausnahmen (Sicherheitsfix jünger als 14 Tage), mit Datum zum Entfernen:
+minimumReleaseAgeExclude:
+  # cross-spawn 7.1.1 (28.11.2026): Command/Argument Injection unter Windows (GHSA in ESLint).
+  # Ab 12.12.2026 entfernen.
+  - cross-spawn
 
 # Keine Unterabhängigkeiten aus Git oder URLs, nur aus der Registry.
 blockExoticSubdeps: true
@@ -12,6 +17,16 @@ blockExoticSubdeps: true
 # Keine Version annehmen, die weniger vertrauenswürdig veröffentlicht wurde als frühere
 # (z. B. ohne Provenienz, wo die Vorgänger sie hatten).
 trustPolicy: no-downgrade
+
+# Sicherheitsfunde in Unterabhängigkeiten (Dependabot), nur Versionen älter als 14 Tage.
+# Entfernen, sobald die direkten Abhängigkeiten selbst reparierte Versionen ziehen.
+overrides:
+  # node-pg-migrate 9.0.0 zieht glob 13 (GHSA ignore-Muster); 9.0.1 mit glob 14 ist noch zu jung.
+  'node-pg-migrate>glob': 14.0.6
+  # glob → minimatch: Funde bis 11.0.7 (globparts, escape)
+  'glob>minimatch': 11.0.9
+  # ESLint → cross-spawn: Funde unter Windows bis 7.1.0 (Ausnahme oben)
+  'cross-spawn': 7.1.1
 
 onlyBuiltDependencies:
   - esbuild
