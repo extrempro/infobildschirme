@@ -32,6 +32,8 @@ Was beim ersten Start passiert:
 |---|---|---|
 | `db_owner_password` | Passwort des Datenbank-Eigentümers | db, worker |
 | `db_app_password` | Passwort der Anwendung | db (Einrichtung), server |
+| `settings_key` | App-Schlüssel (32 Byte, base64), verschlüsselt z. B. TOTP-Geheimnisse in der Datenbank. Verlust = alle Authenticator-Apps neu einrichten | server |
+| `oidc_client_secret` | Client-Secret der App beim Identity Provider (von Hand eintragen) | server |
 
 - Die Dateien liegen in `deploy/secrets/` (steht in `.gitignore`) und gehören zusätzlich in den Passwort-Tresor.
 - `db_app_password` wird nur beim **ersten** Start der Datenbank gesetzt. Zum Wechseln: `ALTER ROLE signage_app PASSWORD '…'` als Eigentümer, dann das Secret ändern und den Server neu starten.
@@ -44,6 +46,18 @@ Was beim ersten Start passiert:
 | `BIND` | Adresse, an die der Server-Port gebunden wird | `127.0.0.1` |
 | `PORT` | Port auf dem Host | `80` |
 | `IMAGE` | Fertiges Image aus der Container-Registry | lokal bauen |
+| `OIDC_ISSUER` | Aussteller des Identity Providers (https); leer = nur lokale Konten | – |
+| `OIDC_CLIENT_ID` | Client-ID der App beim Identity Provider | – |
+| `OIDC_GROUPS_CLAIM` | Claim mit den Gruppen im ID-Token | `groups` |
+| `OIDC_VERWALTUNG_GRUPPE` | Gruppe, die immer die Rolle Verwaltung (IT) ergibt | – |
+| `ADDRESS_HEADER`, `XFF_DEPTH` | Client-Adresse hinter dem Reverse Proxy (Protokoll, Ratenbegrenzung) | – / `1` |
+
+## Anmeldung einrichten
+
+1. Beim Identity Provider eine App (OIDC, vertraulicher Client) anlegen. Weiterleitungsadresse: `https://signage.example.com/anmelden/sso/rueckruf` (mit eurer `PUBLIC_URL`). Scopes `openid profile email`. Die Gruppen der Person müssen im ID-Token stehen (Claim wie `OIDC_GROUPS_CLAIM`), am besten nur die der App zugewiesenen Gruppen.
+2. Client-ID und Aussteller in `deploy/.env`, das Client-Secret in `deploy/secrets/oidc_client_secret`.
+3. `OIDC_VERWALTUNG_GRUPPE` auf die Gruppe der IT setzen. Wer in dieser Gruppe ist, hat nach der ersten Anmeldung die Rolle Verwaltung und legt unter **Verwaltung › SSO-Gruppen** die übrigen Zuordnungen an.
+4. Lokale Konten (Bereich C, externe Partner) unter **Verwaltung › Einladungen**: Der Link wird einmal angezeigt und ist 7 Tage gültig.
 
 ## Aktualisieren
 

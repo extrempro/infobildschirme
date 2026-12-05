@@ -11,3 +11,10 @@ for name in db_owner_password db_app_password; do
     echo "secrets/$name erzeugt"
   fi
 done
+# App-Schlüssel: genau 32 Byte, base64 (verschlüsselt z. B. TOTP-Geheimnisse in der Datenbank)
+if [ ! -s secrets/settings_key ]; then
+  openssl rand -base64 32 | tr -d '\n' > secrets/settings_key
+  echo "secrets/settings_key erzeugt"
+fi
+# Client-Secret des Identity Providers: von Hand eintragen, wenn SSO genutzt wird
+[ -e secrets/oidc_client_secret ] || : > secrets/oidc_client_secret

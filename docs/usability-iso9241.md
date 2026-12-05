@@ -2,7 +2,7 @@
 
 Prüfung bei jedem größeren Feature und vor jedem Minor-Release. Grundlage: ISO 9241-110 (Interaktionsprinzipien) und ISO 9241-11 (Effektivität, Effizienz, Zufriedenstellung, Messung vor Version 1.0).
 
-> **Stand:** Etappe 1, Phase 1. Noch keine Funktionen mit Bedienung; die Tabelle wird ab Phase 2 je Feature gefüllt.
+> **Stand:** Etappe 1, Phase 2. Anmeldung und Benutzerverwaltung selbst geprüft; Prüfung mit Testpersonen steht aus.
 
 Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 
@@ -22,7 +22,9 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 
 | Feature | Etappe/Phase | Geprüft am | Ergebnis |
 |---|---|---|---|
-| – | – | – | – |
+| Anmeldung (SSO, lokal mit zweitem Faktor) | 1 / 2 | 05.12.2026 (selbst) | Aufgabenangemessen: Firmenkonto mit einem Klick, lokales Konto aufgeklappt hinter einem Knopf. Selbstbeschreibend: Zustände „abgemeldet“ und „abgelaufen“ mit eigener Überschrift, Rückkehr zur Seite. Fehlerrobust: Meldungen sagen, was zu tun ist, verbleibende Versuche vor der Sperre werden genannt. Offen: Prüfung mit Testpersonen |
+| Einladung und Einrichtung | 1 / 2 | 05.12.2026 (selbst) | Zwei Schritte (Passwort, zweiter Faktor), Passkey oder App frei wählbar, QR-Code mit Schlüssel als Text. Link wird nur einmal gezeigt, mit „Link kopieren“. Offen: Prüfung mit einer externen Testperson |
+| Benutzer und SSO-Gruppen | 1 / 2 | 05.12.2026 (selbst) | Rollen als lesbarer Text („Redaktion · Öffentlich“), Herkunft der Rolle sichtbar („aus SSO-Gruppe“), Zurücksetzen nur mit Bestätigung. Offen: Filter und Suche bei vielen Konten |
 
 ## ISO 9241-11 – Messung (vor Version 1.0)
 
