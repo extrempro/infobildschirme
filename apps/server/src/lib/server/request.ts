@@ -17,6 +17,7 @@ export function isPublicPath(pathname: string): boolean {
     pathname === '/anmelden' ||
     pathname.startsWith('/anmelden/') ||
     pathname.startsWith('/einladung/') ||
+    pathname.startsWith('/api/player/') ||
     pathname.startsWith('/_app/') ||
     pathname === '/favicon.svg' ||
     pathname === '/robots.txt'

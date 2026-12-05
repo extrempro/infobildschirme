@@ -26,7 +26,7 @@ describe('toUuidArrayLiteral', () => {
   });
 
   it('lehnt alles ab, was keine UUID ist', () => {
-    expect(() => toUuidArrayLiteral(["x}', 'on"])).toThrow(/Ungültige Bereichs-ID/);
+    expect(() => toUuidArrayLiteral(["x}', 'on"])).toThrow(/Ungültige ID/);
   });
 });
 
@@ -37,15 +37,21 @@ describe('withContext', () => {
     expect(result).toBe(42);
     expect(queries[0]?.text).toBe('BEGIN');
     expect(queries[1]?.text).toContain("set_config('app.bereiche', $1, true)");
-    expect(queries[1]?.values).toEqual([`{${A}}`, 'on']);
+    expect(queries[1]?.values).toEqual([`{${A}}`, 'on', '{}']);
     expect(queries.at(-1)?.text).toBe('COMMIT');
     expect(client.release).toHaveBeenCalledOnce();
+  });
+
+  it('setzt die Standorte der Rolle „Bildschirme pflegen“', async () => {
+    const { pool, queries } = fakePool();
+    await withContext(pool, { bereiche: [], voll: false, standorte: [B] }, async () => undefined);
+    expect(queries[1]?.values).toEqual(['{}', 'off', `{${B}}`]);
   });
 
   it('setzt ohne Rechte einen leeren Kontext', async () => {
     const { pool, queries } = fakePool();
     await withContext(pool, NO_ACCESS, async () => undefined);
-    expect(queries[1]?.values).toEqual(['{}', 'off']);
+    expect(queries[1]?.values).toEqual(['{}', 'off', '{}']);
   });
 
   it('rollt bei Fehlern zurück und gibt die Verbindung frei', async () => {

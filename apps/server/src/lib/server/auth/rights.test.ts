@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { computeAccess, darf, rolleText, type Bereich, type RollenZuweisung } from './rights.ts';
+import {
+  computeAccess,
+  darf,
+  darfSteuern,
+  rolleText,
+  type Bereich,
+  type RollenZuweisung,
+} from './rights.ts';
 
 const A: Bereich = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -37,7 +44,7 @@ describe('computeAccess', () => {
     const z = computeAccess([r('redaktion', A.id)], ALLE, null);
     expect(z.voll).toBe(false);
     expect(z.bereiche.map((b) => b.id)).toEqual([A.id]);
-    expect(z.kontext).toEqual({ bereiche: [A.id], voll: false });
+    expect(z.kontext).toEqual({ bereiche: [A.id], voll: false, standorte: [] });
     expect(darf(z, 'verwaltung')).toBe(false);
   });
 
@@ -54,10 +61,19 @@ describe('computeAccess', () => {
     expect(z.kontext.bereiche).toEqual([A.id]);
   });
 
-  it('„Bildschirme pflegen“ allein gibt keinen Bereich', () => {
+  it('„Bildschirme pflegen“ gibt keinen Bereich, aber die Standorte im Kontext', () => {
     const z = computeAccess([r('bildschirme_pflegen', null, S)], ALLE, null);
     expect(z.bereiche).toEqual([]);
-    expect(z.kontext.bereiche).toEqual([]);
+    expect(z.kontext).toEqual({ bereiche: [], voll: false, standorte: [S] });
+    expect(darf(z, 'bildschirme')).toBe(true);
+    expect(darfSteuern(z, { standort_id: S })).toBe(true);
+    expect(darfSteuern(z, { standort_id: A.id })).toBe(false);
+  });
+
+  it('Redaktion sieht Bildschirme, steuert sie aber nicht', () => {
+    const z = computeAccess([r('redaktion', A.id)], ALLE, null);
+    expect(darf(z, 'bildschirme')).toBe(true);
+    expect(darfSteuern(z, { standort_id: S })).toBe(false);
   });
 
   it('ohne Zugriff ist nichts erlaubt', () => {

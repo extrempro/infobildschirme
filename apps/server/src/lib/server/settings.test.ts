@@ -45,3 +45,33 @@ describe('loadSettings', () => {
     ).toThrow();
   });
 });
+
+describe('CA-Einstellungen', () => {
+  const basis = { PUBLIC_URL: 'https://signage.example.com', SETTINGS_KEY: key };
+  it('ohne Schlüssel der Zwischen-CA ist das Koppeln aus', () => {
+    expect(loadSettings(basis).ca).toBeNull();
+  });
+
+  it('liest Zertifikate, Schlüssel und Gateway-Adresse', () => {
+    const s = loadSettings({
+      ...basis,
+      CA_INTERMEDIATE_KEY: 'k',
+      CA_INTERMEDIATE_CERT: 'z',
+      CA_ROOT_CERT: 'w',
+      GATEWAY_URL: 'wss://gateway.signage.example.com:8443/v1/verbinden',
+    });
+    expect(s.ca?.gatewayUrl).toBe('wss://gateway.signage.example.com:8443/v1/verbinden');
+  });
+
+  it('verlangt wss:// für das Gateway', () => {
+    expect(() =>
+      loadSettings({
+        ...basis,
+        CA_INTERMEDIATE_KEY: 'k',
+        CA_INTERMEDIATE_CERT: 'z',
+        CA_ROOT_CERT: 'w',
+        GATEWAY_URL: 'https://x.example.com',
+      }),
+    ).toThrow(/wss/);
+  });
+});
