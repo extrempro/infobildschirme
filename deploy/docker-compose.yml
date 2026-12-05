@@ -1,0 +1,73 @@
+# Inbetriebnahme: siehe deploy/README.md
+name: infobildschirme
+
+services:
+  db:
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: signage
+      POSTGRES_USER: signage_owner
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_owner_password
+      APP_DB_PASSWORD_FILE: /run/secrets/db_app_password
+    secrets: [db_owner_password, db_app_password]
+    volumes:
+      - db:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U signage_owner -d signage']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [intern]
+
+  worker:
+    image: ${IMAGE:-infobildschirme:dev}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    command: ['node', 'src/worker.ts']
+    environment:
+      MIGRATION_DATABASE_URL: postgres://signage_owner@db:5432/signage
+      MIGRATION_DATABASE_PASSWORD_FILE: /run/secrets/db_owner_password
+    secrets: [db_owner_password]
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [intern]
+
+  server:
+    image: ${IMAGE:-infobildschirme:dev}
+    restart: unless-stopped
+    environment:
+      ORIGIN: ${PUBLIC_URL:-http://localhost}
+      DATABASE_URL: postgres://signage_app@db:5432/signage
+      DATABASE_PASSWORD_FILE: /run/secrets/db_app_password
+    secrets: [db_app_password]
+    ports:
+      - '${BIND:-127.0.0.1}:${PORT:-80}:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+      worker:
+        condition: service_started
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [intern]
+
+secrets:
+  db_owner_password:
+    file: ./secrets/db_owner_password
+  db_app_password:
+    file: ./secrets/db_app_password
+
+volumes:
+  db:
+
+networks:
+  intern:

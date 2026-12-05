@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+# Keine Version installieren, die jünger als 14 Tage ist (CLAUDE.md). Angabe in Minuten.
+minimumReleaseAge: 20160
+
+# Keine Unterabhängigkeiten aus Git oder URLs, nur aus der Registry.
+blockExoticSubdeps: true
+
+# Keine Version annehmen, die weniger vertrauenswürdig veröffentlicht wurde als frühere
+# (z. B. ohne Provenienz, wo die Vorgänger sie hatten).
+trustPolicy: no-downgrade
+
+onlyBuiltDependencies:
+  - esbuild

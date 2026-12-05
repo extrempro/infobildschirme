@@ -1,0 +1,20 @@
+name: Semgrep
+
+on:
+  push:
+    branches: [main, 'etappe-*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Regeln aus der Registry, ohne Konto und ohne Upload von Ergebnissen.
+      - run: semgrep scan --config p/default --config p/typescript --config p/golang --error --metrics off

@@ -1,0 +1,70 @@
+# Inbetriebnahme
+
+Server, Worker und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
+
+> **Stand:** Etappe 1, Phase 1 – eine leere Verwaltung. Anmeldung, Gateway und Sicherung folgen.
+
+## Voraussetzungen
+
+- Docker mit Compose v2
+- `openssl` (zum Erzeugen der Secrets)
+
+## Erster Start (lokal)
+
+```sh
+cd deploy
+./secrets-erzeugen.sh          # legt deploy/secrets/db_owner_password und db_app_password an
+cp .env.example .env           # anpassen; für lokal reicht PUBLIC_URL=http://localhost
+docker compose up -d --build
+```
+
+Danach ist die Verwaltung unter `http://localhost` erreichbar. Der Zustand steht unter `http://localhost/healthz`.
+
+Was beim ersten Start passiert:
+
+1. **db** legt die Datenbank `signage` mit dem Eigentümer `signage_owner` an und führt `db/init/01-rollen.sh` aus: Anmelde-Rolle `signage_app` (Passwort aus dem Secret) als Mitglied von `signage_rw`.
+2. **worker** meldet sich als Eigentümer an und wendet alle offenen Migrationen an (`apps/server/migrations`). Danach wartet er; die Hintergrundaufträge folgen in Phase 4.
+3. **server** meldet sich als `signage_app` an. Diese Rolle unterliegt der Row Level Security.
+
+## Secrets
+
+| Secret | Inhalt | Verwendet von |
+|---|---|---|
+| `db_owner_password` | Passwort des Datenbank-Eigentümers | db, worker |
+| `db_app_password` | Passwort der Anwendung | db (Einrichtung), server |
+
+- Die Dateien liegen in `deploy/secrets/` (steht in `.gitignore`) und gehören zusätzlich in den Passwort-Tresor.
+- `db_app_password` wird nur beim **ersten** Start der Datenbank gesetzt. Zum Wechseln: `ALTER ROLE signage_app PASSWORD '…'` als Eigentümer, dann das Secret ändern und den Server neu starten.
+
+## Umgebungsvariablen (`deploy/.env`)
+
+| Variable | Bedeutung | Vorgabe |
+|---|---|---|
+| `PUBLIC_URL` | Öffentliche Adresse der Verwaltung (wird zu `ORIGIN`) | `http://localhost` |
+| `BIND` | Adresse, an die der Server-Port gebunden wird | `127.0.0.1` |
+| `PORT` | Port auf dem Host | `80` |
+| `IMAGE` | Fertiges Image aus der Container-Registry | lokal bauen |
+
+## Aktualisieren
+
+```sh
+docker compose pull            # bei fertigen Images, sonst: docker compose build
+docker compose up -d
+```
+
+Der Worker wendet neue Migrationen beim Start an; der Server startet parallel. Eine Migration hält eine Sperre, mehrfache Starts sind unkritisch.
+
+## Sicherung und Wiederherstellung
+
+Folgt mit Etappe 3 (Spec 12.2): täglicher Lauf im Worker, verschlüsselt, Kopie außer Haus, Zurückspielen per Kommando bei angehaltener App.
+
+## Lokale Entwicklung ohne Container für den Server
+
+```sh
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up -d db worker
+cp .env.example .env   # im Repository-Wurzelverzeichnis; Passwörter aus deploy/secrets eintragen
+pnpm install
+pnpm dev
+```
+
+Für `pnpm test:db` braucht es `TEST_DATABASE_ADMIN_URL` mit einer Rolle, die Datenbanken und Rollen anlegen darf. Jeder Testlauf legt eine eigene Datenbank an und löscht sie danach.
