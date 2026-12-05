@@ -36,6 +36,8 @@ export default ts.config(
   {
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      // The app always runs at the root path (no paths.base), so plain hrefs are correct.
+      'svelte/no-navigation-without-resolve': 'off',
     },
   },
 );

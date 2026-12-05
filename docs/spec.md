@@ -1,6 +1,6 @@
 # Infobildschirme – Spezifikation
 
-Stand: Version 0.2 vom 05.12.2026 · Grundlage: klickbarer Entwurf, Architektur-Whiteboard, Design-Bausteine und die Entscheidungen aus der Planung.
+Stand: Version 0.3 vom 05.12.2026 (Anmeldung: Gruppen aus dem Token, Einladungslink, Sitzungsdauer) · Grundlage: klickbarer Entwurf, Architektur-Whiteboard, Design-Bausteine und die Entscheidungen aus der Planung.
 Diese Datei ist die Quelle der Wahrheit für den Funktionsumfang. Was hier nicht steht, wird nicht gebaut, ohne vorher nachzufragen. Offene Entscheidungen stehen in Abschnitt 20.
 
 Alle Beispiele in diesem Repository verwenden **Platzhalter** (Standort A, B, …, Mandant A, B, …, Produktion X, `example.com`, `10.0.0.0/24`). Echte Namen von Unternehmen, Personen, Standorten, Domains oder Adressen gehören nicht ins Repository.
@@ -108,18 +108,22 @@ Rollen werden je Bereich vergeben. Personen mit Firmenkonto erhalten sie über G
 ## 5. Anmeldung und Konten
 
 ### 5.1 Firmenkonto (SSO)
-- OpenID Connect gegen den Identity Provider; Rollen und Bereiche aus Gruppenmitgliedschaften (per API des Identity Providers gelesen).
+- OpenID Connect (Authorization Code mit PKCE) gegen den Identity Provider; Rollen und Bereiche aus Gruppenmitgliedschaften. Die Gruppen kommen aus einem Claim des ID-Tokens (Vorgabe `groups`, einstellbar), nicht über eine API des Identity Providers (Entscheidung 12/2026).
+- Die Zuordnung „Gruppe → Rolle und Bereich/Standort“ pflegt die Verwaltung auf der Seite „Verwaltung › SSO-Gruppen“. Änderungen wirken sofort, auch in laufenden Sitzungen (anhand der Gruppen der letzten Anmeldung). Eine Gruppe aus der Einrichtung (`OIDC_VERWALTUNG_GRUPPE`) ergibt immer die Rolle Verwaltung.
+- Ohne passende Gruppe keine Anmeldung („Deinem Konto ist keine Rolle zugewiesen“).
 - Den zweiten Faktor prüft der Identity Provider.
 
 ### 5.2 Lokale Konten
-- Nur per **Einladung** durch die Verwaltung (Link 7 Tage gültig), für Bereich C und externe Partner.
+- Nur per **Einladung** durch die Verwaltung (Link 7 Tage gültig, nur einmal nutzbar), für Bereich C und externe Partner. Die App verschickt keine E-Mails: Die Verwaltung kopiert den Link und gibt ihn selbst weiter (Entscheidung 12/2026).
+- Passwort und erster zweiter Faktor werden gemeinsam gespeichert; ein Konto ohne zweiten Faktor kann sich nicht anmelden.
 - Passwort mit **Argon2id**, **zweiter Faktor Pflicht**: Passkey (WebAuthn, SimpleWebAuthn) oder TOTP (otplib v13).
 - Nach 3 Fehlversuchen beim zweiten Faktor Sperre für 15 Minuten; jeder Fehlversuch im Protokoll.
-- „Passwort vergessen“: Zurücksetzen per E-Mail-Link (in v1 kann das die IT von Hand auslösen).
+- „Passwort vergessen“: In v1 setzt die IT den Zugang zurück („Zugang zurücksetzen“: Passwort, Passkeys, TOTP und Sitzungen werden gelöscht, neuer Link zum Einrichten).
 - Felder mit `autocomplete` (`username`, `current-password`, `one-time-code`), Einfügen erlaubt (WCAG 3.3.8).
 
 ### 5.3 Sitzungen
-- Sitzungs-Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, serverseitig gespeichert.
+- Sitzungs-Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, serverseitig gespeichert (nur der Hash des Tokens).
+- Gültig bis 30 Minuten ohne Aktivität, höchstens 8 Stunden (Entscheidung 12/2026).
 - Läuft die Sitzung ab, erscheint die Anmeldeseite mit „Erneut anmelden“ und führt nach der Anmeldung auf dieselbe Seite zurück.
 - Nach dem Abmelden: „Du bist abgemeldet“ mit Hinweis, dass die Anmeldung beim Identity Provider bestehen bleibt.
 
@@ -444,6 +448,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | `news` | Titel, Bild, Mandant, auf Bildschirmen |
 | `plaene` | Art, Gültigkeit, Zeilen (JSON), Spaltenzuordnung |
 | `benutzer`, `rollen_zuweisungen`, `einladungen`, `passkeys`, `totp`, `sitzungen` | Konten und Anmeldung |
+| `sso_gruppen`, `anmeldevorgaenge` | Zuordnung Gruppe → Rolle; laufende Anmeldeschritte (SSO, zweiter Faktor, Einladung) |
 | `befehle` | bildschirm_id, Art, Ergebnis, Zeit |
 | `screenshots` | bildschirm_id, datei, Zeit (Löschung nach 30 Tagen) |
 | `notfaelle` | Bereich, Ziel, Text, von, bis |

@@ -1,35 +1,50 @@
 # Barrierefreiheit – WCAG 2.2 Stufe AA
 
-Automatisch: axe-core in jedem E2E-Test (Profile Desktop, Tablet, Handy), Ziel: keine Verstöße „serious“ und „critical“ (`e2e/tests/a11y.ts`). Lighthouse CI mit Barrierefreiheit ≥ 95 folgt mit den ersten Screens der Verwaltung (Phase 2).
+Automatisch: axe-core in jedem E2E-Test (Profile Desktop, Tablet, Handy), Ziel: keine Verstöße „serious“ und „critical“ (`e2e/tests/a11y.ts`). Lighthouse CI mit Barrierefreiheit ≥ 95 folgt (offen, siehe unten).
 Automatische Tests finden nur einen Teil der Probleme. Diese Checkliste wird bei jedem neuen Screen manuell geprüft.
 
-> **Stand:** Etappe 1, Phase 1. Es gibt nur die leere Übersicht. ✅ heißt: durch Umsetzung und automatische Tests belegt. ⚠️ heißt: umgesetzt, die manuelle Prüfung (Tastatur, Zoom, Screenreader, echte Geräte) steht aus.
+> **Stand:** Etappe 1, Phase 2 (Anmeldung, Rollen, Oberfläche). ✅ heißt: durch Umsetzung und automatische Tests belegt. ⚠️ heißt: umgesetzt, die manuelle Prüfung (Tastatur, Zoom, Screenreader, echte Geräte) steht aus.
 
 Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 
 ## Screens
 
-| Screen | E2E mit axe-core | Manuell geprüft | Notiz |
+| Screen | E2E mit axe-core (3 Profile) | Manuell geprüft | Notiz |
 |---|---|---|---|
-| Übersicht (leer) | ✅ `e2e/tests/uebersicht.spec.ts` | ❌ | Nur Überschrift und Hinweis |
+| Anmeldung (Start, lokales Konto offen, abgemeldet, Sitzung abgelaufen) | ✅ `anmeldung.spec.ts` | ❌ | Bewusste Ausnahme 2.2.2, siehe unten |
+| Zweiter Faktor | ✅ `lokal.spec.ts` | ❌ | Passkey und Code |
+| Einladung: Passwort festlegen | ✅ `lokal.spec.ts` | ❌ | |
+| Einladung: zweiten Faktor einrichten | ✅ `lokal.spec.ts` | ❌ | QR-Code mit Schlüssel als Text |
+| Übersicht | ✅ `uebersicht.spec.ts` | ❌ | |
+| Verwaltung › Benutzer, Benutzer-Detail | ✅ `lokal.spec.ts` | ❌ | |
+| Verwaltung › Einladungen | ✅ `lokal.spec.ts` | ❌ | Einmal angezeigter Link |
+| Verwaltung › SSO-Gruppen | ✅ `lokal.spec.ts` | ❌ | |
+| Konto und Sicherheit | ✅ `lokal.spec.ts` | ❌ | |
+| Fehlerseite (Kein Zugriff) | ✅ `rechte.spec.ts` (Inhalt) | ❌ | axe noch nicht auf der Fehlerseite |
 
 ## Prüfpunkte
 
 | Bereich | Prüfpunkt | Status | Notiz |
 |---|---|---|---|
-| Sprache | Sprache der Seite (3.1.1) | ✅ | `lang="de"` in `app.html`, E2E prüft das Attribut |
-| Struktur | Überschriften-Hierarchie, Landmarks (header, main) | ✅ | axe-core; eine `h1` je Seite |
-| Sprunglink | Zum Inhalt springen (2.4.1) | ✅ | Erster Fokus, führt per Enter auf `main`; E2E in allen Profilen |
-| Fokus | Fokus sichtbar (2.4.7), 3 px in `accent` | ⚠️ | Globale Regel in `app.css`; manuelle Prüfung offen |
-| Fokus | Fokus nicht verdeckt (2.4.11) | ⚠️ | Noch keine festen Leisten; erneut prüfen mit Navigation und Toasts (Phase 2) |
-| Reflow | Kein Seitwärts-Scrollen bei 320 px (1.4.10) | ✅ | E2E prüft die Breite |
-| Zoom | Text bis 200 % ohne Verlust (1.4.4) | ❌ | Manuelle Prüfung offen |
+| Sprache | Sprache der Seite (3.1.1) | ✅ | `lang="de"`, E2E prüft das Attribut |
+| Struktur | Überschriften, Landmarks (header, nav, main) | ✅ | axe-core; eine `h1` je Seite; Navigation mit Namen („Hauptbereiche“, „Unterbereiche: …“) |
+| Sprunglink | Zum Inhalt springen (2.4.1) | ✅ | Erster Fokus, führt auf `main`; E2E in allen Profilen |
+| Navigation | Aktueller Bereich erkennbar | ✅ | `aria-current="page"` in Haupt- und Unterleiste; Leiste scrollt nie seitwärts, unter 760 px Menü-Knopf |
+| Menüs | Bereichsumschalter, Kontomenü, Menü am Handy | ⚠️ | Disclosure-Muster: Knopf mit `aria-expanded`/`aria-controls`, Esc schließt und gibt den Fokus zurück, Klick außerhalb schließt. Bereichswahl als Knöpfe mit `aria-pressed`. Screenreader-Prüfung offen |
+| Dialoge | Bestätigung bei Gefährlichem („Zugang zurücksetzen“) | ⚠️ | Natives `<dialog>` mit `showModal()`: Fokus bleibt im Dialog, Esc schließt, Fokus kehrt zurück; Titel und Text über `aria-labelledby`/`aria-describedby` |
+| Fokus | Fokus sichtbar (2.4.7), 3 px in `accent` | ⚠️ | Globale Regel; manuelle Prüfung offen |
+| Fokus | Fokus nicht verdeckt (2.4.11) | ⚠️ | Toast unten mittig verdeckt kurz Inhalt; manuell prüfen |
+| Reflow | Kein Seitwärts-Scrollen bei 320 px (1.4.10) | ✅ | E2E für Übersicht, Benutzer, Anmeldung; Tabellen werden unter 640 px zu Karten (keine inneren Scrollbalken) |
+| Tabellen | Echte Tabellen | ✅ | `caption` (versteckt), `th scope="col"`/`scope="row"`; Karten am Handy behalten die Tabellensemantik, Beschriftung je Zelle per `data-label` |
+| Zoom | Text bis 200 % (1.4.4) | ❌ | Manuelle Prüfung offen |
 | Kontrast | Text 4,5:1, Bedienelemente 3:1 (1.4.3, 1.4.11) | ✅ | Farben aus den Design-Bausteinen; axe-core ohne Verstöße |
-| Farbe | Keine Information nur über Farbe (1.4.1) | n/a | Noch keine Status-Anzeigen |
-| Bewegung | `prefers-reduced-motion` beachtet (2.3.3) | ✅ | Globale Regel in `app.css` |
-| Bewegung | Anmeldeseite: weicher Folienwechsel ohne Pause-Knopf (2.2.2) | n/a | **Bewusste Ausnahme** laut Spec 5.4; wird mit der Anmeldeseite (Phase 2) geführt |
-| Ziele | Klickziele 44 px (2.5.8 und Design-Regel) | n/a | Noch keine Bedienelemente außer dem Sprunglink (44 px) |
-| Formulare | Labels, Fehler mit `aria-invalid`/`aria-describedby` | n/a | Ab Phase 2 |
-| Anmeldung | Barrierefreie Authentifizierung (3.3.8): Einfügen erlaubt, `autocomplete` | n/a | Ab Phase 2 |
-| Meldungen | Toasts mit `role="status"`/`role="alert"`, 6 s, pausieren, schließbar (2.2.1, 4.1.3) | n/a | Ab Phase 2 |
+| Farbe | Keine Information nur über Farbe (1.4.1) | ✅ | Status als Text („Aktiv“, „Gesperrt“, „Eingeladen“) |
+| Bewegung | `prefers-reduced-motion` (2.3.3) | ✅ | Global; Anmeldebild steht still (E2E prüft `animation: none`) |
+| Bewegung | Anmeldeseite: weicher Folienwechsel ohne Pause-Knopf (2.2.2) | ⚠️ | **Bewusste Ausnahme** laut Spec 5.4: rein dekorativ, 12 s Zyklus, steht bei „Bewegung reduzieren“ still |
+| Ziele | Klickflächen 44 px | ✅ | Knöpfe, Felder, Menüeinträge `--size-touch`; Textknöpfe („Entfernen“) ebenfalls 44 px hoch |
+| Formulare | Sichtbare Labels, Fehler mit `aria-invalid`/`aria-describedby` | ✅ | Fehlermeldungen als `role="alert"`, sagen was zu tun ist; E2E prüft `aria-invalid` beim Code |
+| Anmeldung | Barrierefreie Authentifizierung (3.3.8) | ✅ | Firmenkonto ohne Eingabe; lokal mit `autocomplete` (`username`, `current-password`, `new-password`, `one-time-code`), Einfügen erlaubt, Passkey als Alternative zum Code; QR-Code mit Schlüssel als Text |
+| Meldungen | Toast (2.2.1, 4.1.3) | ✅ | `role="status"`, 6 s, pausiert bei Maus/Fokus, Schließen-Knopf „Meldung schließen“ (44 px), kein Fokuswechsel; Fehler sind Hinweise mit `role="alert"` |
+| Seitenwechsel | Ansage bei Navigation | ✅ | SvelteKit-Ansage; ihr Verstecken steht wegen der strikten CSP in `app.css` statt inline |
 | Hilfe | Hilfe an gleicher Stelle (3.2.6) | ❌ | Handbuch in der App folgt |
+| Lighthouse | Barrierefreiheit ≥ 95 | ❌ | Lighthouse CI noch nicht eingerichtet |

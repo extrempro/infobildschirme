@@ -1,31 +1,34 @@
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
+import { ssoLogin } from './helpers.ts';
 
-test.describe('Übersicht (leere Verwaltung)', () => {
-  test('zeigt die Startseite mit Überschrift und Hinweis', async ({ page }) => {
+test.describe('Übersicht', () => {
+  test('ohne Anmeldung geht es zur Anmeldeseite', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Übersicht – Infobildschirme');
-    await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Noch keine Bildschirme' })).toBeVisible();
+    await expect(page).toHaveURL(/\/anmelden$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   });
 
-  test('hat keine schweren Verstöße gegen die Barrierefreiheit', async ({ page }) => {
-    await page.goto('/');
+  test('zeigt nach der Anmeldung Überschrift, Hinweis und Navigation; keine schweren Verstöße', async ({
+    page,
+  }) => {
+    await ssoLogin(page, 'it');
+    await expect(page).toHaveTitle('Übersicht – Infobildschirme');
+    await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Noch keine Bildschirme' })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
   });
 
   test('Sprunglink führt per Tastatur zum Inhalt', async ({ page }) => {
-    await page.goto('/');
+    await ssoLogin(page, 'it');
     await page.keyboard.press('Tab');
-    const skip = page.getByRole('link', { name: 'Zum Inhalt springen' });
-    await expect(skip).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Zum Inhalt springen' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('#inhalt')).toBeFocused();
   });
 
   test('sendet Sicherheits-Header und CSP', async ({ request }) => {
-    const res = await request.get('/');
+    const res = await request.get('/anmelden');
     const h = res.headers();
     expect(h['x-content-type-options']).toBe('nosniff');
     expect(h['x-frame-options']).toBe('DENY');
@@ -34,11 +37,14 @@ test.describe('Übersicht (leere Verwaltung)', () => {
   });
 
   test('kein Seitwärts-Scrollen bei 320 px Breite (Reflow)', async ({ page }) => {
+    await ssoLogin(page, 'it');
     await page.setViewportSize({ width: 320, height: 640 });
-    await page.goto('/');
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-    );
-    expect(overflow).toBe(false);
+    for (const path of ['/', '/verwaltung/benutzer', '/anmelden']) {
+      await page.goto(path);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(overflow, path).toBe(false);
+    }
   });
 });

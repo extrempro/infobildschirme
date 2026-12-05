@@ -11,8 +11,9 @@ describe('readSetting', () => {
     expect(readSetting('X', { X: 'env', X_FILE: '/run/secrets/x' }, read)).toBe('geheim');
   });
 
-  it('behandelt leere Werte als nicht gesetzt', () => {
+  it('behandelt leere Werte und leere Dateien als nicht gesetzt', () => {
     expect(readSetting('X', { X: '' })).toBeUndefined();
+    expect(readSetting('X', { X_FILE: '/leer' }, () => '\n')).toBeUndefined();
   });
 
   it('wirft bei fehlender Pflichteinstellung', () => {

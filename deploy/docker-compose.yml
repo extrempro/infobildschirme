@@ -46,9 +46,19 @@ services:
     restart: unless-stopped
     environment:
       ORIGIN: ${PUBLIC_URL:-http://localhost}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost}
       DATABASE_URL: postgres://signage_app@db:5432/signage
       DATABASE_PASSWORD_FILE: /run/secrets/db_app_password
-    secrets: [db_app_password]
+      SETTINGS_KEY_FILE: /run/secrets/settings_key
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
+      OIDC_GROUPS_CLAIM: ${OIDC_GROUPS_CLAIM:-groups}
+      OIDC_VERWALTUNG_GRUPPE: ${OIDC_VERWALTUNG_GRUPPE:-}
+      # Client-IP hinter dem Reverse Proxy (für Protokoll und Ratenbegrenzung)
+      ADDRESS_HEADER: ${ADDRESS_HEADER:-}
+      XFF_DEPTH: ${XFF_DEPTH:-1}
+    secrets: [db_app_password, settings_key, oidc_client_secret]
     ports:
       - '${BIND:-127.0.0.1}:${PORT:-80}:3000'
     depends_on:
@@ -65,6 +75,10 @@ secrets:
     file: ./secrets/db_owner_password
   db_app_password:
     file: ./secrets/db_app_password
+  settings_key:
+    file: ./secrets/settings_key
+  oidc_client_secret:
+    file: ./secrets/oidc_client_secret
 
 volumes:
   db:

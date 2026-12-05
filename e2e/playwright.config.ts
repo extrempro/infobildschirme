@@ -7,10 +7,13 @@ const channel = process.env.E2E_CHANNEL;
 export default defineConfig({
   testDir: './tests',
   forbidOnly: !!process.env.CI,
+  // One shared test database and identity provider: run in order.
+  workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: `http://127.0.0.1:${port}`,
+    // localhost, not an IP: WebAuthn needs a host name as relying party.
+    baseURL: `http://localhost:${port}`,
     locale: 'de-DE',
     timezoneId: 'Europe/Berlin',
     trace: 'retain-on-failure',
@@ -29,16 +32,14 @@ export default defineConfig({
     },
     { name: 'handy', use: { ...devices['Pixel 7'], ...(channel ? { channel } : {}) } },
   ],
+  // Builds the server, then starts test database, OIDC mock and server (server/start.ts).
   webServer: {
-    command: 'pnpm --filter @infobildschirme/server build && node ../apps/server/build',
-    url: `http://127.0.0.1:${port}/`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
-    env: {
-      PORT: String(port),
-      HOST: '127.0.0.1',
-      ORIGIN: `http://127.0.0.1:${port}`,
-      DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://signage_app@127.0.0.1:5432/signage',
-    },
+    command:
+      'pnpm --filter @infobildschirme/server build && node --env-file-if-exists=../.env server/start.ts',
+    url: `http://localhost:${port}/healthz`,
+    reuseExistingServer: false,
+    timeout: 240_000,
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
+    env: { E2E_PORT: String(port) },
   },
 });

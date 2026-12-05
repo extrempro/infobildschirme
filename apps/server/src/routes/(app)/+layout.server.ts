@@ -1,0 +1,19 @@
+import { darf, ROLLEN_NAMEN } from '#lib/server/auth/rights.ts';
+import { buildNav } from '#lib/nav.ts';
+import { requireLogin } from '#lib/server/guard.ts';
+import type { LayoutServerLoad } from './$types';
+
+export const load: LayoutServerLoad = ({ locals }) => {
+  const { sitzung, zugriff } = requireLogin(locals);
+  const rollen = [...new Set(zugriff.rollen.map((r) => ROLLEN_NAMEN[r.rolle]))];
+  return {
+    benutzer: {
+      anzeigename: sitzung.benutzer.anzeigename,
+      art: sitzung.benutzer.art,
+      rollen,
+    },
+    bereiche: zugriff.bereiche.map((b) => ({ id: b.id, name: b.name })),
+    bereichAuswahl: zugriff.auswahl,
+    nav: buildNav({ verwaltung: darf(zugriff, 'verwaltung') }),
+  };
+};

@@ -1,0 +1,57 @@
+/**
+ * Fixed-window rate limit in memory. Sufficient for one server instance; with several
+ * instances the limits apply per instance.
+ */
+export class RateLimiter {
+  private readonly hits = new Map<string, { count: number; until: number }>();
+  private readonly limit: number;
+  private readonly windowMs: number;
+  private readonly now: () => number;
+
+  constructor(limit: number, windowMs: number, now: () => number = Date.now) {
+    this.limit = limit;
+    this.windowMs = windowMs;
+    this.now = now;
+  }
+
+  /** Counts one attempt; false when the limit is exceeded. */
+  hit(key: string): boolean {
+    const t = this.now();
+    if (this.hits.size > 10_000) this.prune(t);
+    const entry = this.hits.get(key);
+    if (!entry || entry.until <= t) {
+      this.hits.set(key, { count: 1, until: t + this.windowMs });
+      return true;
+    }
+    entry.count += 1;
+    return entry.count <= this.limit;
+  }
+
+  reset(key: string): void {
+    this.hits.delete(key);
+  }
+
+  private prune(t: number): void {
+    for (const [k, v] of this.hits) if (v.until <= t) this.hits.delete(k);
+  }
+}
+
+const WINDOW_MS = 15 * 60_000;
+
+/** Positive whole number from the environment, otherwise the default. */
+export function limitFromEnv(name: string, fallback: number, env = process.env): number {
+  const value = Number(env[name]);
+  return Number.isInteger(value) && value > 0 ? value : fallback;
+}
+
+/**
+ * Per address: generous, because many people may share one address (NAT, VPN).
+ * Covers SSO start, password step and invitation links.
+ */
+export const anmeldeLimit = new RateLimiter(
+  limitFromEnv('RATE_LIMIT_ANMELDUNG_IP', 300),
+  WINDOW_MS,
+);
+
+/** Per address and account: password guessing against one local account. */
+export const passwortLimit = new RateLimiter(limitFromEnv('RATE_LIMIT_PASSWORT', 10), WINDOW_MS);
