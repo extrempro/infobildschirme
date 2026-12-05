@@ -50,6 +50,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      # ffmpeg/ffprobe für den Integrationstest des Workers (Videos umrechnen)
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:db
       - run: pnpm --filter @infobildschirme/server test:integration

@@ -45,7 +45,11 @@ describe('Manifest-Signatur', () => {
 
   it('liest die Einstellungen aus der Umgebung', () => {
     expect(signiererAusUmgebung({})).toBeNull();
-    expect(() => signiererAusUmgebung({ MANIFEST_SIGNATUR_KEY: manifest.keyPem })).toThrow();
+    // Without a key the certificate file is not read (empty secret = off).
+    expect(signiererAusUmgebung({ MANIFEST_SIGNATUR_CERT_FILE: '/gibt/es/nicht.pem' })).toBeNull();
+    expect(() => signiererAusUmgebung({ MANIFEST_SIGNATUR_KEY: manifest.keyPem })).toThrow(
+      /CERT fehlt/,
+    );
     expect(
       signiererAusUmgebung({
         MANIFEST_SIGNATUR_KEY: manifest.keyPem,

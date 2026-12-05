@@ -1,7 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { runner } from 'node-pg-migrate';
 
-export const MIGRATIONS_DIR = fileURLToPath(new URL('../../../../migrations', import.meta.url));
+// In the container image the services are bundled; MIGRATIONS_PFAD points to the folder.
+export const MIGRATIONS_DIR =
+  process.env.MIGRATIONS_PFAD ?? fileURLToPath(new URL('../../../../migrations', import.meta.url));
 
 /**
  * Applies all pending migrations as the owner role. An advisory lock prevents parallel runs

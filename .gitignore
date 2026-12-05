@@ -14,3 +14,6 @@ deploy/secrets/
 agent/bin/
 .DS_Store
 deploy/ca/
+build-dienste/
+data/
+ca-einrichtung/

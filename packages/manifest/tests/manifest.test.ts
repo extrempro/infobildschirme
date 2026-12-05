@@ -1,6 +1,12 @@
 import { aufloesen } from '@infobildschirme/schedule';
 import { describe, expect, it } from 'vitest';
-import { kanonisch, manifestPruefen, planAus, umschlagSchema, type Manifest } from '../src/index.ts';
+import {
+  kanonisch,
+  manifestPruefen,
+  planAus,
+  umschlagSchema,
+  type Manifest,
+} from '../src/index.ts';
 
 const SHA_A = 'a'.repeat(64);
 const SHA_B = 'b'.repeat(64);

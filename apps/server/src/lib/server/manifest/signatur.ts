@@ -33,11 +33,12 @@ export function signiererAus(keyPem: string, certPem: string): Signierer {
 
 /** Signer from MANIFEST_SIGNATUR_KEY/_CERT (or *_FILE); null when not set up. */
 export function signiererAusUmgebung(env: NodeJS.ProcessEnv = process.env): Signierer | null {
+  // Like the CA settings: without a key (empty secret) signing is off and the certificate
+  // file is not read at all.
   const key = readSetting('MANIFEST_SIGNATUR_KEY', env);
+  if (!key) return null;
   const cert = readSetting('MANIFEST_SIGNATUR_CERT', env);
-  if (!key && !cert) return null;
-  if (!key || !cert)
-    throw new Error('MANIFEST_SIGNATUR_KEY und MANIFEST_SIGNATUR_CERT gehören zusammen');
+  if (!cert) throw new Error('MANIFEST_SIGNATUR_CERT fehlt zum Schlüssel der Manifest-Signatur');
   return signiererAus(key, cert);
 }
 

@@ -1,4 +1,4 @@
-# Image für Server und Worker (gleicher Code, anderer Befehl).
+# Image für Server, Worker und Gateway (gleicher Code, anderer Befehl).
 # Bau aus dem Repository-Wurzelverzeichnis: docker build -f deploy/Dockerfile .
 
 FROM node:24-bookworm-slim AS base
@@ -10,23 +10,37 @@ FROM base AS build
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .npmrc ./
 COPY apps/server/package.json apps/server/
 COPY packages/design-tokens/package.json packages/design-tokens/
+COPY packages/schedule/package.json packages/schedule/
+COPY packages/manifest/package.json packages/manifest/
 RUN pnpm install --frozen-lockfile --filter @infobildschirme/server... --filter @infobildschirme/design-tokens
 COPY tsconfig.base.json ./
-COPY packages/design-tokens packages/design-tokens
+COPY packages packages
 COPY apps/server apps/server
-RUN pnpm --filter @infobildschirme/design-tokens build \
- && pnpm --filter @infobildschirme/server build \
+# build: SvelteKit-Server und gebündelte Dienste (Worker, Gateway, CA-Werkzeug) in build-dienste/
+RUN pnpm --filter @infobildschirme/server build \
  && pnpm --filter @infobildschirme/server deploy --prod --legacy /out \
- && rm -rf /out/build && cp -r apps/server/build /out/build
+ && rm -rf /out/build /out/build-dienste \
+ && cp -r apps/server/build /out/build \
+ && cp -r apps/server/build-dienste /out/build-dienste
 
 FROM node:24-bookworm-slim AS runtime
-ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
+# ffmpeg für den Worker (Videos prüfen und umrechnen, Spec 7.1)
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg \
+ && rm -rf /var/lib/apt/lists/*
+# BODY_SIZE_LIMIT: Uploads streamen mit eigenen Grenzen; alle anderen Anfragen begrenzt der
+# Server selbst auf 1 MiB.
+ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 \
+    MIGRATIONS_PFAD=/app/migrations \
+    BODY_SIZE_LIMIT=Infinity
 WORKDIR /app
 COPY --from=build --chown=root:root /out/package.json ./package.json
 COPY --from=build --chown=root:root /out/node_modules ./node_modules
 COPY --from=build --chown=root:root /out/build ./build
-COPY --from=build --chown=root:root /out/src ./src
+COPY --from=build --chown=root:root /out/build-dienste ./build-dienste
 COPY --from=build --chown=root:root /out/migrations ./migrations
+# Mountpunkt der Medienablage; ein neues Volume übernimmt den Eigentümer.
+RUN mkdir -p /data/medien && chown node:node /data/medien
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

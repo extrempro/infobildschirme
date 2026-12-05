@@ -9,14 +9,14 @@
   },
   "scripts": {
     "dev": "pnpm --filter @infobildschirme/design-tokens build && node --env-file-if-exists=../../.env node_modules/vite/bin/vite.js dev",
-    "build": "pnpm --filter @infobildschirme/design-tokens build && vite build",
+    "build": "pnpm --filter @infobildschirme/design-tokens build && vite build && vite build --config vite.dienste.config.ts",
     "start": "node build",
     "preview": "vite preview",
     "test": "vitest run --project unit",
     "test:db": "node --env-file-if-exists=../../.env ../../node_modules/vitest/vitest.mjs run --project db",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "migrate": "node --env-file-if-exists=../../.env src/worker.ts --nur-migrieren",
-    "worker": "node src/worker.ts",
+    "worker": "node --env-file-if-exists=../../.env src/worker.ts",
     "gateway": "node src/gateway.ts",
     "ca": "node src/ca-cli.ts",
     "test:integration": "node --env-file-if-exists=../../.env ../../node_modules/vitest/vitest.mjs run --project integration"

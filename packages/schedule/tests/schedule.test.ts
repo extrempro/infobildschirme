@@ -104,7 +104,12 @@ describe('aufloesen – step 6 and 7', () => {
   it('applies the validity period by the start day', () => {
     const p = plan({
       eintraege: [
-        eintrag({ von: '22:00', bis: '02:00', gueltig_ab: '2027-01-13', gueltig_bis: '2027-01-13' }),
+        eintrag({
+          von: '22:00',
+          bis: '02:00',
+          gueltig_ab: '2027-01-13',
+          gueltig_bis: '2027-01-13',
+        }),
       ],
     });
     expect(aufloesen(p, at('2027-01-12T22:00:00Z')).art).toBe('rueckfall'); // Tue 23:00
