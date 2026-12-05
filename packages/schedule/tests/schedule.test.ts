@@ -1,0 +1,240 @@
+import { describe, expect, it } from 'vitest';
+import {
+  aufloesen,
+  istDatum,
+  istUhrzeit,
+  minuten,
+  ortszeit,
+  teilweiseInAbschaltzeit,
+  ueberschneiden,
+  type Plan,
+  type StandardEintrag,
+} from '../src/index.ts';
+
+const TZ = 'Europe/Berlin';
+
+function eintrag(teil: Partial<StandardEintrag> = {}): StandardEintrag {
+  return {
+    id: 'e1',
+    art: 'standard',
+    modus: 'fest',
+    playlist_id: 'p1',
+    tage: [1, 2, 3, 4, 5, 6, 7],
+    von: '07:00',
+    bis: '22:00',
+    gueltig_ab: null,
+    gueltig_bis: null,
+    ...teil,
+  };
+}
+
+function plan(teil: Partial<Plan> = {}): Plan {
+  return { zeitzone: TZ, abschaltzeit: null, eintraege: [eintrag()], ...teil };
+}
+
+// 2027-01-13 is a Wednesday (winter time, UTC+1); 2027-07-14 a Wednesday (summer time, UTC+2).
+const at = (iso: string) => new Date(iso);
+
+describe('ortszeit', () => {
+  it('converts UTC to local time in winter and summer', () => {
+    expect(ortszeit(at('2027-01-13T06:30:00Z'), TZ)).toEqual({
+      datum: '2027-01-13',
+      tag: 3,
+      minute: 7 * 60 + 30,
+    });
+    expect(ortszeit(at('2027-07-14T06:30:00Z'), TZ)).toEqual({
+      datum: '2027-07-14',
+      tag: 3,
+      minute: 8 * 60 + 30,
+    });
+  });
+
+  it('moves to the next local day after local midnight', () => {
+    expect(ortszeit(at('2027-01-13T23:30:00Z'), TZ)).toMatchObject({
+      datum: '2027-01-14',
+      tag: 4,
+      minute: 30,
+    });
+  });
+});
+
+describe('aufloesen – step 6 and 7', () => {
+  it('plays the playlist inside the window and falls back outside', () => {
+    const p = plan();
+    expect(aufloesen(p, at('2027-01-13T06:00:00Z'))).toEqual({
+      art: 'playlist',
+      playlist_id: 'p1',
+      eintrag_id: 'e1',
+    });
+    expect(aufloesen(p, at('2027-01-13T05:59:00Z'))).toEqual({
+      art: 'rueckfall',
+      grund: 'keine_playlist',
+    });
+    // 22:00 local is the first minute outside the window.
+    expect(aufloesen(p, at('2027-01-13T21:00:00Z')).art).toBe('rueckfall');
+    expect(aufloesen(p, at('2027-01-13T20:59:00Z')).art).toBe('playlist');
+  });
+
+  it('falls back without entries', () => {
+    expect(aufloesen(plan({ eintraege: [] }), at('2027-01-13T10:00:00Z')).art).toBe('rueckfall');
+  });
+
+  it('respects the weekdays', () => {
+    const p = plan({ eintraege: [eintrag({ tage: [1, 2, 3, 4, 5] })] });
+    expect(aufloesen(p, at('2027-01-15T10:00:00Z')).art).toBe('playlist'); // Friday
+    expect(aufloesen(p, at('2027-01-16T10:00:00Z')).art).toBe('rueckfall'); // Saturday
+  });
+
+  it('runs a window past midnight into the next day', () => {
+    const p = plan({ eintraege: [eintrag({ von: '20:00', bis: '02:00', tage: [5] })] });
+    // Friday 23:30 and Saturday 01:30 local
+    expect(aufloesen(p, at('2027-01-15T22:30:00Z')).art).toBe('playlist');
+    expect(aufloesen(p, at('2027-01-16T00:30:00Z')).art).toBe('playlist');
+    expect(aufloesen(p, at('2027-01-16T01:00:00Z')).art).toBe('rueckfall'); // 02:00
+    // Thursday night is not covered.
+    expect(aufloesen(p, at('2027-01-15T00:30:00Z')).art).toBe('rueckfall');
+  });
+
+  it('accepts 24:00 as the end of the day', () => {
+    const p = plan({ eintraege: [eintrag({ von: '18:00', bis: '24:00' })] });
+    expect(aufloesen(p, at('2027-01-13T22:59:00Z')).art).toBe('playlist'); // 23:59
+    expect(aufloesen(p, at('2027-01-13T23:00:00Z')).art).toBe('rueckfall'); // 00:00
+  });
+
+  it('applies the validity period by the start day', () => {
+    const p = plan({
+      eintraege: [
+        eintrag({ von: '22:00', bis: '02:00', gueltig_ab: '2027-01-13', gueltig_bis: '2027-01-13' }),
+      ],
+    });
+    expect(aufloesen(p, at('2027-01-12T22:00:00Z')).art).toBe('rueckfall'); // Tue 23:00
+    expect(aufloesen(p, at('2027-01-13T22:00:00Z')).art).toBe('playlist'); // Wed 23:00
+    expect(aufloesen(p, at('2027-01-14T00:30:00Z')).art).toBe('playlist'); // Thu 01:30, from Wed
+    expect(aufloesen(p, at('2027-01-14T22:00:00Z')).art).toBe('rueckfall'); // Thu 23:00
+  });
+
+  it('lets the later start win when entries overlap anyway', () => {
+    const p = plan({
+      eintraege: [
+        eintrag({ id: 'a', playlist_id: 'pa', von: '07:00', bis: '22:00' }),
+        eintrag({ id: 'b', playlist_id: 'pb', von: '12:00', bis: '14:00' }),
+      ],
+    });
+    expect(aufloesen(p, at('2027-01-13T12:00:00Z'))).toMatchObject({ playlist_id: 'pb' });
+    expect(aufloesen(p, at('2027-01-13T14:00:00Z'))).toMatchObject({ playlist_id: 'pa' });
+  });
+});
+
+describe('aufloesen – step 4 shutdown time', () => {
+  const abschaltzeit = { aus_ab: '22:00', an_um: '06:00', wochenende: false };
+
+  it('switches off in the shutdown time before any entry', () => {
+    const p = plan({ abschaltzeit, eintraege: [eintrag({ von: '00:00', bis: '24:00' })] });
+    expect(aufloesen(p, at('2027-01-13T21:30:00Z'))).toEqual({ art: 'aus', grund: 'abschaltzeit' });
+    expect(aufloesen(p, at('2027-01-14T04:59:00Z')).art).toBe('aus'); // 05:59
+    expect(aufloesen(p, at('2027-01-14T05:00:00Z')).art).toBe('playlist'); // 06:00
+  });
+
+  it('handles a shutdown window within one day', () => {
+    const p = plan({ abschaltzeit: { aus_ab: '01:00', an_um: '05:00', wochenende: false } });
+    expect(aufloesen(p, at('2027-01-13T00:30:00Z')).art).toBe('aus'); // 01:30
+    expect(aufloesen(p, at('2027-01-13T23:30:00Z')).art).toBe('rueckfall'); // 00:30
+  });
+
+  it('switches off all weekend', () => {
+    const p = plan({ abschaltzeit: { ...abschaltzeit, wochenende: true } });
+    expect(aufloesen(p, at('2027-01-16T10:00:00Z')).art).toBe('aus'); // Saturday
+    expect(aufloesen(p, at('2027-01-17T10:00:00Z')).art).toBe('aus'); // Sunday
+    expect(aufloesen(p, at('2027-01-18T10:00:00Z')).art).toBe('playlist'); // Monday
+  });
+
+  it('ignores a shutdown with equal times', () => {
+    const p = plan({ abschaltzeit: { aus_ab: '06:00', an_um: '06:00', wochenende: false } });
+    expect(aufloesen(p, at('2027-01-13T10:00:00Z')).art).toBe('playlist');
+  });
+});
+
+describe('daylight saving time', () => {
+  // 2027-03-28: 02:00 → 03:00 (CET → CEST). 2027-10-31: 03:00 → 02:00.
+  it('keeps local times on the day clocks go forward', () => {
+    const p = plan({
+      abschaltzeit: { aus_ab: '22:00', an_um: '06:00', wochenende: false },
+      eintraege: [eintrag({ von: '00:00', bis: '24:00' })],
+    });
+    expect(aufloesen(p, at('2027-03-28T03:59:00Z')).art).toBe('aus'); // 05:59 CEST
+    expect(aufloesen(p, at('2027-03-28T04:00:00Z')).art).toBe('playlist'); // 06:00 CEST
+    expect(aufloesen(p, at('2027-03-27T05:00:00Z')).art).toBe('playlist'); // 06:00 CET the day before
+  });
+
+  it('never activates a window inside the skipped hour', () => {
+    const p = plan({ eintraege: [eintrag({ von: '02:00', bis: '03:00' })] });
+    expect(aufloesen(p, at('2027-03-28T00:59:00Z')).art).toBe('rueckfall'); // 01:59 CET
+    expect(aufloesen(p, at('2027-03-28T01:00:00Z')).art).toBe('rueckfall'); // 03:00 CEST
+    expect(aufloesen(p, at('2027-03-27T01:30:00Z')).art).toBe('playlist'); // 02:30 the day before
+  });
+
+  it('activates a window in the repeated hour twice', () => {
+    const p = plan({ eintraege: [eintrag({ von: '02:00', bis: '03:00' })] });
+    expect(aufloesen(p, at('2027-10-31T00:30:00Z')).art).toBe('playlist'); // 02:30 CEST
+    expect(aufloesen(p, at('2027-10-31T01:30:00Z')).art).toBe('playlist'); // 02:30 CET
+    expect(aufloesen(p, at('2027-10-31T02:00:00Z')).art).toBe('rueckfall'); // 03:00 CET
+  });
+});
+
+describe('ueberschneiden', () => {
+  it('detects overlapping and touching windows', () => {
+    const a = eintrag({ von: '07:00', bis: '12:00' });
+    expect(ueberschneiden(a, eintrag({ von: '11:00', bis: '14:00' }))).toBe(true);
+    expect(ueberschneiden(a, eintrag({ von: '12:00', bis: '14:00' }))).toBe(false);
+  });
+
+  it('only compares common weekdays', () => {
+    const a = eintrag({ tage: [1, 2] });
+    expect(ueberschneiden(a, eintrag({ tage: [3, 4] }))).toBe(false);
+    expect(ueberschneiden(a, eintrag({ tage: [2] }))).toBe(true);
+  });
+
+  it('sees the part after midnight, also from Sunday into Monday', () => {
+    const nacht = eintrag({ tage: [7], von: '22:00', bis: '02:00' });
+    expect(ueberschneiden(nacht, eintrag({ tage: [1], von: '01:00', bis: '05:00' }))).toBe(true);
+    expect(ueberschneiden(nacht, eintrag({ tage: [1], von: '02:00', bis: '05:00' }))).toBe(false);
+  });
+
+  it('ignores entries in separate validity periods', () => {
+    const a = eintrag({ gueltig_bis: '2027-01-31' });
+    expect(ueberschneiden(a, eintrag({ gueltig_ab: '2027-02-02' }))).toBe(false);
+    expect(ueberschneiden(a, eintrag({ gueltig_ab: '2027-01-31' }))).toBe(true);
+  });
+});
+
+describe('teilweiseInAbschaltzeit', () => {
+  const abschaltzeit = { aus_ab: '22:00', an_um: '06:00', wochenende: false };
+
+  it('warns when an entry reaches into the shutdown time', () => {
+    expect(teilweiseInAbschaltzeit(eintrag({ von: '07:00', bis: '22:00' }), abschaltzeit)).toBe(
+      false,
+    );
+    expect(teilweiseInAbschaltzeit(eintrag({ von: '05:00', bis: '09:00' }), abschaltzeit)).toBe(
+      true,
+    );
+    expect(teilweiseInAbschaltzeit(eintrag({ von: '07:00', bis: '23:00' }), null)).toBe(false);
+  });
+
+  it('warns for weekend days when the weekend is off', () => {
+    const wochenende = { ...abschaltzeit, wochenende: true };
+    expect(teilweiseInAbschaltzeit(eintrag({ tage: [1, 2, 3, 4, 5] }), wochenende)).toBe(false);
+    expect(teilweiseInAbschaltzeit(eintrag({ tage: [6] }), wochenende)).toBe(true);
+  });
+});
+
+describe('format checks', () => {
+  it('validates times and dates', () => {
+    expect(istUhrzeit('07:30')).toBe(true);
+    expect(istUhrzeit('24:00')).toBe(false);
+    expect(istUhrzeit('7:30')).toBe(false);
+    expect(minuten('24:00', true)).toBe(1440);
+    expect(() => minuten('24:00')).toThrow();
+    expect(istDatum('2028-02-29')).toBe(true);
+    expect(istDatum('2027-02-29')).toBe(false);
+  });
+});

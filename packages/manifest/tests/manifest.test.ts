@@ -1,0 +1,141 @@
+import { aufloesen } from '@infobildschirme/schedule';
+import { describe, expect, it } from 'vitest';
+import { kanonisch, manifestPruefen, planAus, umschlagSchema, type Manifest } from '../src/index.ts';
+
+const SHA_A = 'a'.repeat(64);
+const SHA_B = 'b'.repeat(64);
+const PLAYLIST = '00000000-0000-4000-8000-000000000101';
+
+function beispiel(): Manifest {
+  return {
+    schema: 1,
+    bildschirm: {
+      id: '00000000-0000-4000-8000-000000000001',
+      kuerzel: 'S-01',
+      name: 'Foyer links',
+      ausrichtung: 'quer',
+      aufloesung: { breite: 1920, hoehe: 1080 },
+      zeitzone: 'Europe/Berlin',
+    },
+    layout: { art: 'vollbild', zonen: [{ id: 'haupt' }] },
+    abschaltzeit: { aus_ab: '23:00', an_um: '06:00', wochenende: false },
+    zeitplan: [
+      {
+        id: '00000000-0000-4000-8000-000000000201',
+        art: 'standard',
+        modus: 'fest',
+        playlist_id: PLAYLIST,
+        tage: [1, 2, 3, 4, 5, 6, 7],
+        von: '07:00',
+        bis: '22:00',
+        gueltig_ab: null,
+        gueltig_bis: null,
+      },
+    ],
+    playlists: [
+      {
+        id: PLAYLIST,
+        name: 'Foyer',
+        folien: [
+          {
+            id: '00000000-0000-4000-8000-000000000301',
+            art: 'bild',
+            dauer_ms: 10_000,
+            datei: SHA_A,
+          },
+          {
+            id: '00000000-0000-4000-8000-000000000302',
+            art: 'video',
+            dauer_ms: 31_500,
+            datei: SHA_B,
+          },
+        ],
+      },
+    ],
+    dateien: [
+      { sha256: SHA_A, groesse: 120_000, mime: 'image/webp' },
+      { sha256: SHA_B, groesse: 8_000_000, mime: 'video/mp4' },
+    ],
+  };
+}
+
+describe('manifestPruefen', () => {
+  it('accepts a valid manifest', () => {
+    expect(manifestPruefen(beispiel())).toEqual(beispiel());
+  });
+
+  it('accepts a manifest without shutdown time, schedule and playlists', () => {
+    const m = { ...beispiel(), abschaltzeit: null, zeitplan: [], playlists: [], dateien: [] };
+    expect(() => manifestPruefen(m)).not.toThrow();
+  });
+
+  it('rejects unknown fields', () => {
+    expect(() => manifestPruefen({ ...beispiel(), extra: true })).toThrow();
+  });
+
+  it('rejects a slide whose file is not listed', () => {
+    const m = beispiel();
+    m.dateien = m.dateien.slice(0, 1);
+    expect(() => manifestPruefen(m)).toThrow(/Datei fehlt/);
+  });
+
+  it('rejects an entry whose playlist is missing', () => {
+    const m = beispiel();
+    m.zeitplan[0]!.playlist_id = '00000000-0000-4000-8000-000000000999';
+    expect(() => manifestPruefen(m)).toThrow(/Playlist fehlt/);
+  });
+
+  it('rejects invalid times, days and checksums', () => {
+    const zeit = beispiel();
+    zeit.zeitplan[0]!.von = '7:00';
+    expect(() => manifestPruefen(zeit)).toThrow();
+    const tage = beispiel();
+    tage.zeitplan[0]!.tage = [1, 1];
+    expect(() => manifestPruefen(tage)).toThrow();
+    const sha = beispiel();
+    sha.dateien[0]!.sha256 = 'A'.repeat(64);
+    expect(() => manifestPruefen(sha)).toThrow();
+  });
+
+  it('allows 24:00 only as the end', () => {
+    const ende = beispiel();
+    ende.zeitplan[0]!.bis = '24:00';
+    expect(() => manifestPruefen(ende)).not.toThrow();
+    const start = beispiel();
+    start.zeitplan[0]!.von = '24:00';
+    expect(() => manifestPruefen(start)).toThrow();
+  });
+});
+
+describe('kanonisch', () => {
+  it('gives the same text regardless of key order', () => {
+    expect(kanonisch({ b: 1, a: { d: [{ y: 1, x: 2 }], c: null } })).toBe(
+      '{"a":{"c":null,"d":[{"x":2,"y":1}]},"b":1}',
+    );
+  });
+});
+
+describe('planAus', () => {
+  it('feeds the schedule resolution', () => {
+    const plan = planAus(beispiel());
+    expect(aufloesen(plan, new Date('2027-01-13T10:00:00Z'))).toMatchObject({
+      art: 'playlist',
+      playlist_id: PLAYLIST,
+    });
+    expect(aufloesen(plan, new Date('2027-01-13T22:30:00Z')).art).toBe('aus');
+  });
+});
+
+describe('umschlagSchema', () => {
+  it('checks the signed envelope', () => {
+    const umschlag = {
+      version: '0123456789abcdef0123456789abcdef',
+      erstellt_am: '2027-01-13T10:00:00.000Z',
+      inhalt: kanonisch(beispiel()),
+      signatur: 'MEUCIQ==',
+      zertifikat: '-----BEGIN CERTIFICATE-----\nMII…',
+    };
+    expect(umschlagSchema.parse(umschlag)).toEqual(umschlag);
+    expect(() => umschlagSchema.parse({ ...umschlag, version: 'x' })).toThrow();
+  });
+});
