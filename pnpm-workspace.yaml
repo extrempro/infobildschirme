@@ -13,5 +13,13 @@ blockExoticSubdeps: true
 # (z. B. ohne Provenienz, wo die Vorgänger sie hatten).
 trustPolicy: no-downgrade
 
+# Sicherheitsfunde in Unterabhängigkeiten (Dependabot), nur Versionen älter als 14 Tage.
+# Entfernen, sobald die direkten Abhängigkeiten selbst reparierte Versionen ziehen.
+overrides:
+  # node-pg-migrate 9.0.0 zieht glob 13 (GHSA ignore-Muster); 9.0.1 mit glob 14 ist noch zu jung.
+  'node-pg-migrate>glob': 14.0.6
+  # glob → minimatch: Funde bis 11.0.7 (globparts, escape)
+  'glob>minimatch': 11.0.9
+
 onlyBuiltDependencies:
   - esbuild
