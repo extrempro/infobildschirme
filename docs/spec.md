@@ -60,13 +60,14 @@ Browser (Verwaltung) ──HTTPS──▶ Server (SvelteKit) ──▶ PostgreSQ
 
 ### 3.2 Player-Gateway
 - WebSocket über TLS mit **gegenseitiger Zertifikatsprüfung (mTLS)**. Die Zertifikate stellt eine **eigene CA** der Anwendung beim Koppeln aus.
-- Das Gateway ist ein **eigener Dienst mit eigenem TLS-Port** (Vorgabe 8443, gleiches Image wie der Server). Sein Serverzertifikat stammt aus der eigenen Zwischen-CA; die Player vertrauen nur der eigenen Wurzel. Der Reverse Proxy ist am Gateway nicht beteiligt (Port direkt offen oder reine TCP-Weiterleitung). Entscheidung 12/2026.
+- Das Gateway ist ein **eigener Dienst mit eigenem TLS-Port** (Vorgabe 8443, gleiches Image wie der Server). Sein Serverzertifikat stammt aus der eigenen Zwischen-CA; die Player vertrauen nur der eigenen Wurzel. Der Reverse Proxy ist am Gateway nicht beteiligt (Port direkt offen oder Weiterleitung auf Schicht 4 ohne TLS-Ende). Entscheidung 12/2026.
 - Das Gateway nutzt nur eigene Datenbankfunktionen (`gateway_*`), keinen direkten Tabellenzugriff. Befehle und Sperren erreichen es per `LISTEN/NOTIFY`; in v1 läuft genau eine Gateway-Instanz.
 - Protokoll im Detail: `docs/gateway-protokoll.md`.
 - **Nur der Player baut die Verbindung auf**, ausgehend über das Internet. Kein eingehender Port am Player.
 - Nachrichten (JSON, versioniert): `hello` (Player meldet Version, Image, Speicher), `manifest` (neue Version verfügbar), `command` (Befehl mit ID), `ack` (Ergebnis), `heartbeat` (alle 30 s, mit Messwerten), `screenshot` (Bild hochladen), `log` (Auszug auf Anforderung).
 - Gesperrte Zertifikate stehen in einer Sperrliste, die das Gateway bei jeder Verbindung prüft.
-- **CA-Aufbau:** Wurzel-CA mit 10 Jahren Laufzeit, Schlüssel **offline** im Passwort-Tresor (nur zum Signieren einer neuen Zwischen-CA). Zwischen-CA mit 3 Jahren Laufzeit, Schlüssel als Docker-Secret auf dem Server; sie signiert die Gerätezertifikate. Der Wechsel der Zwischen-CA wird 6 Monate vor Ablauf vorbereitet; die neue Kette kommt per Update auf die Player, bevor sie benutzt wird.
+- **CA-Aufbau:** Wurzel-CA mit 10 Jahren Laufzeit, Schlüssel **offline** im Passwort-Tresor (nur zum Signieren einer neuen Zwischen-CA). Zwischen-CA mit 3 Jahren Laufzeit, Schlüssel als Docker-Secret auf dem Server; sie signiert die Gerätezertifikate sowie das Zertifikat des Gateways und das der Manifest-Signatur. Der Wechsel der Zwischen-CA wird 6 Monate vor Ablauf vorbereitet; die neue Kette kommt per Update auf die Player, bevor sie benutzt wird. Ab 6 Monaten vor Ablauf zeigt die Übersicht der Verwaltung eine Warnung.
+- **Automatische Erneuerung der Server-Zertifikate** (Entscheidung 12/2026): Gateway-Zertifikat (397 Tage, Hostname aus `GATEWAY_URL`) und Zertifikat der Manifest-Signatur (397 Tage) stellt der Worker selbst mit der Zwischen-CA aus – beim ersten Start und danach 30 Tage vor Ablauf (Auftrag `zertifikate.pruefen`). Neu ausgestellt wird auch, wenn eine Datei fehlt, nicht zum Schlüssel passt, der Hostname sich geändert hat oder eine neue Zwischen-CA eingesetzt wurde. Schlüssel und Zertifikate liegen in einem eigenen Volume (Worker schreibt, Gateway liest); sie gehören nicht in die Sicherung, weil sie jederzeit neu entstehen. Das Gateway übernimmt ein neues Zertifikat ohne Neustart; der Worker signiert danach alle Manifeste neu. Jede Erneuerung und jeder Fehler steht im Protokoll; ab 14 Tagen vor Ablauf ohne Erneuerung zeigt die Übersicht der Verwaltung eine Warnung.
 
 ### 3.3 Player
 - **Hardware:** lüfterloser Mini-PC mit Intel N150/N355 (VA-API), 8 GB RAM, SSD, TPM 2.0, LAN (WLAN nur als Notlösung), Ausgabe in 1080p auch auf 4K-Panels. Pilot: zwei Geräte unterschiedlicher Hersteller.
@@ -394,8 +395,8 @@ Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, d
 
 ### 15.2 Umgebungen
 - **Staging** (eigene Instanz, eigener Player im Ring 0) und **Produktion**. Pilot vor jedem breiten Rollout.
-- **TLS des Servers:** öffentlich gültiges Zertifikat für die Verwaltung und den Kopplungs-Endpunkt, automatisch per ACME (z. B. Let's Encrypt) über den Reverse Proxy. Das Gateway hat ein Zertifikat aus der eigenen CA (Abschnitt 3.2), das die IT jährlich mit dem CA-Werkzeug erneuert.
-- Konfiguration über Umgebungsvariablen (`PUBLIC_URL`, `DATABASE_URL`, `OIDC_*`, `S3_*` optional, `BIND`) und Docker-Secrets (`settings_key`, `backup_key`, Schlüssel der Zwischen-CA, TLS-Schlüssel des Gateways). Der Schlüssel der Wurzel-CA liegt nicht auf dem Server.
+- **TLS des Servers:** öffentlich gültiges Zertifikat für die Verwaltung und den Kopplungs-Endpunkt, automatisch per ACME (z. B. Let's Encrypt) über den Reverse Proxy. Das Gateway hat ein Zertifikat aus der eigenen CA, das der Worker selbst erneuert (Abschnitt 3.2).
+- Konfiguration über Umgebungsvariablen (`PUBLIC_URL`, `DATABASE_URL`, `OIDC_*`, `S3_*` optional, `BIND`) und Docker-Secrets (`settings_key`, `backup_key`, Schlüssel der Zwischen-CA). Der Schlüssel der Wurzel-CA liegt nicht auf dem Server.
 
 ### 15.3 Hintergrundaufträge (pg-boss)
 | Auftrag | Takt |
@@ -409,13 +410,13 @@ Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, d
 | `protokoll.bereinigen` | stündlich |
 | `screenshots.loeschen` (nach 30 Tagen) | täglich |
 | `sicherung.lauf` | täglich zur eingestellten Uhrzeit |
-| `zertifikate.pruefen` (Ablauf überwachen, Warnung 14 Tage vorher; die Erneuerung stößt der Agent an) | täglich |
+| `zertifikate.pruefen` (Gateway- und Manifest-Zertifikat 30 Tage vor Ablauf erneuern, Abschnitt 3.2; Gerätezertifikate überwachen, Warnung 14 Tage vorher – deren Erneuerung stößt der Agent an) | täglich und beim Start des Workers |
 | `kopplungen.aufraeumen` (wartende Geräte nach 24 Std.) | stündlich |
 | `anmeldung.aufraeumen` (abgelaufene Sitzungen und Anmeldevorgänge) | stündlich |
 | `dateien.aufraeumen` (Dateien ohne Medium nach einem Tag, Reste abgebrochener Uploads) | täglich |
 
 ### 15.4 Monitoring
-Prometheus-Endpunkt mit: Player je Status, letzter Heartbeat, Temperatur, Speicher; Alter des letzten erfolgreichen API-Abrufs; Länge der Job-Warteschlange; letzte Sicherung und Kopie außer Haus. Alarme regelt das Monitoring.
+Prometheus-Endpunkt mit: Player je Status, letzter Heartbeat, Temperatur, Speicher; Alter des letzten erfolgreichen API-Abrufs; Länge der Job-Warteschlange; letzte Sicherung und Kopie außer Haus; Ablaufdatum von Gateway-, Manifest- und Zwischen-CA-Zertifikat. Alarme regelt das Monitoring.
 
 ### 15.5 Handbuch
 Handbuch in der App (je Rolle). Bei jeder Änderung prüfen, ob das Handbuch angepasst werden muss.
@@ -467,9 +468,9 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 ## 19. Etappen
 | Etappe | Inhalt | Ergebnis |
 |---|---|---|
-| 1 | Grundgerüst (Monorepo, CI, Design-Tokens), Anmeldung (SSO und lokal mit zweitem Faktor), Bereiche und Rollen mit RLS, Bildschirme koppeln, Player-Image mit Agent, eine Playlist aus Bildern und Videos offline abspielen, Protokoll-Grundlage | Ein gekoppelter Player spielt eine Playlist, auch ohne Netz |
+| 1 | Grundgerüst (Monorepo, CI, Design-Tokens), Anmeldung (SSO und lokal mit zweitem Faktor), Bereiche und Rollen mit RLS, Bildschirme koppeln, Player-Image mit Agent, eine Playlist aus Bildern und Videos offline abspielen, Protokoll-Grundlage; nachgezogen: automatische Erneuerung von Gateway- und Manifest-Zertifikat | Ein gekoppelter Player spielt eine Playlist, auch ohne Netz |
 | 2 | Spielplan-API mit Feldzuordnung und Plausibilitätsprüfung, Vorlagen „Fokus“ und „Heute“, Layouts und Zonen, Zeitpläne mit Ebenen, Abschaltzeit, Ausnahmen, Prüfung, Notfall | **Pilot im Foyer** |
-| 3 | Kampagnen, automatische Zertifikatserneuerung, Neu koppeln und Gerät tauschen, Großansicht mit Screenshot, Wandansicht, Flotte & Diagnose, Updates in Ringen, Datensicherung, Protokoll-Seite vollständig | Betrieb durch die IT möglich |
+| 3 | Kampagnen, automatische Erneuerung der Gerätezertifikate, Neu koppeln und Gerät tauschen, Großansicht mit Screenshot, Wandansicht, Flotte & Diagnose, Updates in Ringen, Datensicherung, Protokoll-Seite vollständig | Betrieb durch die IT möglich |
 | 4 | Bereich Intern (Intranet, Mandanten), Bereich C (Excel- und PDF-Import), weitere Vorlagen | alle Bereiche |
 | 5 | Rollout in Ringen auf alle Bildschirme, ISO 9241-11-Messung, Version 1.0 | Version 1.0 |
 

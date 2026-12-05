@@ -44,6 +44,8 @@ export interface GatewayOptions {
 export interface Gateway {
   port: number;
   verbunden(): string[];
+  /** Takes a renewed server certificate for new connections, without a restart. */
+  tlsNeuLaden(tls: GatewayOptions['tls']): void;
   close(): Promise<void>;
 }
 
@@ -359,6 +361,9 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
   return {
     port,
     verbunden: () => [...verbindungen.keys()],
+    tlsNeuLaden: (tls) => {
+      server.setSecureContext({ key: tls.key, cert: tls.cert, ca: tls.ca });
+    },
     close: async () => {
       beendet = true;
       clearInterval(takt);

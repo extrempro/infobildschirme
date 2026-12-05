@@ -28,6 +28,7 @@ export const QUEUES = {
   'kopplungen.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 60 },
   'anmeldung.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 60 },
   'dateien.aufraeumen': { expireInSeconds: 30 * 60, retryLimit: 2, retryDelay: 300 },
+  'zertifikate.pruefen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 600 },
 } as const;
 export type QueueName = keyof typeof QUEUES;
 
@@ -36,6 +37,7 @@ const ZEITPLAENE: [QueueName, string][] = [
   ['kopplungen.aufraeumen', '17 * * * *'],
   ['anmeldung.aufraeumen', '27 * * * *'],
   ['dateien.aufraeumen', '40 3 * * *'],
+  ['zertifikate.pruefen', '50 3 * * *'],
 ];
 
 /** Seconds in which changes are collected before manifests are built. */
@@ -82,6 +84,11 @@ export interface DienstOptionen {
   jobsUrl: string;
   medienRoot: string | null;
   signierer: Signierer | null;
+  /**
+   * Checks and renews the server certificates (spec 3.2); returns a new signer when the
+   * manifest certificate changed. Runs at start and daily.
+   */
+  zertifikatePruefen?: (pool: pg.Pool) => Promise<Signierer | null | undefined>;
   log?: Log;
 }
 
@@ -121,8 +128,9 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
   };
   await boss.work('bilder.umrechnen', { localConcurrency: 2 }, umrechnen);
   await boss.work('video.umrechnen', { localConcurrency: 1 }, umrechnen);
+  let signierer = o.signierer;
   await boss.work('manifest.bauen', { localConcurrency: 1 }, async () => {
-    await manifesteAktualisieren(pool, o.signierer, log);
+    await manifesteAktualisieren(pool, signierer, log);
   });
   await boss.work('protokoll.bereinigen', async () => {
     await protokollBereinigen(pool);
@@ -153,6 +161,17 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
   };
   const manifesteEinreihen = () =>
     boss.sendDebounced('manifest.bauen', null, null, MANIFEST_BUENDEL_S, 'alle');
+
+  const zertifikate = async () => {
+    const neu = await o.zertifikatePruefen?.(pool);
+    if (neu) {
+      signierer = neu;
+      await manifesteEinreihen();
+    }
+  };
+  await boss.work('zertifikate.pruefen', zertifikate);
+  // At start, before the first manifests: issue missing certificates right away.
+  await zertifikate().catch((err: unknown) => log(`Zertifikate nicht geprüft: ${meldung(err)}`));
 
   // LISTEN on a dedicated connection; reconnects with a growing pause.
   let hoerer: pg.Client | null = null;

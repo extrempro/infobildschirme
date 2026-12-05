@@ -7,12 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import {
-  createIntermediate,
-  createRoot,
-  issueGatewayCert,
-  issueManifestCert,
-} from '../../apps/server/src/lib/server/ca/ca.ts';
+import { createIntermediate, createRoot } from '../../apps/server/src/lib/server/ca/ca.ts';
 import { migrate } from '../../apps/server/src/lib/server/db/migrate.ts';
 import { startOidcMock } from './oidc-mock.ts';
 
@@ -75,10 +70,13 @@ await owner.end();
 
 // Own CA for pairing (test only, new each run).
 const wurzel = await createRoot('Test Wurzel-CA');
-const zwischen = await createIntermediate(wurzel, 'Test Zwischen-CA');
-const manifestCert = await issueManifestCert(zwischen);
-const gatewayCert = await issueGatewayCert(zwischen, ['localhost', '127.0.0.1']);
+// Short-lived on purpose (about 110 days): the overview then shows the warning for the
+// intermediate CA (spec 3.2), while gateway and manifest certificates stay fine.
+const zwischen = await createIntermediate(wurzel, 'Test Zwischen-CA', 0.3);
 const medien = await mkdtemp(join(tmpdir(), 'signage-e2e-medien-'));
+// Gateway and manifest certificates: the worker issues them here (spec 3.2).
+const zertifikate = await mkdtemp(join(tmpdir(), 'signage-e2e-zertifikate-'));
+const gatewayUrl = `wss://localhost:${gatewayPort}/v1/verbinden`;
 
 const clientId = 'infobildschirme-e2e';
 const clientSecret = randomBytes(16).toString('hex');
@@ -94,8 +92,10 @@ const worker = spawn(process.execPath, ['src/worker.ts'], {
     MIGRATION_DATABASE_URL: ownerUrl,
     JOBS_DATABASE_URL: urlFor(dbName, 'signage_e2e_jobs', jobsPassword),
     MEDIEN_PFAD: medien,
-    MANIFEST_SIGNATUR_KEY: manifestCert.keyPem,
-    MANIFEST_SIGNATUR_CERT: manifestCert.certPem + zwischen.certPem,
+    ZERTIFIKATE_PFAD: zertifikate,
+    CA_INTERMEDIATE_CERT: zwischen.certPem,
+    CA_INTERMEDIATE_KEY: zwischen.keyPem,
+    GATEWAY_URL: gatewayUrl,
   },
 });
 // Player gateway (mTLS) for the test with the real agent (tests/zusammenspiel.spec.ts).
@@ -107,8 +107,7 @@ const gateway = spawn(process.execPath, ['src/gateway.ts'], {
     GATEWAY_DATABASE_URL: urlFor(dbName, 'signage_e2e_gw', jobsPassword),
     GATEWAY_PORT: String(gatewayPort),
     GATEWAY_HOST_BIND: '127.0.0.1',
-    GATEWAY_TLS_KEY: gatewayCert.keyPem,
-    GATEWAY_TLS_CERT: gatewayCert.certPem,
+    ZERTIFIKATE_PFAD: zertifikate,
     CA_ROOT_CERT: wurzel.certPem,
     CA_INTERMEDIATE_CERT: zwischen.certPem,
     MEDIEN_PFAD: medien,
@@ -135,7 +134,7 @@ const child = spawn(process.execPath, ['build'], {
     CA_ROOT_CERT: wurzel.certPem,
     CA_INTERMEDIATE_CERT: zwischen.certPem,
     CA_INTERMEDIATE_KEY: zwischen.keyPem,
-    GATEWAY_URL: `wss://localhost:${gatewayPort}/v1/verbinden`,
+    GATEWAY_URL: gatewayUrl,
     // All test logins come from one address; the per-address limit is tested in unit tests.
     RATE_LIMIT_ANMELDUNG_IP: '100000',
     RATE_LIMIT_KOPPLUNG_IP: '100000',
@@ -159,6 +158,7 @@ async function stop() {
   }
   idp.close();
   await rm(medien, { recursive: true, force: true }).catch(() => undefined);
+  await rm(zertifikate, { recursive: true, force: true }).catch(() => undefined);
   const c = new pg.Client({ connectionString: adminUrl });
   await c.connect().catch(() => undefined);
   await c
