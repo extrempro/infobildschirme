@@ -23,7 +23,7 @@ export function parseKey(base64: string): Buffer {
 /** AES-256-GCM; result is IV | tag | ciphertext. */
 export function encryptSecret(plain: string, key: Buffer): Buffer {
   const iv = randomBytes(IV_LENGTH);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const cipher = createCipheriv('aes-256-gcm', key, iv, { authTagLength: TAG_LENGTH });
   const data = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), data]);
 }
@@ -32,7 +32,8 @@ export function decryptSecret(box: Buffer, key: Buffer): string {
   if (box.length <= IV_LENGTH + TAG_LENGTH) throw new Error('Verschlüsselter Wert ist zu kurz');
   const iv = box.subarray(0, IV_LENGTH);
   const tag = box.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH);
-  const decipher = createDecipheriv('aes-256-gcm', key, iv);
+  // Fixed tag length: a shortened tag would weaken the integrity check.
+  const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: TAG_LENGTH });
   decipher.setAuthTag(tag);
   return Buffer.concat([
     decipher.update(box.subarray(IV_LENGTH + TAG_LENGTH)),

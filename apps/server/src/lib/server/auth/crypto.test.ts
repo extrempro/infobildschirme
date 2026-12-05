@@ -31,6 +31,13 @@ describe('crypto', () => {
     expect(() => decryptSecret(box, randomBytes(32))).toThrow();
   });
 
+  it('lehnt einen gekürzten Tag ab', () => {
+    const key = randomBytes(32);
+    const box = encryptSecret('GEHEIMNIS', key);
+    const kurz = Buffer.concat([box.subarray(0, 12), box.subarray(12, 16), box.subarray(28)]);
+    expect(() => decryptSecret(kurz, key)).toThrow();
+  });
+
   it('verlangt einen Schlüssel mit 32 Byte', () => {
     expect(parseKey(randomBytes(32).toString('base64')).length).toBe(32);
     expect(() => parseKey(randomBytes(16).toString('base64'))).toThrow(/32 Byte/);
