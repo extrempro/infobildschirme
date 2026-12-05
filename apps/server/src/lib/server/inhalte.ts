@@ -1,0 +1,796 @@
+// Contents of an area (spec 7.1, 7.2, 9.1): media, playlists with slides, schedule entries.
+// All functions run inside withContext with the content context (inhaltsKontext), so Row
+// Level Security limits them to the areas the person edits.
+import {
+  ALLE_TAGE,
+  teilweiseInAbschaltzeit,
+  ueberschneiden,
+  type Abschaltzeit,
+  type StandardEintrag,
+  type Wochentag,
+} from '@infobildschirme/schedule';
+import type { PoolClient } from 'pg';
+import { writeAudit } from './audit.ts';
+import type { Handelnd } from './auth/einladungen.ts';
+
+/** Error with a message for the editors. */
+export class InhaltFehler extends Error {}
+
+export const BILD_DAUER_MS = 10_000;
+export const DAUER_MIN_S = 3;
+export const DAUER_MAX_S = 600;
+
+export function medienKuerzel(nummer: number): string {
+  return `M-${String(nummer).padStart(2, '0')}`;
+}
+
+export function playlistKuerzel(nummer: number): string {
+  return `P-${String(nummer).padStart(2, '0')}`;
+}
+
+// ---------------------------------------------------------------- Medien
+
+export type MedienStatus = 'neu' | 'in_arbeit' | 'fertig' | 'fehler';
+
+export interface MediumZeile {
+  id: string;
+  nummer: number;
+  name: string;
+  art: 'bild' | 'video';
+  status: MedienStatus;
+  fehler: string | null;
+  bereich_id: string;
+  bereich: string;
+  erstellt_am: Date;
+  vorschau: boolean;
+  hochformat: boolean;
+  querformat: boolean;
+  dauer_ms: number | null;
+  verwendet: number;
+}
+
+const SELECT_MEDIUM = `
+  SELECT m.id, m.nummer, m.name, m.art, m.status, m.fehler, m.bereich_id, b.name AS bereich,
+         m.erstellt_am,
+         EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'vorschau') AS vorschau,
+         EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'hoch') AS hochformat,
+         EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'quer') AS querformat,
+         (SELECT d.dauer_ms FROM medien_varianten v JOIN dateien d ON d.sha256 = v.sha256
+           WHERE v.medium_id = m.id AND v.art IN ('quer', 'hoch') LIMIT 1) AS dauer_ms,
+         (SELECT count(*)::int FROM folien f WHERE f.medium_id = m.id) AS verwendet
+    FROM medien m JOIN bereiche b ON b.id = m.bereich_id`;
+
+export async function listMedien(c: PoolClient): Promise<MediumZeile[]> {
+  const r = await c.query<MediumZeile>(`${SELECT_MEDIUM} ORDER BY m.erstellt_am DESC, m.nummer DESC`);
+  return r.rows;
+}
+
+export interface MediumDetail extends MediumZeile {
+  fokus_x: number;
+  fokus_y: number;
+  original_breite: number | null;
+  original_hoehe: number | null;
+  varianten: { art: 'quer' | 'hoch' | 'vorschau'; breite: number | null; hoehe: number | null }[];
+  playlists: { id: string; name: string }[];
+}
+
+export async function getMedium(c: PoolClient, id: string): Promise<MediumDetail | null> {
+  const r = await c.query<MediumZeile & { fokus_x: number; fokus_y: number }>(
+    `${SELECT_MEDIUM.replace('m.erstellt_am,', 'm.erstellt_am, m.fokus_x, m.fokus_y,')} WHERE m.id = $1`,
+    [id],
+  );
+  const m = r.rows[0];
+  if (!m) return null;
+  const v = await c.query<MediumDetail['varianten'][number]>(
+    `SELECT v.art, d.breite, d.hoehe FROM medien_varianten v JOIN dateien d ON d.sha256 = v.sha256
+      WHERE v.medium_id = $1 ORDER BY v.art`,
+    [id],
+  );
+  const o = await c.query<{ breite: number | null; hoehe: number | null }>(
+    `SELECT d.breite, d.hoehe FROM medien m JOIN dateien d ON d.sha256 = m.original WHERE m.id = $1`,
+    [id],
+  );
+  const p = await c.query<{ id: string; name: string }>(
+    `SELECT DISTINCT p.id, p.name FROM folien f
+       JOIN playlist_folien pf ON pf.folie_id = f.id JOIN playlists p ON p.id = pf.playlist_id
+      WHERE f.medium_id = $1 ORDER BY p.name`,
+    [id],
+  );
+  return {
+    ...m,
+    original_breite: o.rows[0]?.breite ?? null,
+    original_hoehe: o.rows[0]?.hoehe ?? null,
+    varianten: v.rows,
+    playlists: p.rows,
+  };
+}
+
+/** sha256 of a variant (or the preview), for delivery to the browser. */
+export async function variantenDatei(
+  c: PoolClient,
+  id: string,
+  art: 'quer' | 'hoch' | 'vorschau',
+): Promise<{ sha256: string; mime: string; groesse: number } | null> {
+  const r = await c.query<{ sha256: string; mime: string; groesse: string }>(
+    `SELECT d.sha256, d.mime, d.groesse::text FROM medien m
+       JOIN medien_varianten v ON v.medium_id = m.id AND v.art = $2
+       JOIN dateien d ON d.sha256 = v.sha256
+      WHERE m.id = $1`,
+    [id, art],
+  );
+  const z = r.rows[0];
+  return z ? { sha256: z.sha256, mime: z.mime, groesse: Number(z.groesse) } : null;
+}
+
+export function namePruefen(name: string, max: number): string {
+  const n = name.trim().replace(/\s+/g, ' ');
+  if (n.length === 0) throw new InhaltFehler('Gib einen Namen ein.');
+  if (n.length > max) throw new InhaltFehler(`Der Name darf höchstens ${max} Zeichen haben.`);
+  return n;
+}
+
+export async function createMedium(
+  c: PoolClient,
+  e: {
+    bereichId: string;
+    name: string;
+    art: 'bild' | 'video';
+    datei: { sha256: string; mime: string; groesse: number };
+  },
+  von: Handelnd,
+  ip: string | null,
+): Promise<{ id: string; nummer: number }> {
+  const name = namePruefen(e.name, 120);
+  await c.query(
+    `INSERT INTO dateien (sha256, mime, groesse) VALUES ($1, $2, $3) ON CONFLICT (sha256) DO NOTHING`,
+    [e.datei.sha256, e.datei.mime, e.datei.groesse],
+  );
+  const r = await c.query<{ id: string; nummer: number }>(
+    `INSERT INTO medien (bereich_id, name, art, original, erstellt_von)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id, nummer`,
+    [e.bereichId, name, e.art, e.datei.sha256, von.id],
+  );
+  const m = r.rows[0]!;
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: e.bereichId,
+    modul: 'inhalte',
+    aktion: 'medium_hochgeladen',
+    objekt: medienKuerzel(m.nummer),
+    ergebnis: 'ok',
+    details: { name, art: e.art, groesse: e.datei.groesse },
+    ip,
+  });
+  return m;
+}
+
+async function mediumZeile(c: PoolClient, id: string) {
+  const r = await c.query<{ nummer: number; name: string; art: string; bereich_id: string }>(
+    'SELECT nummer, name, art, bereich_id FROM medien WHERE id = $1',
+    [id],
+  );
+  const m = r.rows[0];
+  if (!m) throw new InhaltFehler('Dieses Medium gibt es nicht mehr.');
+  return m;
+}
+
+export async function updateMedium(
+  c: PoolClient,
+  id: string,
+  e: { name: string; fokus?: { x: number; y: number } },
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const m = await mediumZeile(c, id);
+  const name = namePruefen(e.name, 120);
+  const fokus = m.art === 'bild' ? e.fokus : undefined;
+  if (fokus && ![fokus.x, fokus.y].every((v) => Number.isFinite(v) && v >= 0 && v <= 1)) {
+    throw new InhaltFehler('Der Fokuspunkt muss zwischen 0 und 100 % liegen.');
+  }
+  // A new focal point needs new crops: back to „neu“, the worker recomputes.
+  await c.query(
+    `UPDATE medien SET name = $2, geaendert_am = now(),
+            fokus_x = coalesce($3, fokus_x), fokus_y = coalesce($4, fokus_y),
+            status = CASE WHEN $3::real IS NOT NULL
+                           AND ($3::real <> fokus_x OR $4::real <> fokus_y)
+                           AND status <> 'fehler' THEN 'neu' ELSE status END
+      WHERE id = $1`,
+    [id, name, fokus?.x ?? null, fokus?.y ?? null],
+  );
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: m.bereich_id,
+    modul: 'inhalte',
+    aktion: 'medium_geaendert',
+    objekt: medienKuerzel(m.nummer),
+    ergebnis: 'ok',
+    details: { name, ...(fokus ? { fokus } : {}) },
+    ip,
+  });
+}
+
+export async function deleteMedium(
+  c: PoolClient,
+  id: string,
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const m = await mediumZeile(c, id);
+  const p = await c.query<{ name: string }>(
+    `SELECT DISTINCT p.name FROM folien f
+       JOIN playlist_folien pf ON pf.folie_id = f.id JOIN playlists p ON p.id = pf.playlist_id
+      WHERE f.medium_id = $1 ORDER BY p.name`,
+    [id],
+  );
+  if (p.rows.length > 0) {
+    const namen = p.rows.map((r) => `„${r.name}“`).join(', ');
+    throw new InhaltFehler(
+      `Das Medium wird in ${namen} verwendet. Nimm es zuerst aus der Playlist.`,
+    );
+  }
+  await c.query('DELETE FROM folien WHERE medium_id = $1', [id]);
+  await c.query('DELETE FROM medien WHERE id = $1', [id]);
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: m.bereich_id,
+    modul: 'inhalte',
+    aktion: 'medium_geloescht',
+    objekt: medienKuerzel(m.nummer),
+    ergebnis: 'ok',
+    details: { name: m.name },
+    ip,
+  });
+}
+
+// ---------------------------------------------------------------- Playlists
+
+export type Ausrichtung = 'quer' | 'hoch' | 'beides';
+export const AUSRICHTUNGEN: Ausrichtung[] = ['quer', 'hoch', 'beides'];
+export const AUSRICHTUNG_TEXT: Record<Ausrichtung, string> = {
+  quer: 'Querformat',
+  hoch: 'Hochformat',
+  beides: 'Quer- und Hochformat',
+};
+
+export interface PlaylistZeile {
+  id: string;
+  nummer: number;
+  name: string;
+  ausrichtung: Ausrichtung;
+  bereich_id: string;
+  bereich: string;
+  folien: number;
+  dauer_ms: number;
+  zuweisungen: number;
+}
+
+const SELECT_PLAYLIST = `
+  SELECT p.id, p.nummer, p.name, p.ausrichtung, p.bereich_id, b.name AS bereich,
+         (SELECT count(*)::int FROM playlist_folien pf WHERE pf.playlist_id = p.id) AS folien,
+         (SELECT coalesce(sum(coalesce(f.dauer_ms, (
+                   SELECT d.dauer_ms FROM medien_varianten v JOIN dateien d ON d.sha256 = v.sha256
+                    WHERE v.medium_id = f.medium_id AND v.art IN ('quer', 'hoch') LIMIT 1), 0)), 0)::int
+            FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id
+           WHERE pf.playlist_id = p.id) AS dauer_ms,
+         (SELECT count(*)::int FROM zeitplan_eintraege z WHERE z.playlist_id = p.id) AS zuweisungen
+    FROM playlists p JOIN bereiche b ON b.id = p.bereich_id`;
+
+export async function listPlaylists(c: PoolClient): Promise<PlaylistZeile[]> {
+  const r = await c.query<PlaylistZeile>(`${SELECT_PLAYLIST} ORDER BY p.name`);
+  return r.rows;
+}
+
+export interface FolieZeile {
+  id: string;
+  position: number;
+  art: 'bild' | 'video';
+  dauer_ms: number | null;
+  medium_id: string;
+  medium_nummer: number;
+  medium: string;
+  status: MedienStatus;
+  vorschau: boolean;
+  hochformat: boolean;
+  querformat: boolean;
+  video_dauer_ms: number | null;
+}
+
+export interface PlaylistDetail extends PlaylistZeile {
+  folienliste: FolieZeile[];
+  eintraege: { id: string; gruppe: string; tage: number[]; von: string; bis: string }[];
+}
+
+export async function getPlaylist(c: PoolClient, id: string): Promise<PlaylistDetail | null> {
+  const r = await c.query<PlaylistZeile>(`${SELECT_PLAYLIST} WHERE p.id = $1`, [id]);
+  const p = r.rows[0];
+  if (!p) return null;
+  const f = await c.query<FolieZeile>(
+    `SELECT f.id, pf.position, f.art, f.dauer_ms, m.id AS medium_id, m.nummer AS medium_nummer,
+            m.name AS medium, m.status,
+            EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'vorschau') AS vorschau,
+            EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'hoch') AS hochformat,
+            EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'quer') AS querformat,
+            (SELECT d.dauer_ms FROM medien_varianten v JOIN dateien d ON d.sha256 = v.sha256
+              WHERE v.medium_id = m.id AND v.art IN ('quer', 'hoch') LIMIT 1) AS video_dauer_ms
+       FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id JOIN medien m ON m.id = f.medium_id
+      WHERE pf.playlist_id = $1 ORDER BY pf.position`,
+    [id],
+  );
+  const e = await c.query<PlaylistDetail['eintraege'][number]>(
+    `SELECT z.id, g.name AS gruppe, z.tage::int[] AS tage, to_char(z.von, 'HH24:MI') AS von,
+            to_char(z.bis, 'HH24:MI') AS bis
+       FROM zeitplan_eintraege z JOIN gruppen g ON g.id = z.gruppe_id
+      WHERE z.playlist_id = $1 ORDER BY g.name, z.von`,
+    [id],
+  );
+  return { ...p, folienliste: f.rows, eintraege: e.rows };
+}
+
+async function playlistZeile(c: PoolClient, id: string) {
+  const r = await c.query<{ nummer: number; name: string; bereich_id: string }>(
+    'SELECT nummer, name, bereich_id FROM playlists WHERE id = $1',
+    [id],
+  );
+  const p = r.rows[0];
+  if (!p) throw new InhaltFehler('Diese Playlist gibt es nicht mehr.');
+  return p;
+}
+
+function eindeutig(err: unknown): boolean {
+  return (err as { code?: string }).code === '23505';
+}
+
+export async function createPlaylist(
+  c: PoolClient,
+  e: { bereichId: string; name: string; ausrichtung: Ausrichtung },
+  von: Handelnd,
+  ip: string | null,
+): Promise<{ id: string }> {
+  const name = namePruefen(e.name, 80);
+  if (!AUSRICHTUNGEN.includes(e.ausrichtung)) throw new InhaltFehler('Wähle eine Ausrichtung.');
+  try {
+    await c.query('SAVEPOINT playlist_neu');
+    const r = await c.query<{ id: string; nummer: number }>(
+      `INSERT INTO playlists (bereich_id, name, ausrichtung, erstellt_von)
+       VALUES ($1, $2, $3, $4) RETURNING id, nummer`,
+      [e.bereichId, name, e.ausrichtung, von.id],
+    );
+    const p = r.rows[0]!;
+    await writeAudit(c, {
+      benutzer: von,
+      bereichId: e.bereichId,
+      modul: 'inhalte',
+      aktion: 'playlist_angelegt',
+      objekt: playlistKuerzel(p.nummer),
+      ergebnis: 'ok',
+      details: { name, ausrichtung: e.ausrichtung },
+      ip,
+    });
+    return { id: p.id };
+  } catch (err) {
+    if (eindeutig(err)) {
+      await c.query('ROLLBACK TO SAVEPOINT playlist_neu');
+      throw new InhaltFehler(`Eine Playlist „${name}“ gibt es in diesem Bereich schon.`);
+    }
+    throw err;
+  }
+}
+
+export async function updatePlaylist(
+  c: PoolClient,
+  id: string,
+  e: { name: string; ausrichtung: Ausrichtung },
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const p = await playlistZeile(c, id);
+  const name = namePruefen(e.name, 80);
+  if (!AUSRICHTUNGEN.includes(e.ausrichtung)) throw new InhaltFehler('Wähle eine Ausrichtung.');
+  try {
+    await c.query('SAVEPOINT playlist_aendern');
+    await c.query(
+      'UPDATE playlists SET name = $2, ausrichtung = $3, geaendert_am = now() WHERE id = $1',
+      [id, name, e.ausrichtung],
+    );
+  } catch (err) {
+    if (eindeutig(err)) {
+      await c.query('ROLLBACK TO SAVEPOINT playlist_aendern');
+      throw new InhaltFehler(`Eine Playlist „${name}“ gibt es in diesem Bereich schon.`);
+    }
+    throw err;
+  }
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: p.bereich_id,
+    modul: 'inhalte',
+    aktion: 'playlist_geaendert',
+    objekt: playlistKuerzel(p.nummer),
+    ergebnis: 'ok',
+    details: { vorher: { name: p.name }, nachher: { name, ausrichtung: e.ausrichtung } },
+    ip,
+  });
+}
+
+export async function deletePlaylist(
+  c: PoolClient,
+  id: string,
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const p = await playlistZeile(c, id);
+  const z = await c.query<{ gruppe: string }>(
+    `SELECT DISTINCT g.name AS gruppe FROM zeitplan_eintraege z JOIN gruppen g ON g.id = z.gruppe_id
+      WHERE z.playlist_id = $1 ORDER BY g.name`,
+    [id],
+  );
+  if (z.rows.length > 0) {
+    const namen = z.rows.map((r) => `„${r.gruppe}“`).join(', ');
+    throw new InhaltFehler(
+      `Die Playlist ist ${namen} zugewiesen. Beende zuerst die Einträge im Zeitplan.`,
+    );
+  }
+  await c.query(
+    'DELETE FROM folien WHERE id IN (SELECT folie_id FROM playlist_folien WHERE playlist_id = $1)',
+    [id],
+  );
+  await c.query('DELETE FROM playlists WHERE id = $1', [id]);
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: p.bereich_id,
+    modul: 'inhalte',
+    aktion: 'playlist_geloescht',
+    objekt: playlistKuerzel(p.nummer),
+    ergebnis: 'ok',
+    details: { name: p.name },
+    ip,
+  });
+}
+
+/** Adds a medium as a new slide at the end. */
+export async function addFolie(
+  c: PoolClient,
+  playlistId: string,
+  mediumId: string,
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const p = await playlistZeile(c, playlistId);
+  const m = await mediumZeile(c, mediumId);
+  if (m.bereich_id !== p.bereich_id) {
+    throw new InhaltFehler('Das Medium gehört zu einem anderen Bereich als die Playlist.');
+  }
+  const f = await c.query<{ id: string }>(
+    'INSERT INTO folien (bereich_id, art, medium_id, dauer_ms) VALUES ($1, $2, $3, $4) RETURNING id',
+    [p.bereich_id, m.art, mediumId, m.art === 'bild' ? BILD_DAUER_MS : null],
+  );
+  await c.query(
+    `INSERT INTO playlist_folien (playlist_id, folie_id, bereich_id, position)
+     SELECT $1, $2, $3, coalesce(max(position) + 1, 0) FROM playlist_folien WHERE playlist_id = $1`,
+    [playlistId, f.rows[0]!.id, p.bereich_id],
+  );
+  await c.query('UPDATE playlists SET geaendert_am = now() WHERE id = $1', [playlistId]);
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: p.bereich_id,
+    modul: 'inhalte',
+    aktion: 'folie_hinzugefuegt',
+    objekt: playlistKuerzel(p.nummer),
+    ergebnis: 'ok',
+    details: { medium: medienKuerzel(m.nummer) },
+    ip,
+  });
+}
+
+/** Moves a slide one place up or down (arrow buttons, spec 7.2). */
+export async function moveFolie(
+  c: PoolClient,
+  playlistId: string,
+  folieId: string,
+  richtung: 'hoch' | 'runter',
+): Promise<void> {
+  await playlistZeile(c, playlistId);
+  const r = await c.query<{ position: number }>(
+    'SELECT position FROM playlist_folien WHERE playlist_id = $1 AND folie_id = $2',
+    [playlistId, folieId],
+  );
+  const pos = r.rows[0]?.position;
+  if (pos === undefined) throw new InhaltFehler('Diese Folie gibt es nicht mehr.');
+  const n = await c.query<{ folie_id: string; position: number }>(
+    `SELECT folie_id, position FROM playlist_folien
+      WHERE playlist_id = $1 AND position ${richtung === 'hoch' ? '<' : '>'} $2
+      ORDER BY position ${richtung === 'hoch' ? 'DESC' : 'ASC'} LIMIT 1`,
+    [playlistId, pos],
+  );
+  const nachbar = n.rows[0];
+  if (!nachbar) return;
+  await c.query('SET CONSTRAINTS playlist_folien_position_key DEFERRED');
+  await c.query(
+    `UPDATE playlist_folien SET position = CASE folie_id WHEN $2 THEN $4 WHEN $3 THEN $5 END
+      WHERE playlist_id = $1 AND folie_id IN ($2, $3)`,
+    [playlistId, folieId, nachbar.folie_id, nachbar.position, pos],
+  );
+  await c.query('UPDATE playlists SET geaendert_am = now() WHERE id = $1', [playlistId]);
+}
+
+/** Display time of an image slide in seconds. */
+export async function setDauer(
+  c: PoolClient,
+  playlistId: string,
+  folieId: string,
+  sekunden: number,
+): Promise<void> {
+  await playlistZeile(c, playlistId);
+  if (!Number.isInteger(sekunden) || sekunden < DAUER_MIN_S || sekunden > DAUER_MAX_S) {
+    throw new InhaltFehler(
+      `Die Dauer muss eine ganze Zahl zwischen ${DAUER_MIN_S} und ${DAUER_MAX_S} Sekunden sein.`,
+    );
+  }
+  const r = await c.query(
+    `UPDATE folien SET dauer_ms = $3 WHERE id = $2 AND art = 'bild'
+        AND id IN (SELECT folie_id FROM playlist_folien WHERE playlist_id = $1)`,
+    [playlistId, folieId, sekunden * 1000],
+  );
+  if (r.rowCount === 0) throw new InhaltFehler('Die Dauer lässt sich nur bei Bildern einstellen.');
+}
+
+export async function removeFolie(
+  c: PoolClient,
+  playlistId: string,
+  folieId: string,
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const p = await playlistZeile(c, playlistId);
+  const r = await c.query(
+    `DELETE FROM folien WHERE id = $2
+        AND id IN (SELECT folie_id FROM playlist_folien WHERE playlist_id = $1)`,
+    [playlistId, folieId],
+  );
+  if (r.rowCount === 0) throw new InhaltFehler('Diese Folie gibt es nicht mehr.');
+  // Close the gap so the positions stay 0, 1, 2 …
+  await c.query('SET CONSTRAINTS playlist_folien_position_key DEFERRED');
+  await c.query(
+    `UPDATE playlist_folien pf SET position = n.neu
+       FROM (SELECT folie_id, row_number() OVER (ORDER BY position) - 1 AS neu
+               FROM playlist_folien WHERE playlist_id = $1) n
+      WHERE pf.playlist_id = $1 AND pf.folie_id = n.folie_id AND pf.position <> n.neu`,
+    [playlistId],
+  );
+  await c.query('UPDATE playlists SET geaendert_am = now() WHERE id = $1', [playlistId]);
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: p.bereich_id,
+    modul: 'inhalte',
+    aktion: 'folie_entfernt',
+    objekt: playlistKuerzel(p.nummer),
+    ergebnis: 'ok',
+    ip,
+  });
+}
+
+// ---------------------------------------------------------------- Zeitpläne
+
+export interface EintragZeile {
+  id: string;
+  gruppe_id: string;
+  playlist_id: string;
+  playlist: string;
+  tage: Wochentag[];
+  von: string;
+  bis: string;
+  gueltig_ab: string | null;
+  gueltig_bis: string | null;
+}
+
+export interface GruppePlan {
+  id: string;
+  name: string;
+  bereich_id: string;
+  bereich: string;
+  bildschirme: number;
+  abschaltzeit: Abschaltzeit | null;
+  eintraege: EintragZeile[];
+}
+
+export async function listZeitplaene(c: PoolClient): Promise<GruppePlan[]> {
+  const g = await c.query<{
+    id: string;
+    name: string;
+    bereich_id: string;
+    bereich: string;
+    bildschirme: number;
+    von: string | null;
+    bis: string | null;
+    wochenende: boolean;
+  }>(
+    `SELECT g.id, g.name, g.bereich_id, b.name AS bereich,
+            (SELECT count(*)::int FROM bildschirme s WHERE s.gruppe_id = g.id AND s.ausgemustert_am IS NULL) AS bildschirme,
+            to_char(g.abschalt_von, 'HH24:MI') AS von, to_char(g.abschalt_bis, 'HH24:MI') AS bis,
+            g.abschalt_wochenende AS wochenende
+       FROM gruppen g JOIN bereiche b ON b.id = g.bereich_id
+      ORDER BY b.name, g.name`,
+  );
+  const e = await c.query<EintragZeile>(
+    `SELECT z.id, z.gruppe_id, z.playlist_id, p.name AS playlist, z.tage::int[] AS tage,
+            to_char(z.von, 'HH24:MI') AS von, to_char(z.bis, 'HH24:MI') AS bis,
+            z.gueltig_ab::text AS gueltig_ab, z.gueltig_bis::text AS gueltig_bis
+       FROM zeitplan_eintraege z JOIN playlists p ON p.id = z.playlist_id
+      ORDER BY z.von, p.name`,
+  );
+  return g.rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    bereich_id: r.bereich_id,
+    bereich: r.bereich,
+    bildschirme: r.bildschirme,
+    abschaltzeit: r.von && r.bis ? { aus_ab: r.von, an_um: r.bis, wochenende: r.wochenende } : null,
+    eintraege: e.rows.filter((x) => x.gruppe_id === r.id),
+  }));
+}
+
+async function gruppeZeile(c: PoolClient, id: string) {
+  const r = await c.query<{
+    name: string;
+    bereich_id: string;
+    von: string | null;
+    bis: string | null;
+    wochenende: boolean;
+  }>(
+    `SELECT name, bereich_id, to_char(abschalt_von, 'HH24:MI') AS von,
+            to_char(abschalt_bis, 'HH24:MI') AS bis, abschalt_wochenende AS wochenende
+       FROM gruppen WHERE id = $1`,
+    [id],
+  );
+  const g = r.rows[0];
+  if (!g) throw new InhaltFehler('Diese Gruppe gibt es nicht mehr.');
+  return g;
+}
+
+export async function setAbschaltzeit(
+  c: PoolClient,
+  gruppeId: string,
+  a: Abschaltzeit | null,
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const g = await gruppeZeile(c, gruppeId);
+  if (a && a.aus_ab === a.an_um) {
+    throw new InhaltFehler('„Aus ab“ und „An um“ müssen sich unterscheiden.');
+  }
+  await c.query(
+    `UPDATE gruppen SET abschalt_von = $2, abschalt_bis = $3, abschalt_wochenende = $4
+      WHERE id = $1`,
+    [gruppeId, a?.aus_ab ?? null, a?.an_um ?? null, a?.wochenende ?? false],
+  );
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: g.bereich_id,
+    modul: 'zeitplaene',
+    aktion: 'abschaltzeit_geaendert',
+    objekt: g.name,
+    ergebnis: 'ok',
+    details: {
+      vorher: g.von ? { aus_ab: g.von, an_um: g.bis, wochenende: g.wochenende } : null,
+      nachher: a,
+    },
+    ip,
+  });
+}
+
+export function tageText(tage: readonly number[]): string {
+  const s = [...tage].sort().join(',');
+  if (s === '1,2,3,4,5,6,7') return 'täglich';
+  if (s === '1,2,3,4,5') return 'Mo–Fr';
+  if (s === '6,7') return 'Sa–So';
+  const namen = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  return [...tage]
+    .sort()
+    .map((t) => namen[t - 1])
+    .join(', ');
+}
+
+function alsStandard(e: {
+  id: string;
+  playlist_id: string;
+  tage: readonly number[];
+  von: string;
+  bis: string;
+  gueltig_ab?: string | null;
+  gueltig_bis?: string | null;
+}): StandardEintrag {
+  return {
+    id: e.id,
+    art: 'standard',
+    modus: 'fest',
+    playlist_id: e.playlist_id,
+    tage: e.tage as Wochentag[],
+    von: e.von,
+    bis: e.bis,
+    gueltig_ab: e.gueltig_ab ?? null,
+    gueltig_bis: e.gueltig_bis ?? null,
+  };
+}
+
+/**
+ * New standard entry with fixed times (stage 1: daily). Refused on overlap with another
+ * fixed entry of the group (spec 9.1); returns a warning when it reaches into the shutdown.
+ */
+export async function createEintrag(
+  c: PoolClient,
+  e: { gruppeId: string; playlistId: string; von: string; bis: string; tage?: Wochentag[] },
+  von: Handelnd,
+  ip: string | null,
+): Promise<{ id: string; warnung: string | null }> {
+  const g = await gruppeZeile(c, e.gruppeId);
+  const p = await playlistZeile(c, e.playlistId);
+  if (p.bereich_id !== g.bereich_id) {
+    throw new InhaltFehler('Die Playlist gehört zu einem anderen Bereich als die Gruppe.');
+  }
+  const tage = e.tage ?? [...ALLE_TAGE];
+  if (e.von === e.bis || (e.von === '00:00' && e.bis === '00:00')) {
+    throw new InhaltFehler('Beginn und Ende müssen sich unterscheiden.');
+  }
+  const neu = alsStandard({ id: 'neu', playlist_id: e.playlistId, tage, von: e.von, bis: e.bis });
+  const vorhanden = await c.query<EintragZeile>(
+    `SELECT z.id, z.playlist_id, p.name AS playlist, z.tage::int[] AS tage,
+            to_char(z.von, 'HH24:MI') AS von, to_char(z.bis, 'HH24:MI') AS bis,
+            z.gueltig_ab::text AS gueltig_ab, z.gueltig_bis::text AS gueltig_bis
+       FROM zeitplan_eintraege z JOIN playlists p ON p.id = z.playlist_id
+      WHERE z.gruppe_id = $1 FOR UPDATE OF z`,
+    [e.gruppeId],
+  );
+  const konflikt = vorhanden.rows.find((x) => ueberschneiden(neu, alsStandard(x)));
+  if (konflikt) {
+    throw new InhaltFehler(
+      `Überschneidet sich mit „${konflikt.playlist}“ (${tageText(konflikt.tage)} ${konflikt.von}–${konflikt.bis}). Ändere die Uhrzeit oder beende den anderen Eintrag.`,
+    );
+  }
+  const r = await c.query<{ id: string }>(
+    `INSERT INTO zeitplan_eintraege (bereich_id, gruppe_id, playlist_id, tage, von, bis, erstellt_von)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [g.bereich_id, e.gruppeId, e.playlistId, tage, e.von, e.bis, von.id],
+  );
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: g.bereich_id,
+    modul: 'zeitplaene',
+    aktion: 'eintrag_angelegt',
+    objekt: g.name,
+    ergebnis: 'ok',
+    details: { playlist: playlistKuerzel(p.nummer), tage, von: e.von, bis: e.bis },
+    ip,
+  });
+  const abschaltzeit = g.von && g.bis ? { aus_ab: g.von, an_um: g.bis, wochenende: g.wochenende } : null;
+  return {
+    id: r.rows[0]!.id,
+    warnung: teilweiseInAbschaltzeit(neu, abschaltzeit)
+      ? 'Der Eintrag liegt teilweise in der Abschaltzeit. Dann bleibt der Bildschirm aus.'
+      : null,
+  };
+}
+
+export async function deleteEintrag(
+  c: PoolClient,
+  id: string,
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const r = await c.query<{ bereich_id: string; gruppe: string; playlist: string }>(
+    `DELETE FROM zeitplan_eintraege z USING gruppen g, playlists p
+      WHERE z.id = $1 AND g.id = z.gruppe_id AND p.id = z.playlist_id
+      RETURNING z.bereich_id, g.name AS gruppe, p.name AS playlist`,
+    [id],
+  );
+  const z = r.rows[0];
+  if (!z) throw new InhaltFehler('Diesen Eintrag gibt es nicht mehr.');
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: z.bereich_id,
+    modul: 'zeitplaene',
+    aktion: 'eintrag_beendet',
+    objekt: z.gruppe,
+    ergebnis: 'ok',
+    details: { playlist: z.playlist },
+    ip,
+  });
+}

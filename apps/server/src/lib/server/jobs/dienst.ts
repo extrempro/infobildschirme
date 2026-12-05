@@ -1,0 +1,208 @@
+// pg-boss in the worker (spec 15.3). The owner installs the pg-boss schema and the queues
+// during migration; at runtime the worker works with the jobs role (no DDL).
+// The server never talks to pg-boss: database triggers notify the worker (LISTEN) about new
+// media and changed contents, and the worker turns that into jobs.
+import { PgBoss } from 'pg-boss';
+import pg from 'pg';
+import {
+  anmeldungAufraeumen,
+  dateienAufraeumen,
+  kopplungenAufraeumen,
+  liegengebliebeneMedien,
+  manifesteAktualisieren,
+  mediumArt,
+  mediumUmrechnen,
+  protokollBereinigen,
+  type Log,
+} from './auftraege.ts';
+import type { Signierer } from '../manifest/signatur.ts';
+
+export const BOSS_SCHEMA = 'pgboss';
+
+/** Queues with their limits; names as in spec 15.3. */
+export const QUEUES = {
+  'bilder.umrechnen': { expireInSeconds: 15 * 60, retryLimit: 2, retryDelay: 30 },
+  'video.umrechnen': { expireInSeconds: 4 * 60 * 60, retryLimit: 1, retryDelay: 60 },
+  'manifest.bauen': { expireInSeconds: 5 * 60, retryLimit: 3, retryDelay: 10 },
+  'protokoll.bereinigen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 60 },
+  'kopplungen.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 60 },
+  'anmeldung.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 60 },
+  'dateien.aufraeumen': { expireInSeconds: 30 * 60, retryLimit: 2, retryDelay: 300 },
+} as const;
+export type QueueName = keyof typeof QUEUES;
+
+const ZEITPLAENE: [QueueName, string][] = [
+  ['protokoll.bereinigen', '7 * * * *'],
+  ['kopplungen.aufraeumen', '17 * * * *'],
+  ['anmeldung.aufraeumen', '27 * * * *'],
+  ['dateien.aufraeumen', '40 3 * * *'],
+];
+
+/** Seconds in which changes are collected before manifests are built. */
+export const MANIFEST_BUENDEL_S = 3;
+
+/**
+ * Installs or updates the pg-boss schema and the queues as owner, then grants the jobs role
+ * what it needs at runtime. Runs after the migrations.
+ */
+export async function bossEinrichten(ownerUrl: string): Promise<void> {
+  const boss = new PgBoss({
+    connectionString: ownerUrl,
+    schema: BOSS_SCHEMA,
+    supervise: false,
+    schedule: false,
+    migrate: true,
+    max: 2,
+  });
+  boss.on('error', () => undefined);
+  await boss.start();
+  try {
+    for (const [name, options] of Object.entries(QUEUES)) {
+      if (await boss.getQueue(name)) await boss.updateQueue(name, options);
+      else await boss.createQueue(name, options);
+    }
+  } finally {
+    await boss.stop({ graceful: false, close: true });
+  }
+  const client = new pg.Client({ connectionString: ownerUrl });
+  await client.connect();
+  try {
+    await client.query(`
+      GRANT USAGE ON SCHEMA ${BOSS_SCHEMA} TO signage_jobs;
+      GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${BOSS_SCHEMA} TO signage_jobs;
+      GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${BOSS_SCHEMA} TO signage_jobs;
+      GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA ${BOSS_SCHEMA} TO signage_jobs;
+    `);
+  } finally {
+    await client.end();
+  }
+}
+
+export interface DienstOptionen {
+  jobsUrl: string;
+  medienRoot: string | null;
+  signierer: Signierer | null;
+  log?: Log;
+}
+
+export interface Dienst {
+  boss: PgBoss;
+  pool: pg.Pool;
+  stop(): Promise<void>;
+}
+
+function meldung(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
+  const log = o.log ?? ((m: string) => console.log(m));
+  const pool = new pg.Pool({
+    connectionString: o.jobsUrl,
+    max: 4,
+    application_name: 'infobildschirme-worker',
+  });
+  pool.on('error', (err) => log(`Datenbankverbindung im Leerlauf fehlerhaft: ${err.message}`));
+
+  const boss = new PgBoss({
+    connectionString: o.jobsUrl,
+    schema: BOSS_SCHEMA,
+    migrate: false,
+    max: 4,
+    application_name: 'infobildschirme-boss',
+  });
+  boss.on('error', (err) => log(`pg-boss: ${meldung(err)}`));
+  await boss.start();
+
+  const root = o.medienRoot;
+  const umrechnen = async (jobs: { data: { medium_id: string } }[]) => {
+    if (!root) throw new Error('MEDIEN_PFAD fehlt');
+    for (const job of jobs) await mediumUmrechnen(pool, root, job.data.medium_id, log);
+  };
+  await boss.work('bilder.umrechnen', { localConcurrency: 2 }, umrechnen);
+  await boss.work('video.umrechnen', { localConcurrency: 1 }, umrechnen);
+  await boss.work('manifest.bauen', { localConcurrency: 1 }, async () => {
+    await manifesteAktualisieren(pool, o.signierer, log);
+  });
+  await boss.work('protokoll.bereinigen', async () => {
+    await protokollBereinigen(pool);
+  });
+  await boss.work('kopplungen.aufraeumen', async () => {
+    await kopplungenAufraeumen(pool);
+  });
+  await boss.work('anmeldung.aufraeumen', async () => {
+    await anmeldungAufraeumen(pool);
+  });
+  await boss.work('dateien.aufraeumen', async () => {
+    if (root) await dateienAufraeumen(pool, root);
+  });
+  for (const [name, cron] of ZEITPLAENE) {
+    await boss.schedule(name, cron, null, { tz: 'Europe/Berlin' });
+  }
+
+  const mediumEinreihen = async (id: string, art?: string | null) => {
+    const a = art ?? (await mediumArt(pool, id));
+    if (!a) return;
+    await boss.send(a === 'video' ? 'video.umrechnen' : 'bilder.umrechnen', { medium_id: id }, {
+      singletonKey: id,
+    });
+  };
+  const manifesteEinreihen = () =>
+    boss.sendDebounced('manifest.bauen', null, null, MANIFEST_BUENDEL_S, 'alle');
+
+  // LISTEN on a dedicated connection; reconnects with a growing pause.
+  let hoerer: pg.Client | null = null;
+  let beendet = false;
+  let geplant = false;
+  let pause = 1000;
+  const neuVerbinden = () => {
+    if (beendet || geplant) return;
+    geplant = true;
+    setTimeout(() => {
+      geplant = false;
+      void hoeren();
+    }, pause);
+    pause = Math.min(pause * 2, 60_000);
+  };
+  const hoeren = async (): Promise<void> => {
+    if (beendet) return;
+    const client = new pg.Client({ connectionString: o.jobsUrl });
+    client.on('notification', (n) => {
+      const auftrag =
+        n.channel === 'signage_medien' && n.payload
+          ? mediumEinreihen(n.payload)
+          : manifesteEinreihen();
+      auftrag.catch((err: unknown) => log(`Auftrag nicht angelegt: ${meldung(err)}`));
+    });
+    client.on('error', (err) => log(`LISTEN-Verbindung: ${err.message}`));
+    client.on('end', () => {
+      if (hoerer === client) hoerer = null;
+      neuVerbinden();
+    });
+    try {
+      await client.connect();
+      await client.query('LISTEN signage_medien; LISTEN signage_inhalte');
+      hoerer = client;
+      pause = 1000;
+      // Catch up on everything that happened while nobody was listening.
+      for (const m of await liegengebliebeneMedien(pool)) await mediumEinreihen(m.id, m.art);
+      await manifesteEinreihen();
+    } catch (err) {
+      log(`LISTEN fehlgeschlagen: ${meldung(err)}`);
+      await client.end().catch(() => undefined);
+      neuVerbinden();
+    }
+  };
+  await hoeren();
+
+  return {
+    boss,
+    pool,
+    async stop() {
+      beendet = true;
+      await (hoerer as pg.Client | null)?.end().catch(() => undefined);
+      await boss.stop({ graceful: true, timeout: 20_000, close: true });
+      await pool.end();
+    },
+  };
+}

@@ -9,6 +9,8 @@ export interface TestDb {
   ownerUrl: string;
   appPool: pg.Pool;
   jobsPool: pg.Pool;
+  /** Connection data of the jobs role (worker). */
+  jobsUrl: string;
   /** Pool and connection data of the gateway role (only gateway_* functions). */
   gatewayPool: pg.Pool;
   gatewayUrl: string;
@@ -80,8 +82,9 @@ export async function createTestDb(): Promise<TestDb> {
     connectionString: withDatabase(base, name, 'signage_test_app', password),
     max: 2,
   });
+  const jobsUrl = withDatabase(base, name, 'signage_test_jobs', password);
   const jobsPool = new pg.Pool({
-    connectionString: withDatabase(base, name, 'signage_test_jobs', password),
+    connectionString: jobsUrl,
     max: 1,
   });
   const owner = new pg.Pool({ connectionString: ownerUrl, max: 2 });
@@ -92,6 +95,7 @@ export async function createTestDb(): Promise<TestDb> {
     ownerUrl,
     appPool,
     jobsPool,
+    jobsUrl,
     gatewayPool,
     gatewayUrl,
     owner,

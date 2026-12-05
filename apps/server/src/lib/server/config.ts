@@ -38,7 +38,7 @@ export function connectionString(url: string, password?: string): string {
 }
 
 export function databaseUrl(
-  prefix: 'DATABASE' | 'MIGRATION_DATABASE' | 'GATEWAY_DATABASE',
+  prefix: 'DATABASE' | 'MIGRATION_DATABASE' | 'GATEWAY_DATABASE' | 'JOBS_DATABASE',
   env = process.env,
 ): string {
   return connectionString(

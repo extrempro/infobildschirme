@@ -90,7 +90,29 @@ export function computeAccess(
   };
 }
 
-export type Recht = 'verwaltung' | 'angemeldet' | 'bildschirme';
+export type Recht = 'verwaltung' | 'angemeldet' | 'bildschirme' | 'inhalte';
+
+/** Roles that edit contents of an area (spec 4.2). */
+export const REDAKTIONS_ROLLEN = ['redaktion', 'lokale_redaktion'] as const;
+
+/**
+ * Areas whose contents (media, playlists, schedules) the person may edit, limited to the
+ * area chosen in the header. „Notfall auslösen“ and „Bildschirme pflegen“ give no access.
+ */
+export function inhaltsBereiche(zugriff: Zugriff): string[] {
+  if (zugriff.voll) return [...zugriff.kontext.bereiche];
+  const eigene = new Set(
+    zugriff.rollen
+      .filter((r) => (REDAKTIONS_ROLLEN as readonly string[]).includes(r.rolle) && r.bereich_id)
+      .map((r) => r.bereich_id as string),
+  );
+  return zugriff.kontext.bereiche.filter((b) => eigene.has(b));
+}
+
+/** Database context for contents: only the areas from inhaltsBereiche, no locations. */
+export function inhaltsKontext(zugriff: Zugriff): DbContext {
+  return { bereiche: inhaltsBereiche(zugriff), voll: zugriff.voll, standorte: [] };
+}
 
 /** Server-side permission check; the UI only hides what this denies. */
 export function darf(zugriff: Zugriff | null | undefined, recht: Recht): boolean {
@@ -103,6 +125,12 @@ export function darf(zugriff: Zugriff | null | undefined, recht: Recht): boolean
     case 'bildschirme':
       // See screens: every role with an area or a location.
       return zugriff.voll || zugriff.bereiche.length > 0 || zugriff.standorte.length > 0;
+    case 'inhalte':
+      // Any editorial role; the area is checked per action (inhaltsBereiche).
+      return (
+        zugriff.voll ||
+        zugriff.rollen.some((r) => (REDAKTIONS_ROLLEN as readonly string[]).includes(r.rolle))
+      );
   }
 }
 
