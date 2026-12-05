@@ -1,0 +1,401 @@
+// Package syncer keeps the local copy of manifest and media up to date (spec 6.5):
+// fetch the signed manifest, verify it, download missing files by SHA-256 (resumable,
+// checked), and switch to the new manifest only when everything is complete. Files no
+// longer needed are removed after seven days or when space runs short.
+package syncer
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/extrempro/infobildschirme/agent/internal/manifest"
+	"github.com/extrempro/infobildschirme/agent/internal/store"
+)
+
+// ErrDeferred means large files wait for the night window; the old manifest stays active.
+var ErrDeferred = errors.New("große Dateien warten auf das Nacht-Fenster")
+
+const (
+	keepUnused   = 7 * 24 * time.Hour
+	spaceReserve = 200 << 20
+	maxEnvelope  = 8 << 20
+)
+
+// Syncer synchronises one player.
+type Syncer struct {
+	Dir store.Dir
+	// HTTP is a client with the device certificate (mTLS) that trusts only the root CA.
+	HTTP *http.Client
+	// BaseURL of the gateway, e.g. https://gateway.signage.example.com:8443.
+	BaseURL string
+	Roots   *x509.CertPool
+	Now     func() time.Time
+	Log     func(format string, args ...any)
+	// NightOnly defers videos of at least LargeBytes to the hours [NightFrom, NightTo)
+	// local time, unless the player has no manifest yet (spec 6.5). Off until the admin
+	// UI offers "sofort".
+	NightOnly  bool
+	NightFrom  int
+	NightTo    int
+	LargeBytes int64
+	// FreeBytes reports free space of the data directory (replaceable in tests).
+	FreeBytes func(dir string) (int64, error)
+
+	run     sync.Mutex
+	mu      sync.RWMutex
+	active  *manifest.Envelope
+	content *manifest.Content
+}
+
+func (s *Syncer) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+func (s *Syncer) logf(format string, args ...any) {
+	if s.Log != nil {
+		s.Log(format, args...)
+	}
+}
+
+// Load reads the active manifest from disk at start. It was verified before it was
+// stored; it keeps playing even if the signing certificate has expired meanwhile.
+func (s *Syncer) Load() error {
+	var env manifest.Envelope
+	ok, err := store.ReadJSON(s.Dir.ManifestPath(), &env)
+	if err != nil || !ok {
+		return err
+	}
+	var c manifest.Content
+	if err := json.Unmarshal([]byte(env.Inhalt), &c); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.active, s.content = &env, &c
+	s.mu.Unlock()
+	return nil
+}
+
+// Active returns the manifest in use, or nil.
+func (s *Syncer) Active() (*manifest.Envelope, *manifest.Content) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.active, s.content
+}
+
+// ActiveVersion is "" without a manifest.
+func (s *Syncer) ActiveVersion() string {
+	if env, _ := s.Active(); env != nil {
+		return env.Version
+	}
+	return ""
+}
+
+// FilePath returns the local path of a file of the active manifest and its type.
+func (s *Syncer) FilePath(sha string) (path, mime string, ok bool) {
+	_, c := s.Active()
+	if c == nil {
+		return "", "", false
+	}
+	for _, f := range c.Dateien {
+		if f.SHA256 == sha {
+			return filepath.Join(s.Dir.Files(), sha), f.MIME, true
+		}
+	}
+	return "", "", false
+}
+
+// Sync brings the player up to date. It returns true when a new manifest became active.
+func (s *Syncer) Sync(ctx context.Context) (bool, error) {
+	s.run.Lock()
+	defer s.run.Unlock()
+
+	env, err := s.fetchManifest(ctx)
+	if err != nil || env == nil {
+		return false, err
+	}
+	content, err := manifest.Verify(env, s.Roots, s.now())
+	if err != nil {
+		return false, err
+	}
+	if err := os.MkdirAll(s.Dir.Files(), 0o700); err != nil {
+		return false, err
+	}
+	var missing []manifest.File
+	for _, f := range content.Dateien {
+		if info, err := os.Stat(filepath.Join(s.Dir.Files(), f.SHA256)); err != nil || info.Size() != f.Groesse {
+			missing = append(missing, f)
+		}
+	}
+	if s.deferred(missing) {
+		return false, ErrDeferred
+	}
+	for _, f := range missing {
+		if err := s.ensureSpace(f, content); err != nil {
+			return false, err
+		}
+		if err := s.download(ctx, f); err != nil {
+			return false, fmt.Errorf("Datei %s…: %w", f.SHA256[:12], err)
+		}
+	}
+	// Everything is complete and checked: switch.
+	raw, err := json.Marshal(env)
+	if err != nil {
+		return false, err
+	}
+	if err := store.WriteAtomic(s.Dir.ManifestPath(), raw); err != nil {
+		return false, err
+	}
+	s.mu.Lock()
+	s.active, s.content = env, content
+	s.mu.Unlock()
+	s.logf("Manifest %s aktiv (%d Dateien)", env.Version, len(content.Dateien))
+	s.cleanupKeeping(content, false)
+	return true, nil
+}
+
+func (s *Syncer) deferred(missing []manifest.File) bool {
+	if !s.NightOnly || s.ActiveVersion() == "" {
+		return false
+	}
+	hour := s.now().Hour()
+	if hour >= s.NightFrom && hour < s.NightTo {
+		return false
+	}
+	for _, f := range missing {
+		if strings.HasPrefix(f.MIME, "video/") && f.Groesse >= s.LargeBytes {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Syncer) fetchManifest(ctx context.Context) (*manifest.Envelope, error) {
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.BaseURL+"/v1/manifest", nil)
+	if err != nil {
+		return nil, err
+	}
+	if v := s.ActiveVersion(); v != "" {
+		req.Header.Set("If-None-Match", `"`+v+`"`)
+	}
+	res, err := s.HTTP.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	switch res.StatusCode {
+	case http.StatusNotModified, http.StatusNotFound:
+		return nil, nil // unchanged, or no manifest for this screen yet
+	case http.StatusOK:
+	default:
+		return nil, fmt.Errorf("Manifest: Gateway antwortet mit %d", res.StatusCode)
+	}
+	raw, err := io.ReadAll(io.LimitReader(res.Body, maxEnvelope+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > maxEnvelope {
+		return nil, errors.New("Manifest zu groß")
+	}
+	var env manifest.Envelope
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return nil, fmt.Errorf("Manifest nicht lesbar: %w", err)
+	}
+	if env.Version == s.ActiveVersion() {
+		return nil, nil
+	}
+	return &env, nil
+}
+
+// download fetches one file into <sha>.part, continuing a partial download, checks size
+// and SHA-256 and only then moves it into place.
+func (s *Syncer) download(ctx context.Context, f manifest.File) error {
+	final := filepath.Join(s.Dir.Files(), f.SHA256)
+	part := final + ".part"
+	for attempt := 0; ; attempt++ {
+		var offset int64
+		if info, err := os.Stat(part); err == nil {
+			offset = info.Size()
+		}
+		if offset > f.Groesse {
+			_ = os.Remove(part)
+			offset = 0
+		}
+		if offset < f.Groesse {
+			restart, err := s.fetchInto(ctx, f, part, offset)
+			if err != nil {
+				return err
+			}
+			if restart && attempt == 0 {
+				_ = os.Remove(part)
+				continue
+			}
+		}
+		break
+	}
+	sum, size, err := hashFile(part)
+	if err != nil {
+		return err
+	}
+	if size != f.Groesse || sum != f.SHA256 {
+		_ = os.Remove(part)
+		return errors.New("Prüfsumme oder Größe stimmt nicht, Datei verworfen")
+	}
+	return os.Rename(part, final)
+}
+
+func (s *Syncer) fetchInto(ctx context.Context, f manifest.File, part string, offset int64) (restart bool, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.BaseURL+"/v1/dateien/"+f.SHA256, nil)
+	if err != nil {
+		return false, err
+	}
+	if offset > 0 {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
+	}
+	res, err := s.HTTP.Do(req)
+	if err != nil {
+		return false, err
+	}
+	defer res.Body.Close()
+	flags := os.O_WRONLY | os.O_CREATE
+	switch {
+	case res.StatusCode == http.StatusPartialContent && offset > 0:
+		flags |= os.O_APPEND
+	case res.StatusCode == http.StatusOK:
+		flags |= os.O_TRUNC
+		offset = 0
+	case res.StatusCode == http.StatusRequestedRangeNotSatisfiable:
+		return true, nil
+	default:
+		return false, fmt.Errorf("Gateway antwortet mit %d", res.StatusCode)
+	}
+	out, err := os.OpenFile(part, flags, 0o600)
+	if err != nil {
+		return false, err
+	}
+	// One byte more than expected reveals a file that is too long.
+	n, copyErr := io.Copy(out, io.LimitReader(res.Body, f.Groesse-offset+1))
+	syncErr := out.Sync()
+	closeErr := out.Close()
+	if copyErr != nil {
+		return false, copyErr // the part stays and is continued next time
+	}
+	if n > f.Groesse-offset {
+		_ = os.Remove(part)
+		return false, errors.New("Datei länger als im Manifest")
+	}
+	return false, errors.Join(syncErr, closeErr)
+}
+
+func hashFile(path string) (sum string, size int64, err error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", 0, err
+	}
+	defer f.Close()
+	h := sha256.New()
+	size, err = io.Copy(h, f)
+	return hex.EncodeToString(h.Sum(nil)), size, err
+}
+
+func diskFree(dir string) (int64, error) {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(dir, &st); err != nil {
+		return 0, err
+	}
+	return int64(st.Bavail) * st.Bsize, nil //nolint:gosec // sizes fit
+}
+
+// ensureSpace frees unused files early when the next download would not fit.
+func (s *Syncer) ensureSpace(f manifest.File, next *manifest.Content) error {
+	free := s.FreeBytes
+	if free == nil {
+		free = diskFree
+	}
+	avail, err := free(s.Dir.Files())
+	if err != nil {
+		return nil // unknown: try the download
+	}
+	if avail >= f.Groesse+spaceReserve {
+		return nil
+	}
+	s.cleanupKeeping(next, true)
+	if avail, err = free(s.Dir.Files()); err == nil && avail < f.Groesse+spaceReserve {
+		return errors.New("zu wenig Speicherplatz für neue Dateien")
+	}
+	return nil
+}
+
+// cleanupKeeping removes files that neither the active manifest nor `keep` needs:
+// after seven days, or at once when space is short.
+func (s *Syncer) cleanupKeeping(keep *manifest.Content, atOnce bool) {
+	needed := map[string]bool{}
+	_, active := s.Active()
+	for _, c := range []*manifest.Content{keep, active} {
+		if c == nil {
+			continue
+		}
+		for _, f := range c.Dateien {
+			needed[f.SHA256] = true
+		}
+	}
+	unused := map[string]time.Time{}
+	_, _ = store.ReadJSON(s.Dir.UnusedPath(), &unused)
+	entries, err := os.ReadDir(s.Dir.Files())
+	if err != nil {
+		return
+	}
+	now := s.now()
+	seen := map[string]bool{}
+	for _, e := range entries {
+		name := e.Name()
+		sha := strings.TrimSuffix(name, ".part")
+		seen[name] = true
+		if needed[sha] {
+			delete(unused, name)
+			continue
+		}
+		since, known := unused[name]
+		if !known {
+			unused[name] = now
+			since = now
+		}
+		if atOnce || now.Sub(since) >= keepUnused {
+			if err := os.Remove(filepath.Join(s.Dir.Files(), name)); err == nil {
+				delete(unused, name)
+				s.logf("Datei %s… entfernt (nicht mehr benötigt)", sha[:min(12, len(sha))])
+			}
+		}
+	}
+	for name := range unused {
+		if !seen[name] {
+			delete(unused, name)
+		}
+	}
+	_ = store.WriteJSON(s.Dir.UnusedPath(), unused)
+}
+
+// Cleanup removes files unused for seven days (called once a day).
+func (s *Syncer) Cleanup() {
+	s.run.Lock()
+	defer s.run.Unlock()
+	_, c := s.Active()
+	s.cleanupKeeping(c, false)
+}

@@ -1,0 +1,99 @@
+package manifest
+
+import (
+	"crypto/x509"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/extrempro/infobildschirme/agent/internal/testca"
+)
+
+const shaA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+func content(extra string) string {
+	return fmt.Sprintf(`{"schema":1,"bildschirm":{"id":"00000000-0000-4000-8000-000000000001","kuerzel":"S-01","name":"Foyer"},`+
+		`"playlists":[{"folien":[{"datei":"%s"}]}],"dateien":[{"sha256":"%s","groesse":12,"mime":"image/webp"}]%s}`, shaA, shaA, extra)
+}
+
+func envelope(s *testca.Signer, inhalt string) *Envelope {
+	version, sig := s.Sign(inhalt)
+	return &Envelope{Version: version, ErstelltAm: "2027-01-13T10:00:00.000Z", Inhalt: inhalt, Signatur: sig, Zertifikat: s.Chain}
+}
+
+func TestVerify(t *testing.T) {
+	ca := testca.New("Test")
+	signer := ca.ManifestSigner(x509.ExtKeyUsageCodeSigning)
+	now := time.Now()
+
+	c, err := Verify(envelope(signer, content("")), ca.RootPool(), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Bildschirm.Kuerzel != "S-01" || len(c.Dateien) != 1 || c.Dateien[0].Groesse != 12 {
+		t.Fatalf("Inhalt: %+v", c)
+	}
+
+	cases := map[string]func(e *Envelope) (*Envelope, *x509.CertPool, time.Time){
+		"veränderter Inhalt": func(e *Envelope) (*Envelope, *x509.CertPool, time.Time) {
+			e.Inhalt = strings.Replace(e.Inhalt, "Foyer", "Fremd", 1)
+			return e, ca.RootPool(), now
+		},
+		"fremde Wurzel": func(e *Envelope) (*Envelope, *x509.CertPool, time.Time) {
+			return e, testca.New("Fremd").RootPool(), now
+		},
+		"abgelaufenes Zertifikat": func(e *Envelope) (*Envelope, *x509.CertPool, time.Time) {
+			return e, ca.RootPool(), now.Add(40 * 24 * time.Hour)
+		},
+		"falsche Version": func(e *Envelope) (*Envelope, *x509.CertPool, time.Time) {
+			e.Version = strings.Repeat("0", 32)
+			return e, ca.RootPool(), now
+		},
+		"Zertifikat ohne codeSigning": func(*Envelope) (*Envelope, *x509.CertPool, time.Time) {
+			return envelope(ca.ManifestSigner(x509.ExtKeyUsageClientAuth), content("")), ca.RootPool(), now
+		},
+		"ohne Zwischen-CA": func(e *Envelope) (*Envelope, *x509.CertPool, time.Time) {
+			e.Zertifikat = e.Zertifikat[:strings.Index(e.Zertifikat, "-----END CERTIFICATE-----")+len("-----END CERTIFICATE-----\n")]
+			return e, ca.RootPool(), now
+		},
+		"unbekanntes Schema": func(*Envelope) (*Envelope, *x509.CertPool, time.Time) {
+			return envelope(signer, strings.Replace(content(""), `"schema":1`, `"schema":2`, 1)), ca.RootPool(), now
+		},
+		"Folie ohne Datei": func(*Envelope) (*Envelope, *x509.CertPool, time.Time) {
+			return envelope(signer, strings.Replace(content(""), `{"datei":"a`, `{"datei":"b`, 1)), ca.RootPool(), now
+		},
+		"fremder Dateityp": func(*Envelope) (*Envelope, *x509.CertPool, time.Time) {
+			return envelope(signer, strings.Replace(content(""), "image/webp", "text/html", 1)), ca.RootPool(), now
+		},
+		"Pfad statt Prüfsumme": func(*Envelope) (*Envelope, *x509.CertPool, time.Time) {
+			return envelope(signer, strings.ReplaceAll(content(""), shaA, "../../etc/passwd")), ca.RootPool(), now
+		},
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			e, roots, at := mutate(envelope(signer, content("")))
+			if _, err := Verify(e, roots, at); err == nil {
+				t.Fatal("angenommen")
+			}
+		})
+	}
+}
+
+func TestVerifyIgnoresUnknownFields(t *testing.T) {
+	ca := testca.New("Test")
+	signer := ca.ManifestSigner(x509.ExtKeyUsageCodeSigning)
+	// Fields the agent does not use (schedule, layout …) pass through to the player UI.
+	if _, err := Verify(envelope(signer, content(`,"zeitplan":[],"abschaltzeit":null`)), ca.RootPool(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestParseRoot(t *testing.T) {
+	if _, err := ParseRoot("kein PEM"); err == nil {
+		t.Fatal("kaputte Wurzel angenommen")
+	}
+	if _, err := ParseRoot(testca.New("Test").RootPEM()); err != nil {
+		t.Fatal(err)
+	}
+}

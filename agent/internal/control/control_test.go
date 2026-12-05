@@ -1,0 +1,134 @@
+package control
+
+import (
+	"context"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+type recorder struct {
+	mu    sync.Mutex
+	calls []string
+}
+
+func (r *recorder) run(_ context.Context, argv []string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.calls = append(r.calls, strings.Join(argv, " "))
+	return nil
+}
+
+func (r *recorder) wait(t *testing.T, n int) []string {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		r.mu.Lock()
+		calls := append([]string(nil), r.calls...)
+		r.mu.Unlock()
+		if len(calls) >= n || time.Now().After(deadline) {
+			return calls
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func newControl(t *testing.T) (*Control, *recorder) {
+	rec := &recorder{}
+	c := New(Commands{
+		Reboot: []string{"reboot"}, KioskRestart: []string{"kiosk", "restart"},
+		DisplayOn: []string{"display", "an"}, DisplayOff: []string{"display", "aus"},
+	}, t.Logf)
+	c.Run = rec.run
+	c.RebootDelay = time.Millisecond
+	return c, rec
+}
+
+func TestStatusAndCommands(t *testing.T) {
+	c, rec := newControl(t)
+	now := time.Date(2027, 1, 13, 10, 0, 0, 0, time.UTC)
+	c.Now = func() time.Time { return now }
+	c.SetCode("AB3K7M")
+	if s := c.Status(); s.Zustand != "koppeln" || s.Code != "AB3K7M" || s.IdentifizierenBis != nil {
+		t.Fatalf("Status: %+v", s)
+	}
+	c.SetZustand("bereit")
+	if s := c.Status(); s.Code != "" {
+		t.Fatal("Code nach der Kopplung noch sichtbar")
+	}
+
+	if ok, _ := c.Execute("neu_laden"); !ok || c.Status().NeuLaden != 1 {
+		t.Fatal("neu_laden")
+	}
+	if ok, _ := c.Execute("identifizieren"); !ok || c.Status().IdentifizierenBis == nil {
+		t.Fatal("identifizieren")
+	}
+	now = now.Add(IdentifyFor + time.Second)
+	if c.Status().IdentifizierenBis != nil {
+		t.Fatal("Identifizieren endet nicht")
+	}
+	if ok, _ := c.Execute("neu_starten"); !ok {
+		t.Fatal("neu_starten")
+	}
+	if calls := rec.wait(t, 1); len(calls) != 1 || calls[0] != "reboot" {
+		t.Fatalf("Aufrufe: %v", calls)
+	}
+	if ok, msg := c.Execute("formatieren"); ok || msg == "" {
+		t.Fatal("unbekannter Befehl angenommen")
+	}
+}
+
+func TestRebootNotConfigured(t *testing.T) {
+	c := New(Commands{}, t.Logf)
+	if ok, msg := c.Execute("neu_starten"); ok || !strings.Contains(msg, "nicht eingerichtet") {
+		t.Fatalf("ok=%v %q", ok, msg)
+	}
+}
+
+func TestDisplayFollowsShutdownTime(t *testing.T) {
+	c, rec := newControl(t)
+	c.LifeSign("playlist")
+	c.LifeSign("rueckfall") // still on: no second call
+	c.LifeSign("aus")
+	c.LifeSign("aus")
+	c.LifeSign("playlist")
+	calls := rec.wait(t, 3)
+	time.Sleep(10 * time.Millisecond)
+	if got := strings.Join(rec.wait(t, 3), ","); len(calls) != 3 || !strings.Contains(got, "display aus") || strings.Count(got, "display an") != 2 {
+		t.Fatalf("Aufrufe: %v", got)
+	}
+}
+
+func TestWatchdogRestartsSilentKiosk(t *testing.T) {
+	c, rec := newControl(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// The UI reports during the grace time and then falls silent.
+	c.LifeSign("playlist")
+	go c.Watchdog(ctx, 5*time.Millisecond, 40*time.Millisecond, 20*time.Millisecond)
+	calls := rec.wait(t, 2)
+	found := false
+	for _, call := range calls {
+		found = found || call == "kiosk restart"
+	}
+	if !found {
+		t.Fatalf("Kiosk nicht neu gestartet: %v", calls)
+	}
+}
+
+func TestWatchdogKeepsQuietWhileUIReports(t *testing.T) {
+	c, rec := newControl(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	go c.Watchdog(ctx, 5*time.Millisecond, 60*time.Millisecond, 0)
+	for i := 0; i < 20; i++ {
+		c.LifeSign("playlist")
+		time.Sleep(5 * time.Millisecond)
+	}
+	cancel()
+	for _, call := range rec.wait(t, 1) {
+		if call == "kiosk restart" {
+			t.Fatal("Kiosk trotz Lebenszeichen neu gestartet")
+		}
+	}
+}

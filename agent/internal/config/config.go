@@ -1,0 +1,81 @@
+// Package config reads the agent's settings from the environment (systemd
+// EnvironmentFile /etc/infobildschirme/agent.env). All names start with INFOBILDSCHIRME_.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"strings"
+
+	"github.com/extrempro/infobildschirme/agent/internal/control"
+	"github.com/extrempro/infobildschirme/agent/internal/pairing"
+)
+
+// Config holds all settings.
+type Config struct {
+	// ServerURL is the admin server for pairing, e.g. https://signage.example.com.
+	ServerURL string
+	DataDir   string
+	// Listen is the local address for the kiosk; must be a loopback address.
+	Listen   string
+	WebDir   string
+	LogoPath string
+	// Image identifies the OS image in the hello message.
+	Image string
+	// NightOnly loads large videos only between 1 and 5 o'clock (spec 6.5); off until
+	// the admin UI can request "sofort".
+	NightOnly bool
+	Commands  control.Commands
+}
+
+const prefix = "INFOBILDSCHIRME_"
+
+// Load reads the configuration; getenv is os.Getenv.
+func Load(getenv func(string) string) (*Config, error) {
+	get := func(name, def string) string {
+		if v := strings.TrimSpace(getenv(prefix + name)); v != "" {
+			return v
+		}
+		return def
+	}
+	c := &Config{
+		ServerURL: get("SERVER_URL", ""),
+		DataDir:   get("DATA_DIR", "/var/lib/infobildschirme"),
+		Listen:    get("LISTEN", "127.0.0.1:8173"),
+		WebDir:    get("WEB_DIR", "/usr/share/infobildschirme/player"),
+		LogoPath:  get("LOGO", "/etc/infobildschirme/logo.svg"),
+		Image:     get("IMAGE", "unbekannt"),
+		Commands: control.Commands{
+			// Commands are split at spaces and run without a shell.
+			Reboot:       strings.Fields(get("REBOOT_CMD", "")),
+			KioskRestart: strings.Fields(get("KIOSK_RESTART_CMD", "")),
+			DisplayOn:    strings.Fields(get("DISPLAY_ON_CMD", "")),
+			DisplayOff:   strings.Fields(get("DISPLAY_OFF_CMD", "")),
+		},
+	}
+	switch v := strings.ToLower(get("NIGHT_ONLY", "0")); v {
+	case "1", "true", "ja":
+		c.NightOnly = true
+	case "0", "false", "nein":
+	default:
+		return nil, fmt.Errorf("%sNIGHT_ONLY: %q ist weder 1 noch 0", prefix, v)
+	}
+	if c.ServerURL == "" {
+		return nil, errors.New(prefix + "SERVER_URL fehlt (Adresse der Verwaltung, z. B. https://signage.example.com)")
+	}
+	if _, err := pairing.CheckServerURL(c.ServerURL); err != nil {
+		return nil, err
+	}
+	host, _, err := net.SplitHostPort(c.Listen)
+	if err != nil {
+		return nil, fmt.Errorf("%sLISTEN: %w", prefix, err)
+	}
+	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
+		return nil, errors.New(prefix + "LISTEN muss eine lokale Adresse sein (127.0.0.1:Port)")
+	}
+	if len(c.Image) > 80 {
+		c.Image = c.Image[:80]
+	}
+	return c, nil
+}
