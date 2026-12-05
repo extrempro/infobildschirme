@@ -10,7 +10,10 @@ export function readSetting(
   readFile: (path: string) => string = (p) => readFileSync(p, 'utf8'),
 ): string | undefined {
   const file = env[`${name}_FILE`];
-  if (file) return readFile(file).trim();
+  if (file) {
+    const content = readFile(file).trim();
+    return content === '' ? undefined : content;
+  }
   const value = env[name];
   return value === undefined || value === '' ? undefined : value;
 }
