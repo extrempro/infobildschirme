@@ -1,64 +1,127 @@
 # Inbetriebnahme
 
-Server, Worker und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
+Server, Worker, Gateway und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
 
-> **Stand:** Etappe 1, Phase 5 – Verwaltung mit Anmeldung, Koppeln, Player-Gateway (Manifest und Dateien für die Player), Medien, Playlists, Zeitplänen und Hintergrundaufträgen. Sicherung folgt. Player: `os-image/README.md`.
+> **Stand:** Version 0.1.0 (Etappe 1) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Zeitplänen und Hintergrundaufträgen. Sicherung folgt mit Etappe 3. Player: `os-image/README.md`.
+
+## Überblick
+
+| Dienst | Aufgabe | Datenbank-Rolle |
+|---|---|---|
+| `db` | PostgreSQL 19 | – |
+| `worker` | Migrationen beim Start (als Eigentümer), danach Hintergrundaufträge: Medien umrechnen, Manifeste bauen und signieren, aufräumen | `signage_owner`, dann `signage_wk` |
+| `server` | Verwaltung (Web-Oberfläche) und Kopplungs-Schnittstelle für die Player | `signage_app` (unterliegt der Row Level Security) |
+| `gateway` | Verbindung der Player (mTLS, eigener Port 8443), liefert Manifest und Dateien | `signage_gw` (nur Funktionen `gateway_*`) |
+
+Server, Worker und Gateway nutzen **dasselbe Image** mit unterschiedlichem Startbefehl. Volumes: `db` (Datenbank) und `medien` (Uploads und umgerechnete Fassungen nach SHA-256; das Gateway hängt es nur lesend ein).
 
 ## Voraussetzungen
 
-- Docker mit Compose v2
+- Linux-Server mit Docker und Compose v2
 - `openssl` (zum Erzeugen der Secrets)
+- Reverse Proxy mit Zertifikat für die Adresse der Verwaltung, z. B. `signage.example.com`
+- ein Hostname für das Gateway, z. B. `gateway.signage.example.com`, Port 8443 von den Playern erreichbar
+- für die Anmeldung mit Firmenkonto: eine App beim Identity Provider (Abschnitt „Anmeldung einrichten“)
 
-## Erster Start (lokal)
+## Einrichtung Schritt für Schritt
+
+### 1. Dateien auf den Server
 
 ```sh
-cd deploy
-./secrets-erzeugen.sh          # legt die Passwörter und den App-Schlüssel in deploy/secrets/ an
-cp .env.example .env           # anpassen; für lokal reicht PUBLIC_URL=http://localhost
-docker compose up -d --build
+git clone https://github.com/extrempro/infobildschirme.git
+cd infobildschirme/deploy
 ```
 
-Danach ist die Verwaltung unter `http://localhost` erreichbar. Der Zustand steht unter `http://localhost/healthz`.
+Auf dem Server wird nur dieser Ordner gebraucht (Compose-Datei, `db/init/`, Skript für die Secrets); gebaut wird nichts.
 
-Was beim ersten Start passiert:
+### 2. Secrets erzeugen
 
-1. **db** legt die Datenbank `signage` mit dem Eigentümer `signage_owner` an und führt `db/init/01-rollen.sh` aus: Anmelde-Rollen `signage_app` (Server, Mitglied von `signage_rw`), `signage_gw` (Gateway) und `signage_wk` (Worker, Mitglied von `signage_jobs`), Passwörter aus den Secrets.
-2. **worker** meldet sich als Eigentümer an, wendet alle offenen Migrationen an (`apps/server/migrations`) und richtet das Schema der Warteschlange (pg-boss) ein. Danach arbeitet er als `signage_wk`: Medien umrechnen, Manifeste bauen und signieren, aufräumen (Spec 15.3).
-3. **server** meldet sich als `signage_app` an. Diese Rolle unterliegt der Row Level Security.
+```sh
+./secrets-erzeugen.sh
+```
 
-Server und Worker teilen sich das Volume `medien` (Uploads und umgerechnete Fassungen, nach SHA-256). Das Gateway hängt es nur lesend ein und liefert daraus die Dateien an die Player.
+Das Skript legt in `deploy/secrets/` zufällige Passwörter für alle Datenbank-Rollen und den App-Schlüssel an, dazu leere Dateien für die Secrets, die du von Hand füllst (Tabelle „Secrets“). Alles in `secrets/` gehört zusätzlich in den Passwort-Tresor.
+
+> **Vor dem ersten Start:** Die Datenbank legt ihre Anmelde-Rollen (`signage_app`, `signage_gw`, `signage_wk`) nur beim **allerersten** Start an, mit den Passwörtern aus `secrets/`. Deshalb immer zuerst die Secrets erzeugen, dann starten. Wer nach einem Fehlversuch neu anfangen will: `docker compose down -v` löscht die Volumes (Datenbank **und** Medien), danach läuft die Einrichtung wieder vollständig.
+
+### 3. Einstellungen in `.env`
+
+```sh
+cp .env.example .env
+```
+
+Mindestens anpassen:
+
+```sh
+PUBLIC_URL=https://signage.example.com
+IMAGE=ghcr.io/extrempro/infobildschirme:0.1.0
+GATEWAY_URL=wss://gateway.signage.example.com:8443/v1/verbinden
+OIDC_ISSUER=…               # siehe „Anmeldung einrichten“
+OIDC_CLIENT_ID=…
+OIDC_VERWALTUNG_GRUPPE=…
+ADDRESS_HEADER=X-Forwarded-For
+```
+
+Alle Variablen: Abschnitt „Umgebungsvariablen“.
+
+### 4. Anmeldung und Zertifikate
+
+- Firmenkonto: Abschnitt **„Anmeldung einrichten“**, Client-Secret nach `secrets/oidc_client_secret`.
+- Eigene CA mit Gateway- und Manifest-Zertifikat: Abschnitt **„Eigene CA und Zertifikate“**. Dateien nach `ca/` und `secrets/`.
+
+Beides lässt sich auch später nachholen (Secret eintragen, betroffenen Dienst neu starten). Bis dahin gilt: ohne `ca_intermediate_key` ist Koppeln aus, ohne `manifest_signatur_key` baut der Worker keine Manifeste – Player bekommen dann keine Inhalte.
+
+### 5. Image holen und starten
+
+```sh
+docker login ghcr.io -u <GitHub-Konto>   # nur, solange das Paket auf GitHub privat ist
+docker compose pull
+docker compose up -d
+docker compose --profile gateway up -d
+```
+
+Für `docker login` reicht ein Token, das nur Pakete lesen darf (klassisch: `read:packages`). **Kein `--build`**, wenn `IMAGE` gesetzt ist – das würde lokal bauen und den Namen überschreiben.
+
+### 6. Prüfen
+
+```sh
+docker compose ps                      # alle Dienste „running“
+docker compose logs worker | tail      # „Migrationen angewendet …“, „Worker bereit“
+curl -s http://127.0.0.1/healthz       # {"status":"ok","datenbank":"ok"}
+```
+
+Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `OIDC_VERWALTUNG_GRUPPE` anmelden. Wer dort Mitglied ist, hat die Rolle Verwaltung und legt Standorte, Gruppen und die weiteren SSO-Zuordnungen an.
 
 ## Secrets
 
-| Secret | Inhalt | Verwendet von |
-|---|---|---|
-| `db_owner_password` | Passwort des Datenbank-Eigentümers | db, worker |
-| `db_app_password` | Passwort der Anwendung | db (Einrichtung), server |
-| `settings_key` | App-Schlüssel (32 Byte, base64), verschlüsselt z. B. TOTP-Geheimnisse in der Datenbank. Verlust = alle Authenticator-Apps neu einrichten | server |
-| `oidc_client_secret` | Client-Secret der App beim Identity Provider (von Hand eintragen) | server |
-| `db_gateway_password` | Passwort der Gateway-Rolle (nur Funktionen `gateway_*`) | db (Einrichtung), gateway |
-| `ca_intermediate_key` | Schlüssel der Zwischen-CA; signiert die Gerätezertifikate. Leer = Koppeln aus | server |
-| `gateway_tls_key` | TLS-Schlüssel des Gateways | gateway |
-| `db_worker_password` | Passwort der Worker-Rolle `signage_wk` | db (Einrichtung), worker |
-| `manifest_signatur_key` | Schlüssel der Manifest-Signatur (aus `ca manifest`). Leer = keine Manifeste | worker |
+| Secret | Inhalt | Erzeugt | Verwendet von |
+|---|---|---|---|
+| `db_owner_password` | Passwort des Datenbank-Eigentümers | Skript | db, worker |
+| `db_app_password` | Passwort der Anwendung | Skript | db (Einrichtung), server |
+| `db_gateway_password` | Passwort der Gateway-Rolle | Skript | db (Einrichtung), gateway |
+| `db_worker_password` | Passwort der Worker-Rolle `signage_wk` | Skript | db (Einrichtung), worker |
+| `settings_key` | App-Schlüssel (32 Byte, base64), verschlüsselt z. B. TOTP-Geheimnisse. Verlust = alle Authenticator-Apps neu einrichten | Skript | server |
+| `oidc_client_secret` | Client-Secret der App beim Identity Provider | von Hand | server |
+| `ca_intermediate_key` | Schlüssel der Zwischen-CA; signiert die Gerätezertifikate. Leer = Koppeln aus | von Hand | server |
+| `gateway_tls_key` | TLS-Schlüssel des Gateways | von Hand | gateway |
+| `manifest_signatur_key` | Schlüssel der Manifest-Signatur. Leer = keine Manifeste | von Hand | worker |
 
-- Die Dateien liegen in `deploy/secrets/` (steht in `.gitignore`) und gehören zusätzlich in den Passwort-Tresor.
-- `db_app_password` wird nur beim **ersten** Start der Datenbank gesetzt. Zum Wechseln: `ALTER ROLE signage_app PASSWORD '…'` als Eigentümer, dann das Secret ändern und den Server neu starten.
+- `deploy/secrets/` und `deploy/ca/` stehen in `.gitignore`.
+- Die Datenbank-Passwörter werden nur beim **ersten** Start der Datenbank gesetzt. Zum Wechseln: `ALTER ROLE <rolle> PASSWORD '…'` als Eigentümer, dann das Secret ändern und den Dienst neu starten.
 
 ## Umgebungsvariablen (`deploy/.env`)
 
 | Variable | Bedeutung | Vorgabe |
 |---|---|---|
 | `PUBLIC_URL` | Öffentliche Adresse der Verwaltung (wird zu `ORIGIN`) | `http://localhost` |
-| `BIND` | Adresse, an die der Server-Port gebunden wird | `127.0.0.1` |
-| `PORT` | Port auf dem Host | `80` |
-| `IMAGE` | Fertiges Image aus der Container-Registry | lokal bauen |
+| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.1.0` | lokal bauen |
+| `BIND`, `PORT` | Adresse und Port, an die der Server auf dem Host gebunden wird | `127.0.0.1` / `80` |
 | `OIDC_ISSUER` | Aussteller des Identity Providers (https); leer = nur lokale Konten | – |
 | `OIDC_CLIENT_ID` | Client-ID der App beim Identity Provider | – |
 | `OIDC_GROUPS_CLAIM` | Claim mit den Gruppen im ID-Token | `groups` |
 | `OIDC_VERWALTUNG_GRUPPE` | Gruppe, die immer die Rolle Verwaltung (IT) ergibt | – |
 | `ADDRESS_HEADER`, `XFF_DEPTH` | Client-Adresse hinter dem Reverse Proxy (Protokoll, Ratenbegrenzung) | – / `1` |
-| `GATEWAY_URL` | Adresse, mit der sich die Player verbinden (`wss://…:8443/v1/verbinden`) | `wss://localhost:8443/v1/verbinden` |
+| `GATEWAY_URL` | Adresse, mit der sich die Player verbinden | `wss://localhost:8443/v1/verbinden` |
 | `GATEWAY_BIND`, `GATEWAY_PORT` | Adresse und Port des Gateways auf dem Host | `0.0.0.0` / `8443` |
 | `MEDIEN_MAX_BILD_MB`, `MEDIEN_MAX_VIDEO_MB` | Größte Datei beim Upload | `50` / `2048` |
 | `RATE_LIMIT_UPLOAD` | Uploads je Person und 15 Minuten | `120` |
@@ -70,41 +133,72 @@ Server und Worker teilen sich das Volume `medien` (Uploads und umgerechnete Fass
 3. `OIDC_VERWALTUNG_GRUPPE` auf die Gruppe der IT setzen. Wer in dieser Gruppe ist, hat nach der ersten Anmeldung die Rolle Verwaltung und legt unter **Verwaltung › SSO-Gruppen** die übrigen Zuordnungen an.
 4. Lokale Konten (Bereich C, externe Partner) unter **Verwaltung › Einladungen**: Der Link wird einmal angezeigt und ist 7 Tage gültig.
 
-## Koppeln einrichten (eigene CA und Gateway)
+## Eigene CA und Zertifikate
 
-Einmalig, **auf einem vertrauenswürdigen Rechner** (nicht auf dem Server). Das Werkzeug liegt im Repository (`pnpm --filter @infobildschirme/server ca …`) und im Image (`node build-dienste/ca-cli.js …`).
+Einmalig, **auf einem vertrauenswürdigen Rechner** (nicht auf dem Server). Das Werkzeug steckt im Image; es braucht nur Docker:
 
 ```sh
+mkdir ca-einrichtung && chmod 700 ca-einrichtung
+ca() { docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/ca-einrichtung:/ca" \
+  ghcr.io/extrempro/infobildschirme:0.1.0 node build-dienste/ca-cli.js "$@"; }
+
 # 1. Wurzel-CA (10 Jahre). Den Schlüssel danach verschlüsselt und offline im Passwort-Tresor ablegen und hier löschen.
-node apps/server/src/ca-cli.ts wurzel ./ca-einrichtung
+ca wurzel /ca
 # 2. Zwischen-CA (3 Jahre)
-node apps/server/src/ca-cli.ts zwischen ./ca-einrichtung/wurzel.key.pem ./ca-einrichtung/wurzel.crt.pem ./ca-einrichtung
+ca zwischen /ca/wurzel.key.pem /ca/wurzel.crt.pem /ca
 # 3. Gateway-Zertifikat (397 Tage) für den Hostnamen, unter dem die Player das Gateway erreichen
-node apps/server/src/ca-cli.ts gateway ./ca-einrichtung/zwischen.key.pem ./ca-einrichtung/zwischen.crt.pem ./ca-einrichtung gateway.signage.example.com
+ca gateway /ca/zwischen.key.pem /ca/zwischen.crt.pem /ca gateway.signage.example.com
 # 4. Zertifikat für die Signatur der Manifeste (397 Tage)
-node apps/server/src/ca-cli.ts manifest ./ca-einrichtung/zwischen.key.pem ./ca-einrichtung/zwischen.crt.pem ./ca-einrichtung
+ca manifest /ca/zwischen.key.pem /ca/zwischen.crt.pem /ca
 ```
 
-Danach auf dem Server:
+Mit einem Checkout des Repositorys geht dasselbe ohne Docker: `node apps/server/src/ca-cli.ts …` (Node 24, nach `pnpm install`). Das Werkzeug überschreibt nie vorhandene Dateien.
+
+Danach auf den Server:
 
 | Datei | Ziel |
 |---|---|
-| `wurzel.crt.pem`, `zwischen.crt.pem`, `gateway.crt.pem` | `deploy/ca/` (öffentlich, steht in `.gitignore`) |
+| `wurzel.crt.pem`, `zwischen.crt.pem`, `gateway.crt.pem`, `manifest.crt.pem` | `deploy/ca/` (öffentlich) |
 | `zwischen.key.pem` | Inhalt nach `deploy/secrets/ca_intermediate_key`, zusätzlich in den Passwort-Tresor |
 | `gateway.key.pem` | Inhalt nach `deploy/secrets/gateway_tls_key` |
-| `manifest.crt.pem` (mit Zwischen-CA) | `deploy/ca/` |
 | `manifest.key.pem` | Inhalt nach `deploy/secrets/manifest_signatur_key` |
 | `wurzel.key.pem` | **nicht** auf den Server – nur offline im Passwort-Tresor |
 
-`GATEWAY_URL` in `deploy/.env` auf `wss://gateway.signage.example.com:8443/v1/verbinden` setzen, Port 8443 in der Firewall öffnen (oder am Proxy als reine TCP-Weiterleitung, ohne TLS-Ende) und starten:
+## Netz: Reverse Proxy und Gateway
+
+- **Verwaltung:** Der Server hört standardmäßig nur auf `127.0.0.1:80` (`BIND`, `PORT`). Der Reverse Proxy terminiert TLS und leitet dorthin weiter; er setzt `X-Forwarded-For` (passend zu `ADDRESS_HEADER`). Uploads bis 2 GB müssen durch den Proxy passen (Größengrenze und Zeitlimits für den Upload-Pfad `/inhalte/medien/hochladen`).
+- **Gateway:** Die Player weisen sich beim Gateway mit ihrem Zertifikat aus (mTLS). TLS muss deshalb **am Gateway enden**, nicht am Proxy. Ein Proxy im HTTP-Modus (TLS-Ende, Weiterleitung per HTTP) funktioniert hier nicht. Möglich sind:
+  - **Port direkt öffnen:** 8443 in der Firewall freigeben (`GATEWAY_BIND`, `GATEWAY_PORT`).
+  - **Proxy auf Schicht 4:** TLS-Passthrough mit SNI-Weiterleitung oder reine TCP-Weiterleitung auf `GATEWAY_PORT`. Für das Gateway einen eigenen Hostnamen verwenden, z. B. `gateway.signage.example.com`. Am Proxy für diesen Dienst **kein PROXY-Protokoll**, **keine Anmeldung** (SSO, PIN) und keine HTTP-Prüfungen einschalten – das Gateway versteht nur reines TLS.
+  - In beiden Fällen gilt: Der Hostname im Gateway-Zertifikat (`ca gateway …`) und in `GATEWAY_URL` müssen gleich sein. Ohne Portangabe nutzen die Player 443, z. B. `wss://gateway.signage.example.com/v1/verbinden`.
+- Die Player verbinden sich nur von sich aus (zur Verwaltung für die Kopplung, zum Gateway, zu den Debian-Spiegeln); eingehend braucht ein Player nur SSH aus dem VPN-Netz der IT.
+
+## Images aus der Container-Registry
+
+Der Workflow `.github/workflows/image.yml` baut das Image und legt es in der Container-Registry von GitHub ab:
+
+| Stand im Repository | Image |
+|---|---|
+| Versions-Tag, z. B. `v0.1.0` | `ghcr.io/extrempro/infobildschirme:0.1.0` und `:0.1` |
+| Merge in `main` | `ghcr.io/extrempro/infobildschirme:main` und `:sha-<commit>` |
+
+Für den Betrieb immer eine Version eintragen, nicht `main`. Im Image stecken keine Geheimnisse. Ein Image zu einem vorhandenen Tag lässt sich unter **Actions → Container-Image → Run workflow** nachbauen.
+
+## Aktualisieren
+
+`IMAGE` in `deploy/.env` auf die neue Version setzen (siehe `CHANGELOG.md`), dann:
 
 ```sh
+docker compose pull
+docker compose up -d
 docker compose --profile gateway up -d
 ```
 
-Das Gateway-Zertifikat rechtzeitig vor Ablauf (397 Tage) mit Schritt 3 erneuern und das Gateway neu starten, ebenso das Manifest-Zertifikat mit Schritt 4 und den Worker. Die Zwischen-CA 6 Monate vor Ablauf ersetzen (Spec 3.2).
+Der Worker wendet neue Migrationen beim Start an; der Server startet parallel. Eine Migration hält eine Sperre, mehrfache Starts sind unkritisch.
 
-**Bestehende Datenbank (vor Phase 4 eingerichtet):** Die Worker-Rolle legt das Init-Skript nur beim ersten Start an. Einmalig als Eigentümer nachholen, dann das Passwort in `deploy/secrets/db_worker_password` eintragen:
+### Ältere Installation (Datenbank vor Version 0.1.0 eingerichtet)
+
+Nur wenn die Datenbank schon mit einem Entwicklungsstand **vor** Etappe 1, Phase 4 angelegt wurde: Dort fehlt die Worker-Rolle, weil die Datenbank ihre Rollen nur beim ersten Start anlegt. Einmalig als Eigentümer nachholen und dasselbe Passwort in `deploy/secrets/db_worker_password` eintragen:
 
 ```sql
 CREATE ROLE signage_wk LOGIN PASSWORD '…';
@@ -112,41 +206,28 @@ GRANT signage_jobs TO signage_wk;
 GRANT CONNECT ON DATABASE signage TO signage_wk;
 ```
 
-## Fertiges Image aus der Container-Registry
+Bei einer neuen Installation ist das nicht nötig.
 
-Der Workflow `.github/workflows/image.yml` baut das Image bei jedem Versions-Tag und bei jedem Merge in `main` und legt es in der Container-Registry von GitHub ab:
+## Zertifikate erneuern
 
-| Stand im Repository | Image |
-|---|---|
-| Tag `v0.1.0` | `ghcr.io/extrempro/infobildschirme:0.1.0` und `:0.1` |
-| Merge in `main` | `ghcr.io/extrempro/infobildschirme:main` und `:sha-<commit>` |
-
-Im Image stecken keine Geheimnisse; die kommen weiter als Docker-Secrets dazu. In `deploy/.env`:
-
-```sh
-IMAGE=ghcr.io/extrempro/infobildschirme:0.1.0
-```
-
-Ist das Paket auf GitHub privat, meldet sich der Server einmal an – mit einem Token, das nur Pakete lesen darf (klassisch mit `read:packages`):
-
-```sh
-docker login ghcr.io -u <GitHub-Konto>
-```
-
-Für einen schon vorhandenen Tag lässt sich das Image unter **Actions → Container-Image → Run workflow** mit der Version (z. B. `v0.1.0`) nachbauen.
-
-## Aktualisieren
-
-```sh
-docker compose pull            # mit IMAGE aus der Registry; ohne IMAGE: docker compose build
-docker compose up -d
-```
-
-Der Worker wendet neue Migrationen beim Start an; der Server startet parallel. Eine Migration hält eine Sperre, mehrfache Starts sind unkritisch.
+- **Gateway** (397 Tage): Schritt 3 aus „Eigene CA und Zertifikate“ wiederholen (alte Dateien vorher umbenennen), Dateien austauschen, `docker compose --profile gateway up -d --force-recreate gateway`.
+- **Manifest-Signatur** (397 Tage): Schritt 4, Dateien austauschen, Worker neu starten. Der Worker signiert danach alle Manifeste neu.
+- **Zwischen-CA** (3 Jahre): 6 Monate vor Ablauf ersetzen (Spec 3.2); danach Gateway- und Manifest-Zertifikat neu ausstellen.
 
 ## Sicherung und Wiederherstellung
 
-Folgt mit Etappe 3 (Spec 12.2): täglicher Lauf im Worker, verschlüsselt, Kopie außer Haus, Zurückspielen per Kommando bei angehaltener App. Zu sichern sind die Datenbank **und** das Volume `medien`.
+Folgt mit Etappe 3 (Spec 12.2): täglicher Lauf im Worker, verschlüsselt, Kopie außer Haus, Zurückspielen per Kommando bei angehaltener App. Bis dahin von Hand sichern: die Datenbank **und** das Volume `medien`, dazu `deploy/secrets/`, `deploy/ca/` und `deploy/.env`.
+
+## Lokal ausprobieren (ohne Registry)
+
+```sh
+cd deploy
+./secrets-erzeugen.sh
+cp .env.example .env           # PUBLIC_URL=http://localhost, IMAGE nicht setzen
+docker compose up -d --build   # baut das Image aus dem Repository
+```
+
+Die Verwaltung ist dann unter `http://localhost` erreichbar. Ohne OIDC gibt es nur lokale Konten; das erste Konto mit der Rolle Verwaltung kommt über `OIDC_VERWALTUNG_GRUPPE` – lokal also am besten mit einem Test-Identity-Provider.
 
 ## Lokale Entwicklung ohne Container für den Server
 
