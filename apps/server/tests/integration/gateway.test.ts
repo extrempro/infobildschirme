@@ -1,6 +1,7 @@
 // Acceptance of phase 3: a simulated player pairs, connects via mTLS, sends heartbeats,
 // receives a command and acknowledges it; a locked player is rejected.
 import { randomBytes } from 'node:crypto';
+import { request } from 'node:https';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import {
@@ -77,6 +78,35 @@ function verbinden(p: { keyPem: string; zertifikat?: string }): Promise<WebSocke
     ws.once('open', () => resolve(ws));
     ws.once('unexpected-response', (_req, res) => reject(new Error(`HTTP ${res.statusCode}`)));
     ws.once('error', reject);
+  });
+}
+
+function holen(
+  p: { keyPem: string; zertifikat?: string },
+  kopf: Record<string, string> = {},
+): Promise<{ status: number; body: string; etag?: string }> {
+  return new Promise((resolve, reject) => {
+    const req = request(
+      {
+        host: 'localhost',
+        port: gateway.port,
+        path: '/v1/manifest',
+        key: p.keyPem,
+        cert: p.zertifikat,
+        ca: root.certPem,
+        minVersion: 'TLSv1.3',
+        headers: kopf,
+      },
+      (res) => {
+        let body = '';
+        res.on('data', (d: Buffer) => (body += d.toString()));
+        res.on('end', () =>
+          resolve({ status: res.statusCode ?? 0, body, etag: res.headers.etag as string }),
+        );
+      },
+    );
+    req.on('error', reject);
+    req.end();
   });
 }
 
@@ -170,6 +200,43 @@ describe('Gateway mit mTLS', () => {
     ).rows[0];
     expect(v).toEqual({ version: '0.1.0', image: 'debian-13-test' });
     ws.close();
+  });
+
+  it('Player erfährt neue Manifest-Versionen und holt das Manifest per HTTPS', async () => {
+    const p: SimPlayer = await simPlayer();
+    await koppeln(p, 'MN4P7Q', 'Stele');
+    const kette = '-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----\n';
+    await db.owner.query(
+      `INSERT INTO manifeste (bildschirm_id, version, inhalt, signatur, zertifikat)
+       VALUES ($1, $2, '{"schema":1}', 'c2lnbmF0dXI=', $3)`,
+      [p.bildschirmId, 'a'.repeat(32), kette],
+    );
+    const ws = await verbinden(p);
+    const erste = naechsteNachricht(ws);
+    ws.send(JSON.stringify({ v: 1, typ: 'hello', version: '0.1.0', image: 'debian-13-test' }));
+    expect(await erste).toEqual({ v: 1, typ: 'manifest', version: 'a'.repeat(32) });
+
+    const r = await holen(p);
+    expect(r.status).toBe(200);
+    expect(JSON.parse(r.body)).toMatchObject({
+      version: 'a'.repeat(32),
+      inhalt: '{"schema":1}',
+      signatur: 'c2lnbmF0dXI=',
+      zertifikat: kette,
+    });
+    expect((await holen(p, { 'If-None-Match': r.etag! })).status).toBe(304);
+
+    const zweite = naechsteNachricht(ws);
+    await db.owner.query('UPDATE manifeste SET version = $2 WHERE bildschirm_id = $1', [
+      p.bildschirmId,
+      'b'.repeat(32),
+    ]);
+    expect(await zweite).toEqual({ v: 1, typ: 'manifest', version: 'b'.repeat(32) });
+    ws.close();
+    await geschlossen(ws);
+
+    // Without a client certificate the TLS handshake already fails.
+    await expect(holen({ keyPem: undefined as unknown as string })).rejects.toThrow();
   });
 
   it('Player empfängt einen Befehl und bestätigt ihn; Ergebnis steht im Protokoll', async () => {
