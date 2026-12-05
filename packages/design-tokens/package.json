@@ -1,0 +1,17 @@
+{
+  "name": "@infobildschirme/design-tokens",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./tokens.json": "./tokens.json",
+    "./tokens.css": "./dist/tokens.css",
+    ".": "./src/to-css.ts"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "test": "vitest run",
+    "check": "tsc --noEmit"
+  }
+}
