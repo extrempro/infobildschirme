@@ -23,6 +23,19 @@ body {
   display: contents;
 }
 
+/* SvelteKit's route announcer sets its hiding as inline style, which the strict CSP
+   (style-src 'self') blocks. The same rules here keep it visually hidden. */
+#svelte-announcer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 :focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
@@ -34,5 +47,157 @@ body {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Page building blocks (admin pages) */
+h1 {
+  margin: 0 0 var(--space-3);
+  font-family: var(--type-page-title-family);
+  font-size: var(--type-page-title-size);
+  line-height: var(--type-page-title-line);
+  font-weight: var(--type-page-title-weight);
+}
+
+h2 {
+  font-family: var(--type-section-title-family);
+  font-size: var(--type-section-title-size);
+  line-height: var(--type-section-title-line);
+  font-weight: var(--type-section-title-weight);
+}
+
+a {
+  color: var(--accent);
+}
+
+.kopfzeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.kopfzeile h1 {
+  margin: 0;
+}
+
+.einleitung {
+  margin: 0 0 var(--space-4);
+  color: var(--ink-secondary);
+}
+
+.karte {
+  background: var(--surface-card);
+  border-radius: var(--radius-xl);
+  padding: var(--space-5);
+  margin-bottom: var(--space-4);
+}
+
+.karte > h2:first-child {
+  margin-top: 0;
+}
+
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.block {
+  display: block;
+}
+
+.formular {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.formular-zeile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+
+.formular-zeile .sg-field {
+  flex: 1 1 200px;
+}
+
+select.sg-field__input {
+  padding-right: var(--space-6);
+}
+
+/* Tables: real tables (th scope); below 640 px each row becomes a card, no inner scrollbars. */
+.tabelle-rahmen {
+  background: var(--surface-card);
+  border-radius: var(--radius-xl);
+  padding: var(--space-2) var(--space-4);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+thead th {
+  font-size: var(--type-label-size);
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+tbody th {
+  font-weight: 600;
+}
+
+.rollen {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 640px) {
+  .tabelle-rahmen thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tabelle-rahmen tr {
+    display: block;
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .tabelle-rahmen tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .tabelle-rahmen th,
+  .tabelle-rahmen td {
+    display: block;
+    border: 0;
+    padding: var(--space-1) 0;
+  }
+  .tabelle-rahmen td[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--ink-muted);
+    font-weight: 600;
   }
 }

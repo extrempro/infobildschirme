@@ -1,21 +1,21 @@
+<script lang="ts">
+  import type { PageData } from './$types';
+
+  let { data }: { data: PageData } = $props();
+</script>
+
 <svelte:head>
   <title>Übersicht – Infobildschirme</title>
 </svelte:head>
 
 <h1>Übersicht</h1>
+<p class="einleitung">Hallo {data.benutzer.anzeigename}.</p>
 <section class="notice" aria-labelledby="leer-titel">
   <h2 id="leer-titel">Noch keine Bildschirme</h2>
   <p>Sobald Bildschirme gekoppelt sind, siehst du hier ihren Zustand.</p>
 </section>
 
 <style>
-  h1 {
-    margin: 0 0 var(--space-4);
-    font-family: var(--type-page-title-family);
-    font-size: var(--type-page-title-size);
-    line-height: var(--type-page-title-line);
-    font-weight: var(--type-page-title-weight);
-  }
   .notice {
     background: var(--surface-card);
     border: 1px solid var(--line);

@@ -1,0 +1,169 @@
+<script lang="ts">
+  import { enhance } from '$app/forms';
+  import Bestaetigen from '#lib/components/Bestaetigen.svelte';
+  import LinkAnzeige from '#lib/components/LinkAnzeige.svelte';
+  import { datumZeit } from '#lib/format.ts';
+  import { toast } from '#lib/toast.svelte.ts';
+  import type { ActionData, PageData } from './$types';
+
+  let { data, form }: { data: PageData; form: ActionData } = $props();
+
+  // Leading space as text (template whitespace before a block would be dropped).
+  const SSO_HINWEIS = ' (aus SSO-Gruppe)';
+
+  $effect(() => {
+    if (form && 'toast' in form && form.toast) toast.show(form.toast);
+  });
+
+  const methoden = $derived(
+    [
+      data.konto.methoden.passkey ? 'Passkey' : null,
+      data.konto.methoden.totp ? 'Authenticator-App' : null,
+    ]
+      .filter(Boolean)
+      .join(', ') || 'noch keiner',
+  );
+</script>
+
+<svelte:head>
+  <title>{data.konto.anzeigename} – Benutzer – Infobildschirme</title>
+</svelte:head>
+
+<p><a href="/verwaltung/benutzer">Zurück zu Benutzer</a></p>
+<h1>{data.konto.anzeigename}</h1>
+
+{#if form && 'fehler' in form && form.fehler}
+  <div class="sg-notice sg-notice--error abstand" role="alert"><span>{form.fehler}</span></div>
+{/if}
+{#if form && 'link' in form && form.link}
+  <LinkAnzeige link={form.link} titel="Neuer Link zum Einrichten" />
+{/if}
+
+<section class="karte" aria-labelledby="konto-titel">
+  <h2 id="konto-titel">Konto</h2>
+  <dl class="daten">
+    <dt>Art</dt>
+    <dd>{data.konto.art === 'sso' ? 'Firmenkonto (SSO)' : 'Lokales Konto'}</dd>
+    {#if data.konto.email}<dt>E-Mail</dt>
+      <dd>{data.konto.email}</dd>{/if}
+    <dt>Letzte Anmeldung</dt>
+    <dd>{datumZeit(data.konto.letzteAnmeldung)}</dd>
+    {#if data.konto.art === 'lokal'}
+      <dt>Zweiter Faktor</dt>
+      <dd>{methoden}</dd>
+      <dt>Status</dt>
+      <dd>
+        {#if data.konto.gesperrtBis}Gesperrt bis {datumZeit(data.konto.gesperrtBis)}
+        {:else if data.konto.eingerichtet}Eingerichtet{:else}Einladung noch nicht angenommen{/if}
+      </dd>
+    {/if}
+  </dl>
+</section>
+
+<section class="karte" aria-labelledby="rollen-titel">
+  <h2 id="rollen-titel">Rollen</h2>
+  {#if data.rollen.length === 0}
+    <p class="sg-meta">Keine Rolle. Ohne Rolle ist keine Anmeldung möglich.</p>
+  {:else}
+    <ul class="rollenliste">
+      {#each data.rollen as r (r.id)}
+        <li>
+          <span>
+            {r.text}{#if r.quelle === 'sso'}<span class="sg-meta">{SSO_HINWEIS}</span>{/if}
+          </span>
+          {#if r.entfernbar}
+            <form method="POST" action="?/rolleEntfernen" use:enhance>
+              <input type="hidden" name="zuweisung" value={r.id} />
+              <button class="sg-btn sg-btn--ghost" aria-label={`Rolle entfernen: ${r.text}`}>
+                Entfernen
+              </button>
+            </form>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
+  {#if data.konto.art === 'lokal'}
+    <form method="POST" action="?/rolleHinzufuegen" class="formular-zeile" use:enhance>
+      <div class="sg-field">
+        <label class="sg-field__label" for="rolle">Rolle</label>
+        <select class="sg-field__input" id="rolle" name="rolle" required>
+          {#each data.rollenAuswahl as r (r.wert)}<option value={r.wert}>{r.name}</option>{/each}
+        </select>
+      </div>
+      <div class="sg-field">
+        <label class="sg-field__label" for="bereich">Bereich</label>
+        <select class="sg-field__input" id="bereich" name="bereich" required>
+          {#each data.bereiche as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
+        </select>
+      </div>
+      <button class="sg-btn sg-btn--primary">Rolle hinzufügen</button>
+    </form>
+  {:else}
+    <p class="sg-meta">
+      Rollen von Firmenkonten kommen aus den <a href="/verwaltung/gruppen">SSO-Gruppen</a>.
+    </p>
+  {/if}
+</section>
+
+{#if data.konto.art === 'lokal'}
+  <section class="karte" aria-labelledby="zugang-titel">
+    <h2 id="zugang-titel">Zugang zurücksetzen</h2>
+    <p class="sg-meta abstand-unten">
+      Bei vergessenem Passwort oder verlorenem Gerät: Passwort, Passkeys, Authenticator-App und alle
+      Sitzungen werden gelöscht. Die Person richtet ihren Zugang mit einem neuen Link wieder ein.
+    </p>
+    <Bestaetigen
+      knopf="Zugang zurücksetzen"
+      titel="Zugang zurücksetzen?"
+      text={`${data.konto.anzeigename} wird sofort abgemeldet und braucht einen neuen Link.`}
+      bestaetigen="Zurücksetzen"
+      action="?/zuruecksetzen"
+    />
+  </section>
+{/if}
+
+<style>
+  .abstand {
+    margin-bottom: var(--space-4);
+  }
+  .abstand-unten {
+    margin: 0 0 var(--space-3);
+  }
+  .daten {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+  }
+  .daten dt {
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+  .daten dd {
+    margin: 0;
+  }
+  .rollenliste {
+    list-style: none;
+    margin: 0 0 var(--space-4);
+    padding: 0;
+  }
+  .rollenliste li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--size-touch);
+    border-bottom: 1px solid var(--line);
+  }
+  @media (max-width: 640px) {
+    .daten {
+      grid-template-columns: 1fr;
+      gap: 0 0;
+    }
+    .daten dd {
+      margin-bottom: var(--space-2);
+    }
+  }
+</style>
