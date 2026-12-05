@@ -1,7 +1,7 @@
 # Image für Server und Worker (gleicher Code, anderer Befehl).
 # Bau aus dem Repository-Wurzelverzeichnis: docker build -f deploy/Dockerfile .
 
-FROM node:24-bookworm-slim AS base
+FROM node:25-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN corepack enable
 WORKDIR /repo
@@ -19,7 +19,7 @@ RUN pnpm --filter @infobildschirme/design-tokens build \
  && pnpm --filter @infobildschirme/server deploy --prod --legacy /out \
  && rm -rf /out/build && cp -r apps/server/build /out/build
 
-FROM node:24-bookworm-slim AS runtime
+FROM node:25-bookworm-slim AS runtime
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
 WORKDIR /app
 COPY --from=build --chown=root:root /out/package.json ./package.json
