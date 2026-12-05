@@ -1,0 +1,133 @@
+<script lang="ts">
+  // Player UI (spec 3.3): asks the agent on localhost for status and manifest and works
+  // out every second what to show. When the agent does not answer, the last state
+  // keeps playing.
+  import type { Manifest } from '@infobildschirme/manifest';
+  import { onMount } from 'svelte';
+  import Identifizieren from './komponenten/Identifizieren.svelte';
+  import Koppeln from './komponenten/Koppeln.svelte';
+  import Rueckfall from './komponenten/Rueckfall.svelte';
+  import Wiedergabe from './komponenten/Wiedergabe.svelte';
+  import {
+    lebenszeichen,
+    manifestHolen,
+    statusHolen,
+    type Lebenszeichen,
+    type Status,
+  } from './lib/api.ts';
+  import { anzeigeFuer, playlistSchluessel } from './lib/wiedergabe.ts';
+
+  const STATUS_MS = 2000;
+  const LEBENSZEICHEN_MS = 15_000;
+  /** After a playlist without a working slide: fallback for this long, then try again. */
+  const LEER_MS = 60_000;
+  const ZEITZONE = 'Europe/Berlin';
+
+  let status = $state<Status | null>(null);
+  let manifest = $state<Manifest | null>(null);
+  let jetzt = $state(new Date());
+  let leerBis = $state(0);
+  let versuch = $state(0);
+
+  let geladeneVersion: string | undefined;
+  let neuLaden: number | undefined;
+
+  const anzeige = $derived(anzeigeFuer(manifest, jetzt));
+  const koppeln = $derived(status?.zustand === 'koppeln');
+  const playlist = $derived(
+    anzeige.art === 'playlist' && jetzt.getTime() >= leerBis ? anzeige.playlist : null,
+  );
+  const zustand: Lebenszeichen = $derived(
+    koppeln ? 'koppeln' : anzeige.art === 'aus' ? 'aus' : playlist ? 'playlist' : 'rueckfall',
+  );
+  const identifizieren = $derived(
+    !!status?.identifizieren_bis && new Date(status.identifizieren_bis).getTime() > jetzt.getTime(),
+  );
+
+  async function abfragen() {
+    let s: Status;
+    try {
+      s = await statusHolen();
+    } catch {
+      return; // agent not reachable: keep everything as it is
+    }
+    status = s;
+    if (neuLaden !== undefined && s.neu_laden !== neuLaden) {
+      location.reload();
+      return;
+    }
+    neuLaden = s.neu_laden;
+    if (s.manifest_version !== geladeneVersion) {
+      try {
+        const m = await manifestHolen();
+        manifest = m;
+        geladeneVersion = s.manifest_version;
+        leerBis = 0;
+      } catch {
+        // unreadable or invalid: keep the previous manifest and try again next time
+      }
+    }
+  }
+
+  function melden() {
+    void lebenszeichen(zustand).catch(() => undefined);
+  }
+
+  // Tell the agent at once when the state changes (display off at the shutdown time).
+  let gemeldet: Lebenszeichen | undefined;
+  $effect(() => {
+    if (zustand !== gemeldet && status) {
+      gemeldet = zustand;
+      melden();
+    }
+  });
+
+  onMount(() => {
+    void abfragen();
+    const uhr = setInterval(() => (jetzt = new Date()), 1000);
+    const abfrage = setInterval(() => void abfragen(), STATUS_MS);
+    const leben = setInterval(melden, LEBENSZEICHEN_MS);
+    return () => {
+      clearInterval(uhr);
+      clearInterval(abfrage);
+      clearInterval(leben);
+    };
+  });
+
+  function leer() {
+    leerBis = Date.now() + LEER_MS;
+    versuch += 1;
+  }
+</script>
+
+{#if koppeln}
+  <Koppeln code={status?.code} />
+{:else if anzeige.art === 'aus'}
+  <!-- Shutdown time: nothing; the agent switches the display off. -->
+  <div class="aus" data-testid="aus"></div>
+{:else if playlist}
+  {#key `${playlistSchluessel(playlist)}#${versuch}`}
+    <Wiedergabe {playlist} onleer={leer} />
+  {/key}
+{:else}
+  <Rueckfall
+    {jetzt}
+    zeitzone={manifest?.bildschirm.zeitzone ?? ZEITZONE}
+    logo={status?.logo ?? false}
+  />
+{/if}
+
+{#if identifizieren}
+  <Identifizieren
+    kuerzel={manifest?.bildschirm.kuerzel ?? null}
+    name={manifest?.bildschirm.name ?? null}
+  />
+{/if}
+
+<style>
+  .aus {
+    position: absolute;
+    inset: 0;
+    background: var(--screen-ink);
+  }
+</style>

@@ -1,0 +1,61 @@
+// What the screen shows at a given moment, computed from the local manifest (spec 9.2).
+import { planAus, type Manifest, type Playlist } from '@infobildschirme/manifest';
+import { aufloesen } from '@infobildschirme/schedule';
+
+export type Anzeige =
+  { art: 'aus' } | { art: 'rueckfall' } | { art: 'playlist'; playlist: Playlist };
+
+/**
+ * Shutdown time → off; a scheduled playlist with slides → that playlist; otherwise the
+ * fallback (logo, clock, date). Without a manifest: fallback, never a black screen.
+ */
+export function anzeigeFuer(manifest: Manifest | null, jetzt: Date): Anzeige {
+  if (!manifest) return { art: 'rueckfall' };
+  const ergebnis = aufloesen(planAus(manifest), jetzt);
+  if (ergebnis.art === 'aus') return { art: 'aus' };
+  if (ergebnis.art === 'playlist') {
+    const playlist = manifest.playlists.find((p) => p.id === ergebnis.playlist_id);
+    // Slides without a version for this orientation are left out by the server; a
+    // playlist can therefore be empty on this screen.
+    if (playlist && playlist.folien.length > 0) return { art: 'playlist', playlist };
+  }
+  return { art: 'rueckfall' };
+}
+
+/** Changes when the slides of a playlist change; the playback then starts over. */
+export function playlistSchluessel(p: Playlist): string {
+  return `${p.id}:${p.folien.map((f) => `${f.id}/${f.datei}/${f.dauer_ms}`).join(',')}`;
+}
+
+export function naechsterIndex(index: number, anzahl: number): number {
+  return anzahl <= 0 ? 0 : (index + 1) % anzahl;
+}
+
+export function medienUrl(sha256: string): string {
+  return `/medien/${sha256}`;
+}
+
+/** „14:05“ in the time zone of the screen. */
+export function uhrzeit(d: Date, zeitzone: string): string {
+  return new Intl.DateTimeFormat('de-DE', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: zeitzone,
+  }).format(d);
+}
+
+/** „Mittwoch, 13. Januar 2027“ */
+export function datumLang(d: Date, zeitzone: string): string {
+  return new Intl.DateTimeFormat('de-DE', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: zeitzone,
+  }).format(d);
+}
+
+/** Pairing code in two groups: „AB3 K7M“. */
+export function codeGruppen(code: string): string {
+  return code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
+}

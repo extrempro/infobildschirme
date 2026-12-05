@@ -16,7 +16,8 @@
     "check": "pnpm -r --if-present check",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "e2e": "pnpm --filter @infobildschirme/e2e e2e"
+    "e2e": "pnpm --filter @infobildschirme/e2e e2e",
+    "e2e:player": "pnpm --filter @infobildschirme/e2e e2e:player"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
