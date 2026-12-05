@@ -30,7 +30,7 @@ jobs:
       - run: pnpm test
 
   datenbank:
-    name: Datenbank, RLS und Gateway
+    name: Datenbank und RLS
     runs-on: ubuntu-latest
     services:
       postgres:
