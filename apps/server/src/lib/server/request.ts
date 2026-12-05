@@ -23,3 +23,22 @@ export function isPublicPath(pathname: string): boolean {
     pathname === '/robots.txt'
   );
 }
+
+/** Uploads stream to disk with their own limits; every other request body stays small. */
+export const UPLOAD_PFAD = '/inhalte/medien/hochladen';
+const FORM_MAX_BYTES = 1024 * 1024;
+
+/** 413/411 for oversized or unsized bodies outside the upload (BODY_SIZE_LIMIT is raised for uploads). */
+export function bodyPruefen(request: Request, path: string): Response | null {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(request.method) || path === UPLOAD_PFAD) return null;
+  const laenge = request.headers.get('content-length');
+  if (laenge === null) {
+    return request.headers.has('transfer-encoding')
+      ? new Response('Länge der Anfrage fehlt', { status: 411 })
+      : null;
+  }
+  const n = Number(laenge);
+  return !Number.isFinite(n) || n > FORM_MAX_BYTES
+    ? new Response('Anfrage zu groß', { status: 413 })
+    : null;
+}

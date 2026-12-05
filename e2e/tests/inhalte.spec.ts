@@ -1,0 +1,187 @@
+import { expect, test, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+import { expectNoSeriousA11yViolations } from './a11y.ts';
+import { logout, openNav, ssoLogin } from './helpers.ts';
+
+const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
+const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
+
+/** IT creates a group in area „Öffentlich“ and logs out again. */
+async function gruppeAnlegen(page: Page, project: string): Promise<string> {
+  const gruppe = `Gruppe ${project} ${rand()}`;
+  await ssoLogin(page, 'it');
+  await page.goto('/bildschirme/gruppen');
+  await page.getByLabel('Name', { exact: true }).fill(gruppe);
+  await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
+  await page.getByRole('button', { name: 'Anlegen' }).click();
+  await expect(page.getByRole('row', { name: new RegExp(gruppe) })).toBeVisible();
+  await logout(page);
+  return gruppe;
+}
+
+async function hochladen(page: Page, datei: string, name: string): Promise<void> {
+  await page.getByLabel('Datei').setInputFiles(fixture(datei));
+  // The name is prefilled from the file name and can be changed.
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue(datei.replace('.png', ''));
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Hochladen' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Hochgeladen. Die Datei wird jetzt umgerechnet.' }),
+  ).toBeVisible();
+  const zeile = page.getByRole('row', { name: new RegExp(name) });
+  await expect(zeile).toBeVisible();
+  // The worker converts the image; the list refreshes on its own.
+  await expect(zeile.getByText('Fertig')).toBeVisible({ timeout: 30_000 });
+}
+
+test.describe('Inhalte und Zeitpläne', () => {
+  test('Redaktion lädt Bilder hoch, baut eine Playlist und weist sie einer Gruppe zu', async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    const gruppe = await gruppeAnlegen(page, info.project.name);
+    await ssoLogin(page, 'redaktion');
+
+    await openNav(page);
+    await page.getByRole('link', { name: 'Inhalte' }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Medien' })).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+
+    const a = `Motiv A ${rand()}`;
+    const b = `Motiv B ${rand()}`;
+    await hochladen(page, 'motiv-a.png', a);
+    await hochladen(page, 'motiv-b.png', b);
+    await expectNoSeriousA11yViolations(page);
+
+    // Medium: focal point and both crops
+    await page.getByRole('link', { name: a }).click();
+    await expect(page.getByRole('heading', { level: 1, name: a })).toBeVisible();
+    await expect(page.getByRole('img', { name: `${a}, Querformat` })).toBeVisible();
+    await expect(page.getByRole('img', { name: `${a}, Hochformat` })).toBeVisible();
+    await expect(page.getByText('Querformat · 1920 × 1080 Pixel')).toBeVisible();
+    await page.getByLabel('Fokus von links (%)').fill('30');
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Gespeichert.' })).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+
+    // Playlist
+    const name = `Foyer ${rand()}`;
+    await page.goto('/inhalte/playlists');
+    await expectNoSeriousA11yViolations(page);
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Playlist angelegt.' })).toBeVisible();
+
+    for (const medium of [a, b]) {
+      const wert = await page
+        .getByRole('combobox', { name: 'Medium' })
+        .locator('option', { hasText: medium })
+        .getAttribute('value');
+      await page.getByRole('combobox', { name: 'Medium' }).selectOption(wert!);
+      await page.getByRole('button', { name: 'Hinzufügen' }).click();
+      await expect(page.getByRole('row', { name: new RegExp(medium) })).toBeVisible();
+    }
+    const zeilen = page.getByRole('table').getByRole('row');
+    await expect(zeilen.nth(1)).toContainText(a);
+    await expect(zeilen.nth(2)).toContainText(b);
+
+    // Order with the arrow buttons
+    await page.getByRole('button', { name: `Folie 2 „${b}“ nach oben` }).click();
+    await expect(zeilen.nth(1)).toContainText(b);
+    await expect(zeilen.nth(2)).toContainText(a);
+
+    // Duration of an image
+    await page.getByLabel('Dauer in Sekunden, Folie 1').fill('15');
+    await page.getByRole('button', { name: 'Dauer speichern, Folie 1' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Dauer gespeichert.' })).toBeVisible();
+    await page.getByLabel('Dauer in Sekunden, Folie 2').fill('1');
+    await page.getByRole('button', { name: 'Dauer speichern, Folie 2' }).click();
+    await expect(page.getByText('zwischen 3 und 600 Sekunden')).toBeVisible();
+    await expect(page.getByLabel('Dauer in Sekunden, Folie 2')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await expect(page.getByText(/2 Folien · 25 s/)).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+
+    // Assign in the schedule
+    await page.getByRole('link', { name: 'Im Zeitplan zuweisen' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Zeitpläne' })).toBeVisible();
+    const bereich = page.getByRole('region', { name: gruppe });
+    await expect(bereich.getByRole('combobox', { name: 'Playlist' })).toHaveValue(/[0-9a-f-]{36}/);
+    await expect(
+      bereich.getByRole('combobox', { name: 'Playlist' }).locator('option:checked'),
+    ).toHaveText(name);
+    await bereich.getByLabel('Von').fill('07:00');
+    await bereich.getByLabel('Bis').fill('22:00');
+    await bereich.getByRole('button', { name: 'Eintrag anlegen' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Eintrag angelegt.' })).toBeVisible();
+    await expect(bereich.getByRole('row', { name: new RegExp(name) })).toContainText('täglich');
+    await expect(bereich.getByRole('row', { name: new RegExp(name) })).toContainText(
+      '07:00–22:00 Uhr',
+    );
+
+    // Overlap is refused and names the other entry.
+    await bereich.getByLabel('Von').fill('08:00');
+    await bereich.getByLabel('Bis').fill('09:00');
+    await bereich.getByRole('button', { name: 'Eintrag anlegen' }).click();
+    await expect(bereich.getByRole('alert')).toContainText(`Überschneidet sich mit „${name}“`);
+
+    // Shutdown time
+    await bereich.getByLabel('Aus ab').fill('23:00');
+    await bereich.getByLabel('An um').fill('06:00');
+    await bereich.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Abschaltzeit gespeichert.' }),
+    ).toBeVisible();
+    await expect(bereich.getByLabel('Aus ab')).toHaveValue('23:00');
+    await expectNoSeriousA11yViolations(page);
+
+    // The playlist shows its assignment.
+    await page.goto('/inhalte/playlists');
+    await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('1 Eintrag');
+
+    // End the entry (with confirmation)
+    await page.goto('/zeitplaene');
+    await bereich
+      .getByRole('row', { name: new RegExp(name) })
+      .getByRole('button', { name: 'Beenden' })
+      .click();
+    await expect(page.getByRole('dialog', { name: 'Eintrag beenden?' })).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Beenden' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Eintrag beendet.' })).toBeVisible();
+    await expect(bereich.getByRole('row', { name: new RegExp(name) })).toHaveCount(0);
+  });
+
+  test('Upload lehnt Dateien ab, die kein Bild und kein Video sind', async ({ page }) => {
+    await ssoLogin(page, 'redaktion');
+    await page.goto('/inhalte/medien');
+    await page.getByLabel('Datei').setInputFiles({
+      name: 'notiz.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('Das ist nur Text, kein Bild.'),
+    });
+    await page.getByRole('button', { name: 'Hochladen' }).click();
+    await expect(page.getByText('Nur Bilder (JPEG, PNG, WebP) und Videos')).toBeVisible();
+    await expect(page.getByLabel('Datei')).toHaveAttribute('aria-invalid', 'true');
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test('Upload ohne Anmeldung oder von fremder Seite wird abgewiesen', async ({
+    page,
+    request,
+  }) => {
+    const ohne = await request.post('/inhalte/medien/hochladen?bereich=x&name=y', {
+      data: Buffer.from('x'),
+      maxRedirects: 0,
+    });
+    expect(ohne.status()).toBe(303);
+    await ssoLogin(page, 'redaktion');
+    const fremd = await page.request.post(
+      '/inhalte/medien/hochladen?bereich=00000000-0000-4000-8000-000000000000&name=y',
+      { data: Buffer.from('x'), headers: { Origin: 'https://fremd.example.com' } },
+    );
+    expect(fremd.status()).toBe(403);
+  });
+});

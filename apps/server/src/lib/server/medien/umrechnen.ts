@@ -124,7 +124,10 @@ function ausfuehren(befehl: string, args: string[], timeoutMs: number): Promise<
     kind.on('close', (code) => {
       clearTimeout(timer);
       if (code === 0) resolve(aus);
-      else reject(new Error(`${befehl} beendet mit ${code}: ${fehler.trim().split('\n').pop() ?? ''}`));
+      else
+        reject(
+          new Error(`${befehl} beendet mit ${code}: ${fehler.trim().split('\n').pop() ?? ''}`),
+        );
     });
   });
 }
@@ -168,7 +171,11 @@ export async function videoPruefen(pfad: string): Promise<Probe> {
     throw new MedienFehler(`Das Video ist länger als ${VIDEO_MAX_S / 60} Minuten. Kürze es.`);
   }
   const drehung = Math.abs(
-    Number(video.side_data_list?.find((s) => s.rotation !== undefined)?.rotation ?? video.tags?.rotate ?? 0),
+    Number(
+      video.side_data_list?.find((s) => s.rotation !== undefined)?.rotation ??
+        video.tags?.rotate ??
+        0,
+    ),
   );
   const gedreht = drehung === 90 || drehung === 270;
   return {
@@ -223,7 +230,9 @@ export async function videoUmrechnen(root: string, original: string): Promise<Er
         VIDEO_TIMEOUT_MS,
       );
     } catch {
-      throw new MedienFehler('Das Video ließ sich nicht umrechnen. Exportiere es als MP4 (H.264) neu.');
+      throw new MedienFehler(
+        'Das Video ließ sich nicht umrechnen. Exportiere es als MP4 (H.264) neu.',
+      );
     }
     const fertig = await videoPruefen(ziel);
     const bild = join(ordner, 'vorschau.png');

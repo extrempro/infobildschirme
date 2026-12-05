@@ -3,6 +3,8 @@ import {
   computeAccess,
   darf,
   darfSteuern,
+  inhaltsBereiche,
+  inhaltsKontext,
   rolleText,
   type Bereich,
   type RollenZuweisung,
@@ -88,5 +90,36 @@ describe('rolleText', () => {
       rolleText(r('bildschirme_pflegen', null, S), ALLE, [{ id: S, name: 'Standort A' }]),
     ).toBe('Bildschirme pflegen · Standort A');
     expect(rolleText(r('verwaltung'), ALLE)).toBe('Verwaltung (IT)');
+  });
+});
+
+describe('Inhalte', () => {
+  it('Redaktion bearbeitet nur ihre Bereiche, Notfall-Rolle keine Inhalte', () => {
+    const z = computeAccess([r('redaktion', A.id), r('notfall', B.id)], ALLE, null);
+    expect(darf(z, 'inhalte')).toBe(true);
+    expect(inhaltsBereiche(z)).toEqual([A.id]);
+    expect(inhaltsKontext(z)).toEqual({ bereiche: [A.id], voll: false, standorte: [] });
+  });
+
+  it('nur Notfall oder nur Bildschirme pflegen: kein Zugang zu Inhalten', () => {
+    const notfall = computeAccess([r('notfall', A.id)], ALLE, null);
+    expect(darf(notfall, 'inhalte')).toBe(false);
+    expect(inhaltsBereiche(notfall)).toEqual([]);
+    const pflegen = computeAccess([r('bildschirme_pflegen', null, S)], ALLE, null);
+    expect(darf(pflegen, 'inhalte')).toBe(false);
+    expect(inhaltsKontext(pflegen).standorte).toEqual([]);
+  });
+
+  it('der gewählte Bereich im Kopf schränkt ein', () => {
+    const z = computeAccess([r('redaktion', A.id), r('lokale_redaktion', C.id)], ALLE, C.id);
+    expect(inhaltsBereiche(z)).toEqual([C.id]);
+    const notfallAuswahl = computeAccess([r('redaktion', A.id), r('notfall', B.id)], ALLE, B.id);
+    expect(inhaltsBereiche(notfallAuswahl)).toEqual([]);
+  });
+
+  it('Verwaltung bearbeitet alle Bereiche', () => {
+    const z = computeAccess([r('verwaltung')], ALLE, null);
+    expect(darf(z, 'inhalte')).toBe(true);
+    expect(inhaltsBereiche(z)).toEqual([A.id, B.id, C.id]);
   });
 });

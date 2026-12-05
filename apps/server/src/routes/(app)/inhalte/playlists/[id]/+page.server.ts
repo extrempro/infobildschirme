@@ -1,0 +1,154 @@
+import { error, fail, redirect } from '@sveltejs/kit';
+import { z } from 'zod';
+import { handelnd, mitInhaltsKontext, requireRight, type Angemeldet } from '#lib/server/guard.ts';
+import {
+  addFolie,
+  AUSRICHTUNGEN,
+  deletePlaylist,
+  getPlaylist,
+  InhaltFehler,
+  listMedien,
+  medienKuerzel,
+  moveFolie,
+  playlistKuerzel,
+  removeFolie,
+  setDauer,
+  updatePlaylist,
+} from '#lib/server/inhalte.ts';
+import { clientIp } from '#lib/server/request.ts';
+import type { RequestEvent } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
+
+function id(params: { id: string }): string {
+  if (!z.uuid().safeParse(params.id).success) error(404, 'Diese Playlist gibt es nicht.');
+  return params.id;
+}
+
+export const load: PageServerLoad = async ({ locals, params }) => {
+  const a = requireRight(locals, 'inhalte');
+  const { p, medien } = await mitInhaltsKontext(a, async (c) => ({
+    p: await getPlaylist(c, id(params)),
+    medien: await listMedien(c),
+  }));
+  if (!p) error(404, 'Diese Playlist gibt es nicht.');
+  return {
+    playlist: {
+      id: p.id,
+      kuerzel: playlistKuerzel(p.nummer),
+      name: p.name,
+      ausrichtung: p.ausrichtung,
+      bereich: p.bereich,
+      dauer_ms: p.dauer_ms,
+      folien: p.folienliste.map((f) => ({
+        id: f.id,
+        art: f.art,
+        dauer_ms: f.dauer_ms ?? f.video_dauer_ms,
+        einstellbar: f.art === 'bild',
+        medium_id: f.medium_id,
+        medium: f.medium,
+        medium_kuerzel: medienKuerzel(f.medium_nummer),
+        status: f.status,
+        vorschau: f.vorschau,
+        querformat: f.querformat,
+        hochformat: f.hochformat,
+      })),
+      eintraege: p.eintraege,
+    },
+    medien: medien
+      .filter((m) => m.bereich_id === p.bereich_id && m.status !== 'fehler')
+      .map((m) => ({ id: m.id, name: m.name, kuerzel: medienKuerzel(m.nummer), art: m.art })),
+  };
+};
+
+const folie = z.uuid('Diese Folie gibt es nicht.');
+
+async function aktion(
+  event: RequestEvent<{ id: string }>,
+  fn: (a: Angemeldet, form: FormData) => Promise<string | void>,
+) {
+  const a = requireRight(event.locals, 'inhalte');
+  const form = await event.request.formData();
+  try {
+    const toast = await fn(a, form);
+    return toast ? { toast } : { ok: true };
+  } catch (err) {
+    if (err instanceof InhaltFehler) {
+      return fail(400, {
+        feld: String(form.get('_feld') ?? ''),
+        folie: String(form.get('folie') ?? ''),
+        fehler: err.message,
+      });
+    }
+    if (err instanceof z.ZodError) {
+      return fail(400, {
+        feld: '',
+        folie: '',
+        fehler: err.issues[0]?.message ?? 'Eingabe prüfen.',
+      });
+    }
+    throw err;
+  }
+}
+
+export const actions: Actions = {
+  speichern: (event) =>
+    aktion(event, async (a, form) => {
+      const d = z
+        .object({
+          name: z.string().trim().min(1, 'Gib einen Namen ein.').max(80, 'Der Name ist zu lang.'),
+          ausrichtung: z.enum(AUSRICHTUNGEN, 'Wähle eine Ausrichtung.'),
+        })
+        .parse(Object.fromEntries(form));
+      await mitInhaltsKontext(a, (c) =>
+        updatePlaylist(c, id(event.params), d, handelnd(a), clientIp(event)),
+      );
+      return 'Gespeichert.';
+    }),
+
+  hinzufuegen: (event) =>
+    aktion(event, async (a, form) => {
+      const medium = z.uuid('Wähle ein Medium.').parse(form.get('medium'));
+      await mitInhaltsKontext(a, (c) =>
+        addFolie(c, id(event.params), medium, handelnd(a), clientIp(event)),
+      );
+      return 'Folie hinzugefügt.';
+    }),
+
+  verschieben: (event) =>
+    aktion(event, async (a, form) => {
+      const f = folie.parse(form.get('folie'));
+      const richtung = z.enum(['hoch', 'runter']).parse(form.get('richtung'));
+      await mitInhaltsKontext(a, (c) => moveFolie(c, id(event.params), f, richtung));
+    }),
+
+  dauer: (event) =>
+    aktion(event, async (a, form) => {
+      const f = folie.parse(form.get('folie'));
+      const sekunden = Number(form.get('sekunden'));
+      await mitInhaltsKontext(a, (c) => setDauer(c, id(event.params), f, sekunden));
+      return 'Dauer gespeichert.';
+    }),
+
+  entfernen: (event) =>
+    aktion(event, async (a, form) => {
+      const f = folie.parse(form.get('folie'));
+      await mitInhaltsKontext(a, (c) =>
+        removeFolie(c, id(event.params), f, handelnd(a), clientIp(event)),
+      );
+      return 'Folie entfernt.';
+    }),
+
+  loeschen: async (event) => {
+    const a = requireRight(event.locals, 'inhalte');
+    try {
+      await mitInhaltsKontext(a, (c) =>
+        deletePlaylist(c, id(event.params), handelnd(a), clientIp(event)),
+      );
+    } catch (err) {
+      if (err instanceof InhaltFehler)
+        return fail(400, { feld: '', folie: '', fehler: err.message });
+      throw err;
+    }
+    redirect(303, '/inhalte/playlists?geloescht=1');
+  },
+};

@@ -143,9 +143,13 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
   const mediumEinreihen = async (id: string, art?: string | null) => {
     const a = art ?? (await mediumArt(pool, id));
     if (!a) return;
-    await boss.send(a === 'video' ? 'video.umrechnen' : 'bilder.umrechnen', { medium_id: id }, {
-      singletonKey: id,
-    });
+    await boss.send(
+      a === 'video' ? 'video.umrechnen' : 'bilder.umrechnen',
+      { medium_id: id },
+      {
+        singletonKey: id,
+      },
+    );
   };
   const manifesteEinreihen = () =>
     boss.sendDebounced('manifest.bauen', null, null, MANIFEST_BUENDEL_S, 'alle');

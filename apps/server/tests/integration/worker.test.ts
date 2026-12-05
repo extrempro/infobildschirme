@@ -88,7 +88,13 @@ async function status(id: string, gewuenscht: string) {
 }
 
 async function varianten(id: string) {
-  const r = await db.owner.query<{ art: string; sha256: string; breite: number; hoehe: number; mime: string }>(
+  const r = await db.owner.query<{
+    art: string;
+    sha256: string;
+    breite: number;
+    hoehe: number;
+    mime: string;
+  }>(
     `SELECT v.art, v.sha256, d.breite, d.hoehe, d.mime FROM medien_varianten v
        JOIN dateien d ON d.sha256 = v.sha256 WHERE v.medium_id = $1 ORDER BY v.art`,
     [id],
@@ -103,9 +109,10 @@ async function manifest() {
     signatur: string;
     zertifikat: string;
     erstellt_am: Date;
-  }>('SELECT version, inhalt, signatur, zertifikat, erstellt_am FROM manifeste WHERE bildschirm_id = $1', [
-    bildschirmId,
-  ]);
+  }>(
+    'SELECT version, inhalt, signatur, zertifikat, erstellt_am FROM manifeste WHERE bildschirm_id = $1',
+    [bildschirmId],
+  );
   return r.rows[0] ?? null;
 }
 
@@ -113,7 +120,9 @@ function ffprobe(pfad: string) {
   const r = spawnSync('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', pfad], {
     encoding: 'utf8',
   });
-  return JSON.parse(r.stdout) as { streams: { codec_type: string; codec_name: string; width?: number; height?: number }[] };
+  return JSON.parse(r.stdout) as {
+    streams: { codec_type: string; codec_name: string; width?: number; height?: number }[];
+  };
 }
 
 beforeAll(async () => {
@@ -124,7 +133,9 @@ beforeAll(async () => {
   const m = await issueManifestCert(zwischen);
   const signierer = signiererAus(m.keyPem, m.certPem + zwischen.certPem);
 
-  const b = await db.owner.query<{ id: string }>("SELECT id FROM bereiche WHERE kuerzel = 'oeffentlich'");
+  const b = await db.owner.query<{ id: string }>(
+    "SELECT id FROM bereiche WHERE kuerzel = 'oeffentlich'",
+  );
   bereichId = b.rows[0]!.id;
   ctx = { bereiche: [bereichId], voll: false, standorte: [] };
   const s = await db.owner.query<{ id: string }>(
@@ -187,9 +198,24 @@ describe('worker', () => {
   it('converts a video to H.264 without sound', async () => {
     const quelle = join(root, 'test.mov');
     const r = spawnSync('ffmpeg', [
-      '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=25:duration=2',
-      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-shortest',
-      '-c:v', 'mpeg4', '-c:a', 'aac', '-f', 'mp4', quelle,
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=size=640x360:rate=25:duration=2',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:duration=2',
+      '-shortest',
+      '-c:v',
+      'mpeg4',
+      '-c:a',
+      'aac',
+      '-f',
+      'mp4',
+      quelle,
     ]);
     expect(r.status).toBe(0);
     videoId = await hochladen(await readFile(quelle), 'Trailer');
@@ -210,7 +236,12 @@ describe('worker', () => {
 
   it('builds a signed manifest that validates against the schema', async () => {
     await withContext(db.appPool, ctx, async (c) => {
-      const p = await createPlaylist(c, { bereichId, name: 'Foyer', ausrichtung: 'beides' }, redaktion, null);
+      const p = await createPlaylist(
+        c,
+        { bereichId, name: 'Foyer', ausrichtung: 'beides' },
+        redaktion,
+        null,
+      );
       await addFolie(c, p.id, bildId, redaktion, null);
       await addFolie(c, p.id, videoId, redaktion, null);
       const e = await createEintrag(
@@ -240,11 +271,16 @@ describe('worker', () => {
       ['video', 2000],
     ]);
     expect(inhalt.dateien).toHaveLength(2);
-    expect(signaturPruefen(umschlag.inhalt, umschlag.signatur, umschlag.zertifikat, wurzel.certPem)).toBe(
-      true,
-    );
     expect(
-      signaturPruefen(umschlag.inhalt.replace('Foyer', 'F0yer'), umschlag.signatur, umschlag.zertifikat, wurzel.certPem),
+      signaturPruefen(umschlag.inhalt, umschlag.signatur, umschlag.zertifikat, wurzel.certPem),
+    ).toBe(true);
+    expect(
+      signaturPruefen(
+        umschlag.inhalt.replace('Foyer', 'F0yer'),
+        umschlag.signatur,
+        umschlag.zertifikat,
+        wurzel.certPem,
+      ),
     ).toBe(false);
   });
 

@@ -1,0 +1,66 @@
+// Texts and formats for contents (client and server). Numbers and dates in German.
+
+export type MedienStatus = 'neu' | 'in_arbeit' | 'fertig' | 'fehler';
+
+export const MEDIEN_STATUS: Record<MedienStatus, { text: string; klasse: string }> = {
+  neu: { text: 'Wird umgerechnet', klasse: 'sg-chip--idle' },
+  in_arbeit: { text: 'Wird umgerechnet', klasse: 'sg-chip--idle' },
+  fertig: { text: 'Fertig', klasse: 'sg-chip--ok' },
+  fehler: { text: 'Fehler', klasse: 'sg-chip--off' },
+};
+
+export const ART_TEXT: Record<'bild' | 'video', string> = { bild: 'Bild', video: 'Video' };
+export const ART_KLASSE: Record<'bild' | 'video', string> = {
+  bild: 'sg-kind--image',
+  video: 'sg-kind--video',
+};
+
+export const AUSRICHTUNG_TEXT: Record<'quer' | 'hoch' | 'beides', string> = {
+  beides: 'Quer- und Hochformat',
+  quer: 'Querformat',
+  hoch: 'Hochformat',
+};
+
+/** Duration as „10 s“ or „2:05 min“. */
+export function dauerText(ms: number | null | undefined): string {
+  if (!ms) return '–';
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`;
+}
+
+export function datumText(iso: string): string {
+  return new Intl.DateTimeFormat('de-DE', {
+    day: 'numeric',
+    month: 'numeric',
+    year: 'numeric',
+    timeZone: 'Europe/Berlin',
+  }).format(new Date(iso));
+}
+
+/** Days of a schedule entry: „täglich“, „Mo–Fr“, „Sa–So“ or a list. */
+export function tageText(tage: readonly number[]): string {
+  const s = [...tage].sort().join(',');
+  if (s === '1,2,3,4,5,6,7') return 'täglich';
+  if (s === '1,2,3,4,5') return 'Mo–Fr';
+  if (s === '6,7') return 'Sa–So';
+  const namen = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  return [...tage]
+    .sort()
+    .map((t) => namen[t - 1])
+    .join(', ');
+}
+
+/** „07:00–22:00“; an end of 00:00 is midnight. */
+export function zeitText(von: string, bis: string): string {
+  return `${von}–${bis === '00:00' ? '24:00' : bis} Uhr`;
+}
+
+/** File name without extension as the default name of a medium. */
+export function nameAusDatei(datei: string): string {
+  const ohne = datei
+    .replace(/\.[A-Za-z0-9]{1,5}$/, '')
+    .replace(/[_]+/g, ' ')
+    .trim();
+  return (ohne || datei).slice(0, 120);
+}

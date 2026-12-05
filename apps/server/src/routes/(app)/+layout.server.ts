@@ -17,6 +17,7 @@ export const load: LayoutServerLoad = ({ locals }) => {
     nav: buildNav({
       verwaltung: darf(zugriff, 'verwaltung'),
       bildschirme: darf(zugriff, 'bildschirme'),
+      inhalte: darf(zugriff, 'inhalte'),
     }),
   };
 };

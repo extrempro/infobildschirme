@@ -11,6 +11,8 @@ import { readSetting } from '../config.ts';
 import { KOPF_BYTES } from './erkennen.ts';
 
 const SHA256 = /^[0-9a-f]{64}$/;
+/** Bytes read and discarded after the limit before the connection is dropped. */
+const NACHLAUF_BYTES = 32 * 1024 * 1024;
 
 export class ZuGross extends Error {
   readonly grenze: number;
@@ -54,6 +56,7 @@ export async function empfangen(
   let groesse = 0;
   let kopf = new Uint8Array(0);
   let max = Number.POSITIVE_INFINITY;
+  let zuGross = false;
   const ziel = createWriteStream(pfad, { flags: 'wx', mode: 0o640 });
   try {
     await pipeline(async function* () {
@@ -66,11 +69,18 @@ export async function empfangen(
           if (kopf.length >= KOPF_BYTES) max = grenze(kopf);
         }
         groesse += stueck.length;
-        if (groesse > max) throw new ZuGross(max);
+        if (groesse > max) {
+          // Read on without storing, so the client still gets the answer (an aborted
+          // request looks like a network error); stop for good after a while.
+          zuGross = true;
+          if (groesse - max > NACHLAUF_BYTES) throw new ZuGross(max);
+          continue;
+        }
         hash.update(stueck);
         yield stueck;
       }
     }, ziel);
+    if (zuGross) throw new ZuGross(max);
     if (kopf.length < KOPF_BYTES) {
       max = grenze(kopf);
       if (groesse > max) throw new ZuGross(max);

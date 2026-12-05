@@ -36,7 +36,8 @@ export function signiererAusUmgebung(env: NodeJS.ProcessEnv = process.env): Sign
   const key = readSetting('MANIFEST_SIGNATUR_KEY', env);
   const cert = readSetting('MANIFEST_SIGNATUR_CERT', env);
   if (!key && !cert) return null;
-  if (!key || !cert) throw new Error('MANIFEST_SIGNATUR_KEY und MANIFEST_SIGNATUR_CERT gehören zusammen');
+  if (!key || !cert)
+    throw new Error('MANIFEST_SIGNATUR_KEY und MANIFEST_SIGNATUR_CERT gehören zusammen');
   return signiererAus(key, cert);
 }
 
@@ -50,9 +51,13 @@ export function signaturPruefen(
   kettePem: string,
   wurzelPem: string,
 ): boolean {
-  const pems = kettePem.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? [];
+  const pems =
+    kettePem.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? [];
   if (pems.length < 2) return false;
-  const [blatt, zwischen] = pems.map((p) => new X509Certificate(p)) as [X509Certificate, X509Certificate];
+  const [blatt, zwischen] = pems.map((p) => new X509Certificate(p)) as [
+    X509Certificate,
+    X509Certificate,
+  ];
   const wurzel = new X509Certificate(wurzelPem);
   const jetzt = Date.now();
   const gueltig = (c: X509Certificate) =>

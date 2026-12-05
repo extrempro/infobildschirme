@@ -1,0 +1,329 @@
+<script lang="ts">
+  import { enhance } from '$app/forms';
+  import { invalidateAll } from '$app/navigation';
+  import { page } from '$app/state';
+  import { onMount } from 'svelte';
+  import Bestaetigen from '#lib/components/Bestaetigen.svelte';
+  import {
+    ART_KLASSE,
+    ART_TEXT,
+    AUSRICHTUNG_TEXT,
+    MEDIEN_STATUS,
+    dauerText,
+    tageText,
+    zeitText,
+  } from '#lib/inhalte-text.ts';
+  import { toast } from '#lib/toast.svelte.ts';
+  import type { ActionData, PageData } from './$types';
+
+  let { data, form }: { data: PageData; form: ActionData } = $props();
+  const p = $derived(data.playlist);
+
+  onMount(() => {
+    if (page.url.searchParams.has('neu')) toast.show('Playlist angelegt.');
+  });
+  $effect(() => {
+    if (form && 'toast' in form && form.toast) toast.show(form.toast);
+  });
+  const fehler = $derived(form && 'fehler' in form ? form.fehler : null);
+  const fehlerFolie = $derived(form && 'folie' in form ? form.folie : null);
+  const fehlerFeld = $derived(form && 'feld' in form ? form.feld : null);
+
+  const ohneHoch = $derived(
+    p.ausrichtung !== 'quer'
+      ? p.folien.filter((f) => f.status === 'fertig' && !f.hochformat).length
+      : 0,
+  );
+  const ohneQuer = $derived(
+    p.ausrichtung !== 'hoch'
+      ? p.folien.filter((f) => f.status === 'fertig' && !f.querformat).length
+      : 0,
+  );
+  const inArbeit = $derived(p.folien.some((f) => f.status === 'neu' || f.status === 'in_arbeit'));
+  $effect(() => {
+    if (!inArbeit) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') void invalidateAll();
+    }, 3000);
+    return () => clearInterval(t);
+  });
+
+  function folienText(n: number) {
+    return n === 1 ? '1 Folie hat' : `${n} Folien haben`;
+  }
+</script>
+
+<svelte:head>
+  <title>{p.name} – Playlists – Infobildschirme</title>
+</svelte:head>
+
+<p class="zurueck"><a href="/inhalte/playlists">Alle Playlists</a></p>
+<h1>{p.name}</h1>
+<p class="einleitung">
+  {p.kuerzel} · {AUSRICHTUNG_TEXT[p.ausrichtung]} · {p.folien.length === 1
+    ? '1 Folie'
+    : `${p.folien.length} Folien`} · {dauerText(p.dauer_ms)} · {p.bereich}
+</p>
+
+{#if fehler && !fehlerFolie && !fehlerFeld}
+  <div class="sg-notice sg-notice--error abstand" role="alert"><span>{fehler}</span></div>
+{/if}
+{#if ohneHoch > 0}
+  <div class="sg-notice sg-notice--warn abstand">
+    <span>
+      {folienText(ohneHoch)} kein Hochformat und werden auf Hochformat-Bildschirmen übersprungen.
+    </span>
+  </div>
+{/if}
+{#if ohneQuer > 0}
+  <div class="sg-notice sg-notice--warn abstand">
+    <span>
+      {folienText(ohneQuer)} kein Querformat und werden auf Querformat-Bildschirmen übersprungen.
+    </span>
+  </div>
+{/if}
+<div role="status" class:vh={!inArbeit}>
+  {#if inArbeit}
+    <div class="sg-notice sg-notice--info abstand">
+      <span>Einige Medien werden noch umgerechnet. Sie laufen, sobald sie fertig sind.</span>
+    </div>
+  {/if}
+</div>
+
+<section class="karte" aria-labelledby="folien-titel">
+  <h2 id="folien-titel">Folien</h2>
+  {#if p.folien.length === 0}
+    <p class="sg-meta">Noch keine Folien. Füge unten ein Medium hinzu.</p>
+  {:else}
+    <div class="tabelle-rahmen innen">
+      <table>
+        <caption class="vh">Folien in der Reihenfolge, in der sie laufen</caption>
+        <thead>
+          <tr>
+            <th scope="col">Nr.</th>
+            <th scope="col"><span class="vh">Vorschau</span></th>
+            <th scope="col">Folie</th>
+            <th scope="col">Dauer</th>
+            <th scope="col">Reihenfolge</th>
+            <th scope="col"><span class="vh">Entfernen</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each p.folien as f, i (f.id)}
+            <tr>
+              <td data-label="Nr.">{i + 1}</td>
+              <td class="bild-zelle">
+                {#if f.vorschau}
+                  <img
+                    src={`/inhalte/medien/${f.medium_id}/vorschau`}
+                    alt=""
+                    width="96"
+                    height="54"
+                  />
+                {:else}
+                  <span class="platzhalter" aria-hidden="true"></span>
+                {/if}
+              </td>
+              <th scope="row">
+                <a href={`/inhalte/medien/${f.medium_id}`}>{f.medium}</a>
+                <span class="sg-meta block">
+                  <span class={`sg-kind ${ART_KLASSE[f.art]}`}>{ART_TEXT[f.art]}</span>
+                  {f.medium_kuerzel}
+                </span>
+                {#if f.status !== 'fertig'}
+                  <span class={`sg-chip ${MEDIEN_STATUS[f.status].klasse}`}>
+                    {MEDIEN_STATUS[f.status].text}
+                  </span>
+                {/if}
+              </th>
+              <td data-label="Dauer">
+                {#if f.einstellbar}
+                  <form method="POST" action="?/dauer" class="dauer" use:enhance novalidate>
+                    <input type="hidden" name="folie" value={f.id} />
+                    <label class="vh" for={`dauer-${f.id}`}>Dauer in Sekunden, Folie {i + 1}</label>
+                    <input
+                      class="sg-field__input zahl"
+                      id={`dauer-${f.id}`}
+                      name="sekunden"
+                      type="number"
+                      min="3"
+                      max="600"
+                      step="1"
+                      inputmode="numeric"
+                      value={Math.round((f.dauer_ms ?? 10000) / 1000)}
+                      aria-invalid={fehlerFolie === f.id ? 'true' : undefined}
+                      aria-describedby={fehlerFolie === f.id ? `dauer-fehler-${f.id}` : undefined}
+                    />
+                    <span aria-hidden="true">s</span>
+                    <button
+                      class="sg-btn sg-btn--ghost"
+                      aria-label={`Dauer speichern, Folie ${i + 1}`}
+                    >
+                      Speichern
+                    </button>
+                  </form>
+                  {#if fehlerFolie === f.id && fehler}
+                    <span class="sg-field__hint fehlertext" id={`dauer-fehler-${f.id}`}>
+                      {fehler}
+                    </span>
+                  {/if}
+                {:else}
+                  {dauerText(f.dauer_ms)} <span class="sg-meta">(Länge des Videos)</span>
+                {/if}
+              </td>
+              <td data-label="Reihenfolge">
+                <form method="POST" action="?/verschieben" class="pfeile" use:enhance>
+                  <input type="hidden" name="folie" value={f.id} />
+                  {#if i > 0}
+                    <button
+                      class="sg-btn sg-btn--ghost"
+                      name="richtung"
+                      value="hoch"
+                      aria-label={`Folie ${i + 1} „${f.medium}“ nach oben`}
+                    >
+                      <span aria-hidden="true">↑</span> Nach oben
+                    </button>
+                  {/if}
+                  {#if i < p.folien.length - 1}
+                    <button
+                      class="sg-btn sg-btn--ghost"
+                      name="richtung"
+                      value="runter"
+                      aria-label={`Folie ${i + 1} „${f.medium}“ nach unten`}
+                    >
+                      <span aria-hidden="true">↓</span> Nach unten
+                    </button>
+                  {/if}
+                </form>
+              </td>
+              <td>
+                <form method="POST" action="?/entfernen" use:enhance>
+                  <input type="hidden" name="folie" value={f.id} />
+                  <button
+                    class="sg-btn sg-btn--ghost"
+                    aria-label={`Folie ${i + 1} „${f.medium}“ entfernen`}
+                  >
+                    Entfernen
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {/if}
+
+  <h3>Folie hinzufügen</h3>
+  {#if data.medien.length === 0}
+    <p class="sg-meta">
+      Noch keine Medien in diesem Bereich. <a href="/inhalte/medien">Medien hochladen</a>
+    </p>
+  {:else}
+    <form method="POST" action="?/hinzufuegen" class="formular-zeile" use:enhance>
+      <div class="sg-field">
+        <label class="sg-field__label" for="medium">Medium</label>
+        <select class="sg-field__input" id="medium" name="medium">
+          {#each data.medien as m (m.id)}
+            <option value={m.id}>{m.name} ({ART_TEXT[m.art]}, {m.kuerzel})</option>
+          {/each}
+        </select>
+      </div>
+      <button class="sg-btn sg-btn--primary">Hinzufügen</button>
+    </form>
+  {/if}
+</section>
+
+<section class="karte" aria-labelledby="zeitplan-titel">
+  <h2 id="zeitplan-titel">Zeitplan</h2>
+  {#if p.eintraege.length === 0}
+    <p class="sg-meta">Noch keiner Gruppe zugewiesen (Entwurf).</p>
+  {:else}
+    <ul class="liste">
+      {#each p.eintraege as e (e.id)}
+        <li>{e.gruppe}: {tageText(e.tage)} {zeitText(e.von, e.bis)}</li>
+      {/each}
+    </ul>
+  {/if}
+  <a class="sg-btn sg-btn--secondary" href={`/zeitplaene?playlist=${p.id}`}>Im Zeitplan zuweisen</a>
+</section>
+
+<section class="karte" aria-labelledby="einstellungen-titel">
+  <h2 id="einstellungen-titel">Einstellungen</h2>
+  <form method="POST" action="?/speichern" class="formular-zeile" use:enhance novalidate>
+    <div class="sg-field">
+      <label class="sg-field__label" for="name">Name</label>
+      <input class="sg-field__input" id="name" name="name" required maxlength="80" value={p.name} />
+    </div>
+    <div class="sg-field">
+      <label class="sg-field__label" for="ausrichtung">Ausrichtung</label>
+      <select class="sg-field__input" id="ausrichtung" name="ausrichtung" value={p.ausrichtung}>
+        {#each Object.entries(AUSRICHTUNG_TEXT) as [wert, text] (wert)}
+          <option value={wert}>{text}</option>
+        {/each}
+      </select>
+    </div>
+    <button class="sg-btn sg-btn--primary">Speichern</button>
+  </form>
+  {#if p.eintraege.length === 0}
+    <div class="oben">
+      <Bestaetigen
+        knopf="Playlist löschen"
+        titel="Playlist löschen?"
+        text={`„${p.name}“ und ihre Folien werden gelöscht. Die Medien bleiben erhalten.`}
+        bestaetigen="Löschen"
+        action="?/loeschen"
+      />
+    </div>
+  {/if}
+</section>
+
+<style>
+  .zurueck {
+    margin: 0 0 var(--space-2);
+  }
+  .abstand {
+    margin-bottom: var(--space-4);
+  }
+  .oben {
+    margin-top: var(--space-4);
+  }
+  .innen {
+    padding: 0;
+    margin-bottom: var(--space-4);
+  }
+  h3 {
+    margin: var(--space-4) 0 var(--space-2);
+    font-size: var(--type-card-title-size);
+    line-height: var(--type-card-title-line);
+  }
+  .bild-zelle {
+    width: 112px;
+  }
+  img,
+  .platzhalter {
+    display: block;
+    width: 96px;
+    height: 54px;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+  }
+  .dauer,
+  .pfeile {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .zahl {
+    width: 6em;
+  }
+  .fehlertext {
+    color: var(--danger-ink);
+  }
+  .liste {
+    margin: 0 0 var(--space-3);
+    padding-left: var(--space-5);
+  }
+</style>

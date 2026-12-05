@@ -10,6 +10,7 @@ import {
   type Wochentag,
 } from '@infobildschirme/schedule';
 import type { PoolClient } from 'pg';
+import { tageText } from '../inhalte-text.ts';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
 
@@ -61,7 +62,9 @@ const SELECT_MEDIUM = `
     FROM medien m JOIN bereiche b ON b.id = m.bereich_id`;
 
 export async function listMedien(c: PoolClient): Promise<MediumZeile[]> {
-  const r = await c.query<MediumZeile>(`${SELECT_MEDIUM} ORDER BY m.erstellt_am DESC, m.nummer DESC`);
+  const r = await c.query<MediumZeile>(
+    `${SELECT_MEDIUM} ORDER BY m.erstellt_am DESC, m.nummer DESC`,
+  );
   return r.rows;
 }
 
@@ -505,8 +508,9 @@ export async function moveFolie(
   if (!nachbar) return;
   await c.query('SET CONSTRAINTS playlist_folien_position_key DEFERRED');
   await c.query(
-    `UPDATE playlist_folien SET position = CASE folie_id WHEN $2 THEN $4 WHEN $3 THEN $5 END
-      WHERE playlist_id = $1 AND folie_id IN ($2, $3)`,
+    `UPDATE playlist_folien
+        SET position = CASE folie_id WHEN $2::uuid THEN $4::int WHEN $3::uuid THEN $5::int END
+      WHERE playlist_id = $1 AND folie_id IN ($2::uuid, $3::uuid)`,
     [playlistId, folieId, nachbar.folie_id, nachbar.position, pos],
   );
   await c.query('UPDATE playlists SET geaendert_am = now() WHERE id = $1', [playlistId]);
@@ -677,18 +681,6 @@ export async function setAbschaltzeit(
   });
 }
 
-export function tageText(tage: readonly number[]): string {
-  const s = [...tage].sort().join(',');
-  if (s === '1,2,3,4,5,6,7') return 'täglich';
-  if (s === '1,2,3,4,5') return 'Mo–Fr';
-  if (s === '6,7') return 'Sa–So';
-  const namen = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-  return [...tage]
-    .sort()
-    .map((t) => namen[t - 1])
-    .join(', ');
-}
-
 function alsStandard(e: {
   id: string;
   playlist_id: string;
@@ -760,7 +752,8 @@ export async function createEintrag(
     details: { playlist: playlistKuerzel(p.nummer), tage, von: e.von, bis: e.bis },
     ip,
   });
-  const abschaltzeit = g.von && g.bis ? { aus_ab: g.von, an_um: g.bis, wochenende: g.wochenende } : null;
+  const abschaltzeit =
+    g.von && g.bis ? { aus_ab: g.von, an_um: g.bis, wochenende: g.wochenende } : null;
   return {
     id: r.rows[0]!.id,
     warnung: teilweiseInAbschaltzeit(neu, abschaltzeit)
