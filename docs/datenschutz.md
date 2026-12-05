@@ -2,7 +2,7 @@
 
 > Vorlage. Rechtsgrundlagen, Fristen und Bewertung sind mit dem Datenschutzbeauftragten abzustimmen. Einträge mit **[OFFEN]** sind noch nicht entschieden. Die Einführung ist mitbestimmungspflichtig (Spec 16).
 
-> **Stand:** Etappe 1, Phase 2. Anmeldung und Konten verarbeiten Personendaten.
+> **Stand:** Etappe 1, Phase 3. Anmeldung, Konten und Bildschirme.
 
 ## 1. Zweck der Verarbeitung
 
@@ -23,7 +23,9 @@
 | Rollen je Bereich oder Standort | `rollen_zuweisungen` | Gruppen des Identity Providers, Einladung | Berechtigung | solange Zugang besteht | in Betrieb |
 | Sitzung (nur Hash des Tokens), letzte Aktivität, gekürzte IP | `sitzungen` | Anmeldung | Sitzung führen, Sicherheit | bis Ablauf (30 Min. Leerlauf, max. 8 Std.) oder Abmeldung | in Betrieb |
 | Aktionen (wer, wann, was, Ergebnis, vorher/nachher), gekürzte IP | `audit_log` | Anwendung | Nachweis, Sicherheit | 90 Tage, einstellbar 30–3650; stündliche Bereinigung (Auftrag folgt in Phase 4) | in Betrieb |
-| Screenshots der Bildschirme | `screenshots` | Player | Fehlersuche | 30 Tage | Phase 3 |
+| Befehle an Bildschirme (wer, wann, welcher Befehl, Ergebnis) | `befehle` | Verwaltung | Nachweis, Fehlersuche | **[OFFEN]** (Aufräumen mit den Aufträgen) | in Betrieb |
+| Kopplungsanfragen (Gerätekennung, gekürzte Adresse der Anfrage) | `kopplungen` | Player | Koppeln | **[OFFEN]** (wartende nach 24 Std. löschen, Auftrag folgt) | in Betrieb |
+| Screenshots der Bildschirme | `screenshots` | Player | Fehlersuche | 30 Tage | Etappe 3 |
 | Technische Logs (ohne Personendaten) | – | Player, Server | Betrieb | 14 Tage | Phase 3 |
 | Kürzel von Personen in Plänen (Bereich C) | `plaene` | Upload | Anzeige in Räumen für Beschäftigte | bis Ablauf der Gültigkeit **[OFFEN]** | Etappe 4 |
 

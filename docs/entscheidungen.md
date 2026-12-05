@@ -2,6 +2,28 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Gateway und Koppeln (Phase 3)
+
+Mit der Person abgestimmt (Spec 0.4):
+
+- **Gateway mit eigenem TLS-Port** (8443), Serverzertifikat aus der eigenen Zwischen-CA. Die Player vertrauen nur unserer Wurzel; der Reverse Proxy hat damit nichts zu tun (kein Weiterreichen von Client-Zertifikaten per Header).
+
+Selbst entschieden:
+
+- **Zertifikate mit `@peculiar/x509` 2.2.0** (MIT). Version 3 ging nicht: `@simplewebauthn/server` bringt Version 2 mit, und beide tragen sich in denselben globalen Container (`tsyringe`) ein – dann schlägt das Signieren fehl. Mit einer Version gibt es nur eine Kopie. `ws` (MIT) für WebSocket, `reflect-metadata` (Apache-2.0) als Voraussetzung von `@peculiar/x509`.
+- **Algorithmen:** EC P-384 für Wurzel- und Zwischen-CA, EC P-256 für Geräte und Gateway (P-256 kann jedes TPM 2.0). Seriennummern 128 Bit zufällig, 5 Minuten Rückdatierung gegen Uhrenabweichung.
+- **Gerätezertifikat:** Inhaber und Namen setzt der Server (Player-ID), nicht die CSR. Nur `clientAuth`.
+- **CA-Werkzeug** (`src/ca-cli.ts`) statt automatischer Einrichtung: Der Wurzel-Schlüssel soll nie auf den Server.
+- **Kopplungscode:** 6 Zeichen ohne verwechselbare Zeichen, in der Datenbank als HMAC mit dem App-Schlüssel (der Code ist kurz, ein einfacher Hash wäre durchprobierbar). Das Zertifikat holt der Agent mit einem eigenen Zufallstoken ab, nur einmal.
+- **Kopplungs-Endpunkt** unter `/api/player/v1/` im Server (über den Reverse Proxy, öffentliches Zertifikat), ohne Anmeldung; Anfragen gehen über Datenbankfunktionen (`kopplung_anfragen`, `kopplung_abholen`), damit die Tabelle selbst nur für die Verwaltung sichtbar bleibt.
+- **Gateway ohne Tabellenrechte:** eigene Datenbankrolle, nur `EXECUTE` auf `gateway_*`. Befehle und Sperren per `LISTEN/NOTIFY`. In v1 genau eine Gateway-Instanz (bei mehreren müsste die Zustellung an die Instanz mit der Verbindung gehen).
+- **Befehle an nicht verbundene Bildschirme** werden sofort als „nicht zugestellt“ gemeldet, nicht aufgehoben (Neu laden, Neustart und Identifizieren sind nur im Moment sinnvoll). Ohne Ergebnis nach 60 Sekunden zeigt die Verwaltung „Nicht zugestellt“.
+- **Status zwischen 2 und 5 Minuten ohne Meldung:** „Warnung“ mit Grund (die Spec nennt nur online bis 2 und offline ab 5 Minuten).
+- **Rechte an Bildschirmen:** Verwaltung alles; „Bildschirme pflegen“ sieht und steuert die Bildschirme seiner Standorte, gleich in welchem Bereich (RLS über `app.standorte`); Redaktion, Notfall und lokale Redaktion sehen die Bildschirme ihres Bereichs nur lesend. Koppeln, Sperren, Gruppen und Standorte nur Verwaltung.
+- **Gruppen und Standorte** bekommen einfache Seiten (anlegen, löschen wenn leer), weil das Koppeln sie braucht. Abschaltzeit und Layout der Gruppen folgen in Phase 4 bzw. Etappe 2.
+- **Gateway in eigenem Compose-Profil** (`--profile gateway`): Ohne eingerichtete CA startet der Rest wie bisher.
+- **Neu koppeln, Gerät tauschen, automatische Erneuerung, Wandansicht** folgen in Etappe 3 (Spec 19); das Datenmodell (`kopplungen.art`, `player.ersetzt_am`, Sperrliste mit Grund) ist vorbereitet.
+
 ## 2026-12 – Anmeldung (Phase 2)
 
 Mit der Person abgestimmt (Spec 0.3):

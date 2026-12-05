@@ -12,11 +12,23 @@ export interface OidcSettings {
   redirectUri: string;
 }
 
+export interface CaSettings {
+  /** Public certificates (PEM). */
+  rootCertPem: string;
+  intermediateCertPem: string;
+  /** Key of the intermediate CA (Docker secret). Never in the repository or the database. */
+  intermediateKeyPem: string;
+  /** Address the players connect to after pairing, e.g. wss://gateway.signage.example.com:8443/v1/verbinden */
+  gatewayUrl: string;
+}
+
 export interface AppSettings {
   publicUrl: URL;
   /** Key for secrets stored in the database (TOTP), Docker secret settings_key. */
   settingsKey: Buffer;
   oidc: OidcSettings | null;
+  /** Without CA settings pairing is switched off. */
+  ca: CaSettings | null;
 }
 
 export function loadSettings(env: NodeJS.ProcessEnv = process.env): AppSettings {
@@ -42,7 +54,19 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): AppSettings 
       redirectUri: new URL('/anmelden/sso/rueckruf', publicUrl).toString(),
     };
   }
-  return { publicUrl, settingsKey, oidc };
+  let ca: CaSettings | null = null;
+  const intermediateKeyPem = readSetting('CA_INTERMEDIATE_KEY', env);
+  if (intermediateKeyPem) {
+    const gatewayUrl = new URL(requireSetting('GATEWAY_URL', env));
+    if (gatewayUrl.protocol !== 'wss:') throw new Error('GATEWAY_URL muss mit wss:// beginnen');
+    ca = {
+      rootCertPem: requireSetting('CA_ROOT_CERT', env),
+      intermediateCertPem: requireSetting('CA_INTERMEDIATE_CERT', env),
+      intermediateKeyPem,
+      gatewayUrl: gatewayUrl.toString(),
+    };
+  }
+  return { publicUrl, settingsKey, oidc, ca };
 }
 
 export function isLocal(url: URL): boolean {

@@ -52,6 +52,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:db
+      - run: pnpm --filter @infobildschirme/server test:integration
 
   e2e:
     name: E2E und Barrierefreiheit

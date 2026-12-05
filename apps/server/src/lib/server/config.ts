@@ -37,7 +37,10 @@ export function connectionString(url: string, password?: string): string {
   return parsed.toString();
 }
 
-export function databaseUrl(prefix: 'DATABASE' | 'MIGRATION_DATABASE', env = process.env): string {
+export function databaseUrl(
+  prefix: 'DATABASE' | 'MIGRATION_DATABASE' | 'GATEWAY_DATABASE',
+  env = process.env,
+): string {
   return connectionString(
     requireSetting(`${prefix}_URL`, env),
     readSetting(`${prefix}_PASSWORD`, env),

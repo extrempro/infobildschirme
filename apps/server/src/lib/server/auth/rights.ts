@@ -41,6 +41,8 @@ export interface Zugriff {
   bereiche: Bereich[];
   /** Area chosen in the header; null = all permitted areas. */
   auswahl: string | null;
+  /** Locations of the role „Bildschirme pflegen“. */
+  standorte: string[];
   /** Context for Row Level Security of this request. */
   kontext: DbContext;
 }
@@ -51,8 +53,8 @@ export function isRolle(value: unknown): value is Rolle {
 
 /**
  * Derives the access of a request from the role assignments.
- * „Bildschirme pflegen“ applies per location and gives no area access by itself;
- * the location filter follows with the screens (stage 1, phase 3).
+ * „Bildschirme pflegen“ applies per location: it sees and controls the screens there,
+ * whatever their area, but gives no access to the contents of an area.
  */
 export function computeAccess(
   rollen: readonly RollenZuweisung[],
@@ -67,19 +69,28 @@ export function computeAccess(
   );
   const bereiche = voll ? [...alleBereiche] : alleBereiche.filter((b) => ids.has(b.id));
   const gueltigeAuswahl = auswahl && bereiche.some((b) => b.id === auswahl) ? auswahl : null;
+  const standorte = [
+    ...new Set(
+      rollen
+        .filter((r) => r.rolle === 'bildschirme_pflegen' && r.standort_id)
+        .map((r) => r.standort_id as string),
+    ),
+  ];
   return {
     rollen: [...rollen],
     voll,
     bereiche,
     auswahl: gueltigeAuswahl,
+    standorte,
     kontext: {
       bereiche: gueltigeAuswahl ? [gueltigeAuswahl] : bereiche.map((b) => b.id),
       voll,
+      standorte,
     },
   };
 }
 
-export type Recht = 'verwaltung' | 'angemeldet';
+export type Recht = 'verwaltung' | 'angemeldet' | 'bildschirme';
 
 /** Server-side permission check; the UI only hides what this denies. */
 export function darf(zugriff: Zugriff | null | undefined, recht: Recht): boolean {
@@ -89,7 +100,18 @@ export function darf(zugriff: Zugriff | null | undefined, recht: Recht): boolean
       return true;
     case 'verwaltung':
       return zugriff.voll;
+    case 'bildschirme':
+      // See screens: every role with an area or a location.
+      return zugriff.voll || zugriff.bereiche.length > 0 || zugriff.standorte.length > 0;
   }
+}
+
+/**
+ * Commands to a screen (spec 4.2): Verwaltung everywhere, „Bildschirme pflegen“ at its
+ * locations. Editorial roles see screens but do not control them.
+ */
+export function darfSteuern(zugriff: Zugriff, bildschirm: { standort_id: string }): boolean {
+  return zugriff.voll || zugriff.standorte.includes(bildschirm.standort_id);
 }
 
 /** Human-readable role with its scope, e.g. „Redaktion · Öffentlich“. */

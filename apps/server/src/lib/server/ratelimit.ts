@@ -55,3 +55,15 @@ export const anmeldeLimit = new RateLimiter(
 
 /** Per address and account: password guessing against one local account. */
 export const passwortLimit = new RateLimiter(limitFromEnv('RATE_LIMIT_PASSWORT', 10), WINDOW_MS);
+
+/** Pairing requests of agents: per address and per device ID (spec 6.1). */
+export const kopplungIpLimit = new RateLimiter(
+  limitFromEnv('RATE_LIMIT_KOPPLUNG_IP', 60),
+  WINDOW_MS,
+);
+export const kopplungGeraetLimit = new RateLimiter(
+  limitFromEnv('RATE_LIMIT_KOPPLUNG_GERAET', 10),
+  WINDOW_MS,
+);
+/** Fetching the certificate (agents poll every few seconds). */
+export const abholLimit = new RateLimiter(limitFromEnv('RATE_LIMIT_ABHOLEN_IP', 1200), WINDOW_MS);

@@ -1,0 +1,296 @@
+// Acceptance of phase 3: a simulated player pairs, connects via mTLS, sends heartbeats,
+// receives a command and acknowledges it; a locked player is rejected.
+import { randomBytes } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
+import {
+  createIntermediate,
+  createRoot,
+  issueGatewayCert,
+  loadCa,
+  type PemPaar,
+} from '../../src/lib/server/ca/ca.ts';
+import { withContext, type DbContext } from '../../src/lib/server/db/context.ts';
+import { lockPlayer, sendBefehl } from '../../src/lib/server/bildschirme.ts';
+import { startGateway, type Gateway } from '../../src/lib/server/gateway/server.ts';
+import {
+  confirmPairing,
+  findWaiting,
+  pickup,
+  requestPairing,
+} from '../../src/lib/server/kopplung.ts';
+import { createTestDb, type TestDb } from '../db/setup.ts';
+import { simPlayer, type SimPlayer as BasisPlayer } from '../support/sim-player.ts';
+
+const key = randomBytes(32);
+const admin = { id: '00000000-0000-4000-8000-000000000001', anzeigename: '[Name IT]' };
+
+let db: TestDb;
+let root: PemPaar;
+let zwischen: PemPaar;
+let gateway: Gateway;
+let voll: DbContext;
+let gruppeId: string;
+let standortId: string;
+
+interface SimPlayer extends BasisPlayer {
+  zertifikat?: string;
+  bildschirmId?: string;
+}
+
+async function koppeln(p: SimPlayer, code: string, name: string): Promise<void> {
+  const { abholToken } = await requestPairing(
+    db.appPool,
+    { code, csr: p.csrPem, geraetekennung: p.kennung, ip: '10.0.0.20' },
+    key,
+  );
+  expect(await pickup(db.appPool, abholToken)).toEqual({ status: 'wartend' });
+  const ca = await loadCa(zwischen);
+  const r = await withContext(db.appPool, voll, async (c) => {
+    const k = await findWaiting(c, code.toLowerCase(), key);
+    expect(k?.geraetekennung).toBe(p.kennung);
+    return confirmPairing(
+      c,
+      { kopplungId: k!.id, name, standortId, gruppeId, ausrichtung: 'quer' },
+      ca,
+      zwischen.certPem,
+      admin,
+      null,
+    );
+  });
+  const abgeholt = await pickup(db.appPool, abholToken);
+  expect(abgeholt?.status).toBe('bestaetigt');
+  p.zertifikat = abgeholt && abgeholt.status === 'bestaetigt' ? abgeholt.zertifikat : undefined;
+  p.bildschirmId = r.bildschirmId;
+  // The certificate is handed out once only.
+  expect(await pickup(db.appPool, abholToken)).toEqual({ status: 'abgelehnt' });
+}
+
+function verbinden(p: { keyPem: string; zertifikat?: string }): Promise<WebSocket> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`wss://localhost:${gateway.port}/v1/verbinden`, {
+      key: p.keyPem,
+      cert: p.zertifikat,
+      ca: root.certPem,
+      minVersion: 'TLSv1.3',
+    });
+    ws.once('open', () => resolve(ws));
+    ws.once('unexpected-response', (_req, res) => reject(new Error(`HTTP ${res.statusCode}`)));
+    ws.once('error', reject);
+  });
+}
+
+function naechsteNachricht(ws: WebSocket): Promise<Record<string, unknown>> {
+  return new Promise((resolve) => ws.once('message', (d) => resolve(JSON.parse(d.toString()))));
+}
+
+function geschlossen(ws: WebSocket): Promise<number> {
+  return new Promise((resolve) => ws.once('close', (code) => resolve(code)));
+}
+
+async function warten<T>(fn: () => Promise<T>, ok: (v: T) => boolean, ms = 5_000): Promise<T> {
+  const ende = Date.now() + ms;
+  for (;;) {
+    const v = await fn();
+    if (ok(v) || Date.now() > ende) return v;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+beforeAll(async () => {
+  db = await createTestDb();
+  root = await createRoot();
+  zwischen = await createIntermediate(root);
+  const gw = await issueGatewayCert(zwischen, ['localhost', '127.0.0.1']);
+  const { rows } = await db.appPool.query<{ id: string }>('SELECT id FROM bereiche_liste()');
+  voll = { bereiche: rows.map((r) => r.id), voll: true };
+  const bereich = (
+    await db.owner.query<{ id: string }>("SELECT id FROM bereiche WHERE kuerzel = 'oeffentlich'")
+  ).rows[0]!.id;
+  gruppeId = (
+    await db.owner.query<{ id: string }>(
+      "INSERT INTO gruppen (bereich_id, name) VALUES ($1, 'Gruppe A') RETURNING id",
+      [bereich],
+    )
+  ).rows[0]!.id;
+  standortId = (
+    await db.owner.query<{ id: string }>(
+      "INSERT INTO standorte (kuerzel, name) VALUES ('a', 'Standort A') RETURNING id",
+    )
+  ).rows[0]!.id;
+  gateway = await startGateway({
+    tls: {
+      key: gw.keyPem,
+      cert: gw.certPem + zwischen.certPem,
+      ca: [zwischen.certPem, root.certPem],
+    },
+    pool: db.gatewayPool,
+    listen: { connectionString: db.gatewayUrl },
+    port: 0,
+    host: '127.0.0.1',
+    log: () => undefined,
+  });
+});
+
+afterAll(async () => {
+  await gateway?.close();
+  await db?.drop();
+});
+
+describe('Gateway mit mTLS', () => {
+  const player: Promise<SimPlayer> = simPlayer();
+
+  it('Player koppelt sich, verbindet sich, meldet sich und sendet Heartbeats', async () => {
+    const p = await player;
+    await koppeln(p, 'AB3K7M', 'Foyer links');
+    const ws = await verbinden(p);
+    ws.send(JSON.stringify({ v: 1, typ: 'hello', version: '0.1.0', image: 'debian-13-test' }));
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        typ: 'heartbeat',
+        messwerte: { temperatur_c: 48, speicher_belegt_prozent: 20 },
+      }),
+    );
+    const b = await warten(
+      async () =>
+        (
+          await db.owner.query(
+            'SELECT letzter_heartbeat, messwerte FROM bildschirme WHERE id = $1',
+            [p.bildschirmId],
+          )
+        ).rows[0],
+      (r) => r.messwerte?.temperatur_c === 48,
+    );
+    expect(b.letzter_heartbeat).not.toBeNull();
+    const v = (
+      await db.owner.query('SELECT version, image FROM player WHERE bildschirm_id = $1', [
+        p.bildschirmId,
+      ])
+    ).rows[0];
+    expect(v).toEqual({ version: '0.1.0', image: 'debian-13-test' });
+    ws.close();
+  });
+
+  it('Player empfängt einen Befehl und bestätigt ihn; Ergebnis steht im Protokoll', async () => {
+    const p = await player;
+    const ws = await verbinden(p);
+    await warten(
+      async () => gateway.verbunden().length,
+      (n) => n === 1,
+    );
+    const nachricht = naechsteNachricht(ws);
+    const befehlId = await withContext(db.appPool, voll, (c) =>
+      sendBefehl(
+        c,
+        { id: p.bildschirmId!, bereich_id: voll.bereiche[0]!, name: 'Foyer links' },
+        'identifizieren',
+        admin,
+        null,
+      ),
+    );
+    const cmd = await nachricht;
+    expect(cmd).toEqual({ v: 1, typ: 'command', id: befehlId, befehl: 'identifizieren' });
+    ws.send(JSON.stringify({ v: 1, typ: 'ack', id: befehlId, ok: true }));
+    const r = await warten(
+      async () =>
+        (await db.owner.query('SELECT status FROM befehle WHERE id = $1', [befehlId])).rows[0],
+      (x) => x.status === 'ok',
+    );
+    expect(r.status).toBe('ok');
+    const log = await db.owner.query(
+      "SELECT ergebnis FROM audit_log WHERE aktion = 'befehl_ergebnis' AND details->>'befehl' = $1",
+      [befehlId],
+    );
+    expect(log.rows).toEqual([{ ergebnis: 'ok' }]);
+    ws.close();
+    await geschlossen(ws);
+  });
+
+  it('Befehl an einen nicht verbundenen Bildschirm wird als nicht zugestellt gemeldet', async () => {
+    const p = await player;
+    await warten(
+      async () => gateway.verbunden().length,
+      (n) => n === 0,
+    );
+    const befehlId = await withContext(db.appPool, voll, (c) =>
+      sendBefehl(
+        c,
+        { id: p.bildschirmId!, bereich_id: voll.bereiche[0]!, name: 'Foyer links' },
+        'neu_laden',
+        admin,
+        null,
+      ),
+    );
+    const r = await warten(
+      async () =>
+        (await db.owner.query('SELECT status FROM befehle WHERE id = $1', [befehlId])).rows[0],
+      (x) => x.status === 'nicht_zugestellt',
+    );
+    expect(r.status).toBe('nicht_zugestellt');
+  });
+
+  it('ungültige Nachrichten werden ignoriert, nach mehreren wird getrennt', async () => {
+    const p = await player;
+    const ws = await verbinden(p);
+    const zu = geschlossen(ws);
+    for (let i = 0; i < 5; i++) ws.send(JSON.stringify({ v: 1, typ: 'unbekannt' }));
+    expect(await zu).toBe(4002);
+  });
+
+  it('gesperrter Player wird sofort getrennt und danach abgewiesen', async () => {
+    const p = await player;
+    const ws = await verbinden(p);
+    await warten(
+      async () => gateway.verbunden().length,
+      (n) => n === 1,
+    );
+    const zu = geschlossen(ws);
+    await withContext(db.appPool, voll, (c) =>
+      lockPlayer(
+        c,
+        { id: p.bildschirmId!, bereich_id: voll.bereiche[0]!, name: 'Foyer links' },
+        admin,
+        null,
+      ),
+    );
+    expect(await zu).toBe(4003);
+    await expect(verbinden(p)).rejects.toThrow('HTTP 403');
+  });
+
+  it('Zertifikat einer fremden CA scheitert schon beim TLS-Handshake', async () => {
+    const fremdRoot = await createRoot('Fremde CA');
+    const fremdZwischen = await createIntermediate(fremdRoot);
+    const fremd = await simPlayer();
+    const { signDeviceCsr } = await import('../../src/lib/server/ca/ca.ts');
+    const cert = await signDeviceCsr(
+      await loadCa(fremdZwischen),
+      fremd.csrPem,
+      '22222222-2222-4222-8222-222222222222',
+    );
+    await expect(
+      verbinden({ keyPem: fremd.keyPem, zertifikat: cert.certPem + fremdZwischen.certPem }),
+    ).rejects.toThrow();
+  });
+
+  it('ohne Client-Zertifikat keine Verbindung', async () => {
+    await expect(verbinden({ keyPem: undefined as unknown as string })).rejects.toThrow();
+  });
+
+  it('ein vergebener Code wird abgelehnt, solange er wartet', async () => {
+    const a = await simPlayer();
+    const b = await simPlayer();
+    await requestPairing(
+      db.appPool,
+      { code: 'ZZ9ZZ9', csr: a.csrPem, geraetekennung: a.kennung, ip: null },
+      key,
+    );
+    await expect(
+      requestPairing(
+        db.appPool,
+        { code: 'ZZ9ZZ9', csr: b.csrPem, geraetekennung: b.kennung, ip: null },
+        key,
+      ),
+    ).rejects.toMatchObject({ code: 'code_vergeben' });
+  });
+});

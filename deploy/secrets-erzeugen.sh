@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")"
 umask 077
 mkdir -p secrets
-for name in db_owner_password db_app_password; do
+for name in db_owner_password db_app_password db_gateway_password; do
   if [ ! -s "secrets/$name" ]; then
     openssl rand -base64 33 | tr -d '\n/+=' > "secrets/$name"
     echo "secrets/$name erzeugt"
@@ -16,5 +16,9 @@ if [ ! -s secrets/settings_key ]; then
   openssl rand -base64 32 | tr -d '\n' > secrets/settings_key
   echo "secrets/settings_key erzeugt"
 fi
-# Client-Secret des Identity Providers: von Hand eintragen, wenn SSO genutzt wird
-[ -e secrets/oidc_client_secret ] || : > secrets/oidc_client_secret
+# Von Hand zu füllen (leer = Funktion aus): Client-Secret des Identity Providers,
+# Schlüssel der Zwischen-CA und TLS-Schlüssel des Gateways (siehe README, „Koppeln einrichten“)
+for name in oidc_client_secret ca_intermediate_key gateway_tls_key; do
+  [ -e "secrets/$name" ] || : > "secrets/$name"
+done
+mkdir -p ca

@@ -14,6 +14,9 @@ export const load: LayoutServerLoad = ({ locals }) => {
     },
     bereiche: zugriff.bereiche.map((b) => ({ id: b.id, name: b.name })),
     bereichAuswahl: zugriff.auswahl,
-    nav: buildNav({ verwaltung: darf(zugriff, 'verwaltung') }),
+    nav: buildNav({
+      verwaltung: darf(zugriff, 'verwaltung'),
+      bildschirme: darf(zugriff, 'bildschirme'),
+    }),
   };
 };

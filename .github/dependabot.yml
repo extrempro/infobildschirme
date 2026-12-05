@@ -8,6 +8,10 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 10
+    ignore:
+      # Typen für Node passend zur LTS-Linie 24
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       entwicklung:
         dependency-type: development
@@ -23,9 +27,19 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
   - package-ecosystem: docker
     directory: /deploy
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # Node bleibt auf der LTS-Linie 24; Wechsel der Hauptversion bewusst von Hand.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+      # PostgreSQL ebenso (Spec: Version 19).
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']

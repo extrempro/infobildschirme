@@ -12,6 +12,7 @@
     "build": "pnpm -r --if-present build",
     "test": "pnpm -r --if-present test",
     "test:db": "pnpm --filter @infobildschirme/server test:db",
+    "test:integration": "pnpm --filter @infobildschirme/server test:integration",
     "check": "pnpm -r --if-present check",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",

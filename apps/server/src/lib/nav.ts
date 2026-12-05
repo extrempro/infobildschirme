@@ -9,13 +9,22 @@ export interface NavItem {
 
 export interface NavRechte {
   verwaltung: boolean;
+  bildschirme: boolean;
 }
 
 export const MAX_HAUPTBEREICHE = 5;
 
 export function buildNav(rechte: NavRechte): NavItem[] {
   const items: NavItem[] = [{ href: '/', label: 'Übersicht' }];
-  // Bildschirme (phase 3), Inhalte and Zeitpläne (phase 4) follow with their pages.
+  if (rechte.bildschirme) {
+    const sub: NavItem[] = [{ href: '/bildschirme', label: 'Liste' }];
+    if (rechte.verwaltung) {
+      sub.push({ href: '/bildschirme/gruppen', label: 'Gruppen' });
+      sub.push({ href: '/bildschirme/koppeln', label: 'Koppeln' });
+    }
+    items.push({ href: '/bildschirme', label: 'Bildschirme', sub });
+  }
+  // Inhalte and Zeitpläne follow with their pages (phase 4).
   if (rechte.verwaltung) {
     items.push({
       href: '/verwaltung',
@@ -24,6 +33,7 @@ export function buildNav(rechte: NavRechte): NavItem[] {
         { href: '/verwaltung/benutzer', label: 'Benutzer' },
         { href: '/verwaltung/einladungen', label: 'Einladungen' },
         { href: '/verwaltung/gruppen', label: 'SSO-Gruppen' },
+        { href: '/verwaltung/standorte', label: 'Standorte' },
       ],
     });
   }
@@ -35,6 +45,15 @@ export function activeItem(items: readonly NavItem[], pathname: string): NavItem
   return items.find((i) =>
     i.href === '/' ? pathname === '/' : pathname === i.href || pathname.startsWith(`${i.href}/`),
   );
+}
+
+/**
+ * Current sub item: the longest matching href wins, so „Liste“ (/bildschirme) is not
+ * marked on /bildschirme/gruppen; detail pages /bildschirme/<id> belong to „Liste“.
+ */
+export function currentSub(items: readonly NavItem[], pathname: string): NavItem | undefined {
+  const passend = items.filter((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));
+  return passend.sort((a, b) => b.href.length - a.href.length)[0];
 }
 
 export function isCurrent(item: NavItem, pathname: string): boolean {

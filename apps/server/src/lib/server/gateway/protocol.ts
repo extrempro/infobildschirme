@@ -1,0 +1,71 @@
+// Messages between player and gateway (spec 3.2), JSON text frames, version 1.
+// Description for agent developers: docs/gateway-protokoll.md
+import { z } from 'zod';
+
+export const PROTOKOLL_VERSION = 1;
+export const MAX_NACHRICHT_BYTES = 64 * 1024;
+
+export const BEFEHLE = ['neu_laden', 'neu_starten', 'identifizieren'] as const;
+export type Befehl = (typeof BEFEHLE)[number];
+
+const messwerteSchema = z
+  .object({
+    temperatur_c: z.number().min(-40).max(150).optional(),
+    speicher_belegt_prozent: z.number().min(0).max(100).optional(),
+    signal_dbm: z.number().min(-120).max(0).optional(),
+    laufzeit_s: z.number().int().min(0).optional(),
+    manifest_version: z.string().max(64).optional(),
+  })
+  .strict();
+export type Messwerte = z.infer<typeof messwerteSchema>;
+
+export const eingehendSchema = z.discriminatedUnion('typ', [
+  z.object({
+    v: z.literal(PROTOKOLL_VERSION),
+    typ: z.literal('hello'),
+    version: z.string().max(40),
+    image: z.string().max(80),
+  }),
+  z.object({
+    v: z.literal(PROTOKOLL_VERSION),
+    typ: z.literal('heartbeat'),
+    messwerte: messwerteSchema,
+  }),
+  z.object({
+    v: z.literal(PROTOKOLL_VERSION),
+    typ: z.literal('ack'),
+    id: z.uuid(),
+    ok: z.boolean(),
+    meldung: z.string().max(300).optional(),
+  }),
+]);
+export type Eingehend = z.infer<typeof eingehendSchema>;
+
+/** Parses a frame; null for anything that does not match the schema. */
+export function parseEingehend(raw: string): Eingehend | null {
+  if (Buffer.byteLength(raw) > MAX_NACHRICHT_BYTES) return null;
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const r = eingehendSchema.safeParse(data);
+  return r.success ? r.data : null;
+}
+
+export function commandNachricht(id: string, befehl: Befehl): string {
+  return JSON.stringify({ v: PROTOKOLL_VERSION, typ: 'command', id, befehl });
+}
+
+export function manifestNachricht(version: string): string {
+  return JSON.stringify({ v: PROTOKOLL_VERSION, typ: 'manifest', version });
+}
+
+/** Close codes (4000–4999 are free for applications). */
+export const SCHLIESSEN = {
+  ersetzt: 4001,
+  ungueltig: 4002,
+  gesperrt: 4003,
+  zeitueberschreitung: 4004,
+} as const;

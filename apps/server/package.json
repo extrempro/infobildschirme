@@ -16,15 +16,21 @@
     "test:db": "node --env-file-if-exists=../../.env ../../node_modules/vitest/vitest.mjs run --project db",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "migrate": "node --env-file-if-exists=../../.env src/worker.ts --nur-migrieren",
-    "worker": "node src/worker.ts"
+    "worker": "node src/worker.ts",
+    "gateway": "node src/gateway.ts",
+    "ca": "node src/ca-cli.ts",
+    "test:integration": "node --env-file-if-exists=../../.env ../../node_modules/vitest/vitest.mjs run --project integration"
   },
   "dependencies": {
+    "@peculiar/x509": "2.2.0",
     "@simplewebauthn/server": "14.1.0",
     "node-pg-migrate": "9.0.0",
     "openid-client": "6.9.1",
     "otplib": "13.6.0",
     "pg": "8.23.1",
+    "reflect-metadata": "0.2.2",
     "uqr": "0.1.3",
+    "ws": "8.23.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -36,6 +42,7 @@
     "@sveltejs/kit": "3.4.0",
     "@sveltejs/vite-plugin-svelte": "7.3.1",
     "@types/pg": "8.23.1",
+    "@types/ws": "8.18.2",
     "svelte": "5.59.1",
     "svelte-check": "4.7.8",
     "vite": "8.3.8"

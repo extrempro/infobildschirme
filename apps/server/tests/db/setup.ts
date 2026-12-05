@@ -9,6 +9,9 @@ export interface TestDb {
   ownerUrl: string;
   appPool: pg.Pool;
   jobsPool: pg.Pool;
+  /** Pool and connection data of the gateway role (only gateway_* functions). */
+  gatewayPool: pg.Pool;
+  gatewayUrl: string;
   owner: pg.Pool;
   drop: () => Promise<void>;
 }
@@ -65,8 +68,9 @@ export async function createTestDb(): Promise<TestDb> {
   try {
     await ensureLoginRole(roles, 'signage_test_app', password, 'signage_rw');
     await ensureLoginRole(roles, 'signage_test_jobs', password, 'signage_jobs');
+    await ensureLoginRole(roles, 'signage_test_gw', password, 'signage_gateway');
     await roles.query(
-      `GRANT CONNECT ON DATABASE ${roles.escapeIdentifier(name)} TO signage_test_app, signage_test_jobs`,
+      `GRANT CONNECT ON DATABASE ${roles.escapeIdentifier(name)} TO signage_test_app, signage_test_jobs, signage_test_gw`,
     );
   } finally {
     await roles.end();
@@ -81,14 +85,18 @@ export async function createTestDb(): Promise<TestDb> {
     max: 1,
   });
   const owner = new pg.Pool({ connectionString: ownerUrl, max: 2 });
+  const gatewayUrl = withDatabase(base, name, 'signage_test_gw', password);
+  const gatewayPool = new pg.Pool({ connectionString: gatewayUrl, max: 3 });
 
   return {
     ownerUrl,
     appPool,
     jobsPool,
+    gatewayPool,
+    gatewayUrl,
     owner,
     drop: async () => {
-      await Promise.all([appPool.end(), jobsPool.end(), owner.end()]);
+      await Promise.all([appPool.end(), jobsPool.end(), gatewayPool.end(), owner.end()]);
       const c = new pg.Client({ connectionString: base });
       await c.connect();
       try {

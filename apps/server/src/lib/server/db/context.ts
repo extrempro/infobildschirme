@@ -6,16 +6,22 @@ export interface DbContext {
   bereiche: readonly string[];
   /** Full view (role Verwaltung/IT): additionally sees entries without an area. */
   voll: boolean;
+  /** Locations of the role „Bildschirme pflegen“: their screens, whatever the area. */
+  standorte?: readonly string[];
 }
 
-export const NO_ACCESS: DbContext = Object.freeze({ bereiche: Object.freeze([]), voll: false });
+export const NO_ACCESS: DbContext = Object.freeze({
+  bereiche: Object.freeze([]),
+  voll: false,
+  standorte: Object.freeze([]),
+});
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Postgres array literal for uuid[]; rejects anything that is not a UUID. */
 export function toUuidArrayLiteral(ids: readonly string[]): string {
   for (const id of ids) {
-    if (!UUID.test(id)) throw new Error('Ungültige Bereichs-ID im Kontext');
+    if (!UUID.test(id)) throw new Error('Ungültige ID im Kontext');
   }
   return `{${ids.join(',')}}`;
 }
@@ -31,12 +37,13 @@ export async function withContext<T>(
   fn: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
   const bereiche = toUuidArrayLiteral(ctx.bereiche);
+  const standorte = toUuidArrayLiteral(ctx.standorte ?? []);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await client.query(
-      "SELECT set_config('app.bereiche', $1, true), set_config('app.voll', $2, true)",
-      [bereiche, ctx.voll ? 'on' : 'off'],
+      "SELECT set_config('app.bereiche', $1, true), set_config('app.voll', $2, true), set_config('app.standorte', $3, true)",
+      [bereiche, ctx.voll ? 'on' : 'off', standorte],
     );
     const result = await fn(client);
     await client.query('COMMIT');

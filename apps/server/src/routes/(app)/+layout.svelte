@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from '$app/state';
   import Disclosure from '#lib/components/Disclosure.svelte';
-  import { activeItem, isCurrent } from '#lib/nav.ts';
+  import { activeItem, currentSub } from '#lib/nav.ts';
   import type { Snippet } from 'svelte';
   import type { LayoutData } from './$types';
 
@@ -164,7 +164,7 @@
           <a
             class="sg-subnav__item"
             href={s.href}
-            aria-current={isCurrent(s, pathname) ? 'page' : undefined}
+            aria-current={currentSub(aktiv.sub, pathname) === s ? 'page' : undefined}
           >
             {s.label}
           </a>
