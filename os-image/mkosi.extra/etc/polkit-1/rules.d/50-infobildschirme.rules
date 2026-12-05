@@ -1,0 +1,14 @@
+// Der Agent darf den Player neu starten und den Kiosk-Dienst neu starten – sonst nichts.
+polkit.addRule(function (action, subject) {
+  if (subject.user !== "infobildschirme-agent") return;
+  if (action.id === "org.freedesktop.login1.reboot" || action.id === "org.freedesktop.login1.reboot-multiple-sessions") {
+    return polkit.Result.YES;
+  }
+  if (
+    action.id === "org.freedesktop.systemd1.manage-units" &&
+    action.lookup("unit") === "infobildschirme-kiosk.service" &&
+    action.lookup("verb") === "restart"
+  ) {
+    return polkit.Result.YES;
+  }
+});

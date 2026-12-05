@@ -47,7 +47,7 @@ Das Gerätezertifikat gilt 1 Jahr, `CN` und der URI-Name `urn:infobildschirme:pl
 ## 2. Verbindung zum Gateway (WebSocket, mTLS)
 
 - Adresse aus `gateway`, TLS 1.3, Client-Zertifikat = Gerätezertifikat mit Kette, Vertrauensanker = **nur** das Wurzel-Zertifikat aus der Abholung (nicht die System-CAs).
-- Pfad `/v1/verbinden`. Das Gateway prüft Kette, `clientAuth`, Ablauf, Sperrliste und ob das Zertifikat zum aktiven Player gehört. Abgelehnt: HTTP 401 (kein gültiges Zertifikat) oder 403 (gesperrt, ersetzt, unbekannt).
+- Pfad `/v1/verbinden`. Das Gateway prüft Kette, `clientAuth`, Ablauf, Sperrliste und ob das Zertifikat zum aktiven Player gehört. Abgelehnt: HTTP 401 (kein gültiges Zertifikat) oder 403 (gesperrt, ersetzt, unbekannt; der Agent verbindet dann nicht neu).
 - Nachrichten sind JSON-Textrahmen mit `"v": 1`, höchstens 64 KiB. Binärrahmen und ungültige Nachrichten werden ignoriert; nach 5 ungültigen trennt das Gateway.
 
 ### Player → Gateway
@@ -105,7 +105,7 @@ Nach Verbindungsabbruch verbindet der Agent mit wachsender Pause neu (1 s bis 5 
 2. Signatur über die UTF-8-Bytes von `inhalt` (genau diese Bytes, nicht neu formatieren).
 3. `version` = erste 32 Hex-Zeichen von SHA-256(`inhalt`).
 4. `inhalt` parsen und gegen das Schema prüfen (`packages/manifest`, `manifestSchema`).
-5. Alle Dateien aus `dateien` laden und ihre SHA-256 prüfen (Phase 5), erst dann umschalten. Schlägt etwas fehl: alten Stand behalten.
+5. Alle Dateien aus `dateien` laden und ihre SHA-256 prüfen, erst dann umschalten. Schlägt etwas fehl: alten Stand behalten.
 
 ### Inhalt (Schema 1)
 
@@ -121,7 +121,36 @@ Nach Verbindungsabbruch verbindet der Agent mit wachsender Pause neu (1 s bis 5 
 
 Was gerade läuft, rechnet der Player mit `aufloesen(planAus(manifest), jetzt)` aus `packages/schedule` und `packages/manifest` (Spec 9.2): Abschaltzeit → aus; sonst fester Eintrag → Playlist; sonst Rückfall.
 
-## 4. Status in der Verwaltung (Spec 6.2)
+### Dateien laden
+
+`GET https://gateway.signage.example.com:8443/v1/dateien/<sha256>` – nur Dateien aus dem aktuellen Manifest des Bildschirms.
+
+| Antwort | Bedeutung |
+|---|---|
+| `200` | ganze Datei, `ETag: "<sha256>"`, `Accept-Ranges: bytes` |
+| `206` mit `Content-Range` | Rest ab einer Stelle (Anfrage mit `Range: bytes=<start>-`), zum Fortsetzen |
+| `416` | Start hinter dem Dateiende: Teil-Datei verwerfen, neu laden |
+| `404` | nicht im Manifest dieses Bildschirms oder unbekannt |
+| `429` | zu viele Anfragen (600 je Player und Minute), `Retry-After` beachten |
+
+Der Agent lädt in `<sha256>.part`, setzt nach einem Abbruch dort fort, prüft Größe und SHA-256 der ganzen Datei und benennt erst dann um. Stimmt etwas nicht, wird die Datei verworfen. Umgeschaltet wird erst, wenn alle Dateien des neuen Manifests da sind.
+
+## 4. Der Agent auf dem Player
+
+Umsetzung in `agent/` (Go, nur Standardbibliothek). Auf `127.0.0.1:8173` bedient er den Kiosk – nur von diesem Gerät erreichbar (Loopback und lokaler `Host`):
+
+| Pfad | Zweck |
+|---|---|
+| `GET /` | Player-Oberfläche (`apps/player-web`) |
+| `GET /api/status` | `zustand` (`koppeln`, `bereit`, `gesperrt`), `code`, `manifest_version`, `neu_laden` (Zähler), `identifizieren_bis`, `logo`, `agent` |
+| `GET /api/manifest` | Inhalt des aktiven, geprüften Manifests |
+| `GET /medien/<sha256>` | Datei aus dem aktiven Manifest (mit `Range`) |
+| `GET /logo` | eigenes Logo vom Gerät, falls vorhanden |
+| `POST /api/lebenszeichen` | `{"zustand":"playlist"\|"rueckfall"\|"aus"\|"koppeln"}` alle 15 Sekunden: Watchdog und Display aus/an |
+
+Verhalten: Nach HTTP 403 oder Schließen mit 4003 verbindet der Agent nicht neu und spielt den letzten Stand weiter. Meldet sich die Oberfläche 90 Sekunden nicht, startet der Agent den Kiosk neu. In der Abschaltzeit (`zustand: "aus"`) schaltet er das Display aus, danach wieder an.
+
+## 5. Status in der Verwaltung (Spec 6.2)
 
 | Status | Bedingung |
 |---|---|

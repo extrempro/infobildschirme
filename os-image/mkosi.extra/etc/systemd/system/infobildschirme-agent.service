@@ -1,0 +1,32 @@
+[Unit]
+Description=Infobildschirme Agent
+Documentation=https://github.com/extrempro/infobildschirme
+After=network-online.target time-sync.target
+Wants=network-online.target
+
+[Service]
+User=infobildschirme-agent
+EnvironmentFile=/etc/infobildschirme/agent.env
+# Kennung des Images für die Verwaltung (schreibt build.sh)
+EnvironmentFile=-/etc/infobildschirme/image.env
+ExecStartPre=+/bin/sh -c 'cec-ctl -d /dev/cec0 --playback >/dev/null 2>&1 || true'
+ExecStart=/usr/local/bin/infobildschirme-agent
+Restart=always
+RestartSec=5
+# Der Agent braucht nur sein Datenverzeichnis, das Netz und die Messwerte aus /sys und /proc.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/infobildschirme
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

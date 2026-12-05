@@ -1,0 +1,13 @@
+# Erzeugt beim ersten Start den SSH-Host-Schlüssel dieses Geräts auf der Datenpartition.
+[Unit]
+Description=SSH-Host-Schlüssel erzeugen
+Before=ssh.service
+ConditionPathExists=!/var/lib/ssh/ssh_host_ed25519_key
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/install -d -m 0755 /var/lib/ssh
+ExecStart=/usr/bin/ssh-keygen -q -t ed25519 -N "" -f /var/lib/ssh/ssh_host_ed25519_key
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Startet Chromium im Kiosk-Modus auf der Oberfläche des Agents. Das Profil liegt im
+# flüchtigen Laufzeitverzeichnis: nach jedem Start ein frischer Browser.
+set -eu
+profil="${XDG_RUNTIME_DIR:-/run/kiosk}/chromium"
+rm -rf "$profil"
+exec /usr/bin/chromium \
+  --kiosk \
+  --ozone-platform=wayland \
+  --user-data-dir="$profil" \
+  --no-first-run \
+  --noerrdialogs \
+  --disable-infobars \
+  --disable-session-crashed-bubble \
+  --disable-translate \
+  --disable-sync \
+  --disable-background-networking \
+  --disable-component-update \
+  --disable-pinch \
+  --overscroll-history-navigation=0 \
+  --autoplay-policy=no-user-gesture-required \
+  --enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL \
+  --force-device-scale-factor=1 \
+  --window-size=1920,1080 \
+  http://127.0.0.1:8173/

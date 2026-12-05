@@ -3,7 +3,7 @@
 Automatisch: axe-core in jedem E2E-Test (Profile Desktop, Tablet, Handy), Ziel: keine Verstöße „serious“ und „critical“ (`e2e/tests/a11y.ts`). Lighthouse CI mit Barrierefreiheit ≥ 95 folgt (offen, siehe unten).
 Automatische Tests finden nur einen Teil der Probleme. Diese Checkliste wird bei jedem neuen Screen manuell geprüft.
 
-> **Stand:** Etappe 1, Phase 4 (Medien, Playlists, Zeitpläne). ✅ heißt: durch Umsetzung und automatische Tests belegt. ⚠️ heißt: umgesetzt, die manuelle Prüfung (Tastatur, Zoom, Screenreader, echte Geräte) steht aus.
+> **Stand:** Etappe 1, Phase 5 (Player-Oberfläche). ✅ heißt: durch Umsetzung und automatische Tests belegt. ⚠️ heißt: umgesetzt, die manuelle Prüfung (Tastatur, Zoom, Screenreader, echte Geräte) steht aus.
 
 Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 
@@ -29,6 +29,7 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 | Inhalte › Playlists (Liste, anlegen) | ✅ `inhalte.spec.ts` | ❌ | Zuweisung als Chip mit Wort („Entwurf“, „1 Eintrag“) |
 | Playlist (Folien, Reihenfolge, Dauer, Zeitplan, Einstellungen) | ✅ `inhalte.spec.ts` | ❌ | Reihenfolge mit Pfeil-Knöpfen (kein Ziehen, 2.5.7), Name nennt Folie und Richtung; der Fokus bleibt beim Verschieben am Knopf der Folie; Dauer-Feld mit verstecktem Label je Folie und Fehler am Feld |
 | Zeitpläne (Einträge, Abschaltzeit je Gruppe) | ✅ `inhalte.spec.ts` | ❌ | Je Gruppe ein Abschnitt (Landmark mit Gruppennamen); native Zeitfelder; Überschneidung als `role="alert"` mit Name des anderen Eintrags; Beenden mit Bestätigungsdialog |
+| Player-Oberfläche: Rückfall, Koppeln, Identifizieren (Quer- und Hochformat) | ✅ `e2e/player/player.spec.ts` (axe-core) | ❌ | Nicht bedienbar (öffentliche Anzeige): Kontrast aus den Bildschirm-Tokens, `lang="de"`, Uhr als `time`, Sicherheitsrand 5 %, keine Bewegung außer dem weichen Folienwechsel (bei „Bewegung reduzieren“ ohne). Bilder und Videos der Redaktion haben noch keinen Alternativtext (offen, mit den Vorlagen in Etappe 2) |
 | Fehlerseite (Kein Zugriff) | ✅ `rechte.spec.ts` (Inhalt) | ❌ | axe noch nicht auf der Fehlerseite |
 
 ## Prüfpunkte
