@@ -1,0 +1,15 @@
+**/node_modules
+**/.svelte-kit
+**/build
+**/dist
+**/test-results
+**/playwright-report
+.git
+.github
+deploy/secrets
+.env
+.env.*
+agent
+os-image
+e2e
+docs

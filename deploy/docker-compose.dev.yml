@@ -1,0 +1,6 @@
+# Nur für die lokale Entwicklung: Datenbank auf 127.0.0.1:5432 erreichbar machen.
+# docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up -d db worker
+services:
+  db:
+    ports:
+      - '127.0.0.1:5432:5432'
