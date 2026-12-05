@@ -1,0 +1,476 @@
+# Infobildschirme – Spezifikation
+
+Stand: Version 0.2 vom 05.12.2026 · Grundlage: klickbarer Entwurf, Architektur-Whiteboard, Design-Bausteine und die Entscheidungen aus der Planung.
+Diese Datei ist die Quelle der Wahrheit für den Funktionsumfang. Was hier nicht steht, wird nicht gebaut, ohne vorher nachzufragen. Offene Entscheidungen stehen in Abschnitt 20.
+
+Alle Beispiele in diesem Repository verwenden **Platzhalter** (Standort A, B, …, Mandant A, B, …, Produktion X, `example.com`, `10.0.0.0/24`). Echte Namen von Unternehmen, Personen, Standorten, Domains oder Adressen gehören nicht ins Repository.
+
+---
+
+## 1. Ziel und Umfang
+
+- Eigene Anwendung zur Steuerung von Infobildschirmen: mehrere öffentliche Bildschirme (Foyer, Kasse, Eingänge), dazu Bildschirme für das Intranet (Kantine, Flure, Personaleingang) und für einen weiteren Bereich C mit eigener Redaktion.
+- Inhalte: Trailer und Marketing-Videos **ohne Ton**, Plakate, Spielplan-Daten aus einer API, Intranet-News, Pläne aus Excel- und PDF-Dateien (Bereich C), Hinweise von Hand.
+- Randbedingungen vor Ort: unterschiedliche Display-Größen und Ausrichtungen (quer und hoch), teils **wenig Lüftung**, teils **schlechtes WLAN**. Daraus folgt: lüfterlose Player, alles wird vorab geladen und lokal abgespielt, ohne Netz läuft der letzte Stand weiter.
+- Nicht im Umfang (v1): Touch und Interaktion, Ton, Abspielnachweis (siehe 20), Anbindung an weitere Tools der IT, Verzeichnis-Synchronisation über SCIM.
+
+## 2. Begriffe
+
+| Begriff | Bedeutung |
+|---|---|
+| Bereich | Oberste Trennung der Inhalte: **Öffentlich**, **Intern**, **Bereich C**. Rechte, Inhalte, Bildschirme und Protokoll sind je Bereich getrennt (Row Level Security). |
+| Mandant | Unterteilung im Bereich Intern. Jeder interne Bildschirm gehört einem Mandanten. |
+| Gruppe | Bildschirme mit gleichem Zweck und gleichem Zeitplan, z. B. „Foyer“, „Kantine“. Zeitpläne und Layouts gelten je Gruppe. |
+| Bildschirm | Ein Display mit genau einem Player, Ausrichtung quer oder hoch. |
+| Player | Lüfterloser Mini-PC am Bildschirm mit Debian, Agent und Player-Oberfläche. |
+| Folie | Ein Element einer Playlist: Video, Bild, Dynamisch (Daten), Vorlage oder PDF-Seite, mit Dauer. |
+| Playlist | Geordnete Liste von Folien eines Bereichs. |
+| Vorlage | Im Code definierte Folienart mit festen Feldern und Gestaltungsregeln, z. B. „Produktion im Fokus“. |
+| Layout | Aufteilung des Bildschirms in Zonen, je Gruppe. |
+| Kampagne | Trailer/Plakat einer Produktion mit Zeitraum, Einblendung und Häufigkeit; belegt Plätze in Standard-Playlists. |
+| Zeitplan-Eintrag | Regel, wann welche Playlist in einer Gruppe läuft (Standard oder Sonder). |
+| Ebene | Rangfolge der Zeitpläne: Notfall > Sonder > Standard > Rückfall. |
+| Ausnahme | Kalendertage mit abweichender Regel, z. B. Feiertage, Spielpause. |
+| Abschaltzeit | Zeit, in der die Displays aus sind. |
+| Rückfall | Logo, Uhr und Datum – wenn sonst nichts gilt. Nie ein schwarzer Bildschirm außer in der Abschaltzeit. |
+| Manifest | Vom Server erzeugtes Paket je Bildschirm mit allem, was der Player zum Abspielen braucht. |
+
+## 3. Architektur
+
+```
+Browser (Verwaltung) ──HTTPS──▶ Server (SvelteKit) ──▶ PostgreSQL (RLS)
+                                   │      │
+                                   │      └─▶ Jobs (pg-boss) ─▶ Medien-Worker (ffmpeg, sharp, poppler, SheetJS)
+                                   │                          ─▶ Spielplan-API, Intranet
+                                   ▼
+                          Player-Gateway (WebSocket, mTLS)
+                                   ▲  ausgehend vom Player
+                                   │
+             Player: Agent (Go) ── lokaler Server ── Chromium-Kiosk (cage) ── Display (HDMI, CEC/LAN/RS-232)
+```
+
+### 3.1 Server
+- **SvelteKit + TypeScript** auf **Node 24 LTS**, eine Anwendung für Verwaltungsoberfläche und API.
+- **PostgreSQL 19** mit **Row Level Security** für Bereiche und Mandanten. Jede Anfrage setzt die Rolle und die erlaubten Bereiche der Sitzung; Abfragen ohne diese Werte liefern nichts.
+- **pg-boss 12** für Hintergrundaufträge (Abschnitt 15.3), läuft im eigenen Worker-Container mit demselben Code.
+- **Medien-Worker:** ffmpeg (Video prüfen, Ton entfernen, umrechnen), sharp/libvips (Bilder, Ausschnitte), poppler (PDF → Bilder), SheetJS Community Edition (Excel; Bezug von `cdn.sheetjs.com`, nicht aus npm).
+- **Dateien:** Docker-Volume, abgelegt nach SHA-256 (gleiche Datei = ein Objekt). Optional S3-kompatibler Object Storage des Hosters, einstellbar.
+- **Messwerte:** Endpunkt im Prometheus-Format für das Monitoring (Player-Status, Abrufe, Jobs, Sicherung).
+- **Betrieb:** Docker beim Cloud-Hoster, fertige Images aus der Container-Registry, Konfiguration über Umgebungsvariablen und Docker-Secrets.
+
+### 3.2 Player-Gateway
+- WebSocket über TLS mit **gegenseitiger Zertifikatsprüfung (mTLS)**. Die Zertifikate stellt eine **eigene CA** der Anwendung beim Koppeln aus.
+- **Nur der Player baut die Verbindung auf**, ausgehend über das Internet. Kein eingehender Port am Player.
+- Nachrichten (JSON, versioniert): `hello` (Player meldet Version, Image, Speicher), `manifest` (neue Version verfügbar), `command` (Befehl mit ID), `ack` (Ergebnis), `heartbeat` (alle 30 s, mit Messwerten), `screenshot` (Bild hochladen), `log` (Auszug auf Anforderung).
+- Gesperrte Zertifikate stehen in einer Sperrliste, die das Gateway bei jeder Verbindung prüft.
+- **CA-Aufbau:** Wurzel-CA mit 10 Jahren Laufzeit, Schlüssel **offline** im Passwort-Tresor (nur zum Signieren einer neuen Zwischen-CA). Zwischen-CA mit 3 Jahren Laufzeit, Schlüssel als Docker-Secret auf dem Server; sie signiert die Gerätezertifikate. Der Wechsel der Zwischen-CA wird 6 Monate vor Ablauf vorbereitet; die neue Kette kommt per Update auf die Player, bevor sie benutzt wird.
+
+### 3.3 Player
+- **Hardware:** lüfterloser Mini-PC mit Intel N150/N355 (VA-API), 8 GB RAM, SSD, TPM 2.0, LAN (WLAN nur als Notlösung), Ausgabe in 1080p auch auf 4K-Panels. Pilot: zwei Geräte unterschiedlicher Hersteller.
+- **Betriebssystem:** Debian 13 minimal, Systempartition schreibgeschützt (Overlay), `unattended-upgrades` mit Neustart zwischen 3 und 4 Uhr, Secure Boot, verschlüsselter Datenträger, USB und BIOS gesperrt.
+- **Anzeige:** `cage` (Wayland-Kiosk) mit Chromium im Kiosk-Modus, Videowiedergabe per VA-API. Plan B, falls Videos ruckeln: mpv für Video-Zonen.
+- **Agent (Go, systemd-Dienst):**
+  - Verbindung zum Gateway, Kopplung, Zertifikat im TPM.
+  - Synchronisation von Manifest und Dateien mit Prüfsummen, fortsetzbar; große Dateien im Nacht-Fenster.
+  - Lokaler HTTP-Server (nur `localhost`) liefert Player-Oberfläche, Manifest und Medien an Chromium.
+  - Display-Steuerung: HDMI-CEC, wo verfügbar LAN oder RS-232 des Displays.
+  - Screenshots (`grim`), Logs (journald), Messwerte (Temperatur, Speicher, Netz, Signal), Watchdog (startet Chromium neu, wenn die Oberfläche hängt).
+- **Player-Oberfläche (Svelte, `apps/player-web`):** spielt aus dem lokalen Manifest; berechnet Ebene, Playlist und Folie selbst – auch ohne Netz.
+- **Fernzugriff:** SSH nur über das VPN und nur für die IT.
+
+## 4. Bereiche, Mandanten, Rollen und Rechte
+
+### 4.1 Bereiche
+| Bereich | Bildschirme (Beispiel) | Inhalte | Datenquelle |
+|---|---|---|---|
+| Öffentlich | Foyer, Kasse, Eingänge | Kampagnen, Playlists, Vorlagen | Spielplan-API |
+| Intern | Kantine, Flure, Personaleingang | Intranet-News, Playlists, Vorlagen | Intranet |
+| Bereich C | Gruppe C1, Gruppe C2 | Pläne & Dateien, Playlists, Vorlagen | Upload (Excel, PDF) |
+
+- **Leitplanke:** Inhalte aus dem Intranet laufen nur auf Bildschirmen im Bereich Intern. Der Server lehnt jede Zuweisung an andere Bereiche ab.
+- **Mandanten (Intern):** Ein interner Bildschirm zeigt die News seines Mandanten und die zentralen News „für alle“.
+
+### 4.2 Rollen
+Rollen werden je Bereich vergeben. Personen mit Firmenkonto erhalten sie über Gruppen des Identity Providers, lokale Konten über die Einladung.
+
+| Rolle | Geltung | Darf |
+|---|---|---|
+| Verwaltung (IT) | alle Bereiche | Alles: Bildschirme koppeln und steuern, Layouts, Datenquellen, Feldzuordnung, Benutzer und Rollen, Protokoll vollständig, Datensicherung. |
+| Bildschirme pflegen | je Standort | Bildschirme des Standorts steuern (Befehle, Display aus), Inhalte zuweisen. |
+| Redaktion / Marketing | je Bereich | Inhalte, Kampagnen, Playlists, Zeitpläne des Bereichs; Medien hochladen. |
+| Notfall auslösen | je Bereich | Nur den Notfall-Knopf für die Bildschirme des Bereichs. |
+| Lokale Redaktion (Bereich C, extern) | ein Bereich | Wie Redaktion, nur im eigenen Bereich; lokales Konto mit zweitem Faktor. |
+
+- Bearbeiten-Knöpfe erscheinen nur mit dem passenden Recht (weggelassen, nicht ausgegraut).
+- Der Server prüft jedes Recht selbst; die Oberfläche ist keine Sicherheitsgrenze.
+- Rollenänderungen wirken sofort, auch in laufenden Sitzungen, und stehen im Protokoll (vorher/nachher).
+
+## 5. Anmeldung und Konten
+
+### 5.1 Firmenkonto (SSO)
+- OpenID Connect gegen den Identity Provider; Rollen und Bereiche aus Gruppenmitgliedschaften (per API des Identity Providers gelesen).
+- Den zweiten Faktor prüft der Identity Provider.
+
+### 5.2 Lokale Konten
+- Nur per **Einladung** durch die Verwaltung (Link 7 Tage gültig), für Bereich C und externe Partner.
+- Passwort mit **Argon2id**, **zweiter Faktor Pflicht**: Passkey (WebAuthn, SimpleWebAuthn) oder TOTP (otplib v13).
+- Nach 3 Fehlversuchen beim zweiten Faktor Sperre für 15 Minuten; jeder Fehlversuch im Protokoll.
+- „Passwort vergessen“: Zurücksetzen per E-Mail-Link (in v1 kann das die IT von Hand auslösen).
+- Felder mit `autocomplete` (`username`, `current-password`, `one-time-code`), Einfügen erlaubt (WCAG 3.3.8).
+
+### 5.3 Sitzungen
+- Sitzungs-Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, serverseitig gespeichert.
+- Läuft die Sitzung ab, erscheint die Anmeldeseite mit „Erneut anmelden“ und führt nach der Anmeldung auf dieselbe Seite zurück.
+- Nach dem Abmelden: „Du bist abgemeldet“ mit Hinweis, dass die Anmeldung beim Identity Provider bestehen bleibt.
+
+### 5.4 Anmeldeseite
+Nach dem Baustein „Anmeldung“ der Design-Bausteine: links dunkle Fläche mit Bild (Querbildschirm an Deckenseilen, Stele auf Standfuß) und Bereichs-Symbolen, rechts die Karte mit „Mit Firmenkonto anmelden“ als Primärknopf; lokale Konten hinter „Mit lokalem Konto anmelden“. Das Bild wechselt weich die Folie, bei „Bewegung reduzieren“ steht es still. Bewusste Ausnahme zu WCAG 2.2.2 (kein Pause-Knopf), in der Checkliste geführt.
+
+## 6. Bildschirme und Player
+
+### 6.1 Koppeln, Erneuern, Neu koppeln, Gerät tauschen
+
+**Erstkopplung**
+1. Ein neuer Player ohne Zertifikat zeigt am Display einen **Kopplungscode** (6 Zeichen) und erzeugt im TPM ein Schlüsselpaar.
+2. Der Agent meldet sich am Kopplungs-Endpunkt (TLS nur serverseitig) mit Code, Zertifikatsanfrage (CSR) und der **Gerätekennung des TPM** (Hash des Endorsement-Schlüssels).
+3. Die Verwaltung gibt den Code ein und legt Name, Standort, Gruppe, Ausrichtung und ggf. Mandant fest.
+4. Der Server signiert die CSR mit der Zwischen-CA (Gültigkeit **1 Jahr**), speichert die Gerätekennung am Bildschirm und der Agent verbindet sich danach per mTLS.
+
+**Automatische Erneuerung**
+1. Der Agent prüft täglich das Ablaufdatum. Ab **30 Tagen vor Ablauf** erzeugt er im TPM ein neues Schlüsselpaar und sendet eine CSR über die bestehende, noch gültige mTLS-Verbindung.
+2. Der Server signiert nur, wenn der Player nicht gesperrt ist und die Gerätekennung zur gespeicherten passt.
+3. Der Agent prüft die Verbindung mit dem neuen Zertifikat und schaltet erst dann um; das alte bleibt bis zu seinem Ablauf gültig.
+4. Jede Erneuerung steht im Protokoll. Ist ein Zertifikat 14 Tage vor Ablauf noch nicht erneuert, erscheint der Bildschirm unter „Braucht Aufmerksamkeit“ und das Monitoring meldet es.
+- **Keine Nachfrist:** Ein abgelaufenes Zertifikat wird nicht mehr zur Erneuerung angenommen. Der Player muss neu gekoppelt werden.
+
+**Neu koppeln (gleiches Gerät, aus der Ferne)**
+1. Lehnt das Gateway das Zertifikat ab (abgelaufen, nach CA-Wechsel), wechselt der Agent in den Kopplungsmodus. Der Player **spielt dabei den letzten Stand weiter** und zeigt den Kopplungscode klein innerhalb des Sicherheitsrands.
+2. Der Agent meldet sich am Kopplungs-Endpunkt mit neuer CSR, Gerätekennung und Code.
+3. Der Bildschirm erscheint in der Verwaltung als **„Kopplung nötig“** (auch unter „Braucht Aufmerksamkeit“). „Neu koppeln“ zeigt das wartende Gerät mit dem Hinweis „gleiche Hardware wie bisher“, Zeitpunkt und Netz der Anfrage.
+4. Die IT bestätigt mit frischer Anmeldung; der Server stellt ein neues Zertifikat aus. Name, Gruppe, Layout und Verlauf bleiben erhalten. Protokoll: „Player neu gekoppelt (gleiche Hardware)“.
+- Ein gesperrter Player kann nicht neu gekoppelt werden, solange die Sperre nicht bewusst aufgehoben ist.
+
+**Gerät tauschen (anderes Gerät, vor Ort)**
+- Passt die Gerätekennung nicht (neuer Mini-PC, neue Hauptplatine), gibt es am bestehenden Bildschirm „Gerät tauschen“: Code vom Display des neuen Geräts eingeben, mit frischer Anmeldung bestätigen. Das alte Zertifikat wird gesperrt, das neue Gerät übernimmt alle Einstellungen. Protokoll: „Gerät getauscht“ mit alter und neuer Kennung.
+
+**Sperren und Ausmustern**
+- **Sperren:** Zertifikat widerrufen (Sperrliste); das Gerät kann sich nicht mehr verbinden. **Ausmustern:** Eintrag archivieren.
+
+**Regeln**
+- Kein Gerät koppelt sich ohne Bestätigung durch die IT, auch nicht bei gleicher Hardware.
+- Kopplungscodes verfallen nach 15 Minuten; Versuche sind begrenzt (Ratenbegrenzung je Gerät und IP). Wartende Geräte ohne Bestätigung verschwinden nach 24 Stunden.
+- Das Detail eines Bildschirms zeigt „Gerät und Zertifikat“: gültig bis, Beginn der automatischen Erneuerung, Gerätekennung (gekürzt), gekoppelt am; dazu „Gerät tauschen“ und bei Bedarf „Neu koppeln“.
+
+### 6.2 Status
+| Status | Bedingung |
+|---|---|
+| Online | Heartbeat innerhalb der letzten 2 Minuten, Messwerte im Rahmen |
+| Warnung | online, aber z. B. Temperatur über Schwelle (Vorschlag 70 °C), Speicher fast voll, Signal schwach |
+| Offline | kein Heartbeat seit mehr als 5 Minuten; Alarm ans Monitoring nach 15 Minuten während der Sendezeit |
+| Kopplung nötig | Zertifikat abgelaufen oder abgelehnt; der Player wartet auf „Neu koppeln“ |
+
+### 6.3 Befehle
+Seite neu laden, Player neu starten, Display aus/an, Testbild, Identifizieren (Name groß auf dem Display), Screenshot anfordern, Logs anfordern. Jeder Befehl hat eine ID, ein Ergebnis (`ack`) und steht im Protokoll. Befehle an mehrere Bildschirme (Flotte) zeigen vorher die Anzahl.
+
+### 6.4 Seiten
+- **Bildschirme:** Liste mit Filter nach Gruppe und Umschalter **Liste | Wand**. Wand: Kacheln im richtigen Format mit Status und aktuellem Inhalt.
+- **Detail:** Status, Vorschau, Fakten (Auflösung, Ausrichtung, Verbindung, Signal, Temperatur, Speicher, letzte Meldung, Mandant), Befehle, „Diagnose öffnen“, **„Großansicht“**.
+- **Großansicht:** bildschirmfüllend im richtigen Format; Umschalter **Vorschau** (Soll: Player-Oberfläche im Browser mit dem Manifest des Bildschirms, wechselt automatisch) und **Screenshot** (Ist: Standbild vom Player mit Uhrzeit, „Neuen Screenshot anfordern“). Seitenleiste: was läuft (Ebene, Playlist, Folie x von n), als Nächstes, Hinweise (übersprungene Folien ohne Hochformat, Temperatur, offline). Blättern zum vorigen/nächsten Bildschirm.
+- **Flotte & Diagnose (IT):** Übersicht aller Player mit Version, Ring, Messwerten; Diagnose je Player mit Reitern System, Netzwerk, Wiedergabe, Ereignisse & Logs; Verläufe als Diagramme.
+- **Layouts & Zonen:** Layout je Gruppe (Abschnitt 7.3).
+
+### 6.5 Synchronisation
+- Ändert sich etwas, baut der Server das Manifest der betroffenen Bildschirme neu und meldet die neue Version über das Gateway.
+- Der Agent lädt Manifest und fehlende Dateien (nach SHA-256), prüft Prüfsummen und schaltet erst um, wenn alles vollständig ist.
+- Große Dateien (Videos) im **Nacht-Fenster 1–5 Uhr**, auf Wunsch sofort. Kleine Datenpakete (Termine, News) sofort.
+- Abgebrochene Downloads werden fortgesetzt. Nicht mehr benötigte Dateien löscht der Agent nach 7 Tagen oder wenn der Speicher knapp wird.
+- **Ohne Netz** spielt der Player den letzten Stand weiter und blendet vergangene Termine selbst aus.
+
+### 6.6 Updates
+- Debian-Pakete über `unattended-upgrades` (nachts).
+- Agent und Player-Oberfläche als Release vom Server, **in Ringen**: Ring 0 (Staging-Gerät), Ring 1 (Pilot), Ring 2 (alle). Nach dem Update Gesundheitsprüfung (Oberfläche läuft, Heartbeat kommt); schlägt sie fehl, **automatisches Zurücksetzen** auf die vorige Version.
+
+### 6.7 Manifest
+JSON je Bildschirm, versioniert und signiert:
+- Bildschirm (ID, Ausrichtung, Auflösung, Zeitzone `Europe/Berlin`), Layout mit Zonen.
+- Abschaltzeit, Zeitplan-Einträge, Ausnahmen mit konkreten Daten für die nächsten 60 Tage.
+- Playlists mit Folien (Art, Dauer, Datei-Referenzen mit SHA-256, Vorlage und Felder, Hochformat ja/nein).
+- Daten-Schnappschüsse für dynamische Folien (Termine der nächsten 30 Tage, News), mit Zeitstempel.
+- Notfall-Zustand.
+Der Player berechnet daraus selbst, was gerade gilt (Abschnitt 9.2).
+
+## 7. Inhalte
+
+### 7.1 Folienarten
+| Art | Quelle | Hinweise |
+|---|---|---|
+| Video | Upload | ohne Ton (Tonspur wird entfernt), H.264 1080p als Abspielformat |
+| Bild | Upload | Ausschnitte quer/hoch über Fokuspunkt |
+| Dynamisch | Datenquelle | z. B. „Spielplan heute“, „Diese Woche“, „News für Bildschirme“ |
+| Vorlage | Formular oder Datenquelle | Abschnitt 7.4 |
+| PDF | Upload | je Seite eine Folie (in Bilder umgewandelt) |
+
+Folienarten haben feste Farben (Design-Bausteine: KindTag).
+
+### 7.2 Playlists
+- Assistent in vier Schritten: **Grunddaten** (Name, Ausrichtung quer/hoch/beides, leer oder Kopie einer bestehenden Playlist) → **Folien** (aus Kampagnen, Medien, Vorlagen, Dynamisch hinzufügen; Reihenfolge mit Pfeil-Knöpfen, kein Ziehen nötig) → **Zuweisen** (Gruppen; Standard mit Tagen und Zeitfenster, Sonder-Zeitplan mit Termin, oder ohne Zuweisung als Entwurf) → **Prüfen** (Zusammenfassung, Hinweise, Vorschau quer/hoch).
+- Eine Zuweisung legt die passenden Zeitplan-Einträge an (Abschnitt 9). Überschneidungen zeigt die Zeitplan-Prüfung.
+- Folien ohne Hochformat-Fassung werden auf Hochformat-Bildschirmen übersprungen; die Prüfung nennt die betroffenen Bildschirme.
+
+### 7.3 Layouts und Zonen
+| Layout | Zonen | Zweck |
+|---|---|---|
+| Vollbild + Fußleiste | Haupt, Fuß | Trailer fast bildschirmfüllend, unten Uhr und Laufband |
+| Haupt + Seitenleiste | Haupt, Seite, Fuß | rechts dauerhaft Infos, z. B. „Heute im Spielplan“ |
+| Medien + Infos | Haupt, Seite, Fuß | halb Bild/Video, halb Infos – gut für Stelen |
+| Vollbild | Haupt | nur die Playlist, z. B. am Premierenabend |
+- Je Layout eine Fassung für quer und hoch. Layout je Gruppe; die Vorschau zeigt alle betroffenen Bildschirme.
+
+### 7.4 Vorlagen
+- **Vorlagen baut die Entwicklung**, nicht die Redaktion. Jede Vorlage ist eine Svelte-Komponente in `apps/player-web` mit einer Felddefinition:
+  ```ts
+  export const fokus = defineVorlage({
+    name: "Produktion im Fokus",
+    formate: ["quer", "hoch"],
+    quelle: "produktion",
+    felder: {
+      titel:      { typ: "text", pflicht: true, maxZeilen: 3, stufen: [112, 92, 72] },
+      untertitel: { typ: "text", maxZeilen: 2 },
+      team:       { typ: "liste", von: "leitung", max: 4 },
+      termine:    { typ: "termine", max: [3, 5] },
+      bild:       { typ: "bild", fokuspunkt: true, nachweis: "pflicht" },
+    },
+  });
+  ```
+- Vorlagen kennen nur das **eigene Datenmodell** (Abschnitt 8.2), nie die API direkt.
+- Vorlagen v1: Produktion im Fokus, Nächste Premiere (Countdown), Heute im Spielplan, Diese Woche, Hinweis (Titel und Text von Hand), Intranet-News, Tagesplan (Excel), PDF-Aushang. Die Gestaltungsregeln stehen in den Design-Bausteinen (Abschnitt 13).
+- Die Redaktion wählt Vorlage, Produktion und Optionen (Anzahl Termine, Bild an/aus, Spielstätte, was bei leeren Terminen geschieht) und kann einzelne Felder überschreiben.
+- Jede Vorlage hat E2E-Tests für Grenzfälle: längster Titel, kein Bild, keine Termine, Hochformat.
+
+### 7.5 Kampagnen (Bereich Öffentlich)
+Assistent in fünf Schritten:
+1. **Produktion** aus der Spielplan-API wählen (Hinweis, wenn es schon eine Kampagne gibt oder nur noch heute gespielt wird). **Start** und **Ende**; Vorschlag „bis zur letzten Vorstellung“ – verlängert sich, wenn Termine dazukommen.
+2. **Material:** Querformat (Pflicht) hochladen; Prüfung von Auflösung, Codec, Länge, Ton wird entfernt, Umrechnung ins Abspielformat. Hochformat: eigene Datei, Ausschnitt aus dem Querformat, Vorlage „Produktion im Fokus“ oder nicht zeigen (mit Liste der betroffenen Bildschirme). **Rechte bis** (Pflicht); Bildnachweis aus der API.
+3. **Einblendung** über dem Video: aus den Termindaten (z. B. „Premiere 23.01. · Tickets an der Kasse“), eigener Text (höchstens 60 Zeichen) oder keine; automatischer Wechsel laut Kartenstatus („Restkarten“, „Ausverkauft“, „Heute zum letzten Mal“) an/aus.
+4. **Wo und wie oft:** Bildschirmgruppen, Häufigkeit (jede 2., 3. oder 5. Folie), Tageszeiten (ganztags, ab 16 Uhr, 2 Stunden vor Vorstellungsbeginn).
+5. **Prüfen:** Zusammenfassung und Hinweise (Fehlendes rot, Hochformat/Rechte gelb/blau); Verteilung im Nacht-Fenster oder sofort; **Veröffentlichen**.
+- Die Kampagne endet automatisch bei der letzten Vorstellung oder am Rechte-Ende, je nachdem, was früher ist.
+- Eine Kampagne ist keine eigene Playlist: Sie belegt Plätze in den Standard-Playlists der gewählten Gruppen. Sonderprogramm und Notfall gehen vor.
+- Die Liste zeigt je Kampagne Zeitraum, Fassungen, Rechte, Warnungen und den Verteilungsstand („bereit auf 17 von 18“).
+
+### 7.6 Intranet-News (Bereich Intern)
+- News mit dem Häkchen „auf Bildschirmen zeigen“ werden übernommen, mit Bild und Mandant („für alle“ oder ein Mandant).
+- Nur freigegebene Inhalte, nie personenbezogene Daten.
+
+### 7.7 Pläne und Dateien (Bereich C)
+- **Excel-Import:** Datei hochladen; beim ersten Mal Spalten zuordnen (nicht benötigte Spalten, z. B. Freitext mit Begründungen, werden verworfen); Vorschau mit Gültigkeitsdatum und nicht lesbaren Zeilen; „Übernehmen“. Kürzel von Personen sind personenbezogen und nur auf Bildschirmen in Räumen für Beschäftigte erlaubt.
+- **PDF:** wird je Seite in ein Bild umgewandelt, mit Gültigkeitszeitraum.
+- Später möglich: überwachter Cloud-Ordner statt Upload.
+
+## 8. Datenquellen
+
+### 8.1 Spielplan-API
+- Abruf alle **5 Minuten** durch den Worker. Zugangsdaten nur auf dem Server; Player fragen die API nie selbst.
+- Geliefert werden (laut Planung): Produktionen, Termine, Terminarten, Kartenstatus, Bilder, Bildnachweise. Die echten Feldnamen kommen mit einer Beispiel-Antwort und werden in der Feldzuordnung hinterlegt.
+- **Terminarten:** In der Verwaltung wird nur festgelegt, wie eine Terminart erscheint (normal, hervorgehoben, Hinweis). Neue Terminart ohne Regel: läuft als „Vorstellung“, Hinweis in der Datenquelle.
+- **Bilder:** einmal geladen, zwischengespeichert, in Quer, Hoch und Seitenleiste umgerechnet; Fokuspunkt übernehmen. Zu kleines Bild: Warnung mit Möglichkeit für ein Ersatzbild.
+- **Plausibilitätsprüfung:** Liefert die API keine oder mehr als 50 % weniger Termine als beim letzten Abruf, bleibt der letzte gute Stand aktiv; Meldung an die IT und Eintrag im Abruf-Protokoll.
+- **Neue Produktion:** erscheint sofort in den Spielplan-Listen; zusätzlich Hinweis „Neu in der API“ in der Übersicht mit „Fokus-Folie anlegen“ und „Kampagne anlegen“.
+- **Abruf-Protokoll** auf der Seite Datenquelle (Zeit, OK/Fehler, Anzahl Termine, Änderungen). Bei Ausfall laufen die zuletzt bekannten Daten weiter.
+
+### 8.2 Feldzuordnung
+- Seite „Datenquelle › Feldzuordnung“ (nur IT). Ordnet API-Felder den Feldern des eigenen Datenmodells zu, mit Umwandlung:
+
+| Feld | Pflicht | Genutzt in | Umwandlung (Beispiel) |
+|---|---|---|---|
+| Titel | ja | Fokus, Premiere, Heute, Woche | – |
+| Untertitel | | Fokus, Premiere | – |
+| Leitungsteam | | Fokus | nur Leitungsrollen, höchstens 4 |
+| Besetzung | | Fokus | Namen mit Komma verbinden |
+| Bild | ja | Fokus, Premiere | größtes Bild, Fokuspunkt übernehmen |
+| Bildnachweis | ja (bei Bild) | überall mit Bild | „Foto: “ voranstellen |
+| Spielstätte | | Fokus, Heute, Woche | – |
+| Termine | ja | alle Spielplan-Vorlagen | Datum, Uhrzeit; Vergangenes ausblenden |
+| Terminart | | Hinweis am Termin | über die Anzeige-Regeln |
+| Kartenstatus | | Heute, Einblendung | „Ausverkauft“, „Restkarten“ |
+
+- Vorschau mit einer wählbaren Produktion und Abdeckung je Feld („4 von 5“). Prüfung über alle Produktionen: Ist ein Pflichtfeld bei einer Produktion leer, wird nicht gespeichert (Ausnahme Bildnachweis: dort Ersatzbild).
+- Ändert sich die API, wird nur die Zuordnung angepasst; alle Vorlagen laufen weiter.
+
+### 8.3 Intranet
+Abgleich der freigegebenen News (und Speisepläne je Standort, sofern genutzt) mit dem Intranet; Anzeige von Status, Anzahl aktiver News und Mandanten auf der Seite Datenquelle.
+
+## 9. Zeitpläne
+
+### 9.1 Seite
+Je Gruppe:
+- **Woche:** je Tag eine Leiste von 0 bis 24 Uhr; Standard mit fester Uhrzeit, Standard aus dem Spielplan, Abschaltzeit, Überschneidungen markiert. Dieselben Angaben als Liste („Einträge“) für Screenreader.
+- **Einträge:** Liste mit „Bearbeiten“ und „Beenden“ (mit Rückfrage). **„+ Eintrag“:**
+  - **Standard:** Playlist, Tage (einzeln oder täglich/Mo–Fr/Sa–So), Uhrzeit fest oder **aus dem Spielplan** („ab Einlass bis Vorstellungsende“, nur an Vorstellungstagen), Gültigkeit (unbefristet, bis Spielzeitende, bis Datum).
+  - **Sonder-Zeitplan:** Playlist, Termin, Uhrzeit. Schaltet das Display auch in der Abschaltzeit ein.
+  - Bei **Überschneidung** zweier fester Standard-Einträge wird nicht gespeichert; die Meldung nennt den anderen Eintrag. Teilweise in der Abschaltzeit: Warnung.
+- **Abschaltzeit:** aus ab, wieder an um, Wochenende aus, „bei Vorstellungen bis 30 Minuten nach Ende an“ (je Bereich abschaltbar).
+- **Ausnahmen:** gesetzliche Feiertage (Kalender), Heiligabend, Spielpause (Spielzeitkalender), eigener Ferienkalender je Bereich (z. B. Bereich C); je Ausnahme „Wochenplan gilt“, „Nur Rückfall“ oder „Displays aus“.
+- **Prüfung:** Überschneidungen und Lücken (Sendezeit ohne Playlist → nur Rückfall).
+- **Ebenen** und **Zeitreise-Vorschau** (was läuft zu einem gewählten Zeitpunkt).
+- Die Spielzeit (Geschäftsjahr) ist einstellbar, Vorgabe 01.08. bis 31.07.
+
+### 9.2 Auflösung (Player und Vorschau rechnen gleich)
+Für Bildschirm, Datum und Uhrzeit:
+1. Notfall aktiv für diesen Bildschirm → **Notfall-Einblendung**.
+2. Sonder-Eintrag am Datum, Uhrzeit im Fenster → **Sonder-Playlist** (auch in der Abschaltzeit).
+3. Ausnahme am Datum mit „Displays aus“ → **aus**; mit „Nur Rückfall“ → **Rückfall**.
+4. In der Abschaltzeit (inkl. Wochenende, Verlängerung bei Vorstellungen) → **aus**.
+5. Standard „aus dem Spielplan“ an einem Vorstellungstag im Fenster → diese Playlist.
+6. Standard mit fester Uhrzeit → diese Playlist.
+7. Sonst → **Rückfall** (Logo, Uhr, Datum).
+Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, die Server (Vorschau, Zeitreise) und Player nutzen.
+
+## 10. Notfall
+- Knopf „Notfall“ in der Kopfzeile für berechtigte Rollen. Wahl von Bereich, Ziel (alle Bildschirme des Bereichs, Standort, Gruppe) und Text (vordefinierte Texte, z. B. „Bitte verlassen Sie das Gebäude …“).
+- Bestätigung, dann sofort über das Gateway; Darstellung vollflächig (Design-Bausteine: `screen-emergency`), kein Wechsel, kein Logo.
+- Bleibt, bis jemand „Notfall beenden“ wählt. Auslösen und Beenden mit Text, Ziel und Dauer im Protokoll.
+- Die Einblendung **ergänzt** die Alarmierung und ersetzt sie nie. Abstimmung mit Brandschutz und Sicherheitsbeauftragten vor dem Pilot.
+
+## 11. Übersicht (Startseite)
+- Kennzahlen (Bildschirme online, aktive Kampagnen, Folien im Umlauf), „Braucht Aufmerksamkeit“ (offline, Warnung, „Neu in der API“, fehlende Fassungen), was gerade läuft je Gruppe, Kampagnen-Verteilung.
+- Redaktion sieht nur ihren Bereich und keine technischen Kennzahlen.
+
+## 12. Protokoll und Datensicherung
+
+### 12.1 Protokoll (Audit-Log)
+- **Nur anhängen**; in der App kein Ändern oder Löschen. Einzige Ausnahme: die Aufbewahrungsfrist.
+- Felder: Zeitpunkt, Person (ID und Anzeigename), Bereich, Aktion, Objekt, Ergebnis (OK, Fehler, Abgelehnt), Details (vorher/nachher), gekürzte IP.
+- Protokolliert: Anmeldung und Abmeldung inkl. Fehlversuche; Veröffentlichen/Ändern von Playlists, Kampagnen, Zeitplänen, Feldzuordnung; **Notfall ausgelöst/beendet**; Befehle an Player; Koppeln, Erneuern, Neu koppeln, Gerät tauschen, Sperren, Ausmustern; Benutzer, Rollen, Einladungen; Uploads; Exporte; Screenshot-Anforderungen; Änderungen an Aufbewahrung und Datensicherung.
+- **Aufbewahrung** 90 Tage, einstellbar 30 bis 3650 Tage. Ein stündlicher Auftrag löscht ältere Einträge und protokolliert die Bereinigung; die Datenbank lässt das Löschen nur diesem Auftrag und nie für Einträge unter 30 Tagen zu.
+- **Sicht:** IT alles, Bereichsverwaltung nur der eigene Bereich (RLS), Redaktion kein Zugriff.
+- Seite „Verwaltung › Protokoll“: Filter nach Zeitraum, Bereich, Art, Suche; Details je Eintrag; **Excel-Export** (der Export steht selbst im Protokoll).
+- **Technische Logs** getrennt und ohne Personendaten: Player-Logs (journald, in der Diagnose), Server-Logs (Monitoring), je 14 Tage.
+- Das Protokoll ist personenbezogen; Zweck, Leserechte und Aufbewahrung regelt die Vereinbarung mit dem Betriebsrat.
+
+### 12.2 Datensicherung
+- **Im Worker eingebaut:** täglich zur eingestellten Uhrzeit (Vorgabe 03:15, Europe/Berlin), höchstens ein geplanter Versuch je Tag, zusätzlich „Jetzt sichern“ und per Kommando.
+- Je Lauf: `pg_dump` (Custom-Format) und Archiv der **neu hinzugekommenen Dateien** (inkrementell über SHA-256), beide mit GnuPG symmetrisch verschlüsselt (AES-256); Passphrase im Docker-Secret `backup_key`, getrennt vom App-Schlüssel; `info.json` mit Version, Revision und SHA-256.
+- Ziel: Volume `backups` **und Kopie außer Haus** (Object Storage des Hosters, anderes Rechenzentrum). Ohne Kopie außer Haus rote Warnung.
+- Aufbewahrung als Anzahl Läufe (Vorgabe 14).
+- **Zurückspielen** nur per Kommando bei angehaltener App (`signage-backup wiederherstellen <Lauf>`), Datenbank in einer Transaktion; Anleitung in `deploy/README.md` und auf der Seite.
+- **Restore-Test** einmal im Quartal auf der Staging-Instanz; die Seite zeigt das Datum und meldet, wenn er fällig ist.
+- **Schlüssel der Wurzel-CA** nicht im normalen Backup: verschlüsselt und offline im Passwort-Tresor; „Ablage geprüft“ mit Datum. Den Schlüssel der Zwischen-CA sichert die IT wie die anderen Docker-Secrets getrennt im Passwort-Tresor.
+- Player brauchen kein Backup (Image neu aufspielen, koppeln).
+- Seite „Verwaltung › Datensicherung“ (nur IT): Kennzahlen, Läufe, Einstellungen, Zurückspielen, CA-Schlüssel. Fehlgeschlagener Lauf: Alarm ans Monitoring und Protokolleintrag.
+
+## 13. Gestaltung
+- Verbindlich sind die **Design-Bausteine „Infobildschirme – Design-Bausteine“**: Tokens (Farben, Schrift, Abstände, Radien, Schatten), Brand Book, Abschnitt „Bildschirm“, Bausteine (Button, Navigation, Pill, StatusChip, KindTag, StatTile, Notice, TextField, Toast, Anmeldung, ScreenFocus, ScreenList). Die Tokens liegen als `packages/design-tokens/tokens.json` im Repo und werden zu CSS-Variablen gebaut.
+- **Verwaltung:** helles, ruhiges Design, eine starke Farbe (Blau), Pillen als Grundform; Status nie nur über Farbe; Klickflächen 44 px; Fokusring 3 px; höchstens fünf Hauptbereiche (Übersicht, Bildschirme, Inhalte, Zeitpläne, Verwaltung) mit zweiter Ebene; Leiste scrollt nie seitwärts (sonst Menü-Knopf); Neues über Knöpfe; Toasts unten mittig 6 s, pausieren bei Maus/Fokus, schließbar; Listen ohne innere Scrollbalken; Exporte als Excel; Gefährliches mit Bestätigung und rotem Knopf. Texte mit „du“, Knöpfe als Verben.
+- **Bildschirme:** 1920 × 1080 / 1080 × 1920, Sicherheitsrand 5 %, Mindestschrift nach Leseabstand (24/30/40 px), Titel stufen ab statt abzuschneiden, nie Text auf Bildern, keine Bewegung außer weichem Folienwechsel (400 ms), Entfall immer mit Wort, Akzent je Bereich/Mandant überschreibbar (mindestens 4,5:1).
+- Ein dunkles Farbschema ist in v1 nicht vorgesehen.
+
+## 14. Qualität und Standards
+- **Barrierefreiheit:** WCAG 2.2 Stufe AA für die Verwaltung. axe-core in jedem Playwright-Test (Profile Desktop, Tablet, Handy), Ziel: keine Verstöße „serious“/„critical“. Lighthouse CI mit Barrierefreiheit ≥ 95. Manuelle Checkliste `docs/a11y-wcag22.md` (Tastatur, Zoom 200 %, Reflow 320 px, Screenreader) bei jedem neuen Screen. Echte Tabellen, Menüs und Dialoge per Tastatur (Fokus bleibt im Dialog, Esc schließt, Fokus kehrt zurück).
+- **Gebrauchstauglichkeit:** ISO 9241-110 (Interaktionsprinzipien) bei jedem größeren Feature, ISO 9241-11 (Effektivität, Effizienz, Zufriedenstellung) mit Testpersonen vor Version 1.0; Checkliste `docs/usability-iso9241.md`.
+- **Sicherheit:** OWASP ASVS 5.0 Level 2 als Ziel, Nachweis in `docs/security/asvs-l2.md`. CodeQL und Semgrep in der CI. Dependabot mit 7 Tagen Wartezeit für neue Versionen.
+- **Tests:**
+  - Verwaltung: jede Funktion mit Unit-Tests, jeder Screen mit E2E-Test in `e2e/` (Playwright, drei Profile, axe-core), Lighthouse CI.
+  - Player-Oberfläche: E2E gegen echte Manifeste – Folienwechsel, Zonen und Vorlagen, Notfall, Abschaltzeit, Abspielen ohne Netz.
+  - Zeitplan-Auflösung (`packages/schedule`): umfassende Unit-Tests inkl. Sommerzeit-Wechsel, Mitternacht, Wochenende, Ausnahmen.
+  - Agent (Go): Unit-Tests für Sync, Prüfsummen, Fortsetzen; Integrationstest gegen einen Test-Server mit mTLS.
+  - Zusammenspiel: simulierter Player koppelt sich, bekommt eine Playlist, übernimmt eine Änderung.
+  - Vor jedem Rollout: neues Player-Image zuerst auf einem echten Mini-PC im Staging-Ring.
+- Die PR-Vorlage enthält Haken für Tests, Barrierefreiheit, Doku und Handbuch.
+
+## 15. Betrieb
+
+### 15.1 Repository und Versionen
+- Monorepo: `apps/server`, `apps/player-web`, `agent`, `os-image`, `packages/*`, `e2e`, `docs`, `deploy`.
+- Versionierung nach SemVer mit Git-Tags, `CHANGELOG.md`, Release Notes nur für Änderungen, die die App betreffen.
+
+### 15.2 Umgebungen
+- **Staging** (eigene Instanz, eigener Player im Ring 0) und **Produktion**. Pilot vor jedem breiten Rollout.
+- **TLS des Servers:** öffentlich gültiges Zertifikat für Verwaltung und Gateway, automatisch per ACME (z. B. Let's Encrypt) über den Reverse Proxy. Getrennt davon die eigene CA für die Gerätezertifikate.
+- Konfiguration über Umgebungsvariablen (`PUBLIC_URL`, `DATABASE_URL`, `OIDC_*`, `S3_*` optional, `BIND`) und Docker-Secrets (`settings_key`, `backup_key`, Schlüssel der Zwischen-CA). Der Schlüssel der Wurzel-CA liegt nicht auf dem Server.
+
+### 15.3 Hintergrundaufträge (pg-boss)
+| Auftrag | Takt |
+|---|---|
+| `api.abruf` | alle 5 Min |
+| `intranet.abgleich` | alle 5 Min |
+| `bilder.umrechnen`, `video.umrechnen`, `pdf.umwandeln`, `excel.lesen` | bei Bedarf |
+| `manifest.bauen` | bei jeder Änderung, gebündelt |
+| `status.pruefen` (offline erkennen, Alarm) | jede Minute |
+| `kampagnen.beenden` | stündlich |
+| `protokoll.bereinigen` | stündlich |
+| `screenshots.loeschen` (nach 30 Tagen) | täglich |
+| `sicherung.lauf` | täglich zur eingestellten Uhrzeit |
+| `zertifikate.pruefen` (Ablauf überwachen, Warnung 14 Tage vorher; die Erneuerung stößt der Agent an) | täglich |
+| `kopplungen.aufraeumen` (wartende Geräte nach 24 Std.) | stündlich |
+
+### 15.4 Monitoring
+Prometheus-Endpunkt mit: Player je Status, letzter Heartbeat, Temperatur, Speicher; Alter des letzten erfolgreichen API-Abrufs; Länge der Job-Warteschlange; letzte Sicherung und Kopie außer Haus. Alarme regelt das Monitoring.
+
+### 15.5 Handbuch
+Handbuch in der App (je Rolle). Bei jeder Änderung prüfen, ob das Handbuch angepasst werden muss.
+
+## 16. Datenschutz und Mitbestimmung
+- Auf Bildschirmen keine personenbezogenen Daten außer Bildnachweisen und Namen aus dem Spielplan (Leitung, Besetzung); Kürzel von Personen aus Plänen (Bereich C) nur auf Bildschirmen in Räumen für Beschäftigte.
+- Löschfristen: Screenshots 30 Tage, technische Logs 14 Tage, Protokoll 90 Tage (einstellbar), Sicherungen 14 Läufe.
+- IP-Adressen im Protokoll gekürzt.
+- Verarbeitungsverzeichnis; Auftragsverarbeitung mit dem Hoster; für Bereich C klären, falls ein eigener Träger verantwortlich ist.
+- Screenshots, Logs und Protokoll machen das System mitbestimmungspflichtig: Einführung mit dem Betriebsrat vereinbaren, keine Auswertung von Personen.
+
+## 17. Rechte an Inhalten
+- Bilder und Trailer müssen für Bildschirme freigegeben sein; Rechte-Ende je Kampagne ist Pflicht.
+- Bildnachweise aus der API werden immer gezeigt.
+
+## 18. Datenmodell (Skizze)
+Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
+
+| Tabelle | Wichtige Felder |
+|---|---|
+| `bereiche`, `mandanten`, `standorte` | Name, Kürzel |
+| `gruppen` | bereich_id, Name, layout_id, Abschaltzeit (von, bis, Wochenende, verlängern) |
+| `bildschirme` | bereich_id, gruppe_id, standort_id, mandant_id, Name, Ausrichtung, Auflösung, Status, letzter Heartbeat, Ring |
+| `player` | bildschirm_id, Gerätekennung (TPM), Zertifikat (Fingerabdruck, gültig bis, erneuert am), Version, Image, gesperrt |
+| `kopplungen` | Art (neu, erneut, Tausch), Code (gehasht), CSR, Gerätekennung, Netz der Anfrage, läuft ab, Versuche, Status |
+| `dateien` | sha256, MIME, Größe, Varianten (quer/hoch/seite), Fokuspunkt, Rechte bis |
+| `folien` | bereich_id, Art, Dauer, datei_id, vorlage, Felder (JSON), Hochformat |
+| `playlists`, `playlist_folien` | Name, Ausrichtung, Reihenfolge |
+| `kampagnen` | produktion_id, Start, Ende-Regel, Rechte bis, Einblendung, Häufigkeit, Tageszeiten, Gruppen |
+| `zeitplan_eintraege` | gruppe_id, Ebene, playlist_id, Tage, von, bis, Modus (fest/Spielplan), Gültigkeit, Termin |
+| `ausnahmen` | gruppe_id, Art, Regel |
+| `layouts` | Name, Zonen quer/hoch |
+| `produktionen`, `termine`, `terminart_regeln` | Daten aus der API (Cache), Anzeige-Regeln |
+| `feldzuordnung` | Feld, API-Pfad, Umwandlung, Version |
+| `api_abrufe` | Zeit, Ergebnis, Anzahl, Änderungen |
+| `news` | Titel, Bild, Mandant, auf Bildschirmen |
+| `plaene` | Art, Gültigkeit, Zeilen (JSON), Spaltenzuordnung |
+| `benutzer`, `rollen_zuweisungen`, `einladungen`, `passkeys`, `totp`, `sitzungen` | Konten und Anmeldung |
+| `befehle` | bildschirm_id, Art, Ergebnis, Zeit |
+| `screenshots` | bildschirm_id, datei, Zeit (Löschung nach 30 Tagen) |
+| `notfaelle` | Bereich, Ziel, Text, von, bis |
+| `audit_log` | Zeit, Person, Bereich, Modul, Aktion, Objekt, Ergebnis, Details, IP gekürzt |
+| `sicherungen` | Zeit, Art, Größen, Kopie außer Haus, Status, Prüfsummen |
+| `einstellungen` | Aufbewahrung, Sicherung, Kopie außer Haus, Restore-Test, CA-Prüfung |
+
+## 19. Etappen
+| Etappe | Inhalt | Ergebnis |
+|---|---|---|
+| 1 | Grundgerüst (Monorepo, CI, Design-Tokens), Anmeldung (SSO und lokal mit zweitem Faktor), Bereiche und Rollen mit RLS, Bildschirme koppeln, Player-Image mit Agent, eine Playlist aus Bildern und Videos offline abspielen, Protokoll-Grundlage | Ein gekoppelter Player spielt eine Playlist, auch ohne Netz |
+| 2 | Spielplan-API mit Feldzuordnung und Plausibilitätsprüfung, Vorlagen „Fokus“ und „Heute“, Layouts und Zonen, Zeitpläne mit Ebenen, Abschaltzeit, Ausnahmen, Prüfung, Notfall | **Pilot im Foyer** |
+| 3 | Kampagnen, automatische Zertifikatserneuerung, Neu koppeln und Gerät tauschen, Großansicht mit Screenshot, Wandansicht, Flotte & Diagnose, Updates in Ringen, Datensicherung, Protokoll-Seite vollständig | Betrieb durch die IT möglich |
+| 4 | Bereich Intern (Intranet, Mandanten), Bereich C (Excel- und PDF-Import), weitere Vorlagen | alle Bereiche |
+| 5 | Rollout in Ringen auf alle Bildschirme, ISO 9241-11-Messung, Version 1.0 | Version 1.0 |
+
+## 20. Offene Punkte und Entscheidungen
+| Punkt | Stand |
+|---|---|
+| Beispiel-Antwort der Spielplan-API (Feldnamen) | wird geliefert |
+| Vier-Augen-Freigabe vor dem Veröffentlichen | offen |
+| Englisch auf öffentlichen Bildschirmen | offen |
+| Repository öffentlich oder privat | offen (bis dahin: so arbeiten, als wäre es öffentlich) |
+| Abspielnachweis für das Marketing | offen |
+| Empfänger und Schwellen der Alarme | offen |
+| Vorhandene Displays: Profi-Displays oder Fernseher | offen |
+| Chromium mit VA-API ruckelfrei oder mpv nötig | im Pilot prüfen |
+| `cage` aus Debian aktuell genug oder selbst bauen | beim Bau des Player-Images prüfen |
+| WLAN mit WPA3-Enterprise (EAP-TLS) | später; Test im Pilot |
+| Betriebstemperatur der Player an schlecht belüfteten Plätzen | im Pilot messen |

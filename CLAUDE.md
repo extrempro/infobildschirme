@@ -1,0 +1,128 @@
+# CLAUDE.md – Infobildschirme
+
+Diese Datei gilt für jede Arbeit in diesem Repository. Bei Widerspruch gilt: ausdrückliche Anweisung der Person > diese Datei > `docs/spec.md` > eigene Annahmen.
+
+## Projekt in einem Satz
+
+Eigene Anwendung für Infobildschirme: Ein Server (SvelteKit, PostgreSQL) verwaltet Inhalte der Bereiche Öffentlich, Intern und C; lüfterlose Player (Debian, Go-Agent, Chromium-Kiosk) laden alles vorab und spielen es lokal ab, auch ohne Netz.
+**Was gebaut wird, steht in `docs/spec.md`.** Vor jeder Aufgabe den betroffenen Abschnitt lesen.
+
+## Arbeitsweise
+
+- **Wenn etwas unklar ist oder die Spec es nicht abdeckt: nachfragen, nicht raten.** Keine Funktionen „auf Vorrat“ bauen.
+- **Pull Requests nur auf ausdrückliche Aufforderung.** Commits auf einem Feature-Branch sind in Ordnung; `main` ist geschützt.
+- Arbeiten in Etappen (`docs/spec.md`, Abschnitt 19). Eine Etappe ist fertig, wenn ihre Abnahmekriterien erfüllt und alle Tests grün sind.
+- Kleine, nachvollziehbare Commits mit deutscher Beschreibung, was und warum.
+- Nach jeder Änderung an der App: Tests, betroffene Nachweise in `docs/` (Spec, ASVS, WCAG, ISO 9241, Datenschutz) und das Handbuch prüfen und anpassen.
+- Version nach SemVer erhöhen, `CHANGELOG.md` pflegen; Release Notes nur für Änderungen, die die App betreffen (nicht für reine Repo-Dateien).
+
+## Vertraulichkeit – gilt immer
+
+- **Keine echten Daten im Repository:** keine Namen von Unternehmen, Mandanten, Personen, Standorten; keine Domains, Hostnamen, IP-Adressen, Netzpläne, Zugangsdaten oder internen Abläufe – weder in Code, Tests, Fixtures, Kommentaren, Commits noch Doku.
+- Stattdessen Platzhalter: `example.com`, `signage.example.com`, `10.0.0.0/24`, „Standort A, B, …“, „Mandant A, B, …“, „Produktion X“, „[Name]“.
+- Infrastruktur neutral benennen: „Cloud-Hoster“, „Object Storage des Hosters“, „Identity Provider (OIDC)“, „VPN“, „Monitoring“, „Container-Registry“.
+- Keine Geheimnisse committen. Konfiguration über Umgebungsvariablen und Docker-Secrets; `.env` steht in `.gitignore`, es gibt nur `.env.example` mit Platzhaltern.
+- Keine Suchanfragen oder Abrufe externer Dienste mit echten Daten aus dem Unternehmen.
+- Keine Mengen oder Strukturen, die Rückschlüsse zulassen (Zahl der Bildschirme, Standorte oder Mandanten, Sparten, Spielstätten). Beispiele immer allgemein halten.
+- Commits mit der anonymen GitHub-Adresse (`…@users.noreply.github.com`), keine dienstliche E-Mail im Autor.
+
+## Stack
+
+| Teil | Technik |
+|---|---|
+| Server | SvelteKit + TypeScript, Node 24 LTS |
+| Datenbank | PostgreSQL 19 mit Row Level Security, Migrationen versioniert im Repo |
+| Hintergrundaufträge | pg-boss 12, eigener Worker-Container |
+| Medien | ffmpeg, sharp/libvips, poppler, SheetJS CE (von `cdn.sheetjs.com`, nicht npm) |
+| Anmeldung | OIDC (Identity Provider), lokal: Argon2id, SimpleWebAuthn (Passkeys), otplib v13 (TOTP) |
+| Player-Gateway | WebSocket über TLS mit mTLS, eigene CA |
+| Player | Debian 13 minimal (read-only Overlay), cage + Chromium-Kiosk, VA-API; Agent in Go; Oberfläche in Svelte |
+| Tests | Vitest, Playwright + axe-core, Lighthouse CI, Go `testing` |
+| Sicherheit CI | CodeQL, Semgrep, Dependabot (7 Tage Wartezeit) |
+| Betrieb | Docker, fertige Images aus der Container-Registry, Prometheus-Endpunkt |
+
+- Paketmanager: pnpm-Workspace für JavaScript/TypeScript, Go-Module für den Agent.
+- Neue Abhängigkeiten nur, wenn nötig, aktiv gepflegt, mit passender Lizenz – vorher kurz begründen. Versionen pinnen; keine Version, die jünger als 14 Tage ist.
+
+## Repository-Struktur
+
+```
+apps/server          SvelteKit: Verwaltung, API, Gateway, Worker-Einstieg
+apps/player-web      Svelte: Player-Oberfläche und Vorlagen (läuft auf dem Player und in der Vorschau)
+agent                Go: Dienst auf dem Player
+os-image             Bau des Debian-Images (read-only, Kiosk, Agent)
+packages/schedule    Zeitplan-Auflösung (gemeinsam für Server und Player)
+packages/manifest    Typen und Prüfung des Manifests
+packages/design-tokens  Tokens aus den Design-Bausteinen → CSS-Variablen
+e2e                  Playwright-Tests (Verwaltung und Player-Oberfläche)
+docs                 spec.md, a11y-wcag22.md, usability-iso9241.md, datenschutz.md, security/asvs-l2.md, handbuch/
+deploy               docker-compose, README (Inbetriebnahme, Sicherung, Wiederherstellung)
+```
+
+## Konventionen
+
+- **Sprache:** Bezeichner, Dateinamen und Code-Kommentare englisch; Oberfläche, Fehlermeldungen, Doku und Commits deutsch.
+- **Texte in der Oberfläche:** „du“, kurz und konkret, Knöpfe als Verben („Speichern“, „Veröffentlichen“), Fehlermeldungen sagen, was fehlt und was zu tun ist. Zahlen und Daten deutsch (`23.1.`, `19:00`, Tausenderpunkt).
+- **Zeit:** intern UTC, Anzeige und Zeitpläne in `Europe/Berlin`. Spielzeit (Geschäftsjahr) einstellbar, Vorgabe 01.08. bis 31.07.
+- **IDs:** UUID in der Datenbank; sichtbare Kürzel (z. B. `S-03`, `P-4821`) zusätzlich.
+- **Fehler:** nie Rohtexte von Ausnahmen in der Oberfläche; serverseitig loggen ohne Personendaten.
+
+## Gestaltung
+
+- Verbindlich sind die Design-Bausteine (Tokens in `packages/design-tokens/tokens.json`). Keine Farbe, Schriftgröße oder Abstand außerhalb der Tokens.
+- Bedienregeln: Klickflächen 44 px, Fokusring 3 px in `accent`, Status nie nur über Farbe, höchstens fünf Hauptbereiche, Navigation scrollt nie seitwärts, Neues über Knöpfe, Bearbeiten nur mit Recht (weglassen statt ausgrauen), Toasts unten mittig 6 s (pausieren, schließbar), keine inneren Scrollbalken in Listen, Exporte als Excel, Gefährliches mit Bestätigung.
+- Bildschirm-Vorlagen: Regeln aus dem Abschnitt „Bildschirm“ der Design-Bausteine (Sicherheitsrand 5 %, Mindestschrift nach Leseabstand, Titel abstufen statt kürzen, nie Text auf Bildern, keine Bewegung außer Folienwechsel).
+
+## Barrierefreiheit und Gebrauchstauglichkeit
+
+- WCAG 2.2 Stufe AA. Nur native Bedienelemente oder vollständige ARIA-Muster (Menü, Dialog, Tabs, Combobox) mit Tastaturbedienung. Echte Tabellen mit `th scope`. Formularfelder mit sichtbarem Label, Fehler mit `aria-invalid`/`aria-describedby`, Meldungen mit `role="status"`/`role="alert"`. `prefers-reduced-motion` beachten.
+- Bei jedem neuen Screen: E2E-Test mit axe-core in drei Profilen und Eintrag in `docs/a11y-wcag22.md`.
+- Größere Features gegen ISO 9241-110 prüfen und in `docs/usability-iso9241.md` vermerken.
+
+## Sicherheit (ASVS L2)
+
+- Jede Abfrage läuft mit gesetztem Bereichskontext; RLS-Richtlinien für jede Tabelle mit `bereich_id`. Tests prüfen, dass ein anderer Bereich nichts sieht.
+- Rechte serverseitig prüfen, nie nur in der Oberfläche.
+- Nur parametrisierte Abfragen. Eingaben am Rand validieren (Schemas). Uploads am Inhalt prüfen (nicht an der Endung), Größen begrenzen, Medien nur über den Worker verarbeiten.
+- CSRF-Schutz, strikte CSP, `X-Content-Type-Options: nosniff`, Cookies `HttpOnly`/`Secure`/`SameSite`.
+- Ratenbegrenzung für Anmeldung, Kopplung und API.
+- Gateway: mTLS Pflicht, Sperrliste prüfen, Nachrichten gegen Schema prüfen, Befehle nur vom Server.
+- Protokoll: nur anhängen; Löschen nur durch den Aufräumauftrag (Datenbankrecht entsprechend).
+- Nachweise in `docs/security/asvs-l2.md` aktuell halten.
+
+## Player-Grundsätze
+
+- **Offline zuerst:** Der Player spielt immer aus dem lokalen Speicher und berechnet den aktuellen Inhalt selbst (`packages/schedule`). Kein Netz = letzter Stand.
+- **Nie ein schwarzer Bildschirm** außer in der Abschaltzeit: Fehlt etwas, kommt der Rückfall (Logo, Uhr, Datum).
+- Umschalten auf ein neues Manifest erst, wenn alle Dateien vollständig und geprüft sind.
+- Große Downloads im Nacht-Fenster, fortsetzbar.
+- Updates in Ringen mit Gesundheitsprüfung und automatischem Zurücksetzen.
+
+## Tests – Pflicht
+
+- Unit-Tests für jede Funktion (Vitest bzw. Go `testing`).
+- E2E für jeden Screen der Verwaltung (Playwright, Desktop/Tablet/Handy, axe-core) und für die Player-Oberfläche gegen Beispiel-Manifeste (Folienwechsel, Zonen, Vorlagen-Grenzfälle, Notfall, Abschaltzeit, offline).
+- `packages/schedule`: Sommerzeit, Mitternacht, Wochenende, Ausnahmen, Sonder in der Abschaltzeit.
+- Agent: Sync, Prüfsummen, Fortsetzen; Integrationstest mit mTLS gegen Test-Server.
+- Zusammenspiel: simulierter Player koppelt sich, erhält Playlist, übernimmt Änderung.
+- Testdaten ausschließlich mit Platzhaltern.
+
+## Befehle (Ziel; beim Anlegen anpassen)
+
+```
+pnpm install
+pnpm dev                 # Server mit Vorschau
+pnpm test                # Unit-Tests
+pnpm e2e                 # Playwright inkl. axe-core
+pnpm lint && pnpm check  # ESLint, Typen
+cd agent && go test ./...
+docker compose -f deploy/docker-compose.yml up
+```
+
+## Was du nicht tust
+
+- Keine echten Daten, Namen, Domains, IPs oder Zugangsdaten verwenden.
+- Keine PRs ohne Auftrag, kein Push auf `main`.
+- Keine Funktionen außerhalb der Spec, keine stillen Änderungen an Entscheidungen der Spec – stattdessen nachfragen.
+- Keine Abhängigkeiten hinzufügen, ohne es zu begründen.
+- Keine Tests abschwächen oder überspringen, um grün zu werden.
