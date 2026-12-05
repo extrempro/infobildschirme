@@ -30,7 +30,7 @@ jobs:
       - run: pnpm test
 
   datenbank:
-    name: Datenbank und RLS
+    name: Datenbank, RLS und Gateway
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -52,6 +52,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:db
+      - run: pnpm --filter @infobildschirme/server test:integration
 
   e2e:
     name: E2E und Barrierefreiheit

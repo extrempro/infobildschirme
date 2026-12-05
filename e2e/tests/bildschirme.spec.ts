@@ -1,0 +1,150 @@
+import { expect, test, type Page } from '@playwright/test';
+import { simPlayer, zufallsCode } from '../../apps/server/tests/support/sim-player.ts';
+import { expectNoSeriousA11yViolations } from './a11y.ts';
+import { openNav, ssoLogin } from './helpers.ts';
+
+const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
+
+/** IT creates location and group in area „Öffentlich“; returns their names. */
+async function stammdaten(page: Page, project: string) {
+  const standort = `Standort ${project} ${rand()}`;
+  const gruppe = `Gruppe ${project} ${rand()}`;
+  await page.goto('/verwaltung/standorte');
+  await page.getByLabel('Name', { exact: true }).fill(standort);
+  await page.getByLabel('Kürzel').fill(`st-${rand()}`);
+  await page.getByRole('button', { name: 'Anlegen' }).click();
+  await expect(page.getByRole('row', { name: new RegExp(standort) })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+
+  await page.goto('/bildschirme/gruppen');
+  await page.getByLabel('Name', { exact: true }).fill(gruppe);
+  await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
+  await page.getByRole('button', { name: 'Anlegen' }).click();
+  await expect(page.getByRole('row', { name: new RegExp(gruppe) })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  return { standort, gruppe };
+}
+
+test.describe('Bildschirme koppeln und steuern', () => {
+  test('Gerät fragt an, IT koppelt per Code, Gerät holt sein Zertifikat ab', async ({
+    page,
+    request,
+  }, info) => {
+    await ssoLogin(page, 'it');
+    await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+    const { standort, gruppe } = await stammdaten(page, info.project.name);
+
+    // The player asks to be paired.
+    const player = await simPlayer();
+    const code = zufallsCode();
+    const anfrage = await request.post('/api/player/v1/kopplung', {
+      data: { code, csr: player.csrPem, geraetekennung: player.kennung },
+    });
+    expect(anfrage.status()).toBe(201);
+    const { abholToken } = (await anfrage.json()) as { abholToken: string };
+    const warten = await request.post('/api/player/v1/kopplung/abholen', { data: { abholToken } });
+    expect(await warten.json()).toEqual({ status: 'wartend' });
+
+    // IT enters the code (lower case with space works too).
+    await page.goto('/bildschirme/koppeln');
+    await expectNoSeriousA11yViolations(page);
+    await page
+      .getByLabel('Code vom Display')
+      .fill(`${code.slice(0, 3).toLowerCase()} ${code.slice(3)}`);
+    await page.getByRole('button', { name: 'Gerät suchen' }).click();
+    await expect(page.getByRole('heading', { name: '2. Gerät prüfen' })).toBeVisible();
+    await expect(page.getByText(`${player.kennung.slice(0, 12)}…`)).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+
+    const name = `Foyer ${rand()}`;
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByLabel('Hochformat').check();
+    await page.getByRole('combobox', { name: 'Standort' }).selectOption({ label: standort });
+    await page
+      .getByRole('combobox', { name: 'Gruppe' })
+      .selectOption({ label: `${gruppe} (Öffentlich)` });
+    await page.getByRole('button', { name: 'Koppeln' }).click();
+
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(page.locator('.sg-chip')).toHaveText('Noch nie verbunden');
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Bildschirm gekoppelt.' }),
+    ).toBeVisible();
+    await expect(page.getByText('1080 × 1920')).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+
+    // The player fetches its certificate exactly once.
+    const abgeholt = (await (
+      await request.post('/api/player/v1/kopplung/abholen', { data: { abholToken } })
+    ).json()) as Record<string, string>;
+    expect(abgeholt.status).toBe('bestaetigt');
+    expect(abgeholt.zertifikat).toContain('BEGIN CERTIFICATE');
+    expect(abgeholt.wurzel).toContain('BEGIN CERTIFICATE');
+    expect(abgeholt.gateway).toMatch(/^wss:\/\//);
+    const nochmal = await request.post('/api/player/v1/kopplung/abholen', { data: { abholToken } });
+    expect(nochmal.status()).toBe(410);
+
+    // Command
+    await page.getByRole('button', { name: 'Identifizieren' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Identifizieren/ })).toBeVisible();
+
+    // List with group filter
+    await page.goto('/bildschirme');
+    await expect(page.getByRole('link', { name })).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+
+    // Lock
+    await page.getByRole('link', { name }).click();
+    await page.getByRole('button', { name: 'Gerät sperren' }).click();
+    await expect(page.getByRole('dialog', { name: 'Gerät sperren?' })).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Sperren' }).click();
+    await expect(page.locator('.sg-chip')).toHaveText('Gesperrt');
+    await expect(page.getByRole('button', { name: 'Identifizieren' })).toHaveCount(0);
+  });
+
+  test('ungültige Anfragen des Agents werden abgewiesen', async ({ request }) => {
+    const player = await simPlayer();
+    const falscherCode = await request.post('/api/player/v1/kopplung', {
+      data: { code: 'O0I1L!', csr: player.csrPem, geraetekennung: player.kennung },
+    });
+    expect(falscherCode.status()).toBe(400);
+    const kaputteCsr = await request.post('/api/player/v1/kopplung', {
+      data: { code: zufallsCode(), csr: 'x'.repeat(200), geraetekennung: player.kennung },
+    });
+    expect(kaputteCsr.status()).toBe(400);
+    const unbekannt = await request.post('/api/player/v1/kopplung/abholen', {
+      data: { abholToken: 'a'.repeat(43) },
+    });
+    expect(unbekannt.status()).toBe(404);
+  });
+
+  test('Code ohne wartendes Gerät gibt einen Hinweis', async ({ page }) => {
+    await ssoLogin(page, 'it');
+    await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+    await page.goto('/bildschirme/koppeln');
+    await page.getByLabel('Code vom Display').fill('ZZZZZZ');
+    await page.getByRole('button', { name: 'Gerät suchen' }).click();
+    await expect(page.getByRole('alert')).toContainText('Zu diesem Code wartet kein Gerät');
+    await expect(page.getByLabel('Code vom Display')).toHaveAttribute('aria-invalid', 'true');
+  });
+});
+
+test.describe('Bildschirme: Rechte der Redaktion', () => {
+  test('sieht die Liste, aber weder Koppeln noch Gruppen und erreicht sie nicht per URL', async ({
+    page,
+  }) => {
+    await ssoLogin(page, 'redaktion');
+    await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+    await openNav(page);
+    await page.getByRole('link', { name: 'Bildschirme', exact: true }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Bildschirme' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Bildschirm koppeln' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Koppeln' })).toHaveCount(0);
+    await expectNoSeriousA11yViolations(page);
+    for (const path of ['/bildschirme/koppeln', '/bildschirme/gruppen', '/verwaltung/standorte']) {
+      const res = await page.goto(path);
+      expect(res?.status(), path).toBe(403);
+    }
+  });
+});

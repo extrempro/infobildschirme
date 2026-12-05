@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { createIntermediate, createRoot } from '../../apps/server/src/lib/server/ca/ca.ts';
 import { migrate } from '../../apps/server/src/lib/server/db/migrate.ts';
 import { startOidcMock } from './oidc-mock.ts';
 
@@ -46,6 +47,10 @@ await owner.query(
 );
 await owner.end();
 
+// Own CA for pairing (test only, new each run).
+const wurzel = await createRoot('Test Wurzel-CA');
+const zwischen = await createIntermediate(wurzel, 'Test Zwischen-CA');
+
 const clientId = 'infobildschirme-e2e';
 const clientSecret = randomBytes(16).toString('hex');
 const idp = await startOidcMock({ port: idpPort, clientId, clientSecret });
@@ -66,8 +71,13 @@ const child = spawn(process.execPath, ['build'], {
     OIDC_CLIENT_ID: clientId,
     OIDC_CLIENT_SECRET: clientSecret,
     OIDC_VERWALTUNG_GRUPPE: 'grp-it',
+    CA_ROOT_CERT: wurzel.certPem,
+    CA_INTERMEDIATE_CERT: zwischen.certPem,
+    CA_INTERMEDIATE_KEY: zwischen.keyPem,
+    GATEWAY_URL: 'wss://localhost:4175/v1/verbinden',
     // All test logins come from one address; the per-address limit is tested in unit tests.
     RATE_LIMIT_ANMELDUNG_IP: '100000',
+    RATE_LIMIT_KOPPLUNG_IP: '100000',
   },
 });
 
