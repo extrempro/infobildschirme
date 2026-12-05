@@ -1,0 +1,203 @@
+<script lang="ts">
+  import { enhance } from '$app/forms';
+  import { invalidateAll } from '$app/navigation';
+  import { page } from '$app/state';
+  import Bestaetigen from '#lib/components/Bestaetigen.svelte';
+  import StatusChip from '#lib/components/StatusChip.svelte';
+  import { datum, datumZeit } from '#lib/format.ts';
+  import { toast } from '#lib/toast.svelte.ts';
+  import type { ActionData, PageData } from './$types';
+
+  let { data, form }: { data: PageData; form: ActionData } = $props();
+  const b = $derived(data.bildschirm);
+
+  $effect(() => {
+    if (form && 'toast' in form && form.toast) toast.show(form.toast);
+  });
+  $effect(() => {
+    if (page.url.searchParams.has('gekoppelt')) toast.show('Bildschirm gekoppelt.');
+  });
+
+  // While a command waits for its result, refresh briefly (at most 20 s).
+  const wartet = $derived(
+    data.befehle.some((x) => x.status === 'offen' || x.status === 'gesendet'),
+  );
+  $effect(() => {
+    if (!wartet) return;
+    let n = 0;
+    const t = setInterval(() => {
+      n += 1;
+      if (n > 10) clearInterval(t);
+      void invalidateAll();
+    }, 2000);
+    return () => clearInterval(t);
+  });
+
+  const BEFEHL_TEXT = {
+    neu_laden: 'Seite neu laden',
+    neu_starten: 'Player neu starten',
+    identifizieren: 'Identifizieren',
+  } as const;
+  const ERGEBNIS_TEXT = {
+    offen: 'Wartet',
+    gesendet: 'Gesendet',
+    ok: 'Ausgeführt',
+    fehler: 'Fehler',
+    nicht_zugestellt: 'Nicht zugestellt',
+  } as const;
+</script>
+
+<svelte:head>
+  <title>{b.name} – Bildschirme – Infobildschirme</title>
+</svelte:head>
+
+<p><a href="/bildschirme">Zurück zur Liste</a></p>
+<div class="kopfzeile">
+  <h1>{b.name}</h1>
+  <StatusChip status={b.status} text={b.statusText} />
+</div>
+<p class="einleitung">{b.kuerzel} · {b.gruppe ?? 'ohne Gruppe'} · {b.standort}</p>
+
+{#if form && 'fehler' in form && form.fehler}
+  <div class="sg-notice sg-notice--error abstand" role="alert"><span>{form.fehler}</span></div>
+{/if}
+{#if b.gruende.length}
+  <div class="sg-notice sg-notice--warn abstand">
+    <span><strong>Warnung:</strong> {b.gruende.join(', ')}</span>
+  </div>
+{/if}
+{#if b.gesperrt}
+  <div class="sg-notice sg-notice--error abstand">
+    <span>
+      Das Gerät dieses Bildschirms ist gesperrt. Ein neues Gerät kommt über „Gerät tauschen“ dazu
+      (folgt).
+    </span>
+  </div>
+{/if}
+
+<div class="raster">
+  <section class="karte" aria-labelledby="fakten-titel">
+    <h2 id="fakten-titel">Fakten</h2>
+    <dl class="daten">
+      <dt>Ausrichtung</dt>
+      <dd>{b.ausrichtung === 'hoch' ? 'Hochformat' : 'Querformat'}</dd>
+      <dt>Auflösung</dt>
+      <dd>{b.aufloesung}</dd>
+      <dt>Letzte Meldung</dt>
+      <dd>{datumZeit(b.letzteMeldung)}</dd>
+      <dt>Temperatur</dt>
+      <dd>{b.temperatur !== null ? `${Math.round(b.temperatur)} °C` : '–'}</dd>
+      <dt>Speicher belegt</dt>
+      <dd>{b.speicher !== null ? `${Math.round(b.speicher)} %` : '–'}</dd>
+      <dt>Signal</dt>
+      <dd>{b.signal !== null ? `${b.signal} dBm` : '–'}</dd>
+      <dt>Player-Version</dt>
+      <dd>{b.version ?? '–'}</dd>
+    </dl>
+  </section>
+
+  <section class="karte" aria-labelledby="geraet-titel">
+    <h2 id="geraet-titel">Gerät und Zertifikat</h2>
+    {#if b.geraet}
+      <dl class="daten">
+        <dt>Gültig bis</dt>
+        <dd>{datum(b.geraet.gueltigBis)}</dd>
+        <dt>Erneuerung ab</dt>
+        <dd>{datum(b.geraet.erneuerungAb)}</dd>
+        <dt>Gerätekennung</dt>
+        <dd><code>{b.geraet.kennung}</code></dd>
+        <dt>Gekoppelt am</dt>
+        <dd>{datumZeit(b.geraet.gekoppeltAm)}</dd>
+      </dl>
+    {:else}
+      <p class="sg-meta">Kein aktives Gerät.</p>
+    {/if}
+    {#if data.darfSperren}
+      <div class="oben">
+        <Bestaetigen
+          knopf="Gerät sperren"
+          titel="Gerät sperren?"
+          text={`Das Zertifikat von ${b.name} wird widerrufen. Das Gerät wird sofort getrennt und kann sich nicht mehr verbinden.`}
+          bestaetigen="Sperren"
+          action="?/sperren"
+        />
+      </div>
+    {/if}
+  </section>
+</div>
+
+{#if data.darfSteuern}
+  <section class="karte" aria-labelledby="befehle-titel">
+    <h2 id="befehle-titel">Befehle</h2>
+    <form method="POST" action="?/befehl" class="knoepfe" use:enhance>
+      <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_laden">
+        Seite neu laden
+      </button>
+      <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_starten">
+        Player neu starten
+      </button>
+      <button class="sg-btn sg-btn--secondary" name="befehl" value="identifizieren">
+        Identifizieren
+      </button>
+    </form>
+  </section>
+{/if}
+
+{#if data.befehle.length}
+  <h2>Letzte Befehle</h2>
+  <div class="tabelle-rahmen">
+    <table>
+      <caption class="vh">Letzte Befehle mit Ergebnis</caption>
+      <thead>
+        <tr>
+          <th scope="col">Befehl</th><th scope="col">Gesendet</th><th scope="col">Ergebnis</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each data.befehle as x (x.id)}
+          <tr>
+            <th scope="row">{BEFEHL_TEXT[x.art]}</th>
+            <td data-label="Gesendet">{datumZeit(x.erstellt_am)}</td>
+            <td data-label="Ergebnis">
+              {ERGEBNIS_TEXT[x.status]}{#if x.meldung}<span class="sg-meta block">
+                  {x.meldung}
+                </span>{/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+{/if}
+
+<style>
+  .abstand {
+    margin-bottom: var(--space-4);
+  }
+  .oben {
+    margin-top: var(--space-4);
+  }
+  .raster {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: var(--space-4);
+  }
+  .daten {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+  }
+  .daten dt {
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+  .daten dd {
+    margin: 0;
+  }
+  .knoepfe {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+</style>
