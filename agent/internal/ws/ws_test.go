@@ -114,3 +114,12 @@ func TestReadDeadline(t *testing.T) {
 	}
 	_ = c.Close(1000)
 }
+
+func TestWriteRejectsOversized(t *testing.T) {
+	url, cfg := serve(t, func(s *ServerConn) { _, _, _ = s.Read() })
+	c := dial(t, url, cfg)
+	if err := c.WriteText(strings.Repeat("x", MaxMessage+1)); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("erwartet ErrTooLarge, bekam %v", err)
+	}
+	_ = c.Close(1000)
+}

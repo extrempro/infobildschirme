@@ -106,18 +106,30 @@ func (s *Syncer) ActiveVersion() string {
 	return ""
 }
 
-// FilePath returns the local path of a file of the active manifest and its type.
-func (s *Syncer) FilePath(sha string) (path, mime string, ok bool) {
+// OpenFile opens a file of the active manifest for reading. The name comes from the
+// verified manifest (never from the request), and the file is opened inside the media
+// folder only (os.Root), so no path can lead out of it.
+func (s *Syncer) OpenFile(sha string) (f *os.File, mime string, ok bool) {
 	_, c := s.Active()
 	if c == nil {
-		return "", "", false
+		return nil, "", false
 	}
-	for _, f := range c.Dateien {
-		if f.SHA256 == sha {
-			return filepath.Join(s.Dir.Files(), sha), f.MIME, true
+	for _, d := range c.Dateien {
+		if d.SHA256 != sha {
+			continue
 		}
+		root, err := os.OpenRoot(s.Dir.Files())
+		if err != nil {
+			return nil, "", false
+		}
+		defer root.Close()
+		f, err := root.Open(d.SHA256)
+		if err != nil {
+			return nil, "", false
+		}
+		return f, d.MIME, true
 	}
-	return "", "", false
+	return nil, "", false
 }
 
 // Sync brings the player up to date. It returns true when a new manifest became active.

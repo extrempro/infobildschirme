@@ -223,9 +223,15 @@ func (c *Conn) WriteText(text string) error {
 	return c.writeFrame(opText, []byte(text))
 }
 
+// ErrTooLarge is returned for messages above MaxMessage (the gateway accepts 64 KiB).
+var ErrTooLarge = errors.New("WebSocket: Nachricht zu groß")
+
 // Frames from the client are masked (RFC 6455, 5.3).
 func (c *Conn) writeFrame(op byte, payload []byte) error {
-	frame := make([]byte, 0, len(payload)+14)
+	if len(payload) > MaxMessage {
+		return ErrTooLarge
+	}
+	frame := make([]byte, 0, MaxMessage+14)
 	frame = append(frame, 0x80|op)
 	switch n := len(payload); {
 	case n <= 125:

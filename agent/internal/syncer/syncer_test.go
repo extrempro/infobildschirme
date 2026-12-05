@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -160,15 +161,19 @@ func TestSyncDownloadsVerifiesAndActivates(t *testing.T) {
 	if s.ActiveVersion() != env.Version {
 		t.Fatalf("aktiv %q, erwartet %q", s.ActiveVersion(), env.Version)
 	}
-	path, mime, ok := s.FilePath(video.sha)
+	f, mime, ok := s.OpenFile(video.sha)
 	if !ok || mime != "video/mp4" {
-		t.Fatalf("FilePath: %v %q", ok, mime)
+		t.Fatalf("OpenFile: %v %q", ok, mime)
 	}
-	if got, _ := os.ReadFile(path); string(got) != string(video.data) {
+	got, _ := io.ReadAll(f)
+	f.Close()
+	if string(got) != string(video.data) {
 		t.Fatal("Datei-Inhalt weicht ab")
 	}
-	if _, _, ok := s.FilePath(strings.Repeat("0", 64)); ok {
-		t.Fatal("unbekannte Datei gefunden")
+	for _, name := range []string{strings.Repeat("0", 64), "../manifest.json", "/etc/passwd"} {
+		if _, _, ok := s.OpenFile(name); ok {
+			t.Fatalf("%q geöffnet", name)
+		}
 	}
 
 	// Unchanged: the agent sends the version and gets 304; nothing is downloaded again.

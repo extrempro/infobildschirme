@@ -113,13 +113,8 @@ func (s *Server) media(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	path, mime, ok := s.Sync.FilePath(m[1])
+	f, mime, ok := s.Sync.OpenFile(m[1])
 	if !ok {
-		http.NotFound(w, r)
-		return
-	}
-	f, err := os.Open(path)
-	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
