@@ -2,7 +2,7 @@
 
 Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kiosk-Modus, Agent als systemd-Dienst, Systempartition schreibgeschützt, automatische Updates nachts.
 
-> **Stand:** Etappe 1, Phase 5. Die Image-Definition ist geschrieben, aber **noch nie gebaut und nie auf Hardware gestartet** – in der Entwicklungsumgebung gibt es weder Root-Rechte für `mkosi` noch Zugriff auf die Debian-Spiegel. Der erste Bau und der Test am Mini-PC stehen aus (Abschnitt „Test am Mini-PC“). Agent und Oberfläche selbst sind getestet (`agent/`, `e2e/player`, `e2e/tests/zusammenspiel.spec.ts`).
+> **Stand:** Etappe 1. Die Image-Definition ist geschrieben, aber **noch nie gebaut und nie auf Hardware gestartet** – in der Entwicklungsumgebung gibt es weder Docker noch Root-Rechte für `mkosi`. Geprüft ist nur der Zusammenbau des Dateibaums (`test.sh`, in der CI mit shellcheck). Der erste Bau und der Test am Mini-PC stehen aus (Abschnitt „Test am Mini-PC“). Agent und Oberfläche selbst sind getestet (`agent/`, `e2e/player`, `e2e/tests/zusammenspiel.spec.ts`).
 
 ## Aufbau
 
@@ -21,14 +21,17 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 
 ### Lokale Einstellungen
 
-Was nur euch betrifft, gehört **nicht ins Repository**, sondern nach `os-image/lokal/` (steht in `.gitignore`). Der Ordner wird beim Bau über die Vorgaben aus `dateien/` gelegt – gleiche Pfade wie im Image:
+Was nur euch betrifft, gehört **nicht ins Repository**, sondern nach `os-image/lokal/` (steht in `.gitignore`). Der Ordner ist ein Abbild des Geräts: `lokal/etc/…` liegt im Image unter `/etc/…` und überschreibt die Vorgaben aus `dateien/`. Einzige Ausnahme ist `bau.conf`, die nur den Bau steuert.
+
+> Dateien mit Zeilenende **LF** speichern (unter Windows: in WSL bearbeiten oder den Editor umstellen). Mit CRLF laufen Skripte wie `anmelden` nicht.
 
 | Datei in `os-image/lokal/` | Inhalt |
 |---|---|
 | `etc/infobildschirme/agent.env` | Kopie von `dateien/etc/infobildschirme/agent.env` mit eurer `INFOBILDSCHIRME_SERVER_URL` |
 | `etc/nftables.conf` | Kopie von `dateien/etc/nftables.conf` mit dem VPN-Netz der IT statt `10.0.0.0/24` |
-| `etc/ssh/authorized_keys/<Konto>` | öffentliche SSH-Schlüssel der IT; dazu ein Konto in der Gruppe `it-admin` |
-| `etc/infobildschirme/logo.svg` | optional: Logo für die Rückfall-Anzeige |
+| `usr/lib/sysusers.d/it.conf` | Konto für die IT in der Gruppe `it-admin`, z. B. `u it - "IT" /run/it /bin/bash` und `m it it-admin` |
+| `etc/ssh/authorized_keys/<Konto>` | öffentliche SSH-Schlüssel der IT für dieses Konto, je Zeile einer |
+| `etc/infobildschirme/logo.svg` | optional: Logo für die Rückfall-Anzeige (siehe „Logo“) |
 | `bau.conf` | nur für den Bau, kommt nicht ins Image: VPN-Client (siehe unten) |
 
 ### VPN-Client (optional)
@@ -40,7 +43,7 @@ Der Player kann selbst Teil eures VPN sein: Dann erreicht ihn die IT per SSH von
 | `bau.conf` | `VPN_PAKETE` (Paketnamen), `VPN_DIENSTE` (systemd-Dienste, die beim Start laufen sollen), `VPN_SCHNITTSTELLE` (Netzwerk-Schnittstelle des Clients; SSH nur darüber), `VPN_UDP_PORT` (optional: eingehender UDP-Port für direkte Verbindungen) |
 | `etc/apt/sources.list.d/vpn.sources` | Paketquelle des Clients mit `Signed-By: /usr/share/keyrings/vpn.gpg` |
 | `usr/share/keyrings/vpn.gpg` | öffentlicher Schlüssel der Paketquelle (binär, `gpg --dearmor`). Fingerabdruck mit der Angabe des Herstellers vergleichen |
-| `etc/apt/apt.conf.d/53vpn-unattended` | Paketquelle für die nächtlichen Updates freigeben: `Unattended-Upgrade::Origins-Pattern:: "origin=…";` |
+| `etc/apt/apt.conf.d/53vpn-unattended` | Paketquelle für die nächtlichen Updates freigeben (siehe unten) |
 | `var/lib/infobildschirme-vpn/anmelden` | Skript, das das Gerät einmalig anmeldet (Exit-Code 0 = angemeldet) |
 | `var/lib/infobildschirme-vpn/…` | was das Skript braucht, z. B. der Anmeldeschlüssel als Datei |
 
@@ -62,6 +65,16 @@ exec vpn-client login --server https://vpn.example.com \
   --key-file /var/lib/infobildschirme-vpn/schluessel
 ```
 
+Beispiel `etc/apt/apt.conf.d/53vpn-unattended` (Platzhalter):
+
+```
+Unattended-Upgrade::Origins-Pattern {
+        "origin=<o>,archive=<a>,site=vpn-pakete.example.com";
+};
+```
+
+Die Werte stehen auf einem Rechner mit eingebundener Paketquelle in `apt-cache policy` (Zeile `release o=…,a=…`). Manche Paketquellen melden als Herkunft nur den Namen ihres Hosting-Produkts; dann `origin` immer mit `archive` und `site` kombinieren, sonst passt das Muster auch auf fremde Quellen. Die Liste wird mit den Debian-Quellen des Images zusammengeführt. Am Gerät prüfen: `unattended-upgrade --dry-run --debug 2>&1 | grep -i "allowed origins"`.
+
 Ablauf am Gerät: Der Dienst `infobildschirme-vpn-anmelden` startet nach dem Netz und nach `VPN_DIENSTE`, führt `anmelden` aus und wiederholt das jede Minute, bis es klappt. Danach löscht er `/var/lib/infobildschirme-vpn/` samt Schlüssel. Der Client selbst speichert seine Daten auf der Datenpartition und wird nachts mit aktualisiert.
 
 **Zum Anmeldeschlüssel:** Er steckt in jedem gebauten Image. Deshalb einen Schlüssel nehmen, der nur für wenige Geräte und wenige Tage gilt und die Geräte automatisch einer eigenen Gruppe zuordnet. Die Freigaben im VPN so setzen, dass Player nur Gateway und Verwaltung erreichen und nur die IT die Player per SSH. Das Image nach dem Ausrollen löschen.
@@ -70,15 +83,46 @@ Die Firewall-Regel setzt der Bau an der Zeile `# VPN-REGELN` in `etc/nftables.co
 
 Hinweis: Alle Geräte heißen `player`, und die Maschinen-ID ändert sich bei schreibgeschützter Wurzel mit jedem Start (siehe „Offen“). Im VPN die Geräte deshalb nach dem ersten Start umbenennen oder über das Gerät in der Verwaltung zuordnen; die Kennung des Clients bleibt auf der Datenpartition erhalten.
 
+### Logo
+
+Das Logo erscheint nur auf der Rückfall-Anzeige (wenn gerade nichts anderes läuft), mittig über Uhrzeit und Datum auf **weißem Hintergrund**, etwa ein Fünftel der kürzeren Bildschirmseite hoch (bei 1080p rund 200 px) und höchstens 60 % breit, proportional eingepasst. Ohne Logo zeigt der Player ein neutrales Zeichen.
+
+| Anforderung | Warum |
+|---|---|
+| SVG, Dateiname `logo.svg` | andere Formate zeigt der Player nicht |
+| höchstens 1 MB | größere Dateien übergeht der Agent (neutrales Zeichen) |
+| `viewBox` im `<svg>`-Element | sonst skaliert das Logo nicht sauber |
+| Schrift in Pfade umgewandelt | der Agent liefert das Logo als Bild mit strenger CSP aus: externe Schriften und Bilder werden nicht geladen |
+| keine eingebetteten oder verlinkten Rastergrafiken | aus demselben Grund (am Gerät noch zu bestätigen) |
+| dunkle Farbversion, wenig Rand | weißer Hintergrund; Leerraum verkleinert das sichtbare Logo |
+
+Skripte und Animationen laufen nicht. Ein neues Logo braucht ein neues Image (Systempartition schreibgeschützt).
+
 ### Mit Docker (ohne Debian-Rechner)
 
-Voraussetzung ist nur Docker: unter Linux die Docker Engine, unter Windows Docker Desktop mit WSL2, unter macOS Docker Desktop. Aus dem Repository:
+Voraussetzung ist nur Docker: unter Linux die Docker Engine, unter Windows WSL2 mit Docker (siehe unten), unter macOS Docker Desktop. Aus dem Repository:
 
 ```sh
 os-image/build-im-container.sh 0.1.0
 ```
 
 Unter Windows den Befehl in WSL ausführen (Repository innerhalb von WSL auschecken, nicht unter `/mnt/c` – das ist deutlich schneller). Das Skript baut einmalig die Bau-Umgebung (`os-image/container/`: Debian 13 mit Node 24, Go und mkosi) und startet sie mit `--privileged` – mkosi braucht Root-Rechte für die Partitionen. Im Container wird der **eingecheckte Stand** gebaut (lokale Änderungen an versionierten Dateien zählen nicht), dazu `os-image/lokal/`. Ergebnis: `os-image/ausgabe/infobildschirme-player_0.1.0.raw`. Paket- und Werkzeug-Cache liegen im Docker-Volume `infobildschirme-image-cache`; ein zweiter Bau geht deutlich schneller.
+
+#### Unter Windows mit WSL
+
+1. PowerShell als Administrator: `wsl --install -d Debian`, neu starten, in „Debian“ einen Benutzer anlegen.
+2. Docker in WSL – entweder die Docker Engine direkt in Debian (kostenlos):
+   ```sh
+   printf '[boot]\nsystemd=true\n' | sudo tee /etc/wsl.conf   # danach in PowerShell: wsl --shutdown
+   sudo apt update && sudo apt install -y docker.io git curl gnupg nano
+   sudo usermod -aG docker "$USER"                               # Fenster neu öffnen
+   docker run --rm hello-world
+   ```
+   oder Docker Desktop mit aktivierter WSL-Integration für „Debian“ (für Unternehmen ab einer gewissen Größe lizenzpflichtig).
+3. Repository **im WSL-Dateisystem** auschecken (`cd ~ && git clone …`), nicht unter `/mnt/c` – sonst ist der Bau sehr langsam.
+4. `os-image/lokal/` anlegen (siehe oben), Dateien mit LF.
+5. `os-image/build-im-container.sh 0.1.0`
+6. Image nach Windows kopieren (`cp os-image/ausgabe/*.raw /mnt/c/Users/<name>/Downloads/` oder im Explorer `\\wsl$\Debian\…`) und mit balenaEtcher schreiben; bietet Etcher `.raw` nicht an, in `.img` umbenennen.
 
 ### Auf einem Debian-Rechner
 
@@ -101,7 +145,7 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 5. **Netz weg:** LAN-Kabel ziehen. **Erwartet:** Wiedergabe läuft weiter, Uhrzeit-Wechsel (Einträge, Abschaltzeit) funktionieren; nach dem Einstecken wieder „Online“.
 6. Strom ziehen und wieder einstecken. **Erwartet:** startet ohne Eingriff, spielt sofort den letzten Stand (auch ohne Netz).
 7. Befehle „Identifizieren“, „Seite neu laden“, „Player neu starten“ aus der Verwaltung.
-8. Prüfen und notieren:
+8. Prüfen und notieren (Befehle mit `sudo` brauchen Root-Rechte; das IT-Konto hat sie im Image noch nicht – offen):
 
 | Prüfpunkt | Befehl / Vorgehen |
 |---|---|
@@ -109,9 +153,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 | CPU-Last und Temperatur bei 1080p-Video | `top`, Temperatur in der Verwaltung (Warnung ab 70 °C) |
 | HDMI-CEC vorhanden | `ls /dev/cec*`, `cec-ctl -d /dev/cec0 --playback`, dann `--standby` / `--image-view-on`. Viele Mini-PCs haben **kein** CEC: dann `INFOBILDSCHIRME_CEC_DEVICE` in `agent.env` leeren (Bild bleibt in der Abschaltzeit schwarz) und Steuerung per LAN/RS-232 des Displays klären |
 | Schreibschutz | `findmnt /` zeigt `ro`; `touch /usr/test` scheitert |
-| Updates | `sudo unattended-upgrade -d` – läuft durch, danach ist `/` wieder `ro`; Kernel-Update übersteht den Neustart |
+| Updates | `sudo unattended-upgrade -d` – läuft durch, danach ist `/` wieder `ro`; Kernel-Update übersteht den Neustart; mit VPN-Client erscheint dessen Paketquelle unter „Allowed origins“ |
 | Watchdog | `sudo pkill chromium` – der Kiosk startet neu; Oberfläche „einfrieren“ (`kill -STOP`) – nach etwa 90 Sekunden Neustart des Kiosks |
-| SSH | nur aus dem VPN-Netz und nur mit Schlüssel erreichbar |
+| SSH | nur aus dem VPN-Netz bzw. über die Schnittstelle des VPN-Clients und nur mit Schlüssel erreichbar |
+| VPN-Client | Gerät erscheint nach dem ersten Start im VPN; `/var/lib/infobildschirme-vpn/` ist danach gelöscht |
 | Start bis zum ersten Bild | Zeit messen |
 
 ## Bericht: reicht `cage` aus Debian?
@@ -122,5 +167,6 @@ Debian 13 liefert `cage` 0.2.0 (mit wlroots 0.18). Für den Kiosk wird nur gebra
 
 - **TPM:** Der Geräteschlüssel liegt als Datei in `/var/lib/infobildschirme/schluessel` (Modus 0600, eigenes Konto). Die TPM-Anbindung folgt mit echter Hardware; die Schnittstelle steht (`agent/internal/keystore`).
 - Secure Boot, verschlüsselter Datenträger, USB- und BIOS-Sperre (Spec 3.3) – brauchen die Zielgeräte.
+- `sudo` für die Gruppe `it-admin` (für Prüfungen und Wartung am Gerät) – noch nicht entschieden.
 - WLAN (Spec 20: später), Updates von Agent und Oberfläche in Ringen (Etappe 3), Screenshots (`grim`, Etappe 3).
 - Gleiche Maschinen-ID auf allen Geräten vermeiden: Das Image wird ohne `/etc/machine-id` ausgeliefert; bei schreibgeschützter Wurzel vergibt systemd sie je Start neu. Am Gerät prüfen, ob eine feste Kennung auf der Datenpartition nötig ist.

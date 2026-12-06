@@ -5,22 +5,24 @@ Eigene Anwendung für Infobildschirme: Ein Server (SvelteKit, PostgreSQL) verwal
 - **Was gebaut wird:** [`docs/spec.md`](docs/spec.md)
 - **Regeln für die Arbeit im Repository:** [`CLAUDE.md`](CLAUDE.md)
 - **Inbetriebnahme:** [`deploy/README.md`](deploy/README.md)
+- **Player-Image bauen:** [`os-image/README.md`](os-image/README.md)
+- **Änderungen:** [`CHANGELOG.md`](CHANGELOG.md)
 - **Entscheidungen:** [`docs/entscheidungen.md`](docs/entscheidungen.md)
 - **Nachweise:** [Barrierefreiheit](docs/a11y-wcag22.md) · [Gebrauchstauglichkeit](docs/usability-iso9241.md) · [Sicherheit](docs/security/asvs-l2.md) · [Datenschutz](docs/datenschutz.md)
 
-> **Stand:** Etappe 1 in Arbeit – Grundgerüst.
+> **Stand:** Etappe 1 umgesetzt (Version 0.1.0). Offen sind vor allem der erste Bau des Player-Images und der Test am Mini-PC ([Bericht](docs/etappe-1-bericht.md)).
 
 ## Aufbau
 
 ```
-apps/server             SvelteKit: Verwaltung, API, später Gateway; Worker-Einstieg (src/worker.ts)
-apps/player-web         Player-Oberfläche (folgt)
+apps/server             SvelteKit: Verwaltung, API; Einstiege für Worker (src/worker.ts) und Gateway (src/gateway.ts)
+apps/player-web         Svelte: Player-Oberfläche (läuft auf dem Player)
 agent                   Go: Dienst auf dem Player
-os-image                Bau des Player-Images (folgt)
-packages/schedule       Zeitplan-Auflösung (folgt)
-packages/manifest       Typen und Prüfung des Manifests (folgt)
+os-image                Bau des Player-Images (Debian 13, mkosi; auch per Docker)
+packages/schedule       Zeitplan-Auflösung (Server und Player)
+packages/manifest       Typen und Prüfung des Manifests
 packages/design-tokens  tokens.json → CSS-Variablen
-e2e                     Playwright mit axe-core (Desktop, Tablet, Handy)
+e2e                     Playwright: Verwaltung mit axe-core (Desktop, Tablet, Handy), Player-Oberfläche, Zusammenspiel
 deploy                  Docker Compose, Dockerfile, Einrichtung der Datenbank
 docs                    Spec, Nachweise, Entscheidungen
 ```
@@ -35,8 +37,11 @@ pnpm test                # Unit-Tests
 pnpm check               # Typen (svelte-check, tsc)
 pnpm lint                # ESLint und Prettier
 pnpm test:db             # Datenbank- und RLS-Tests (TEST_DATABASE_ADMIN_URL, siehe .env.example)
+pnpm test:integration    # Worker und Gateway gegen eine Test-Datenbank
 pnpm e2e                 # Playwright inkl. axe-core
+pnpm e2e:player          # Player-Oberfläche gegen Beispiel-Manifeste
 cd agent && go test ./...
+sh os-image/test.sh      # Zusammenbau des Player-Images (ohne mkosi)
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
