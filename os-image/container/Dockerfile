@@ -11,4 +11,7 @@ RUN apt-get update \
  && git config --system --add safe.directory '*'
 
 COPY bauen.sh /usr/local/bin/infobildschirme-bauen
+# Läuft bewusst als root: mkosi braucht Root-Rechte für Partitionen und Dateieigentümer im
+# Image. Der Container ist nur ein Bau-Werkzeug auf dem Rechner der IT, kein Dienst.
+# nosemgrep: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
 ENTRYPOINT ["/usr/local/bin/infobildschirme-bauen"]
