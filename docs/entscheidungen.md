@@ -2,6 +2,22 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Player-Image ohne Debian-Rechner bauen
+
+- `os-image/build-im-container.sh` baut das Image in einem Docker-Container (Debian 13 mit Node 24, Go, mkosi; `--privileged`). Damit reicht Docker unter Linux, Windows (WSL2) oder macOS. Mit der Person abgestimmt; Alternativen waren ein Bau in GitHub Actions (bräuchte einen Weg, Einstellungen erst nach dem Bau aufs Gerät zu bringen) und eine Debian-VM.
+- Im Container wird ein Klon des eingecheckten Stands gebaut (Repository nur lesend eingebunden), damit keine Dateien von root im Arbeitsverzeichnis landen und der Bau nachvollziehbar bleibt. mkosi nutzt dort einen eigenen Werkzeugbaum (`--tools-tree=default`).
+- Lokale Einstellungen (Server-Adresse, VPN-Netz, SSH-Schlüssel, Logo) liegen in `os-image/lokal/` außerhalb der Versionierung. Bisher wurden versionierte Dateien vor dem Bau von Hand geändert – mit dem Risiko, sie zu committen.
+- `mkosi.extra/` heißt jetzt `dateien/`: `build.sh` setzt einen einzigen Dateibaum in fester Reihenfolge zusammen (Vorgaben, Agent und Oberfläche, lokale Einstellungen). Den Ordner `mkosi.extra/` würde mkosi sonst zusätzlich und in eigener Reihenfolge einlesen.
+
+## 2026-12 – VPN-Client auf dem Player, ohne Produkt im Repository
+
+- Jeder Player kann selbst Teil des VPN sein (mit der Person abgestimmt; Alternative war ein Routing-Peer im Netz der Player). Vorteil: SSH für die IT von überall, Gateway und Verwaltung können nur im VPN erreichbar sein, die Regeln des VPN gelten auch für die Player.
+- Das Repository ist öffentlich. Welcher Client eingesetzt wird, steht deshalb nur in `os-image/lokal/` (Paketquelle, Pakete, Dienste, Anmeldeskript); im Repository liegen allgemeine Bausteine: Pakete und Paketquelle für mkosi (`--package`, `--sandbox-tree`), Preset für die Dienste, Firewall-Regel an der Markierung `# VPN-REGELN`, Dienst `infobildschirme-vpn-anmelden`.
+- Anmeldung einmalig beim ersten Start, Wiederholung jede Minute; danach werden Skript und Schlüssel gelöscht. Das Verzeichnis `/var/lib/infobildschirme-vpn` gehört root (`0700`), getrennt von `/var/lib/infobildschirme` des Agent-Kontos – sonst könnte der Agent ein Skript unterschieben, das als root läuft.
+- Der Anmeldeschlüssel steckt in jedem gebauten Image: kurzlebig und für wenige Geräte ausstellen, Gruppe automatisch zuweisen, Image nach dem Ausrollen löschen.
+- Eingehend über die VPN-Schnittstelle nur SSH, dazu optional ein UDP-Port für direkte Verbindungen. Werte aus `bau.conf` prüft `build.sh` auf erlaubte Zeichen.
+- `os-image/test.sh` prüft den Zusammenbau ohne Go, pnpm und mkosi (in der CI mit shellcheck). Gebaut und am Gerät getestet ist das Image weiterhin nicht.
+- WLAN bleibt vorerst weg (Entscheidung der Person).
 ## 2026-12 – Server-Zertifikate erneuert der Worker selbst
 
 - Gateway-Zertifikat und Zertifikat der Manifest-Signatur stellt der Worker mit der Zwischen-CA aus: beim ersten Start und danach 30 Tage vor Ablauf (Auftrag `zertifikate.pruefen`, täglich und beim Start). Bisher erneuerte die IT beide jährlich von Hand mit dem CA-Werkzeug; mit der Person abgestimmt, Spec 3.2, 15.2, 15.3 angepasst.

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Läuft im Container: baut den eingecheckten Stand aus /src (nur lesend eingebunden) plus
+# die lokalen Einstellungen aus os-image/lokal/ und legt das Image in /ausgabe ab.
+set -eu
+version="${1:-dev}"
+
+rm -rf /work
+git clone --quiet /src /work
+if [ -d /src/os-image/lokal ]; then
+  cp -a /src/os-image/lokal /work/os-image/lokal
+fi
+
+cd /work
+# Werkzeuge baut mkosi in einem eigenen Baum; so hängt der Bau nicht von diesem Container ab.
+MKOSI_ARGS="--tools-tree=default --cache-directory=/cache/mkosi" \
+  sh os-image/build.sh "$version"
+
+cp "os-image/infobildschirme-player_${version}.raw" /ausgabe/
+if [ -n "${HOST_UID:-}" ]; then
+  chown "${HOST_UID}:${HOST_GID:-$HOST_UID}" "/ausgabe/infobildschirme-player_${version}.raw"
+fi
+echo "Fertig: os-image/ausgabe/infobildschirme-player_${version}.raw"

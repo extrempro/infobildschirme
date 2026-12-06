@@ -1,0 +1,81 @@
+#!/bin/sh
+# Prüft, wie build.sh den Dateibaum und die mkosi-Aufrufe zusammensetzt – ohne Go, pnpm
+# und mkosi (Platzhalter-Programme). Aufruf: sh os-image/test.sh
+set -eu
+quelle="$(cd "$(dirname "$0")" && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+fehler() { echo "FEHLER: $*" >&2; exit 1; }
+enthaelt() { grep -qF -- "$2" "$1" || fehler "$1 enthält nicht: $2"; }
+fehlt() { if grep -qF -- "$2" "$1"; then fehler "$1 enthält: $2"; fi; }
+
+# Aufbau wie im Repository, mit Platzhalter-Programmen für go, pnpm und mkosi.
+mkdir -p "$tmp/repo/os-image" "$tmp/repo/agent" "$tmp/repo/apps/player-web/dist" "$tmp/bin"
+cp -a "$quelle/dateien" "$quelle/build.sh" "$tmp/repo/os-image/"
+echo '<!doctype html>' > "$tmp/repo/apps/player-web/dist/index.html"
+cat > "$tmp/bin/go" <<'STUB'
+#!/bin/sh
+while [ $# -gt 0 ]; do [ "$1" = "-o" ] && { : > "$2"; shift; }; shift; done
+STUB
+printf '#!/bin/sh\n' > "$tmp/bin/pnpm"
+printf '#!/bin/sh\necho "$@" > "%s/mkosi-aufruf"\n' "$tmp" > "$tmp/bin/mkosi"
+chmod +x "$tmp/bin/"*
+export PATH="$tmp/bin:$PATH" SOURCE_DATE_EPOCH=0
+extra="$tmp/repo/os-image/build/extra"
+
+# 1. Ohne lokale Einstellungen: Vorgaben, keine VPN-Teile.
+sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null
+enthaelt "$tmp/mkosi-aufruf" "--image-version 1.2.3"
+fehlt "$tmp/mkosi-aufruf" "--package="
+fehlt "$tmp/mkosi-aufruf" "--sandbox-tree"
+test -f "$extra/usr/local/bin/infobildschirme-agent" || fehler "Agent fehlt"
+test -f "$extra/usr/share/infobildschirme/player/index.html" || fehler "Oberfläche fehlt"
+enthaelt "$extra/etc/infobildschirme/image.env" "INFOBILDSCHIRME_IMAGE=debian-13-1.2.3"
+enthaelt "$extra/etc/nftables.conf" "# VPN-REGELN"
+test ! -e "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" || fehler "VPN-Preset ohne VPN"
+
+# 2. Mit lokalen Einstellungen und VPN-Client.
+lokal="$tmp/repo/os-image/lokal"
+mkdir -p "$lokal/etc/infobildschirme" "$lokal/etc/apt/sources.list.d" "$lokal/usr/share/keyrings" \
+  "$lokal/var/lib/infobildschirme-vpn"
+echo 'INFOBILDSCHIRME_SERVER_URL=https://signage.example.com' > "$lokal/etc/infobildschirme/agent.env"
+echo 'Types: deb' > "$lokal/etc/apt/sources.list.d/vpn.sources"
+echo 'schluessel' > "$lokal/usr/share/keyrings/vpn.gpg"
+printf '#!/bin/sh\nexit 0\n' > "$lokal/var/lib/infobildschirme-vpn/anmelden"
+echo 'geheim' > "$lokal/var/lib/infobildschirme-vpn/schluessel"
+chmod 0644 "$lokal/var/lib/infobildschirme-vpn/schluessel"
+cat > "$lokal/bau.conf" <<'CONF'
+VPN_PAKETE="vpn-client vpn-zusatz"
+VPN_DIENSTE="vpn-client.service"
+VPN_SCHNITTSTELLE="vpn0"
+VPN_UDP_PORT="51820"
+CONF
+sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null
+enthaelt "$extra/etc/infobildschirme/agent.env" "https://signage.example.com"
+test ! -e "$extra/bau.conf" || fehler "bau.conf darf nicht ins Image"
+enthaelt "$tmp/mkosi-aufruf" "--package=vpn-client --package=vpn-zusatz"
+enthaelt "$tmp/mkosi-aufruf" "--sandbox-tree=$tmp/repo/os-image/build/sandbox"
+test -f "$tmp/repo/os-image/build/sandbox/etc/apt/sources.list.d/vpn.sources" || fehler "Paketquelle fehlt in der Sandbox"
+test -f "$tmp/repo/os-image/build/sandbox/usr/share/keyrings/vpn.gpg" || fehler "Schlüsselbund fehlt in der Sandbox"
+enthaelt "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" "enable vpn-client.service"
+enthaelt "$extra/etc/systemd/system/infobildschirme-vpn-anmelden.service.d/dienste.conf" "After=vpn-client.service"
+enthaelt "$extra/etc/nftables.conf" 'iifname "vpn0" tcp dport 22 accept'
+enthaelt "$extra/etc/nftables.conf" "udp dport 51820 accept"
+fehlt "$extra/etc/nftables.conf" "# VPN-REGELN"
+# Syntax prüfen, wo nft ohne Rechte-Fehler läuft.
+if command -v nft > /dev/null && nft -c -f "$quelle/dateien/etc/nftables.conf" 2> /dev/null; then
+  nft -c -f "$extra/etc/nftables.conf" || fehler "nftables.conf mit VPN-Regeln ungültig"
+fi
+[ "$(stat -c %a "$extra/var/lib/infobildschirme-vpn")" = 700 ] || fehler "Verzeichnis nicht 0700"
+[ "$(stat -c %a "$extra/var/lib/infobildschirme-vpn/schluessel")" = 600 ] || fehler "Schlüssel nicht 0600"
+[ "$(stat -c %a "$extra/var/lib/infobildschirme-vpn/anmelden")" = 700 ] || fehler "Skript nicht 0700"
+
+# 3. Ungültige Werte brechen ab.
+echo 'VPN_SCHNITTSTELLE="vpn0; drop"' > "$lokal/bau.conf"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "ungültige Schnittstelle angenommen"; fi
+echo 'VPN_SCHNITTSTELLE="vpn0"' > "$lokal/bau.conf"
+grep -v 'VPN-REGELN' "$quelle/dateien/etc/nftables.conf" > "$lokal/etc/nftables.conf"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "nftables.conf ohne Markierung angenommen"; fi
+
+echo "os-image/test.sh: alles in Ordnung"
