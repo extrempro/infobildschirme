@@ -9,6 +9,16 @@ Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben
 - Lokale Einstellungen (Server-Adresse, VPN-Netz, SSH-Schlüssel, Logo) liegen in `os-image/lokal/` außerhalb der Versionierung. Bisher wurden versionierte Dateien vor dem Bau von Hand geändert – mit dem Risiko, sie zu committen.
 - `mkosi.extra/` heißt jetzt `dateien/`: `build.sh` setzt einen einzigen Dateibaum in fester Reihenfolge zusammen (Vorgaben, Agent und Oberfläche, lokale Einstellungen). Den Ordner `mkosi.extra/` würde mkosi sonst zusätzlich und in eigener Reihenfolge einlesen.
 
+## 2026-12 – VPN-Client auf dem Player, ohne Produkt im Repository
+
+- Jeder Player kann selbst Teil des VPN sein (mit der Person abgestimmt; Alternative war ein Routing-Peer im Netz der Player). Vorteil: SSH für die IT von überall, Gateway und Verwaltung können nur im VPN erreichbar sein, die Regeln des VPN gelten auch für die Player.
+- Das Repository ist öffentlich. Welcher Client eingesetzt wird, steht deshalb nur in `os-image/lokal/` (Paketquelle, Pakete, Dienste, Anmeldeskript); im Repository liegen allgemeine Bausteine: Pakete und Paketquelle für mkosi (`--package`, `--sandbox-tree`), Preset für die Dienste, Firewall-Regel an der Markierung `# VPN-REGELN`, Dienst `infobildschirme-vpn-anmelden`.
+- Anmeldung einmalig beim ersten Start, Wiederholung jede Minute; danach werden Skript und Schlüssel gelöscht. Das Verzeichnis `/var/lib/infobildschirme-vpn` gehört root (`0700`), getrennt von `/var/lib/infobildschirme` des Agent-Kontos – sonst könnte der Agent ein Skript unterschieben, das als root läuft.
+- Der Anmeldeschlüssel steckt in jedem gebauten Image: kurzlebig und für wenige Geräte ausstellen, Gruppe automatisch zuweisen, Image nach dem Ausrollen löschen.
+- Eingehend über die VPN-Schnittstelle nur SSH, dazu optional ein UDP-Port für direkte Verbindungen. Werte aus `bau.conf` prüft `build.sh` auf erlaubte Zeichen.
+- `os-image/test.sh` prüft den Zusammenbau ohne Go, pnpm und mkosi (in der CI mit shellcheck). Gebaut und am Gerät getestet ist das Image weiterhin nicht.
+- WLAN bleibt vorerst weg (Entscheidung der Person).
+
 ## 2026-12 – Container-Image in der Registry
 
 - `.github/workflows/image.yml` baut `deploy/Dockerfile` bei jedem PR (nur Prüfung mit Rauchtest), bei jedem Merge in `main` (`:main`, `:sha-<commit>`) und bei jedem Versions-Tag (`:1.2.3`, `:1.2`) und lädt nach `ghcr.io/extrempro/infobildschirme`. Kein `:latest`: Der Betrieb nennt die Version ausdrücklich in `IMAGE`.

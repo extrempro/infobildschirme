@@ -1,0 +1,18 @@
+# Meldet das Gerät beim ersten Start im VPN an, wenn ein VPN-Client eingebaut ist
+# (os-image/README.md, „VPN-Client“). Das Anmeldeskript und den Schlüssel bringt der Bau
+# aus os-image/lokal/ mit; nach erfolgreicher Anmeldung werden beide gelöscht.
+[Unit]
+Description=Gerät im VPN anmelden
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/var/lib/infobildschirme-vpn/anmelden
+
+[Service]
+Type=oneshot
+ExecStart=/var/lib/infobildschirme-vpn/anmelden
+ExecStartPost=/usr/bin/rm -rf /var/lib/infobildschirme-vpn
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target

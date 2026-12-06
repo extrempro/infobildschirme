@@ -14,7 +14,7 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 | Anzeige | `infobildschirme-kiosk.service`: `cage` auf tty1 startet Chromium (`--kiosk`, Wayland, VA-API) auf `http://127.0.0.1:8173/`; Profil im flüchtigen Laufzeitverzeichnis |
 | Agent | `infobildschirme-agent.service`, eigenes Konto, Daten in `/var/lib/infobildschirme` (Schlüssel, Kopplung, Manifest, Medien), Einstellungen in `/etc/infobildschirme/agent.env` |
 | Konten | `infobildschirme-agent` und `kiosk` getrennt – der Browser kann die Schlüssel nicht lesen. Der Agent darf per polkit nur neu starten und den Kiosk-Dienst neu starten |
-| Netz | DHCP am LAN; eingehend nur SSH aus dem VPN-Netz (`/etc/nftables.conf`, Platzhalter `10.0.0.0/24`), nur mit Schlüssel, nur Gruppe `it-admin` |
+| Netz | DHCP am LAN; eingehend nur SSH aus dem VPN-Netz (`/etc/nftables.conf`, Platzhalter `10.0.0.0/24`) oder über die Schnittstelle eines VPN-Clients auf dem Player (optional, siehe „VPN-Client“), nur mit Schlüssel, nur Gruppe `it-admin` |
 | Zeit | `systemd-timesyncd`; Zeitzone `Europe/Berlin` (Zeitplan und Zertifikatsprüfung brauchen die richtige Uhrzeit) |
 
 ## Bauen
@@ -29,6 +29,46 @@ Was nur euch betrifft, gehört **nicht ins Repository**, sondern nach `os-image/
 | `etc/nftables.conf` | Kopie von `dateien/etc/nftables.conf` mit dem VPN-Netz der IT statt `10.0.0.0/24` |
 | `etc/ssh/authorized_keys/<Konto>` | öffentliche SSH-Schlüssel der IT; dazu ein Konto in der Gruppe `it-admin` |
 | `etc/infobildschirme/logo.svg` | optional: Logo für die Rückfall-Anzeige |
+| `bau.conf` | nur für den Bau, kommt nicht ins Image: VPN-Client (siehe unten) |
+
+### VPN-Client (optional)
+
+Der Player kann selbst Teil eures VPN sein: Dann erreicht ihn die IT per SSH von überall, und Gateway und Verwaltung können nur im VPN erreichbar sein. Welcher Client es ist, steht **nur in `os-image/lokal/`**; das Repository enthält dafür nur allgemeine Bausteine.
+
+| Datei in `os-image/lokal/` | Inhalt |
+|---|---|
+| `bau.conf` | `VPN_PAKETE` (Paketnamen), `VPN_DIENSTE` (systemd-Dienste, die beim Start laufen sollen), `VPN_SCHNITTSTELLE` (Netzwerk-Schnittstelle des Clients; SSH nur darüber), `VPN_UDP_PORT` (optional: eingehender UDP-Port für direkte Verbindungen) |
+| `etc/apt/sources.list.d/vpn.sources` | Paketquelle des Clients mit `Signed-By: /usr/share/keyrings/vpn.gpg` |
+| `usr/share/keyrings/vpn.gpg` | öffentlicher Schlüssel der Paketquelle (binär, `gpg --dearmor`). Fingerabdruck mit der Angabe des Herstellers vergleichen |
+| `etc/apt/apt.conf.d/53vpn-unattended` | Paketquelle für die nächtlichen Updates freigeben: `Unattended-Upgrade::Origins-Pattern:: "origin=…";` |
+| `var/lib/infobildschirme-vpn/anmelden` | Skript, das das Gerät einmalig anmeldet (Exit-Code 0 = angemeldet) |
+| `var/lib/infobildschirme-vpn/…` | was das Skript braucht, z. B. der Anmeldeschlüssel als Datei |
+
+Beispiel `bau.conf` (Platzhalter):
+
+```sh
+VPN_PAKETE="vpn-client"
+VPN_DIENSTE="vpn-client.service"
+VPN_SCHNITTSTELLE="vpn0"
+VPN_UDP_PORT="51820"
+```
+
+Beispiel `anmelden` (Platzhalter – die Befehle hängen vom Client ab):
+
+```sh
+#!/bin/sh
+set -eu
+exec vpn-client login --server https://vpn.example.com \
+  --key-file /var/lib/infobildschirme-vpn/schluessel
+```
+
+Ablauf am Gerät: Der Dienst `infobildschirme-vpn-anmelden` startet nach dem Netz und nach `VPN_DIENSTE`, führt `anmelden` aus und wiederholt das jede Minute, bis es klappt. Danach löscht er `/var/lib/infobildschirme-vpn/` samt Schlüssel. Der Client selbst speichert seine Daten auf der Datenpartition und wird nachts mit aktualisiert.
+
+**Zum Anmeldeschlüssel:** Er steckt in jedem gebauten Image. Deshalb einen Schlüssel nehmen, der nur für wenige Geräte und wenige Tage gilt und die Geräte automatisch einer eigenen Gruppe zuordnet. Die Freigaben im VPN so setzen, dass Player nur Gateway und Verwaltung erreichen und nur die IT die Player per SSH. Das Image nach dem Ausrollen löschen.
+
+Die Firewall-Regel setzt der Bau an der Zeile `# VPN-REGELN` in `etc/nftables.conf` ein. Eine eigene `nftables.conf` in `lokal/` muss diese Zeile behalten.
+
+Hinweis: Alle Geräte heißen `player`, und die Maschinen-ID ändert sich bei schreibgeschützter Wurzel mit jedem Start (siehe „Offen“). Im VPN die Geräte deshalb nach dem ersten Start umbenennen oder über das Gerät in der Verwaltung zuordnen; die Kennung des Clients bleibt auf der Datenpartition erhalten.
 
 ### Mit Docker (ohne Debian-Rechner)
 

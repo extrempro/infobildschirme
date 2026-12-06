@@ -79,7 +79,7 @@ Browser (Verwaltung) ──HTTPS──▶ Server (SvelteKit) ──▶ PostgreSQ
   - Display-Steuerung: HDMI-CEC, wo verfügbar LAN oder RS-232 des Displays.
   - Screenshots (`grim`), Logs (journald), Messwerte (Temperatur, Speicher, Netz, Signal), Watchdog (startet Chromium neu, wenn die Oberfläche hängt).
 - **Player-Oberfläche (Svelte, `apps/player-web`):** spielt aus dem lokalen Manifest; berechnet Ebene, Playlist und Folie selbst – auch ohne Netz.
-- **Fernzugriff:** SSH nur über das VPN und nur für die IT.
+- **Fernzugriff:** SSH nur über das VPN und nur für die IT. Der Player ist selbst Teil des VPN (Entscheidung 12/2026): Den Client, seine Paketquelle und die einmalige Anmeldung bringt der Bau aus lokalen Einstellungen mit, die nicht im Repository stehen. Beim ersten Start meldet sich das Gerät mit einem kurzlebigen Anmeldeschlüssel an, der danach vom Gerät gelöscht wird; SSH ist dann nur über die VPN-Schnittstelle erreichbar. Ohne VPN-Client gilt: SSH nur aus dem VPN-Netz der IT.
 
 ## 4. Bereiche, Mandanten, Rollen und Rechte
 
