@@ -13,7 +13,7 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 | Updates | `unattended-upgrades` zwischen 2 und 3 Uhr, Neustart 3:30 Uhr. Für die Dauer von `dpkg` hängt apt die Systempartition schreibbar ein (`apt.conf.d/05infobildschirme-readonly`) |
 | Anzeige | `infobildschirme-kiosk.service`: `cage` auf tty1 startet Chromium (`--kiosk`, Wayland, VA-API) auf `http://127.0.0.1:8173/`; Profil im flüchtigen Laufzeitverzeichnis |
 | Agent | `infobildschirme-agent.service`, eigenes Konto, Daten in `/var/lib/infobildschirme` (Schlüssel, Kopplung, Manifest, Medien), Einstellungen in `/etc/infobildschirme/agent.env` |
-| Konten | `infobildschirme-agent` und `kiosk` getrennt – der Browser kann die Schlüssel nicht lesen. Der Agent darf per polkit nur neu starten und den Kiosk-Dienst neu starten |
+| Konten | `infobildschirme-agent` und `kiosk` getrennt – der Browser kann die Schlüssel nicht lesen. Der Agent darf per polkit nur neu starten und den Kiosk-Dienst neu starten. Die Gruppe `it-admin` (Wartung per SSH) darf per `sudo` ohne Passwort alles als root; jeder Aufruf steht im Journal |
 | Netz | DHCP am LAN; eingehend nur SSH aus dem VPN-Netz (`/etc/nftables.conf`, Platzhalter `10.0.0.0/24`) oder über die Schnittstelle eines VPN-Clients auf dem Player (optional, siehe „VPN-Client“), nur mit Schlüssel, nur Gruppe `it-admin` |
 | Zeit | `systemd-timesyncd`; Zeitzone `Europe/Berlin` (Zeitplan und Zertifikatsprüfung brauchen die richtige Uhrzeit) |
 
@@ -29,7 +29,7 @@ Was nur euch betrifft, gehört **nicht ins Repository**, sondern nach `os-image/
 |---|---|
 | `etc/infobildschirme/agent.env` | Kopie von `dateien/etc/infobildschirme/agent.env` mit eurer `INFOBILDSCHIRME_SERVER_URL` |
 | `etc/nftables.conf` | Kopie von `dateien/etc/nftables.conf` mit dem VPN-Netz der IT statt `10.0.0.0/24` |
-| `usr/lib/sysusers.d/it.conf` | Konto für die IT in der Gruppe `it-admin`, z. B. `u it - "IT" /run/it /bin/bash` und `m it it-admin` |
+| `usr/lib/sysusers.d/it.conf` | Konto für die IT, z. B. `u it - "IT" /run/it /bin/bash`, dazu `m it it-admin` (SSH und `sudo`) und `m it systemd-journal` (Protokolle ohne `sudo` lesen) |
 | `etc/ssh/authorized_keys/<Konto>` | öffentliche SSH-Schlüssel der IT für dieses Konto, je Zeile einer |
 | `etc/infobildschirme/logo.svg` | optional: Logo für die Rückfall-Anzeige (siehe „Logo“) |
 | `bau.conf` | nur für den Bau, kommt nicht ins Image: VPN-Client (siehe unten) |
@@ -145,7 +145,7 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 5. **Netz weg:** LAN-Kabel ziehen. **Erwartet:** Wiedergabe läuft weiter, Uhrzeit-Wechsel (Einträge, Abschaltzeit) funktionieren; nach dem Einstecken wieder „Online“.
 6. Strom ziehen und wieder einstecken. **Erwartet:** startet ohne Eingriff, spielt sofort den letzten Stand (auch ohne Netz).
 7. Befehle „Identifizieren“, „Seite neu laden“, „Player neu starten“ aus der Verwaltung.
-8. Prüfen und notieren (Befehle mit `sudo` brauchen Root-Rechte; das IT-Konto hat sie im Image noch nicht – offen):
+8. Prüfen und notieren (per SSH als IT-Konto; `sudo` ohne Passwort):
 
 | Prüfpunkt | Befehl / Vorgehen |
 |---|---|
@@ -155,7 +155,7 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 | Schreibschutz | `findmnt /` zeigt `ro`; `touch /usr/test` scheitert |
 | Updates | `sudo unattended-upgrade -d` – läuft durch, danach ist `/` wieder `ro`; Kernel-Update übersteht den Neustart; mit VPN-Client erscheint dessen Paketquelle unter „Allowed origins“ |
 | Watchdog | `sudo pkill chromium` – der Kiosk startet neu; Oberfläche „einfrieren“ (`kill -STOP`) – nach etwa 90 Sekunden Neustart des Kiosks |
-| SSH | nur aus dem VPN-Netz bzw. über die Schnittstelle des VPN-Clients und nur mit Schlüssel erreichbar |
+| SSH | nur aus dem VPN-Netz bzw. über die Schnittstelle des VPN-Clients und nur mit Schlüssel erreichbar; `sudo -n true` klappt ohne Passwort, `journalctl -b` zeigt ohne `sudo` alle Protokolle |
 | VPN-Client | Gerät erscheint nach dem ersten Start im VPN; `/var/lib/infobildschirme-vpn/` ist danach gelöscht |
 | Start bis zum ersten Bild | Zeit messen |
 
@@ -167,6 +167,5 @@ Debian 13 liefert `cage` 0.2.0 (mit wlroots 0.18). Für den Kiosk wird nur gebra
 
 - **TPM:** Der Geräteschlüssel liegt als Datei in `/var/lib/infobildschirme/schluessel` (Modus 0600, eigenes Konto). Die TPM-Anbindung folgt mit echter Hardware; die Schnittstelle steht (`agent/internal/keystore`).
 - Secure Boot, verschlüsselter Datenträger, USB- und BIOS-Sperre (Spec 3.3) – brauchen die Zielgeräte.
-- `sudo` für die Gruppe `it-admin` (für Prüfungen und Wartung am Gerät) – noch nicht entschieden.
 - WLAN (Spec 20: später), Updates von Agent und Oberfläche in Ringen (Etappe 3), Screenshots (`grim`, Etappe 3).
 - Gleiche Maschinen-ID auf allen Geräten vermeiden: Das Image wird ohne `/etc/machine-id` ausgeliefert; bei schreibgeschützter Wurzel vergibt systemd sie je Start neu. Am Gerät prüfen, ob eine feste Kennung auf der Datenpartition nötig ist.

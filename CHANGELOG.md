@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.3.0] – 2026-12-06
+
+### Hinzugefügt
+
+- **Wartung am Player:** Das IT-Konto (Gruppe `it-admin`) darf per `sudo` ohne Passwort Befehle als root ausführen, z. B. Updates prüfen oder Dienste neu starten. Anmeldung weiterhin nur per SSH-Schlüssel über das VPN; jeder Aufruf steht im Protokoll des Geräts.
+
 ## [0.2.0] – 2026-12-06
 
 ### Hinzugefügt
@@ -38,6 +44,7 @@ Etappe 1: Grundgerüst. Ein gekoppelter Player spielt eine Playlist, auch ohne N
 - **Player-Oberfläche:** spielt aus dem lokalen Manifest und rechnet selbst aus, was läuft; Abschaltzeit, Rückfall mit Logo, Uhr und Datum, Kopplungscode, Identifizieren; spielt ohne Netz den letzten Stand weiter.
 - **Player-Image:** Definition für Debian 13 mit cage und Chromium-Kiosk, schreibgeschützter Systempartition und automatischen Updates (noch nicht auf Hardware geprüft).
 
-[Unveröffentlicht]: https://github.com/extrempro/infobildschirme/compare/v0.2.0...HEAD
+[Unveröffentlicht]: https://github.com/extrempro/infobildschirme/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/extrempro/infobildschirme/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/extrempro/infobildschirme/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/extrempro/infobildschirme/releases/tag/v0.1.0

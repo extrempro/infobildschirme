@@ -1,0 +1,4 @@
+# Wartung am Player: Die Gruppe it-admin darf Befehle als root ausführen, ohne Passwort.
+# Anmelden kann sie sich nur per SSH-Schlüssel und nur über das VPN (sshd_config.d,
+# nftables.conf); die Konten haben kein Passwort. Jeder Aufruf steht im Journal.
+%it-admin ALL=(ALL:ALL) NOPASSWD: ALL

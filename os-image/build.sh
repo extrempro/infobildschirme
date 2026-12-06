@@ -81,6 +81,10 @@ if [ -d "$staging/var/lib/infobildschirme-vpn" ]; then
     chmod 0700 "$staging/var/lib/infobildschirme-vpn/anmelden"
   fi
 fi
+# sudo liest Dateien in sudoers.d nur, wenn sie root gehören und nicht beschreibbar sind.
+if [ -d "$staging/etc/sudoers.d" ]; then
+  find "$staging/etc/sudoers.d" -type f -exec chmod 0440 {} +
+fi
 # Paketquellen aus lokal/ braucht auch apt beim Bau (mkosi-Sandbox).
 mkosi_sandbox=""
 if [ -d lokal/etc/apt ] || [ -d lokal/usr/share/keyrings ]; then
