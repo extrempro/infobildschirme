@@ -2,7 +2,7 @@
 
 Server, Worker, Gateway und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
 
-> **Stand:** Version 0.2.0 (Etappe 1) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Zeitplänen und Hintergrundaufträgen. Sicherung folgt mit Etappe 3. Player: `os-image/README.md`.
+> **Stand:** Version 0.3.0 (Etappe 1) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Zeitplänen und Hintergrundaufträgen. Sicherung folgt mit Etappe 3. Player: `os-image/README.md`.
 
 ## Überblick
 
@@ -54,7 +54,7 @@ Mindestens anpassen:
 
 ```sh
 PUBLIC_URL=https://signage.example.com
-IMAGE=ghcr.io/extrempro/infobildschirme:0.2.0
+IMAGE=ghcr.io/extrempro/infobildschirme:0.3.0
 GATEWAY_URL=wss://gateway.signage.example.com:8443/v1/verbinden
 OIDC_ISSUER=…               # siehe „Anmeldung einrichten“
 OIDC_CLIENT_ID=…
@@ -74,13 +74,12 @@ Beides lässt sich auch später nachholen (Secret eintragen, Dienste neu starten
 ### 5. Image holen und starten
 
 ```sh
-docker login ghcr.io -u <GitHub-Konto>   # nur, solange das Paket auf GitHub privat ist
 docker compose pull
 docker compose up -d
 docker compose --profile gateway up -d
 ```
 
-Für `docker login` reicht ein Token, das nur Pakete lesen darf (klassisch: `read:packages`). **Kein `--build`**, wenn `IMAGE` gesetzt ist – das würde lokal bauen und den Namen überschreiben.
+Das Image ist öffentlich, eine Anmeldung bei der Registry ist nicht nötig. **Kein `--build`**, wenn `IMAGE` gesetzt ist – das würde lokal bauen und den Namen überschreiben.
 
 ### 6. Prüfen
 
@@ -112,7 +111,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | Variable | Bedeutung | Vorgabe |
 |---|---|---|
 | `PUBLIC_URL` | Öffentliche Adresse der Verwaltung (wird zu `ORIGIN`) | `http://localhost` |
-| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.2.0` | lokal bauen |
+| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.3.0` | lokal bauen |
 | `BIND`, `PORT` | Adresse und Port, an die der Server auf dem Host gebunden wird | `127.0.0.1` / `80` |
 | `OIDC_ISSUER` | Aussteller des Identity Providers (https); leer = nur lokale Konten | – |
 | `OIDC_CLIENT_ID` | Client-ID der App beim Identity Provider | – |
@@ -138,7 +137,7 @@ Einmalig, **auf einem vertrauenswürdigen Rechner** (nicht auf dem Server). Das 
 ```sh
 mkdir ca-einrichtung && chmod 700 ca-einrichtung
 ca() { docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/ca-einrichtung:/ca" \
-  ghcr.io/extrempro/infobildschirme:0.2.0 node build-dienste/ca-cli.js "$@"; }
+  ghcr.io/extrempro/infobildschirme:0.3.0 node build-dienste/ca-cli.js "$@"; }
 
 # 1. Wurzel-CA (10 Jahre). Den Schlüssel danach verschlüsselt und offline im Passwort-Tresor ablegen und hier löschen.
 ca wurzel /ca
@@ -171,7 +170,7 @@ Der Workflow `.github/workflows/image.yml` baut das Image und legt es in der Con
 
 | Stand im Repository | Image |
 |---|---|
-| Versions-Tag, z. B. `v0.2.0` | `ghcr.io/extrempro/infobildschirme:0.2.0` und `:0.2` |
+| Versions-Tag, z. B. `v0.3.0` | `ghcr.io/extrempro/infobildschirme:0.3.0` und `:0.3` |
 | Merge in `main` | `ghcr.io/extrempro/infobildschirme:main` und `:sha-<commit>` |
 
 Den Versions-Tag legt `.github/workflows/release.yml` selbst an: Steht nach einem Merge in `main` eine neue Version in `package.json`, entstehen Tag `v<Version>`, ein GitHub-Release mit dem Abschnitt aus `CHANGELOG.md` und das Image dazu. Neue Versionen stehen also unter **Releases** im Repository.

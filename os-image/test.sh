@@ -34,6 +34,11 @@ test -f "$extra/usr/share/infobildschirme/player/index.html" || fehler "Oberflä
 enthaelt "$extra/etc/infobildschirme/image.env" "INFOBILDSCHIRME_IMAGE=debian-13-1.2.3"
 enthaelt "$extra/etc/nftables.conf" "# VPN-REGELN"
 test ! -e "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" || fehler "VPN-Preset ohne VPN"
+enthaelt "$extra/etc/sudoers.d/infobildschirme-it-admin" "%it-admin ALL=(ALL:ALL) NOPASSWD: ALL"
+[ "$(stat -c %a "$extra/etc/sudoers.d/infobildschirme-it-admin")" = 440 ] || fehler "sudoers nicht 0440"
+if command -v visudo > /dev/null; then
+  visudo -cqf "$extra/etc/sudoers.d/infobildschirme-it-admin" || fehler "sudoers ungültig"
+fi
 
 # 2. Mit lokalen Einstellungen und VPN-Client.
 lokal="$tmp/repo/os-image/lokal"

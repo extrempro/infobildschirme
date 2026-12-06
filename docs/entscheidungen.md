@@ -2,6 +2,12 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – sudo ohne Passwort für die IT am Player
+
+- Die Gruppe `it-admin` darf auf dem Player per `sudo` ohne Passwort alles als root (`/etc/sudoers.d/infobildschirme-it-admin`, Modus `0440`). Mit der Person abgestimmt. Ohne Root-Rechte wären Wartung und Testplan am Gerät nicht möglich (Updates prüfen, Dienste neu starten, Systempartition für Reparaturen beschreibbar machen); nur ein neues Image hätte geholfen.
+- Ohne Passwort, weil ein Passwort im Image stünde und auf allen Geräten gleich wäre. Schutz geben Anmeldung nur mit SSH-Schlüssel, nur über das VPN und nur für `it-admin`; ein erbeuteter IT-Schlüssel bedeutet damit Root-Rechte auf den Playern. Jeder `sudo`-Aufruf steht im Journal.
+- Zusätzlich empfohlen: das IT-Konto in `systemd-journal`, damit Protokolle ohne `sudo` lesbar sind (Konto in `os-image/lokal/`).
+
 ## 2026-12 – Versions-Tags legt GitHub selbst an
 
 - `.github/workflows/release.yml` läuft nach jedem Merge in `main`. Ist die Version in `package.json` neu (kein Tag `v<Version>`), legt er den Tag auf dem Merge-Commit an, erstellt ein GitHub-Release mit dem Abschnitt aus `CHANGELOG.md` und startet den Image-Bau für den Tag. Mit der Person abgestimmt; bisher hat sie den Tag von Hand angelegt, weil die Arbeitsumgebung von Claude keine Tags anlegen darf.
