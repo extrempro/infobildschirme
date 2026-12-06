@@ -2,7 +2,7 @@
 
 Server, Worker, Gateway und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
 
-> **Stand:** Version 0.1.0 (Etappe 1) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Zeitplänen und Hintergrundaufträgen. Sicherung folgt mit Etappe 3. Player: `os-image/README.md`.
+> **Stand:** Version 0.2.0 (Etappe 1) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Zeitplänen und Hintergrundaufträgen. Sicherung folgt mit Etappe 3. Player: `os-image/README.md`.
 
 ## Überblick
 
@@ -54,7 +54,7 @@ Mindestens anpassen:
 
 ```sh
 PUBLIC_URL=https://signage.example.com
-IMAGE=ghcr.io/extrempro/infobildschirme:0.1.0
+IMAGE=ghcr.io/extrempro/infobildschirme:0.2.0
 GATEWAY_URL=wss://gateway.signage.example.com:8443/v1/verbinden
 OIDC_ISSUER=…               # siehe „Anmeldung einrichten“
 OIDC_CLIENT_ID=…
@@ -67,9 +67,9 @@ Alle Variablen: Abschnitt „Umgebungsvariablen“.
 ### 4. Anmeldung und Zertifikate
 
 - Firmenkonto: Abschnitt **„Anmeldung einrichten“**, Client-Secret nach `secrets/oidc_client_secret`.
-- Eigene CA mit Gateway- und Manifest-Zertifikat: Abschnitt **„Eigene CA und Zertifikate“**. Dateien nach `ca/` und `secrets/`.
+- Eigene CA (Wurzel und Zwischen-CA): Abschnitt **„Eigene CA und Zertifikate“**. Dateien nach `ca/` und `secrets/`. Gateway- und Manifest-Zertifikat stellt der Worker danach selbst aus.
 
-Beides lässt sich auch später nachholen (Secret eintragen, betroffenen Dienst neu starten). Bis dahin gilt: ohne `ca_intermediate_key` ist Koppeln aus, ohne `manifest_signatur_key` baut der Worker keine Manifeste – Player bekommen dann keine Inhalte.
+Beides lässt sich auch später nachholen (Secret eintragen, Dienste neu starten). Bis dahin gilt: ohne `ca_intermediate_key` ist Koppeln aus, der Worker baut keine Manifeste und das Gateway startet nicht.
 
 ### 5. Image holen und starten
 
@@ -102,9 +102,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | `db_worker_password` | Passwort der Worker-Rolle `signage_wk` | Skript | db (Einrichtung), worker |
 | `settings_key` | App-Schlüssel (32 Byte, base64), verschlüsselt z. B. TOTP-Geheimnisse. Verlust = alle Authenticator-Apps neu einrichten | Skript | server |
 | `oidc_client_secret` | Client-Secret der App beim Identity Provider | von Hand | server |
-| `ca_intermediate_key` | Schlüssel der Zwischen-CA; signiert die Gerätezertifikate. Leer = Koppeln aus | von Hand | server |
-| `gateway_tls_key` | TLS-Schlüssel des Gateways | von Hand | gateway |
-| `manifest_signatur_key` | Schlüssel der Manifest-Signatur. Leer = keine Manifeste | von Hand | worker |
+| `ca_intermediate_key` | Schlüssel der Zwischen-CA; signiert Geräte-, Gateway- und Manifest-Zertifikate. Leer = Koppeln aus, keine Manifeste | von Hand | server, worker |
 
 - `deploy/secrets/` und `deploy/ca/` stehen in `.gitignore`.
 - Die Datenbank-Passwörter werden nur beim **ersten** Start der Datenbank gesetzt. Zum Wechseln: `ALTER ROLE <rolle> PASSWORD '…'` als Eigentümer, dann das Secret ändern und den Dienst neu starten.
@@ -114,14 +112,14 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | Variable | Bedeutung | Vorgabe |
 |---|---|---|
 | `PUBLIC_URL` | Öffentliche Adresse der Verwaltung (wird zu `ORIGIN`) | `http://localhost` |
-| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.1.0` | lokal bauen |
+| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.2.0` | lokal bauen |
 | `BIND`, `PORT` | Adresse und Port, an die der Server auf dem Host gebunden wird | `127.0.0.1` / `80` |
 | `OIDC_ISSUER` | Aussteller des Identity Providers (https); leer = nur lokale Konten | – |
 | `OIDC_CLIENT_ID` | Client-ID der App beim Identity Provider | – |
 | `OIDC_GROUPS_CLAIM` | Claim mit den Gruppen im ID-Token | `groups` |
 | `OIDC_VERWALTUNG_GRUPPE` | Gruppe, die immer die Rolle Verwaltung (IT) ergibt | – |
 | `ADDRESS_HEADER`, `XFF_DEPTH` | Client-Adresse hinter dem Reverse Proxy (Protokoll, Ratenbegrenzung) | – / `1` |
-| `GATEWAY_URL` | Adresse, mit der sich die Player verbinden | `wss://localhost:8443/v1/verbinden` |
+| `GATEWAY_URL` | Adresse, mit der sich die Player verbinden; ihr Hostname kommt ins Gateway-Zertifikat | `wss://localhost:8443/v1/verbinden` |
 | `GATEWAY_BIND`, `GATEWAY_PORT` | Adresse und Port des Gateways auf dem Host | `0.0.0.0` / `8443` |
 | `MEDIEN_MAX_BILD_MB`, `MEDIEN_MAX_VIDEO_MB` | Größte Datei beim Upload | `50` / `2048` |
 | `RATE_LIMIT_UPLOAD` | Uploads je Person und 15 Minuten | `120` |
@@ -140,16 +138,12 @@ Einmalig, **auf einem vertrauenswürdigen Rechner** (nicht auf dem Server). Das 
 ```sh
 mkdir ca-einrichtung && chmod 700 ca-einrichtung
 ca() { docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/ca-einrichtung:/ca" \
-  ghcr.io/extrempro/infobildschirme:0.1.0 node build-dienste/ca-cli.js "$@"; }
+  ghcr.io/extrempro/infobildschirme:0.2.0 node build-dienste/ca-cli.js "$@"; }
 
 # 1. Wurzel-CA (10 Jahre). Den Schlüssel danach verschlüsselt und offline im Passwort-Tresor ablegen und hier löschen.
 ca wurzel /ca
 # 2. Zwischen-CA (3 Jahre)
 ca zwischen /ca/wurzel.key.pem /ca/wurzel.crt.pem /ca
-# 3. Gateway-Zertifikat (397 Tage) für den Hostnamen, unter dem die Player das Gateway erreichen
-ca gateway /ca/zwischen.key.pem /ca/zwischen.crt.pem /ca gateway.signage.example.com
-# 4. Zertifikat für die Signatur der Manifeste (397 Tage)
-ca manifest /ca/zwischen.key.pem /ca/zwischen.crt.pem /ca
 ```
 
 Mit einem Checkout des Repositorys geht dasselbe ohne Docker: `node apps/server/src/ca-cli.ts …` (Node 24, nach `pnpm install`). Das Werkzeug überschreibt nie vorhandene Dateien.
@@ -158,10 +152,8 @@ Danach auf den Server:
 
 | Datei | Ziel |
 |---|---|
-| `wurzel.crt.pem`, `zwischen.crt.pem`, `gateway.crt.pem`, `manifest.crt.pem` | `deploy/ca/` (öffentlich) |
+| `wurzel.crt.pem`, `zwischen.crt.pem` | `deploy/ca/` (öffentlich) |
 | `zwischen.key.pem` | Inhalt nach `deploy/secrets/ca_intermediate_key`, zusätzlich in den Passwort-Tresor |
-| `gateway.key.pem` | Inhalt nach `deploy/secrets/gateway_tls_key` |
-| `manifest.key.pem` | Inhalt nach `deploy/secrets/manifest_signatur_key` |
 | `wurzel.key.pem` | **nicht** auf den Server – nur offline im Passwort-Tresor |
 
 ## Netz: Reverse Proxy und Gateway
@@ -170,7 +162,7 @@ Danach auf den Server:
 - **Gateway:** Die Player weisen sich beim Gateway mit ihrem Zertifikat aus (mTLS). TLS muss deshalb **am Gateway enden**, nicht am Proxy. Ein Proxy im HTTP-Modus (TLS-Ende, Weiterleitung per HTTP) funktioniert hier nicht. Möglich sind:
   - **Port direkt öffnen:** 8443 in der Firewall freigeben (`GATEWAY_BIND`, `GATEWAY_PORT`).
   - **Proxy auf Schicht 4:** TLS-Passthrough mit SNI-Weiterleitung oder reine TCP-Weiterleitung auf `GATEWAY_PORT`. Für das Gateway einen eigenen Hostnamen verwenden, z. B. `gateway.signage.example.com`. Am Proxy für diesen Dienst **kein PROXY-Protokoll**, **keine Anmeldung** (SSO, PIN) und keine HTTP-Prüfungen einschalten – das Gateway versteht nur reines TLS.
-  - In beiden Fällen gilt: Der Hostname im Gateway-Zertifikat (`ca gateway …`) und in `GATEWAY_URL` müssen gleich sein. Ohne Portangabe nutzen die Player 443, z. B. `wss://gateway.signage.example.com/v1/verbinden`.
+  - In beiden Fällen gilt: `GATEWAY_URL` nennt genau diesen Hostnamen; der Worker stellt das Gateway-Zertifikat dafür aus. Ohne Portangabe nutzen die Player 443, z. B. `wss://gateway.signage.example.com/v1/verbinden`.
 - Die Player verbinden sich nur von sich aus (zur Verwaltung für die Kopplung, zum Gateway, zu den Debian-Spiegeln); eingehend braucht ein Player nur SSH aus dem VPN-Netz der IT.
 
 ## Images aus der Container-Registry
@@ -179,7 +171,7 @@ Der Workflow `.github/workflows/image.yml` baut das Image und legt es in der Con
 
 | Stand im Repository | Image |
 |---|---|
-| Versions-Tag, z. B. `v0.1.0` | `ghcr.io/extrempro/infobildschirme:0.1.0` und `:0.1` |
+| Versions-Tag, z. B. `v0.2.0` | `ghcr.io/extrempro/infobildschirme:0.2.0` und `:0.2` |
 | Merge in `main` | `ghcr.io/extrempro/infobildschirme:main` und `:sha-<commit>` |
 
 Für den Betrieb immer eine Version eintragen, nicht `main`. Im Image stecken keine Geheimnisse. Ein Image zu einem vorhandenen Tag lässt sich unter **Actions → Container-Image → Run workflow** nachbauen.
@@ -210,13 +202,23 @@ Bei einer neuen Installation ist das nicht nötig.
 
 ## Zertifikate erneuern
 
-- **Gateway** (397 Tage): Schritt 3 aus „Eigene CA und Zertifikate“ wiederholen (alte Dateien vorher umbenennen), Dateien austauschen, `docker compose --profile gateway up -d --force-recreate gateway`.
-- **Manifest-Signatur** (397 Tage): Schritt 4, Dateien austauschen, Worker neu starten. Der Worker signiert danach alle Manifeste neu.
-- **Zwischen-CA** (3 Jahre): 6 Monate vor Ablauf ersetzen (Spec 3.2); danach Gateway- und Manifest-Zertifikat neu ausstellen.
+- **Gateway und Manifest-Signatur** erneuert der Worker selbst: Er stellt beide beim ersten Start mit der Zwischen-CA aus und prüft sie täglich um 3:50 Uhr. 30 Tage vor Ablauf, bei geändertem Hostnamen in `GATEWAY_URL` oder nach einem Wechsel der Zwischen-CA stellt er neue aus. Das Gateway übernimmt ein neues Zertifikat innerhalb von 5 Minuten ohne Neustart; der Worker signiert danach alle Manifeste neu. Jede Erneuerung steht im Protokoll. Klappt sie nicht, zeigt die Übersicht der IT ab 14 Tagen vor Ablauf eine Warnung – dann `docker compose logs worker` prüfen.
+- Ablage: Volume `zertifikate` (Worker schreibt, Gateway liest). Es gehört nicht in die Sicherung; fehlt es, entsteht beim nächsten Start alles neu.
+- **Gerätezertifikate** (1 Jahr) erneuert der Agent ab Etappe 3 selbst (Spec 6.1).
+
+### Zwischen-CA wechseln
+
+Die Zwischen-CA (3 Jahre) braucht den Wurzel-Schlüssel und bleibt deshalb Handarbeit. Die Übersicht warnt 6 Monate vor Ablauf.
+
+1. Wurzel-Schlüssel aus dem Passwort-Tresor holen und auf dem vertrauenswürdigen Rechner eine neue Zwischen-CA ausstellen (Schritt 2 aus „Eigene CA und Zertifikate“, in einem neuen Ordner).
+2. `zwischen.crt.pem` nach `deploy/ca/`, den Schlüssel nach `deploy/secrets/ca_intermediate_key`; beides zusätzlich in den Passwort-Tresor, den Wurzel-Schlüssel wieder nur dort.
+3. `docker compose up -d --force-recreate` und `docker compose --profile gateway up -d --force-recreate`. Der Worker stellt Gateway- und Manifest-Zertifikat sofort mit der neuen Zwischen-CA aus.
+
+Für Gateway und Manifest ist der Wechsel für die Player unsichtbar, weil sie nur der Wurzel vertrauen. Die Gerätezertifikate gekoppelter Player stammen aber von der alten Zwischen-CA; den Übergang dafür (neue Kette per Update, Spec 3.2) liefert Etappe 3. Bis dahin die Zwischen-CA nicht vorzeitig wechseln.
 
 ## Sicherung und Wiederherstellung
 
-Folgt mit Etappe 3 (Spec 12.2): täglicher Lauf im Worker, verschlüsselt, Kopie außer Haus, Zurückspielen per Kommando bei angehaltener App. Bis dahin von Hand sichern: die Datenbank **und** das Volume `medien`, dazu `deploy/secrets/`, `deploy/ca/` und `deploy/.env`.
+Folgt mit Etappe 3 (Spec 12.2): täglicher Lauf im Worker, verschlüsselt, Kopie außer Haus, Zurückspielen per Kommando bei angehaltener App. Bis dahin von Hand sichern: die Datenbank **und** das Volume `medien`, dazu `deploy/secrets/`, `deploy/ca/` und `deploy/.env`. Das Volume `zertifikate` nicht – es entsteht neu.
 
 ## Lokal ausprobieren (ohne Registry)
 

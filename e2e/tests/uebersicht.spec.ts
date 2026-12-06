@@ -19,6 +19,28 @@ test.describe('Übersicht', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
+  test('IT sieht die Warnung zur Zwischen-CA; Gateway und Manifest hat der Worker ausgestellt', async ({
+    page,
+  }) => {
+    await ssoLogin(page, 'it');
+    const warnung = page.getByRole('region', { name: 'Zertifikate prüfen' });
+    // The worker reports the certificates right after its start.
+    await expect(async () => {
+      await page.reload();
+      await expect(warnung).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 30_000 });
+    await expect(warnung).toContainText(/Zwischen-CA läuft am \d{1,2}\.\d{1,2}\.\d{4} ab/);
+    await expect(warnung).not.toContainText('Gateway-Zertifikat');
+    await expect(warnung).not.toContainText('Manifest-Signatur');
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test('Redaktion sieht keine Warnung zu Zertifikaten', async ({ page }) => {
+    await ssoLogin(page, 'redaktion');
+    await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Zertifikate prüfen' })).toHaveCount(0);
+  });
+
   test('Sprunglink führt per Tastatur zum Inhalt', async ({ page }) => {
     await ssoLogin(page, 'it');
     await page.keyboard.press('Tab');

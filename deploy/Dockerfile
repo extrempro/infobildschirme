@@ -39,8 +39,10 @@ COPY --from=build --chown=root:root /out/node_modules ./node_modules
 COPY --from=build --chown=root:root /out/build ./build
 COPY --from=build --chown=root:root /out/build-dienste ./build-dienste
 COPY --from=build --chown=root:root /out/migrations ./migrations
-# Mountpunkt der Medienablage; ein neues Volume übernimmt den Eigentümer.
-RUN mkdir -p /data/medien && chown node:node /data/medien
+# Mountpunkte für Medien und Zertifikate; ein neues Volume übernimmt den Eigentümer.
+RUN mkdir -p /data/medien /data/zertifikate \
+ && chown node:node /data/medien /data/zertifikate \
+ && chmod 700 /data/zertifikate
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

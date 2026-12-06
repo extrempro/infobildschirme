@@ -2,7 +2,6 @@
 // manifest text, DER-encoded and base64. The certificate (with intermediate CA) travels
 // along; the player trusts only the root CA and checks the key usage codeSigning.
 import { X509Certificate, createPrivateKey, sign, verify } from 'node:crypto';
-import { readSetting } from '../config.ts';
 
 export interface Signierer {
   /** Signing certificate and intermediate CA, PEM. */
@@ -29,17 +28,6 @@ export function signiererAus(keyPem: string, certPem: string): Signierer {
     signieren: (inhalt) =>
       sign('sha256', Buffer.from(inhalt, 'utf8'), { key, dsaEncoding: 'der' }).toString('base64'),
   };
-}
-
-/** Signer from MANIFEST_SIGNATUR_KEY/_CERT (or *_FILE); null when not set up. */
-export function signiererAusUmgebung(env: NodeJS.ProcessEnv = process.env): Signierer | null {
-  // Like the CA settings: without a key (empty secret) signing is off and the certificate
-  // file is not read at all.
-  const key = readSetting('MANIFEST_SIGNATUR_KEY', env);
-  if (!key) return null;
-  const cert = readSetting('MANIFEST_SIGNATUR_CERT', env);
-  if (!cert) throw new Error('MANIFEST_SIGNATUR_CERT fehlt zum Schlüssel der Manifest-Signatur');
-  return signiererAus(key, cert);
 }
 
 /**

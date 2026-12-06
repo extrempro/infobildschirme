@@ -9,12 +9,12 @@ import { Readable } from 'node:stream';
 import { manifestPruefen, umschlagSchema } from '@infobildschirme/manifest';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createIntermediate, createRoot, type PemPaar } from '../../src/lib/server/ca/ca.ts';
 import {
-  createIntermediate,
-  createRoot,
-  issueManifestCert,
-  type PemPaar,
-} from '../../src/lib/server/ca/ca.ts';
+  serverZertifikateErneuern,
+  signiererLaden,
+  standMelden,
+} from '../../src/lib/server/ca/erneuerung.ts';
 import { withContext, type DbContext } from '../../src/lib/server/db/context.ts';
 import {
   addFolie,
@@ -32,7 +32,7 @@ import {
 import { bossEinrichten, dienstStarten, type Dienst } from '../../src/lib/server/jobs/dienst.ts';
 import { dateiPfad, empfangen, uebernehmen } from '../../src/lib/server/medien/ablage.ts';
 import { erkennen } from '../../src/lib/server/medien/erkennen.ts';
-import { signaturPruefen, signiererAus } from '../../src/lib/server/manifest/signatur.ts';
+import { signaturPruefen, type Signierer } from '../../src/lib/server/manifest/signatur.ts';
 import { createTestDb, type TestDb } from '../db/setup.ts';
 
 const redaktion = { id: '00000000-0000-4000-8000-000000000002', anzeigename: '[Name Redaktion]' };
@@ -40,6 +40,9 @@ const redaktion = { id: '00000000-0000-4000-8000-000000000002', anzeigename: '[N
 let db: TestDb;
 let root: string;
 let wurzel: PemPaar;
+let zertifikate: string;
+/** Pretended date for the certificate check (to test the renewal). */
+let pruefJetzt: Date | undefined;
 let dienst: Dienst;
 let ctx: DbContext;
 let bereichId: string;
@@ -130,8 +133,21 @@ beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'signage-medien-'));
   wurzel = await createRoot('Test Wurzel-CA');
   const zwischen = await createIntermediate(wurzel, 'Test Zwischen-CA');
-  const m = await issueManifestCert(zwischen);
-  const signierer = signiererAus(m.keyPem, m.certPem + zwischen.certPem);
+  zertifikate = await mkdtemp(join(tmpdir(), 'signage-zertifikate-'));
+  // As in src/worker.ts: the worker issues the manifest certificate itself at start.
+  let signierer: Signierer | null = null;
+  const zertifikatePruefen = async (pool: import('pg').Pool) => {
+    const stand = await serverZertifikateErneuern({
+      pfad: zertifikate,
+      zwischen,
+      gatewayUrl: 'wss://localhost:8443/v1/verbinden',
+      jetzt: pruefJetzt,
+    });
+    await standMelden(pool, stand, zwischen.certPem);
+    if (signierer && !stand.some((x) => x.art === 'manifest' && x.erneuert)) return undefined;
+    signierer = await signiererLaden(zertifikate, zwischen.certPem);
+    return signierer;
+  };
 
   const b = await db.owner.query<{ id: string }>(
     "SELECT id FROM bereiche WHERE kuerzel = 'oeffentlich'",
@@ -157,7 +173,8 @@ beforeAll(async () => {
   dienst = await dienstStarten({
     jobsUrl: db.jobsUrl,
     medienRoot: root,
-    signierer,
+    signierer: null,
+    zertifikatePruefen,
     log: () => undefined,
   });
 }, 90_000);
@@ -166,6 +183,7 @@ afterAll(async () => {
   await dienst?.stop();
   await db?.drop();
   await rm(root, { recursive: true, force: true });
+  await rm(zertifikate, { recursive: true, force: true });
 });
 
 describe('worker', () => {
@@ -305,6 +323,34 @@ describe('worker', () => {
       return x && x.version !== vorher.version ? x : null;
     });
     expect(nachher.version).not.toBe(vorher.version);
+  });
+});
+
+describe('server certificates', () => {
+  it('issued both certificates at start and reported them', async () => {
+    const r = await db.owner.query<{ art: string }>(
+      'SELECT art FROM server_zertifikate WHERE gueltig_bis IS NOT NULL ORDER BY art',
+    );
+    expect(r.rows.map((x) => x.art)).toEqual(['gateway', 'manifest', 'zwischen']);
+  });
+
+  it('renews 30 days before expiry and signs all manifests again', async () => {
+    const vorher = (await manifest())!;
+    pruefJetzt = new Date(Date.now() + 380 * 864e5);
+    await dienst.boss.send('zertifikate.pruefen', null);
+    const nachher = await warten(async () => {
+      const x = await manifest();
+      return x && x.zertifikat !== vorher.zertifikat ? x : null;
+    });
+    pruefJetzt = undefined;
+    expect(nachher.version).toBe(vorher.version);
+    expect(
+      signaturPruefen(nachher.inhalt, nachher.signatur, nachher.zertifikat, wurzel.certPem),
+    ).toBe(true);
+    const log = await db.owner.query<{ objekt: string }>(
+      "SELECT objekt FROM audit_log WHERE aktion = 'zertifikat_erneuert' AND ergebnis = 'ok' ORDER BY id",
+    );
+    expect(log.rows.map((x) => x.objekt)).toEqual(['gateway', 'manifest', 'gateway', 'manifest']);
   });
 });
 
