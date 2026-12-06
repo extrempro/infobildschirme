@@ -8,7 +8,7 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 
 | Teil | Umsetzung |
 |---|---|
-| Bau | [`mkosi`](https://github.com/systemd/mkosi) aus `mkosi.conf`, Partitionen aus `mkosi.repart/`, Dateien aus `mkosi.extra/`; `build.sh` baut vorher Agent und Oberfläche aus diesem Repository |
+| Bau | [`mkosi`](https://github.com/systemd/mkosi) aus `mkosi.conf`, Partitionen aus `mkosi.repart/`, Dateien aus `dateien/` und lokal aus `lokal/`; `build.sh` baut vorher Agent und Oberfläche aus diesem Repository |
 | Partitionen | ESP (512 MB), System (6 GB, ext4, **schreibgeschützt eingehängt**), Daten `/var` (Rest des Datenträgers) |
 | Updates | `unattended-upgrades` zwischen 2 und 3 Uhr, Neustart 3:30 Uhr. Für die Dauer von `dpkg` hängt apt die Systempartition schreibbar ein (`apt.conf.d/05infobildschirme-readonly`) |
 | Anzeige | `infobildschirme-kiosk.service`: `cage` auf tty1 startet Chromium (`--kiosk`, Wayland, VA-API) auf `http://127.0.0.1:8173/`; Profil im flüchtigen Laufzeitverzeichnis |
@@ -19,24 +19,42 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 
 ## Bauen
 
-Auf einem Debian-13-Rechner (oder Container mit Root-Rechten) mit `mkosi` ≥ 25, `go`, `pnpm`:
+### Lokale Einstellungen
+
+Was nur euch betrifft, gehört **nicht ins Repository**, sondern nach `os-image/lokal/` (steht in `.gitignore`). Der Ordner wird beim Bau über die Vorgaben aus `dateien/` gelegt – gleiche Pfade wie im Image:
+
+| Datei in `os-image/lokal/` | Inhalt |
+|---|---|
+| `etc/infobildschirme/agent.env` | Kopie von `dateien/etc/infobildschirme/agent.env` mit eurer `INFOBILDSCHIRME_SERVER_URL` |
+| `etc/nftables.conf` | Kopie von `dateien/etc/nftables.conf` mit dem VPN-Netz der IT statt `10.0.0.0/24` |
+| `etc/ssh/authorized_keys/<Konto>` | öffentliche SSH-Schlüssel der IT; dazu ein Konto in der Gruppe `it-admin` |
+| `etc/infobildschirme/logo.svg` | optional: Logo für die Rückfall-Anzeige |
+
+### Mit Docker (ohne Debian-Rechner)
+
+Voraussetzung ist nur Docker: unter Linux die Docker Engine, unter Windows Docker Desktop mit WSL2, unter macOS Docker Desktop. Aus dem Repository:
+
+```sh
+os-image/build-im-container.sh 0.1.0
+```
+
+Unter Windows den Befehl in WSL ausführen (Repository innerhalb von WSL auschecken, nicht unter `/mnt/c` – das ist deutlich schneller). Das Skript baut einmalig die Bau-Umgebung (`os-image/container/`: Debian 13 mit Node 24, Go und mkosi) und startet sie mit `--privileged` – mkosi braucht Root-Rechte für die Partitionen. Im Container wird der **eingecheckte Stand** gebaut (lokale Änderungen an versionierten Dateien zählen nicht), dazu `os-image/lokal/`. Ergebnis: `os-image/ausgabe/infobildschirme-player_0.1.0.raw`. Paket- und Werkzeug-Cache liegen im Docker-Volume `infobildschirme-image-cache`; ein zweiter Bau geht deutlich schneller.
+
+### Auf einem Debian-Rechner
+
+Auf Debian 13 (oder in einem Container mit Root-Rechten) mit `mkosi` ≥ 25, `go`, `pnpm`:
 
 ```sh
 sudo os-image/build.sh 0.1.0
 ```
 
-Ergebnis: `os-image/infobildschirme-player_0.1.0.raw`. Der Bau ist auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE_DATE_EPOCH` aus dem letzten Commit, Agent mit `-trimpath`). Bitgleiche Images setzen zusätzlich einen festen Paketstand voraus (Snapshot-Spiegel) – offen.
+Ergebnis: `os-image/infobildschirme-player_0.1.0.raw`.
 
-Vor dem Ausrollen in `mkosi.extra/etc/` anpassen (nicht ins Repository übernehmen):
-
-- `infobildschirme/agent.env`: `INFOBILDSCHIRME_SERVER_URL` (Adresse der Verwaltung)
-- `nftables.conf`: VPN-Netz der IT statt `10.0.0.0/24`
-- `ssh/authorized_keys/<Konto>` und ein Konto in der Gruppe `it-admin`
-- optional `infobildschirme/logo.svg` für die Rückfall-Anzeige
+Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE_DATE_EPOCH` aus dem letzten Commit, Agent mit `-trimpath`). Bitgleiche Images setzen zusätzlich einen festen Paketstand voraus (Snapshot-Spiegel) – offen.
 
 ## Test am Mini-PC
 
-1. Image auf einen USB-Stick oder direkt auf die SSD schreiben: `sudo dd if=infobildschirme-player_0.1.0.raw of=/dev/sdX bs=4M conv=fsync status=progress` (oder zuerst in einer VM: `mkosi qemu`).
+1. Image auf einen USB-Stick oder direkt auf die SSD schreiben: `sudo dd if=infobildschirme-player_0.1.0.raw of=/dev/sdX bs=4M conv=fsync status=progress` (oder zuerst in einer VM: `mkosi qemu`). Unter Windows mit einem Werkzeug, das Abbilder 1:1 schreibt, z. B. balenaEtcher.
 2. Mini-PC per LAN und HDMI anschließen, starten. **Erwartet:** nach dem Start erscheint ohne Anmeldung der Kopplungscode (sechs Zeichen).
 3. In der Verwaltung unter „Bildschirme → Koppeln“ den Code eingeben. **Erwartet:** der Code verschwindet, Logo/Uhr/Datum erscheinen; in der Verwaltung wird der Bildschirm „Online“.
 4. Bild und Video hochladen, Playlist zuweisen. **Erwartet:** Inhalte laufen nach kurzer Zeit; Video ruckelfrei.

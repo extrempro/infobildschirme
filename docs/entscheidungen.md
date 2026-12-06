@@ -2,6 +2,13 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Player-Image ohne Debian-Rechner bauen
+
+- `os-image/build-im-container.sh` baut das Image in einem Docker-Container (Debian 13 mit Node 24, Go, mkosi; `--privileged`). Damit reicht Docker unter Linux, Windows (WSL2) oder macOS. Mit der Person abgestimmt; Alternativen waren ein Bau in GitHub Actions (bräuchte einen Weg, Einstellungen erst nach dem Bau aufs Gerät zu bringen) und eine Debian-VM.
+- Im Container wird ein Klon des eingecheckten Stands gebaut (Repository nur lesend eingebunden), damit keine Dateien von root im Arbeitsverzeichnis landen und der Bau nachvollziehbar bleibt. mkosi nutzt dort einen eigenen Werkzeugbaum (`--tools-tree=default`).
+- Lokale Einstellungen (Server-Adresse, VPN-Netz, SSH-Schlüssel, Logo) liegen in `os-image/lokal/` außerhalb der Versionierung. Bisher wurden versionierte Dateien vor dem Bau von Hand geändert – mit dem Risiko, sie zu committen.
+- `mkosi.extra/` heißt jetzt `dateien/`: `build.sh` setzt einen einzigen Dateibaum in fester Reihenfolge zusammen (Vorgaben, Agent und Oberfläche, lokale Einstellungen). Den Ordner `mkosi.extra/` würde mkosi sonst zusätzlich und in eigener Reihenfolge einlesen.
+
 ## 2026-12 – Container-Image in der Registry
 
 - `.github/workflows/image.yml` baut `deploy/Dockerfile` bei jedem PR (nur Prüfung mit Rauchtest), bei jedem Merge in `main` (`:main`, `:sha-<commit>`) und bei jedem Versions-Tag (`:1.2.3`, `:1.2`) und lädt nach `ghcr.io/extrempro/infobildschirme`. Kein `:latest`: Der Betrieb nennt die Version ausdrücklich in `IMAGE`.
