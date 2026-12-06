@@ -1,0 +1,73 @@
+name: Version veröffentlichen
+
+# Legt nach einem Merge auf main den Versions-Tag an, sobald die Version in package.json
+# neu ist: Tag v<Version> auf dem Merge-Commit, GitHub-Release mit dem Abschnitt aus
+# CHANGELOG.md, danach der Image-Bau für den Tag. Ein Merge ohne neue Version tut nichts.
+# Ein Tag, den ein Workflow mit GITHUB_TOKEN anlegt, löst keine weiteren Workflows aus –
+# deshalb wird image.yml ausdrücklich für den Tag gestartet (workflow_dispatch).
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag und Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Version lesen
+        id: version
+        run: |
+          version="$(jq -r .version package.json)"
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' \
+            || { echo "::error::Version in package.json ungültig: $version"; exit 1; }
+          if gh api "repos/$REPO/git/ref/tags/v$version" > /dev/null 2>&1; then
+            echo "Tag v$version gibt es schon – nichts zu tun."
+            echo "neu=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "neu=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Änderungen aus CHANGELOG.md
+        if: steps.version.outputs.neu == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { an = 1; next }
+            an && /^## \[/ { exit } an { print }' CHANGELOG.md | sed '/./,$!d' > notizen.md
+          if [ ! -s notizen.md ]; then
+            echo "::error::CHANGELOG.md hat keinen Abschnitt ## [$VERSION]"
+            exit 1
+          fi
+
+      - name: Tag und Release anlegen
+        if: steps.version.outputs.neu == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh api "repos/$REPO/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$SHA" > /dev/null
+          gh release create "v$VERSION" --repo "$REPO" --verify-tag \
+            --title "v$VERSION" --notes-file notizen.md
+
+      - name: Image für den Tag bauen
+        if: steps.version.outputs.neu == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh workflow run image.yml --repo "$REPO" --ref main -f "version=v$VERSION"
