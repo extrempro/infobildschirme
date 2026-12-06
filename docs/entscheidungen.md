@@ -2,6 +2,13 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Versions-Tags legt GitHub selbst an
+
+- `.github/workflows/release.yml` läuft nach jedem Merge in `main`. Ist die Version in `package.json` neu (kein Tag `v<Version>`), legt er den Tag auf dem Merge-Commit an, erstellt ein GitHub-Release mit dem Abschnitt aus `CHANGELOG.md` und startet den Image-Bau für den Tag. Mit der Person abgestimmt; bisher hat sie den Tag von Hand angelegt, weil die Arbeitsumgebung von Claude keine Tags anlegen darf.
+- Ein Tag, den ein Workflow mit `GITHUB_TOKEN` anlegt, löst keine weiteren Workflows aus; deshalb startet der Workflow `image.yml` ausdrücklich (`workflow_dispatch` ist davon ausgenommen).
+- Fehlt der Abschnitt im CHANGELOG, bricht der Workflow ab, bevor er etwas anlegt. Rechte `contents: write` und `actions: write` nur in diesem Job.
+- Schlägt nur der Image-Bau fehl, lässt er sich unter Actions → Container-Image von Hand für den Tag nachholen; ein erneuter Lauf von `release.yml` überspringt einen vorhandenen Tag.
+
 ## 2026-12 – Player-Image ohne Debian-Rechner bauen
 
 - `os-image/build-im-container.sh` baut das Image in einem Docker-Container (Debian 13 mit Node 24, Go, mkosi; `--privileged`). Damit reicht Docker unter Linux, Windows (WSL2) oder macOS. Mit der Person abgestimmt; Alternativen waren ein Bau in GitHub Actions (bräuchte einen Weg, Einstellungen erst nach dem Bau aufs Gerät zu bringen) und eine Debian-VM.

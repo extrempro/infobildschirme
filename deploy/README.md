@@ -174,6 +174,8 @@ Der Workflow `.github/workflows/image.yml` baut das Image und legt es in der Con
 | Versions-Tag, z. B. `v0.2.0` | `ghcr.io/extrempro/infobildschirme:0.2.0` und `:0.2` |
 | Merge in `main` | `ghcr.io/extrempro/infobildschirme:main` und `:sha-<commit>` |
 
+Den Versions-Tag legt `.github/workflows/release.yml` selbst an: Steht nach einem Merge in `main` eine neue Version in `package.json`, entstehen Tag `v<Version>`, ein GitHub-Release mit dem Abschnitt aus `CHANGELOG.md` und das Image dazu. Neue Versionen stehen also unter **Releases** im Repository.
+
 Für den Betrieb immer eine Version eintragen, nicht `main`. Im Image stecken keine Geheimnisse. Ein Image zu einem vorhandenen Tag lässt sich unter **Actions → Container-Image → Run workflow** nachbauen.
 
 ## Aktualisieren
