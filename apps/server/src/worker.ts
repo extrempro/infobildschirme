@@ -1,10 +1,15 @@
 // Entry point of the worker container. Applies the database migrations and installs the
 // pg-boss schema (as owner), then runs the background jobs with the jobs role (spec 15.3).
-import { databaseUrl, readSetting } from './lib/server/config.ts';
+import { databaseUrl, readSetting, requireSetting } from './lib/server/config.ts';
 import { migrate } from './lib/server/db/migrate.ts';
 import { bossEinrichten, dienstStarten } from './lib/server/jobs/dienst.ts';
 import { medienPfad } from './lib/server/medien/ablage.ts';
-import { signiererAusUmgebung } from './lib/server/manifest/signatur.ts';
+import {
+  serverZertifikateErneuern,
+  signiererLaden,
+  standMelden,
+} from './lib/server/ca/erneuerung.ts';
+import type { Signierer } from './lib/server/manifest/signatur.ts';
 
 const onlyMigrate = process.argv.includes('--nur-migrieren');
 
@@ -22,13 +27,37 @@ async function main(): Promise<void> {
   }
   const medienRoot = medienPfad();
   if (!medienRoot) console.warn('MEDIEN_PFAD fehlt – Medien werden nicht umgerechnet');
-  const signierer = signiererAusUmgebung();
-  if (!signierer) console.warn('Manifest-Signatur nicht eingerichtet – keine Manifeste');
+
+  // Server certificates (spec 3.2): issued and renewed here with the intermediate CA.
+  const pfad = readSetting('ZERTIFIKATE_PFAD');
+  const zwischenKey = readSetting('CA_INTERMEDIATE_KEY');
+  let signierer: Signierer | null = null;
+  let zertifikatePruefen: Parameters<typeof dienstStarten>[0]['zertifikatePruefen'];
+  if (pfad && zwischenKey) {
+    const zwischen = { keyPem: zwischenKey, certPem: requireSetting('CA_INTERMEDIATE_CERT') };
+    const gatewayUrl = requireSetting('GATEWAY_URL');
+    signierer = await signiererLaden(pfad, zwischen.certPem).catch(() => null);
+    zertifikatePruefen = async (pool) => {
+      const stand = await serverZertifikateErneuern({ pfad, zwischen, gatewayUrl });
+      for (const s of stand) {
+        if (s.erneuert) console.log(`Zertifikat ${s.art} neu ausgestellt (${s.grund})`);
+        if (s.fehler) console.error(`Zertifikat ${s.art} nicht erneuert: ${s.fehler}`);
+      }
+      await standMelden(pool, stand, zwischen.certPem);
+      const neu = stand.some((s) => s.art === 'manifest' && s.erneuert);
+      if (!neu && signierer) return undefined;
+      signierer = await signiererLaden(pfad, zwischen.certPem);
+      return signierer;
+    };
+  } else {
+    console.warn('Zwischen-CA oder ZERTIFIKATE_PFAD fehlt – keine Zertifikate, keine Manifeste');
+  }
 
   const dienst = await dienstStarten({
     jobsUrl: databaseUrl('JOBS_DATABASE'),
     medienRoot,
     signierer,
+    zertifikatePruefen,
   });
   console.log('Worker bereit');
 

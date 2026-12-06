@@ -4,6 +4,20 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.2.0] – 2026-12-06
+
+### Hinzugefügt
+
+- **Zertifikate erneuern sich selbst:** Der Worker stellt das Zertifikat des Gateways und das der Manifest-Signatur mit der Zwischen-CA aus und erneuert beide 30 Tage vor Ablauf, bei geändertem Gateway-Hostnamen und nach einem Wechsel der Zwischen-CA. Das Gateway übernimmt ein neues Zertifikat ohne Neustart, die Manifeste werden neu signiert. Jede Erneuerung steht im Protokoll.
+- **Warnung in der Übersicht** (nur Verwaltung): wenn Gateway- oder Manifest-Zertifikat 14 Tage vor Ablauf nicht erneuert ist oder die Zwischen-CA in weniger als 6 Monaten abläuft.
+- **Player-Image ohne Debian-Rechner bauen:** `os-image/build-im-container.sh` baut das Image in Docker (Linux, Windows mit WSL, macOS).
+- **VPN-Client auf dem Player (optional):** Paketquelle, Pakete und Anmeldung kommen aus lokalen Einstellungen. Der Player meldet sich beim ersten Start einmalig an und löscht danach den Anmeldeschlüssel; SSH ist dann nur über das VPN erreichbar.
+
+### Geändert
+
+- Einrichtung: Die Schritte für Gateway- und Manifest-Zertifikat entfallen, ebenso die Secrets `gateway_tls_key` und `manifest_signatur_key` und die Befehle `ca gateway` und `ca manifest`. Neu ist das Volume `zertifikate`; Worker und Gateway brauchen dafür die Einträge aus der neuen `docker-compose.yml`.
+- Player-Image: Eigene Einstellungen (Server-Adresse, SSH-Zugang, Logo, VPN) gehören jetzt nach `os-image/lokal/` statt in versionierte Dateien; `os-image/mkosi.extra/` heißt `os-image/dateien/`.
+
 ## [0.1.0] – 2026-12-05
 
 Etappe 1: Grundgerüst. Ein gekoppelter Player spielt eine Playlist, auch ohne Netz (Spec 19).
@@ -24,5 +38,6 @@ Etappe 1: Grundgerüst. Ein gekoppelter Player spielt eine Playlist, auch ohne N
 - **Player-Oberfläche:** spielt aus dem lokalen Manifest und rechnet selbst aus, was läuft; Abschaltzeit, Rückfall mit Logo, Uhr und Datum, Kopplungscode, Identifizieren; spielt ohne Netz den letzten Stand weiter.
 - **Player-Image:** Definition für Debian 13 mit cage und Chromium-Kiosk, schreibgeschützter Systempartition und automatischen Updates (noch nicht auf Hardware geprüft).
 
-[Unveröffentlicht]: https://github.com/extrempro/infobildschirme/compare/v0.1.0...HEAD
+[Unveröffentlicht]: https://github.com/extrempro/infobildschirme/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/extrempro/infobildschirme/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/extrempro/infobildschirme/releases/tag/v0.1.0

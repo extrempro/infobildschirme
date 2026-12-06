@@ -1,6 +1,7 @@
 // Acceptance of phase 3: a simulated player pairs, connects via mTLS, sends heartbeats,
 // receives a command and acknowledges it; a locked player is rejected.
-import { randomBytes } from 'node:crypto';
+import { X509Certificate, randomBytes } from 'node:crypto';
+import { connect as tlsConnect } from 'node:tls';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { request } from 'node:https';
 import { tmpdir } from 'node:os';
@@ -213,6 +214,41 @@ describe('Gateway mit mTLS', () => {
       ])
     ).rows[0];
     expect(v).toEqual({ version: '0.1.0', image: 'debian-13-test' });
+    ws.close();
+  });
+
+  it('übernimmt ein erneuertes Server-Zertifikat ohne Neustart', async () => {
+    const p = await player;
+    const seriennummer = () =>
+      new Promise<string>((resolve, reject) => {
+        const s = tlsConnect(
+          {
+            host: '127.0.0.1',
+            port: gateway.port,
+            servername: 'localhost',
+            ca: [root.certPem],
+            key: p.keyPem,
+            cert: p.zertifikat,
+          },
+          () => {
+            resolve(s.getPeerX509Certificate()!.serialNumber);
+            s.end();
+          },
+        );
+        s.on('error', reject);
+      });
+    const vorher = await seriennummer();
+    const neu = await issueGatewayCert(zwischen, ['localhost', '127.0.0.1']);
+    gateway.tlsNeuLaden({
+      key: neu.keyPem,
+      cert: neu.certPem + zwischen.certPem,
+      ca: [zwischen.certPem, root.certPem],
+    });
+    const nachher = await seriennummer();
+    expect(nachher).not.toBe(vorher);
+    expect(nachher).toBe(new X509Certificate(neu.certPem).serialNumber);
+    // The connection test above still works with the new certificate.
+    const ws = await verbinden(p);
     ws.close();
   });
 

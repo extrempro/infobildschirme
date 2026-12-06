@@ -16,10 +16,10 @@ if [ ! -s secrets/settings_key ]; then
   openssl rand -base64 32 | tr -d '\n' > secrets/settings_key
   echo "secrets/settings_key erzeugt"
 fi
-# Von Hand zu füllen (leer = Funktion aus): Client-Secret des Identity Providers,
-# Schlüssel der Zwischen-CA, TLS-Schlüssel des Gateways und Schlüssel der Manifest-Signatur
-# (siehe README, „Koppeln einrichten“)
-for name in oidc_client_secret ca_intermediate_key gateway_tls_key manifest_signatur_key; do
+# Von Hand zu füllen (leer = Funktion aus): Client-Secret des Identity Providers und
+# Schlüssel der Zwischen-CA (siehe README, „Eigene CA und Zertifikate“). Gateway- und
+# Manifest-Zertifikat erzeugt der Worker selbst.
+for name in oidc_client_secret ca_intermediate_key; do
   [ -e "secrets/$name" ] || : > "secrets/$name"
 done
 mkdir -p ca

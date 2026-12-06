@@ -6,7 +6,7 @@ import {
   issueManifestCert,
   type PemPaar,
 } from '../ca/ca.ts';
-import { signaturPruefen, signiererAus, signiererAusUmgebung } from './signatur.ts';
+import { signaturPruefen, signiererAus } from './signatur.ts';
 
 let wurzel: PemPaar;
 let zwischen: PemPaar;
@@ -41,20 +41,5 @@ describe('Manifest-Signatur', () => {
     const anderes = await issueManifestCert(zwischen);
     expect(() => signiererAus(anderes.keyPem, manifest.certPem)).toThrow(/passt nicht/);
     expect(() => signiererAus(zwischen.keyPem, manifest.certPem)).toThrow(/P-256/);
-  });
-
-  it('liest die Einstellungen aus der Umgebung', () => {
-    expect(signiererAusUmgebung({})).toBeNull();
-    // Without a key the certificate file is not read (empty secret = off).
-    expect(signiererAusUmgebung({ MANIFEST_SIGNATUR_CERT_FILE: '/gibt/es/nicht.pem' })).toBeNull();
-    expect(() => signiererAusUmgebung({ MANIFEST_SIGNATUR_KEY: manifest.keyPem })).toThrow(
-      /CERT fehlt/,
-    );
-    expect(
-      signiererAusUmgebung({
-        MANIFEST_SIGNATUR_KEY: manifest.keyPem,
-        MANIFEST_SIGNATUR_CERT: manifest.certPem + zwischen.certPem,
-      })?.zertifikat,
-    ).toContain('BEGIN CERTIFICATE');
   });
 });

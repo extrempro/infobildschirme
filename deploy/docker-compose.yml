@@ -38,12 +38,16 @@ services:
       JOBS_DATABASE_URL: postgres://signage_wk@db:5432/signage
       JOBS_DATABASE_PASSWORD_FILE: /run/secrets/db_worker_password
       MEDIEN_PFAD: /data/medien
-      # Signatur der Manifeste (Zertifikat aus der eigenen CA, siehe deploy/README.md)
-      MANIFEST_SIGNATUR_KEY_FILE: /run/secrets/manifest_signatur_key
-      MANIFEST_SIGNATUR_CERT_FILE: /run/ca/manifest.crt.pem
-    secrets: [db_owner_password, db_worker_password, manifest_signatur_key]
+      # Gateway- und Manifest-Zertifikat stellt der Worker mit der Zwischen-CA selbst aus und
+      # erneuert sie 30 Tage vor Ablauf (siehe deploy/README.md)
+      ZERTIFIKATE_PFAD: /data/zertifikate
+      CA_INTERMEDIATE_CERT_FILE: /run/ca/zwischen.crt.pem
+      CA_INTERMEDIATE_KEY_FILE: /run/secrets/ca_intermediate_key
+      GATEWAY_URL: ${GATEWAY_URL:-wss://localhost:8443/v1/verbinden}
+    secrets: [db_owner_password, db_worker_password, ca_intermediate_key]
     volumes:
       - medien:/data/medien
+      - zertifikate:/data/zertifikate
       - ./ca:/run/ca:ro
     healthcheck:
       disable: true
@@ -106,16 +110,17 @@ services:
       GATEWAY_DATABASE_URL: postgres://signage_gw@db:5432/signage
       GATEWAY_DATABASE_PASSWORD_FILE: /run/secrets/db_gateway_password
       GATEWAY_PORT: 8443
-      GATEWAY_TLS_KEY_FILE: /run/secrets/gateway_tls_key
-      GATEWAY_TLS_CERT_FILE: /run/ca/gateway.crt.pem
+      # Zertifikat vom Worker; ein erneuertes übernimmt das Gateway ohne Neustart
+      ZERTIFIKATE_PFAD: /data/zertifikate
       CA_ROOT_CERT_FILE: /run/ca/wurzel.crt.pem
       CA_INTERMEDIATE_CERT_FILE: /run/ca/zwischen.crt.pem
       # Medien nur lesend: die Player laden ihre Dateien über das Gateway
       MEDIEN_PFAD: /data/medien
-    secrets: [db_gateway_password, gateway_tls_key]
+    secrets: [db_gateway_password]
     volumes:
       - ./ca:/run/ca:ro
       - medien:/data/medien:ro
+      - zertifikate:/data/zertifikate:ro
     ports:
       - '${GATEWAY_BIND:-0.0.0.0}:${GATEWAY_PORT:-8443}:8443'
     depends_on:
@@ -140,17 +145,15 @@ secrets:
     file: ./secrets/db_gateway_password
   ca_intermediate_key:
     file: ./secrets/ca_intermediate_key
-  gateway_tls_key:
-    file: ./secrets/gateway_tls_key
   db_worker_password:
     file: ./secrets/db_worker_password
-  manifest_signatur_key:
-    file: ./secrets/manifest_signatur_key
 
 volumes:
   db:
   # Medien nach SHA-256 (Uploads, Varianten); gehört in die Sicherung
   medien:
+  # Gateway- und Manifest-Zertifikat (vom Worker erzeugt); nicht sichern, entsteht neu
+  zertifikate:
 
 networks:
   intern:

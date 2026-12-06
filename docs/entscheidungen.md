@@ -18,6 +18,16 @@ Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben
 - Eingehend über die VPN-Schnittstelle nur SSH, dazu optional ein UDP-Port für direkte Verbindungen. Werte aus `bau.conf` prüft `build.sh` auf erlaubte Zeichen.
 - `os-image/test.sh` prüft den Zusammenbau ohne Go, pnpm und mkosi (in der CI mit shellcheck). Gebaut und am Gerät getestet ist das Image weiterhin nicht.
 - WLAN bleibt vorerst weg (Entscheidung der Person).
+## 2026-12 – Server-Zertifikate erneuert der Worker selbst
+
+- Gateway-Zertifikat und Zertifikat der Manifest-Signatur stellt der Worker mit der Zwischen-CA aus: beim ersten Start und danach 30 Tage vor Ablauf (Auftrag `zertifikate.pruefen`, täglich und beim Start). Bisher erneuerte die IT beide jährlich von Hand mit dem CA-Werkzeug; mit der Person abgestimmt, Spec 3.2, 15.2, 15.3 angepasst.
+- Begründung: Der Schlüssel der Zwischen-CA liegt ohnehin auf dem Server (Gerätezertifikate). Die Automatik legt keinen zusätzlichen Schlüssel offen und vermeidet, dass nach einem Jahr Gateway oder Manifeste ausfallen.
+- Ablage im Volume `zertifikate` statt in Docker-Secrets (Worker schreibt, Gateway liest). Nicht in der Sicherung, weil es jederzeit neu entsteht. Die Secrets `gateway_tls_key` und `manifest_signatur_key` und die Befehle `ca gateway`/`ca manifest` entfallen.
+- Das Gateway prüft alle 5 Minuten, ob ein neues Zertifikat da ist, und übernimmt es ohne Neustart (`setSecureContext`); bestehende Verbindungen bleiben. Beim ersten Start wartet es bis zu 2 Minuten auf den Worker.
+- Neu ausgestellt wird auch bei geändertem Hostnamen in `GATEWAY_URL` und nach einem Wechsel der Zwischen-CA. Nie, wenn ein neues Zertifikat nicht länger gälte (Ende der Zwischen-CA) – sonst täglich neu.
+- Der Agent holt ein neu signiertes Manifest nicht extra ab, solange sich der Inhalt nicht ändert: Ein gespeichertes Manifest wurde beim Empfang geprüft und spielt auch nach Ablauf seines Zertifikats weiter.
+- Stand in `server_zertifikate`, geschrieben nur über `server_zertifikat_melden` (mit Protokoll). Warnung in der Übersicht für die Verwaltung: 14 Tage vor Ablauf, Zwischen-CA 6 Monate vorher. Eine Kennzahl fürs Monitoring kommt mit dem Prometheus-Endpunkt (Etappe 3).
+- Die Zwischen-CA bleibt Handarbeit (Wurzel-Schlüssel offline).
 
 ## 2026-12 – Container-Image in der Registry
 
@@ -75,7 +85,7 @@ Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben
 
 **Manifest und Signatur**
 - Signatur: ECDSA P-256 mit SHA-256 (DER, base64) über die UTF-8-Bytes des Manifest-Textes. Der Umschlag trägt `inhalt` als Text, damit der Player genau die signierten Bytes prüft (kein Kanonisieren im Go-Agent). `version` = erste 32 Hex-Zeichen des SHA-256 von `inhalt`.
-- Eigenes Zertifikat „Manifest-Signatur“ aus der Zwischen-CA mit `codeSigning` (`ca manifest`), Schlüssel als Docker-Secret `manifest_signatur_key`. Der Player vertraut nur der Wurzel-CA aus der Kopplung. Ohne Schlüssel baut der Worker keine Manifeste.
+- Eigenes Zertifikat „Manifest-Signatur“ aus der Zwischen-CA mit `codeSigning`. Der Player vertraut nur der Wurzel-CA aus der Kopplung. Ohne Zertifikat baut der Worker keine Manifeste. (Seit 12/2026 stellt der Worker es selbst aus, siehe unten.)
 - Der Agent holt das Manifest über das Gateway (`GET /v1/manifest`, mTLS, ETag), nicht über den Server: das Gateway ist der einzige Dienst mit Client-Zertifikaten. Die Dateien folgen in Phase 5 auf demselben Weg.
 - Inhalt in Etappe 1: Bildschirm, Layout „Vollbild“, Abschaltzeit, Standard-Einträge mit fester Uhrzeit, Playlists mit den Dateien der passenden Ausrichtung, Dateiliste. Ausnahmen, Sonder-Einträge, Daten-Schnappschüsse und Notfall kommen mit Etappe 2 hinzu.
 

@@ -1,21 +1,14 @@
 // CA tool for setup (spec 3.2). Runs once on a trusted machine, not on the server:
 //   node src/ca-cli.ts wurzel <ordner>
 //   node src/ca-cli.ts zwischen <wurzel.key.pem> <wurzel.crt.pem> <ordner>
-//   node src/ca-cli.ts gateway <zwischen.key.pem> <zwischen.crt.pem> <ordner> <host[,host…]>
-//   node src/ca-cli.ts manifest <zwischen.key.pem> <zwischen.crt.pem> <ordner>
 //   node src/ca-cli.ts zeigen <zertifikat.pem>
 // The root key belongs offline into the password vault; the intermediate key becomes the
-// Docker secret ca_intermediate_key.
+// Docker secret ca_intermediate_key. Gateway and manifest certificates are issued and
+// renewed by the worker itself (spec 3.2).
 import { X509Certificate } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  createIntermediate,
-  createRoot,
-  issueGatewayCert,
-  issueManifestCert,
-  type PemPaar,
-} from './lib/server/ca/ca.ts';
+import { createIntermediate, createRoot, type PemPaar } from './lib/server/ca/ca.ts';
 
 function schreiben(ordner: string, name: string, paar: PemPaar) {
   mkdirSync(ordner, { recursive: true, mode: 0o700 });
@@ -64,34 +57,6 @@ async function main(args: string[]) {
       console.log('\nzwischen.key.pem wird das Docker-Secret ca_intermediate_key.');
       return;
     }
-    case 'gateway': {
-      const [key, crt, ordner, hosts] = rest;
-      if (!key || !crt || !ordner || !hosts) break;
-      const liste = hosts
-        .split(',')
-        .map((h) => h.trim())
-        .filter(Boolean);
-      schreiben(
-        ordner,
-        'gateway',
-        await issueGatewayCert({ keyPem: lesen(key), certPem: lesen(crt) }, liste),
-      );
-      console.log(
-        '\ngateway.key.pem wird das Docker-Secret gateway_tls_key. Gültig 397 Tage – rechtzeitig erneuern.',
-      );
-      return;
-    }
-    case 'manifest': {
-      const [key, crt, ordner] = rest;
-      if (!key || !crt || !ordner) break;
-      const paar = await issueManifestCert({ keyPem: lesen(key), certPem: lesen(crt) });
-      // The player gets the certificate together with the intermediate CA.
-      schreiben(ordner, 'manifest', { keyPem: paar.keyPem, certPem: paar.certPem + lesen(crt) });
-      console.log(
-        '\nmanifest.key.pem wird das Docker-Secret manifest_signatur_key. Gültig 397 Tage – rechtzeitig erneuern.',
-      );
-      return;
-    }
     case 'zeigen': {
       const [datei] = rest;
       if (!datei) break;
@@ -100,7 +65,7 @@ async function main(args: string[]) {
     }
   }
   console.error(
-    'Aufruf:\n  ca wurzel <ordner>\n  ca zwischen <wurzel.key.pem> <wurzel.crt.pem> <ordner>\n  ca gateway <zwischen.key.pem> <zwischen.crt.pem> <ordner> <host[,host…]>\n  ca manifest <zwischen.key.pem> <zwischen.crt.pem> <ordner>\n  ca zeigen <zertifikat.pem>',
+    'Aufruf:\n  ca wurzel <ordner>\n  ca zwischen <wurzel.key.pem> <wurzel.crt.pem> <ordner>\n  ca zeigen <zertifikat.pem>',
   );
   process.exit(2);
 }
