@@ -74,13 +74,12 @@ Beides lässt sich auch später nachholen (Secret eintragen, Dienste neu starten
 ### 5. Image holen und starten
 
 ```sh
-docker login ghcr.io -u <GitHub-Konto>   # nur, solange das Paket auf GitHub privat ist
 docker compose pull
 docker compose up -d
 docker compose --profile gateway up -d
 ```
 
-Für `docker login` reicht ein Token, das nur Pakete lesen darf (klassisch: `read:packages`). **Kein `--build`**, wenn `IMAGE` gesetzt ist – das würde lokal bauen und den Namen überschreiben.
+Das Image ist öffentlich, eine Anmeldung bei der Registry ist nicht nötig. **Kein `--build`**, wenn `IMAGE` gesetzt ist – das würde lokal bauen und den Namen überschreiben.
 
 ### 6. Prüfen
 
