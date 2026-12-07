@@ -105,4 +105,13 @@ fi
 # shellcheck disable=SC2086 # bewusst mehrere Wörter oder leer
 mkosi ${MKOSI_ARGS:-} $mkosi_sandbox $mkosi_vpn --image-version "$version" \
   --extra-tree "$staging" --force build
-echo "Fertig: os-image/infobildschirme-player_${version}.raw – auf den Datenträger schreiben, siehe README.md"
+# mkosi schreibt die Datei ohne Version (Output= in mkosi.conf); hier mit Version ablegen.
+ziel="infobildschirme-player_${version}.raw"
+if [ -f infobildschirme-player.raw ]; then
+  mv -f infobildschirme-player.raw "$ziel"
+fi
+if [ ! -f "$ziel" ]; then
+  echo "Fehler: mkosi hat kein Image erzeugt (infobildschirme-player.raw fehlt)." >&2
+  exit 1
+fi
+echo "Fertig: os-image/$ziel – auf den Datenträger schreiben, siehe README.md"

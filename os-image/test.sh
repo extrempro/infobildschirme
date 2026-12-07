@@ -19,7 +19,8 @@ cat > "$tmp/bin/go" <<'STUB'
 while [ $# -gt 0 ]; do [ "$1" = "-o" ] && { : > "$2"; shift; }; shift; done
 STUB
 printf '#!/bin/sh\n' > "$tmp/bin/pnpm"
-printf '#!/bin/sh\necho "$@" > "%s/mkosi-aufruf"\n' "$tmp" > "$tmp/bin/mkosi"
+# mkosi-Platzhalter: merkt sich den Aufruf und legt das Image wie mkosi ohne Version ab.
+printf '#!/bin/sh\necho "$@" > "%s/mkosi-aufruf"\n: > infobildschirme-player.raw\n' "$tmp" > "$tmp/bin/mkosi"
 chmod +x "$tmp/bin/"*
 export PATH="$tmp/bin:$PATH" SOURCE_DATE_EPOCH=0
 extra="$tmp/repo/os-image/build/extra"
@@ -32,6 +33,8 @@ fehlt "$tmp/mkosi-aufruf" "--sandbox-tree"
 test -f "$extra/usr/local/bin/infobildschirme-agent" || fehler "Agent fehlt"
 test -f "$extra/usr/share/infobildschirme/player/index.html" || fehler "Oberfläche fehlt"
 enthaelt "$extra/etc/infobildschirme/image.env" "INFOBILDSCHIRME_IMAGE=debian-13-1.2.3"
+test -f "$tmp/repo/os-image/infobildschirme-player_1.2.3.raw" || fehler "Image nicht mit Version abgelegt"
+test ! -e "$tmp/repo/os-image/infobildschirme-player.raw" || fehler "Image ohne Version liegt noch da"
 enthaelt "$extra/etc/nftables.conf" "# VPN-REGELN"
 test ! -e "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" || fehler "VPN-Preset ohne VPN"
 enthaelt "$extra/etc/sudoers.d/infobildschirme-it-admin" "%it-admin ALL=(ALL:ALL) NOPASSWD: ALL"

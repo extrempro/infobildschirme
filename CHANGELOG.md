@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.3.2] – 2026-12-07
+
+### Behoben
+
+- Player-Image: Nach erfolgreichem Bau fand das Bauskript die Image-Datei nicht, weil sie ohne Version im Namen abgelegt wurde; beim Bau im Container ging das Image dadurch verloren. Jetzt heißt sie `infobildschirme-player_<Version>.raw`.
+
 ## [0.3.1] – 2026-12-07
 
 ### Behoben
@@ -50,7 +56,8 @@ Etappe 1: Grundgerüst. Ein gekoppelter Player spielt eine Playlist, auch ohne N
 - **Player-Oberfläche:** spielt aus dem lokalen Manifest und rechnet selbst aus, was läuft; Abschaltzeit, Rückfall mit Logo, Uhr und Datum, Kopplungscode, Identifizieren; spielt ohne Netz den letzten Stand weiter.
 - **Player-Image:** Definition für Debian 13 mit cage und Chromium-Kiosk, schreibgeschützter Systempartition und automatischen Updates (noch nicht auf Hardware geprüft).
 
-[Unveröffentlicht]: https://github.com/extrempro/infobildschirme/compare/v0.3.1...HEAD
+[Unveröffentlicht]: https://github.com/extrempro/infobildschirme/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/extrempro/infobildschirme/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/extrempro/infobildschirme/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/extrempro/infobildschirme/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/extrempro/infobildschirme/compare/v0.1.0...v0.2.0
