@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.3.7] – 2026-12-08
+
+### Hinzugefügt
+
+- **Uhrzeit in der Geräte-Info:** `Strg+Alt+I` zeigt Datum und Uhrzeit des Players und ob sie per NTP abgeglichen ist. Bei einem Zertifikatsfehler mit nicht abgeglichener Uhr steht der Hinweis „Uhrzeit prüfen (NTP, UDP 123)“ dabei.
+
 ## [0.3.6] – 2026-12-08
 
 ### Hinzugefügt

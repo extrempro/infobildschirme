@@ -3,7 +3,7 @@
   // last error above any screen. Closes again with the same keys, Esc or after a minute.
   import { onMount } from 'svelte';
   import { diagnoseHolen, type Diagnose } from '../lib/api.ts';
-  import { istInfoTaste, seitText, verbindungText } from '../lib/info.ts';
+  import { istInfoTaste, seitText, uhrHinweis, uhrText, verbindungText } from '../lib/info.ts';
 
   const ABFRAGE_MS = 5000;
   const SCHLIESSEN_MS = 60_000;
@@ -103,8 +103,13 @@
           <dd data-testid="info-fehler">
             <strong>{daten.fehler}</strong>
             <span class="neben">{seitText(daten.fehler_seit, jetzt)}</span>
+            {#if uhrHinweis(daten)}<span class="neben" data-testid="info-uhr-hinweis">
+                {uhrHinweis(daten)}
+              </span>{/if}
           </dd>
         {/if}
+        <dt>Uhrzeit</dt>
+        <dd data-testid="info-uhr">{uhrText(daten.uhrzeit, daten.synchronisiert)}</dd>
         <dt>Version</dt>
         <dd>
           {daten.agent} · {daten.image}{#if daten.manifest}

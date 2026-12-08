@@ -2,6 +2,10 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Uhrzeit in der Geräte-Info
+
+- Eine falsche Uhr lässt jedes Zertifikat ungültig erscheinen; die Geräte-Info zeigt deshalb Datum, Uhrzeit (Europe/Berlin) und ob der Kernel die Uhr als abgeglichen meldet (`adjtimex` ohne Änderung, `STA_UNSYNC` – dieselbe Quelle wie `timedatectl`; keine Rechte, keine Abhängigkeit). Bei Zertifikatsfehler und nicht abgeglichener Uhr der Hinweis „Uhrzeit prüfen (NTP, UDP 123)“. Den NTP-Server zeigt sie nicht. Mit der Person abgestimmt.
+
 ## 2026-12 – VPN-Zustand in der Geräte-Info
 
 - Fehlt am Player die VPN-Verbindung, war ohne Journal nicht zu sehen, ob die Anmeldung, der Dienst oder die Verbindung das Problem ist. Die Geräte-Info zeigt jetzt eine Zeile „VPN“, in dieser Reihenfolge geprüft: Dienst vorhanden und aktiv → Anmeldung noch offen (Verzeichnis `/var/lib/infobildschirme-vpn` existiert; Zahl der fehlgeschlagenen Versuche aus `NRestarts` des Anmeldedienstes) → Schnittstelle mit Adresse. Mit der Person abgestimmt.

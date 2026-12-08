@@ -132,3 +132,24 @@ func TestInfoWithoutRouteFile(t *testing.T) {
 		t.Fatalf("%q", r)
 	}
 }
+
+func TestInfoClock(t *testing.T) {
+	sys := fakeSystem(t, nil)
+	at := time.Date(2026, 12, 8, 17, 5, 0, 0, time.FixedZone("x", 3600))
+	sys.Clock = func() (time.Time, bool, error) { return at, true, nil }
+	info := (&State{}).Info(sys, "", "", "")
+	if info.Time != "2026-12-08T16:05:00Z" || !info.Synced {
+		t.Fatalf("%+v", info)
+	}
+	sys.Clock = func() (time.Time, bool, error) { return at, true, errors.New("kaputt") }
+	if (&State{}).Info(sys, "", "", "").Synced {
+		t.Fatal("bei Fehler nicht synchronisiert")
+	}
+}
+
+func TestKernelSynced(t *testing.T) {
+	// Only that the call works without rights; the result depends on the machine.
+	if _, err := kernelSynced(); err != nil {
+		t.Fatal(err)
+	}
+}

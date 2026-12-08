@@ -31,3 +31,32 @@ export function verbindungText(d: { gekoppelt: boolean; verbunden: boolean; fehl
   if (!d.gekoppelt) return d.fehler ? 'Server nicht erreicht' : 'Wartet auf Kopplung';
   return 'Nicht verbunden';
 }
+
+/** System time of the player, e.g. „08.12.2026 18:05 · synchronisiert“, in Europe/Berlin. */
+export function uhrText(
+  iso: string | undefined,
+  synchronisiert: boolean,
+  zeitzone = 'Europe/Berlin',
+) {
+  if (!iso) return 'unbekannt';
+  const zeit = new Date(iso);
+  if (Number.isNaN(zeit.getTime())) return 'unbekannt';
+  const text = new Intl.DateTimeFormat('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: zeitzone,
+  })
+    .format(zeit)
+    .replace(',', '');
+  return `${text} · ${synchronisiert ? 'synchronisiert' : 'nicht synchronisiert'}`;
+}
+
+/** A wrong clock makes every certificate look invalid: say so next to such an error. */
+export function uhrHinweis(d: { synchronisiert: boolean; fehler?: string }) {
+  return !d.synchronisiert && !!d.fehler?.includes('Zertifikat')
+    ? 'Uhrzeit prüfen (NTP, UDP 123)'
+    : '';
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { istInfoTaste, seitText, verbindungText } from './info.ts';
+import { istInfoTaste, seitText, uhrHinweis, uhrText, verbindungText } from './info.ts';
 
 describe('istInfoTaste', () => {
   it('erkennt Strg+Alt+I, auch als AltGr und mit Großbuchstabe', () => {
@@ -40,5 +40,29 @@ describe('verbindungText', () => {
       'Server nicht erreicht',
     );
     expect(verbindungText({ gekoppelt: true, verbunden: false })).toBe('Nicht verbunden');
+  });
+});
+
+describe('uhrText', () => {
+  it('zeigt Datum und Uhrzeit in Berlin mit Abgleich', () => {
+    expect(uhrText('2026-12-08T17:05:00Z', true)).toBe('08.12.2026 18:05 · synchronisiert');
+    expect(uhrText('2025-01-01T00:12:00Z', false)).toBe('01.01.2025 01:12 · nicht synchronisiert');
+    expect(uhrText('2026-07-01T10:00:00Z', true)).toBe('01.07.2026 12:00 · synchronisiert');
+  });
+  it('unbekannt ohne Zeit', () => {
+    expect(uhrText(undefined, true)).toBe('unbekannt');
+    expect(uhrText('kaputt', true)).toBe('unbekannt');
+  });
+});
+
+describe('uhrHinweis', () => {
+  it('nur bei Zertifikatsfehler und ungestellter Uhr', () => {
+    const z = 'Zertifikat des Servers ungültig oder nicht vertrauenswürdig';
+    expect(uhrHinweis({ synchronisiert: false, fehler: z })).toBe('Uhrzeit prüfen (NTP, UDP 123)');
+    expect(uhrHinweis({ synchronisiert: true, fehler: z })).toBe('');
+    expect(
+      uhrHinweis({ synchronisiert: false, fehler: 'Server-Adresse nicht auflösbar (DNS)' }),
+    ).toBe('');
+    expect(uhrHinweis({ synchronisiert: false })).toBe('');
   });
 });
