@@ -12,7 +12,9 @@ fi
 
 cd /work
 # Werkzeuge baut mkosi in einem eigenen Baum; so hängt der Bau nicht von diesem Container ab.
-MKOSI_ARGS="--tools-tree=default --cache-directory=/cache/mkosi" \
+# Der Baum kommt aus Debian stable (trixie), nicht aus testing (Vorgabe von mkosi): In testing
+# fallen immer wieder Pakete weg, die mkosi für den Baum verlangt (12/2026: dnf).
+MKOSI_ARGS="--tools-tree=default --tools-tree-release=trixie --cache-directory=/cache/mkosi" \
   sh os-image/build.sh "$version"
 
 cp "os-image/infobildschirme-player_${version}.raw" /ausgabe/

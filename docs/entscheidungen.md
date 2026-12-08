@@ -2,6 +2,10 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Werkzeugbaum für das Player-Image aus Debian stable
+
+- Der Bau im Container lässt mkosi einen eigenen Werkzeugbaum anlegen. mkosi nimmt dafür standardmäßig Debian testing; dort wurde am 7.12.2026 `dnf` entfernt, das mkosi für den Baum verlangt, und der Bau brach ab. Jetzt `--tools-tree-release=trixie`: stabil und passend zum Image (ebenfalls trixie).
+
 ## 2026-12 – Geräte-Info am Player (Strg+Alt+I)
 
 - Hängt ein Player bei „Verbindung zum Server wird aufgebaut …“, sah die IT vor Ort nichts, ohne per SSH (über das VPN, das dann oft selbst fehlt) heranzukommen. Jetzt blendet `Strg+Alt+I` über jeder Anzeige ein Infofeld ein: Rechnername, Schnittstellen mit IP und MAC, Router, Server- und Gateway-Adresse, Kopplung, Verbindung, letzter Fehler mit Zeit, Versionen. Mit der Person abgestimmt.
