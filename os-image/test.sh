@@ -53,6 +53,7 @@ if grep -q '^\(Format\|CopyFiles\)=' "$extra"/usr/lib/repart.d/*.conf; then fehl
 test ! -e "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" || fehler "VPN-Preset ohne VPN"
 # Startbild: Thema vorhanden, ohne Logo kein logo.png.
 test -f "$extra/usr/share/plymouth/themes/infobildschirme/infobildschirme.script" || fehler "Startbild-Thema fehlt"
+enthaelt "$extra/usr/share/plymouth/themes/infobildschirme/infobildschirme.script" "Wird heruntergefahren"
 enthaelt "$extra/etc/plymouth/plymouthd.conf" "Theme=infobildschirme"
 test ! -e "$extra/usr/share/plymouth/themes/infobildschirme/logo.png" || fehler "logo.png ohne Logo"
 test -x "$extra/usr/local/bin/infobildschirme-startstatus" || fehler "startstatus nicht ausführbar"

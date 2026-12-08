@@ -13,6 +13,7 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 ### Behoben
 
 - Der Kiosk zeigte oben rechts die Übersetzungs-Leiste von Chromium. Übersetzung, Anmeldung, Passwort-Manager und Autofill sind jetzt per Richtlinie abgeschaltet.
+- Beim Herunterfahren und Neustarten zeigte das Startbild „System startet …“. Es zeigt jetzt „Wird heruntergefahren …“ bzw. „Neustart …“.
 
 ## [0.3.4] – 2026-12-08
 
