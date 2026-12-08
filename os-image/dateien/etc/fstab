@@ -1,0 +1,5 @@
+# Datenpartition /var: über ihren Namen eingehängt. Die automatische Erkennung von systemd
+# hängt /var nur ein, wenn die Partitions-UUID zur Maschinen-ID passt – die ist bei
+# schreibgeschützter Wurzel nicht fest. x-systemd.growfs vergrößert das Dateisystem, wenn
+# die Partition beim Start gewachsen ist (systemd-repart, /usr/lib/repart.d).
+PARTLABEL=infobildschirme-var  /var  ext4  defaults,noatime,x-systemd.growfs  0  2

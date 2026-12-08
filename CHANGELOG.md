@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.3.4] – 2026-12-08
+
+### Hinzugefügt
+
+- **Startbild am Player:** Nach dem BIOS-Logo zeigt der Player das Logo auf weißem Grund mit einer Statuszeile („System startet …“, „Netzwerk wird verbunden …“, „VPN-Anmeldung …“, „Anzeige startet …“) bis zum ersten Bild. Bei einem Startfehler bleibt „Startfehler – bitte IT informieren“ stehen.
+
+### Behoben
+
+- Player startete ohne Datenpartition: `/var` wurde nicht eingehängt, weil die automatische Erkennung von systemd dafür eine feste Maschinen-ID voraussetzt. SSH, VPN-Client, Anmeldedienst und Agent fielen dadurch aus und der Bildschirm blieb schwarz. `/var` wird jetzt über den Partitionsnamen eingehängt.
+- Die Datenpartition wächst jetzt beim Start tatsächlich auf den Rest des Datenträgers (bisher blieb sie bei 2 GB).
+
 ## [0.3.3] – 2026-12-07
 
 ### Behoben
@@ -62,7 +73,8 @@ Etappe 1: Grundgerüst. Ein gekoppelter Player spielt eine Playlist, auch ohne N
 - **Player-Oberfläche:** spielt aus dem lokalen Manifest und rechnet selbst aus, was läuft; Abschaltzeit, Rückfall mit Logo, Uhr und Datum, Kopplungscode, Identifizieren; spielt ohne Netz den letzten Stand weiter.
 - **Player-Image:** Definition für Debian 13 mit cage und Chromium-Kiosk, schreibgeschützter Systempartition und automatischen Updates (noch nicht auf Hardware geprüft).
 
-[Unveröffentlicht]: https://github.com/extrempro/infobildschirme/compare/v0.3.3...HEAD
+[Unveröffentlicht]: https://github.com/extrempro/infobildschirme/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/extrempro/infobildschirme/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/extrempro/infobildschirme/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/extrempro/infobildschirme/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/extrempro/infobildschirme/compare/v0.3.0...v0.3.1

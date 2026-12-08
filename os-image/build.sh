@@ -40,6 +40,12 @@ if [ -d lokal ]; then
   fi
 fi
 
+# Startbild: Logo aus lokal/ als PNG ins Plymouth-Thema (ohne Logo nur die Statuszeile).
+if [ -f "$staging/etc/infobildschirme/logo.svg" ]; then
+  node logo-png.mjs "$staging/etc/infobildschirme/logo.svg" \
+    "$staging/usr/share/plymouth/themes/infobildschirme/logo.png"
+fi
+
 # VPN-Client (optional, os-image/README.md): Pakete, Dienste, Firewall, Anmeldung.
 case "$VPN_SCHNITTSTELLE" in
   *[!A-Za-z0-9_.-]*) echo "Fehler: VPN_SCHNITTSTELLE enthält ungültige Zeichen." >&2; exit 1 ;;

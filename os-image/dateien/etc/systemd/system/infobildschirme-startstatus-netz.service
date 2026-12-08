@@ -1,0 +1,12 @@
+# Statuszeile im Startbild, solange das Netz noch nicht bereit ist.
+[Unit]
+Description=Startbild: Netzwerk wird verbunden
+After=plymouth-start.service systemd-networkd.service
+Before=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/infobildschirme-startstatus "Netzwerk wird verbunden …"
+
+[Install]
+WantedBy=multi-user.target

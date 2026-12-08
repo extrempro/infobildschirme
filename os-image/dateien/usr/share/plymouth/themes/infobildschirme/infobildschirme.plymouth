@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Infobildschirme
+Description=Startbild des Players: Logo und Status auf weißem Grund
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/infobildschirme
+ScriptFile=/usr/share/plymouth/themes/infobildschirme/infobildschirme.script

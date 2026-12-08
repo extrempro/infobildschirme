@@ -1,0 +1,6 @@
+#!/bin/sh
+# Zeigt eine Statuszeile im Startbild (Plymouth). Ohne laufendes Startbild: nichts.
+if plymouth --ping 2> /dev/null; then
+  plymouth display-message --text="$1" || true
+fi
+exit 0
