@@ -51,6 +51,8 @@ for t in esp root var; do
 done
 if grep -q '^\(Format\|CopyFiles\)=' "$extra"/usr/lib/repart.d/*.conf; then fehler "repart.d darf nichts formatieren oder kopieren"; fi
 test ! -e "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" || fehler "VPN-Preset ohne VPN"
+test ! -e "$extra/etc/infobildschirme/vpn.env" || fehler "vpn.env ohne VPN"
+enthaelt "$extra/etc/systemd/system/infobildschirme-agent.service" "EnvironmentFile=-/etc/infobildschirme/vpn.env"
 # Startbild: Thema vorhanden, ohne Logo kein logo.png.
 test -f "$extra/usr/share/plymouth/themes/infobildschirme/infobildschirme.script" || fehler "Startbild-Thema fehlt"
 enthaelt "$extra/usr/share/plymouth/themes/infobildschirme/infobildschirme.script" "Wird heruntergefahren"
@@ -93,6 +95,8 @@ test -f "$tmp/repo/os-image/build/sandbox/usr/share/keyrings/vpn.gpg" || fehler 
 enthaelt "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" "enable vpn-client.service"
 enthaelt "$extra/etc/systemd/system/infobildschirme-vpn-anmelden.service.d/dienste.conf" "After=vpn-client.service"
 enthaelt "$extra/etc/nftables.conf" 'iifname "vpn0" tcp dport 22 accept'
+enthaelt "$extra/etc/infobildschirme/vpn.env" "INFOBILDSCHIRME_VPN_DIENSTE=vpn-client.service"
+enthaelt "$extra/etc/infobildschirme/vpn.env" "INFOBILDSCHIRME_VPN_SCHNITTSTELLE=vpn0"
 enthaelt "$extra/etc/nftables.conf" "udp dport 51820 accept"
 fehlt "$extra/etc/nftables.conf" "# VPN-REGELN"
 # Syntax prüfen, wo nft ohne Rechte-Fehler läuft.
@@ -106,6 +110,10 @@ fi
 # 3. Ungültige Werte brechen ab.
 echo 'VPN_SCHNITTSTELLE="vpn0; drop"' > "$lokal/bau.conf"
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "ungültige Schnittstelle angenommen"; fi
+echo 'VPN_DIENSTE="vpn.service;reboot"' > "$lokal/bau.conf"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "ungültiger Dienst angenommen"; fi
+echo 'VPN_DIENSTE="vpn-ohne-endung"' > "$lokal/bau.conf"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "Dienst ohne Endung angenommen"; fi
 echo 'VPN_SCHNITTSTELLE="vpn0"' > "$lokal/bau.conf"
 grep -v 'VPN-REGELN' "$quelle/dateien/etc/nftables.conf" > "$lokal/etc/nftables.conf"
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "nftables.conf ohne Markierung angenommen"; fi

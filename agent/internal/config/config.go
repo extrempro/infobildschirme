@@ -27,6 +27,35 @@ type Config struct {
 	// the admin UI can request "sofort".
 	NightOnly bool
 	Actions   control.Enabled
+	// VPNServices and VPNInterface describe an optional VPN client for the info panel
+	// (written by os-image/build.sh from bau.conf into vpn.env); empty = no VPN.
+	VPNServices  []string
+	VPNInterface string
+}
+
+// validUnit accepts systemd unit names like vpn.service.
+func validUnit(s string) bool {
+	if len(s) == 0 || len(s) > 100 || strings.HasPrefix(s, "-") || !strings.Contains(s, ".") {
+		return false
+	}
+	for _, r := range s {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_.@:", r)) {
+			return false
+		}
+	}
+	return true
+}
+
+func validInterface(s string) bool {
+	if len(s) > 15 {
+		return false
+	}
+	for _, r := range s {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_.", r)) {
+			return false
+		}
+	}
+	return true
 }
 
 const prefix = "INFOBILDSCHIRME_"
@@ -86,6 +115,16 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
 		return nil, errors.New(prefix + "LISTEN muss eine lokale Adresse sein (127.0.0.1:Port)")
+	}
+	c.VPNServices = strings.Fields(get("VPN_DIENSTE", ""))
+	for _, u := range c.VPNServices {
+		if !validUnit(u) {
+			return nil, fmt.Errorf("%sVPN_DIENSTE: %q ist kein Dienstname wie vpn.service", prefix, u)
+		}
+	}
+	c.VPNInterface = get("VPN_SCHNITTSTELLE", "")
+	if !validInterface(c.VPNInterface) {
+		return nil, errors.New(prefix + "VPN_SCHNITTSTELLE: ungültiger Name einer Schnittstelle")
 	}
 	if len(c.Image) > 80 {
 		c.Image = c.Image[:80]
