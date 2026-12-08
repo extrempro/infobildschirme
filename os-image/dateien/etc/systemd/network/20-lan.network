@@ -3,3 +3,7 @@ Type=ether
 
 [Network]
 DHCP=yes
+
+[DHCPv4]
+# Den Rechnernamen setzt infobildschirme-hostname (aus der MAC), nicht der DHCP-Server.
+UseHostname=no

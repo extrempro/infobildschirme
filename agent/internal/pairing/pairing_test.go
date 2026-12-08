@@ -3,6 +3,7 @@ package pairing
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -150,5 +151,72 @@ func TestRunStopsWithContext(t *testing.T) {
 	defer cancel()
 	if _, err := c.Run(ctx); err == nil {
 		t.Fatal("kein Fehler nach Abbruch")
+	}
+}
+
+func TestRunReportsErrors(t *testing.T) {
+	var mu sync.Mutex
+	status := http.StatusServiceUnavailable
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		w.WriteHeader(status)
+		if status == http.StatusCreated {
+			_, _ = w.Write([]byte(`{"abholToken":"token"}`))
+		}
+	}))
+	defer srv.Close()
+	keys, _ := keystore.OpenFile(t.TempDir())
+	var reported []error
+	c := &Client{BaseURL: strings.Replace(srv.URL, "127.0.0.1", "localhost", 1), HTTP: srv.Client(), Keys: keys,
+		Poll: time.Hour, Retry: time.Millisecond, OnCode: func(string) {}, Log: t.Logf,
+		OnError: func(err error) {
+			mu.Lock()
+			defer mu.Unlock()
+			reported = append(reported, err)
+			if len(reported) == 2 {
+				status = http.StatusCreated // server reachable again
+			}
+		}}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	go func() { _, _ = c.Run(ctx) }()
+	for {
+		mu.Lock()
+		n := len(reported)
+		mu.Unlock()
+		if n >= 3 || ctx.Err() != nil {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	cancel()
+	mu.Lock()
+	defer mu.Unlock()
+	var se StatusError
+	if len(reported) < 3 || !errors.As(reported[0], &se) || se.StatusCode() != 503 || reported[2] != nil {
+		t.Fatalf("gemeldet: %v", reported)
+	}
+}
+
+func TestRunReportsUnreachableServer(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	url := strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)
+	srv.Close() // nothing listens any more
+	keys, _ := keystore.OpenFile(t.TempDir())
+	got := make(chan error, 10)
+	c := &Client{BaseURL: url, HTTP: &http.Client{Timeout: time.Second}, Keys: keys,
+		Retry: time.Hour, OnCode: func(string) {}, Log: t.Logf,
+		OnError: func(err error) { got <- err }}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	go func() { _, _ = c.Run(ctx) }()
+	select {
+	case err := <-got:
+		if err == nil {
+			t.Fatal("kein Fehler gemeldet")
+		}
+	case <-ctx.Done():
+		t.Fatal("nichts gemeldet")
 	}
 }

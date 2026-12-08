@@ -86,7 +86,9 @@ type Client struct {
 	OnManifest func(version string)
 	// OnConnected reports the connection state (for logs and the status).
 	OnConnected func(connected bool)
-	Log         func(format string, args ...any)
+	// OnError reports why a session ended (for the info panel); optional.
+	OnError func(err error)
+	Log     func(format string, args ...any)
 
 	Heartbeat  time.Duration // 30 s
 	ReadIdle   time.Duration // 90 s without any frame: reconnect
@@ -136,6 +138,9 @@ func (c *Client) Run(ctx context.Context) error {
 		}
 		if errors.Is(err, ErrLocked) {
 			return err
+		}
+		if c.OnError != nil {
+			c.OnError(err)
 		}
 		c.Log("Gateway: %v", err)
 		// A session that lasted a while starts again with the short pause.

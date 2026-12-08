@@ -53,10 +53,13 @@ if grep -q '^\(Format\|CopyFiles\)=' "$extra"/usr/lib/repart.d/*.conf; then fehl
 test ! -e "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" || fehler "VPN-Preset ohne VPN"
 # Startbild: Thema vorhanden, ohne Logo kein logo.png.
 test -f "$extra/usr/share/plymouth/themes/infobildschirme/infobildschirme.script" || fehler "Startbild-Thema fehlt"
+enthaelt "$extra/usr/share/plymouth/themes/infobildschirme/infobildschirme.script" "Wird heruntergefahren"
 enthaelt "$extra/etc/plymouth/plymouthd.conf" "Theme=infobildschirme"
 test ! -e "$extra/usr/share/plymouth/themes/infobildschirme/logo.png" || fehler "logo.png ohne Logo"
 test -x "$extra/usr/local/bin/infobildschirme-startstatus" || fehler "startstatus nicht ausführbar"
 enthaelt "$extra/etc/sudoers.d/infobildschirme-it-admin" "%it-admin ALL=(ALL:ALL) NOPASSWD: ALL"
+# DNS über systemd-resolved: ohne diesen Verweis fragen alle Programme 127.0.0.1:53 und nichts geht ins Netz.
+test "$(readlink "$extra/etc/resolv.conf")" = "../run/systemd/resolve/stub-resolv.conf" || fehler "etc/resolv.conf zeigt nicht auf systemd-resolved"
 [ "$(stat -c %a "$extra/etc/sudoers.d/infobildschirme-it-admin")" = 440 ] || fehler "sudoers nicht 0440"
 if command -v visudo > /dev/null; then
   visudo -cqf "$extra/etc/sudoers.d/infobildschirme-it-admin" || fehler "sudoers ungültig"
@@ -106,5 +109,26 @@ if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "ungült
 echo 'VPN_SCHNITTSTELLE="vpn0"' > "$lokal/bau.conf"
 grep -v 'VPN-REGELN' "$quelle/dateien/etc/nftables.conf" > "$lokal/etc/nftables.conf"
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "nftables.conf ohne Markierung angenommen"; fi
+
+# Rechnername aus der MAC: erste kabelgebundene Karte, nicht lo, VPN oder WLAN.
+sys="$tmp/sys"
+mkdir -p "$sys/lo" "$sys/vpn0" "$sys/enp2s0/device" "$sys/eno1/device" "$sys/wlan0/device" "$sys/wlan0/wireless"
+for k in lo vpn0 enp2s0 eno1 wlan0; do echo 1 > "$sys/$k/type"; done
+echo 00:00:00:00:00:00 > "$sys/lo/address"
+echo 02:aa:bb:cc:dd:ee > "$sys/vpn0/address"
+echo AA:BB:CC:DD:1F:3E > "$sys/eno1/address"
+echo 11:22:33:44:55:66 > "$sys/enp2s0/address"
+echo 77:88:99:aa:bb:cc > "$sys/wlan0/address"
+INFOBILDSCHIRME_NETZ_SYS="$sys" INFOBILDSCHIRME_HOSTNAME_ZIEL="$tmp/hostname" \
+  sh "$quelle/dateien/usr/local/bin/infobildschirme-hostname" > /dev/null
+[ "$(cat "$tmp/hostname")" = player-1f3e ] || fehler "Rechnername falsch: $(cat "$tmp/hostname")"
+rm -rf "$sys/eno1" "$sys/enp2s0" "$tmp/hostname"
+INFOBILDSCHIRME_NETZ_SYS="$sys" INFOBILDSCHIRME_HOSTNAME_ZIEL="$tmp/hostname" INFOBILDSCHIRME_HOSTNAME_VERSUCHE=1 \
+  sh "$quelle/dateien/usr/local/bin/infobildschirme-hostname" > /dev/null 2>&1 || fehler "ohne Karte darf es nicht scheitern"
+test ! -e "$tmp/hostname" || fehler "ohne kabelgebundene Karte darf kein Name gesetzt werden"
+# Chromium: Übersetzung über Richtlinie aus
+enthaelt "$extra/etc/chromium/policies/managed/infobildschirme.json" '"TranslateEnabled": false'
+enthaelt "$extra/etc/chromium/policies/managed/infobildschirme.json" '"DeveloperToolsAvailability": 2'
+enthaelt "$extra/etc/systemd/system/infobildschirme-agent.service" "AF_NETLINK"
 
 echo "os-image/test.sh: alles in Ordnung"

@@ -27,6 +27,8 @@ type Server struct {
 	LogoPath string
 	// Version of the agent, shown in the status.
 	Version string
+	// Diagnose returns the content of the info panel (package diagnose); nil = none.
+	Diagnose func() any
 }
 
 var mediaRe = regexp.MustCompile(`^/medien/([0-9a-f]{64})$`)
@@ -40,6 +42,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/status", s.status)
 	mux.HandleFunc("GET /api/manifest", s.manifest)
+	mux.HandleFunc("GET /api/diagnose", s.diagnose)
 	mux.HandleFunc("POST /api/lebenszeichen", s.lifeSign)
 	mux.HandleFunc("GET /logo", s.logo)
 	mux.HandleFunc("GET /medien/", s.media)
@@ -91,6 +94,16 @@ func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
 		Logo            bool   `json:"logo"`
 		Agent           string `json:"agent"`
 	}{st, s.Sync.ActiveVersion(), s.hasLogo(), s.Version})
+}
+
+// diagnose answers the info panel (Strg+Alt+I). Like everything here only for the
+// kiosk on this machine; the content holds no secrets.
+func (s *Server) diagnose(w http.ResponseWriter, r *http.Request) {
+	if s.Diagnose == nil {
+		http.NotFound(w, r)
+		return
+	}
+	writeJSON(w, s.Diagnose())
 }
 
 // manifest returns the content of the active manifest (already verified by the agent).

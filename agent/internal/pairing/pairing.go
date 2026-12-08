@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/extrempro/infobildschirme/agent/internal/diagnose"
 	"github.com/extrempro/infobildschirme/agent/internal/keystore"
 	"github.com/extrempro/infobildschirme/agent/internal/store"
 )
@@ -66,7 +67,24 @@ type Client struct {
 	Retry time.Duration
 	// OnCode is called with every new code to show on the display ("" = none yet).
 	OnCode func(code string)
-	Log    func(format string, args ...any)
+	// OnError reports why the server cannot be reached (nil = reached again); optional.
+	OnError func(err error)
+	Log     func(format string, args ...any)
+}
+
+// StatusError is an unexpected HTTP status of the server.
+type StatusError int
+
+func (e StatusError) Error() string   { return fmt.Sprintf("Server antwortet mit %d", int(e)) }
+func (e StatusError) StatusCode() int { return int(e) }
+
+// ErrIncomplete: the server confirmed the pairing but the answer lacks data.
+var ErrIncomplete error = diagnose.Message("Antwort des Servers unvollständig")
+
+func (c *Client) report(err error) {
+	if c.OnError != nil {
+		c.OnError(err)
+	}
 }
 
 type result int
@@ -125,16 +143,20 @@ func (c *Client) attempt(ctx context.Context, csr string, poll, retry time.Durat
 	switch {
 	case err != nil:
 		c.Log("Kopplung: Server nicht erreichbar: %v", err)
+		c.report(err)
 		return nil, retryLater, retry
 	case status == http.StatusConflict:
 		return nil, newCode, 0 // another device waits with this code
 	case status == http.StatusTooManyRequests:
 		c.Log("Kopplung: zu viele Anfragen, Pause")
+		c.report(StatusError(status))
 		return nil, retryLater, time.Minute
 	case status != http.StatusCreated || req.AbholToken == "":
 		c.Log("Kopplung: Server antwortet mit %d", status)
+		c.report(StatusError(status))
 		return nil, retryLater, retry
 	}
+	c.report(nil)
 	c.OnCode(code)
 	for {
 		select {
@@ -155,7 +177,8 @@ func (c *Client) attempt(ctx context.Context, csr string, poll, retry time.Durat
 		case status == http.StatusOK && res.Status == "bestaetigt":
 			if !strings.Contains(res.Zertifikat, "BEGIN CERTIFICATE") || !strings.Contains(res.Wurzel, "BEGIN CERTIFICATE") ||
 				!strings.HasPrefix(res.Gateway, "wss://") {
-				c.Log("Kopplung: Antwort unvollständig")
+				c.Log("Kopplung: %v", ErrIncomplete)
+				c.report(ErrIncomplete)
 				return nil, newCode, retry
 			}
 			return &store.Pairing{Zertifikat: res.Zertifikat, Wurzel: res.Wurzel, Gateway: res.Gateway}, paired, 0

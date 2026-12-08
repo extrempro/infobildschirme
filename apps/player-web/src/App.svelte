@@ -5,6 +5,7 @@
   import type { Manifest } from '@infobildschirme/manifest';
   import { onMount } from 'svelte';
   import Identifizieren from './komponenten/Identifizieren.svelte';
+  import Info from './komponenten/Info.svelte';
   import Koppeln from './komponenten/Koppeln.svelte';
   import Rueckfall from './komponenten/Rueckfall.svelte';
   import Wiedergabe from './komponenten/Wiedergabe.svelte';
@@ -123,6 +124,9 @@
     name={manifest?.bildschirm.name ?? null}
   />
 {/if}
+
+<!-- Strg+Alt+I: device info for the IT on site, above everything. -->
+<Info />
 
 <style>
   .aus {

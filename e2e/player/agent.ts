@@ -94,6 +94,8 @@ export interface AgentZustand {
   medien: boolean;
   lebenszeichen: string[];
   statusAbfragen: number;
+  /** Answer of /api/diagnose (info panel). */
+  diagnose: Record<string, unknown>;
 }
 
 /** Installs the routes and returns the mutable state. */
@@ -116,6 +118,21 @@ export async function agent(
     medien: true,
     lebenszeichen: [],
     statusAbfragen: 0,
+    diagnose: {
+      rechnername: 'player-1f3e',
+      schnittstellen: [
+        { name: 'enp2s0', mac: '52:54:00:12:1f:3e', aktiv: true, adressen: ['10.0.0.23/24'] },
+        { name: 'vpn0', aktiv: false, adressen: [] },
+      ],
+      router: '10.0.0.1 (enp2s0)',
+      server: 'https://signage.example.com',
+      gekoppelt: false,
+      verbunden: false,
+      fehler: 'Server-Adresse nicht auflösbar (DNS)',
+      fehler_seit: new Date(Date.UTC(2027, 0, 13, 8, 57)).toISOString(),
+      agent: 'infobildschirme-agent/test',
+      image: 'infobildschirme-player/test',
+    },
   };
   await page.route('**/api/status', (route) => {
     z.statusAbfragen += 1;
@@ -127,6 +144,9 @@ export async function agent(
       ? route.fulfill({ json: z.manifest })
       : route.fulfill({ status: 404, body: 'Kein Manifest' });
   });
+  await page.route('**/api/diagnose', (route) =>
+    z.erreichbar ? route.fulfill({ json: z.diagnose }) : route.abort('connectionrefused'),
+  );
   await page.route('**/api/lebenszeichen', (route) => {
     if (!z.erreichbar) return route.abort('connectionrefused');
     z.lebenszeichen.push((route.request().postDataJSON() as { zustand: string }).zustand);

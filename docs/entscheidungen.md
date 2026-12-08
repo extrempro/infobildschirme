@@ -2,6 +2,20 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Geräte-Info am Player (Strg+Alt+I)
+
+- Hängt ein Player bei „Verbindung zum Server wird aufgebaut …“, sah die IT vor Ort nichts, ohne per SSH (über das VPN, das dann oft selbst fehlt) heranzukommen. Jetzt blendet `Strg+Alt+I` über jeder Anzeige ein Infofeld ein: Rechnername, Schnittstellen mit IP und MAC, Router, Server- und Gateway-Adresse, Kopplung, Verbindung, letzter Fehler mit Zeit, Versionen. Mit der Person abgestimmt.
+- Fehler in festen deutschen Texten (DNS, abgelehnt, keine Route, Zeitüberschreitung, Zertifikat, HTTP-Status), nie der Rohtext der Ausnahme; der Agent liefert sie über `GET /api/diagnose` am lokalen Server (nur Loopback, wie alles dort). Keine Geheimnisse im Feld: kein Schlüssel, kein Token, kein Kopplungscode.
+- Schließt mit derselben Kombination, `Esc` oder nach einer Minute ohne Taste, damit es nicht versehentlich stehen bleibt. Wer eine Tastatur anschließt, sieht damit Netzdaten des Geräts – das ist vor Ort ohnehin per BIOS bzw. am Switch zu sehen; die Entwicklerwerkzeuge von Chromium sind dafür jetzt per Richtlinie gesperrt.
+- Der Agent braucht dafür `AF_NETLINK` (Go liest Schnittstellen über Netlink).
+- Das Startbild zeigt beim Herunterfahren und Neustarten jetzt einen eigenen Text statt „System startet …“.
+
+## 2026-12 – Rechnername aus der MAC, Chromium ohne Übersetzung
+
+- Bisher hießen alle Player `player`; im VPN und beim DHCP-Server waren sie nicht auseinanderzuhalten. Jetzt `player-` und die letzten vier Hex-Stellen der MAC der ersten kabelgebundenen Netzwerkkarte (nach Name sortiert, ohne lo, VPN und WLAN). Mit der Person abgestimmt. 65.536 Namen: eine Doppelung ist bei der Gerätezahl sehr unwahrscheinlich, aber möglich – dann von Hand umbenennen.
+- Gesetzt bei jedem Start vor dem Netz direkt im Kernel (`/proc/sys/kernel/hostname`), weil die Systempartition schreibgeschützt ist und D-Bus so früh noch nicht läuft. `/etc/hostname` bleibt `player` als Rückfall; DHCP darf den Namen nicht überschreiben (`UseHostname=no`).
+- Chromium zeigte die Übersetzungs-Leiste: `--disable-translate` wirkt in aktuellen Versionen nicht mehr. Jetzt Richtlinie `TranslateEnabled=false` (dazu Anmeldung, Synchronisation, Passwort-Manager, Autofill und Rechtschreibprüfung aus), außerdem `--lang=de`.
+
 ## 2026-12 – Startbild mit Statuszeile am Player
 
 - Bisher blieb der Bildschirm vom BIOS-Logo bis zum Kiosk schwarz – auch wenn der Start scheiterte. Jetzt zeigt Plymouth ein eigenes Thema: weißer Grund, Logo, eine Statuszeile. Mit der Person abgestimmt.

@@ -35,5 +35,13 @@ fun status_zeigen(text) {
   global.status.sprite.SetY(global.hoehe / 2 + global.kurz / 20);
 }
 
-status_zeigen("System startet …");
+# Erster Text nach Anlass: Das Thema läuft auch beim Herunterfahren und Neustarten.
+modus = Plymouth.GetMode();
+if (modus == "shutdown") {
+  status_zeigen("Wird heruntergefahren …");
+} else if (modus == "reboot") {
+  status_zeigen("Neustart …");
+} else {
+  status_zeigen("System startet …");
+}
 Plymouth.SetMessageFunction(status_zeigen);

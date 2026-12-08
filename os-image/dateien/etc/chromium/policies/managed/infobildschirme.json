@@ -1,0 +1,10 @@
+{
+  "TranslateEnabled": false,
+  "BrowserSignin": 0,
+  "SyncDisabled": true,
+  "PasswordManagerEnabled": false,
+  "AutofillAddressEnabled": false,
+  "AutofillCreditCardEnabled": false,
+  "SpellcheckEnabled": false,
+  "DeveloperToolsAvailability": 2
+}
