@@ -1,0 +1,39 @@
+# Startbild wie die Rückfall-Anzeige: weißer Grund (screen-ground), Logo mittig,
+# darunter eine Statuszeile in screen-ink. Keine Bewegung.
+# Die Statustexte setzt /usr/local/bin/infobildschirme-startstatus (plymouth display-message).
+
+Window.SetBackgroundTopColor(1, 1, 1);
+Window.SetBackgroundBottomColor(1, 1, 1);
+
+breite = Window.GetWidth();
+hoehe = Window.GetHeight();
+kurz = Math.Min(breite, hoehe);
+
+# Logo: höchstens ein Fünftel der kürzeren Seite hoch und 60 % breit, nie verzerrt.
+# Ohne logo.png (kein Logo in os-image/lokal/) bleibt es bei der Statuszeile.
+logo.bild = Image("logo.png");
+logo.hoehe = 0;
+if (logo.bild) {
+  max_h = kurz / 5;
+  max_b = breite * 0.6;
+  faktor = Math.Min(max_h / logo.bild.GetHeight(), max_b / logo.bild.GetWidth());
+  logo.bild = logo.bild.Scale(logo.bild.GetWidth() * faktor, logo.bild.GetHeight() * faktor);
+  logo.sprite = Sprite(logo.bild);
+  logo.hoehe = logo.bild.GetHeight();
+  logo.sprite.SetX((breite - logo.bild.GetWidth()) / 2);
+  logo.sprite.SetY(hoehe / 2 - logo.hoehe);
+}
+
+schrift = "Noto Sans " + Math.Int(kurz / 30);
+status.sprite = Sprite();
+
+# In Funktionen sind Variablen lokal; globale deshalb ausdrücklich über global.
+fun status_zeigen(text) {
+  bild = Image.Text(text, 0.082, 0.090, 0.102, 1, global.schrift);
+  global.status.sprite.SetImage(bild);
+  global.status.sprite.SetX((global.breite - bild.GetWidth()) / 2);
+  global.status.sprite.SetY(global.hoehe / 2 + global.kurz / 20);
+}
+
+status_zeigen("System startet …");
+Plymouth.SetMessageFunction(status_zeigen);

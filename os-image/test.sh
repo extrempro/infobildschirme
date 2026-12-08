@@ -12,13 +12,16 @@ fehlt() { if grep -qF -- "$2" "$1"; then fehler "$1 enthält: $2"; fi; }
 
 # Aufbau wie im Repository, mit Platzhalter-Programmen für go, pnpm und mkosi.
 mkdir -p "$tmp/repo/os-image" "$tmp/repo/agent" "$tmp/repo/apps/player-web/dist" "$tmp/bin"
-cp -a "$quelle/dateien" "$quelle/build.sh" "$tmp/repo/os-image/"
+cp -a "$quelle/dateien" "$quelle/build.sh" "$quelle/logo-png.mjs" "$tmp/repo/os-image/"
 echo '<!doctype html>' > "$tmp/repo/apps/player-web/dist/index.html"
 cat > "$tmp/bin/go" <<'STUB'
 #!/bin/sh
 while [ $# -gt 0 ]; do [ "$1" = "-o" ] && { : > "$2"; shift; }; shift; done
 STUB
 printf '#!/bin/sh\n' > "$tmp/bin/pnpm"
+# node-Platzhalter: legt die Ausgabedatei an (Logo-Umwandlung für das Startbild).
+# shellcheck disable=SC2016 # $3 soll erst im Platzhalter-Programm ausgewertet werden
+printf '#!/bin/sh\n: > "$3"\n' > "$tmp/bin/node"
 # mkosi-Platzhalter: merkt sich den Aufruf und legt das Image wie mkosi ohne Version ab.
 printf '#!/bin/sh\necho "$@" > "%s/mkosi-aufruf"\n: > infobildschirme-player.raw\n' "$tmp" > "$tmp/bin/mkosi"
 chmod +x "$tmp/bin/"*
@@ -48,6 +51,11 @@ for t in esp root var; do
 done
 if grep -q '^\(Format\|CopyFiles\)=' "$extra"/usr/lib/repart.d/*.conf; then fehler "repart.d darf nichts formatieren oder kopieren"; fi
 test ! -e "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" || fehler "VPN-Preset ohne VPN"
+# Startbild: Thema vorhanden, ohne Logo kein logo.png.
+test -f "$extra/usr/share/plymouth/themes/infobildschirme/infobildschirme.script" || fehler "Startbild-Thema fehlt"
+enthaelt "$extra/etc/plymouth/plymouthd.conf" "Theme=infobildschirme"
+test ! -e "$extra/usr/share/plymouth/themes/infobildschirme/logo.png" || fehler "logo.png ohne Logo"
+test -x "$extra/usr/local/bin/infobildschirme-startstatus" || fehler "startstatus nicht ausführbar"
 enthaelt "$extra/etc/sudoers.d/infobildschirme-it-admin" "%it-admin ALL=(ALL:ALL) NOPASSWD: ALL"
 [ "$(stat -c %a "$extra/etc/sudoers.d/infobildschirme-it-admin")" = 440 ] || fehler "sudoers nicht 0440"
 if command -v visudo > /dev/null; then
@@ -59,6 +67,7 @@ lokal="$tmp/repo/os-image/lokal"
 mkdir -p "$lokal/etc/infobildschirme" "$lokal/etc/apt/sources.list.d" "$lokal/usr/share/keyrings" \
   "$lokal/var/lib/infobildschirme-vpn"
 echo 'INFOBILDSCHIRME_SERVER_URL=https://signage.example.com' > "$lokal/etc/infobildschirme/agent.env"
+echo '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>' > "$lokal/etc/infobildschirme/logo.svg"
 echo 'Types: deb' > "$lokal/etc/apt/sources.list.d/vpn.sources"
 echo 'schluessel' > "$lokal/usr/share/keyrings/vpn.gpg"
 printf '#!/bin/sh\nexit 0\n' > "$lokal/var/lib/infobildschirme-vpn/anmelden"
@@ -72,6 +81,7 @@ VPN_UDP_PORT="51820"
 CONF
 sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null
 enthaelt "$extra/etc/infobildschirme/agent.env" "https://signage.example.com"
+test -f "$extra/usr/share/plymouth/themes/infobildschirme/logo.png" || fehler "logo.png für das Startbild fehlt"
 test ! -e "$extra/bau.conf" || fehler "bau.conf darf nicht ins Image"
 enthaelt "$tmp/mkosi-aufruf" "--package=vpn-client --package=vpn-zusatz"
 enthaelt "$tmp/mkosi-aufruf" "--sandbox-tree=$tmp/repo/os-image/build/sandbox"

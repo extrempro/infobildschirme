@@ -1,7 +1,7 @@
 # Wayland-Kiosk: cage zeigt genau ein Fenster (Chromium) bildschirmfüllend auf tty1.
 [Unit]
 Description=Infobildschirme Kiosk (cage + Chromium)
-After=systemd-user-sessions.service infobildschirme-agent.service
+After=systemd-user-sessions.service infobildschirme-agent.service plymouth-start.service
 Wants=infobildschirme-agent.service
 Conflicts=getty@tty1.service
 After=getty@tty1.service
@@ -19,6 +19,10 @@ UtmpIdentifier=tty1
 UtmpMode=user
 Environment=XDG_SESSION_TYPE=wayland
 # -d: keine Fensterdekoration, -s: Umschalten der Konsole erlaubt (für die IT vor Ort)
+# Startbild: letzte Statuszeile zeigen, dann Plymouth beenden (das Bild bleibt stehen, bis
+# cage zeichnet). cage braucht die Anzeige für sich.
+ExecStartPre=-/usr/local/bin/infobildschirme-startstatus "Anzeige startet …"
+ExecStartPre=-/usr/bin/plymouth quit --retain-splash
 ExecStart=/usr/bin/cage -d -s -- /usr/local/bin/infobildschirme-chromium
 Restart=always
 RestartSec=3

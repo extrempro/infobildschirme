@@ -2,6 +2,14 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Startbild mit Statuszeile am Player
+
+- Bisher blieb der Bildschirm vom BIOS-Logo bis zum Kiosk schwarz – auch wenn der Start scheiterte. Jetzt zeigt Plymouth ein eigenes Thema: weißer Grund, Logo, eine Statuszeile. Mit der Person abgestimmt.
+- Logo aus `os-image/lokal/`, beim Bau mit sharp (aus `apps/server`) in PNG umgewandelt, weil Plymouth kein SVG kann. Ohne Logo nur die Statuszeile.
+- Statuszeilen setzt `/usr/local/bin/infobildschirme-startstatus` aus den Diensten (Netz, VPN-Anmeldung, Kiosk). Bei `emergency`/`rescue` bleibt das Startbild mit „Startfehler – bitte IT informieren“ stehen, statt auf die Konsole zu wechseln (root ist ohnehin gesperrt).
+- Der Kiosk beendet Plymouth mit `--retain-splash`, damit bis zum ersten Bild von cage keine schwarze Lücke entsteht; `plymouth-quit.service` ebenso.
+- Plymouth läuft erst nach dem Wechsel aus der initrd (die initrd von mkosi enthält es nicht); davor ist der Bildschirm wenige Sekunden leer.
+
 ## 2026-12 – sudo ohne Passwort für die IT am Player
 
 - Die Gruppe `it-admin` darf auf dem Player per `sudo` ohne Passwort alles als root (`/etc/sudoers.d/infobildschirme-it-admin`, Modus `0440`). Mit der Person abgestimmt. Ohne Root-Rechte wären Wartung und Testplan am Gerät nicht möglich (Updates prüfen, Dienste neu starten, Systempartition für Reparaturen beschreibbar machen); nur ein neues Image hätte geholfen.

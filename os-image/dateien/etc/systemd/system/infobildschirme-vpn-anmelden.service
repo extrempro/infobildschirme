@@ -9,6 +9,7 @@ ConditionPathExists=/var/lib/infobildschirme-vpn/anmelden
 
 [Service]
 Type=oneshot
+ExecStartPre=-/usr/local/bin/infobildschirme-startstatus "VPN-Anmeldung …"
 ExecStart=/var/lib/infobildschirme-vpn/anmelden
 ExecStartPost=/usr/bin/rm -rf /var/lib/infobildschirme-vpn
 Restart=on-failure

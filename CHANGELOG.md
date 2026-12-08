@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [0.3.4] – 2026-12-08
 
+### Hinzugefügt
+
+- **Startbild am Player:** Nach dem BIOS-Logo zeigt der Player das Logo auf weißem Grund mit einer Statuszeile („System startet …“, „Netzwerk wird verbunden …“, „VPN-Anmeldung …“, „Anzeige startet …“) bis zum ersten Bild. Bei einem Startfehler bleibt „Startfehler – bitte IT informieren“ stehen.
+
 ### Behoben
 
 - Player startete ohne Datenpartition: `/var` wurde nicht eingehängt, weil die automatische Erkennung von systemd dafür eine feste Maschinen-ID voraussetzt. SSH, VPN-Client, Anmeldedienst und Agent fielen dadurch aus und der Bildschirm blieb schwarz. `/var` wird jetzt über den Partitionsnamen eingehängt.
