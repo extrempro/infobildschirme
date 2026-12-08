@@ -2,6 +2,13 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Prüfkette in der Geräte-Info
+
+- Die Geräte-Info zeigte nur den letzten Fehler; ob Netz, Firewall, VPN oder Server schuld ist, blieb offen. Jetzt eine Prüfkette in fester Reihenfolge (Kabel → IP → Router → DNS → Uhrzeit → VPN-Server → VPN-Anmeldung → VPN-Verbindung → Verwaltung → Kopplung → Gateway). Der erste Fehler beendet die Kette und nennt einen festen Handlungshinweis; die Uhr ist nur Warnung, weil der Rest trotzdem prüfbar ist. Entwurf mit der Person abgestimmt.
+- Aktive Tests nur gegen Adressen aus der Konfiguration (Verwaltung, `VPN_SERVER`), jeweils mit Zeitgrenze; beim Öffnen, mit `T` und alle 30 s solange offen, nicht im Hintergrund. Die DNS-Probe fragt einen Namen, der ohne VPN auflösbar sein muss (VPN-Server, ohne VPN die Verwaltung). Den Router „anpingen“ würde Rohsockets bzw. zusätzliche Rechte brauchen – weggelassen.
+- Grund einer gescheiterten VPN-Anmeldung: Ein Wrapper (`infobildschirme-vpn-anmelden`) startet das lokale Skript, gibt dessen Ausgabe wie bisher ins Journal und schreibt bei Fehler **eine** Zeile nach `/run/infobildschirme-vpn/fehler` – gewählt aus festen Mustern in `/etc/infobildschirme/vpn-fehler.conf`, nie die Rohausgabe. Bewusst nicht der Weg über `systemd-journal` für den Agenten: der dürfte dann alle Protokolle lesen. Die mitgelieferten Muster sind allgemeine Fehlerwörter, kein Hersteller; eigene Muster kommen über `os-image/lokal/`.
+- Verlauf im Speicher des Agenten (letzte 10 Ereignisse), nicht auf der Platte. Der „Code für Ticket“ aus dem Entwurf kommt später, er braucht eine bestehende Verbindung.
+
 ## 2026-12 – Uhrzeit in der Geräte-Info
 
 - Eine falsche Uhr lässt jedes Zertifikat ungültig erscheinen; die Geräte-Info zeigt deshalb Datum, Uhrzeit (Europe/Berlin) und ob der Kernel die Uhr als abgeglichen meldet (`adjtimex` ohne Änderung, `STA_UNSYNC` – dieselbe Quelle wie `timedatectl`; keine Rechte, keine Abhängigkeit). Bei Zertifikatsfehler und nicht abgeglichener Uhr der Hinweis „Uhrzeit prüfen (NTP, UDP 123)“. Den NTP-Server zeigt sie nicht. Mit der Person abgestimmt.

@@ -17,6 +17,10 @@ type VPNConfig struct {
 	// EnrolDir exists until the enrolment succeeded; EnrolUnit runs the enrolment.
 	EnrolDir  string
 	EnrolUnit string
+	// Server is the address of the VPN server (URL), tested from outside the VPN.
+	Server string
+	// ErrorFile holds the reason of the last failed enrolment (written by the wrapper).
+	ErrorFile string
 }
 
 // Enabled: the image has a VPN client.
@@ -87,6 +91,9 @@ func (sys System) VPN(ifaces []Interface) *VPNStatus {
 			versuche := strconv.Itoa(n) + " Versuche"
 			if n == 1 {
 				versuche = "1 Versuch"
+			}
+			if reason := sys.VPNError(); reason != "" {
+				return &VPNStatus{State: VPNEnrolFailed, Text: "fehlgeschlagen: " + reason + " (" + versuche + ")"}
 			}
 			return &VPNStatus{State: VPNEnrolFailed, Text: "Anmeldung im VPN fehlgeschlagen (" + versuche + "), neuer Versuch jede Minute"}
 		}

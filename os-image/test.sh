@@ -83,6 +83,7 @@ VPN_PAKETE="vpn-client vpn-zusatz"
 VPN_DIENSTE="vpn-client.service"
 VPN_SCHNITTSTELLE="vpn0"
 VPN_UDP_PORT="51820"
+VPN_SERVER="https://vpn.example.com"
 CONF
 sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null
 enthaelt "$extra/etc/infobildschirme/agent.env" "https://signage.example.com"
@@ -97,6 +98,7 @@ enthaelt "$extra/etc/systemd/system/infobildschirme-vpn-anmelden.service.d/diens
 enthaelt "$extra/etc/nftables.conf" 'iifname "vpn0" tcp dport 22 accept'
 enthaelt "$extra/etc/infobildschirme/vpn.env" "INFOBILDSCHIRME_VPN_DIENSTE=vpn-client.service"
 enthaelt "$extra/etc/infobildschirme/vpn.env" "INFOBILDSCHIRME_VPN_SCHNITTSTELLE=vpn0"
+enthaelt "$extra/etc/infobildschirme/vpn.env" "INFOBILDSCHIRME_VPN_SERVER=https://vpn.example.com"
 enthaelt "$extra/etc/nftables.conf" "udp dport 51820 accept"
 fehlt "$extra/etc/nftables.conf" "# VPN-REGELN"
 # Syntax prüfen, wo nft ohne Rechte-Fehler läuft.
@@ -112,6 +114,10 @@ echo 'VPN_SCHNITTSTELLE="vpn0; drop"' > "$lokal/bau.conf"
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "ungültige Schnittstelle angenommen"; fi
 echo 'VPN_DIENSTE="vpn.service;reboot"' > "$lokal/bau.conf"
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "ungültiger Dienst angenommen"; fi
+echo 'VPN_SERVER="vpn.example.com"' > "$lokal/bau.conf"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "VPN_SERVER ohne https:// angenommen"; fi
+echo 'VPN_SERVER="https://vpn.example.com/;reboot"' > "$lokal/bau.conf"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "VPN_SERVER mit Sonderzeichen angenommen"; fi
 echo 'VPN_DIENSTE="vpn-ohne-endung"' > "$lokal/bau.conf"
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "Dienst ohne Endung angenommen"; fi
 echo 'VPN_SCHNITTSTELLE="vpn0"' > "$lokal/bau.conf"
@@ -138,5 +144,32 @@ test ! -e "$tmp/hostname" || fehler "ohne kabelgebundene Karte darf kein Name ge
 enthaelt "$extra/etc/chromium/policies/managed/infobildschirme.json" '"TranslateEnabled": false'
 enthaelt "$extra/etc/chromium/policies/managed/infobildschirme.json" '"DeveloperToolsAvailability": 2'
 enthaelt "$extra/etc/systemd/system/infobildschirme-agent.service" "AF_NETLINK"
+
+# VPN-Anmeldung: Fehlerzeile für die Geräte-Info nur aus vpn-fehler.conf, nie die Rohausgabe.
+anm="$quelle/dateien/usr/local/bin/infobildschirme-vpn-anmelden"
+lauf="$tmp/vpn-lauf"
+skript="$tmp/vpn-skript"
+anmelden() {
+  INFOBILDSCHIRME_VPN_SKRIPT="$skript" INFOBILDSCHIRME_VPN_LAUF="$lauf" \
+    INFOBILDSCHIRME_VPN_FEHLER_MUSTER="$quelle/dateien/etc/infobildschirme/vpn-fehler.conf" sh "$anm"
+}
+printf '#!/bin/sh\necho "Error: login failed: invalid setup key geheim123"\nexit 1\n' > "$skript"
+chmod 0700 "$skript"
+if anmelden > "$tmp/journal" 2>&1; then fehler "fehlgeschlagene Anmeldung meldet Erfolg"; fi
+enthaelt "$tmp/journal" "invalid setup key"
+[ "$(cat "$lauf/fehler")" = "Anmeldedaten ungültig oder abgelaufen" ] || fehler "Fehlerzeile: $(cat "$lauf/fehler")"
+fehlt "$lauf/fehler" "geheim123"
+[ "$(stat -c %a "$lauf/fehler")" = 644 ] || fehler "Fehlerzeile nicht lesbar für den Agenten"
+[ "$(find "$lauf" -name 'ausgabe.*' | wc -l)" = 0 ] || fehler "Rohausgabe liegt noch herum"
+printf '#!/bin/sh\necho "dial tcp 203.0.113.10:443: i/o timeout"\nexit 1\n' > "$skript"
+anmelden > /dev/null 2>&1 || true
+[ "$(cat "$lauf/fehler")" = "VPN-Server antwortet nicht (Firewall prüfen)" ] || fehler "Zeitüberschreitung: $(cat "$lauf/fehler")"
+printf '#!/bin/sh\necho "etwas ganz anderes"\nexit 7\n' > "$skript"
+anmelden > /dev/null 2>&1 || true
+[ "$(cat "$lauf/fehler")" = "unbekannter Fehler (Code 7) – Details im Journal" ] || fehler "unbekannt: $(cat "$lauf/fehler")"
+printf '#!/bin/sh\necho verbunden\n' > "$skript"
+anmelden > /dev/null 2>&1 || fehler "erfolgreiche Anmeldung meldet Fehler"
+test ! -e "$lauf/fehler" || fehler "Fehlerzeile nach Erfolg nicht gelöscht"
+enthaelt "$extra/etc/systemd/system/infobildschirme-vpn-anmelden.service" "ExecStart=/usr/local/bin/infobildschirme-vpn-anmelden"
 
 echo "os-image/test.sh: alles in Ordnung"

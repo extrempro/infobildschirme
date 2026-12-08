@@ -1,0 +1,41 @@
+#!/bin/sh
+# Runs the local VPN enrolment script (os-image/lokal, see README "VPN-Client").
+# Its output goes to the journal as before. On failure one fixed line from
+# vpn-fehler.conf (pattern TAB message) is written for the info panel of the agent,
+# never the raw output: it may contain details that do not belong on a screen.
+set -u
+skript=${INFOBILDSCHIRME_VPN_SKRIPT:-/var/lib/infobildschirme-vpn/anmelden}
+muster=${INFOBILDSCHIRME_VPN_FEHLER_MUSTER:-/etc/infobildschirme/vpn-fehler.conf}
+lauf=${INFOBILDSCHIRME_VPN_LAUF:-/run/infobildschirme-vpn}
+
+mkdir -p "$lauf"
+chmod 0755 "$lauf"
+ausgabe=$(mktemp "$lauf/ausgabe.XXXXXX") || exit 1
+trap 'rm -f "$ausgabe"' EXIT
+
+"$skript" > "$ausgabe" 2>&1
+rc=$?
+cat "$ausgabe"
+
+if [ "$rc" -eq 0 ]; then
+  rm -f "$lauf/fehler"
+  exit 0
+fi
+
+text=""
+if [ -r "$muster" ]; then
+  tab=$(printf '\t')
+  while IFS="$tab" read -r re meldung; do
+    case "$re" in '' | '#'*) continue ;; esac
+    [ -n "$meldung" ] || continue
+    if grep -Eqi -- "$re" "$ausgabe"; then
+      text=$meldung
+      break
+    fi
+  done < "$muster"
+fi
+[ -n "$text" ] || text="unbekannter Fehler (Code $rc) – Details im Journal"
+printf '%s\n' "$text" > "$lauf/fehler.neu"
+chmod 0644 "$lauf/fehler.neu"
+mv -f "$lauf/fehler.neu" "$lauf/fehler"
+exit "$rc"

@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.4.0] – 2026-12-08
+
+### Hinzugefügt
+
+- **Prüfkette in der Geräte-Info:** `Strg+Alt+I` prüft der Reihe nach Netzwerkkabel, IP-Adresse, Router, DNS, Uhrzeit, VPN-Server, VPN-Anmeldung, VPN-Verbindung, Verwaltung, Kopplung und Gateway. Der erste fehlgeschlagene Schritt ist hervorgehoben und sagt, was zu tun ist; die Schritte danach bleiben „nicht geprüft“.
+- **Aktive Tests:** Beim Öffnen, mit der Taste `T` und alle 30 Sekunden prüft der Player selbst DNS, die Erreichbarkeit des VPN-Servers (TCP) und der Verwaltung (HTTPS) – so ist „Firewall blockt“ von „Name unbekannt“ zu unterscheiden.
+- **Grund für eine gescheiterte VPN-Anmeldung:** Statt „fehlgeschlagen“ eine feste Meldung wie „Anmeldedaten ungültig oder abgelaufen“ oder „VPN-Server antwortet nicht (Firewall prüfen)“, aus Mustern in `vpn-fehler.conf` (lokal anpassbar). Neue Einstellung `VPN_SERVER` in `bau.conf`.
+- **Verlauf:** die letzten Ereignisse mit Uhrzeit (Fehler, Kopplung, Verbindung, Ergebnis der Prüfung).
+
+### Geändert
+
+- Die Geräte-Info zeigt statt einzelner Zeilen (Zustand, Fehler, VPN) die Prüfkette.
+
 ## [0.3.7] – 2026-12-08
 
 ### Hinzugefügt

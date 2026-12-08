@@ -64,6 +64,19 @@ export interface Diagnose {
   agent: string;
   image: string;
   manifest?: string;
+  /** Check chain: the first failed step ends it, the steps after it are „offen“. */
+  pruefung: { schritte: Schritt[]; geprueft_um?: string };
+  /** Newest first, at most 10. */
+  verlauf: { zeit: string; text: string }[];
+}
+
+export interface Schritt {
+  id: string;
+  name: string;
+  zustand: 'ok' | 'warnung' | 'fehler' | 'offen';
+  text: string;
+  detail?: string;
+  tun?: string;
 }
 
 export async function diagnoseHolen(): Promise<Diagnose> {
@@ -72,5 +85,16 @@ export async function diagnoseHolen(): Promise<Diagnose> {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!r.ok) throw new Error(`Diagnose ${r.status}`);
+  return (await r.json()) as Diagnose;
+}
+
+/** Runs the active tests (DNS, VPN server, admin server) and answers like diagnoseHolen. */
+export async function diagnosePruefen(): Promise<Diagnose> {
+  const r = await fetch('/api/diagnose/pruefen', {
+    method: 'POST',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!r.ok) throw new Error(`Prüfung ${r.status}`);
   return (await r.json()) as Diagnose;
 }

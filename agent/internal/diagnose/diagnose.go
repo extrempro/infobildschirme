@@ -33,9 +33,31 @@ type State struct {
 	paired    bool
 	connected bool
 	err       string
+	errKind   Kind
 	since     time.Time
+	probes    Probes
+	events    []Event
+	lastFirst string
+	probing   sync.Mutex
 	// Now is time.Now; replaceable in tests.
 	Now func() time.Time
+}
+
+// Event is one entry of the history in the panel.
+type Event struct {
+	Time string `json:"zeit"`
+	Text string `json:"text"`
+}
+
+const maxEvents = 10
+
+// event adds to the history (newest first); the caller holds s.mu.
+func (s *State) event(text string) {
+	e := Event{Time: s.now().UTC().Format(time.RFC3339), Text: text}
+	s.events = append([]Event{e}, s.events...)
+	if len(s.events) > maxEvents {
+		s.events = s.events[:maxEvents]
+	}
 }
 
 func (s *State) now() time.Time {
@@ -56,6 +78,9 @@ func (s *State) SetServer(url string) {
 func (s *State) SetPaired(gateway string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !s.paired {
+		s.event("Gekoppelt")
+	}
 	s.paired, s.gateway = true, gateway
 }
 
@@ -63,9 +88,15 @@ func (s *State) SetPaired(gateway string) {
 func (s *State) SetConnected(on bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if on && !s.connected {
+		s.event("Mit dem Gateway verbunden")
+	}
+	if !on && s.connected {
+		s.event("Verbindung zum Gateway getrennt")
+	}
 	s.connected = on
 	if on {
-		s.err, s.since = "", time.Time{}
+		s.err, s.since, s.errKind = "", time.Time{}, KindOther
 	}
 }
 
@@ -75,17 +106,33 @@ func (s *State) SetError(err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err == nil {
-		s.err, s.since = "", time.Time{}
+		s.err, s.since, s.errKind = "", time.Time{}, KindOther
 		return
 	}
-	text := Explain(err)
+	kind, text := Classify(err)
 	if text != s.err {
-		s.err, s.since = text, s.now()
+		s.err, s.since, s.errKind = text, s.now(), kind
+		s.event("Fehler: " + text)
 	}
 }
 
-// Explain turns an error into a short German text without technical details.
-func Explain(err error) string {
+// Kind is the category of an error; it decides the text and what to do.
+type Kind int
+
+// Error categories.
+const (
+	KindOther Kind = iota
+	KindMessage
+	KindStatus
+	KindDNS
+	KindCert
+	KindRefused
+	KindUnreachable
+	KindTimeout
+)
+
+// Classify sorts an error into a category with a short German text (no technical details).
+func Classify(err error) (Kind, string) {
 	var msg Message
 	var status interface{ StatusCode() int }
 	var dns *net.DNSError
@@ -96,22 +143,28 @@ func Explain(err error) string {
 	var netErr net.Error
 	switch {
 	case errors.As(err, &msg):
-		return string(msg)
+		return KindMessage, string(msg)
 	case errors.As(err, &status):
-		return "Server antwortet mit Fehler " + strconv.Itoa(status.StatusCode())
+		return KindStatus, "Server antwortet mit Fehler " + strconv.Itoa(status.StatusCode())
 	case errors.As(err, &dns):
-		return "Server-Adresse nicht auflösbar (DNS)"
+		return KindDNS, "Server-Adresse nicht auflösbar (DNS)"
 	case errors.As(err, &unknown), errors.As(err, &invalid), errors.As(err, &host), errors.As(err, &verify):
-		return "Zertifikat des Servers ungültig oder nicht vertrauenswürdig"
+		return KindCert, "Zertifikat des Servers ungültig oder nicht vertrauenswürdig"
 	case errors.Is(err, syscall.ECONNREFUSED):
-		return "Verbindung abgelehnt – Dienst am Server nicht erreichbar"
+		return KindRefused, "Verbindung abgelehnt – Dienst am Server nicht erreichbar"
 	case errors.Is(err, syscall.ENETUNREACH), errors.Is(err, syscall.EHOSTUNREACH):
-		return "Netz oder Server nicht erreichbar (keine Route)"
+		return KindUnreachable, "Netz oder Server nicht erreichbar (keine Route)"
 	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
-		return "Zeitüberschreitung – keine Antwort vom Server"
+		return KindTimeout, "Zeitüberschreitung – keine Antwort vom Server"
 	default:
-		return "Verbindung fehlgeschlagen"
+		return KindOther, "Verbindung fehlgeschlagen"
 	}
+}
+
+// Explain turns an error into a short German text without technical details.
+func Explain(err error) string {
+	_, text := Classify(err)
+	return text
 }
 
 // Interface is one network interface for the panel.
@@ -135,6 +188,13 @@ type System struct {
 	Exists  func(path string) bool
 	// Clock returns the system time and whether it is synchronised (NTP).
 	Clock func() (time.Time, bool, error)
+	// NetDir is /sys/class/net, ResolvFile the resolv.conf with the DHCP servers.
+	NetDir     string
+	ResolvFile string
+	// Active tests.
+	Lookup func(ctx context.Context, host string) ([]string, error)
+	Dial   func(ctx context.Context, addr string) error
+	Get    func(ctx context.Context, url string) (int, error)
 }
 
 // Default reads the real machine.
@@ -146,6 +206,11 @@ func Default() System {
 		Hostname:   os.Hostname,
 		Unit:       systemdUnit,
 		Exists:     exists,
+		NetDir:     "/sys/class/net",
+		ResolvFile: "/run/systemd/resolve/resolv.conf",
+		Lookup:     lookup,
+		Dial:       dial,
+		Get:        get,
 		Clock: func() (time.Time, bool, error) {
 			ok, err := kernelSynced()
 			return time.Now(), ok, err
@@ -210,6 +275,8 @@ type Info struct {
 	Interfaces []Interface `json:"schnittstellen"`
 	Route      string      `json:"router,omitempty"`
 	VPN        *VPNStatus  `json:"vpn,omitempty"`
+	Chain      Chain       `json:"pruefung"`
+	History    []Event     `json:"verlauf"`
 	Server     string      `json:"server"`
 	Gateway    string      `json:"gateway,omitempty"`
 	Paired     bool        `json:"gekoppelt"`
@@ -235,6 +302,8 @@ func (s *State) Info(sys System, agent, image, manifest string) Info {
 	if !s.since.IsZero() {
 		info.ErrorSince = s.since.UTC().Format(time.RFC3339)
 	}
+	in := chainInput{probes: s.probes, server: s.server, gateway: s.gateway, paired: s.paired,
+		connected: s.connected, err: s.err, errKind: s.errKind}
 	s.mu.Unlock()
 	info.Hostname = host
 	info.Interfaces = sys.ListInterfaces()
@@ -245,5 +314,33 @@ func (s *State) Info(sys System, agent, image, manifest string) Info {
 		info.Time = now.UTC().Format(time.RFC3339)
 		info.Synced = err == nil && synced
 	}
+	in.ifaces, in.route, in.dns, in.synced, in.vpn = info.Interfaces, info.Route, sys.DNSServers(), info.Synced, info.VPN
+	info.Chain = sys.buildChain(in)
+
+	s.mu.Lock()
+	if first := firstProblem(info.Chain); first != s.lastFirst {
+		if first == "" {
+			s.event("Prüfung ohne Fehler")
+		} else {
+			s.event("Prüfung: " + first)
+		}
+		s.lastFirst = first
+	}
+	info.History = append([]Event{}, s.events...)
+	s.mu.Unlock()
 	return info
+}
+
+// Probe runs the active tests (DNS, VPN server, admin server) and keeps the result for
+// the following Info calls. Only one run at a time; a second caller waits for it.
+func (s *State) Probe(ctx context.Context, sys System) {
+	s.probing.Lock()
+	defer s.probing.Unlock()
+	s.mu.Lock()
+	server := s.server
+	s.mu.Unlock()
+	p := sys.Probe(ctx, server, s.now())
+	s.mu.Lock()
+	s.probes = p
+	s.mu.Unlock()
 }

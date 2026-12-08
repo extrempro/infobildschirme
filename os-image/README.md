@@ -42,7 +42,8 @@ Der Player kann selbst Teil eures VPN sein: Dann erreicht ihn die IT per SSH von
 
 | Datei in `os-image/lokal/` | Inhalt |
 |---|---|
-| `bau.conf` | `VPN_PAKETE` (Paketnamen), `VPN_DIENSTE` (systemd-Dienste, die beim Start laufen sollen), `VPN_SCHNITTSTELLE` (Netzwerk-Schnittstelle des Clients; SSH nur darüber), `VPN_UDP_PORT` (optional: eingehender UDP-Port für direkte Verbindungen) |
+| `bau.conf` | `VPN_PAKETE` (Paketnamen), `VPN_DIENSTE` (systemd-Dienste, die beim Start laufen sollen), `VPN_SCHNITTSTELLE` (Netzwerk-Schnittstelle des Clients; SSH nur darüber), `VPN_UDP_PORT` (optional: eingehender UDP-Port für direkte Verbindungen), `VPN_SERVER` (optional: Adresse des VPN-Servers, z. B. `https://vpn.example.com`; die Geräte-Info prüft damit DNS und Erreichbarkeit von außerhalb des VPN) |
+| `etc/infobildschirme/vpn-fehler.conf` | optional: eigene Muster für den Grund einer gescheiterten Anmeldung (Vorgabe im Image: allgemeine Fehlerwörter). Je Zeile erweiterter regulärer Ausdruck, TAB, Meldung; die erste passende Zeile gewinnt |
 | `etc/apt/sources.list.d/vpn.sources` | Paketquelle des Clients mit `Signed-By: /usr/share/keyrings/vpn.gpg` |
 | `usr/share/keyrings/vpn.gpg` | öffentlicher Schlüssel der Paketquelle (binär, `gpg --dearmor`). Fingerabdruck mit der Angabe des Herstellers vergleichen |
 | `etc/apt/apt.conf.d/53vpn-unattended` | Paketquelle für die nächtlichen Updates freigeben (siehe unten) |
@@ -56,6 +57,7 @@ VPN_PAKETE="vpn-client"
 VPN_DIENSTE="vpn-client.service"
 VPN_SCHNITTSTELLE="vpn0"
 VPN_UDP_PORT="51820"
+VPN_SERVER="https://vpn.example.com"
 ```
 
 Beispiel `anmelden` (Platzhalter – die Befehle hängen vom Client ab):
@@ -157,7 +159,7 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 | Schreibschutz | `findmnt /` zeigt `ro`; `touch /usr/test` scheitert |
 | Updates | `sudo unattended-upgrade -d` – läuft durch, danach ist `/` wieder `ro`; Kernel-Update übersteht den Neustart; mit VPN-Client erscheint dessen Paketquelle unter „Allowed origins“ |
 | Watchdog | `sudo pkill chromium` – der Kiosk startet neu; Oberfläche „einfrieren“ (`kill -STOP`) – nach etwa 90 Sekunden Neustart des Kiosks |
-| Geräte-Info | Tastatur anschließen, `Strg+Alt+I`: Feld mit Rechnername, IP, Router, Server, Zustand und letztem Fehler; ohne Netzkabel „keine Adresse“/„getrennt“; schließt mit `Esc` und nach einer Minute. `Strg+Shift+I` öffnet **keine** Entwicklerwerkzeuge. Mit VPN: Zeile „VPN“ zeigt „Anmeldung im VPN läuft“, nach falschem Schlüssel „fehlgeschlagen (n Versuche)“, nach `systemctl stop <Dienst>` „läuft nicht“, verbunden mit Adresse. Zeile „Uhrzeit“: nach dem Start „synchronisiert“, ohne NTP (UDP 123 gesperrt) „nicht synchronisiert“ |
+| Geräte-Info | Tastatur anschließen, `Strg+Alt+I`: Prüfkette von Kabel bis Gateway. Kabel ziehen → „Netzwerkkabel ✗“, Rest „nicht geprüft“. Falscher Anmeldeschlüssel → „VPN-Anmeldung ✗ fehlgeschlagen: Anmeldedaten ungültig oder abgelaufen (n Versuche)“. TCP zum VPN-Server in der Firewall sperren → „VPN-Server ✗ Zeitüberschreitung“ mit Hinweis auf die Firewall. NTP sperren → „Uhrzeit !“. `T` prüft sofort neu; schließt mit `Esc` und nach einer Minute. `Strg+Shift+I` öffnet **keine** Entwicklerwerkzeuge |
 | Rechnername | `hostname` zeigt `player-` und die letzten vier Stellen der MAC (`ip link`); gleicher Name in NetBird und beim DHCP-Server |
 | Kiosk ohne Browser-Leisten | keine Übersetzungs-Leiste, keine Anmelde- oder Passwort-Abfragen (Richtlinien in `/etc/chromium/policies/managed/`) |
 | Startbild | nach dem BIOS-Logo weißer Grund mit Logo und Statuszeile, ohne schwarze Lücke bis zum Kiosk; Logo scharf und nicht verzerrt (Hoch- und Querformat) |
