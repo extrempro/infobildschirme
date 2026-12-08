@@ -133,6 +133,8 @@ type System struct {
 	VPNConf VPNConfig
 	Unit    func(name string) (Unit, error)
 	Exists  func(path string) bool
+	// Clock returns the system time and whether it is synchronised (NTP).
+	Clock func() (time.Time, bool, error)
 }
 
 // Default reads the real machine.
@@ -144,6 +146,10 @@ func Default() System {
 		Hostname:   os.Hostname,
 		Unit:       systemdUnit,
 		Exists:     exists,
+		Clock: func() (time.Time, bool, error) {
+			ok, err := kernelSynced()
+			return time.Now(), ok, err
+		},
 	}
 }
 
@@ -210,9 +216,12 @@ type Info struct {
 	Connected  bool        `json:"verbunden"`
 	Error      string      `json:"fehler,omitempty"`
 	ErrorSince string      `json:"fehler_seit,omitempty"`
-	Agent      string      `json:"agent"`
-	Image      string      `json:"image"`
-	Manifest   string      `json:"manifest,omitempty"`
+	// Time is the system time (UTC); Synced only when the kernel says so.
+	Time     string `json:"uhrzeit"`
+	Synced   bool   `json:"synchronisiert"`
+	Agent    string `json:"agent"`
+	Image    string `json:"image"`
+	Manifest string `json:"manifest,omitempty"`
 }
 
 // Info builds the panel content.
@@ -231,5 +240,10 @@ func (s *State) Info(sys System, agent, image, manifest string) Info {
 	info.Interfaces = sys.ListInterfaces()
 	info.Route = sys.DefaultRoute()
 	info.VPN = sys.VPN(info.Interfaces)
+	if sys.Clock != nil {
+		now, synced, err := sys.Clock()
+		info.Time = now.UTC().Format(time.RFC3339)
+		info.Synced = err == nil && synced
+	}
 	return info
 }

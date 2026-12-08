@@ -134,6 +134,8 @@ export async function agent(
       verbunden: false,
       fehler: 'Server-Adresse nicht auflösbar (DNS)',
       fehler_seit: new Date(Date.UTC(2027, 0, 13, 8, 57)).toISOString(),
+      uhrzeit: new Date(Date.UTC(2027, 0, 13, 9, 0)).toISOString(),
+      synchronisiert: false,
       agent: 'infobildschirme-agent/test',
       image: 'infobildschirme-player/test',
     },

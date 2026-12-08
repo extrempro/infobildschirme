@@ -58,6 +58,9 @@ export interface Diagnose {
   verbunden: boolean;
   fehler?: string;
   fehler_seit?: string;
+  /** System time (UTC) and whether NTP synchronised it. */
+  uhrzeit?: string;
+  synchronisiert: boolean;
   agent: string;
   image: string;
   manifest?: string;
