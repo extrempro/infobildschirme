@@ -1,0 +1,16 @@
+# Rechnername aus der MAC-Adresse (z. B. player-1f3e), bevor das Netz startet: DHCP, die
+# VPN-Anmeldung und die Protokolle sehen so gleich den richtigen Namen.
+[Unit]
+Description=Rechnernamen aus der MAC-Adresse setzen
+DefaultDependencies=no
+After=systemd-udev-trigger.service systemd-udevd.service
+Before=network-pre.target systemd-networkd.service sysinit.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/infobildschirme-hostname
+
+[Install]
+WantedBy=sysinit.target

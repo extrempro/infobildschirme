@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.3.5] – 2026-12-08
+
+### Hinzugefügt
+
+- **Eindeutiger Rechnername am Player:** `player-` und die letzten vier Stellen der MAC-Adresse (z. B. `player-1f3e`), damit die Geräte im VPN und im Netz unterscheidbar sind.
+
+### Behoben
+
+- Der Kiosk zeigte oben rechts die Übersetzungs-Leiste von Chromium. Übersetzung, Anmeldung, Passwort-Manager und Autofill sind jetzt per Richtlinie abgeschaltet.
+
 ## [0.3.4] – 2026-12-08
 
 ### Hinzugefügt
@@ -73,7 +83,8 @@ Etappe 1: Grundgerüst. Ein gekoppelter Player spielt eine Playlist, auch ohne N
 - **Player-Oberfläche:** spielt aus dem lokalen Manifest und rechnet selbst aus, was läuft; Abschaltzeit, Rückfall mit Logo, Uhr und Datum, Kopplungscode, Identifizieren; spielt ohne Netz den letzten Stand weiter.
 - **Player-Image:** Definition für Debian 13 mit cage und Chromium-Kiosk, schreibgeschützter Systempartition und automatischen Updates (noch nicht auf Hardware geprüft).
 
-[Unveröffentlicht]: https://github.com/extrempro/infobildschirme/compare/v0.3.4...HEAD
+[Unveröffentlicht]: https://github.com/extrempro/infobildschirme/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/extrempro/infobildschirme/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/extrempro/infobildschirme/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/extrempro/infobildschirme/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/extrempro/infobildschirme/compare/v0.3.1...v0.3.2

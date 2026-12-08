@@ -2,6 +2,12 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Rechnername aus der MAC, Chromium ohne Übersetzung
+
+- Bisher hießen alle Player `player`; im VPN und beim DHCP-Server waren sie nicht auseinanderzuhalten. Jetzt `player-` und die letzten vier Hex-Stellen der MAC der ersten kabelgebundenen Netzwerkkarte (nach Name sortiert, ohne lo, VPN und WLAN). Mit der Person abgestimmt. 65.536 Namen: eine Doppelung ist bei der Gerätezahl sehr unwahrscheinlich, aber möglich – dann von Hand umbenennen.
+- Gesetzt bei jedem Start vor dem Netz direkt im Kernel (`/proc/sys/kernel/hostname`), weil die Systempartition schreibgeschützt ist und D-Bus so früh noch nicht läuft. `/etc/hostname` bleibt `player` als Rückfall; DHCP darf den Namen nicht überschreiben (`UseHostname=no`).
+- Chromium zeigte die Übersetzungs-Leiste: `--disable-translate` wirkt in aktuellen Versionen nicht mehr. Jetzt Richtlinie `TranslateEnabled=false` (dazu Anmeldung, Synchronisation, Passwort-Manager, Autofill und Rechtschreibprüfung aus), außerdem `--lang=de`.
+
 ## 2026-12 – Startbild mit Statuszeile am Player
 
 - Bisher blieb der Bildschirm vom BIOS-Logo bis zum Kiosk schwarz – auch wenn der Start scheiterte. Jetzt zeigt Plymouth ein eigenes Thema: weißer Grund, Logo, eine Statuszeile. Mit der Person abgestimmt.

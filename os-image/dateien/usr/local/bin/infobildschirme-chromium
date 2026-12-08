@@ -1,6 +1,7 @@
 #!/bin/sh
 # Startet Chromium im Kiosk-Modus auf der Oberfläche des Agents. Das Profil liegt im
-# flüchtigen Laufzeitverzeichnis: nach jedem Start ein frischer Browser.
+# flüchtigen Laufzeitverzeichnis: nach jedem Start ein frischer Browser. Übersetzung, Anmeldung
+# und Ähnliches schalten die Richtlinien in /etc/chromium/policies/managed/ ab.
 set -eu
 profil="${XDG_RUNTIME_DIR:-/run/kiosk}/chromium"
 rm -rf "$profil"
@@ -12,7 +13,8 @@ exec /usr/bin/chromium \
   --noerrdialogs \
   --disable-infobars \
   --disable-session-crashed-bubble \
-  --disable-translate \
+  --lang=de \
+  --disable-features=Translate \
   --disable-sync \
   --disable-background-networking \
   --disable-component-update \

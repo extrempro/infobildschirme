@@ -15,6 +15,7 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 | Agent | `infobildschirme-agent.service`, eigenes Konto, Daten in `/var/lib/infobildschirme` (Schlüssel, Kopplung, Manifest, Medien), Einstellungen in `/etc/infobildschirme/agent.env` |
 | Konten | `infobildschirme-agent` und `kiosk` getrennt – der Browser kann die Schlüssel nicht lesen. Der Agent darf per polkit nur neu starten und den Kiosk-Dienst neu starten. Die Gruppe `it-admin` (Wartung per SSH) darf per `sudo` ohne Passwort alles als root; jeder Aufruf steht im Journal |
 | Startbild | Plymouth mit eigenem Thema (`/usr/share/plymouth/themes/infobildschirme`): weißer Grund, Logo aus `lokal/` (beim Bau als PNG), Statuszeile über `infobildschirme-startstatus`. Bleibt stehen, bis der Kiosk zeichnet; bei einem Startfehler mit „Startfehler – bitte IT informieren“ |
+| Rechnername | `player-` und die letzten vier Hex-Stellen der MAC der ersten kabelgebundenen Netzwerkkarte, z. B. `player-1f3e` (`infobildschirme-hostname.service`, bei jedem Start vor dem Netz); ohne Netzwerkkarte `player`. DHCP setzt keinen Namen |
 | Netz | DHCP am LAN; eingehend nur SSH aus dem VPN-Netz (`/etc/nftables.conf`, Platzhalter `10.0.0.0/24`) oder über die Schnittstelle eines VPN-Clients auf dem Player (optional, siehe „VPN-Client“), nur mit Schlüssel, nur Gruppe `it-admin` |
 | Zeit | `systemd-timesyncd`; Zeitzone `Europe/Berlin` (Zeitplan und Zertifikatsprüfung brauchen die richtige Uhrzeit) |
 
@@ -82,7 +83,7 @@ Ablauf am Gerät: Der Dienst `infobildschirme-vpn-anmelden` startet nach dem Net
 
 Die Firewall-Regel setzt der Bau an der Zeile `# VPN-REGELN` in `etc/nftables.conf` ein. Eine eigene `nftables.conf` in `lokal/` muss diese Zeile behalten.
 
-Hinweis: Alle Geräte heißen `player`, und die Maschinen-ID ändert sich bei schreibgeschützter Wurzel mit jedem Start (siehe „Offen“). Im VPN die Geräte deshalb nach dem ersten Start umbenennen oder über das Gerät in der Verwaltung zuordnen; die Kennung des Clients bleibt auf der Datenpartition erhalten.
+Hinweis: Die Geräte melden sich mit ihrem Rechnernamen an (`player-` und vier Stellen der MAC, siehe oben); so lassen sie sich im VPN dem Gerät zuordnen. Die Maschinen-ID ändert sich dagegen bei schreibgeschützter Wurzel mit jedem Start (siehe „Offen“); die Kennung des Clients bleibt auf der Datenpartition erhalten.
 
 ### Logo
 
@@ -156,6 +157,8 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 | Schreibschutz | `findmnt /` zeigt `ro`; `touch /usr/test` scheitert |
 | Updates | `sudo unattended-upgrade -d` – läuft durch, danach ist `/` wieder `ro`; Kernel-Update übersteht den Neustart; mit VPN-Client erscheint dessen Paketquelle unter „Allowed origins“ |
 | Watchdog | `sudo pkill chromium` – der Kiosk startet neu; Oberfläche „einfrieren“ (`kill -STOP`) – nach etwa 90 Sekunden Neustart des Kiosks |
+| Rechnername | `hostname` zeigt `player-` und die letzten vier Stellen der MAC (`ip link`); gleicher Name in NetBird und beim DHCP-Server |
+| Kiosk ohne Browser-Leisten | keine Übersetzungs-Leiste, keine Anmelde- oder Passwort-Abfragen (Richtlinien in `/etc/chromium/policies/managed/`) |
 | Startbild | nach dem BIOS-Logo weißer Grund mit Logo und Statuszeile, ohne schwarze Lücke bis zum Kiosk; Logo scharf und nicht verzerrt (Hoch- und Querformat) |
 | Datenpartition | `findmnt /var` zeigt die Partition `infobildschirme-var` (beschreibbar); `df -h /var` nach dem zweiten Start etwa so groß wie der freie Rest des Datenträgers |
 | SSH | nur aus dem VPN-Netz bzw. über die Schnittstelle des VPN-Clients und nur mit Schlüssel erreichbar; `sudo -n true` klappt ohne Passwort, `journalctl -b` zeigt ohne `sudo` alle Protokolle |

@@ -1,0 +1,37 @@
+#!/bin/sh
+# Setzt den Rechnernamen auf „player-“ und die letzten vier Hex-Stellen der MAC-Adresse der
+# ersten kabelgebundenen Netzwerkkarte (nach Schnittstellenname sortiert), z. B. player-1f3e.
+# Läuft bei jedem Start vor dem Netz; nichts wird gespeichert. Ohne Netzwerkkarte bleibt der
+# Name aus /etc/hostname (player).
+set -eu
+netz="${INFOBILDSCHIRME_NETZ_SYS:-/sys/class/net}"
+ziel="${INFOBILDSCHIRME_HOSTNAME_ZIEL:-/proc/sys/kernel/hostname}"
+versuche="${INFOBILDSCHIRME_HOSTNAME_VERSUCHE:-20}"
+
+name_finden() {
+  for pfad in "$netz"/*; do
+    [ -e "$pfad/device" ] || continue # nur echte Hardware, nicht lo oder VPN
+    [ ! -d "$pfad/wireless" ] || continue # kabelgebunden zuerst
+    [ "$(cat "$pfad/type" 2> /dev/null)" = 1 ] || continue # Ethernet
+    mac="$(tr -d ':\n' < "$pfad/address" | tr 'A-F' 'a-f')"
+    case "$mac" in
+      *[!0-9a-f]* | '' | 000000000000) continue ;;
+    esac
+    printf 'player-%s\n' "$(printf '%s' "$mac" | tail -c 4)"
+    return 0
+  done
+  return 1
+}
+
+i=0
+while [ "$i" -lt "$versuche" ]; do
+  if name="$(name_finden)"; then
+    printf '%s\n' "$name" > "$ziel"
+    echo "Rechnername: $name"
+    exit 0
+  fi
+  i=$((i + 1))
+  sleep 0.5
+done
+echo "Keine Netzwerkkarte gefunden – Rechnername bleibt unverändert." >&2
+exit 0

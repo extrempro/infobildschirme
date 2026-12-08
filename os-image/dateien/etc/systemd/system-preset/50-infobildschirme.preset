@@ -8,5 +8,6 @@ enable ssh.service
 enable infobildschirme-ssh-hostkey.service
 enable infobildschirme-vpn-anmelden.service
 enable infobildschirme-startstatus-netz.service
+enable infobildschirme-hostname.service
 enable unattended-upgrades.service
 disable getty@tty1.service
