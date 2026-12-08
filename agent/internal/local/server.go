@@ -4,6 +4,7 @@
 package local
 
 import (
+	"context"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -29,6 +30,8 @@ type Server struct {
 	Version string
 	// Diagnose returns the content of the info panel (package diagnose); nil = none.
 	Diagnose func() any
+	// Probe runs the active tests of the info panel before Diagnose answers; optional.
+	Probe func(ctx context.Context)
 }
 
 var mediaRe = regexp.MustCompile(`^/medien/([0-9a-f]{64})$`)
@@ -43,6 +46,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/status", s.status)
 	mux.HandleFunc("GET /api/manifest", s.manifest)
 	mux.HandleFunc("GET /api/diagnose", s.diagnose)
+	mux.HandleFunc("POST /api/diagnose/pruefen", s.probe)
 	mux.HandleFunc("POST /api/lebenszeichen", s.lifeSign)
 	mux.HandleFunc("GET /logo", s.logo)
 	mux.HandleFunc("GET /medien/", s.media)
@@ -103,6 +107,19 @@ func (s *Server) diagnose(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	writeJSON(w, s.Diagnose())
+}
+
+// probe runs the active tests (DNS, VPN server, admin server) and answers like diagnose.
+// It reaches out only to the addresses from the configuration.
+func (s *Server) probe(w http.ResponseWriter, r *http.Request) {
+	if s.Diagnose == nil || s.Probe == nil {
+		http.NotFound(w, r)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	s.Probe(ctx)
 	writeJSON(w, s.Diagnose())
 }
 

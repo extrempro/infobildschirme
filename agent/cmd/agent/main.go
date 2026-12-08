@@ -71,6 +71,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 	sys.VPNConf = diagnose.VPNConfig{
 		Services: cfg.VPNServices, Interface: cfg.VPNInterface,
 		EnrolDir: "/var/lib/infobildschirme-vpn", EnrolUnit: "infobildschirme-vpn-anmelden.service",
+		Server: cfg.VPNServer, ErrorFile: "/run/infobildschirme-vpn/fehler",
 	}
 	info := func() any { return diag.Info(sys, version.String(), cfg.Image, sy.ActiveVersion()) }
 
@@ -80,7 +81,8 @@ func run(ctx context.Context, cfg *config.Config) error {
 		return err
 	}
 	srv := &http.Server{
-		Handler:           (&local.Server{Control: ctl, Sync: sy, WebDir: cfg.WebDir, LogoPath: cfg.LogoPath, Version: version.String(), Diagnose: info}).Handler(),
+		Handler: (&local.Server{Control: ctl, Sync: sy, WebDir: cfg.WebDir, LogoPath: cfg.LogoPath, Version: version.String(), Diagnose: info,
+			Probe: func(ctx context.Context) { diag.Probe(ctx, sys) }}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {

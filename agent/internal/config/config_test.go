@@ -80,3 +80,24 @@ func TestLoadVPN(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadVPNServer(t *testing.T) {
+	base := map[string]string{"INFOBILDSCHIRME_SERVER_URL": "https://signage.example.com"}
+	ok := map[string]string{"INFOBILDSCHIRME_VPN_SERVER": "https://vpn.example.com:33073"}
+	for k, v := range base {
+		ok[k] = v
+	}
+	c, err := Load(env(ok))
+	if err != nil || c.VPNServer != "https://vpn.example.com:33073" {
+		t.Fatalf("%v %+v", err, c)
+	}
+	for _, bad := range []string{"vpn.example.com", "ftp://vpn.example.com", "https://", "https://nutzer:pw@vpn.example.com"} {
+		m := map[string]string{"INFOBILDSCHIRME_VPN_SERVER": bad}
+		for k, v := range base {
+			m[k] = v
+		}
+		if _, err := Load(env(m)); err == nil {
+			t.Errorf("angenommen: %s", bad)
+		}
+	}
+}

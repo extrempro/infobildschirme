@@ -31,6 +31,7 @@ VPN_PAKETE=""
 VPN_DIENSTE=""
 VPN_SCHNITTSTELLE=""
 VPN_UDP_PORT=""
+VPN_SERVER=""
 if [ -d lokal ]; then
   cp -a lokal/. "$staging/"
   rm -f "$staging/bau.conf"
@@ -60,6 +61,13 @@ for dienst in $VPN_DIENSTE; do
     *) echo "Fehler: VPN_DIENSTE: $dienst ist kein Dienstname wie vpn.service." >&2; exit 1 ;;
   esac
 done
+case "$VPN_SERVER" in
+  "" | http://* | https://*) ;;
+  *) echo "Fehler: VPN_SERVER muss mit https:// beginnen (Adresse des VPN-Servers)." >&2; exit 1 ;;
+esac
+case "$VPN_SERVER" in
+  *[!A-Za-z0-9:/._-]*) echo "Fehler: VPN_SERVER enthält ungültige Zeichen." >&2; exit 1 ;;
+esac
 case "$VPN_UDP_PORT" in
   *[!0-9]*) echo "Fehler: VPN_UDP_PORT muss eine Zahl sein." >&2; exit 1 ;;
 esac
@@ -91,8 +99,8 @@ if [ -n "$VPN_SCHNITTSTELLE" ]; then
 fi
 # Für das Infofeld des Agents (Strg+Alt+I): welche Dienste und welche Schnittstelle das VPN hat.
 if [ -n "$VPN_DIENSTE" ] || [ -n "$VPN_SCHNITTSTELLE" ]; then
-  printf 'INFOBILDSCHIRME_VPN_DIENSTE=%s\nINFOBILDSCHIRME_VPN_SCHNITTSTELLE=%s\n' \
-    "$VPN_DIENSTE" "$VPN_SCHNITTSTELLE" > "$staging/etc/infobildschirme/vpn.env"
+  printf 'INFOBILDSCHIRME_VPN_DIENSTE=%s\nINFOBILDSCHIRME_VPN_SCHNITTSTELLE=%s\nINFOBILDSCHIRME_VPN_SERVER=%s\n' \
+    "$VPN_DIENSTE" "$VPN_SCHNITTSTELLE" "$VPN_SERVER" > "$staging/etc/infobildschirme/vpn.env"
 fi
 # Anmeldeskript und Schlüssel: nur root darf sie lesen (Datenpartition, Dienst läuft als root).
 if [ -d "$staging/var/lib/infobildschirme-vpn" ]; then

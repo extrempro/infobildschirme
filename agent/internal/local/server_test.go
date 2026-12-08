@@ -197,3 +197,34 @@ func TestDiagnose(t *testing.T) {
 		t.Fatalf("fremder Host: %d", res.StatusCode)
 	}
 }
+
+func TestDiagnoseProbe(t *testing.T) {
+	probed := 0
+	s := &Server{
+		Diagnose: func() any { return map[string]int{"pruefungen": probed} },
+		Probe:    func(context.Context) { probed++ },
+	}
+	d := httptest.NewServer(s.Handler())
+	defer d.Close()
+	res, err := http.Post(d.URL+"/api/diagnose/pruefen", "application/json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	if res.StatusCode != 200 || !strings.Contains(string(body), `"pruefungen":1`) {
+		t.Fatalf("%d %s", res.StatusCode, body)
+	}
+	// GET does not probe.
+	if res, _ := get(t, d.URL+"/api/diagnose/pruefen"); res.StatusCode == http.StatusOK || probed != 1 {
+		t.Fatalf("GET: %d", res.StatusCode)
+	}
+	// Without a probe function the route does not exist.
+	n := httptest.NewServer((&Server{Diagnose: s.Diagnose}).Handler())
+	defer n.Close()
+	res2, _ := http.Post(n.URL+"/api/diagnose/pruefen", "application/json", nil)
+	if res2.StatusCode != http.StatusNotFound {
+		t.Fatalf("ohne Probe: %d", res2.StatusCode)
+	}
+	res2.Body.Close()
+}

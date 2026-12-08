@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"strings"
 
 	"github.com/extrempro/infobildschirme/agent/internal/control"
@@ -31,6 +32,8 @@ type Config struct {
 	// (written by os-image/build.sh from bau.conf into vpn.env); empty = no VPN.
 	VPNServices  []string
 	VPNInterface string
+	// VPNServer is the address of the VPN server for the reachability test (optional).
+	VPNServer string
 }
 
 // validUnit accepts systemd unit names like vpn.service.
@@ -125,6 +128,12 @@ func Load(getenv func(string) string) (*Config, error) {
 	c.VPNInterface = get("VPN_SCHNITTSTELLE", "")
 	if !validInterface(c.VPNInterface) {
 		return nil, errors.New(prefix + "VPN_SCHNITTSTELLE: ungültiger Name einer Schnittstelle")
+	}
+	if c.VPNServer = get("VPN_SERVER", ""); c.VPNServer != "" {
+		u, err := url.Parse(c.VPNServer)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil {
+			return nil, errors.New(prefix + "VPN_SERVER muss eine Adresse wie https://vpn.example.com sein")
+		}
 	}
 	if len(c.Image) > 80 {
 		c.Image = c.Image[:80]

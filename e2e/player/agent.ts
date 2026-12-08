@@ -96,6 +96,8 @@ export interface AgentZustand {
   statusAbfragen: number;
   /** Answer of /api/diagnose (info panel). */
   diagnose: Record<string, unknown>;
+  /** Calls of POST /api/diagnose/pruefen. */
+  pruefungen: number;
 }
 
 /** Installs the routes and returns the mutable state. */
@@ -118,26 +120,50 @@ export async function agent(
     medien: true,
     lebenszeichen: [],
     statusAbfragen: 0,
+    pruefungen: 0,
     diagnose: {
       rechnername: 'player-1f3e',
-      schnittstellen: [
-        { name: 'enp2s0', mac: '52:54:00:12:1f:3e', aktiv: true, adressen: ['10.0.0.23/24'] },
-        { name: 'vpn0', aktiv: false, adressen: [] },
-      ],
-      router: '10.0.0.1 (enp2s0)',
-      vpn: {
-        zustand: 'anmeldung_fehler',
-        text: 'Anmeldung im VPN fehlgeschlagen (4 Versuche), neuer Versuch jede Minute',
-      },
+      schnittstellen: [],
       server: 'https://signage.example.com',
       gekoppelt: false,
       verbunden: false,
-      fehler: 'Server-Adresse nicht auflösbar (DNS)',
-      fehler_seit: new Date(Date.UTC(2027, 0, 13, 8, 57)).toISOString(),
       uhrzeit: new Date(Date.UTC(2027, 0, 13, 9, 0)).toISOString(),
-      synchronisiert: false,
+      synchronisiert: true,
       agent: 'infobildschirme-agent/test',
       image: 'infobildschirme-player/test',
+      pruefung: {
+        geprueft_um: new Date(Date.UTC(2027, 0, 13, 9, 0)).toISOString(),
+        schritte: [
+          {
+            id: 'kabel',
+            name: 'Netzwerkkabel',
+            zustand: 'ok',
+            text: 'enp2s0 verbunden · 1 Gbit/s',
+          },
+          { id: 'ip', name: 'IP-Adresse', zustand: 'ok', text: '10.0.0.23/24' },
+          { id: 'router', name: 'Router', zustand: 'ok', text: '10.0.0.1 (enp2s0)' },
+          { id: 'dns', name: 'DNS', zustand: 'ok', text: 'vpn.example.com → 203.0.113.10' },
+          { id: 'uhr', name: 'Uhrzeit', zustand: 'ok', text: 'synchronisiert' },
+          { id: 'vpnserver', name: 'VPN-Server', zustand: 'ok', text: 'erreichbar' },
+          {
+            id: 'vpnanmeldung',
+            name: 'VPN-Anmeldung',
+            zustand: 'fehler',
+            text: 'fehlgeschlagen: Anmeldedaten ungültig oder abgelaufen (4 Versuche)',
+            tun: 'Anmeldedaten und Server-Adresse im Anmeldeskript prüfen, Image neu bauen',
+          },
+          { id: 'vpnverbindung', name: 'VPN-Verbindung', zustand: 'offen', text: 'nicht geprüft' },
+          { id: 'verwaltung', name: 'Verwaltung', zustand: 'offen', text: 'nicht geprüft' },
+          { id: 'kopplung', name: 'Kopplung', zustand: 'offen', text: 'nicht geprüft' },
+          { id: 'gateway', name: 'Gateway', zustand: 'offen', text: 'nicht geprüft' },
+        ],
+      },
+      verlauf: [
+        {
+          zeit: new Date(Date.UTC(2027, 0, 13, 8, 58)).toISOString(),
+          text: 'Prüfung: VPN-Anmeldung: fehlgeschlagen',
+        },
+      ],
     },
   };
   await page.route('**/api/status', (route) => {
@@ -149,6 +175,10 @@ export async function agent(
     return z.manifest
       ? route.fulfill({ json: z.manifest })
       : route.fulfill({ status: 404, body: 'Kein Manifest' });
+  });
+  await page.route('**/api/diagnose/pruefen', (route) => {
+    z.pruefungen += 1;
+    return z.erreichbar ? route.fulfill({ json: z.diagnose }) : route.abort('connectionrefused');
   });
   await page.route('**/api/diagnose', (route) =>
     z.erreichbar ? route.fulfill({ json: z.diagnose }) : route.abort('connectionrefused'),

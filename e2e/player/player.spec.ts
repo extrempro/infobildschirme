@@ -200,7 +200,7 @@ test.describe('Player-Oberfläche', () => {
     await expect(hinweis).toHaveCount(0);
   });
 
-  test('Strg+Alt+I zeigt die Geräte-Info und schließt sie wieder', async ({ page }) => {
+  test('Strg+Alt+I zeigt die Prüfkette und schließt sie wieder', async ({ page }) => {
     const z = await agent(page, ausrichtung, false);
     z.status.zustand = 'koppeln';
     await starten(page, um('10:00'));
@@ -208,46 +208,45 @@ test.describe('Player-Oberfläche', () => {
     await expect(info).toHaveCount(0);
     await page.keyboard.press('Control+Alt+KeyI');
     await expect(info).toContainText('player-1f3e');
-    await expect(info).toContainText('10.0.0.23/24');
-    await expect(info).toContainText('https://signage.example.com');
-    await expect(page.getByTestId('info-zustand')).toHaveText('Server nicht erreicht');
-    await expect(page.getByTestId('info-fehler')).toContainText(
-      'Server-Adresse nicht auflösbar (DNS)',
+    await expect(page.getByTestId('info-uhr')).toHaveText('13.01.2027 10:00 · synchronisiert');
+    // Opening runs the active tests once.
+    await expect.poll(() => z.pruefungen).toBe(1);
+    await expect(page.getByTestId('schritt-kabel')).toHaveAttribute('data-zustand', 'ok');
+    const anmeldung = page.getByTestId('schritt-vpnanmeldung');
+    await expect(anmeldung).toHaveAttribute('data-zustand', 'fehler');
+    await expect(anmeldung).toContainText('Anmeldedaten ungültig oder abgelaufen (4 Versuche)');
+    await expect(page.getByTestId('tun-vpnanmeldung')).toHaveText(
+      'Was tun: Anmeldedaten und Server-Adresse im Anmeldeskript prüfen, Image neu bauen',
     );
-    await expect(page.getByTestId('info-fehler')).toContainText('seit 09:57 (3 Min.)');
-    await expect(info).toContainText('getrennt');
-    await expect(page.getByTestId('info-uhr')).toHaveText(
-      '13.01.2027 10:00 · nicht synchronisiert',
+    // State in words for screen readers, not only the symbol.
+    await expect(anmeldung).toContainText('Fehler:');
+    await expect(page.getByTestId('schritt-gateway')).toContainText('nicht geprüft');
+    await expect(page.getByTestId('info-verlauf')).toContainText(
+      '09:58 Prüfung: VPN-Anmeldung: fehlgeschlagen',
     );
-    await expect(page.getByTestId('info-uhr-hinweis')).toHaveCount(0);
-    await expect(page.getByTestId('info-vpn')).toHaveText(
-      'Anmeldung im VPN fehlgeschlagen (4 Versuche), neuer Versuch jede Minute',
-    );
+    await expect(info).toContainText('geprüft 10:00');
     await expectNoSeriousA11yViolations(page);
 
-    // A certificate error with an unsynchronised clock points to the time.
+    // T tests again; afterwards the chain shows the new state.
     z.diagnose = {
       ...z.diagnose,
-      fehler: 'Zertifikat des Servers ungültig oder nicht vertrauenswürdig',
+      pruefung: {
+        schritte: [
+          { id: 'kabel', name: 'Netzwerkkabel', zustand: 'ok', text: 'enp2s0 verbunden' },
+          { id: 'verwaltung', name: 'Verwaltung', zustand: 'ok', text: 'erreichbar (HTTP 200)' },
+          { id: 'kopplung', name: 'Kopplung', zustand: 'ok', text: 'gekoppelt' },
+          { id: 'gateway', name: 'Gateway', zustand: 'ok', text: 'verbunden' },
+        ],
+      },
     };
-    await page.clock.runFor(5_500);
-    await expect(page.getByTestId('info-uhr-hinweis')).toHaveText('Uhrzeit prüfen (NTP, UDP 123)');
+    await page.keyboard.press('t');
+    await expect.poll(() => z.pruefungen).toBe(2);
+    await expect(page.getByTestId('schritt-gateway')).toHaveAttribute('data-zustand', 'ok');
+    await expect(page.getByTestId('schritt-vpnanmeldung')).toHaveCount(0);
 
-    // Updates while open: the error is gone once connected.
-    z.diagnose = {
-      ...z.diagnose,
-      gekoppelt: true,
-      verbunden: true,
-      fehler: undefined,
-      synchronisiert: true,
-      vpn: { zustand: 'verbunden', text: 'Verbunden (vpn0)', adresse: '100.64.0.5/16' },
-    };
-    await page.clock.runFor(5_500);
-    await expect(page.getByTestId('info-vpn')).toContainText('Verbunden (vpn0)');
-    await expect(page.getByTestId('info-vpn')).toContainText('100.64.0.5/16');
-    await expect(page.getByTestId('info-uhr')).toHaveText('13.01.2027 10:00 · synchronisiert');
-    await expect(page.getByTestId('info-zustand')).toHaveText('Verbunden mit dem Server');
-    await expect(page.getByTestId('info-fehler')).toHaveCount(0);
+    // While open, the chain is tested again every 30 s.
+    await page.clock.runFor(31_000);
+    await expect.poll(() => z.pruefungen).toBe(3);
 
     await page.keyboard.press('Control+Alt+KeyI');
     await expect(info).toHaveCount(0);
