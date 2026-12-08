@@ -51,3 +51,32 @@ func TestLoadRejects(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadVPN(t *testing.T) {
+	c, err := Load(env(map[string]string{
+		"INFOBILDSCHIRME_SERVER_URL":        "https://signage.example.com",
+		"INFOBILDSCHIRME_VPN_DIENSTE":       " vpn.service  vpn-helfer@eins.service ",
+		"INFOBILDSCHIRME_VPN_SCHNITTSTELLE": "vpn0",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.VPNServices) != 2 || c.VPNServices[1] != "vpn-helfer@eins.service" || c.VPNInterface != "vpn0" {
+		t.Fatalf("%+v", c)
+	}
+	if c, _ := Load(env(map[string]string{"INFOBILDSCHIRME_SERVER_URL": "https://signage.example.com"})); len(c.VPNServices) != 0 || c.VPNInterface != "" {
+		t.Fatalf("ohne VPN: %+v", c)
+	}
+	for _, bad := range []map[string]string{
+		{"INFOBILDSCHIRME_VPN_DIENSTE": "--all"},
+		{"INFOBILDSCHIRME_VPN_DIENSTE": "vpn.service;rm"},
+		{"INFOBILDSCHIRME_VPN_DIENSTE": "ohne-punkt"},
+		{"INFOBILDSCHIRME_VPN_SCHNITTSTELLE": "viel-zu-lange-schnittstelle"},
+		{"INFOBILDSCHIRME_VPN_SCHNITTSTELLE": "vpn0 x"},
+	} {
+		bad["INFOBILDSCHIRME_SERVER_URL"] = "https://signage.example.com"
+		if _, err := Load(env(bad)); err == nil {
+			t.Errorf("angenommen: %v", bad)
+		}
+	}
+}

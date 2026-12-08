@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.3.6] – 2026-12-08
+
+### Hinzugefügt
+
+- **VPN-Zustand in der Geräte-Info:** Hat das Image einen VPN-Client, zeigt `Strg+Alt+I` eine Zeile „VPN“: Dienst fehlt oder läuft nicht, Anmeldung läuft oder ist fehlgeschlagen (mit Zahl der Versuche), nicht verbunden oder verbunden mit Adresse.
+
 ## [0.3.5] – 2026-12-08
 
 ### Hinzugefügt

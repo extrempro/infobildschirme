@@ -2,6 +2,11 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – VPN-Zustand in der Geräte-Info
+
+- Fehlt am Player die VPN-Verbindung, war ohne Journal nicht zu sehen, ob die Anmeldung, der Dienst oder die Verbindung das Problem ist. Die Geräte-Info zeigt jetzt eine Zeile „VPN“, in dieser Reihenfolge geprüft: Dienst vorhanden und aktiv → Anmeldung noch offen (Verzeichnis `/var/lib/infobildschirme-vpn` existiert; Zahl der fehlgeschlagenen Versuche aus `NRestarts` des Anmeldedienstes) → Schnittstelle mit Adresse. Mit der Person abgestimmt.
+- Allgemein gehalten wie der übrige VPN-Baustein: `build.sh` schreibt `VPN_DIENSTE` und `VPN_SCHNITTSTELLE` aus `bau.conf` nach `/etc/infobildschirme/vpn.env`; Bau und Agent prüfen die Namen. Der Agent fragt systemd mit `systemctl show` (ohne zusätzliche Rechte), liest weder Protokolle noch Anmeldedaten. Produkt-eigene Details (z. B. Status-Befehle des Clients) bewusst nicht: das würde das Repo an einen Hersteller binden und Rohtexte anzeigen.
+
 ## 2026-12 – Werkzeugbaum für das Player-Image aus Debian stable
 
 - Der Bau im Container lässt mkosi einen eigenen Werkzeugbaum anlegen. mkosi nimmt dafür standardmäßig Debian testing; dort wurde am 7.12.2026 `dnf` entfernt, das mkosi für den Baum verlangt, und der Bau brach ab. Jetzt `--tools-tree-release=trixie`: stabil und passend zum Image (ebenfalls trixie).

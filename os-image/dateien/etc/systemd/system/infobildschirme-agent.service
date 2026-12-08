@@ -9,6 +9,8 @@ User=infobildschirme-agent
 EnvironmentFile=/etc/infobildschirme/agent.env
 # Kennung des Images für die Verwaltung (schreibt build.sh)
 EnvironmentFile=-/etc/infobildschirme/image.env
+# VPN-Dienste und -Schnittstelle für das Infofeld (schreibt build.sh, nur mit VPN)
+EnvironmentFile=-/etc/infobildschirme/vpn.env
 ExecStartPre=+/bin/sh -c 'cec-ctl -d /dev/cec0 --playback >/dev/null 2>&1 || true'
 ExecStart=/usr/local/bin/infobildschirme-agent
 Restart=always

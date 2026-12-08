@@ -216,11 +216,22 @@ test.describe('Player-Oberfläche', () => {
     );
     await expect(page.getByTestId('info-fehler')).toContainText('seit 09:57 (3 Min.)');
     await expect(info).toContainText('getrennt');
+    await expect(page.getByTestId('info-vpn')).toHaveText(
+      'Anmeldung im VPN fehlgeschlagen (4 Versuche), neuer Versuch jede Minute',
+    );
     await expectNoSeriousA11yViolations(page);
 
     // Updates while open: the error is gone once connected.
-    z.diagnose = { ...z.diagnose, gekoppelt: true, verbunden: true, fehler: undefined };
+    z.diagnose = {
+      ...z.diagnose,
+      gekoppelt: true,
+      verbunden: true,
+      fehler: undefined,
+      vpn: { zustand: 'verbunden', text: 'Verbunden (vpn0)', adresse: '100.64.0.5/16' },
+    };
     await page.clock.runFor(5_500);
+    await expect(page.getByTestId('info-vpn')).toContainText('Verbunden (vpn0)');
+    await expect(page.getByTestId('info-vpn')).toContainText('100.64.0.5/16');
     await expect(page.getByTestId('info-zustand')).toHaveText('Verbunden mit dem Server');
     await expect(page.getByTestId('info-fehler')).toHaveCount(0);
 

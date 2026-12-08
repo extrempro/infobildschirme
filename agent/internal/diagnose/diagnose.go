@@ -129,6 +129,10 @@ type System struct {
 	// RouteFile is /proc/net/route.
 	RouteFile string
 	Hostname  func() (string, error)
+	// VPN (optional): configuration, unit state and whether a path exists.
+	VPNConf VPNConfig
+	Unit    func(name string) (Unit, error)
+	Exists  func(path string) bool
 }
 
 // Default reads the real machine.
@@ -138,6 +142,8 @@ func Default() System {
 		Addrs:      func(i net.Interface) ([]net.Addr, error) { return i.Addrs() },
 		RouteFile:  "/proc/net/route",
 		Hostname:   os.Hostname,
+		Unit:       systemdUnit,
+		Exists:     exists,
 	}
 }
 
@@ -197,6 +203,7 @@ type Info struct {
 	Hostname   string      `json:"rechnername"`
 	Interfaces []Interface `json:"schnittstellen"`
 	Route      string      `json:"router,omitempty"`
+	VPN        *VPNStatus  `json:"vpn,omitempty"`
 	Server     string      `json:"server"`
 	Gateway    string      `json:"gateway,omitempty"`
 	Paired     bool        `json:"gekoppelt"`
@@ -223,5 +230,6 @@ func (s *State) Info(sys System, agent, image, manifest string) Info {
 	info.Hostname = host
 	info.Interfaces = sys.ListInterfaces()
 	info.Route = sys.DefaultRoute()
+	info.VPN = sys.VPN(info.Interfaces)
 	return info
 }

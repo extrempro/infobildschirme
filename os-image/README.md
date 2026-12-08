@@ -157,7 +157,7 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 | Schreibschutz | `findmnt /` zeigt `ro`; `touch /usr/test` scheitert |
 | Updates | `sudo unattended-upgrade -d` – läuft durch, danach ist `/` wieder `ro`; Kernel-Update übersteht den Neustart; mit VPN-Client erscheint dessen Paketquelle unter „Allowed origins“ |
 | Watchdog | `sudo pkill chromium` – der Kiosk startet neu; Oberfläche „einfrieren“ (`kill -STOP`) – nach etwa 90 Sekunden Neustart des Kiosks |
-| Geräte-Info | Tastatur anschließen, `Strg+Alt+I`: Feld mit Rechnername, IP, Router, Server, Zustand und letztem Fehler; ohne Netzkabel „keine Adresse“/„getrennt“; schließt mit `Esc` und nach einer Minute. `Strg+Shift+I` öffnet **keine** Entwicklerwerkzeuge |
+| Geräte-Info | Tastatur anschließen, `Strg+Alt+I`: Feld mit Rechnername, IP, Router, Server, Zustand und letztem Fehler; ohne Netzkabel „keine Adresse“/„getrennt“; schließt mit `Esc` und nach einer Minute. `Strg+Shift+I` öffnet **keine** Entwicklerwerkzeuge. Mit VPN: Zeile „VPN“ zeigt „Anmeldung im VPN läuft“, nach falschem Schlüssel „fehlgeschlagen (n Versuche)“, nach `systemctl stop <Dienst>` „läuft nicht“, verbunden mit Adresse |
 | Rechnername | `hostname` zeigt `player-` und die letzten vier Stellen der MAC (`ip link`); gleicher Name in NetBird und beim DHCP-Server |
 | Kiosk ohne Browser-Leisten | keine Übersetzungs-Leiste, keine Anmelde- oder Passwort-Abfragen (Richtlinien in `/etc/chromium/policies/managed/`) |
 | Startbild | nach dem BIOS-Logo weißer Grund mit Logo und Statuszeile, ohne schwarze Lücke bis zum Kiosk; Logo scharf und nicht verzerrt (Hoch- und Querformat) |

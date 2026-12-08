@@ -50,6 +50,16 @@ fi
 case "$VPN_SCHNITTSTELLE" in
   *[!A-Za-z0-9_.-]*) echo "Fehler: VPN_SCHNITTSTELLE enthält ungültige Zeichen." >&2; exit 1 ;;
 esac
+case "$VPN_DIENSTE" in
+  *[!A-Za-z0-9_.@:\ -]*) echo "Fehler: VPN_DIENSTE enthält ungültige Zeichen (erlaubt: Dienstnamen wie vpn.service)." >&2; exit 1 ;;
+esac
+for dienst in $VPN_DIENSTE; do
+  case "$dienst" in
+    -*) echo "Fehler: VPN_DIENSTE: $dienst ist kein Dienstname." >&2; exit 1 ;;
+    *.*) ;;
+    *) echo "Fehler: VPN_DIENSTE: $dienst ist kein Dienstname wie vpn.service." >&2; exit 1 ;;
+  esac
+done
 case "$VPN_UDP_PORT" in
   *[!0-9]*) echo "Fehler: VPN_UDP_PORT muss eine Zahl sein." >&2; exit 1 ;;
 esac
@@ -78,6 +88,11 @@ if [ -n "$VPN_SCHNITTSTELLE" ]; then
     exit 1
   fi
   sed -i "s|^.*# VPN-REGELN.*\$|$regeln|" "$staging/etc/nftables.conf"
+fi
+# Für das Infofeld des Agents (Strg+Alt+I): welche Dienste und welche Schnittstelle das VPN hat.
+if [ -n "$VPN_DIENSTE" ] || [ -n "$VPN_SCHNITTSTELLE" ]; then
+  printf 'INFOBILDSCHIRME_VPN_DIENSTE=%s\nINFOBILDSCHIRME_VPN_SCHNITTSTELLE=%s\n' \
+    "$VPN_DIENSTE" "$VPN_SCHNITTSTELLE" > "$staging/etc/infobildschirme/vpn.env"
 fi
 # Anmeldeskript und Schlüssel: nur root darf sie lesen (Datenpartition, Dienst läuft als root).
 if [ -d "$staging/var/lib/infobildschirme-vpn" ]; then

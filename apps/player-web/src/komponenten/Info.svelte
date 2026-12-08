@@ -82,6 +82,14 @@
         {/each}
         <dt>Router</dt>
         <dd>{daten.router ?? 'keiner'}</dd>
+        {#if daten.vpn}
+          <dt>VPN</dt>
+          <dd data-testid="info-vpn">
+            {daten.vpn.text}{#if daten.vpn.adresse}<span class="neben">
+                {daten.vpn.adresse}
+              </span>{/if}
+          </dd>
+        {/if}
         <dt>Server</dt>
         <dd>{daten.server}</dd>
         {#if daten.gateway}

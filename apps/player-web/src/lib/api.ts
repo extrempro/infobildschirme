@@ -50,6 +50,8 @@ export interface Diagnose {
   rechnername: string;
   schnittstellen: { name: string; mac?: string; aktiv: boolean; adressen: string[] }[];
   router?: string;
+  /** Only with a VPN client in the image. */
+  vpn?: { zustand: string; text: string; adresse?: string };
   server: string;
   gateway?: string;
   gekoppelt: boolean;

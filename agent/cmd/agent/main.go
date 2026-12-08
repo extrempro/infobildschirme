@@ -68,6 +68,10 @@ func run(ctx context.Context, cfg *config.Config) error {
 	diag := &diagnose.State{}
 	diag.SetServer(cfg.ServerURL)
 	sys := diagnose.Default()
+	sys.VPNConf = diagnose.VPNConfig{
+		Services: cfg.VPNServices, Interface: cfg.VPNInterface,
+		EnrolDir: "/var/lib/infobildschirme-vpn", EnrolUnit: "infobildschirme-vpn-anmelden.service",
+	}
 	info := func() any { return diag.Info(sys, version.String(), cfg.Image, sy.ActiveVersion()) }
 
 	// Local server first: the kiosk shows the pairing code or the last content at once.

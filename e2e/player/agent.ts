@@ -125,6 +125,10 @@ export async function agent(
         { name: 'vpn0', aktiv: false, adressen: [] },
       ],
       router: '10.0.0.1 (enp2s0)',
+      vpn: {
+        zustand: 'anmeldung_fehler',
+        text: 'Anmeldung im VPN fehlgeschlagen (4 Versuche), neuer Versuch jede Minute',
+      },
       server: 'https://signage.example.com',
       gekoppelt: false,
       verbunden: false,
