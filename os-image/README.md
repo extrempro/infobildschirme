@@ -9,7 +9,7 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 | Teil | Umsetzung |
 |---|---|
 | Bau | [`mkosi`](https://github.com/systemd/mkosi) aus `mkosi.conf`, Partitionen aus `mkosi.repart/`, Dateien aus `dateien/` und lokal aus `lokal/`; `build.sh` baut vorher Agent und Oberfläche aus diesem Repository |
-| Partitionen | ESP (512 MB), System (6 GB, ext4, **schreibgeschützt eingehängt**), Daten `/var` (Rest des Datenträgers) |
+| Partitionen | ESP (512 MB), System (6 GB, ext4, **schreibgeschützt eingehängt**), Daten `/var` (Partitionsname `infobildschirme-var`, über `/etc/fstab` eingehängt; `systemd-repart` vergrößert sie beim Start auf den Rest des Datenträgers, `x-systemd.growfs` das Dateisystem) |
 | Updates | `unattended-upgrades` zwischen 2 und 3 Uhr, Neustart 3:30 Uhr. Für die Dauer von `dpkg` hängt apt die Systempartition schreibbar ein (`apt.conf.d/05infobildschirme-readonly`) |
 | Anzeige | `infobildschirme-kiosk.service`: `cage` auf tty1 startet Chromium (`--kiosk`, Wayland, VA-API) auf `http://127.0.0.1:8173/`; Profil im flüchtigen Laufzeitverzeichnis |
 | Agent | `infobildschirme-agent.service`, eigenes Konto, Daten in `/var/lib/infobildschirme` (Schlüssel, Kopplung, Manifest, Medien), Einstellungen in `/etc/infobildschirme/agent.env` |
@@ -155,6 +155,7 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 | Schreibschutz | `findmnt /` zeigt `ro`; `touch /usr/test` scheitert |
 | Updates | `sudo unattended-upgrade -d` – läuft durch, danach ist `/` wieder `ro`; Kernel-Update übersteht den Neustart; mit VPN-Client erscheint dessen Paketquelle unter „Allowed origins“ |
 | Watchdog | `sudo pkill chromium` – der Kiosk startet neu; Oberfläche „einfrieren“ (`kill -STOP`) – nach etwa 90 Sekunden Neustart des Kiosks |
+| Datenpartition | `findmnt /var` zeigt die Partition `infobildschirme-var` (beschreibbar); `df -h /var` nach dem zweiten Start etwa so groß wie der freie Rest des Datenträgers |
 | SSH | nur aus dem VPN-Netz bzw. über die Schnittstelle des VPN-Clients und nur mit Schlüssel erreichbar; `sudo -n true` klappt ohne Passwort, `journalctl -b` zeigt ohne `sudo` alle Protokolle |
 | VPN-Client | Gerät erscheint nach dem ersten Start im VPN; `/var/lib/infobildschirme-vpn/` ist danach gelöscht |
 | Start bis zum ersten Bild | Zeit messen |

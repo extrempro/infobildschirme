@@ -36,6 +36,17 @@ enthaelt "$extra/etc/infobildschirme/image.env" "INFOBILDSCHIRME_IMAGE=debian-13
 test -f "$tmp/repo/os-image/infobildschirme-player_1.2.3.raw" || fehler "Image nicht mit Version abgelegt"
 test ! -e "$tmp/repo/os-image/infobildschirme-player.raw" || fehler "Image ohne Version liegt noch da"
 enthaelt "$extra/etc/nftables.conf" "# VPN-REGELN"
+# /var wird über den Partitionsnamen eingehängt; Name in mkosi.repart und repart.d gleich.
+label="$(sed -n 's/^Label=//p' "$quelle/mkosi.repart/20-var.conf")"
+[ -n "$label" ] || fehler "mkosi.repart/20-var.conf ohne Label"
+enthaelt "$extra/etc/fstab" "PARTLABEL=$label  /var"
+enthaelt "$extra/etc/fstab" "x-systemd.growfs"
+enthaelt "$extra/usr/lib/repart.d/20-var.conf" "Label=$label"
+if grep -q '^SizeMaxBytes' "$extra/usr/lib/repart.d/20-var.conf"; then fehler "repart.d/20-var.conf darf nicht begrenzt sein"; fi
+for t in esp root var; do
+  grep -qx "Type=$t" "$quelle"/mkosi.repart/*.conf || fehler "mkosi.repart ohne Type=$t"
+done
+if grep -q '^\(Format\|CopyFiles\)=' "$extra"/usr/lib/repart.d/*.conf; then fehler "repart.d darf nichts formatieren oder kopieren"; fi
 test ! -e "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" || fehler "VPN-Preset ohne VPN"
 enthaelt "$extra/etc/sudoers.d/infobildschirme-it-admin" "%it-admin ALL=(ALL:ALL) NOPASSWD: ALL"
 [ "$(stat -c %a "$extra/etc/sudoers.d/infobildschirme-it-admin")" = 440 ] || fehler "sudoers nicht 0440"

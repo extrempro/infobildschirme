@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.3.4] – 2026-12-08
+
+### Behoben
+
+- Player startete ohne Datenpartition: `/var` wurde nicht eingehängt, weil die automatische Erkennung von systemd dafür eine feste Maschinen-ID voraussetzt. SSH, VPN-Client, Anmeldedienst und Agent fielen dadurch aus und der Bildschirm blieb schwarz. `/var` wird jetzt über den Partitionsnamen eingehängt.
+- Die Datenpartition wächst jetzt beim Start tatsächlich auf den Rest des Datenträgers (bisher blieb sie bei 2 GB).
+
 ## [0.3.2] – 2026-12-07
 
 ### Behoben
