@@ -8,11 +8,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ### Hinzugefügt
 
+- **Geräte-Info am Player:** `Strg+Alt+I` zeigt über jeder Anzeige Rechnername, IP-Adressen, Router, Server, Kopplung, Verbindung und den letzten Fehler in Klartext – zur Fehlersuche vor Ort ohne SSH.
 - **Eindeutiger Rechnername am Player:** `player-` und die letzten vier Stellen der MAC-Adresse (z. B. `player-1f3e`), damit die Geräte im VPN und im Netz unterscheidbar sind.
 
 ### Behoben
 
-- Der Kiosk zeigte oben rechts die Übersetzungs-Leiste von Chromium. Übersetzung, Anmeldung, Passwort-Manager und Autofill sind jetzt per Richtlinie abgeschaltet.
+- Der Kiosk zeigte oben rechts die Übersetzungs-Leiste von Chromium. Übersetzung, Anmeldung, Passwort-Manager, Autofill und Entwicklerwerkzeuge sind jetzt per Richtlinie abgeschaltet.
 - Beim Herunterfahren und Neustarten zeigte das Startbild „System startet …“. Es zeigt jetzt „Wird heruntergefahren …“ bzw. „Neustart …“.
 
 ## [0.3.4] – 2026-12-08

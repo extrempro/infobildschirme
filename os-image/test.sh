@@ -128,5 +128,7 @@ INFOBILDSCHIRME_NETZ_SYS="$sys" INFOBILDSCHIRME_HOSTNAME_ZIEL="$tmp/hostname" IN
 test ! -e "$tmp/hostname" || fehler "ohne kabelgebundene Karte darf kein Name gesetzt werden"
 # Chromium: Übersetzung über Richtlinie aus
 enthaelt "$extra/etc/chromium/policies/managed/infobildschirme.json" '"TranslateEnabled": false'
+enthaelt "$extra/etc/chromium/policies/managed/infobildschirme.json" '"DeveloperToolsAvailability": 2'
+enthaelt "$extra/etc/systemd/system/infobildschirme-agent.service" "AF_NETLINK"
 
 echo "os-image/test.sh: alles in Ordnung"

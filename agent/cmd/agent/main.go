@@ -18,6 +18,7 @@ import (
 
 	"github.com/extrempro/infobildschirme/agent/internal/config"
 	"github.com/extrempro/infobildschirme/agent/internal/control"
+	"github.com/extrempro/infobildschirme/agent/internal/diagnose"
 	"github.com/extrempro/infobildschirme/agent/internal/gateway"
 	"github.com/extrempro/infobildschirme/agent/internal/keystore"
 	"github.com/extrempro/infobildschirme/agent/internal/local"
@@ -64,13 +65,18 @@ func run(ctx context.Context, cfg *config.Config) error {
 		log.Printf("Gespeichertes Manifest nicht lesbar: %v", err)
 	}
 
+	diag := &diagnose.State{}
+	diag.SetServer(cfg.ServerURL)
+	sys := diagnose.Default()
+	info := func() any { return diag.Info(sys, version.String(), cfg.Image, sy.ActiveVersion()) }
+
 	// Local server first: the kiosk shows the pairing code or the last content at once.
 	listener, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
 		return err
 	}
 	srv := &http.Server{
-		Handler:           (&local.Server{Control: ctl, Sync: sy, WebDir: cfg.WebDir, LogoPath: cfg.LogoPath, Version: version.String()}).Handler(),
+		Handler:           (&local.Server{Control: ctl, Sync: sy, WebDir: cfg.WebDir, LogoPath: cfg.LogoPath, Version: version.String(), Diagnose: info}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {
@@ -90,7 +96,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 		log.Printf("Gerät ist nicht gekoppelt – Code erscheint am Display")
 		pc := &pairing.Client{
 			BaseURL: cfg.ServerURL, HTTP: &http.Client{Timeout: 30 * time.Second}, Keys: keys,
-			OnCode: ctl.SetCode, Log: log.Printf,
+			OnCode: ctl.SetCode, OnError: diag.SetError, Log: log.Printf,
 		}
 		if p, err = pc.Run(ctx); err != nil {
 			return err
@@ -101,6 +107,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 		log.Printf("Gerät gekoppelt")
 	}
 	ctl.SetZustand("bereit")
+	diag.SetPaired(p.Gateway)
 
 	roots, err := manifest.ParseRoot(p.Wurzel)
 	if err != nil {
@@ -167,17 +174,20 @@ func run(ctx context.Context, cfg *config.Config) error {
 			}
 		},
 		OnConnected: func(on bool) {
+			diag.SetConnected(on)
 			if on {
 				log.Printf("Mit dem Gateway verbunden")
 			}
 		},
-		Log: log.Printf,
+		OnError: diag.SetError,
+		Log:     log.Printf,
 	}
 	err = gw.Run(ctx)
 	if errors.Is(err, gateway.ErrLocked) {
 		// Revoked: no reconnect; the last content keeps playing (spec 6.1).
 		log.Printf("Gerät ist gesperrt – spielt den letzten Stand weiter")
 		ctl.SetZustand("gesperrt")
+		diag.SetError(diagnose.Message("Gerät ist in der Verwaltung gesperrt oder ersetzt"))
 		<-ctx.Done()
 		return nil
 	}

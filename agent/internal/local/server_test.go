@@ -179,3 +179,21 @@ func TestLifeSign(t *testing.T) {
 		t.Fatalf("fremde Seite: %d", code)
 	}
 }
+
+func TestDiagnose(t *testing.T) {
+	srv, _, _ := setup(t)
+	// Without a source the route does not exist.
+	if res, _ := get(t, srv.URL+"/api/diagnose"); res.StatusCode != http.StatusNotFound {
+		t.Fatalf("ohne Quelle: %d", res.StatusCode)
+	}
+	s := &Server{Diagnose: func() any { return map[string]string{"rechnername": "player-1f3e"} }}
+	d := httptest.NewServer(s.Handler())
+	defer d.Close()
+	res, body := get(t, d.URL+"/api/diagnose")
+	if res.StatusCode != 200 || !strings.Contains(body, `"rechnername":"player-1f3e"`) || res.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("Diagnose: %d %s", res.StatusCode, body)
+	}
+	if res, _ := get(t, d.URL+"/api/diagnose", "Host", "fremd.example.com"); res.StatusCode != http.StatusForbidden {
+		t.Fatalf("fremder Host: %d", res.StatusCode)
+	}
+}

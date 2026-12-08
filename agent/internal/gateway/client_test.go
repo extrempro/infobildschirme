@@ -10,9 +10,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/extrempro/infobildschirme/agent/internal/diagnose"
 	"github.com/extrempro/infobildschirme/agent/internal/keystore"
 	"github.com/extrempro/infobildschirme/agent/internal/metrics"
 	"github.com/extrempro/infobildschirme/agent/internal/testca"
@@ -189,6 +191,12 @@ func TestReconnectsAfterDrop(t *testing.T) {
 		// drop the connection without a close frame
 	}
 	c := newClient(t, ca, g)
+	var reported atomic.Int32
+	c.OnError = func(err error) {
+		if err != nil {
+			reported.Add(1)
+		}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	finished := make(chan error, 1)
 	go func() { finished <- c.Run(ctx) }()
@@ -202,6 +210,32 @@ func TestReconnectsAfterDrop(t *testing.T) {
 	cancel()
 	if err := <-finished; !errors.Is(err, context.Canceled) {
 		t.Fatalf("Run endete mit %v", err)
+	}
+	if reported.Load() < 2 {
+		t.Fatalf("%d Abbrüche gemeldet, erwartet mindestens 2", reported.Load())
+	}
+}
+
+func TestReportsUntrustedGateway(t *testing.T) {
+	ca := testca.New("Test")
+	g := newGateway(t, ca)
+	g.script = func(s *ws.ServerConn, g *testGateway) { g.read(s) }
+	c := newClient(t, ca, g)
+	keys, _ := keystore.OpenFile(t.TempDir())
+	cfg, _ := TLSConfig(ca.Device(keys.Signer().Public().(*ecdsa.PublicKey)), keys.Signer(), testca.New("Fremd").RootPool())
+	c.TLS = cfg
+	got := make(chan error, 10)
+	c.OnError = func(err error) { got <- err }
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	go func() { _ = c.Run(ctx) }()
+	select {
+	case err := <-got:
+		if text := diagnose.Explain(err); text != "Zertifikat des Servers ungültig oder nicht vertrauenswürdig" {
+			t.Fatalf("%v → %q", err, text)
+		}
+	case <-ctx.Done():
+		t.Fatal("kein Fehler gemeldet")
 	}
 }
 

@@ -44,3 +44,28 @@ export async function lebenszeichen(zustand: Lebenszeichen): Promise<void> {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 }
+
+/** Content of the info panel (agent/internal/diagnose); holds no secrets. */
+export interface Diagnose {
+  rechnername: string;
+  schnittstellen: { name: string; mac?: string; aktiv: boolean; adressen: string[] }[];
+  router?: string;
+  server: string;
+  gateway?: string;
+  gekoppelt: boolean;
+  verbunden: boolean;
+  fehler?: string;
+  fehler_seit?: string;
+  agent: string;
+  image: string;
+  manifest?: string;
+}
+
+export async function diagnoseHolen(): Promise<Diagnose> {
+  const r = await fetch('/api/diagnose', {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!r.ok) throw new Error(`Diagnose ${r.status}`);
+  return (await r.json()) as Diagnose;
+}

@@ -200,6 +200,55 @@ test.describe('Player-Oberfläche', () => {
     await expect(hinweis).toHaveCount(0);
   });
 
+  test('Strg+Alt+I zeigt die Geräte-Info und schließt sie wieder', async ({ page }) => {
+    const z = await agent(page, ausrichtung, false);
+    z.status.zustand = 'koppeln';
+    await starten(page, um('10:00'));
+    const info = page.getByTestId('info');
+    await expect(info).toHaveCount(0);
+    await page.keyboard.press('Control+Alt+KeyI');
+    await expect(info).toContainText('player-1f3e');
+    await expect(info).toContainText('10.0.0.23/24');
+    await expect(info).toContainText('https://signage.example.com');
+    await expect(page.getByTestId('info-zustand')).toHaveText('Server nicht erreicht');
+    await expect(page.getByTestId('info-fehler')).toContainText(
+      'Server-Adresse nicht auflösbar (DNS)',
+    );
+    await expect(page.getByTestId('info-fehler')).toContainText('seit 09:57 (3 Min.)');
+    await expect(info).toContainText('getrennt');
+    await expectNoSeriousA11yViolations(page);
+
+    // Updates while open: the error is gone once connected.
+    z.diagnose = { ...z.diagnose, gekoppelt: true, verbunden: true, fehler: undefined };
+    await page.clock.runFor(5_500);
+    await expect(page.getByTestId('info-zustand')).toHaveText('Verbunden mit dem Server');
+    await expect(page.getByTestId('info-fehler')).toHaveCount(0);
+
+    await page.keyboard.press('Control+Alt+KeyI');
+    await expect(info).toHaveCount(0);
+    await page.keyboard.press('Control+Alt+KeyI');
+    await expect(info).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(info).toHaveCount(0);
+
+    // Closes by itself after a minute without keys.
+    await page.keyboard.press('Control+Alt+KeyI');
+    await expect(info).toBeVisible();
+    await page.clock.runFor(61_000);
+    await expect(info).toHaveCount(0);
+  });
+
+  test('Geräte-Info sagt es, wenn der Agent nicht antwortet', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    await starten(page, um('10:00'));
+    await expect(oben(page)).toHaveAttribute('data-folie', FOLIE.a);
+    z.erreichbar = false;
+    await page.keyboard.press('Control+Alt+KeyI');
+    await expect(page.getByRole('alert')).toHaveText('Der Agent antwortet nicht.');
+    // The playback below goes on.
+    await expect(oben(page)).toBeVisible();
+  });
+
   test('Befehl „Seite neu laden“ lädt die Oberfläche neu', async ({ page }) => {
     const z = await agent(page, ausrichtung);
     await starten(page, um('10:00'));
