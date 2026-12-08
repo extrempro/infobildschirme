@@ -16,7 +16,7 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 | Konten | `infobildschirme-agent` und `kiosk` getrennt – der Browser kann die Schlüssel nicht lesen. Der Agent darf per polkit nur neu starten und den Kiosk-Dienst neu starten. Die Gruppe `it-admin` (Wartung per SSH) darf per `sudo` ohne Passwort alles als root; jeder Aufruf steht im Journal |
 | Startbild | Plymouth mit eigenem Thema (`/usr/share/plymouth/themes/infobildschirme`): weißer Grund, Logo aus `lokal/` (beim Bau als PNG), Statuszeile über `infobildschirme-startstatus`. Bleibt stehen, bis der Kiosk zeichnet; bei einem Startfehler mit „Startfehler – bitte IT informieren“ |
 | Rechnername | `player-` und die letzten vier Hex-Stellen der MAC der ersten kabelgebundenen Netzwerkkarte, z. B. `player-1f3e` (`infobildschirme-hostname.service`, bei jedem Start vor dem Netz); ohne Netzwerkkarte `player`. DHCP setzt keinen Namen |
-| Netz | DHCP am LAN; eingehend nur SSH aus dem VPN-Netz (`/etc/nftables.conf`, Platzhalter `10.0.0.0/24`) oder über die Schnittstelle eines VPN-Clients auf dem Player (optional, siehe „VPN-Client“), nur mit Schlüssel, nur Gruppe `it-admin` |
+| Netz | DHCP am LAN, DNS über systemd-resolved (`/etc/resolv.conf` → Stub, fest im Image); eingehend nur SSH aus dem VPN-Netz (`/etc/nftables.conf`, Platzhalter `10.0.0.0/24`) oder über die Schnittstelle eines VPN-Clients auf dem Player (optional, siehe „VPN-Client“), nur mit Schlüssel, nur Gruppe `it-admin` |
 | Zeit | `systemd-timesyncd`; Zeitzone `Europe/Berlin` (Zeitplan und Zertifikatsprüfung brauchen die richtige Uhrzeit) |
 
 ## Bauen

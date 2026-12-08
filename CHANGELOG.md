@@ -13,6 +13,7 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 ### Behoben
 
 - Der Kiosk zeigte oben rechts die Übersetzungs-Leiste von Chromium. Übersetzung, Anmeldung, Passwort-Manager und Autofill sind jetzt per Richtlinie abgeschaltet.
+- Namensauflösung am Player abgesichert: `/etc/resolv.conf` zeigt jetzt fest auf den lokalen DNS-Dienst (systemd-resolved). Bisher hing das vom Bau ab; fehlte der Verweis, konnte der Player keine Namen auflösen und baute keine Verbindung nach außen auf (VPN, Zeit, Server).
 - Beim Herunterfahren und Neustarten zeigte das Startbild „System startet …“. Es zeigt jetzt „Wird heruntergefahren …“ bzw. „Neustart …“.
 
 ## [0.3.4] – 2026-12-08

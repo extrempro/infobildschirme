@@ -58,6 +58,8 @@ enthaelt "$extra/etc/plymouth/plymouthd.conf" "Theme=infobildschirme"
 test ! -e "$extra/usr/share/plymouth/themes/infobildschirme/logo.png" || fehler "logo.png ohne Logo"
 test -x "$extra/usr/local/bin/infobildschirme-startstatus" || fehler "startstatus nicht ausführbar"
 enthaelt "$extra/etc/sudoers.d/infobildschirme-it-admin" "%it-admin ALL=(ALL:ALL) NOPASSWD: ALL"
+# DNS über systemd-resolved: ohne diesen Verweis fragen alle Programme 127.0.0.1:53 und nichts geht ins Netz.
+test "$(readlink "$extra/etc/resolv.conf")" = "../run/systemd/resolve/stub-resolv.conf" || fehler "etc/resolv.conf zeigt nicht auf systemd-resolved"
 [ "$(stat -c %a "$extra/etc/sudoers.d/infobildschirme-it-admin")" = 440 ] || fehler "sudoers nicht 0440"
 if command -v visudo > /dev/null; then
   visudo -cqf "$extra/etc/sudoers.d/infobildschirme-it-admin" || fehler "sudoers ungültig"
