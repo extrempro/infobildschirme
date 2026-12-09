@@ -32,7 +32,7 @@ interface BildschirmZeile {
   abschalt_bis: string | null;
   abschalt_wochenende: boolean;
   anzeigegruppen: string[];
-  /** Version reported by the active player („infobildschirme-agent/0.11.0“); null = none yet. */
+  /** Version reported by the active player („infobildschirme-agent/0.11.1“); null = none yet. */
   player_version: string | null;
 }
 

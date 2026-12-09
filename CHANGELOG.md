@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.11.1] – 2026-12-09
+
+### Geändert
+
+- Player: Nach dem Startbild kein dunkles Bild mehr, während die Oberfläche lädt – sie zeigt wie das Startbild weißen Grund, Logo und „Anzeige startet …“, bis der Agent zum ersten Mal geantwortet hat (Image neu bauen).
+
 ## [0.11.0] – 2026-12-09
 
 ### Hinzugefügt

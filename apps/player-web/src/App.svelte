@@ -84,7 +84,9 @@
   });
 
   onMount(() => {
-    void abfragen();
+    // The start screen (index.html) stays until the agent has answered once – or not:
+    // then the fallback shows instead of an endless "Anzeige startet".
+    void abfragen().finally(() => document.getElementById('start')?.remove());
     const uhr = setInterval(() => (jetzt = new Date()), 1000);
     const abfrage = setInterval(() => void abfragen(), STATUS_MS);
     const leben = setInterval(melden, LEBENSZEICHEN_MS);

@@ -7,6 +7,12 @@
     <title>Infobildschirm</title>
   </head>
   <body>
+    <!-- Start screen like the boot splash (white, logo, status line) until the UI has asked
+         the agent once; no logo file → the image stays empty (alt=""). -->
+    <div class="start" id="start" data-testid="start">
+      <img class="start-logo" src="/logo" alt="" />
+      <p class="start-text">Anzeige startet …</p>
+    </div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
