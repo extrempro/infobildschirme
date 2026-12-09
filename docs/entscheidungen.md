@@ -2,6 +2,10 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Deutsches Tastaturlayout am Player
+
+- `Keymap=de` in `mkosi.conf` wirkte nicht: Ohne Tastaturtabellen im Image bleibt die Konsole still beim US-Layout. Jetzt Pakete `kbd` und `console-data`, `/etc/vconsole.conf` mit `de-latin1-nodeadkeys` (ohne Tottasten, für Befehle angenehmer) und für die Kiosk-Oberfläche `XKB_DEFAULT_LAYOUT=de`/`nodeadkeys`. `mkosi.postinst.chroot` lässt den Bau scheitern, wenn die Tabelle fehlt – so fällt ein falsches Paket beim Bau auf, nicht am Gerät.
+
 ## 2026-12 – Früh startende Dienste warten auf /var
 
 - Am Testgerät brach `systemd-resolved` beim Start mit 226/NAMESPACE ab: Er startet vor `local-fs.target`, richtet `PrivateTmp` ein und braucht dafür `/var/tmp` – das liegt auf der eigenen Datenpartition, die zu dem Zeitpunkt noch nicht eingehängt ist, und auf der schreibgeschützten Wurzel lässt es sich nicht anlegen. Gleiches gilt für `systemd-timesyncd`. Lösung: Drop-in `RequiresMountsFor=/var/tmp` für beide (statt leerer Verzeichnisse auf der Wurzel, damit die Dienste wirklich die Datenpartition sehen). `test.sh` prüft das.
