@@ -12,7 +12,7 @@ fehlt() { if grep -qF -- "$2" "$1"; then fehler "$1 enthält: $2"; fi; }
 
 # Aufbau wie im Repository, mit Platzhalter-Programmen für go, pnpm und mkosi.
 mkdir -p "$tmp/repo/os-image" "$tmp/repo/agent" "$tmp/repo/apps/player-web/dist" "$tmp/bin"
-cp -a "$quelle/dateien" "$quelle/build.sh" "$quelle/logo-png.mjs" "$quelle/installer" "$tmp/repo/os-image/"
+cp -a "$quelle/dateien" "$quelle/build.sh" "$quelle/logo-png.mjs" "$quelle/installer" "$quelle/repart" "$tmp/repo/os-image/"
 echo '<!doctype html>' > "$tmp/repo/apps/player-web/dist/index.html"
 cat > "$tmp/bin/go" <<'STUB'
 #!/bin/sh
@@ -54,16 +54,34 @@ enthaelt "$extra/etc/infobildschirme/image.env" "INFOBILDSCHIRME_IMAGE=debian-13
 test -f "$tmp/repo/os-image/infobildschirme-player_1.2.3.raw" || fehler "Image nicht mit Version abgelegt"
 test ! -e "$tmp/repo/os-image/infobildschirme-player.raw" || fehler "Image ohne Version liegt noch da"
 enthaelt "$extra/etc/nftables.conf" "# VPN-REGELN"
-# /var wird über den Partitionsnamen eingehängt; Name in mkosi.repart und repart.d gleich.
-label="$(sed -n 's/^Label=//p' "$quelle/mkosi.repart/20-var.conf")"
-[ -n "$label" ] || fehler "mkosi.repart/20-var.conf ohne Label"
+# /var wird über den Partitionsnamen eingehängt; Name in repart/ und repart.d gleich.
+label="$(sed -n 's/^Label=//p' "$quelle/repart/20-var.conf")"
+[ -n "$label" ] || fehler "repart/20-var.conf ohne Label"
 enthaelt "$extra/etc/fstab" "PARTLABEL=$label  /var"
 enthaelt "$extra/etc/fstab" "x-systemd.growfs"
 enthaelt "$extra/usr/lib/repart.d/20-var.conf" "Label=$label"
 if grep -q '^SizeMaxBytes' "$extra/usr/lib/repart.d/20-var.conf"; then fehler "repart.d/20-var.conf darf nicht begrenzt sein"; fi
 for t in esp root var; do
-  grep -qx "Type=$t" "$quelle"/mkosi.repart/*.conf || fehler "mkosi.repart ohne Type=$t"
+  grep -qx "Type=$t" "$quelle"/repart/*.conf || fehler "repart ohne Type=$t"
 done
+# A/B (Spec 6.6): zwei Systempartitionen, die gebaute trägt die Version im Namen und das
+# Kernel-Paket hängt genau sie ein; die zweite ist leer („_empty“ für systemd-sysupdate).
+rp="$tmp/repo/os-image/build/repart"
+enthaelt "$tmp/mkosi-aufruf" "--include $tmp/repo/os-image/build/version.conf"
+enthaelt "$tmp/repo/os-image/build/version.conf" "RepartDirectories=$rp"
+enthaelt "$tmp/repo/os-image/build/version.conf" "KernelCommandLine=root=PARTLABEL=infobildschirme-system-1.2.3"
+enthaelt "$rp/10-system-a.conf" "Label=infobildschirme-system-1.2.3"
+enthaelt "$rp/10-system-a.conf" "CopyFiles=/"
+enthaelt "$rp/11-system-b.conf" "Label=_empty"
+if grep -q '^\(Format\|CopyFiles\)=' "$rp/11-system-b.conf"; then fehler "System B darf nichts enthalten"; fi
+[ "$(grep -hc '^Type=root' "$rp"/*.conf | awk '{ s += $1 } END { print s }')" = 2 ] || fehler "nicht genau zwei Systempartitionen"
+[ "$(grep -hc '^Type=root' "$extra"/usr/lib/repart.d/*.conf | awk '{ s += $1 } END { print s }')" = 2 ] || fehler "repart.d nicht A/B"
+enthaelt "$rp/00-esp.conf" "SizeMinBytes=1G"
+if grep -q '@VERSION@' "$rp"/*.conf; then fehler "Version nicht eingesetzt"; fi
+for falsch in '1.2.3;reboot' '-x' 'sehr-lange-version'; do
+  if sh "$tmp/repo/os-image/build.sh" "$falsch" > /dev/null 2>&1; then fehler "Version angenommen: $falsch"; fi
+done
+sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null
 if grep -q '^\(Format\|CopyFiles\)=' "$extra"/usr/lib/repart.d/*.conf; then fehler "repart.d darf nichts formatieren oder kopieren"; fi
 test ! -e "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" || fehler "VPN-Preset ohne VPN"
 test ! -e "$extra/etc/infobildschirme/vpn.env" || fehler "vpn.env ohne VPN"
@@ -202,7 +220,7 @@ enthaelt "$extra/etc/systemd/system/infobildschirme-agent.service" "AF_NETLINK"
 for dienst in systemd-resolved systemd-timesyncd; do
   enthaelt "$extra/etc/systemd/system/$dienst.service.d/infobildschirme-var.conf" "RequiresMountsFor=/var/tmp"
 done
-enthaelt "$quelle/mkosi.repart/10-root.conf" "GrowFileSystem=no"
+enthaelt "$quelle/repart/10-system-a.conf" "GrowFileSystem=no"
 # Deutsches Tastaturlayout: Konsole, Kiosk, Prüfung beim Bau
 # /etc/vconsole.conf schreibt mkosi.postinst.chroot (Debian legt dort einen Verweis an,
 # an dem das Kopieren der Dateien scheitert) – also nicht in dateien/.
@@ -434,6 +452,26 @@ for falsch in 'BEHALTEN="etc/netbird"' 'BEHALTEN="lib/../etc"' 'BEHALTEN="lib/a;
 done
 rm -f "$lokal/bau.conf"
 enthaelt "$quelle/dateien/usr/lib/tmpfiles.d/infobildschirme.conf" "Z /var/lib/infobildschirme - infobildschirme-agent"
+
+# Gesundheitsprüfung nach Updates: nur mit gezählten Startversuchen, sonst sofort fertig.
+gs="$quelle/dateien/usr/local/bin/infobildschirme-gesund"
+ev="$tmp/efivars"
+mkdir -p "$ev"
+pruefen() {
+  INFOBILDSCHIRME_EFIVARS="$ev" INFOBILDSCHIRME_GESUND="$tmp/gesund" INFOBILDSCHIRME_GESUND_FRIST=1 \
+    sh "$gs" > /dev/null 2>&1
+}
+pruefen || fehler "ohne Startzählung darf die Prüfung nicht scheitern"
+touch "$ev/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
+if pruefen; then fehler "ohne Rückmeldung des Agents gesund"; fi
+touch "$tmp/gesund"
+pruefen || fehler "mit Rückmeldung nicht gesund"
+enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-gesund.service" "RequiredBy=boot-complete.target"
+enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-gesund.service" "FailureAction=reboot"
+enthaelt "$quelle/dateien/etc/systemd/system-preset/50-infobildschirme.preset" "enable infobildschirme-gesund.service"
+enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "RuntimeDirectory=infobildschirme"
+# Kernel nur mit Image-Updates
+enthaelt "$quelle/mkosi.postinst.chroot" "apt-mark hold"
 
 # Drehung der Anzeige: Kiosk dreht jeden Ausgang laut Datei des Agents, sonst nichts.
 enthaelt "$quelle/mkosi.conf" "wlr-randr"

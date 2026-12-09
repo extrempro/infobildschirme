@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.10.0] – 2026-12-09
+
+### Geändert
+
+- **Player-Image mit A/B-Aufteilung** (Vorbereitung für Updates über das Netz, Spec 6.6): zwei Systempartitionen, größeres Bootmenü. **Einmal mit dem Installations-Stick und „Gerät behalten“ neu aufspielen** – Kopplung und VPN bleiben.
+- Kernel-Pakete sind für die nächtlichen Updates gesperrt; neue Kernel kommen mit neuen Images (vorher hätte ein Kernel-Update Module für einen nicht laufenden Kernel geliefert).
+
+### Hinzugefügt
+
+- Gesundheitsprüfung nach einem Image-Update (wirksam mit den kommenden Updates über das Netz): Oberfläche lebt und Gateway erreicht oder Manifest spielt, sonst Neustart und nach drei Versuchen zurück zur vorigen Version.
+
 ## [0.9.1] – 2026-12-09
 
 ### Behoben

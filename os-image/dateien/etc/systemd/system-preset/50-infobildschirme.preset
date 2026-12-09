@@ -11,3 +11,4 @@ enable infobildschirme-startstatus-netz.service
 enable infobildschirme-hostname.service
 enable unattended-upgrades.service
 disable getty@tty1.service
+enable infobildschirme-gesund.service

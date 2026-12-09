@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -196,5 +197,29 @@ func TestDrehung(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(c.DisplayDir, "drehung"), []byte("quer"), 0o644)
 	if c.Drehung() != 0 {
 		t.Fatal("unlesbare Datei nicht 0°")
+	}
+}
+
+func TestMarkHealthy(t *testing.T) {
+	c, _ := newControl(t)
+	path := filepath.Join(t.TempDir(), "gesund")
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	var ready atomic.Bool
+	done := make(chan struct{})
+	go func() {
+		c.MarkHealthy(ctx, time.Millisecond, func() bool { return ready.Load() && c.UISeen() }, path)
+		close(done)
+	}()
+	time.Sleep(20 * time.Millisecond)
+	if _, err := os.Stat(path); err == nil {
+		t.Fatal("zu früh gesund")
+	}
+	c.LifeSign("playlist")
+	ready.Store(true)
+	<-done
+	info, err := os.Stat(path)
+	if err != nil || info.Mode().Perm() != 0o644 {
+		t.Fatalf("Meldung: %v %v", info, err)
 	}
 }

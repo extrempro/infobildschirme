@@ -16,11 +16,22 @@ for arg in "$@"; do
     *) version="$arg" ;;
   esac
 done
+# Die Version steht im Namen der Systempartition (GPT: höchstens 36 Zeichen) und im
+# Kernel-Parameter root=PARTLABEL=…: nur einfache Zeichen.
+case "$version" in
+  '' | *[!A-Za-z0-9._-]* | -*) echo "Fehler: Version $version: nur Buchstaben, Ziffern, Punkt, Minus, Unterstrich." >&2; exit 1 ;;
+esac
+if [ "${#version}" -gt 13 ]; then
+  echo "Fehler: Version $version ist zu lang (höchstens 13 Zeichen)." >&2
+  exit 1
+fi
+systemname="infobildschirme-system-$version"
 build="$PWD/build"
 staging="$build/extra"
 sandbox="$build/sandbox"
 inst="$build/installer-extra"
-rm -rf "$staging" "$sandbox" "$inst"
+repart="$build/repart"
+rm -rf "$staging" "$sandbox" "$inst" "$repart"
 mkdir -p "$staging"
 # Ein einziger Dateibaum in fester Reihenfolge: Vorgaben, gebaute Teile, lokale Einstellungen.
 cp -a dateien/. "$staging/"
@@ -193,9 +204,18 @@ if [ "$(id -u)" = 0 ]; then
   chown -R 0:0 "$staging"
 fi
 
+# A/B-Aufteilung (Spec 6.6): Partitionen mit dem Namen dieser Version; das Kernel-Paket hängt
+# genau seine Systempartition ein.
+mkdir -p "$repart"
+for datei in repart/*.conf; do
+  sed "s/@VERSION@/$version/g" "$datei" > "$repart/${datei##*/}"
+done
+printf '[Output]\nRepartDirectories=%s\n\n[Content]\nKernelCommandLine=root=PARTLABEL=%s\n' \
+  "$repart" "$systemname" > "$build/version.conf"
+
 # shellcheck disable=SC2086 # bewusst mehrere Wörter oder leer
 mkosi ${MKOSI_ARGS:-} $mkosi_sandbox $mkosi_pakete --image-version "$version" \
-  --extra-tree "$staging" --force build
+  --include "$build/version.conf" --extra-tree "$staging" --force build
 # mkosi schreibt die Datei ohne Version (Output= in mkosi.conf); hier mit Version ablegen.
 ziel="infobildschirme-player_${version}.raw"
 if [ -f infobildschirme-player.raw ]; then

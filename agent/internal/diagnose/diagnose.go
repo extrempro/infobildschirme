@@ -102,6 +102,13 @@ func (s *State) SetConnected(on bool) {
 
 // SetError records the last error (nil clears it). The time is the first occurrence of
 // the same text, so the panel shows how long the problem has lasted.
+// Connected says whether the gateway connection is up.
+func (s *State) Connected() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.connected
+}
+
 func (s *State) SetError(err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

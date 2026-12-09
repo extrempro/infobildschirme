@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -108,6 +109,11 @@ func run(ctx context.Context, cfg *config.Config) error {
 	defer srv.Close()
 	log.Printf("%s gestartet, Oberfläche auf http://%s", version.String(), listener.Addr())
 	go ctl.Watchdog(ctx, 15*time.Second, 90*time.Second, 3*time.Minute)
+	// Healthy for the check after an image update: the UI lives and the gateway is reached
+	// or a manifest plays (offline with the last state counts; spec 6.6).
+	go ctl.MarkHealthy(ctx, 5*time.Second, func() bool {
+		return ctl.UISeen() && (diag.Connected() || sy.ActiveVersion() != "")
+	}, filepath.Join(cfg.RunDir, "gesund"))
 
 	p, err := dir.LoadPairing()
 	if err != nil {

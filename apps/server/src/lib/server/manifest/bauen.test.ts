@@ -364,7 +364,7 @@ describe('Manifest je Player-Version', () => {
     expect('drehung' in mittel.bildschirm).toBe(false);
     expect(mittel.spielplan).toBeDefined();
 
-    hoch.player_version = 'infobildschirme-agent/0.9.1';
+    hoch.player_version = 'infobildschirme-agent/0.10.0';
     expect(manifestPruefen(manifestFuer(hoch, b)).bildschirm.drehung).toBe(270);
   });
 });

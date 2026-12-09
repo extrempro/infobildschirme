@@ -185,6 +185,33 @@ func (c *Control) SetDrehung(d int) (bool, error) {
 	return true, nil
 }
 
+// UISeen says whether the player UI has sent a life sign since the start.
+func (c *Control) UISeen() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return !c.lastUI.IsZero()
+}
+
+// MarkHealthy writes `path` once `ok` holds, checked every `every`, for the health check
+// after an image update (spec 6.6, infobildschirme-gesund). It writes once and returns.
+func (c *Control) MarkHealthy(ctx context.Context, every time.Duration, ok func() bool, path string) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		if ok() {
+			if err := os.WriteFile(path, []byte("gesund\n"), 0o644); err != nil {
+				c.Log("Gesund-Meldung nicht geschrieben: %v", err)
+			}
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
 // Status returns the snapshot for the player UI.
 func (c *Control) Status() Status {
 	c.mu.Lock()

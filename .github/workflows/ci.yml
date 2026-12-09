@@ -118,5 +118,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: shellcheck os-image/build.sh os-image/build-im-container.sh os-image/container/bauen.sh os-image/test.sh os-image/installer/dateien/usr/local/bin/infobildschirme-installieren
+      - run: shellcheck os-image/build.sh os-image/build-im-container.sh os-image/container/bauen.sh os-image/test.sh os-image/installer/dateien/usr/local/bin/infobildschirme-installieren os-image/dateien/usr/local/bin/infobildschirme-gesund
       - run: sh os-image/test.sh
