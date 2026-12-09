@@ -149,6 +149,12 @@ for dienst in systemd-resolved systemd-timesyncd; do
   enthaelt "$extra/etc/systemd/system/$dienst.service.d/infobildschirme-var.conf" "RequiresMountsFor=/var/tmp"
 done
 enthaelt "$quelle/mkosi.repart/10-root.conf" "GrowFileSystem=no"
+# Deutsches Tastaturlayout: Konsole, Kiosk, Prüfung beim Bau
+enthaelt "$extra/etc/vconsole.conf" "KEYMAP=de-latin1-nodeadkeys"
+enthaelt "$extra/etc/systemd/system/infobildschirme-kiosk.service" "XKB_DEFAULT_LAYOUT=de"
+enthaelt "$quelle/mkosi.conf" "console-data"
+test -x "$quelle/mkosi.postinst.chroot" || fehler "mkosi.postinst.chroot fehlt oder ist nicht ausführbar"
+enthaelt "$quelle/mkosi.postinst.chroot" "de-latin1-nodeadkeys"
 
 # VPN-Anmeldung: Fehlerzeile für die Geräte-Info nur aus vpn-fehler.conf, nie die Rohausgabe.
 anm="$quelle/dateien/usr/local/bin/infobildschirme-vpn-anmelden"

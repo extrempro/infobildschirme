@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.4.2] – 2026-12-09
+
+### Behoben
+
+- **Deutsches Tastaturlayout am Player:** Die Textkonsole (Notfall-Konsole, Startmeldungen) hatte US-Layout, weil die Tastaturtabellen im Image fehlten. Jetzt Deutsch ohne Tottasten (`de-latin1-nodeadkeys`), ebenso in der Kiosk-Oberfläche. Der Bau bricht ab, wenn die Tabelle fehlt.
+
 ## [0.4.1] – 2026-12-09
 
 ### Behoben

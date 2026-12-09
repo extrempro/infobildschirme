@@ -160,7 +160,8 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 | Updates | `sudo unattended-upgrade -d` – läuft durch, danach ist `/` wieder `ro`; Kernel-Update übersteht den Neustart; mit VPN-Client erscheint dessen Paketquelle unter „Allowed origins“ |
 | Watchdog | `sudo pkill chromium` – der Kiosk startet neu; Oberfläche „einfrieren“ (`kill -STOP`) – nach etwa 90 Sekunden Neustart des Kiosks |
 | Geräte-Info | Tastatur anschließen, `Strg+Alt+I`: Prüfkette von Kabel bis Gateway. Kabel ziehen → „Netzwerkkabel ✗“, Rest „nicht geprüft“. Falscher Anmeldeschlüssel → „VPN-Anmeldung ✗ fehlgeschlagen: Anmeldedaten ungültig oder abgelaufen (n Versuche)“. TCP zum VPN-Server in der Firewall sperren → „VPN-Server ✗ Zeitüberschreitung“ mit Hinweis auf die Firewall. NTP sperren → „Uhrzeit !“. `T` prüft sofort neu; schließt mit `Esc` und nach einer Minute. `Strg+Shift+I` öffnet **keine** Entwicklerwerkzeuge |
-| Rechnername | `hostname` zeigt `player-` und die letzten vier Stellen der MAC (`ip link`); gleicher Name in NetBird und beim DHCP-Server |
+| Tastatur | In der Notfall-Konsole (`systemd.debug-shell=1`, `Strg+Alt+F9`) tippen: `y`/`z`, `ß`, `-` und `/` liegen wie auf einer deutschen Tastatur; `cat /etc/vconsole.conf` zeigt `de-latin1-nodeadkeys` |
+| Rechnername | `hostname` zeigt `player-` und die letzten vier Stellen der MAC (`ip link`); gleicher Name im VPN und beim DHCP-Server |
 | Kiosk ohne Browser-Leisten | keine Übersetzungs-Leiste, keine Anmelde- oder Passwort-Abfragen (Richtlinien in `/etc/chromium/policies/managed/`) |
 | Startbild | nach dem BIOS-Logo weißer Grund mit Logo und Statuszeile, ohne schwarze Lücke bis zum Kiosk; Logo scharf und nicht verzerrt (Hoch- und Querformat) |
 | Datenpartition | `findmnt /var` zeigt die Partition `infobildschirme-var` (beschreibbar); `df -h /var` nach dem zweiten Start etwa so groß wie der freie Rest des Datenträgers |

@@ -18,6 +18,9 @@ StandardError=journal
 UtmpIdentifier=tty1
 UtmpMode=user
 Environment=XDG_SESSION_TYPE=wayland
+# Deutsches Tastaturlayout auch in der Kiosk-Oberfläche (wie /etc/vconsole.conf)
+Environment=XKB_DEFAULT_LAYOUT=de
+Environment=XKB_DEFAULT_VARIANT=nodeadkeys
 # -d: keine Fensterdekoration, -s: Umschalten der Konsole erlaubt (für die IT vor Ort)
 # Startbild: letzte Statuszeile zeigen, dann Plymouth beenden (das Bild bleibt stehen, bis
 # cage zeichnet). cage braucht die Anzeige für sich.
