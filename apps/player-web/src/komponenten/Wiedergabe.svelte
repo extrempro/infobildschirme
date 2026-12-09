@@ -1,12 +1,39 @@
 <script lang="ts">
-  // Plays the slides of one playlist in a loop with a soft change (400 ms). Images stay
-  // for their duration, videos until they end. A file that cannot be shown is skipped;
-  // when no slide works, `onleer` asks for the fallback.
-  import type { Playlist } from '@infobildschirme/manifest';
+  // Plays the slides of one playlist in a loop with a soft change (400 ms). Images and
+  // templates stay for their duration, videos until they end. A file that cannot be shown
+  // is skipped, as is a template with nothing to show now (spec 7.4); when no slide
+  // works, `onleer` asks for the fallback.
+  import type { Folie, Manifest, Playlist } from '@infobildschirme/manifest';
   import { onMount } from 'svelte';
-  import { medienUrl, naechsterIndex } from '../lib/wiedergabe.ts';
+  import { fokusDaten, heuteDaten, zeigbar } from '../lib/vorlagen.ts';
+  import { medienUrl } from '../lib/wiedergabe.ts';
+  import Fokus from './vorlagen/Fokus.svelte';
+  import Heute from './vorlagen/Heute.svelte';
 
-  let { playlist, onleer }: { playlist: Playlist; onleer: () => void } = $props();
+  let {
+    playlist,
+    manifest,
+    logo = false,
+    onleer,
+  }: { playlist: Playlist; manifest: Manifest; logo?: boolean; onleer: () => void } = $props();
+
+  /** Templates follow the clock (dates that have passed disappear). */
+  const UHR_MS = 15_000;
+  let uhr = $state(new Date());
+  const hoch = $derived(manifest.bildschirm.ausrichtung === 'hoch');
+  const zone = $derived(manifest.bildschirm.zeitzone);
+
+  /** Next slide after `index` that can be shown now; null = none. */
+  function naechsterZeigbarer(index: number, auchSelbst = false): number | null {
+    const n = playlist.folien.length;
+    const jetzt = new Date();
+    for (let i = auchSelbst ? 0 : 1; i <= n; i++) {
+      const k = (index + i) % n;
+      if (zeigbar(manifest, playlist.folien[k]!, jetzt)) return k;
+    }
+    return null;
+  }
+  const start = naechsterZeigbarer(0, true);
 
   const WECHSEL_MS = 400;
   /** Extra time for a video that never reports its end. */
@@ -17,25 +44,37 @@
     index: number;
   }
   let zaehler = 0;
-  let sichtbar = $state<Sichtbar[]>([{ nr: 0, index: 0 }]);
+  let sichtbar = $state<Sichtbar[]>(start === null ? [] : [{ nr: 0, index: start }]);
   let fehler = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let aufraeumen: ReturnType<typeof setTimeout> | undefined;
 
-  const aktuell = $derived(sichtbar[sichtbar.length - 1]!);
+  const aktuell = $derived(sichtbar[sichtbar.length - 1]);
   const einzeln = $derived(playlist.folien.length === 1);
 
   function planen() {
     clearTimeout(timer);
-    const folie = playlist.folien[aktuell.index];
+    const folie = aktuell && playlist.folien[aktuell.index];
     if (!folie) return;
-    // A single image simply stays; a single video loops by itself.
-    if (einzeln) return;
+    // A single image simply stays; a single video loops by itself. A single template is
+    // checked again after its duration (it may have nothing left to show).
+    if (einzeln && folie.art !== 'vorlage') return;
     timer = setTimeout(weiter, folie.dauer_ms + (folie.art === 'video' ? VIDEO_RESERVE_MS : 0));
   }
 
   function weiter() {
-    const index = naechsterIndex(aktuell.index, playlist.folien.length);
+    if (!aktuell) return;
+    const index = naechsterZeigbarer(aktuell.index);
+    if (index === null) {
+      clearTimeout(timer);
+      onleer();
+      return;
+    }
+    // A single template that can still be shown simply stays.
+    if (index === aktuell.index) {
+      planen();
+      return;
+    }
     zaehler += 1;
     // Keep the previous slide below the new one until the change is over.
     sichtbar = [aktuell, { nr: zaehler, index }];
@@ -43,21 +82,33 @@
     aufraeumen = setTimeout(() => {
       sichtbar = sichtbar.slice(-1);
     }, WECHSEL_MS + 50);
-    vorladen(naechsterIndex(index, playlist.folien.length));
+    vorladen(naechsterZeigbarer(index));
     planen();
   }
 
-  function vorladen(index: number) {
-    const folie = playlist.folien[index];
+  function vorladen(index: number | null) {
+    const folie = index === null ? undefined : playlist.folien[index];
     if (folie?.art === 'bild') new Image().src = medienUrl(folie.datei);
+    if (folie?.art === 'vorlage' && folie.vorlage === 'fokus') {
+      const bild = fokusDaten(manifest, folie, new Date())?.bild;
+      if (bild) new Image().src = bild.url;
+    }
+  }
+
+  /** Data of a template slide at the moment `uhr`; null = nothing to show. */
+  function daten(folie: Folie) {
+    if (folie.art !== 'vorlage') return null;
+    return folie.vorlage === 'fokus'
+      ? { art: 'fokus' as const, d: fokusDaten(manifest, folie, uhr) }
+      : { art: 'heute' as const, d: heuteDaten(manifest, folie, uhr), dauer: folie.dauer_ms };
   }
 
   function geladen(nr: number) {
-    if (nr === aktuell.nr) fehler = 0;
+    if (nr === aktuell?.nr) fehler = 0;
   }
 
   function defekt(nr: number) {
-    if (nr !== aktuell.nr) return;
+    if (nr !== aktuell?.nr) return;
     fehler += 1;
     if (fehler >= playlist.folien.length) {
       clearTimeout(timer);
@@ -68,16 +119,22 @@
   }
 
   function beendet(nr: number) {
-    if (nr === aktuell.nr && !einzeln) weiter();
+    if (nr === aktuell?.nr && !einzeln) weiter();
   }
 
   // The component is created anew for every playlist (keyed in App.svelte).
   onMount(() => {
+    if (start === null) {
+      onleer();
+      return;
+    }
     planen();
-    vorladen(naechsterIndex(0, playlist.folien.length));
+    vorladen(naechsterZeigbarer(start));
+    const takt = setInterval(() => (uhr = new Date()), UHR_MS);
     return () => {
       clearTimeout(timer);
       clearTimeout(aufraeumen);
+      clearInterval(takt);
     };
   });
 </script>
@@ -87,7 +144,14 @@
     {@const folie = playlist.folien[s.index]}
     {#if folie}
       <div class="folie" class:neu={s.nr > 0} data-folie={folie.id} data-art={folie.art}>
-        {#if folie.art === 'video'}
+        {#if folie.art === 'vorlage'}
+          {@const v = daten(folie)}
+          {#if v?.art === 'fokus' && v.d}
+            <Fokus daten={v.d} {hoch} {logo} />
+          {:else if v?.art === 'heute' && v.d}
+            <Heute daten={v.d} {hoch} zeitzone={zone} dauer_ms={v.dauer} />
+          {/if}
+        {:else if folie.art === 'video'}
           <video
             src={medienUrl(folie.datei)}
             muted

@@ -108,7 +108,7 @@
   <div class="aus" data-testid="aus"></div>
 {:else if playlist}
   {#key `${playlistSchluessel(playlist)}#${versuch}`}
-    <Wiedergabe {playlist} onleer={leer} />
+    <Wiedergabe {playlist} manifest={manifest!} logo={status?.logo ?? false} onleer={leer} />
   {/key}
 {:else}
   <Rueckfall

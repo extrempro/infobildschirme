@@ -1,13 +1,6 @@
 import type { Manifest } from '@infobildschirme/manifest';
 import { describe, expect, it } from 'vitest';
-import {
-  anzeigeFuer,
-  codeGruppen,
-  datumLang,
-  naechsterIndex,
-  playlistSchluessel,
-  uhrzeit,
-} from './wiedergabe.ts';
+import { anzeigeFuer, codeGruppen, datumLang, playlistSchluessel, uhrzeit } from './wiedergabe.ts';
 
 const P = '00000000-0000-4000-8000-000000000101';
 const SHA = 'a'.repeat(64);
@@ -76,13 +69,6 @@ describe('Hilfen', () => {
     const vorher = playlistSchluessel(m.playlists[0]!);
     m.playlists[0]!.folien[0]!.dauer_ms = 15_000;
     expect(playlistSchluessel(m.playlists[0]!)).not.toBe(vorher);
-  });
-
-  it('nächste Folie im Kreis', () => {
-    expect(naechsterIndex(0, 3)).toBe(1);
-    expect(naechsterIndex(2, 3)).toBe(0);
-    expect(naechsterIndex(0, 1)).toBe(0);
-    expect(naechsterIndex(5, 0)).toBe(0);
   });
 
   it('Uhr und Datum deutsch in der Zeitzone des Bildschirms', () => {

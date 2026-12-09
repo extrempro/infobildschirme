@@ -24,11 +24,9 @@ export function anzeigeFuer(manifest: Manifest | null, jetzt: Date): Anzeige {
 
 /** Changes when the slides of a playlist change; the playback then starts over. */
 export function playlistSchluessel(p: Playlist): string {
-  return `${p.id}:${p.folien.map((f) => `${f.id}/${f.datei}/${f.dauer_ms}`).join(',')}`;
-}
-
-export function naechsterIndex(index: number, anzahl: number): number {
-  return anzahl <= 0 ? 0 : (index + 1) % anzahl;
+  return `${p.id}:${p.folien
+    .map((f) => (f.art === 'vorlage' ? JSON.stringify(f) : `${f.id}/${f.datei}/${f.dauer_ms}`))
+    .join(',')}`;
 }
 
 export function medienUrl(sha256: string): string {
