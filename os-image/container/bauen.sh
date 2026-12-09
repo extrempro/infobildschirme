@@ -32,3 +32,12 @@ for art in player installer; do
   fi
   echo "Fertig: os-image/ausgabe/$datei"
 done
+paket="infobildschirme-update_${version}"
+if [ -d "os-image/$paket" ]; then
+  rm -rf "/ausgabe/$paket"
+  cp -r "os-image/$paket" /ausgabe/
+  if [ -n "${HOST_UID:-}" ]; then
+    chown -R "${HOST_UID}:${HOST_GID:-$HOST_UID}" "/ausgabe/$paket"
+  fi
+  echo "Fertig: os-image/ausgabe/$paket (vor dem Einspielen signieren, siehe README.md)"
+fi

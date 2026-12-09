@@ -13,6 +13,8 @@ fehlt() { if grep -qF -- "$2" "$1"; then fehler "$1 enthält: $2"; fi; }
 # Aufbau wie im Repository, mit Platzhalter-Programmen für go, pnpm und mkosi.
 mkdir -p "$tmp/repo/os-image" "$tmp/repo/agent" "$tmp/repo/apps/player-web/dist" "$tmp/bin"
 cp -a "$quelle/dateien" "$quelle/build.sh" "$quelle/logo-png.mjs" "$quelle/installer" "$quelle/repart" "$tmp/repo/os-image/"
+# update-paket.sh als Platzhalter (merkt sich den Aufruf); geprüft wird es unten für sich.
+printf '#!/bin/sh\necho "$*" > "%s/update-aufruf"\n' "$tmp" > "$tmp/repo/os-image/update-paket.sh"
 echo '<!doctype html>' > "$tmp/repo/apps/player-web/dist/index.html"
 cat > "$tmp/bin/go" <<'STUB'
 #!/bin/sh
@@ -65,7 +67,7 @@ for t in esp root var; do
   grep -qx "Type=$t" "$quelle"/repart/*.conf || fehler "repart ohne Type=$t"
 done
 # A/B (Spec 6.6): zwei Systempartitionen, die gebaute trägt die Version im Namen und das
-# Kernel-Paket hängt genau sie ein; die zweite ist leer („_empty“ für systemd-sysupdate).
+# Kernel-Paket hängt genau sie ein; die zweite ist leer („_empty“, frei für das nächste Update).
 rp="$tmp/repo/os-image/build/repart"
 enthaelt "$tmp/mkosi-aufruf" "--include $tmp/repo/os-image/build/version.conf"
 enthaelt "$tmp/repo/os-image/build/version.conf" "RepartDirectories=$rp"
@@ -106,6 +108,71 @@ test "$(readlink "$extra/etc/resolv.conf")" = "../run/systemd/resolve/stub-resol
 if command -v visudo > /dev/null; then
   visudo -cqf "$extra/etc/sudoers.d/infobildschirme-it-admin" || fehler "sudoers ungültig"
 fi
+
+# 1b. Update-Paket (Spec 6.6): nur mit Wurzel-Zertifikat im Image; ohne --update kein Paket.
+test ! -e "$tmp/update-aufruf" || fehler "Update-Paket ohne --update"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 --update > /dev/null 2>&1; then fehler "--update ohne Wurzel-Zertifikat angenommen"; fi
+mkdir -p "$tmp/repo/os-image/lokal/etc/infobildschirme"
+wurzelpem="$tmp/repo/os-image/lokal/etc/infobildschirme/update-wurzel.pem"
+printf -- '-----BEGIN PRIVATE KEY-----\nx\n-----END PRIVATE KEY-----\n-----BEGIN CERTIFICATE-----\nx\n-----END CERTIFICATE-----\n' > "$wurzelpem"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 --update > /dev/null 2>&1; then fehler "Schlüssel als Wurzel-Zertifikat angenommen"; fi
+printf -- '-----BEGIN CERTIFICATE-----\nx\n-----END CERTIFICATE-----\n' > "$wurzelpem"
+chmod 0600 "$wurzelpem"
+sh "$tmp/repo/os-image/build.sh" 1.2.3 --update > /dev/null
+[ "$(cat "$tmp/update-aufruf")" = "infobildschirme-player_1.2.3.raw 1.2.3 infobildschirme-update_1.2.3" ] \
+  || fehler "update-paket.sh falsch aufgerufen: $(cat "$tmp/update-aufruf")"
+[ "$(stat -c %a "$extra/etc/infobildschirme/update-wurzel.pem")" = 644 ] || fehler "Wurzel-Zertifikat nicht lesbar"
+rm -rf "$tmp/repo/os-image/lokal" "$tmp/update-aufruf"
+
+# update-paket.sh: aus einem kleinen GPT-Abbild (ESP mit Kernel-Paket, System A, B).
+for p in sfdisk mformat mcopy zstd python3; do
+  command -v "$p" > /dev/null || fehler "$p fehlt für den Test von update-paket.sh"
+done
+up="$tmp/update"
+mkdir -p "$up"
+truncate -s 20M "$up/player.raw"
+printf 'label: gpt\nsize=4MiB, type=uefi, name=esp\nsize=4MiB, type=4f68bce3-e8cd-4db1-96e7-fbcaf984b709, name=infobildschirme-system-1.2.3\nsize=4MiB, type=4f68bce3-e8cd-4db1-96e7-fbcaf984b709, name=_empty\n' \
+  | sfdisk -q "$up/player.raw"
+truncate -s 4M "$up/esp.img"
+MTOOLS_SKIP_CHECK=1 mformat -i "$up/esp.img" ::
+MTOOLS_SKIP_CHECK=1 mmd -i "$up/esp.img" ::/EFI ::/EFI/Linux
+echo kernel > "$up/k.efi"
+MTOOLS_SKIP_CHECK=1 mcopy -i "$up/esp.img" "$up/k.efi" ::/EFI/Linux/infobildschirme-player_1.2.3.efi
+dd if="$up/esp.img" of="$up/player.raw" bs=1M seek=1 conv=notrunc status=none
+head -c 3000000 /dev/urandom > "$up/system"
+dd if="$up/system" of="$up/player.raw" bs=1M seek=5 conv=notrunc status=none
+sh "$quelle/update-paket.sh" "$up/player.raw" 1.2.3 "$up/paket" > /dev/null
+[ "$(cat "$up/paket/kernel.efi")" = kernel ] || fehler "Kernel-Paket falsch"
+erwartet="$(dd if="$up/player.raw" bs=1M skip=5 count=4 status=none | sha256sum | cut -d' ' -f1)"
+[ "$(zstd -dcq "$up/paket/system.raw.zst" | sha256sum | cut -d' ' -f1)" = "$erwartet" ] || fehler "Systempartition falsch"
+python3 - "$up/paket" "$erwartet" <<'PY2'
+import hashlib, json, os, sys
+d, erwartet = sys.argv[1], sys.argv[2]
+i = json.load(open(os.path.join(d, "inhalt.json")))
+s, k = i["system"], i["kernel"]
+def sha(n): return hashlib.sha256(open(os.path.join(d, n), "rb").read()).hexdigest()
+assert i["art"] == "infobildschirme-update" and i["version"] == "1.2.3", i
+assert s["datei"] == "system.raw.zst" and s["sha256"] == sha("system.raw.zst"), s
+assert s["groesse"] == os.path.getsize(os.path.join(d, "system.raw.zst")), s
+assert s["entpackt_sha256"] == erwartet and s["entpackt_groesse"] == 4 << 20, s
+assert k["datei"] == "kernel.efi" and k["sha256"] == sha("kernel.efi") and k["groesse"] == 7, k
+PY2
+test ! -e "$up/paket/update.json" || fehler "Paket darf beim Bau nicht signiert sein"
+# Zwei Kernel-Pakete: nicht eindeutig.
+MTOOLS_SKIP_CHECK=1 mcopy -i "$up/esp.img" "$up/k.efi" ::/EFI/Linux/alt.efi
+dd if="$up/esp.img" of="$up/player.raw" bs=1M seek=1 conv=notrunc status=none
+if sh "$quelle/update-paket.sh" "$up/player.raw" 1.2.3 "$up/paket" > /dev/null 2>&1; then fehler "zwei Kernel-Pakete angenommen"; fi
+if sh "$quelle/update-paket.sh" "$up/player.raw" 9.9.9 "$up/paket" > /dev/null 2>&1; then fehler "fremde Version angenommen"; fi
+
+# Einspielen (agent update-einspielen): eigener Dienst als root, startet nach Erfolg neu.
+us="$quelle/dateien/etc/systemd/system/infobildschirme-update.service"
+enthaelt "$us" "ExecStart=/usr/local/bin/infobildschirme-agent update-einspielen /var/lib/infobildschirme-update"
+enthaelt "$us" "SuccessAction=reboot"
+fehlt "$us" "[Install]"
+enthaelt "$quelle/dateien/usr/lib/tmpfiles.d/infobildschirme.conf" "d /var/lib/infobildschirme-update 0700 infobildschirme-agent"
+enthaelt "$quelle/mkosi.conf" "    zstd"
+enthaelt "$quelle/mkosi.conf" "    fdisk"
+enthaelt "$quelle/container/Dockerfile" "mtools"
 
 # 2. Mit lokalen Einstellungen und VPN-Client.
 lokal="$tmp/repo/os-image/lokal"

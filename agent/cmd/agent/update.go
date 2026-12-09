@@ -1,0 +1,72 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/extrempro/infobildschirme/agent/internal/manifest"
+	"github.com/extrempro/infobildschirme/agent/internal/update"
+)
+
+// Defaults of the update commands (os-image: infobildschirme-update.service).
+const (
+	updateDir    = "/var/lib/infobildschirme-update"
+	updateRoot   = "/etc/infobildschirme/update-wurzel.pem"
+	updateRunDir = "/run/infobildschirme-update"
+)
+
+// updateCommand runs "update-pruefen" (check a package) or "update-einspielen" (check and
+// write it into the free system partition; runs as root from infobildschirme-update.service).
+// The root CA comes from the image, not from the pairing: the pairing lies on the data
+// partition, which the agent can write.
+func updateCommand(name string, args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	root := fs.String("wurzel", updateRoot, "Wurzel-Zertifikat der CA (PEM)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	dir := updateDir
+	switch fs.NArg() {
+	case 0:
+	case 1:
+		dir = fs.Arg(0)
+	default:
+		fmt.Fprintf(stderr, "Aufruf: infobildschirme-agent %s [-wurzel datei] [ordner]\n", name)
+		return 2
+	}
+	pem, err := os.ReadFile(*root)
+	if err != nil {
+		fmt.Fprintf(stderr, "Wurzel-Zertifikat für Updates fehlt (%s, siehe os-image/README.md): %v\n", *root, err)
+		return 1
+	}
+	roots, err := manifest.ParseRoot(string(pem))
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	in, err := update.Load(dir, roots, time.Now())
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "Update %s: Signatur und Prüfsummen in Ordnung\n", in.Version)
+	if name != "update-einspielen" {
+		return 0
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	dev := update.Standard(updateRunDir)
+	dev.Log = func(format string, args ...any) { fmt.Fprintf(stdout, format+"\n", args...) }
+	if err := dev.Install(ctx, dir, in); err != nil {
+		fmt.Fprintf(stderr, "Update %s nicht eingespielt: %v\n", in.Version, err)
+		return 1
+	}
+	return 0
+}

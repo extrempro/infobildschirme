@@ -1,0 +1,52 @@
+#!/bin/sh
+# Baut aus einem Player-Image das Update-Paket (Spec 6.6): Systempartition (zstd), Kernel-Paket
+# (UKI) aus der Startpartition und inhalt.json mit Prüfsummen und Größen. Ohne /var, also ohne
+# Anmelde- und WLAN-Schlüssel. Signiert wird das Paket vom Server (update-cli signieren),
+# erst dann nimmt der Player es an.
+# Aufruf: update-paket.sh <player.raw> <Version> <Zielordner>   (von build.sh --update)
+# Braucht python3, zstd, mtools (mdir, mcopy), sha256sum.
+set -eu
+if [ $# -ne 3 ]; then
+  echo "Aufruf: $0 <player.raw> <Version> <Zielordner>" >&2
+  exit 2
+fi
+raw="$1"
+version="$2"
+ziel="$3"
+hier="$(cd "$(dirname "$0")" && pwd)"
+esp_typ="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+export MTOOLS_SKIP_CHECK=1
+
+# Anfang und Länge (Bytes) einer Partition; lesen ohne Zwischendatei.
+lage() { python3 "$hier/partition.py" "$raw" "$1" "$2"; }
+lesen() { dd if="$raw" iflag=skip_bytes,count_bytes skip="$1" count="$2" bs=4M status=none; }
+
+system="$(lage name "infobildschirme-system-$version")"
+sys_anfang="${system% *}"
+sys_laenge="${system#* }"
+esp="$(lage typ "$esp_typ")"
+lesen "${esp% *}" "${esp#* }" > "$tmp/esp.img"
+
+# Genau ein Kernel-Paket: das dieser Version.
+mdir -b -i "$tmp/esp.img" ::/EFI/Linux | grep -i '\.efi$' > "$tmp/kernel" || true
+if [ "$(wc -l < "$tmp/kernel")" -ne 1 ]; then
+  echo "Fehler: in der Startpartition nicht genau ein Kernel-Paket (EFI/Linux):" >&2
+  cat "$tmp/kernel" >&2
+  exit 1
+fi
+
+rm -rf "$ziel"
+mkdir -p "$ziel"
+mcopy -n -i "$tmp/esp.img" "$(cat "$tmp/kernel")" "$ziel/kernel.efi"
+entpackt_sha="$(lesen "$sys_anfang" "$sys_laenge" | sha256sum | cut -d' ' -f1)"
+lesen "$sys_anfang" "$sys_laenge" | zstd -q -T0 -9 -o "$ziel/system.raw.zst"
+
+sha() { sha256sum "$1" | cut -d' ' -f1; }
+groesse() { stat -c %s "$1"; }
+printf '{"art":"infobildschirme-update","version":"%s","system":{"datei":"system.raw.zst","sha256":"%s","groesse":%s,"entpackt_sha256":"%s","entpackt_groesse":%s},"kernel":{"datei":"kernel.efi","sha256":"%s","groesse":%s}}\n' \
+  "$version" \
+  "$(sha "$ziel/system.raw.zst")" "$(groesse "$ziel/system.raw.zst")" "$entpackt_sha" "$sys_laenge" \
+  "$(sha "$ziel/kernel.efi")" "$(groesse "$ziel/kernel.efi")" > "$ziel/inhalt.json"
+echo "Fertig: Update-Paket $ziel (noch unsigniert)"

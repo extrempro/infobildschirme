@@ -1,0 +1,146 @@
+// Image update packages (spec 6.6): build.sh --update writes system partition (zstd), kernel
+// package and inhalt.json; the server checks everything and signs the content like a
+// manifest. The player checks the signature against the root CA in its image (agent,
+// package update) and writes the package into its free system partition.
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { lstat, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Transform, Writable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createZstdDecompress } from 'node:zlib';
+import { z } from 'zod';
+import type { Signierer } from '../manifest/signatur.ts';
+
+export const SYSTEM_DATEI = 'system.raw.zst';
+export const KERNEL_DATEI = 'kernel.efi';
+/** Largest system image (partitions have 6 GB); same limit as the agent. */
+export const MAX_SYSTEM = 8 * 1024 ** 3;
+const MAX_KERNEL = 512 * 1024 ** 2;
+
+const sha = z.string().regex(/^[0-9a-f]{64}$/);
+const groesse = (max: number) => z.number().int().positive().max(max);
+
+export const updateInhaltSchema = z.strictObject({
+  art: z.literal('infobildschirme-update'),
+  // Part of the partition name on the player: same rule as os-image/build.sh.
+  version: z.string().regex(/^[A-Za-z0-9._][A-Za-z0-9._-]{0,12}$/),
+  system: z.strictObject({
+    datei: z.literal(SYSTEM_DATEI),
+    sha256: sha,
+    groesse: groesse(MAX_SYSTEM),
+    entpackt_sha256: sha,
+    entpackt_groesse: groesse(MAX_SYSTEM),
+  }),
+  kernel: z.strictObject({
+    datei: z.literal(KERNEL_DATEI),
+    sha256: sha,
+    groesse: groesse(MAX_KERNEL),
+  }),
+});
+export type UpdateInhalt = z.infer<typeof updateInhaltSchema>;
+
+export interface UpdateUmschlag {
+  version: string;
+  erstellt_am: string;
+  inhalt: string;
+  signatur: string;
+  zertifikat: string;
+}
+
+export class PaketFehler extends Error {}
+
+/** Counts and hashes what flows through; more than max bytes is an error. */
+class Zaehler extends Writable {
+  readonly hash = createHash('sha256');
+  bytes = 0;
+  private readonly max: number;
+  constructor(max: number) {
+    super();
+    this.max = max;
+  }
+  override _write(chunk: Buffer, _enc: BufferEncoding, done: (err?: Error) => void) {
+    this.bytes += chunk.length;
+    if (this.bytes > this.max) return done(new PaketFehler('Datei ist größer als angegeben'));
+    this.hash.update(chunk);
+    done();
+  }
+}
+
+async function datei(ordner: string, name: string): Promise<string> {
+  const pfad = join(ordner, name);
+  const st = await lstat(pfad).catch(() => null);
+  if (!st?.isFile()) throw new PaketFehler(`${name} fehlt oder ist keine Datei`);
+  return pfad;
+}
+
+async function pruefen(
+  quelle: NodeJS.ReadableStream,
+  stufen: Transform[],
+  name: string,
+  erwartet: { sha256: string; groesse: number },
+) {
+  const z = new Zaehler(erwartet.groesse);
+  await pipeline([quelle, ...stufen, z]);
+  if (z.bytes !== erwartet.groesse) {
+    throw new PaketFehler(`${name}: ${z.bytes} statt ${erwartet.groesse} Bytes`);
+  }
+  if (z.hash.digest('hex') !== erwartet.sha256) {
+    throw new PaketFehler(`${name}: Prüfsumme stimmt nicht`);
+  }
+}
+
+/**
+ * Reads inhalt.json from a package folder and checks both files, the system image also
+ * unpacked. Returns the content and the text to sign (canonical JSON).
+ */
+export async function paketPruefen(
+  ordner: string,
+): Promise<{ inhalt: UpdateInhalt; text: string }> {
+  const roh = await readFile(await datei(ordner, 'inhalt.json'), 'utf8');
+  let json: unknown;
+  try {
+    json = JSON.parse(roh);
+  } catch {
+    throw new PaketFehler('inhalt.json ist kein JSON');
+  }
+  const p = updateInhaltSchema.safeParse(json);
+  if (!p.success) {
+    const feld = p.error.issues[0]?.path.join('.') || 'inhalt.json';
+    throw new PaketFehler(`inhalt.json: ${feld} ist ungültig`);
+  }
+  const inhalt = p.data;
+  const system = await datei(ordner, SYSTEM_DATEI);
+  await pruefen(createReadStream(system), [], SYSTEM_DATEI, inhalt.system);
+  try {
+    await pruefen(createReadStream(system), [createZstdDecompress()], 'entpacktes System', {
+      sha256: inhalt.system.entpackt_sha256,
+      groesse: inhalt.system.entpackt_groesse,
+    });
+  } catch (err) {
+    if (err instanceof PaketFehler) throw err;
+    throw new PaketFehler(`${SYSTEM_DATEI} lässt sich nicht entpacken`);
+  }
+  await pruefen(
+    createReadStream(await datei(ordner, KERNEL_DATEI)),
+    [],
+    KERNEL_DATEI,
+    inhalt.kernel,
+  );
+  return { inhalt, text: JSON.stringify(inhalt) };
+}
+
+/** Signed envelope (update.json), same form as the manifest (spec 6.7). */
+export function updateSignieren(
+  text: string,
+  signierer: Signierer,
+  jetzt = new Date(),
+): UpdateUmschlag {
+  return {
+    version: createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 32),
+    erstellt_am: jetzt.toISOString(),
+    inhalt: text,
+    signatur: signierer.signieren(text),
+    zertifikat: signierer.zertifikat,
+  };
+}

@@ -11,7 +11,12 @@ export default defineConfig({
     target: 'node24',
     minify: false,
     rollupOptions: {
-      input: { worker: 'src/worker.ts', gateway: 'src/gateway.ts', 'ca-cli': 'src/ca-cli.ts' },
+      input: {
+        worker: 'src/worker.ts',
+        gateway: 'src/gateway.ts',
+        'ca-cli': 'src/ca-cli.ts',
+        'update-cli': 'src/update-cli.ts',
+      },
       output: { format: 'es', entryFileNames: '[name].js' },
     },
   },
