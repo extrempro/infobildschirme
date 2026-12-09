@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.4.1] – 2026-12-09
+
+### Behoben
+
+- **Player ohne DNS und Uhrzeit:** `systemd-resolved` und `systemd-timesyncd` starteten, bevor die Datenpartition `/var` eingehängt war, fanden kein `/var/tmp` für ihr privates Temp-Verzeichnis und brachen ab (226/NAMESPACE). Folge: keine Namensauflösung, keine Zeit, kein VPN, keine Verbindung zur Verwaltung. Beide warten jetzt auf `/var`.
+- Beim Start scheiterte `systemd-growfs-root` an der schreibgeschützten Systempartition; sie wird nicht mehr vergrößert.
+- Die Geräte-Info meldete bei ausgefallenem DNS-Dienst „kein DNS-Server per DHCP“. Sie unterscheidet jetzt „DNS-Dienst läuft nicht“ und „kein DNS-Server per DHCP“.
+
 ## [0.4.0] – 2026-12-08
 
 ### Hinzugefügt
