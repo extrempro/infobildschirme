@@ -1,7 +1,7 @@
 // Mounting of a display (migration 0009): orientation and rotation belong together, a
 // change is logged and reaches the manifest.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { setMontage } from '../../src/lib/server/bildschirme.ts';
+import { getBildschirm, retireBildschirm, setMontage } from '../../src/lib/server/bildschirme.ts';
 import { withContext } from '../../src/lib/server/db/context.ts';
 import { bestandLaden, manifestFuer } from '../../src/lib/server/manifest/bauen.ts';
 import { createTestDb, type TestDb } from './setup.ts';
@@ -67,5 +67,36 @@ describe('Montage', () => {
       ausrichtung: 'hoch',
       drehung: 270,
     });
+  });
+
+  it('Ausmustern sperrt das Gerät, blendet den Bildschirm aus und protokolliert', async () => {
+    await db.owner.query(
+      `INSERT INTO player (bildschirm_id, geraetekennung, zertifikat_seriennummer, zertifikat_fingerabdruck,
+                           zertifikat_gueltig_bis)
+       VALUES ($1, $2, 'cd34', $3, now() + interval '1 year')`,
+      [b.id, 'b'.repeat(64), Buffer.alloc(32, 2)],
+    );
+    const ctx = { bereiche: [b.bereich_id], voll: true, standorte: [] };
+    await withContext(db.appPool, ctx, (c) => retireBildschirm(c, b, it_, null));
+    expect(await withContext(db.appPool, ctx, (c) => getBildschirm(c, b.id))).toBeNull();
+    const p = await db.owner.query(
+      'SELECT gesperrt_am IS NOT NULL AS gesperrt FROM player WHERE bildschirm_id = $1',
+      [b.id],
+    );
+    expect(p.rows[0]).toEqual({ gesperrt: true });
+    const s = await db.owner.query(
+      "SELECT grund FROM zertifikat_sperren WHERE seriennummer = 'cd34'",
+    );
+    expect(s.rows[0]).toEqual({ grund: 'ausgemustert' });
+    const a = await db.owner.query("SELECT details FROM audit_log WHERE aktion = 'ausgemustert'");
+    expect(a.rows[0]!.details).toMatchObject({
+      bildschirm: 'Stele',
+      zertifikat_seriennummer: 'cd34',
+    });
+    const bestand = await bestandLaden(db.jobsPool);
+    expect(bestand.bildschirme.find((z) => z.id === b.id)).toBeUndefined();
+    await expect(
+      withContext(db.appPool, ctx, (c) => retireBildschirm(c, b, it_, null)),
+    ).rejects.toThrow('gibt es nicht mehr');
   });
 });

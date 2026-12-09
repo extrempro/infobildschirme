@@ -193,6 +193,24 @@
   </div>
 {/if}
 
+{#if data.darfAusmustern}
+  <section class="karte" aria-labelledby="ausmustern-titel">
+    <h2 id="ausmustern-titel">Ausmustern</h2>
+    <p class="sg-meta">
+      Für Bildschirme, die abgebaut werden. Das Gerät wird gesperrt, der Bildschirm verschwindet aus
+      Listen, Gruppen und Zeitplänen. Das Protokoll bleibt erhalten. Ein neues Gerät wird als neuer
+      Bildschirm gekoppelt.
+    </p>
+    <Bestaetigen
+      knopf="Bildschirm ausmustern"
+      titel="Bildschirm ausmustern?"
+      text={`${b.name} (${b.kuerzel}) wird ausgemustert und sein Gerät gesperrt. Das lässt sich in der Verwaltung nicht rückgängig machen.`}
+      bestaetigen="Ausmustern"
+      action="?/ausmustern"
+    />
+  </section>
+{/if}
+
 <style>
   .abstand {
     margin-bottom: var(--space-4);

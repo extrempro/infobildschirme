@@ -166,7 +166,7 @@ Nach dem Baustein „Anmeldung“ der Design-Bausteine: links dunkle Fläche mit
 - Passt die Gerätekennung nicht (neuer Mini-PC, neue Hauptplatine), gibt es am bestehenden Bildschirm „Gerät tauschen“: Code vom Display des neuen Geräts eingeben, mit frischer Anmeldung bestätigen. Das alte Zertifikat wird gesperrt, das neue Gerät übernimmt alle Einstellungen. Protokoll: „Gerät getauscht“ mit alter und neuer Kennung.
 
 **Sperren und Ausmustern**
-- **Sperren:** Zertifikat widerrufen (Sperrliste); das Gerät kann sich nicht mehr verbinden. **Ausmustern:** Eintrag archivieren.
+- **Sperren:** Zertifikat widerrufen (Sperrliste); das Gerät kann sich nicht mehr verbinden. **Ausmustern:** Eintrag archivieren (umgesetzt 12/2026, nur Verwaltung, mit Bestätigung): das aktive Gerät wird gesperrt (Grund „ausgemustert“), der Bildschirm verschwindet aus Listen, Gruppen, Zeitplänen und Manifesten; nichts wird gelöscht, damit Protokoll und Verlauf ihren Bezug behalten. Kein Zurückholen in der Oberfläche; ein neues Gerät wird als neuer Bildschirm gekoppelt.
 
 **Regeln**
 - Kein Gerät koppelt sich ohne Bestätigung durch die IT, auch nicht bei gleicher Hardware.

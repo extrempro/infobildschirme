@@ -113,6 +113,19 @@ test.describe('Bildschirme koppeln und steuern', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Sperren' }).click();
     await expect(page.locator('.sg-chip')).toHaveText('Gesperrt');
     await expect(page.getByRole('button', { name: 'Identifizieren' })).toHaveCount(0);
+
+    // Retire: gone from the list, detail page 404
+    const detail = page.url();
+    await page.getByRole('button', { name: 'Bildschirm ausmustern' }).click();
+    await expect(page.getByRole('dialog', { name: 'Bildschirm ausmustern?' })).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await page.getByRole('dialog').getByRole('button', { name: 'Ausmustern' }).click();
+    await expect(page).toHaveURL(/\/bildschirme\?ausgemustert/);
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Bildschirm ausgemustert.' }),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name })).toHaveCount(0);
+    expect((await page.goto(detail))?.status()).toBe(404);
   });
 
   test('ungültige Anfragen des Agents werden abgewiesen', async ({ request }) => {

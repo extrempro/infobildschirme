@@ -1,4 +1,4 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { darf, darfSteuern } from '#lib/server/auth/rights.ts';
 import { bildschirmStatus, STATUS_TEXT } from '#lib/server/bildschirm-status.ts';
@@ -8,6 +8,7 @@ import {
   kuerzel,
   listBefehle,
   lockPlayer,
+  retireBildschirm,
   sendBefehl,
   setMontage,
 } from '#lib/server/bildschirme.ts';
@@ -78,6 +79,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     darfSteuern: darfSteuern(a.zugriff, b) && !!b.player_id,
     darfSperren: darf(a.zugriff, 'verwaltung') && !!b.player_id,
     darfMontage: darf(a.zugriff, 'verwaltung'),
+    darfAusmustern: darf(a.zugriff, 'verwaltung'),
   };
 };
 
@@ -117,5 +119,17 @@ export const actions: Actions = {
       throw err;
     }
     return { toast: 'Gerät gesperrt.' };
+  },
+
+  ausmustern: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const b = await laden(a, event.params.id);
+    try {
+      await mitKontext(a, (c) => retireBildschirm(c, b, handelnd(a), clientIp(event)));
+    } catch (err) {
+      if (err instanceof BildschirmFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    redirect(303, '/bildschirme?ausgemustert');
   },
 };
