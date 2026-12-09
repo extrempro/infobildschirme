@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.14.0] – 2026-12-09
+
+### Hinzugefügt
+
+- **Bildschirm ausmustern** (nur Verwaltung, mit Bestätigung): auf der Detailseite eines Bildschirms. Das Gerät wird gesperrt, der Bildschirm verschwindet aus Listen, Gruppen, Zeitplänen und Manifesten; das Protokoll bleibt erhalten.
+
 ## [0.13.0] – 2026-12-09
 
 ### Hinzugefügt

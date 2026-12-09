@@ -145,6 +145,52 @@ export async function lockPlayer(
   });
 }
 
+/**
+ * Retires a screen (spec 6.2, decision 12/2026): its device is locked (certificate revoked),
+ * the screen disappears from lists, groups and manifests. Nothing is deleted, so the audit
+ * log and history keep their reference; a new device is paired as a new screen.
+ */
+export async function retireBildschirm(
+  c: PoolClient,
+  b: { id: string; bereich_id: string; name: string },
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const r = await c.query(
+    'UPDATE bildschirme SET ausgemustert_am = now() WHERE id = $1 AND ausgemustert_am IS NULL',
+    [b.id],
+  );
+  if (r.rowCount === 0) throw new BildschirmFehler('Diesen Bildschirm gibt es nicht mehr.');
+  const { rows } = await c.query<{
+    id: string;
+    zertifikat_fingerabdruck: Buffer;
+    zertifikat_seriennummer: string;
+  }>(
+    `UPDATE player SET gesperrt_am = now()
+      WHERE bildschirm_id = $1 AND gesperrt_am IS NULL AND ersetzt_am IS NULL
+      RETURNING id, zertifikat_fingerabdruck, zertifikat_seriennummer`,
+    [b.id],
+  );
+  const p = rows[0];
+  if (p) {
+    await c.query(
+      `INSERT INTO zertifikat_sperren (fingerabdruck, seriennummer, player_id, grund)
+       VALUES ($1, $2, $3, 'ausgemustert') ON CONFLICT DO NOTHING`,
+      [p.zertifikat_fingerabdruck, p.zertifikat_seriennummer, p.id],
+    );
+  }
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: b.bereich_id,
+    modul: 'bildschirme',
+    aktion: 'ausgemustert',
+    objekt: b.id,
+    ergebnis: 'ok',
+    details: { bildschirm: b.name, zertifikat_seriennummer: p?.zertifikat_seriennummer ?? null },
+    ip,
+  });
+}
+
 /** How the display is mounted: orientation of the contents and rotation of the picture. */
 export async function setMontage(
   c: PoolClient,

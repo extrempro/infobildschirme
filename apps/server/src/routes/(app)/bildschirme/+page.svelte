@@ -1,9 +1,16 @@
 <script lang="ts">
+  import { page } from '$app/state';
+  import { onMount } from 'svelte';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import { datumZeit } from '#lib/format.ts';
+  import { toast } from '#lib/toast.svelte.ts';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
+
+  onMount(() => {
+    if (page.url.searchParams.has('ausgemustert')) toast.show('Bildschirm ausgemustert.');
+  });
 </script>
 
 <svelte:head>
