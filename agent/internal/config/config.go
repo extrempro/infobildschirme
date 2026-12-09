@@ -20,6 +20,8 @@ type Config struct {
 	DataDir   string
 	// DisplayDir holds the rotation for the kiosk (readable by the kiosk user); empty = none.
 	DisplayDir string
+	// RunDir holds runtime files for other services (health check after an update).
+	RunDir string
 	// Listen is the local address for the kiosk; must be a loopback address.
 	Listen   string
 	WebDir   string
@@ -90,6 +92,7 @@ func Load(getenv func(string) string) (*Config, error) {
 		ServerURL:  get("SERVER_URL", ""),
 		DataDir:    get("DATA_DIR", "/var/lib/infobildschirme"),
 		DisplayDir: get("ANZEIGE_DIR", "/var/lib/infobildschirme-anzeige"),
+		RunDir:     get("RUN_DIR", "/run/infobildschirme"),
 		Listen:     get("LISTEN", "127.0.0.1:8173"),
 		WebDir:     get("WEB_DIR", "/usr/share/infobildschirme/player"),
 		LogoPath:   get("LOGO", "/etc/infobildschirme/logo.svg"),

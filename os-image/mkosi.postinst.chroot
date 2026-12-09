@@ -16,3 +16,12 @@ if ! find /usr/share/keymaps /usr/share/kbd/keymaps -name "$keymap.*map*" 2>/dev
   echo "Fehler: Tastaturtabelle $keymap fehlt im Image (Pakete kbd und console-data in mkosi.conf)." >&2
   exit 1
 fi
+
+# Kernel nur mit Image-Updates (A/B, Spec 6.6): Jede Version startet ihr eigenes Kernel-Paket
+# aus dem Bootmenü. Ein Kernel von apt würde nie gestartet, und neue Module passten nicht zum
+# laufenden Kernel – deshalb alle Kernel-Pakete für die nächtlichen Updates sperren.
+dpkg-query -W -f '${Package}\n' 'linux-image-*' | xargs -r apt-mark hold > /dev/null
+if ! apt-mark showhold | grep -q '^linux-image-'; then
+  echo "Fehler: Kernel-Pakete nicht gesperrt." >&2
+  exit 1
+fi

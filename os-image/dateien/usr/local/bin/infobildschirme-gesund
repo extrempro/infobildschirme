@@ -1,0 +1,26 @@
+#!/bin/sh
+# Gesundheitsprüfung nach einem Image-Update (Spec 6.6). Nur wenn systemd-boot für den
+# gestarteten Eintrag Startversuche zählt (frisch per Update installiert): Meldet der Agent
+# binnen der Frist „gesund“ (Oberfläche lebt und Gateway erreicht oder Manifest spielt),
+# gilt der Start als gut und systemd-bless-boot markiert die Version. Sonst scheitert dieser
+# Dienst, der Player startet neu und nach drei Versuchen wieder die vorige Version.
+set -u
+efivars="${INFOBILDSCHIRME_EFIVARS:-/sys/firmware/efi/efivars}"
+gesund="${INFOBILDSCHIRME_GESUND:-/run/infobildschirme/gesund}"
+frist="${INFOBILDSCHIRME_GESUND_FRIST:-600}"
+
+if ! [ -e "$efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f" ]; then
+  echo "Keine gezählten Startversuche – nichts zu prüfen."
+  exit 0
+fi
+i=0
+while [ "$i" -lt "$frist" ]; do
+  if [ -f "$gesund" ]; then
+    echo "Gesund nach $i s."
+    exit 0
+  fi
+  sleep 1
+  i=$((i + 1))
+done
+echo "Nicht gesund: keine Rückmeldung von Oberfläche und Agent nach $frist s." >&2
+exit 1

@@ -8,10 +8,11 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 
 | Teil | Umsetzung |
 |---|---|
+| A/B-Aufteilung (ab 0.10.0) | Per Installations-Stick mit „Gerät behalten“ aufspielen. `lsblk -o NAME,SIZE,PARTLABEL`: ESP 1 GB, `infobildschirme-system-<Version>` und `_empty` je 6 GB, `infobildschirme-var` mit dem Rest. `findmnt /` zeigt die Partition mit der Version. `apt-mark showhold` listet die Kernel-Pakete. `systemctl status infobildschirme-gesund`: „Keine gezählten Startversuche – nichts zu prüfen.“; `ls /run/infobildschirme/gesund` existiert, sobald die Anzeige läuft |
 | Drehung | Display hochkant, Bildschirm in der Verwaltung auf „Hochformat, um 90° gedreht“: nach dem nächsten Manifest startet der Kiosk neu und zeigt hochkant; Kopfstand → „270°“. `Strg+Alt+I` zeigt „Drehung 90°“. Video im Hochformat ruckelfrei? |
 | Installations-Stick | optional (`--installer`): eigenes kleines Debian-Image aus `installer/`, bringt das Player-Image gepackt mit und schreibt es nach Bestätigung auf den eingebauten Datenträger (siehe „Installations-Stick“) |
-| Bau | [`mkosi`](https://github.com/systemd/mkosi) aus `mkosi.conf`, Partitionen aus `mkosi.repart/`, Dateien aus `dateien/` und lokal aus `lokal/`; `build.sh` baut vorher Agent und Oberfläche aus diesem Repository |
-| Partitionen | ESP (512 MB), System (6 GB, ext4, **schreibgeschützt eingehängt**), Daten `/var` (Partitionsname `infobildschirme-var`, über `/etc/fstab` eingehängt; `systemd-repart` vergrößert sie beim Start auf den Rest des Datenträgers, `x-systemd.growfs` das Dateisystem) |
+| Bau | [`mkosi`](https://github.com/systemd/mkosi) aus `mkosi.conf`, Partitionen aus `repart/` (`build.sh` setzt die Version in den Namen der Systempartition und in `root=PARTLABEL=…`), Dateien aus `dateien/` und lokal aus `lokal/`; `build.sh` baut vorher Agent und Oberfläche aus diesem Repository |
+| Partitionen | A/B (Spec 6.6): ESP (1 GB, Bootmenü und je Version ein Kernel-Paket), System A (6 GB, ext4, **schreibgeschützt eingehängt**, Name `infobildschirme-system-<Version>`), System B (6 GB, leer für das nächste Update, Name `_empty`), Daten `/var` (Partitionsname `infobildschirme-var`, über `/etc/fstab` eingehängt; `systemd-repart` vergrößert sie beim Start auf den Rest des Datenträgers, `x-systemd.growfs` das Dateisystem) |
 | Updates | `unattended-upgrades` zwischen 2 und 3 Uhr, Neustart 3:30 Uhr. Für die Dauer von `dpkg` hängt apt die Systempartition schreibbar ein (`apt.conf.d/05infobildschirme-readonly`) |
 | Anzeige | `infobildschirme-kiosk.service`: `cage` auf tty1 startet Chromium (`--kiosk`, Wayland, VA-API) auf `http://127.0.0.1:8173/`; Profil im flüchtigen Laufzeitverzeichnis. Drehung laut Montage in der Verwaltung: Der Agent schreibt sie nach `/var/lib/infobildschirme-anzeige/drehung`, das Startskript dreht die Ausgänge mit `wlr-randr` |
 | Agent | `infobildschirme-agent.service`, eigenes Konto, Daten in `/var/lib/infobildschirme` (Schlüssel, Kopplung, Manifest, Medien), Einstellungen in `/etc/infobildschirme/agent.env` |
@@ -167,10 +168,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.9.1 --installer
+os-image/build-im-container.sh 0.10.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.9.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.10.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 

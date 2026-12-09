@@ -1,0 +1,18 @@
+# Gesundheitsprüfung nach einem Image-Update (Spec 6.6): Voraussetzung für boot-complete.target,
+# nach dem systemd-bless-boot die gestartete Version als gut markiert. Scheitert die Prüfung,
+# startet der Player neu (FailureAction); nach drei Versuchen nimmt systemd-boot die vorige
+# Version. Ohne gezählte Startversuche ist der Dienst sofort fertig.
+[Unit]
+Description=Infobildschirme: Gesundheitsprüfung nach Update
+After=infobildschirme-agent.service infobildschirme-kiosk.service
+Before=boot-complete.target
+FailureAction=reboot
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=15min
+ExecStart=/usr/local/bin/infobildschirme-gesund
+
+[Install]
+RequiredBy=boot-complete.target

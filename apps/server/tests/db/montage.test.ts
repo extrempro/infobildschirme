@@ -62,7 +62,7 @@ describe('Montage', () => {
     const zeile = bestand.bildschirme.find((z) => z.id === b.id)!;
     // without a player nothing new; a current player gets the rotation
     expect(manifestFuer(zeile, bestand).bildschirm).not.toHaveProperty('drehung');
-    zeile.player_version = 'infobildschirme-agent/0.9.1';
+    zeile.player_version = 'infobildschirme-agent/0.10.0';
     expect(manifestFuer(zeile, bestand).bildschirm).toMatchObject({
       ausrichtung: 'hoch',
       drehung: 270,
