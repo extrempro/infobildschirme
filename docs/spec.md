@@ -199,8 +199,15 @@ Seite neu laden, Player neu starten, Display aus/an, Testbild, Identifizieren (N
 - **Ohne Netz** spielt der Player den letzten Stand weiter und blendet vergangene Termine selbst aus.
 
 ### 6.6 Updates
-- Debian-Pakete über `unattended-upgrades` (nachts).
-- Agent und Player-Oberfläche als Release vom Server, **in Ringen**: Ring 0 (Staging-Gerät), Ring 1 (Pilot), Ring 2 (alle). Nach dem Update Gesundheitsprüfung (Oberfläche läuft, Heartbeat kommt); schlägt sie fehl, **automatisches Zurücksetzen** auf die vorige Version.
+- Debian-Pakete über `unattended-upgrades` (nachts) in die aktive Systempartition – außer Kernel und Bootloader (für apt gesperrt; die kommen nur mit Image-Updates).
+- **Image-Updates A/B** (Entscheidung 12/2026, Umsetzung vorgezogen vor Etappe 2c): Der Datenträger hat zwei Systempartitionen (A, B, je 6 GB, ext4, schreibgeschützt eingehängt), ein Bootmenü mit einem Kernel-Paket (UKI) je Version und die Datenpartition `/var` mit der Identität des Geräts. Ein Update schreibt nur in die unbenutzte Systempartition und ins Bootmenü – Kopplung, VPN-Identität und Inhalte bleiben.
+  1. Die IT baut lokal (`build.sh --update`) ein Update-Paket (Systempartition und Kernel-Paket, komprimiert, mit Prüfsummen; ohne `/var`, also ohne Anmelde- und WLAN-Schlüssel) und lädt es in der Verwaltung hoch (Verwaltung › Updates, nur IT). Der Server prüft Aufbau, Prüfsummen und Version und **signiert** es mit einem eigenen Zertifikat aus der Zwischen-CA; die Prüfsumme steht zum Abgleich mit dem Bau in der Verwaltung.
+  2. Freigabe **in Ringen**: Ring 0 (Staging-Gerät), Ring 1 (Pilot), Ring 2 (alle); Warnung, wenn der vorige Ring noch nicht lange genug ohne Zurücksetzen läuft.
+  3. Das Manifest nennt die Zielversion; der Agent lädt das Paket über das Gateway (mTLS, fortsetzbar, Nacht-Fenster), prüft Signatur und Prüfsummen gegen die Wurzel-CA und lässt `systemd-sysupdate` aus der lokalen Datei in die freie Partition schreiben; das Kernel-Paket bekommt drei Startversuche. Neustart im Wartungsfenster.
+  4. **Gesundheitsprüfung:** Der Start gilt als gut, wenn binnen 10 Minuten die Oberfläche ein Lebenszeichen sendet und der Agent das Gateway erreicht oder ohne Netz das letzte Manifest abspielt (nicht: VPN verbunden – eine Netzstörung soll kein Update zurücksetzen). Dann wird die Version als gut markiert (`systemd-bless-boot`).
+  5. **Zurücksetzen:** Nach drei erfolglosen Starts startet das Bootmenü die vorige Version; die Verwaltung zeigt „zurückgesetzt“ mit Version und Grund.
+  - Der Umstieg auf die A/B-Aufteilung geschieht einmal mit dem Installations-Stick und „Gerät behalten“ (ohne neue Kopplung und VPN-Anmeldung).
+  - Der Server liefert jedem Player nur Felder und Folienarten, die dessen gemeldete Version kennt („Manifest je Player-Version“), damit ein Server-Update keinen Player bricht, der noch auf sein Image-Update wartet.
 
 ### 6.7 Manifest
 JSON je Bildschirm, versioniert und signiert:
@@ -477,7 +484,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 |---|---|---|
 | 1 ✅ (12/2026) | Grundgerüst (Monorepo, CI, Design-Tokens), Anmeldung (SSO und lokal mit zweitem Faktor), Bereiche und Rollen mit RLS, Bildschirme koppeln, Player-Image mit Agent, eine Playlist aus Bildern und Videos offline abspielen, Protokoll-Grundlage; nachgezogen: automatische Erneuerung von Gateway- und Manifest-Zertifikat | Ein gekoppelter Player spielt eine Playlist, auch ohne Netz |
 | 2 (2a ✅, 2b ✅) | Spielplan-API mit Feldzuordnung und Plausibilitätsprüfung (2a), Vorlagen „Fokus“ und „Heute“ (2b), Layouts und Zonen, Zeitpläne mit Ebenen, Abschaltzeit, Ausnahmen, Prüfung, Notfall | **Pilot im Foyer** |
-| 3 | Kampagnen, automatische Erneuerung der Gerätezertifikate, Neu koppeln und Gerät tauschen, Großansicht mit Screenshot, Wandansicht, Flotte & Diagnose, Updates in Ringen, Datensicherung, Protokoll-Seite vollständig | Betrieb durch die IT möglich |
+| 3 | Kampagnen, automatische Erneuerung der Gerätezertifikate, Neu koppeln und Gerät tauschen, Großansicht mit Screenshot, Wandansicht, Flotte & Diagnose, Updates in Ringen (A/B-Images vorgezogen, siehe 6.6), Datensicherung, Protokoll-Seite vollständig | Betrieb durch die IT möglich |
 | 4 | Bereich Intern (Intranet, Mandanten), Bereich C (Excel- und PDF-Import), weitere Vorlagen | alle Bereiche |
 | 5 | Rollout in Ringen auf alle Bildschirme, ISO 9241-11-Messung, Version 1.0 | Version 1.0 |
 

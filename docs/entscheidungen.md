@@ -2,6 +2,17 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Updates über das Netz: A/B-Images (Entwurf, abgestimmt)
+
+- Anlass: Bisher hieß jede neue Version Neubespielen vor Ort; ein Server-Update brach Player, die noch nicht aktualisiert waren (Drehung im Manifest, alte Oberfläche lehnte es ab). Deshalb vorgezogen vor Etappe 2c.
+- **A/B mit `systemd-sysupdate`** statt nur Agent und Oberfläche zu tauschen: Auch Paketänderungen am System (z. B. `wlr-randr`) kommen so ans Gerät, und ein schlechtes Image wird über die Startversuche des Bootmenüs (systemd-boot, Boot-Zählung) automatisch zurückgesetzt.
+- **Sicherheitsupdates weiter nachts per apt** (mit der Person abgestimmt, 1b) – einfacher im Betrieb. Folgen: Systempartition bleibt ext4 (kein erofs/dm-verity, Update-Paket größer), Kernel und Bootloader für apt gesperrt (jede Version startet ihr eigenes Kernel-Paket), apt-Fehler sind nicht durch A/B geschützt (wie bisher). Später möglich: nur noch Images (1a) mit erofs und dm-verity.
+- **Bau lokal** in WSL wie bisher (2a); später CI möglich, wenn gerätespezifische Einstellungen nach `/var` wandern.
+- **Signatur beim Hochladen** durch den Server (Zertifikat aus der Zwischen-CA, wie Manifeste): kein Signaturschlüssel auf dem Bau-Rechner; Vertrauen wie bei Inhalten (nur IT, zweiter Faktor, Protokoll). Später strenger möglich (Schlüssel beim Bau, Server prüft nur) – die Geräte prüfen ohnehin gegen die Wurzel-CA.
+- **Größen:** Pilotgeräte mit 64 GB eMMC bzw. SSD – ESP 1 GB, System A/B je 6 GB, Rest für `/var`.
+- **Gesundheitsprüfung** ohne VPN-Pflicht (abgestimmt).
+- Schritte: (1) Manifest je Player-Version, (2) Partitionen, Kernel-Pakete mit Startversuchen, Gesundheitsprüfung, Umstieg per Stick, (3) Update-Paket und `systemd-sysupdate` aus lokaler Datei (Test in VM), (4) Verteilung über das Gateway mit Rückmeldung, (5) Verwaltung: Updates, Ringe, Stand je Bildschirm.
+
 ## 2026-12 – Installations-Stick: „Gerät behalten“
 
 - Neu bespielen bedeutete bisher: neue Kopplung in der Verwaltung und neue Anmeldung im VPN (neuer Peer). Das Gerät ist aber nur eine Handvoll Dateien auf der Datenpartition. Der Stick übernimmt sie jetzt auf Wunsch: Kopplung und Geräteschlüssel, Drehung und die Pfade aus `BEHALTEN` (Daten des VPN-Clients – herstellerneutral, steht nur in `os-image/lokal/bau.conf`). Medien und Manifest nicht: Ein übernommenes Manifest ließe den Agenten fehlende Medien nie nachladen (er fragt nur nach neuen Versionen).
