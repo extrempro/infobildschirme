@@ -49,6 +49,34 @@ test.describe('Player-Oberfläche', () => {
     }
   });
 
+  test('zeigt beim Start den Startbildschirm, bis der Agent geantwortet hat', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    let antworten: () => void = () => undefined;
+    const antwort = new Promise<void>((r) => (antworten = r));
+    await page.route('**/api/status', async (route) => {
+      await antwort;
+      return route.fulfill({ json: z.status });
+    });
+    await starten(page, um('10:00'));
+    await expect(page.getByTestId('start')).toBeVisible();
+    await expect(page.getByTestId('start')).toContainText('Anzeige startet');
+    // White like the boot splash, not dark.
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
+      'rgb(255, 255, 255)',
+    );
+    antworten();
+    await expect(page.getByTestId('start')).toHaveCount(0);
+    await expect(oben(page)).toHaveAttribute('data-folie', FOLIE.a);
+  });
+
+  test('nimmt den Startbildschirm auch weg, wenn der Agent nicht antwortet', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    z.erreichbar = false;
+    await starten(page, um('10:00'));
+    await expect(page.getByTestId('start')).toHaveCount(0);
+    await expect(page.getByTestId('rueckfall')).toBeVisible();
+  });
+
   test('zeigt außerhalb der Einträge den Rückfall und in der Abschaltzeit nichts', async ({
     page,
   }) => {
