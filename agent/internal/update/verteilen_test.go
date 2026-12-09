@@ -1,0 +1,199 @@
+package update
+
+import (
+	"context"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/extrempro/infobildschirme/agent/internal/manifest"
+	"github.com/extrempro/infobildschirme/agent/internal/testca"
+)
+
+type updaterTest struct {
+	u        *Updater
+	env      *manifest.Envelope
+	starts   int
+	startErr error
+	served   map[string][]byte
+}
+
+// newUpdater serves the files of a signed package (version 0.11.0) like the gateway.
+func newUpdater(t *testing.T, running string) *updaterTest {
+	t.Helper()
+	ca := testca.New("Test")
+	src := writePackage(t, ca.ManifestSigner(x509.ExtKeyUsageCodeSigning), nil)
+	var env manifest.Envelope
+	raw, _ := os.ReadFile(filepath.Join(src, EnvelopeFile))
+	must(t, json.Unmarshal(raw, &env))
+	ut := &updaterTest{env: &env, served: map[string][]byte{sum(systemData): systemData, sum(kernelData): kernelData}}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, ok := ut.served[strings.TrimPrefix(r.URL.Path, "/v1/dateien/")]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write(data)
+	}))
+	t.Cleanup(srv.Close)
+	data := t.TempDir()
+	ut.u = &Updater{
+		Dir: filepath.Join(data, "update"), StatePath: filepath.Join(data, "update-stand.json"),
+		Running: running, Roots: ca.RootPool(), HTTP: srv.Client(), BaseURL: srv.URL,
+		Window:    func(time.Time) bool { return true },
+		FreeBytes: func(string) (int64, error) { return 1 << 40, nil },
+		Start: func(context.Context) error {
+			ut.starts++
+			return ut.startErr
+		},
+		Log: t.Logf,
+	}
+	return ut
+}
+
+func (ut *updaterTest) want(t *testing.T, zustand, meldung string) {
+	t.Helper()
+	s := ut.u.Stand()
+	if s == nil || s.Zustand != zustand || !strings.Contains(s.Meldung, meldung) {
+		t.Fatalf("Stand: %+v, erwartet %s %q", s, zustand, meldung)
+	}
+}
+
+func TestUpdaterInstalls(t *testing.T) {
+	ut := newUpdater(t, "0.10.1")
+	ctx := context.Background()
+	ut.u.Check(ctx, nil)
+	if ut.u.Stand() != nil {
+		t.Fatal("Stand ohne Update")
+	}
+	ut.u.Check(ctx, ut.env)
+	ut.want(t, Einspielen, "")
+	if ut.starts != 1 {
+		t.Fatalf("Dienst %d-mal gestartet", ut.starts)
+	}
+	b, _ := os.ReadFile(filepath.Join(ut.u.Dir, KernelFile))
+	if string(b) != string(kernelData) {
+		t.Fatal("Kernel-Paket nicht geladen")
+	}
+	if st := ut.u.readState(); st.Version != "0.11.0" || st.Zustand != Einspielen {
+		t.Fatalf("Zustand: %+v", st)
+	}
+
+	// Reboot into the new version: reported as current, package removed.
+	ut.u.Running = "0.11.0"
+	ut.u.Init()
+	ut.want(t, Aktuell, "")
+	if _, err := os.Stat(filepath.Join(ut.u.Dir, SystemFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("Paket nicht entfernt")
+	}
+	ut.u.Check(ctx, ut.env)
+	ut.want(t, Aktuell, "")
+	if ut.starts != 1 {
+		t.Fatal("noch einmal eingespielt")
+	}
+}
+
+func TestUpdaterRolledBack(t *testing.T) {
+	ut := newUpdater(t, "0.10.1")
+	ctx := context.Background()
+	ut.u.Check(ctx, ut.env)
+	// The new version ran once, then the boot menu went back to 0.10.1.
+	ut.u.Running = "0.11.0"
+	ut.u.Init()
+	ut.u.Running = "0.10.1"
+	ut.u.Init()
+	ut.want(t, Zurueckgesetzt, "zurück auf 0.10.1")
+	ut.u.Check(ctx, ut.env)
+	ut.want(t, Zurueckgesetzt, "")
+	if ut.starts != 1 {
+		t.Fatal("zurückgesetzte Version erneut eingespielt")
+	}
+}
+
+func TestUpdaterStartFails(t *testing.T) {
+	ut := newUpdater(t, "0.10.1")
+	ut.startErr = errors.New("exit 1")
+	ctx := context.Background()
+	ut.u.Check(ctx, ut.env)
+	ut.want(t, Fehler, "journalctl -u infobildschirme-update")
+	ut.u.Check(ctx, ut.env)
+	if ut.starts != 1 {
+		t.Fatal("nach Fehler erneut eingespielt")
+	}
+}
+
+func TestUpdaterWindow(t *testing.T) {
+	ut := newUpdater(t, "0.10.1")
+	ctx := context.Background()
+	ut.u.Window = func(time.Time) bool { return false }
+	ut.u.Check(ctx, ut.env)
+	ut.want(t, Wartet, "Nacht-Fenster")
+	if _, err := os.Stat(filepath.Join(ut.u.Dir, SystemFile)); err == nil {
+		t.Fatal("außerhalb des Fensters geladen")
+	}
+	// Loaded (e.g. last night), the window closed before installing: ready, waits.
+	in, err := Parse(ut.env, ut.u.Roots, time.Now())
+	must(t, err)
+	must(t, ut.u.fetch(ctx, ut.env, in))
+	ut.u.Check(ctx, ut.env)
+	ut.want(t, Bereit, "Wartungsfenster")
+}
+
+func TestUpdaterRefuses(t *testing.T) {
+	ctx := context.Background()
+	cases := map[string]struct {
+		running string
+		change  func(ut *updaterTest)
+		zustand string
+		meldung string
+	}{
+		"gleiche Version":      {running: "0.11.0", zustand: Aktuell},
+		"neuere läuft":         {running: "0.12.0", zustand: Wartet, meldung: "neuere Version"},
+		"Entwicklungsstand":    {running: "dev", zustand: Fehler, meldung: "Entwicklungsstand"},
+		"ohne Wurzel im Image": {running: "0.10.1", change: func(ut *updaterTest) { ut.u.Roots = nil }, zustand: Fehler, meldung: "update-wurzel.pem"},
+		"fremde Wurzel":        {running: "0.10.1", change: func(ut *updaterTest) { ut.u.Roots = testca.New("Fremd").RootPool() }, zustand: Fehler, meldung: "nicht vertrauenswürdig"},
+		"Datei verändert":      {running: "0.10.1", change: func(ut *updaterTest) { ut.served[sum(kernelData)] = []byte("anderer-kern") }, zustand: Fehler, meldung: "kernel.efi"},
+		"zu wenig Platz":       {running: "0.10.1", change: func(ut *updaterTest) { ut.u.FreeBytes = func(string) (int64, error) { return 1, nil } }, zustand: Fehler, meldung: "Speicherplatz"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			ut := newUpdater(t, c.running)
+			if c.change != nil {
+				c.change(ut)
+			}
+			ut.u.Check(ctx, ut.env)
+			ut.want(t, c.zustand, c.meldung)
+			if ut.starts != 0 {
+				t.Fatal("eingespielt")
+			}
+			if s := ut.u.Stand(); s.Version != "0.11.0" {
+				t.Fatalf("Version im Stand: %q", s.Version)
+			}
+		})
+	}
+}
+
+func TestCompareVersions(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want int
+	}{
+		{"0.10.0", "0.9.0", 1},
+		{"0.9.10", "0.10.0", -1},
+		{"0.11.0", "0.11.0", 0},
+		{"0.11", "0.11.0", 0},
+		{"0.11.0-rc1", "0.11.0", -1},
+		{"1.0.0", "0.99.99", 1},
+	} {
+		if got := CompareVersions(c.a, c.b); got != c.want {
+			t.Errorf("%s vs %s: %d", c.a, c.b, got)
+		}
+	}
+}

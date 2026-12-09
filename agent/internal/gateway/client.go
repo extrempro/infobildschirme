@@ -88,7 +88,10 @@ type Client struct {
 	OnConnected func(connected bool)
 	// OnError reports why a session ended (for the info panel); optional.
 	OnError func(err error)
-	Log     func(format string, args ...any)
+	// UpdateStand returns the state of the image update (message update_stand, spec 6.6)
+	// or nil; sent after connecting and with a heartbeat when it changed. Optional.
+	UpdateStand func() any
+	Log         func(format string, args ...any)
 
 	Heartbeat  time.Duration // 30 s
 	ReadIdle   time.Duration // 90 s without any frame: reconnect
@@ -175,7 +178,8 @@ func (c *Client) session(ctx context.Context) error {
 	if err := c.send(conn, map[string]any{"v": 1, "typ": "hello", "version": c.Version, "image": c.Image}); err != nil {
 		return err
 	}
-	if err := c.heartbeat(conn); err != nil {
+	var last string
+	if err := c.heartbeat(conn, &last); err != nil {
 		return err
 	}
 
@@ -190,7 +194,7 @@ func (c *Client) session(ctx context.Context) error {
 				_ = conn.Close(1000)
 				return
 			case <-ticker.C:
-				if err := c.heartbeat(conn); err != nil {
+				if err := c.heartbeat(conn, &last); err != nil {
 					_ = conn.Close(1000)
 					return
 				}
@@ -236,8 +240,32 @@ func (c *Client) session(ctx context.Context) error {
 	}
 }
 
-func (c *Client) heartbeat(conn *ws.Conn) error {
-	return c.send(conn, map[string]any{"v": 1, "typ": "heartbeat", "messwerte": c.Metrics()})
+// heartbeat sends the measurements and, when it changed since `last`, the update state.
+func (c *Client) heartbeat(conn *ws.Conn, last *string) error {
+	if err := c.send(conn, map[string]any{"v": 1, "typ": "heartbeat", "messwerte": c.Metrics()}); err != nil {
+		return err
+	}
+	if c.UpdateStand == nil {
+		return nil
+	}
+	st := c.UpdateStand()
+	if st == nil {
+		return nil
+	}
+	raw, err := json.Marshal(st)
+	if err != nil || string(raw) == *last {
+		return err
+	}
+	var msg map[string]any
+	if err := json.Unmarshal(raw, &msg); err != nil {
+		return err
+	}
+	msg["v"], msg["typ"] = 1, "update_stand"
+	if err := c.send(conn, msg); err != nil {
+		return err
+	}
+	*last = string(raw)
+	return nil
 }
 
 func (c *Client) send(conn *ws.Conn, v any) error {

@@ -145,6 +145,22 @@ export const abschaltzeitSchema = z.strictObject({
   wochenende: z.boolean(),
 });
 
+/**
+ * Signed envelope as delivered to the player. `inhalt` is the manifest as JSON text; the
+ * signature covers exactly these bytes (UTF-8), and `version` is the first 32 hex digits
+ * of their SHA-256, so an unchanged manifest keeps its version.
+ */
+export const umschlagSchema = z.strictObject({
+  version: z.string().regex(/^[0-9a-f]{32}$/),
+  erstellt_am: z.iso.datetime({ offset: true }),
+  inhalt: z.string().min(2).max(5_000_000),
+  /** ECDSA P-256 with SHA-256, DER, base64. */
+  signatur: z.base64(),
+  /** Signing certificate and intermediate CA, PEM; trust anchor is the root CA. */
+  zertifikat: z.string().startsWith('-----BEGIN CERTIFICATE-----'),
+});
+export type Umschlag = z.infer<typeof umschlagSchema>;
+
 export const manifestSchema = z
   .strictObject({
     schema: z.literal(MANIFEST_SCHEMA),
@@ -176,6 +192,11 @@ export const manifestSchema = z
     dateien: z.array(dateiSchema).max(5000),
     /** Only present when a template slide needs it (older players know no templates). */
     spielplan: spielplanSchema.optional(),
+    /**
+     * Image update for this screen (spec 6.6): the signed update package envelope; the agent
+     * checks it against the root CA in its image. Only for players that know updates.
+     */
+    update: umschlagSchema.optional(),
   })
   .superRefine((m, ctx) => {
     const dateien = new Set(m.dateien.map((d) => d.sha256));
@@ -253,22 +274,6 @@ export type SpielplanProduktion = Spielplan['produktionen'][number];
 export type SpielplanTermin = Spielplan['termine'][number];
 export type Playlist = z.infer<typeof playlistSchema>;
 export type Manifest = z.infer<typeof manifestSchema>;
-
-/**
- * Signed envelope as delivered to the player. `inhalt` is the manifest as JSON text; the
- * signature covers exactly these bytes (UTF-8), and `version` is the first 32 hex digits
- * of their SHA-256, so an unchanged manifest keeps its version.
- */
-export const umschlagSchema = z.strictObject({
-  version: z.string().regex(/^[0-9a-f]{32}$/),
-  erstellt_am: z.iso.datetime({ offset: true }),
-  inhalt: z.string().min(2).max(5_000_000),
-  /** ECDSA P-256 with SHA-256, DER, base64. */
-  signatur: z.base64(),
-  /** Signing certificate and intermediate CA, PEM; trust anchor is the root CA. */
-  zertifikat: z.string().startsWith('-----BEGIN CERTIFICATE-----'),
-});
-export type Umschlag = z.infer<typeof umschlagSchema>;
 
 /** Checks a manifest (parsed JSON) against the schema; throws a ZodError. */
 export function manifestPruefen(daten: unknown): Manifest {

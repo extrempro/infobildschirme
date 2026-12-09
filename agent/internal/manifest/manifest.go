@@ -62,6 +62,9 @@ type Content struct {
 			} `json:"bild"`
 		} `json:"produktionen"`
 	} `json:"spielplan"`
+	// Update is the signed envelope of the image update for this screen (spec 6.6), checked
+	// by package update against the root CA in the image; nil without.
+	Update *Envelope `json:"update"`
 }
 
 var (

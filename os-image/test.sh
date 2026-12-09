@@ -173,6 +173,12 @@ enthaelt "$quelle/dateien/usr/lib/tmpfiles.d/infobildschirme.conf" "d /var/lib/i
 enthaelt "$quelle/mkosi.conf" "    zstd"
 enthaelt "$quelle/mkosi.conf" "    fdisk"
 enthaelt "$quelle/container/Dockerfile" "mtools"
+# Verteilung (Schritt 4): Der Agent lädt in seinen Ordner und darf nur diesen Dienst starten.
+enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "/var/lib/infobildschirme-update"
+regeln="$quelle/dateien/etc/polkit-1/rules.d/50-infobildschirme.rules"
+enthaelt "$regeln" 'action.lookup("unit") === "infobildschirme-update.service"'
+[ "$(grep -c 'action.lookup("verb") === "start"' "$regeln")" = 1 ] || fehler "polkit: start nur für den Update-Dienst"
+enthaelt "$quelle/dateien/etc/infobildschirme/agent.env" "INFOBILDSCHIRME_UPDATE_SOFORT=0"
 
 # 2. Mit lokalen Einstellungen und VPN-Client.
 lokal="$tmp/repo/os-image/lokal"

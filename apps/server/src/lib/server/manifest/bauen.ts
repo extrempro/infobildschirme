@@ -17,6 +17,7 @@ import type { Wochentag } from '@infobildschirme/schedule';
 import type { Pool } from 'pg';
 import { kuerzel } from '../bildschirme.ts';
 import type { Signierer } from './signatur.ts';
+import { freigabenLaden, zielFuer, type Freigabe } from '../update/verteilen.ts';
 
 export const ZEITZONE = 'Europe/Berlin';
 
@@ -32,8 +33,10 @@ interface BildschirmZeile {
   abschalt_bis: string | null;
   abschalt_wochenende: boolean;
   anzeigegruppen: string[];
-  /** Version reported by the active player („infobildschirme-agent/0.11.1“); null = none yet. */
+  /** Version reported by the active player („infobildschirme-agent/0.12.0“); null = none yet. */
   player_version: string | null;
+  /** Ring for image updates (0 staging, 1 pilot, 2 all). */
+  update_ring: number;
 }
 
 interface EintragZeile {
@@ -111,6 +114,8 @@ export interface Bestand {
   folien: FolieZeile[];
   vorlagen: VorlageZeile[];
   spielplan: SpielplanBestand | null;
+  /** Released image updates (spec 6.6); empty without. */
+  updates: Freigabe[];
 }
 
 /** Days of performances in the snapshot (spec 6.7). */
@@ -121,7 +126,7 @@ export async function bestandLaden(pool: Pool): Promise<Bestand> {
     `SELECT b.id, b.nummer, b.name, b.ausrichtung, b.drehung, b.aufloesung, b.gruppe_id,
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(g.abschalt_bis, 'HH24:MI') AS abschalt_bis,
-            g.abschalt_wochenende, g.anzeigegruppen, p.version AS player_version
+            g.abschalt_wochenende, g.anzeigegruppen, p.version AS player_version, b.update_ring
        FROM bildschirme b JOIN gruppen g ON g.id = b.gruppe_id
        LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
       WHERE b.ausgemustert_am IS NULL
@@ -165,6 +170,7 @@ export async function bestandLaden(pool: Pool): Promise<Bestand> {
     folien: folien.rows,
     vorlagen: vorlagen.rows,
     spielplan: vorlagen.rows.length > 0 ? await spielplanLaden(pool) : null,
+    updates: [],
   };
 }
 
@@ -299,6 +305,8 @@ export const AB_VERSION = {
   vorlagen: [0, 7, 0],
   /** Rotation of the picture */
   drehung: [0, 8, 0],
+  /** Image updates over the gateway */
+  update: [0, 12, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -366,6 +374,9 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
       return { id: p.id, name: p.name, folien };
     });
   const spielplan = spielplanFuer(b, playlists, bestand.spielplan, dateien);
+  // Image update (spec 6.6): the highest version released for the screen's ring. The
+  // player decides whether it is newer than its own.
+  const update = kann.update ? (zielFuer(bestand.updates, b.update_ring)?.umschlag ?? null) : null;
   return {
     schema: MANIFEST_SCHEMA,
     bildschirm: {
@@ -400,6 +411,7 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
     playlists,
     dateien: [...dateien.values()].sort((x, y) => (x.sha256 < y.sha256 ? -1 : 1)),
     ...(spielplan ? { spielplan } : {}),
+    ...(update ? { update } : {}),
   };
 }
 
@@ -469,6 +481,7 @@ export interface BauErgebnis {
 /** Builds and stores the manifests of all active screens; returns how many changed. */
 export async function manifesteBauen(pool: Pool, signierer: Signierer): Promise<BauErgebnis> {
   const bestand = await bestandLaden(pool);
+  bestand.updates = await freigabenLaden(pool, signierer);
   let neu = 0;
   for (const b of bestand.bildschirme) {
     const manifest = manifestPruefen(manifestFuer(b, bestand));

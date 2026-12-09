@@ -5,6 +5,17 @@ import { z } from 'zod';
 export const PROTOKOLL_VERSION = 1;
 export const MAX_NACHRICHT_BYTES = 64 * 1024;
 
+/** States of an image update on the player (spec 6.6). */
+export const UPDATE_ZUSTAENDE = [
+  'wartet',
+  'laedt',
+  'bereit',
+  'einspielen',
+  'aktuell',
+  'fehler',
+  'zurueckgesetzt',
+] as const;
+
 export const BEFEHLE = ['neu_laden', 'neu_starten', 'identifizieren'] as const;
 export type Befehl = (typeof BEFEHLE)[number];
 
@@ -30,6 +41,14 @@ export const eingehendSchema = z.discriminatedUnion('typ', [
     v: z.literal(PROTOKOLL_VERSION),
     typ: z.literal('heartbeat'),
     messwerte: messwerteSchema,
+  }),
+  // State of the image update the manifest names (spec 6.6), on change and after connecting.
+  z.object({
+    v: z.literal(PROTOKOLL_VERSION),
+    typ: z.literal('update_stand'),
+    version: z.string().regex(/^[A-Za-z0-9._][A-Za-z0-9._-]{0,12}$/),
+    zustand: z.enum(UPDATE_ZUSTAENDE),
+    meldung: z.string().max(300).optional(),
   }),
   z.object({
     v: z.literal(PROTOKOLL_VERSION),

@@ -159,6 +159,28 @@ func run(ctx context.Context, cfg *config.Config) error {
 		ForceAttemptHTTP2:     false,
 	}}
 
+	// Image updates (spec 6.6): after every sync and every ten minutes (night window).
+	upd := newUpdater(cfg, sy)
+	upd.Init()
+	updTrigger := make(chan struct{}, 1)
+	go func() {
+		tick := time.NewTicker(10 * time.Minute)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-updTrigger:
+			case <-tick.C:
+			}
+			var env *manifest.Envelope
+			if _, c := sy.Active(); c != nil {
+				env = c.Update
+			}
+			upd.Check(ctx, env)
+		}
+	}()
+
 	// Sync on request (new version announced), after errors and every few minutes.
 	trigger := make(chan struct{}, 1)
 	request := func() {
@@ -189,6 +211,10 @@ func run(ctx context.Context, cfg *config.Config) error {
 			if neu {
 				drehen()
 			}
+			select {
+			case updTrigger <- struct{}{}:
+			default:
+			}
 		}
 	}()
 	request()
@@ -214,7 +240,13 @@ func run(ctx context.Context, cfg *config.Config) error {
 			}
 		},
 		OnError: diag.SetError,
-		Log:     log.Printf,
+		UpdateStand: func() any {
+			if s := upd.Stand(); s != nil {
+				return s
+			}
+			return nil
+		},
+		Log: log.Printf,
 	}
 	err = gw.Run(ctx)
 	if errors.Is(err, gateway.ErrLocked) {

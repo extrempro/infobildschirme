@@ -22,7 +22,8 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-ReadWritePaths=/var/lib/infobildschirme /var/lib/infobildschirme-anzeige
+# /var/lib/infobildschirme-update: Image-Update, bis infobildschirme-update.service es einspielt
+ReadWritePaths=/var/lib/infobildschirme /var/lib/infobildschirme-anzeige /var/lib/infobildschirme-update
 # /run/infobildschirme/gesund: Rückmeldung für die Gesundheitsprüfung nach einem Update
 RuntimeDirectory=infobildschirme
 RuntimeDirectoryMode=0755

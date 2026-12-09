@@ -1,0 +1,340 @@
+package update
+
+import (
+	"context"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/extrempro/infobildschirme/agent/internal/manifest"
+	"github.com/extrempro/infobildschirme/agent/internal/store"
+	"github.com/extrempro/infobildschirme/agent/internal/syncer"
+)
+
+// States reported to the server (gateway message update_stand, spec 6.6).
+const (
+	Wartet         = "wartet"
+	Laedt          = "laedt"
+	Bereit         = "bereit"
+	Einspielen     = "einspielen"
+	Aktuell        = "aktuell"
+	Fehler         = "fehler"
+	Zurueckgesetzt = "zurueckgesetzt"
+)
+
+// gestartet marks in the state file that the new version has run once.
+const gestartet = "gestartet"
+
+// Stand is the state of the update the manifest names.
+type Stand struct {
+	Version string `json:"version"`
+	Zustand string `json:"zustand"`
+	Meldung string `json:"meldung,omitempty"`
+}
+
+// state survives the reboot into the new version (data partition).
+type state struct {
+	Version string `json:"version"`
+	Zustand string `json:"zustand"`
+	Meldung string `json:"meldung,omitempty"`
+}
+
+const spaceReserve = 500 << 20
+
+// Updater fetches the image update the manifest names, checks it and lets the root service
+// (infobildschirme-update.service) write it, inside the maintenance window. It never
+// retries a version that failed or was rolled back: that needs a new version.
+type Updater struct {
+	// Dir is the package folder, StatePath the state file on the data partition.
+	Dir, StatePath string
+	// Running is the own version (internal/version), e.g. "0.12.0".
+	Running string
+	// Roots is the root CA from the image; nil when the image has none (RootErr says why).
+	Roots   *x509.CertPool
+	RootErr error
+	HTTP    *http.Client
+	BaseURL string
+	Now     func() time.Time
+	// Window says whether downloading and installing may happen at t (night window).
+	Window func(t time.Time) bool
+	// Start runs the root service and returns when it failed (on success the player reboots).
+	Start func(ctx context.Context) error
+	// FreeBytes reports free space of Dir (replaceable in tests).
+	FreeBytes func(dir string) (int64, error)
+	Log       func(format string, args ...any)
+
+	run   sync.Mutex
+	mu    sync.Mutex
+	stand *Stand
+}
+
+func (u *Updater) now() time.Time {
+	if u.Now != nil {
+		return u.Now()
+	}
+	return time.Now()
+}
+
+func (u *Updater) logf(format string, args ...any) {
+	if u.Log != nil {
+		u.Log(format, args...)
+	}
+}
+
+// Stand returns the state to report, or nil without an update.
+func (u *Updater) Stand() *Stand {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.stand == nil {
+		return nil
+	}
+	s := *u.stand
+	return &s
+}
+
+func (u *Updater) set(s *Stand) {
+	u.mu.Lock()
+	changed := (u.stand == nil) != (s == nil) || (s != nil && *u.stand != *s)
+	u.stand = s
+	u.mu.Unlock()
+	if changed && s != nil {
+		msg := ""
+		if s.Meldung != "" {
+			msg = ": " + s.Meldung
+		}
+		u.logf("Update %s: %s%s", s.Version, s.Zustand, msg)
+	}
+}
+
+func (u *Updater) readState() state {
+	var st state
+	_, _ = store.ReadJSON(u.StatePath, &st)
+	return st
+}
+
+func (u *Updater) writeState(st state) {
+	raw, _ := json.Marshal(st)
+	if err := store.WriteAtomic(u.StatePath, raw); err != nil {
+		u.logf("Update-Stand nicht gespeichert: %v", err)
+	}
+}
+
+// Init runs once at start: after an update it tells whether the new version runs or the boot
+// menu went back to the previous one (health check failed three times).
+func (u *Updater) Init() {
+	st := u.readState()
+	if st.Zustand != Einspielen && st.Zustand != gestartet {
+		return
+	}
+	u.cleanup()
+	switch {
+	case st.Version == u.Running:
+		u.writeState(state{Version: st.Version, Zustand: gestartet})
+		u.set(&Stand{Version: st.Version, Zustand: Aktuell})
+	case CompareVersions(u.Running, st.Version) < 0:
+		meldung := fmt.Sprintf("Version %s ist nicht gestartet oder nicht gesund, zurück auf %s", st.Version, u.Running)
+		u.writeState(state{Version: st.Version, Zustand: Zurueckgesetzt, Meldung: meldung})
+		u.set(&Stand{Version: st.Version, Zustand: Zurueckgesetzt, Meldung: meldung})
+	default:
+		// Newer system from somewhere else (installation stick): nothing to report.
+		u.writeState(state{})
+	}
+}
+
+// cleanup removes the package from Dir (also files the root service left, see README).
+func (u *Updater) cleanup() {
+	for _, name := range []string{EnvelopeFile, SystemFile, KernelFile, SystemFile + ".part", KernelFile + ".part"} {
+		_ = os.Remove(filepath.Join(u.Dir, name))
+	}
+}
+
+var reportVersionRe = regexp.MustCompile(`"version"\s*:\s*"([A-Za-z0-9._][A-Za-z0-9._-]{0,12})"`)
+
+// reportedVersion reads the version from an unchecked envelope, only to name it in a report.
+func reportedVersion(env *manifest.Envelope) string {
+	var in struct {
+		Version string `json:"version"`
+	}
+	if json.Unmarshal([]byte(env.Inhalt), &in) == nil && ValidVersion(in.Version) {
+		return in.Version
+	}
+	if m := reportVersionRe.FindStringSubmatch(env.Inhalt); m != nil {
+		return m[1]
+	}
+	return "unbekannt"
+}
+
+func diskFree(dir string) (int64, error) {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(dir, &st); err != nil {
+		return 0, err
+	}
+	return int64(st.Bavail) * st.Bsize, nil //nolint:gosec // sizes fit
+}
+
+// present says whether the checked package for this envelope is already in Dir.
+func (u *Updater) present(env *manifest.Envelope, in *Inhalt) bool {
+	var stored manifest.Envelope
+	if ok, err := store.ReadJSON(filepath.Join(u.Dir, EnvelopeFile), &stored); err != nil || !ok || stored.Inhalt != env.Inhalt {
+		return false
+	}
+	for _, d := range []Datei{in.System.Datei, in.Kernel} {
+		if info, err := os.Stat(filepath.Join(u.Dir, d.Datei)); err != nil || info.Size() != d.Groesse {
+			return false
+		}
+	}
+	return true
+}
+
+// Check brings the update the manifest names one step further; called after every sync
+// and periodically. env is nil when no update is released for this screen.
+func (u *Updater) Check(ctx context.Context, env *manifest.Envelope) {
+	u.run.Lock()
+	defer u.run.Unlock()
+	if env == nil {
+		u.set(nil)
+		return
+	}
+	if u.Roots == nil {
+		u.set(&Stand{Version: reportedVersion(env), Zustand: Fehler, Meldung: "Image ohne Wurzel-Zertifikat für Updates (update-wurzel.pem)"})
+		return
+	}
+	in, err := Parse(env, u.Roots, u.now())
+	if err != nil {
+		u.set(&Stand{Version: reportedVersion(env), Zustand: Fehler, Meldung: err.Error()})
+		return
+	}
+	v := in.Version
+	switch c := CompareVersions(v, u.Running); {
+	case v == u.Running:
+		u.set(&Stand{Version: v, Zustand: Aktuell})
+		u.cleanup()
+		return
+	case !ValidVersion(u.Running) || !strings.ContainsAny(u.Running, "0123456789"):
+		u.set(&Stand{Version: v, Zustand: Fehler, Meldung: "Entwicklungsstand " + u.Running + " wird nicht aktualisiert"})
+		return
+	case c < 0:
+		u.set(&Stand{Version: v, Zustand: Wartet, Meldung: "läuft bereits die neuere Version " + u.Running})
+		return
+	}
+	if st := u.readState(); st.Version == v && (st.Zustand == Fehler || st.Zustand == Zurueckgesetzt) {
+		u.set(&Stand{Version: v, Zustand: st.Zustand, Meldung: st.Meldung})
+		return
+	}
+	now := u.now()
+	open := u.Window == nil || u.Window(now)
+
+	if !u.present(env, in) {
+		if !open {
+			u.set(&Stand{Version: v, Zustand: Wartet, Meldung: "lädt im Nacht-Fenster"})
+			return
+		}
+		u.set(&Stand{Version: v, Zustand: Laedt})
+		if err := u.fetch(ctx, env, in); err != nil {
+			if ctx.Err() == nil {
+				u.set(&Stand{Version: v, Zustand: Fehler, Meldung: err.Error()})
+			}
+			return
+		}
+	}
+	if _, err := Load(u.Dir, u.Roots, now); err != nil {
+		u.cleanup()
+		u.set(&Stand{Version: v, Zustand: Fehler, Meldung: err.Error()})
+		return
+	}
+	if !open {
+		u.set(&Stand{Version: v, Zustand: Bereit, Meldung: "spielt im Wartungsfenster ein"})
+		return
+	}
+	u.writeState(state{Version: v, Zustand: Einspielen})
+	u.set(&Stand{Version: v, Zustand: Einspielen})
+	if err := u.Start(ctx); err != nil {
+		if ctx.Err() != nil {
+			return
+		}
+		meldung := "Einspielen fehlgeschlagen (journalctl -u infobildschirme-update)"
+		u.writeState(state{Version: v, Zustand: Fehler, Meldung: meldung})
+		u.set(&Stand{Version: v, Zustand: Fehler, Meldung: meldung})
+		u.cleanup()
+	}
+}
+
+func (u *Updater) fetch(ctx context.Context, env *manifest.Envelope, in *Inhalt) error {
+	if err := os.MkdirAll(u.Dir, 0o700); err != nil {
+		return err
+	}
+	// The previous package (other version) goes first.
+	_ = os.Remove(filepath.Join(u.Dir, EnvelopeFile))
+	free := u.FreeBytes
+	if free == nil {
+		free = diskFree
+	}
+	need := in.System.Groesse + in.Kernel.Groesse + spaceReserve
+	if avail, err := free(u.Dir); err == nil && avail < need {
+		return errors.New("zu wenig Speicherplatz für das Update")
+	}
+	for _, d := range []Datei{in.System.Datei, in.Kernel} {
+		f := manifest.File{SHA256: d.SHA256, Groesse: d.Groesse}
+		if err := syncer.Download(ctx, u.HTTP, u.BaseURL, f, filepath.Join(u.Dir, d.Datei)); err != nil {
+			return fmt.Errorf("%s: %w", d.Datei, err)
+		}
+	}
+	raw, err := json.Marshal(env)
+	if err != nil {
+		return err
+	}
+	return store.WriteAtomic(filepath.Join(u.Dir, EnvelopeFile), raw)
+}
+
+// CompareVersions orders versions like 0.9.0 < 0.10.0 < 0.10.1; a suffix (0.11.0-rc1)
+// sorts before the version without it. Same rule as the server (update/verteilen.ts).
+func CompareVersions(a, b string) int {
+	split := func(v string) ([]string, string, bool) {
+		core, suffix, has := strings.Cut(v, "-")
+		return strings.Split(core, "."), suffix, has
+	}
+	pa, sa, ha := split(a)
+	pb, sb, hb := split(b)
+	for i := 0; i < max(len(pa), len(pb)); i++ {
+		x, y := "0", "0"
+		if i < len(pa) {
+			x = pa[i]
+		}
+		if i < len(pb) {
+			y = pb[i]
+		}
+		nx, ex := strconv.Atoi(x)
+		ny, ey := strconv.Atoi(y)
+		var d int
+		if ex == nil && ey == nil {
+			d = nx - ny
+		} else {
+			d = strings.Compare(x, y)
+		}
+		if d != 0 {
+			if d < 0 {
+				return -1
+			}
+			return 1
+		}
+	}
+	switch {
+	case ha == hb && sa == sb:
+		return 0
+	case !ha:
+		return 1
+	case !hb:
+		return -1
+	}
+	return strings.Compare(sa, sb)
+}

@@ -116,7 +116,10 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
     return rows[0];
   }
 
-  /** A file of the player's current manifest, whole or from an offset (resumable). */
+  /**
+   * A file of the player's current manifest – a medium or a file of the image update it
+   * names – whole or from an offset (resumable).
+   */
   async function dateiSenden(
     playerId: string,
     sha256: string,
@@ -129,7 +132,14 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
       'SELECT mime, groesse::text FROM gateway_datei($1, $2)',
       [playerId, sha256],
     );
-    const d = rows[0];
+    let d = rows[0];
+    if (!d) {
+      const u = await opts.pool.query<{ groesse: string }>(
+        'SELECT groesse::text FROM gateway_update_datei($1, $2)',
+        [playerId, sha256],
+      );
+      if (u.rows[0]) d = { mime: 'application/octet-stream', groesse: u.rows[0].groesse };
+    }
     if (!d) return void res.writeHead(404, kopf).end();
     const groesse = Number(d.groesse);
     const basis = {
@@ -253,6 +263,14 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
           const r = await opts.pool.query('SELECT gateway_heartbeat($1, $2) AS ok', [
             playerId,
             JSON.stringify(n.messwerte),
+          ]);
+          if (!r.rows[0]?.ok) ws.close(SCHLIESSEN.gesperrt, 'Gesperrt');
+        } else if (n.typ === 'update_stand') {
+          const r = await opts.pool.query('SELECT gateway_update_stand($1, $2, $3, $4) AS ok', [
+            playerId,
+            n.version,
+            n.zustand,
+            n.meldung ?? null,
           ]);
           if (!r.rows[0]?.ok) ws.close(SCHLIESSEN.gesperrt, 'Gesperrt');
         } else {
