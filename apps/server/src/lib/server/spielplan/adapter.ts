@@ -119,21 +119,28 @@ const ENTITIES: Record<string, string> = {
   shy: '',
 };
 
-/** Plain text from the API's HTML snippets: tags removed, <br> and paragraphs as line breaks. */
+/**
+ * Plain text from the API's HTML snippets: entities decoded, <br> and paragraphs as line
+ * breaks, tags removed until none is left (also tags that only appear after decoding or
+ * after removing an inner one). The result is text, never HTML.
+ */
 export function klartext(wert: string): string {
-  const ohneTags = wert
-    .replace(/<\s*br\s*\/?>/gi, '\n')
-    .replace(/<\/\s*p\s*>/gi, '\n')
-    .replace(/<[^>]*>/g, '');
-  const entschluesselt = ohneTags.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (ganz, e: string) => {
+  const entschluesselt = wert.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (ganz, e: string) => {
     if (e[0] === '#') {
       const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
       return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '';
     }
     return ENTITIES[e.toLowerCase()] ?? ganz;
   });
+  let text = entschluesselt.replace(/<\s*br\s*\/?>/gi, '\n').replace(/<\/\s*p\s*>/gi, '\n');
+  for (let vorher = ''; vorher !== text; ) {
+    vorher = text;
+    text = text.replace(/<\/?[a-z!?][^<>]*>/gi, '');
+  }
+  // What is left of a tag (an opening "<" without end) goes too.
+  text = text.replace(/<(?=[a-z/!?])/gi, '');
   return (
-    entschluesselt
+    text
       // control characters except line breaks
       // eslint-disable-next-line no-control-regex
       .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '')

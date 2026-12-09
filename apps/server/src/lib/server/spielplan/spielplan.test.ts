@@ -46,8 +46,11 @@ describe('klartext', () => {
     expect(klartext('<p>A</p><p>B</p>\n\n\n\n<a href="javascript:x">C</a>')).toBe('A\nB\n\nC');
     expect(klartext('  viel   Platz \u0007 ')).toBe('viel Platz');
   });
-  it('wandelt nichts in neues HTML um', () => {
-    expect(klartext('&lt;script&gt;')).toBe('<script>');
+  it('lässt keine Tags übrig, auch nicht aus Zeichen oder verschachtelt', () => {
+    expect(klartext('&lt;script&gt;alert(1)&lt;/script&gt;')).toBe('alert(1)');
+    expect(klartext('<scr<script>ipt>x')).toBe('x');
+    expect(klartext('a <b offen')).toBe('a b offen');
+    expect(klartext('3 < 4 und 5 > 2')).toBe('3 < 4 und 5 > 2');
   });
 });
 
