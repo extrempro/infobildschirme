@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.9.1] – 2026-12-09
+
+### Behoben
+
+- **Player zeigte nur Logo und Datum** nach einem Server-Update, wenn sein Image älter war: Das Manifest enthielt Teile, die er nicht kennt (Drehung ab 0.8.0, Vorlagen ab 0.7.0), und die Oberfläche lehnte es ab. Der Server baut das Manifest jetzt passend zur gemeldeten Version des Players und lässt Unbekanntes weg; nach einem Image-Update bekommt der Player automatisch alles.
+
 ## [0.9.0] – 2026-12-09
 
 ### Hinzugefügt
