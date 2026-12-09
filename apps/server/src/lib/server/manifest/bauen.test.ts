@@ -1,6 +1,12 @@
 import { manifestPruefen } from '@infobildschirme/manifest';
 import { describe, expect, it } from 'vitest';
-import { manifestFuer, manifestVersion, type Bestand } from './bauen.ts';
+import {
+  kartenstatus,
+  manifestFuer,
+  manifestVersion,
+  terminHinweis,
+  type Bestand,
+} from './bauen.ts';
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const SHA = (c: string) => c.repeat(64);
@@ -18,6 +24,7 @@ function bestand(): Bestand {
         abschalt_von: '23:00',
         abschalt_bis: '06:00',
         abschalt_wochenende: true,
+        anzeigegruppen: ['Anzeigegruppe 1'],
       },
       {
         id: ID(2),
@@ -29,6 +36,7 @@ function bestand(): Bestand {
         abschalt_von: null,
         abschalt_bis: null,
         abschalt_wochenende: false,
+        anzeigegruppen: [],
       },
     ],
     eintraege: [
@@ -48,6 +56,7 @@ function bestand(): Bestand {
       // image with both variants
       {
         playlist_id: ID(30),
+        position: 1,
         id: ID(40),
         art: 'bild',
         dauer_ms: 8000,
@@ -59,6 +68,7 @@ function bestand(): Bestand {
       },
       {
         playlist_id: ID(30),
+        position: 1,
         id: ID(40),
         art: 'bild',
         dauer_ms: 8000,
@@ -71,6 +81,7 @@ function bestand(): Bestand {
       // landscape video only
       {
         playlist_id: ID(30),
+        position: 2,
         id: ID(41),
         art: 'video',
         dauer_ms: null,
@@ -81,6 +92,8 @@ function bestand(): Bestand {
         datei_dauer_ms: 12_345,
       },
     ],
+    vorlagen: [],
+    spielplan: null,
   };
 }
 
@@ -93,7 +106,9 @@ describe('manifestFuer', () => {
       aufloesung: { breite: 1920, hoehe: 1080 },
     });
     expect(quer.abschaltzeit).toEqual({ aus_ab: '23:00', an_um: '06:00', wochenende: true });
-    expect(quer.playlists[0]!.folien.map((f) => [f.datei, f.dauer_ms])).toEqual([
+    expect(
+      quer.playlists[0]!.folien.map((f) => [f.art === 'vorlage' ? null : f.datei, f.dauer_ms]),
+    ).toEqual([
       [SHA('a'), 8000],
       [SHA('c'), 12_345],
     ]);
@@ -102,7 +117,9 @@ describe('manifestFuer', () => {
     const hoch = manifestPruefen(manifestFuer(b.bildschirme[1]!, b));
     expect(hoch.bildschirm.aufloesung).toEqual({ breite: 1080, hoehe: 1920 });
     expect(hoch.abschaltzeit).toBeNull();
-    expect(hoch.playlists[0]!.folien.map((f) => f.datei)).toEqual([SHA('b')]);
+    expect(hoch.playlists[0]!.folien.map((f) => (f.art === 'vorlage' ? null : f.datei))).toEqual([
+      SHA('b'),
+    ]);
   });
 
   it('eine Playlist nur im Querformat bleibt auf Hochformat-Bildschirmen leer', () => {
@@ -125,5 +142,177 @@ describe('manifestFuer', () => {
     expect(manifestVersion('{"a":1}')).toBe(manifestVersion('{"a":1}'));
     expect(manifestVersion('{"a":1}')).not.toBe(manifestVersion('{"a":2}'));
     expect(manifestVersion('x')).toMatch(/^[0-9a-f]{32}$/);
+  });
+});
+
+describe('Vorlagen im Manifest', () => {
+  const PROD = ID(50);
+  const ANDERE = ID(51);
+  function mitVorlagen(): Bestand {
+    const b = bestand();
+    b.vorlagen = [
+      {
+        playlist_id: ID(30),
+        position: 3,
+        id: ID(42),
+        vorlage: 'fokus',
+        dauer_ms: 12_000,
+        einstellungen: { produktion: PROD, termine: 3, bild: true, leer: 'zeigen', titel: ' ' },
+      },
+      {
+        playlist_id: ID(30),
+        position: 0,
+        id: ID(43),
+        vorlage: 'heute',
+        dauer_ms: 15_000,
+        einstellungen: { spielstaette: 'Großes Haus', leer: 'ueberspringen' },
+      },
+    ];
+    const bild = (c: string) => ({ sha256: SHA(c), groesse: 5, mime: 'image/webp' as const });
+    b.spielplan = {
+      stand: '2027-01-13T08:00:00.000Z',
+      produktionen: [
+        {
+          id: PROD,
+          titel: 'Produktion X',
+          untertitel: 'Oper',
+          leitung: [
+            { rolle: 'Inszenierung', namen: ['[Name]'] },
+            { rolle: 'Bühne', namen: [] },
+            { rolle: 'Kostüme', namen: ['[Name]', 7] },
+            { rolle: 'Licht', namen: ['[Name]'] },
+            { rolle: 'Video', namen: ['[Name]'] },
+            { rolle: 'Dramaturgie', namen: ['[Name]'] },
+          ],
+          bild_quer: bild('d'),
+          bild_hoch: bild('e'),
+          bildnachweis: '[Name]',
+          bild_alt: null,
+        },
+        {
+          id: ANDERE,
+          titel: 'Produktion Y',
+          untertitel: null,
+          leitung: [],
+          bild_quer: bild('f'),
+          bild_hoch: bild('f'),
+          bildnachweis: null,
+          bild_alt: null,
+        },
+      ],
+      termine: [
+        {
+          id: '101',
+          produktion: PROD,
+          beginn: '2027-01-13T18:00:00.000Z',
+          ende: null,
+          spielstaette: 'Großes Haus',
+          kartenstatus: 'Restkarten verfügbar',
+          hinweis: null,
+          terminart: 'Premiere',
+          anzeigegruppen: ['Anzeigegruppe 1'],
+        },
+        {
+          id: '201',
+          produktion: ANDERE,
+          beginn: '2027-01-14T18:00:00.000Z',
+          ende: null,
+          spielstaette: null,
+          kartenstatus: 'Tickets',
+          hinweis: null,
+          terminart: 'Vorstellung',
+          anzeigegruppen: ['Anzeigegruppe 1', 'Anzeigegruppe 2'],
+        },
+        {
+          id: '202',
+          produktion: ANDERE,
+          beginn: '2027-01-15T18:00:00.000Z',
+          ende: null,
+          spielstaette: null,
+          kartenstatus: null,
+          hinweis: null,
+          terminart: null,
+          anzeigegruppen: ['Anzeigegruppe 2'],
+        },
+      ],
+    };
+    return b;
+  }
+
+  it('reiht Vorlagen nach Position ein und baut den Schnappschuss je Bildschirm', () => {
+    const b = mitVorlagen();
+    const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+    expect(m.playlists[0]!.folien.map((f) => f.id)).toEqual([ID(43), ID(40), ID(41), ID(42)]);
+    expect(m.playlists[0]!.folien[0]).toEqual({
+      id: ID(43),
+      art: 'vorlage',
+      vorlage: 'heute',
+      dauer_ms: 15_000,
+      spielstaette: 'Großes Haus',
+      leer: 'ueberspringen',
+    });
+    expect(m.playlists[0]!.folien[3]).toMatchObject({
+      produktion: PROD,
+      titel: null,
+      leer: 'zeigen',
+    });
+    const sp = m.spielplan!;
+    // only performances of the group's display groups
+    expect(sp.termine.map((t) => t.id)).toEqual(['101', '201']);
+    expect(sp.termine.map((t) => [t.kartenstatus, t.hinweis])).toEqual([
+      ['Restkarten', 'Premiere'],
+      [null, null],
+    ]);
+    // image only for the "Fokus" production, cut for landscape
+    const x = sp.produktionen.find((p) => p.id === PROD)!;
+    expect(x.bild).toEqual({ datei: SHA('d'), nachweis: '[Name]', alt: null });
+    expect(x.leitung.map((l) => l.rolle)).toEqual(['Inszenierung', 'Kostüme', 'Licht', 'Video']);
+    expect(x.leitung[1]!.namen).toEqual(['[Name]']);
+    expect(sp.produktionen.find((p) => p.id === ANDERE)!.bild).toBeNull();
+    expect(m.dateien.map((d) => d.sha256)).toContain(SHA('d'));
+    expect(m.dateien.map((d) => d.sha256)).not.toContain(SHA('f'));
+  });
+
+  it('Hochformat bekommt den hohen Ausschnitt; ohne Anzeigegruppen keine Termine', () => {
+    const b = mitVorlagen();
+    const m = manifestPruefen(manifestFuer(b.bildschirme[1]!, b));
+    expect(m.spielplan!.termine).toEqual([]);
+    expect(m.spielplan!.produktionen.map((p) => [p.id, p.bild?.datei])).toEqual([[PROD, SHA('e')]]);
+  });
+
+  it('ohne Vorlagen kein Spielplan (ältere Player kennen das Feld nicht)', () => {
+    const b = mitVorlagen();
+    b.vorlagen = [];
+    expect(manifestFuer(b.bildschirme[0]!, b).spielplan).toBeUndefined();
+    b.playlists[0]!.ausrichtung = 'hoch';
+    b.vorlagen = mitVorlagen().vorlagen;
+    expect(manifestFuer(b.bildschirme[0]!, b).spielplan).toBeUndefined();
+  });
+
+  it('eine Produktion, die nicht mehr in der API ist, fehlt im Schnappschuss', () => {
+    const b = mitVorlagen();
+    b.spielplan!.produktionen = b.spielplan!.produktionen.filter((p) => p.id !== PROD);
+    b.spielplan!.termine = b.spielplan!.termine.filter((t) => t.produktion !== PROD);
+    const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+    expect(m.spielplan!.produktionen.map((p) => p.id)).toEqual([ANDERE]);
+    expect(m.playlists[0]!.folien.some((f) => f.art === 'vorlage' && f.vorlage === 'fokus')).toBe(
+      true,
+    );
+  });
+});
+
+describe('Kartenstatus und Hinweis', () => {
+  it('zeigt nur „Ausverkauft“ und „Restkarten“', () => {
+    expect(kartenstatus('AUSVERKAUFT')).toBe('Ausverkauft');
+    expect(kartenstatus('Restkarten')).toBe('Restkarten');
+    expect(kartenstatus('Tickets')).toBeNull();
+    expect(kartenstatus(null)).toBeNull();
+  });
+
+  it('nimmt den Hinweis der API, sonst die Terminart außer „Vorstellung“', () => {
+    expect(terminHinweis('Zum letzten Mal', 'Premiere')).toBe('Zum letzten Mal');
+    expect(terminHinweis(null, 'Premiere')).toBe('Premiere');
+    expect(terminHinweis(null, 'Vorstellung')).toBeNull();
+    expect(terminHinweis(null, null)).toBeNull();
   });
 });

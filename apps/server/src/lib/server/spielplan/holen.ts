@@ -20,6 +20,8 @@ export interface HolenOptionen {
   /** Only for tests on one machine: allow loopback (SPIELPLAN_ERLAUBE_LOOPBACK). */
   loopback?: boolean;
   maxWeiterleitungen?: number;
+  /** Accept header; default JSON. */
+  accept?: string;
 }
 
 export type Holer = (url: string, o: HolenOptionen) => Promise<Antwort>;
@@ -113,13 +115,13 @@ export function sichererLookup(loopback: boolean) {
 function einmal(
   url: URL,
   o: HolenOptionen,
-): Promise<{ status: number; ort: string | null; text: string }> {
+): Promise<{ status: number; ort: string | null; daten: Buffer }> {
   const modul = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
     const req = modul.get(
       url,
       {
-        headers: { accept: 'application/json', 'user-agent': 'infobildschirme-worker' },
+        headers: { accept: o.accept ?? 'application/json', 'user-agent': 'infobildschirme-worker' },
         lookup: sichererLookup(!!o.loopback) as unknown as http.RequestOptions['lookup'],
         timeout: o.timeoutMs,
       },
@@ -127,7 +129,7 @@ function einmal(
         const status = res.statusCode ?? 0;
         if (status >= 300 && status < 400) {
           res.resume();
-          resolve({ status, ort: res.headers.location ?? null, text: '' });
+          resolve({ status, ort: res.headers.location ?? null, daten: Buffer.alloc(0) });
           return;
         }
         const laenge = Number(res.headers['content-length'] ?? '0');
@@ -147,9 +149,7 @@ function einmal(
           }
           teile.push(b);
         });
-        res.on('end', () =>
-          resolve({ status, ort: null, text: Buffer.concat(teile).toString('utf8') }),
-        );
+        res.on('end', () => resolve({ status, ort: null, daten: Buffer.concat(teile) }));
         res.on('error', () => reject(new HolenFehler('API nicht erreichbar')));
       },
     );
@@ -169,8 +169,11 @@ function einmal(
   });
 }
 
-/** GET with at most a few redirects; each target is checked again. */
-export const holen: Holer = async (start, o) => {
+/** GET with at most a few redirects; each target is checked again. Answer as bytes. */
+export async function holenDaten(
+  start: string,
+  o: HolenOptionen,
+): Promise<{ status: number; daten: Buffer }> {
   let url = start;
   for (let i = 0; i <= (o.maxWeiterleitungen ?? 3); i++) {
     const p = adressePruefen(url, o.loopback);
@@ -181,7 +184,13 @@ export const holen: Holer = async (start, o) => {
       url = new URL(r.ort, p.url).toString();
       continue;
     }
-    return { status: r.status, text: r.text };
+    return { status: r.status, daten: r.daten };
   }
   throw new HolenFehler('Zu viele Weiterleitungen der API');
+}
+
+/** GET as text (UTF-8), for the API itself. */
+export const holen: Holer = async (start, o) => {
+  const r = await holenDaten(start, o);
+  return { status: r.status, text: r.daten.toString('utf8') };
 };

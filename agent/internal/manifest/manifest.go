@@ -44,10 +44,21 @@ type Content struct {
 	} `json:"bildschirm"`
 	Playlists []struct {
 		Folien []struct {
+			Art string `json:"art"`
+			// Datei is empty for template slides (art "vorlage"); they draw on Spielplan.
 			Datei string `json:"datei"`
 		} `json:"folien"`
 	} `json:"playlists"`
 	Dateien []File `json:"dateien"`
+	// Spielplan is the snapshot for template slides (optional); the agent only checks the
+	// image references, the player UI reads the rest.
+	Spielplan *struct {
+		Produktionen []struct {
+			Bild *struct {
+				Datei string `json:"datei"`
+			} `json:"bild"`
+		} `json:"produktionen"`
+	} `json:"spielplan"`
 }
 
 var (
@@ -156,8 +167,24 @@ func Verify(env *Envelope, roots *x509.CertPool, now time.Time) (*Content, error
 	}
 	for _, p := range c.Playlists {
 		for _, f := range p.Folien {
+			if f.Art == "vorlage" {
+				if f.Datei != "" {
+					return nil, errors.New("Manifest: Vorlagen-Folie mit Datei")
+				}
+				if c.Spielplan == nil {
+					return nil, errors.New("Manifest: Vorlagen-Folie ohne Spielplan")
+				}
+				continue
+			}
 			if !known[f.Datei] {
 				return nil, errors.New("Manifest: Folie verweist auf unbekannte Datei")
+			}
+		}
+	}
+	if c.Spielplan != nil {
+		for _, p := range c.Spielplan.Produktionen {
+			if p.Bild != nil && !known[p.Bild.Datei] {
+				return nil, errors.New("Manifest: Spielplan-Bild verweist auf unbekannte Datei")
 			}
 		}
 	}

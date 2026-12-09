@@ -22,19 +22,101 @@ export const dateiSchema = z.strictObject({
   mime: z.enum(DATEI_MIME),
 });
 
-export const folieSchema = z.strictObject({
+const dauer_ms = z.int().min(1000).max(3_600_000);
+
+export const medienFolieSchema = z.strictObject({
   id,
   art: z.enum(['bild', 'video']),
   /** Display time; for videos their length. */
-  dauer_ms: z.int().min(1000).max(3_600_000),
+  dauer_ms,
   /** File for the orientation of this screen. */
   datei: sha256,
 });
+
+/** Spec 7.4: "Produktion im Fokus" – one production with image and its next performances. */
+export const fokusFolieSchema = z.strictObject({
+  id,
+  art: z.literal('vorlage'),
+  vorlage: z.literal('fokus'),
+  dauer_ms,
+  /** Production in `spielplan.produktionen`; missing = no longer in the API, slide skipped. */
+  produktion: id,
+  /** How many upcoming performances (0 = none). */
+  termine: z.int().min(0).max(5),
+  bild: z.boolean(),
+  /** Without upcoming performances: skip the slide or show it without dates. */
+  leer: z.enum(['ueberspringen', 'zeigen']),
+  /** Own title and subtitle instead of the ones from the API. */
+  titel: z.string().min(1).max(120).nullable(),
+  untertitel: z.string().min(1).max(120).nullable(),
+});
+
+/** Spec 7.4: "Heute im Spielplan" – today's performances as a list. */
+export const heuteFolieSchema = z.strictObject({
+  id,
+  art: z.literal('vorlage'),
+  vorlage: z.literal('heute'),
+  dauer_ms,
+  /** Only this venue; null = all. */
+  spielstaette: z.string().min(1).max(200).nullable(),
+  /** Nothing (left) today: skip the slide or show a note. */
+  leer: z.enum(['ueberspringen', 'hinweis']),
+});
+
+export const vorlageFolieSchema = z.discriminatedUnion('vorlage', [
+  fokusFolieSchema,
+  heuteFolieSchema,
+]);
+export const folieSchema = z.union([medienFolieSchema, vorlageFolieSchema]);
 
 export const playlistSchema = z.strictObject({
   id,
   name: z.string().min(1).max(80),
   folien: z.array(folieSchema).max(500),
+});
+
+const text = (max: number) => z.string().min(1).max(max);
+
+/**
+ * Snapshot of the Spielplan for the templates (spec 6.7, 8.2): productions the slides need
+ * and the performances of this screen's display groups from today on (30 days). The player
+ * computes what is current itself, also offline.
+ */
+export const spielplanSchema = z.strictObject({
+  /** Last change of the data in the API; null = unknown. */
+  stand: z.iso.datetime({ offset: true }).nullable(),
+  produktionen: z
+    .array(
+      z.strictObject({
+        id,
+        titel: text(300),
+        untertitel: text(300).nullable(),
+        /** Leading team, at most 4 roles. */
+        leitung: z
+          .array(z.strictObject({ rolle: text(120), namen: z.array(text(200)).min(1).max(10) }))
+          .max(4),
+        /** Image cut for this screen's orientation. */
+        bild: z
+          .strictObject({ datei: sha256, nachweis: text(300).nullable(), alt: text(500).nullable() })
+          .nullable(),
+      }),
+    )
+    .max(1000),
+  termine: z
+    .array(
+      z.strictObject({
+        id: z.string().regex(/^[A-Za-z0-9_.-]{1,40}$/),
+        produktion: id,
+        beginn: z.iso.datetime({ offset: true }),
+        ende: z.iso.datetime({ offset: true }).nullable(),
+        spielstaette: text(200).nullable(),
+        /** "Ausverkauft" or "Restkarten"; other states are not shown. */
+        kartenstatus: z.enum(['Ausverkauft', 'Restkarten']).nullable(),
+        /** Short note of the API or the kind of performance (e.g. "Premiere"). */
+        hinweis: text(300).nullable(),
+      }),
+    )
+    .max(5000),
 });
 
 export const standardEintragSchema = z.strictObject({
@@ -82,6 +164,8 @@ export const manifestSchema = z
     zeitplan: z.array(standardEintragSchema).max(500),
     playlists: z.array(playlistSchema).max(200),
     dateien: z.array(dateiSchema).max(5000),
+    /** Only present when a template slide needs it (older players know no templates). */
+    spielplan: spielplanSchema.optional(),
   })
   .superRefine((m, ctx) => {
     const dateien = new Set(m.dateien.map((d) => d.sha256));
@@ -94,6 +178,16 @@ export const manifestSchema = z
     }
     m.playlists.forEach((p, i) =>
       p.folien.forEach((f, j) => {
+        if (f.art === 'vorlage') {
+          if (!m.spielplan) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['playlists', i, 'folien', j],
+              message: 'Vorlage ohne „spielplan“',
+            });
+          }
+          return;
+        }
         if (!dateien.has(f.datei)) {
           ctx.addIssue({
             code: 'custom',
@@ -103,6 +197,30 @@ export const manifestSchema = z
         }
       }),
     );
+    if (m.spielplan) {
+      const produktionen = new Set(m.spielplan.produktionen.map((p) => p.id));
+      if (produktionen.size !== m.spielplan.produktionen.length) {
+        ctx.addIssue({ code: 'custom', path: ['spielplan', 'produktionen'], message: 'doppelt' });
+      }
+      m.spielplan.produktionen.forEach((p, i) => {
+        if (p.bild && !dateien.has(p.bild.datei)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['spielplan', 'produktionen', i, 'bild', 'datei'],
+            message: 'Datei fehlt in „dateien“',
+          });
+        }
+      });
+      m.spielplan.termine.forEach((t, i) => {
+        if (!produktionen.has(t.produktion)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['spielplan', 'termine', i, 'produktion'],
+            message: 'Produktion fehlt in „spielplan.produktionen“',
+          });
+        }
+      });
+    }
     m.zeitplan.forEach((e, i) => {
       if (!playlists.has(e.playlist_id)) {
         ctx.addIssue({
@@ -116,6 +234,13 @@ export const manifestSchema = z
 
 export type Datei = z.infer<typeof dateiSchema>;
 export type Folie = z.infer<typeof folieSchema>;
+export type MedienFolie = z.infer<typeof medienFolieSchema>;
+export type VorlageFolie = z.infer<typeof vorlageFolieSchema>;
+export type FokusFolie = z.infer<typeof fokusFolieSchema>;
+export type HeuteFolie = z.infer<typeof heuteFolieSchema>;
+export type Spielplan = z.infer<typeof spielplanSchema>;
+export type SpielplanProduktion = Spielplan['produktionen'][number];
+export type SpielplanTermin = Spielplan['termine'][number];
 export type Playlist = z.infer<typeof playlistSchema>;
 export type Manifest = z.infer<typeof manifestSchema>;
 

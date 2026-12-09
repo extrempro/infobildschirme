@@ -145,3 +145,87 @@ describe('umschlagSchema', () => {
     expect(() => umschlagSchema.parse({ ...umschlag, version: 'x' })).toThrow();
   });
 });
+
+describe('Vorlagen und Spielplan', () => {
+  const PROD = '00000000-0000-4000-8000-000000000401';
+  function mitVorlagen(): Manifest {
+    const m = beispiel();
+    m.playlists[0]!.folien.push(
+      {
+        id: '00000000-0000-4000-8000-000000000303',
+        art: 'vorlage',
+        vorlage: 'fokus',
+        dauer_ms: 12_000,
+        produktion: PROD,
+        termine: 3,
+        bild: true,
+        leer: 'ueberspringen',
+        titel: null,
+        untertitel: null,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000304',
+        art: 'vorlage',
+        vorlage: 'heute',
+        dauer_ms: 12_000,
+        spielstaette: null,
+        leer: 'hinweis',
+      },
+    );
+    m.spielplan = {
+      stand: '2027-01-13T09:00:00.000Z',
+      produktionen: [
+        {
+          id: PROD,
+          titel: 'Produktion X',
+          untertitel: null,
+          leitung: [{ rolle: 'Inszenierung', namen: ['[Name]'] }],
+          bild: { datei: SHA_A, nachweis: 'Foto: [Name]', alt: null },
+        },
+      ],
+      termine: [
+        {
+          id: '101',
+          produktion: PROD,
+          beginn: '2027-01-13T18:00:00.000Z',
+          ende: null,
+          spielstaette: 'Großes Haus',
+          kartenstatus: 'Restkarten',
+          hinweis: 'Premiere',
+        },
+      ],
+    };
+    return m;
+  }
+
+  it('accepts template slides with a Spielplan snapshot', () => {
+    expect(manifestPruefen(mitVorlagen())).toEqual(mitVorlagen());
+  });
+
+  it('rejects template slides without a Spielplan snapshot', () => {
+    const m = mitVorlagen();
+    delete m.spielplan;
+    expect(() => manifestPruefen(m)).toThrow(/Vorlage ohne/);
+  });
+
+  it('rejects an image or a performance without its reference', () => {
+    const bild = mitVorlagen();
+    bild.spielplan!.produktionen[0]!.bild!.datei = 'c'.repeat(64);
+    expect(() => manifestPruefen(bild)).toThrow(/Datei fehlt/);
+    const termin = mitVorlagen();
+    termin.spielplan!.termine[0]!.produktion = '00000000-0000-4000-8000-000000000999';
+    expect(() => manifestPruefen(termin)).toThrow(/Produktion fehlt/);
+  });
+
+  it('rejects unknown templates, ticket states and too many dates', () => {
+    const vorlage = mitVorlagen() as unknown as { playlists: { folien: { vorlage?: string }[] }[] };
+    vorlage.playlists[0]!.folien[2]!.vorlage = 'woche';
+    expect(() => manifestPruefen(vorlage)).toThrow();
+    const status = mitVorlagen() as unknown as { spielplan: { termine: { kartenstatus: string }[] } };
+    status.spielplan.termine[0]!.kartenstatus = 'Tickets';
+    expect(() => manifestPruefen(status)).toThrow();
+    const anzahl = mitVorlagen();
+    (anzahl.playlists[0]!.folien[2] as { termine: number }).termine = 6;
+    expect(() => manifestPruefen(anzahl)).toThrow();
+  });
+});
