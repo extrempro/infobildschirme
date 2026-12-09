@@ -44,6 +44,8 @@ services:
       CA_INTERMEDIATE_CERT_FILE: /run/ca/zwischen.crt.pem
       CA_INTERMEDIATE_KEY_FILE: /run/secrets/ca_intermediate_key
       GATEWAY_URL: ${GATEWAY_URL:-wss://localhost:8443/v1/verbinden}
+      # Spielplan-API (Abruf alle 5 Minuten); leer = kein Abruf
+      SPIELPLAN_URL: ${SPIELPLAN_URL:-}
     secrets: [db_owner_password, db_worker_password, ca_intermediate_key]
     volumes:
       - medien:/data/medien

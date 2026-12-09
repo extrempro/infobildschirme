@@ -10,10 +10,12 @@ import pg from 'pg';
 import { createIntermediate, createRoot } from '../../apps/server/src/lib/server/ca/ca.ts';
 import { migrate } from '../../apps/server/src/lib/server/db/migrate.ts';
 import { startOidcMock } from './oidc-mock.ts';
+import { startSpielplanApi } from './spielplan-api.ts';
 
 const port = Number(process.env.E2E_PORT ?? 4173);
 const idpPort = Number(process.env.E2E_IDP_PORT ?? 4174);
 const gatewayPort = Number(process.env.E2E_GATEWAY_PORT ?? 4175);
+const apiPort = Number(process.env.E2E_API_PORT ?? 4176);
 const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
 if (!adminUrl) throw new Error('TEST_DATABASE_ADMIN_URL fehlt (siehe .env.example)');
 
@@ -82,6 +84,9 @@ const clientId = 'infobildschirme-e2e';
 const clientSecret = randomBytes(16).toString('hex');
 const idp = await startOidcMock({ port: idpPort, clientId, clientSecret });
 
+// Invented Spielplan-API (spec 8.1) for the data source page.
+const api = await startSpielplanApi(apiPort);
+
 const serverDir = fileURLToPath(new URL('../../apps/server/', import.meta.url));
 // Worker: converts uploads and builds manifests (runs from source, Node type stripping).
 const worker = spawn(process.execPath, ['src/worker.ts'], {
@@ -96,6 +101,9 @@ const worker = spawn(process.execPath, ['src/worker.ts'], {
     CA_INTERMEDIATE_CERT: zwischen.certPem,
     CA_INTERMEDIATE_KEY: zwischen.keyPem,
     GATEWAY_URL: gatewayUrl,
+    SPIELPLAN_URL: `http://127.0.0.1:${apiPort}/spielplan`,
+    // Only here: the invented API runs on the same machine.
+    SPIELPLAN_ERLAUBE_LOOPBACK: '1',
   },
 });
 // Player gateway (mTLS) for the test with the real agent (tests/zusammenspiel.spec.ts).
@@ -135,6 +143,7 @@ const child = spawn(process.execPath, ['build'], {
     CA_INTERMEDIATE_CERT: zwischen.certPem,
     CA_INTERMEDIATE_KEY: zwischen.keyPem,
     GATEWAY_URL: gatewayUrl,
+    SPIELPLAN_ERLAUBE_LOOPBACK: '1',
     // All test logins come from one address; the per-address limit is tested in unit tests.
     RATE_LIMIT_ANMELDUNG_IP: '100000',
     RATE_LIMIT_KOPPLUNG_IP: '100000',
@@ -157,6 +166,7 @@ async function stop() {
     await Promise.race([beendet, new Promise((resolve) => setTimeout(resolve, 5_000))]);
   }
   idp.close();
+  api.close();
   await rm(medien, { recursive: true, force: true }).catch(() => undefined);
   await rm(zertifikate, { recursive: true, force: true }).catch(() => undefined);
   const c = new pg.Client({ connectionString: adminUrl });

@@ -90,7 +90,86 @@
   </div>
 {/if}
 
+{#if data.gruppen.length > 0}
+  <section class="spielplan" aria-labelledby="spielplan-titel">
+    <h2 id="spielplan-titel">Termine aus dem Spielplan</h2>
+    <p class="einleitung">
+      Welche Anzeigegruppen der Spielplan-API eine Gruppe zeigt. Ohne Auswahl erscheinen dort keine
+      Termine aus dem Spielplan.
+    </p>
+    {#if data.anzeigegruppen.length === 0}
+      <div class="sg-notice sg-notice--info">
+        <span>
+          Noch keine Anzeigegruppen bekannt. Sie erscheinen nach dem ersten Abruf (<a
+            href="/verwaltung/datenquelle"
+          >
+            Datenquelle
+          </a>).
+        </span>
+      </div>
+    {:else}
+      {#each data.gruppen as g (g.id)}
+        <form method="POST" action="?/anzeigegruppen" use:enhance class="karte auswahl">
+          <input type="hidden" name="gruppe" value={g.id} />
+          <fieldset>
+            <legend>{g.name} <span class="bereich">({g.bereich})</span></legend>
+            <div class="haken">
+              {#each data.anzeigegruppen as name (name)}
+                <label>
+                  <input
+                    type="checkbox"
+                    name="anzeigegruppe"
+                    value={name}
+                    checked={g.anzeigegruppen.includes(name)}
+                  />
+                  {name}
+                </label>
+              {/each}
+            </div>
+          </fieldset>
+          <button
+            class="sg-btn sg-btn--secondary"
+            aria-label={`Anzeigegruppen speichern: ${g.name}`}
+          >
+            Speichern
+          </button>
+        </form>
+      {/each}
+    {/if}
+  </section>
+{/if}
+
 <style>
+  .spielplan {
+    margin-top: var(--space-6);
+  }
+  .auswahl {
+    margin-bottom: var(--space-4);
+  }
+  .auswahl fieldset {
+    border: 0;
+    margin: 0 0 var(--space-3);
+    padding: 0;
+  }
+  .auswahl legend {
+    font-weight: 600;
+    margin-bottom: var(--space-2);
+  }
+  .bereich {
+    color: var(--ink-muted);
+    font-weight: normal;
+  }
+  .haken {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+  }
+  .haken label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+  }
   .abstand {
     margin-bottom: var(--space-4);
   }

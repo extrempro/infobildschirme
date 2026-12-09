@@ -21,6 +21,7 @@ test.describe('Rechte: Redaktion', () => {
       '/verwaltung/benutzer',
       '/verwaltung/einladungen',
       '/verwaltung/gruppen',
+      '/verwaltung/datenquelle',
       '/verwaltung/benutzer/00000000-0000-4000-8000-000000000000',
     ]) {
       const res = await page.goto(path);

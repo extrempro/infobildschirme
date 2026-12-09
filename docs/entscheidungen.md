@@ -2,6 +2,17 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Spielplan-API: feste Zuordnung, Anzeigegruppen, Einlass
+
+- Die Beispiel-Antwort und das JSON-Schema der API liegen vor. Statt einer Seite, auf der die IT API-Felder zuordnet (Spec 8.2 alt), ist die Zuordnung **fest im Code** (`spielplan/adapter.ts`): Das Schema steht fest, eine Oberfläche dafür wäre viel Aufwand für seltene Änderungen. Die Seite „Datenquelle“ zeigt Stand, Abruf-Protokoll, Abdeckung je Feld und Vorschau. Mit der Person abgestimmt.
+- Die Antwort hält sich nicht überall an ihr Schema (z. B. `category_id` als Zahl): Der Adapter liest tolerant, ignoriert unbekannte Felder und überspringt einzelne unlesbare Produktionen oder Termine (gezählt im Protokoll) statt den ganzen Abruf zu verwerfen. HTML in Texten wird zu Klartext; nur `http(s)`-Bilder.
+- Keine Produktions-ID in der API: Schlüssel aus Titel, Untertitel und Kategorie. Gleicher Schlüssel zweimal ergibt eine Produktion mit allen Terminen. Offener Punkt beim Hersteller der API.
+- Besetzung aus `cast`; fehlt sie, aus dem Eintrag „Cast“ im Leitungsteam. Das Leitungsteam ohne „Cast“.
+- **Anzeigegruppen** (`show_in_display_groups`) steuern, welche Termine eine Bildschirmgruppe zeigt; die IT ordnet sie je Gruppe zu. Mit der Person abgestimmt.
+- **Einlass** liefert die API nicht: fester Vorlauf je Bereich (kommt mit den Zeitplänen „aus dem Spielplan“). Mit der Person abgestimmt.
+- Abruf ohne Anmeldung; die **Adresse trägt die IT in der Verwaltung ein** (auf Wunsch der Person), `SPIELPLAN_URL` ist nur der Startwert ohne Eintrag. Weil die Oberfläche damit bestimmt, was der Worker abruft (SSRF), prüft er jede Verbindung: nur `http(s)`, keine Zugangsdaten, gesperrt sind Loopback, `0.0.0.0/8`, Link-Local (`169.254/16`, `fe80::/10`, dort liegen Cloud-Metadaten), Multicast – geprüft an der tatsächlich verwendeten IP (eigener DNS-Lookup bei der Verbindung, gegen DNS-Rebinding) und bei jeder Weiterleitung (höchstens 3). Interne Netze bleiben erlaubt, falls die API intern läuft. Loopback nur für die E2E-Tests (`SPIELPLAN_ERLAUBE_LOOPBACK=1`). Antwort höchstens 50 MB und 60 s; Plausibilitätsprüfung wie Spec 8.1; Abruf-Protokoll 30 Tage. Die Spielplan-Daten haben keinen Bereich (gelten für alle) und sind für die App nur lesbar; schreiben darf nur der Worker.
+- Bilder der API werden noch nicht geladen und umgerechnet – das kommt mit den Vorlagen (Etappe 2, nächster Schritt).
+
 ## 2026-12 – Deutsches Tastaturlayout am Player
 
 - `Keymap=de` in `mkosi.conf` wirkte nicht: Ohne Tastaturtabellen im Image bleibt die Konsole still beim US-Layout. Jetzt Pakete `kbd` und `console-data`, `/etc/vconsole.conf` mit `de-latin1-nodeadkeys` (ohne Tottasten, für Befehle angenehmer) und für die Kiosk-Oberfläche `XKB_DEFAULT_LAYOUT=de`/`nodeadkeys`. `mkosi.postinst.chroot` lässt den Bau scheitern, wenn die Tabelle fehlt – so fällt ein falsches Paket beim Bau auf, nicht am Gerät.

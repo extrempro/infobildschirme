@@ -10,8 +10,24 @@ import {
   standMelden,
 } from './lib/server/ca/erneuerung.ts';
 import type { Signierer } from './lib/server/manifest/signatur.ts';
+import { adressePruefen } from './lib/server/spielplan/holen.ts';
 
 const onlyMigrate = process.argv.includes('--nur-migrieren');
+
+/** Only for the E2E tests: the invented API runs on the same machine. */
+const spielplanLoopback = readSetting('SPIELPLAN_ERLAUBE_LOOPBACK') === '1';
+
+/**
+ * SPIELPLAN_URL (spec 8.1): start value as long as the IT has not entered an address in the
+ * admin UI. Checked like an entry there.
+ */
+function spielplanAdresse(): string | null {
+  const url = readSetting('SPIELPLAN_URL');
+  if (!url) return null;
+  const p = adressePruefen(url, spielplanLoopback);
+  if (!p.ok) throw new Error(`SPIELPLAN_URL: ${p.fehler}`);
+  return p.url;
+}
 
 async function main(): Promise<void> {
   const ownerUrl = databaseUrl('MIGRATION_DATABASE');
@@ -58,6 +74,8 @@ async function main(): Promise<void> {
     medienRoot,
     signierer,
     zertifikatePruefen,
+    spielplanUrl: spielplanAdresse(),
+    spielplanLoopback,
   });
   console.log('Worker bereit');
 
