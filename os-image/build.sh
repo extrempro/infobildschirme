@@ -1,7 +1,8 @@
 #!/bin/sh
 # Baut das Player-Image: Agent (Go) und Player-Oberfläche (Vite) aus diesem Repository,
-# danach das Debian-Image mit mkosi. Aufruf aus dem Repository: os-image/build.sh [Version] [--installer]
+# danach das Debian-Image mit mkosi. Aufruf aus dem Repository: os-image/build.sh [Version] [--installer] [--update]
 # --installer baut zusätzlich den Installations-Stick mit diesem Image (installer/, README.md).
+# --update baut zusätzlich das Update-Paket für Geräte mit A/B-Aufteilung (update-paket.sh).
 # Voraussetzungen: go, pnpm, mkosi (>= 25), Root-Rechte für mkosi. Ohne Debian-Rechner:
 # build-im-container.sh. Lokale Einstellungen (Server-Adresse, SSH-Schlüssel, VPN-Client …)
 # liegen in os-image/lokal/ (nicht im Repository) und überschreiben die Vorgaben aus dateien/.
@@ -9,10 +10,12 @@ set -eu
 cd "$(dirname "$0")"
 version="dev"
 installer=0
+update=0
 for arg in "$@"; do
   case "$arg" in
     --installer) installer=1 ;;
-    -*) echo "Fehler: unbekannte Option $arg (erlaubt: --installer)." >&2; exit 1 ;;
+    --update) update=1 ;;
+    -*) echo "Fehler: unbekannte Option $arg (erlaubt: --installer, --update)." >&2; exit 1 ;;
     *) version="$arg" ;;
   esac
 done
@@ -63,6 +66,22 @@ if [ -d lokal ]; then
     # shellcheck disable=SC1091 # liegt nur lokal vor
     . ./lokal/bau.conf
   fi
+fi
+
+# Image-Updates (Spec 6.6): Der Player prüft Update-Pakete gegen dieses Wurzel-Zertifikat der CA
+# aus dem Image (nicht gegen das aus der Kopplung, das auf der beschreibbaren Datenpartition liegt).
+wurzel="$staging/etc/infobildschirme/update-wurzel.pem"
+if [ -f "$wurzel" ]; then
+  if ! grep -q -- '-----BEGIN CERTIFICATE-----' "$wurzel" || grep -q -- 'PRIVATE KEY' "$wurzel"; then
+    echo "Fehler: lokal/etc/infobildschirme/update-wurzel.pem muss das Wurzel-Zertifikat sein (nur Zertifikat, kein Schlüssel)." >&2
+    exit 1
+  fi
+  chmod 0644 "$wurzel"
+elif [ "$update" = 1 ]; then
+  echo "Fehler: --update braucht lokal/etc/infobildschirme/update-wurzel.pem (Wurzel-Zertifikat der CA, siehe README.md)." >&2
+  exit 1
+else
+  echo "Hinweis: ohne lokal/etc/infobildschirme/update-wurzel.pem kann dieses Image keine Updates einspielen." >&2
 fi
 
 # Startbild: Logo aus lokal/ als PNG ins Plymouth-Thema (ohne Logo nur die Statuszeile).
@@ -226,6 +245,11 @@ if [ ! -f "$ziel" ]; then
   exit 1
 fi
 echo "Fertig: os-image/$ziel – auf den Datenträger schreiben, siehe README.md"
+
+# Update-Paket (optional): Systempartition und Kernel-Paket dieser Version, unsigniert.
+if [ "$update" = 1 ]; then
+  sh ./update-paket.sh "$ziel" "$version" "infobildschirme-update_${version}"
+fi
 
 # Installations-Stick (optional): eigenes kleines Image, das das Player-Image gepackt
 # mitbringt und auf den eingebauten Datenträger schreibt. Enthält damit dieselben

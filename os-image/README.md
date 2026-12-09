@@ -9,6 +9,7 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 | Teil | Umsetzung |
 |---|---|
 | A/B-Aufteilung (ab 0.10.0) | Per Installations-Stick mit „Gerät behalten“ aufspielen. `lsblk -o NAME,SIZE,PARTLABEL`: ESP 1 GB, `infobildschirme-system-<Version>` und `_empty` je 6 GB, `infobildschirme-var` mit dem Rest. `findmnt /` zeigt die Partition mit der Version. `apt-mark showhold` listet die Kernel-Pakete. `systemctl status infobildschirme-gesund`: „Keine gezählten Startversuche – nichts zu prüfen.“; `ls /run/infobildschirme/gesund` existiert, sobald die Anzeige läuft |
+| Image-Update (ab 0.11.0) | Update-Paket bauen, signieren und per SSH einspielen (siehe „Image-Update von Hand“). Danach startet der Player neu in der neuen Version: `findmnt /` und `cat /proc/cmdline` zeigen `infobildschirme-system-<neue Version>`, `journalctl -u infobildschirme-gesund -b` „Gesund nach … s.“; `lsblk -o NAME,PARTLABEL` zeigt die vorige Version auf der anderen Systempartition. Fehlerfall: ein Update, dessen Oberfläche nicht startet → drei Neustarts, dann wieder die vorige Version |
 | Drehung | Display hochkant, Bildschirm in der Verwaltung auf „Hochformat, um 90° gedreht“: nach dem nächsten Manifest startet der Kiosk neu und zeigt hochkant; Kopfstand → „270°“. `Strg+Alt+I` zeigt „Drehung 90°“. Video im Hochformat ruckelfrei? |
 | Installations-Stick | optional (`--installer`): eigenes kleines Debian-Image aus `installer/`, bringt das Player-Image gepackt mit und schreibt es nach Bestätigung auf den eingebauten Datenträger (siehe „Installations-Stick“) |
 | Bau | [`mkosi`](https://github.com/systemd/mkosi) aus `mkosi.conf`, Partitionen aus `repart/` (`build.sh` setzt die Version in den Namen der Systempartition und in `root=PARTLABEL=…`), Dateien aus `dateien/` und lokal aus `lokal/`; `build.sh` baut vorher Agent und Oberfläche aus diesem Repository |
@@ -38,6 +39,7 @@ Was nur euch betrifft, gehört **nicht ins Repository**, sondern nach `os-image/
 | `usr/lib/sysusers.d/it.conf` | Konto für die IT, z. B. `u it - "IT" /run/it /bin/bash`, dazu `m it it-admin` (SSH und `sudo`) und `m it systemd-journal` (Protokolle ohne `sudo` lesen) |
 | `etc/ssh/authorized_keys/<Konto>` | öffentliche SSH-Schlüssel der IT für dieses Konto, je Zeile einer |
 | `etc/infobildschirme/logo.svg` | optional: Logo für die Rückfall-Anzeige (siehe „Logo“) |
+| `etc/infobildschirme/update-wurzel.pem` | Wurzel-Zertifikat eurer CA (`wurzel.crt.pem`, **nur das Zertifikat**, nie den Schlüssel): Damit prüft der Player Image-Updates. Ohne die Datei kann das Image keine Updates einspielen; `--update` bricht dann ab |
 | `bau.conf` | nur für den Bau, kommt nicht ins Image: VPN-Client und WLAN (siehe unten) |
 
 ### VPN-Client (optional)
@@ -168,10 +170,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.10.1 --installer
+os-image/build-im-container.sh 0.11.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.10.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.11.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -185,6 +187,32 @@ Am Gerät startet ein Assistent statt einer Anmeldung:
 4. „Fertig … geschrieben und geprüft“: Stick abziehen, Enter schaltet aus. Bei jedem Fehler steht da, dass bzw. ob etwas geschrieben wurde.
 
 Der Stick wird nie verändert und lässt sich für beliebig viele Geräte nutzen. Er enthält dasselbe wie das Player-Image – **auch den VPN-Anmeldeschlüssel und ggf. den WLAN-Schlüssel**: wie das Image behandeln und nach dem Ausrollen löschen. Mit „Neu einrichten“ meldet sich ein Gerät beim ersten Start neu an und muss gekoppelt werden; mit „Gerät behalten“ nicht. Fällt zwischen Schreiben und Übernahme der Strom aus, ist die Identität verloren (dann neu koppeln und im VPN neu anmelden).
+
+### Image-Update von Hand (Geräte mit A/B-Aufteilung, ab 0.11.0)
+
+Bis die Verwaltung Updates verteilt (Spec 6.6, Schritte 4 und 5), spielt die IT ein Update von Hand ein. Das Gerät muss schon ein Image ab 0.11.0 mit `update-wurzel.pem` haben (einmal per Installations-Stick mit „Gerät behalten“).
+
+1. **Bauen** (Version höher als auf dem Gerät, höchstens 13 Zeichen):
+   ```sh
+   os-image/build-im-container.sh 0.11.1 --update
+   ```
+   Ergebnis: Ordner `os-image/ausgabe/infobildschirme-update_0.11.1/` mit `system.raw.zst`, `kernel.efi` und `inhalt.json` (Prüfsummen, noch nicht signiert). Ohne `/var` – also ohne VPN-Anmelde- und WLAN-Schlüssel.
+2. **Signieren** auf dem Server, im Worker-Container (dort liegt das Manifest-Zertifikat). Den Ordner auf den Server kopieren, dann im Ordner mit `docker-compose.yml`:
+   ```sh
+   docker compose run --rm --no-deps -T -v /pfad/infobildschirme-update_0.11.1:/update:ro \
+     worker node build-dienste/update-cli.js signieren /update > /pfad/infobildschirme-update_0.11.1/update.json
+   ```
+   Das prüft Prüfsummen und das entpackte System und gibt „Signiert: Update 0.11.1 …“ aus. Ohne gültige Prüfsummen wird nichts signiert.
+3. **Aufs Gerät** (per SSH als IT-Konto über das VPN):
+   ```sh
+   tar -C /pfad/infobildschirme-update_0.11.1 -cf - update.json system.raw.zst kernel.efi \
+     | ssh it@player-1f3e 'sudo tar -C /var/lib/infobildschirme-update -xf -'
+   ssh it@player-1f3e 'sudo infobildschirme-agent update-pruefen && sudo systemctl start infobildschirme-update'
+   ```
+   `update-pruefen` prüft Signatur (gegen `update-wurzel.pem`) und Prüfsummen, ohne etwas zu schreiben. Der Dienst schreibt in die freie Systempartition (dauert einige Minuten), prüft sie vom Datenträger und startet den Player neu. Bei einem Fehler startet er **nicht** neu: `journalctl -u infobildschirme-update`.
+4. **Nach dem Neustart** prüft `infobildschirme-gesund` die neue Version (bis 10 Minuten). Klappt das nicht, startet der Player neu; nach drei Versuchen nimmt das Bootmenü die vorige Version. Das Paket danach löschen: `sudo rm /var/lib/infobildschirme-update/*`.
+
+Abgelehnt wird: falsche Signatur oder fremde Wurzel, veränderte Dateien, dieselbe Version wie die laufende, ein Gerät ohne A/B-Aufteilung, und solange die laufende Version noch nicht bestätigt ist (Gesundheitsprüfung nach dem letzten Update läuft).
 
 ## Test am Mini-PC
 

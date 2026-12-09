@@ -1,6 +1,6 @@
 #!/bin/sh
 # Baut das Player-Image in einem Docker-Container – ohne Debian-Rechner (siehe README.md).
-# Aufruf aus dem Repository: os-image/build-im-container.sh [Version] [--installer]
+# Aufruf aus dem Repository: os-image/build-im-container.sh [Version] [--installer] [--update]
 # Voraussetzung: Docker (unter Windows: Docker Desktop mit WSL2, Aufruf aus WSL oder Git Bash).
 set -eu
 cd "$(dirname "$0")/.."

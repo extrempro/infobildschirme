@@ -10,7 +10,7 @@ Eigene Anwendung für Infobildschirme: Ein Server (SvelteKit, PostgreSQL) verwal
 - **Entscheidungen:** [`docs/entscheidungen.md`](docs/entscheidungen.md)
 - **Nachweise:** [Barrierefreiheit](docs/a11y-wcag22.md) · [Gebrauchstauglichkeit](docs/usability-iso9241.md) · [Sicherheit](docs/security/asvs-l2.md) · [Datenschutz](docs/datenschutz.md)
 
-> **Stand:** Etappe 1 umgesetzt (Version 0.10.1). Offen sind vor allem der erste Bau des Player-Images und der Test am Mini-PC ([Bericht](docs/etappe-1-bericht.md)).
+> **Stand:** Etappe 1 umgesetzt (Version 0.11.0). Offen sind vor allem der erste Bau des Player-Images und der Test am Mini-PC ([Bericht](docs/etappe-1-bericht.md)).
 
 ## Aufbau
 

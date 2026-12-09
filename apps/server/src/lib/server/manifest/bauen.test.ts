@@ -335,7 +335,7 @@ describe('Manifest je Player-Version', () => {
     expect(faehigkeiten('infobildschirme-agent/0.7.1')).toEqual({ vorlagen: true, drehung: false });
     expect(faehigkeiten('infobildschirme-agent/0.8.0')).toEqual({ vorlagen: true, drehung: true });
     expect(faehigkeiten('infobildschirme-agent/1.0.0')).toEqual({ vorlagen: true, drehung: true });
-    expect(faehigkeiten('infobildschirme-agent/0.10.1')).toEqual({ vorlagen: true, drehung: true });
+    expect(faehigkeiten('infobildschirme-agent/0.11.0')).toEqual({ vorlagen: true, drehung: true });
     expect(faehigkeiten('infobildschirme-agent/dev')).toEqual({ vorlagen: true, drehung: true });
   });
 
@@ -364,7 +364,7 @@ describe('Manifest je Player-Version', () => {
     expect('drehung' in mittel.bildschirm).toBe(false);
     expect(mittel.spielplan).toBeDefined();
 
-    hoch.player_version = 'infobildschirme-agent/0.10.1';
+    hoch.player_version = 'infobildschirme-agent/0.11.0';
     expect(manifestPruefen(manifestFuer(hoch, b)).bildschirm.drehung).toBe(270);
   });
 });

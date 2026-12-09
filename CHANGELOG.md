@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.11.0] – 2026-12-09
+
+### Hinzugefügt
+
+- **Image-Updates von Hand** (Spec 6.6, Schritt 3): `build.sh --update` baut ein Update-Paket (Systempartition und Kernel-Paket, ohne `/var`), der Server signiert es (`update-cli signieren` im Worker-Container), der Player spielt es per `infobildschirme-update.service` in die freie Systempartition ein und startet mit drei Versuchen neu; schlägt die Gesundheitsprüfung fehl, kommt die vorige Version zurück. Ablauf in `os-image/README.md`.
+- Neue lokale Datei `etc/infobildschirme/update-wurzel.pem` (Wurzel-Zertifikat der CA): Nur Images mit dieser Datei können Updates einspielen. **Für das erste Image mit Updates einmal per Installations-Stick mit „Gerät behalten“ aufspielen.**
+
 ## [0.10.1] – 2026-12-09
 
 ### Behoben

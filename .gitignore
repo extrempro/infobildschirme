@@ -23,3 +23,4 @@ os-image/mkosi.cache/
 os-image/mkosi.builddir/
 os-image/lokal/
 os-image/ausgabe/
+os-image/infobildschirme-update_*/

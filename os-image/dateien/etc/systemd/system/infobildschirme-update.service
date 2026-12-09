@@ -1,0 +1,26 @@
+# Image-Update einspielen (Spec 6.6): prüft das Paket in /var/lib/infobildschirme-update gegen
+# das Wurzel-Zertifikat im Image (/etc/infobildschirme/update-wurzel.pem), schreibt es in die
+# freie Systempartition, legt das Kernel-Paket mit drei Startversuchen ins Bootmenü und startet
+# neu. Das laufende System bleibt unberührt; scheitert etwas, kein Neustart.
+# Start von Hand: sudo systemctl start infobildschirme-update (os-image/README.md).
+[Unit]
+Description=Infobildschirme: Image-Update einspielen
+Documentation=https://github.com/extrempro/infobildschirme/blob/main/os-image/README.md
+# Nicht während einer Gesundheitsprüfung nach dem letzten Update.
+After=infobildschirme-gesund.service
+SuccessAction=reboot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/infobildschirme-agent update-einspielen /var/lib/infobildschirme-update
+RuntimeDirectory=infobildschirme-update
+RuntimeDirectoryMode=0700
+TimeoutStartSec=1h
+# Braucht Partitionen, Startpartition und sfdisk – sonst nichts.
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectHome=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+SystemCallArchitectures=native

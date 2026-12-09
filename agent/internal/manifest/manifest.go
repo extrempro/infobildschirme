@@ -106,22 +106,21 @@ func parseChain(chainPEM string) ([]*x509.Certificate, error) {
 		certs = append(certs, cert)
 	}
 	if len(certs) == 0 {
-		return nil, errors.New("Manifest ohne Zertifikat")
+		return nil, errors.New("ohne Zertifikat")
 	}
 	return certs, nil
 }
 
-// Verify checks the envelope against the root CA from the pairing and returns the
-// parsed content: certificate chain with the usage codeSigning, signature over the
-// bytes of Inhalt, version = first 32 hex digits of their SHA-256, known schema, and
-// consistent file references.
-func Verify(env *Envelope, roots *x509.CertPool, now time.Time) (*Content, error) {
+// VerifySignature checks the envelope against the root CA: certificate chain with the
+// usage codeSigning, signature over the bytes of Inhalt and version = first 32 hex digits
+// of their SHA-256. Manifests and update packages (package update) share this envelope.
+func VerifySignature(env *Envelope, roots *x509.CertPool, now time.Time) error {
 	if !versionRe.MatchString(env.Version) {
-		return nil, errors.New("Manifest: ungültige Version")
+		return errors.New("ungültige Version")
 	}
 	certs, err := parseChain(env.Zertifikat)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	intermediates := x509.NewCertPool()
 	for _, c := range certs[1:] {
@@ -134,22 +133,31 @@ func Verify(env *Envelope, roots *x509.CertPool, now time.Time) (*Content, error
 		CurrentTime:   now,
 		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageCodeSigning},
 	}); err != nil {
-		return nil, fmt.Errorf("Manifest: Zertifikat nicht vertrauenswürdig: %w", err)
+		return fmt.Errorf("Zertifikat nicht vertrauenswürdig: %w", err)
 	}
 	pub, ok := leaf.PublicKey.(*ecdsa.PublicKey)
 	if !ok {
-		return nil, errors.New("Manifest: Zertifikat ohne EC-Schlüssel")
+		return errors.New("Zertifikat ohne EC-Schlüssel")
 	}
 	sig, err := base64.StdEncoding.DecodeString(env.Signatur)
 	if err != nil {
-		return nil, errors.New("Manifest: Signatur nicht lesbar")
+		return errors.New("Signatur nicht lesbar")
 	}
 	sum := sha256.Sum256([]byte(env.Inhalt))
 	if !ecdsa.VerifyASN1(pub, sum[:], sig) {
-		return nil, errors.New("Manifest: Signatur stimmt nicht")
+		return errors.New("Signatur stimmt nicht")
 	}
 	if hex.EncodeToString(sum[:])[:32] != env.Version {
-		return nil, errors.New("Manifest: Version passt nicht zum Inhalt")
+		return errors.New("Version passt nicht zum Inhalt")
+	}
+	return nil
+}
+
+// Verify checks the envelope against the root CA from the pairing (VerifySignature) and
+// returns the parsed content: known schema and consistent file references.
+func Verify(env *Envelope, roots *x509.CertPool, now time.Time) (*Content, error) {
+	if err := VerifySignature(env, roots, now); err != nil {
+		return nil, fmt.Errorf("Manifest: %w", err)
 	}
 	var c Content
 	if err := json.Unmarshal([]byte(env.Inhalt), &c); err != nil {

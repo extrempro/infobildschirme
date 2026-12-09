@@ -4,7 +4,7 @@ FROM node:24-trixie
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      mkosi golang-go git ca-certificates zstd \
+      mkosi golang-go git ca-certificates zstd mtools python3 \
       apt debian-archive-keyring systemd systemd-container \
  && rm -rf /var/lib/apt/lists/* \
  && corepack enable \

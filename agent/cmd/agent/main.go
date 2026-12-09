@@ -32,6 +32,9 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "update-pruefen" || os.Args[1] == "update-einspielen") {
+		os.Exit(updateCommand(os.Args[1], os.Args[2:], os.Stdout, os.Stderr))
+	}
 	showVersion := flag.Bool("version", false, "Version ausgeben und beenden")
 	flag.Parse()
 	if *showVersion {
