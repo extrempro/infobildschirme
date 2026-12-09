@@ -2,6 +2,16 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Vorlagen „Fokus“ und „Heute“ (Etappe 2b)
+
+- **Manifest:** Vorlagen-Folien tragen nur ihre Einstellungen; die Daten kommen als Schnappschuss `spielplan` ins Manifest (Termine der Anzeigegruppen der Gruppe ab heute 0 Uhr für 30 Tage, die nötigen Produktionen, Bilder nur für Fokus-Folien mit Bild). Der Player berechnet daraus selbst, was gilt – vergangene Termine fallen weg, auch offline. Das Feld fehlt, solange keine Vorlage eingeplant ist: Ältere Player (Agent und Oberfläche vor 0.7.0) lehnen Manifeste mit Vorlagen ab und behalten den letzten Stand; ohne Vorlagen laufen sie unverändert weiter. Zeitstempel ist der letzte Abruf mit Änderungen, damit sich die Version nicht alle 5 Minuten ändert.
+- **Bilder der API:** einmal geladen über denselben SSRF-geschützten Abruf wie die API (höchstens 20 MB, 30 s, nur JPEG/PNG/WebP, Inhalt mit sharp geprüft), sofort in die Bildbereiche der Vorlage geschnitten (quer 730 × 1080, hoch 1080 × 768) und als Datei abgelegt. Die API liefert keinen Fokuspunkt; der Ausschnitt folgt dem auffälligsten Bildteil (sharp „attention“). Nur aktive Produktionen mit kommenden Terminen, 40 je Lauf; nach einem Fehler neuer Versuch nach 6 Stunden, ein funktionierendes altes Bild bleibt bis dahin. Ein eigenes Ersatzbild und die Warnung bei zu kleinem Bild (Spec 8.1) folgen.
+- **Was erscheint:** Kartenstatus nur „Ausverkauft“ und „Restkarten“ (andere Werte der API, z. B. „Tickets“, nicht). Hinweis am Termin: der kurzfristige Hinweis der API, sonst die Terminart außer „Vorstellung“ (die Regeln je Terminart, Spec 8.1, folgen). Spielstätte im Kopf von Fokus nur, wenn alle gezeigten Termine dort sind. Leitungsteam: höchstens 4 Rollen. Die Besetzung zeigt die Vorlage nicht (Design-Bausteine „ScreenFocus“ ohne Besetzung). Bildnachweis mit „Foto: “ in 22 px neben dem Bild, nie darauf (Design-Bausteine).
+- **Heute:** zeigt nur Vorstellungen, die noch nicht begonnen haben; der Tag richtet sich nach Europe/Berlin. Mehr Zeilen als Platz (quer 8, hoch 16): Seiten teilen sich die Dauer der Folie.
+- **Ohne Inhalt:** Fokus ohne kommende Termine – überspringen (Vorgabe) oder ohne Termine zeigen; Heute ohne weitere Vorstellung – Hinweis (Vorgabe) oder überspringen. Eine Produktion, die nicht mehr in der API ist, wird immer übersprungen; die Verwaltung zeigt dazu einen Hinweis an der Folie. Bleibt keine Folie übrig, kommt der Rückfall.
+- **Überschreiben:** In v1 nur Titel und Untertitel (Fokus). Weitere Felder bei Bedarf.
+- **Offen (Design):** Die Adresse unten rechts aus „ScreenFocus“ hat keine Datenquelle (weder API noch Einstellung) und fehlt deshalb; das Logo kommt vom Gerät wie beim Rückfall. Eine Vorschau der Vorlagen in der Verwaltung folgt mit dem Playlist-Assistenten.
+
 ## 2026-12 – Installations-Stick für eMMC-Geräte
 
 - Fest verlöteter eMMC ließ sich bisher nur mit Live-Linux, zweitem Stick und `dd` von Hand bespielen – fehleranfällig (falsches Ziel) und nichts für Kolleginnen und Kollegen vor Ort. Auf Wunsch der Person: ein eigener Stick aus demselben Bau (`build.sh --installer`), nicht Ventoy (wäre schneller, aber weiter von Hand und mit offener Frage, ob das Live-System die Stick-Partition einhängt).

@@ -1,0 +1,272 @@
+import type { FokusFolie, HeuteFolie, Manifest, SpielplanTermin } from '@infobildschirme/manifest';
+import { expect, test, type Page } from '@playwright/test';
+import { expectNoSeriousA11yViolations } from '../tests/a11y.ts';
+import { agent, beispiel, FOLIE, PLAYLIST, type AgentZustand, type Ausrichtung } from './agent.ts';
+
+// Templates „Produktion im Fokus“ and „Heute im Spielplan“ (spec 7.4) against example
+// manifests. 13.01.2027 is a Wednesday; Europe/Berlin is UTC+1.
+const um = (uhrzeit: string, tag = '2027-01-13') => new Date(`${tag}T${uhrzeit}:00+01:00`);
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const X = id(401);
+const Y = id(402);
+const FOKUS = id(311);
+const HEUTE = id(312);
+const LANG =
+  'Die außerordentlich lange Geschichte vom Kapitän, der sein Schiff in der Wüste verlor und es wiederfand';
+
+const termin = (
+  nr: string,
+  produktion: string,
+  beginn: string,
+  e: Partial<SpielplanTermin> = {},
+): SpielplanTermin => ({
+  id: nr,
+  produktion,
+  beginn: new Date(beginn).toISOString(),
+  ende: null,
+  spielstaette: 'Großes Haus',
+  kartenstatus: null,
+  hinweis: null,
+  ...e,
+});
+
+function fokus(e: Partial<FokusFolie> = {}): FokusFolie {
+  return {
+    id: FOKUS,
+    art: 'vorlage',
+    vorlage: 'fokus',
+    dauer_ms: 12_000,
+    produktion: X,
+    termine: 3,
+    bild: true,
+    leer: 'ueberspringen',
+    titel: null,
+    untertitel: null,
+    ...e,
+  };
+}
+
+function heute(e: Partial<HeuteFolie> = {}): HeuteFolie {
+  return {
+    id: HEUTE,
+    art: 'vorlage',
+    vorlage: 'heute',
+    dauer_ms: 20_000,
+    spielstaette: null,
+    leer: 'hinweis',
+    ...e,
+  };
+}
+
+/** Example manifest with the given slides and a Spielplan snapshot. */
+function manifest(
+  ausrichtung: Ausrichtung,
+  folien: Manifest['playlists'][number]['folien'],
+  e: { titel?: string; termine?: SpielplanTermin[] } = {},
+): Manifest {
+  const m = structuredClone(beispiel(ausrichtung).manifest);
+  const bild = m.dateien[0]!.sha256;
+  m.playlists = [{ id: PLAYLIST, name: 'Foyer', folien }];
+  m.spielplan = {
+    stand: '2027-01-13T07:00:00.000Z',
+    produktionen: [
+      {
+        id: X,
+        titel: e.titel ?? 'Produktion X',
+        untertitel: 'Oper in drei Akten',
+        leitung: [
+          { rolle: 'Musikalische Leitung', namen: ['[Name]'] },
+          { rolle: 'Inszenierung', namen: ['[Name]'] },
+        ],
+        bild: { datei: bild, nachweis: '[Name]', alt: 'Szene auf der Bühne' },
+      },
+      { id: Y, titel: 'Produktion Y', untertitel: 'Ballett', leitung: [], bild: null },
+    ],
+    termine: e.termine ?? [
+      termin('100', X, '2027-01-12T19:00:00+01:00'),
+      termin('101', X, '2027-01-13T19:30:00+01:00', {
+        hinweis: 'Premiere',
+        kartenstatus: 'Restkarten',
+      }),
+      termin('102', X, '2027-01-16T19:00:00+01:00'),
+      termin('103', X, '2027-01-17T16:00:00+01:00', { kartenstatus: 'Ausverkauft' }),
+      termin('104', X, '2027-01-20T19:00:00+01:00'),
+      termin('201', Y, '2027-01-13T18:00:00+01:00', { spielstaette: 'Studio' }),
+      termin('202', Y, '2027-01-13T09:00:00+01:00', { spielstaette: 'Studio' }),
+    ],
+  };
+  return m;
+}
+
+async function starten(page: Page, z: AgentZustand, m: Manifest, zeit = um('10:00')) {
+  z.manifest = m;
+  await page.clock.install({ time: zeit });
+  await page.goto('/');
+}
+
+const oben = (page: Page) => page.getByTestId('wiedergabe').locator('.folie').last();
+
+test.describe('Vorlagen', () => {
+  let ausrichtung: Ausrichtung;
+  test.beforeEach(({ page: _page }, info) => {
+    ausrichtung = info.project.name as Ausrichtung;
+  });
+
+  test('Fokus zeigt Produktion, Team, die nächsten Termine und das Bild mit Nachweis', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    z.status.logo = true;
+    await starten(page, z, manifest(ausrichtung, [fokus()]));
+    const f = page.getByTestId('vorlage-fokus');
+    await expect(f.getByRole('heading', { level: 1 })).toHaveText('Produktion X');
+    // short title in the largest step (112 px at 1080 px short edge)
+    await expect(f).toHaveAttribute('data-titel-px', '112');
+    const groesse = await f
+      .getByRole('heading', { level: 1 })
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    expect(groesse).toBeCloseTo(112 * (Math.min(...Object.values(page.viewportSize()!)) / 1080), 0);
+    await expect(f).toContainText('Oper in drei Akten');
+    await expect(f).toContainText('Musikalische Leitung [Name] · Inszenierung [Name]');
+    await expect(f).toContainText('Großes Haus');
+    // past performance (12.1.) hidden, at most three
+    const zeilen = f.locator('tbody tr');
+    await expect(zeilen).toHaveCount(3);
+    await expect(zeilen.nth(0)).toHaveText(/Mi\s*13\.1\.\s*19:30\s*Premiere · Restkarten/);
+    await expect(zeilen.nth(1)).toHaveText(/Sa\s*16\.1\.\s*19:00/);
+    await expect(zeilen.nth(2)).toHaveText(/So\s*17\.1\.\s*16:00\s*Ausverkauft/);
+    const bild = f.locator('img.bild');
+    await expect(bild).toHaveAttribute('alt', 'Szene auf der Bühne');
+    await expect(bild).toHaveJSProperty('complete', true);
+    await expect(page.getByTestId('nachweis')).toHaveText('Foto: [Name]');
+    await expect(f.locator('img.logo')).toBeVisible();
+    // Never text on the image: credit and text lie outside the image box.
+    const b = (await bild.boundingBox())!;
+    for (const el of [page.getByTestId('nachweis'), f.getByRole('heading', { level: 1 })]) {
+      const t = (await el.boundingBox())!;
+      const ueberlappt =
+        t.x < b.x + b.width && t.x + t.width > b.x && t.y < b.y + b.height && t.y + t.height > b.y;
+      expect(ueberlappt).toBe(false);
+    }
+    if (ausrichtung === 'hoch') {
+      const titel = (await f.getByRole('heading', { level: 1 }).boundingBox())!;
+      expect(titel.y).toBeGreaterThan(b.y + b.height - 1);
+    }
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test('Fokus: langer Titel wird kleiner statt gekürzt und bleibt im Bild', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    await starten(page, z, manifest(ausrichtung, [fokus({ termine: 5 })], { titel: LANG }));
+    const f = page.getByTestId('vorlage-fokus');
+    const titel = f.getByRole('heading', { level: 1 });
+    await expect(titel).toHaveText(LANG);
+    await expect(f).not.toHaveAttribute('data-titel-px', '112');
+    const passt = await titel.evaluate((el) => el.scrollWidth <= el.clientWidth);
+    expect(passt).toBe(true);
+    const viewport = page.viewportSize()!;
+    const unten = (await f.locator('tbody tr').last().boundingBox())!;
+    expect(unten.y + unten.height).toBeLessThanOrEqual(viewport.height);
+  });
+
+  test('Fokus ohne Bild und mit eigenem Titel', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    await starten(page, z, manifest(ausrichtung, [fokus({ bild: false, titel: 'Eigener Titel' })]));
+    const f = page.getByTestId('vorlage-fokus');
+    await expect(f.getByRole('heading', { level: 1 })).toHaveText('Eigener Titel');
+    await expect(f.locator('img.bild')).toHaveCount(0);
+    await expect(page.getByTestId('nachweis')).toHaveCount(0);
+  });
+
+  test('Fokus ohne kommende Termine: übersprungen oder ohne Termine gezeigt', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(
+      ausrichtung,
+      [
+        fokus(),
+        {
+          id: FOLIE.a,
+          art: 'bild',
+          dauer_ms: 5000,
+          datei: beispiel(ausrichtung).manifest.dateien[0]!.sha256,
+        },
+      ],
+      { termine: [termin('100', X, '2027-01-12T19:00:00+01:00')] },
+    );
+    await starten(page, z, m);
+    // skipped: the image plays, the template never appears
+    await expect(oben(page)).toHaveAttribute('data-folie', FOLIE.a);
+    await page.clock.runFor(5_500);
+    await expect(oben(page)).toHaveAttribute('data-folie', FOLIE.a);
+    await expect(page.getByTestId('vorlage-fokus')).toHaveCount(0);
+
+    z.manifest = manifest(ausrichtung, [fokus({ leer: 'zeigen' })], {
+      termine: [termin('100', X, '2027-01-12T19:00:00+01:00')],
+    });
+    z.status.manifest_version = 'v2';
+    await page.clock.runFor(2_500);
+    const f = page.getByTestId('vorlage-fokus');
+    await expect(f.getByRole('heading', { level: 1 })).toHaveText('Produktion X');
+    await expect(f.locator('table')).toHaveCount(0);
+  });
+
+  test('nur eine übersprungene Vorlage: Rückfall statt schwarzem Bild', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    await starten(page, z, manifest(ausrichtung, [fokus({ produktion: id(999) })]));
+    await expect(page.getByTestId('rueckfall')).toBeVisible();
+  });
+
+  test('Heute listet die noch kommenden Vorstellungen nach Uhrzeit', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    await starten(page, z, manifest(ausrichtung, [heute()]));
+    const h = page.getByTestId('vorlage-heute');
+    await expect(h.getByRole('heading', { level: 1 })).toHaveText(
+      'Heute im Spielplan · Mittwoch, 13.1.',
+    );
+    await expect(h).toContainText('10:00');
+    const zeilen = h.locator('tbody tr');
+    // 09:00 is over; 18:00 and 19:30 remain
+    await expect(zeilen).toHaveCount(2);
+    await expect(zeilen.nth(0)).toHaveText(/18:00\s*Produktion Y · Ballett\s*Studio/);
+    await expect(zeilen.nth(1)).toHaveText(
+      /19:30\s*Produktion X.*Großes Haus\s*Premiere · Restkarten/,
+    );
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test('Heute: nichts mehr heute zeigt den Hinweis', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    await starten(page, z, manifest(ausrichtung, [heute()]), um('20:00'));
+    await expect(page.getByTestId('heute-leer')).toHaveText('Heute keine weiteren Vorstellungen.');
+  });
+
+  test('Heute blättert bei vielen Zeilen seitenweise, ohne zu scrollen', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    const viele = Array.from({ length: 20 }, (_, i) =>
+      termin(
+        String(300 + i),
+        Y,
+        `2027-01-13T${String(11 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}:00+01:00`,
+      ),
+    );
+    await starten(page, z, manifest(ausrichtung, [heute()], { termine: viele }));
+    const seite = page.getByTestId('heute-seite');
+    const gesamt = ausrichtung === 'hoch' ? 2 : 3;
+    await expect(seite).toHaveText(`Seite 1 von ${gesamt}`);
+    await expect(page.getByTestId('vorlage-heute').locator('tbody tr').first()).toContainText(
+      '11:00',
+    );
+    await page.clock.runFor(Math.ceil(20_000 / gesamt) + 100);
+    await expect(seite).toHaveText(`Seite 2 von ${gesamt}`);
+    const scrollt = await page.evaluate(
+      () => document.documentElement.scrollHeight > window.innerHeight,
+    );
+    expect(scrollt).toBe(false);
+    const letzte = (await page
+      .getByTestId('vorlage-heute')
+      .locator('tbody tr')
+      .last()
+      .boundingBox())!;
+    expect(letzte.y + letzte.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  });
+});

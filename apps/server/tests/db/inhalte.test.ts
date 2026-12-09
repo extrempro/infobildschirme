@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withContext, type DbContext } from '../../src/lib/server/db/context.ts';
 import {
   addFolie,
+  addVorlage,
   createEintrag,
   createMedium,
   createPlaylist,
@@ -17,7 +18,10 @@ import {
   removeFolie,
   setAbschaltzeit,
   setDauer,
+  updateVorlage,
 } from '../../src/lib/server/inhalte.ts';
+import { bestandLaden, manifestFuer } from '../../src/lib/server/manifest/bauen.ts';
+import { manifestPruefen } from '@infobildschirme/manifest';
 import { createTestDb, type TestDb } from './setup.ts';
 
 const red = { id: '00000000-0000-4000-8000-000000000002', anzeigename: '[Name Redaktion]' };
@@ -170,7 +174,7 @@ describe('Folien', () => {
       /zwischen 3 und 600/,
     );
     await expect(inA((c) => setDauer(c, p.id, folien[2]!.id, 20))).rejects.toThrow(
-      /nur bei Bildern/,
+      /nur bei Bildern und Vorlagen/,
     );
 
     await inA((c) => removeFolie(c, p.id, folien[0]!.id, red, null));
@@ -298,5 +302,155 @@ describe('Rechte der Rollen', () => {
         "SELECT * FROM gateway_manifest('00000000-0000-4000-8000-000000000000')",
       ),
     ).resolves.toMatchObject({ rowCount: 0 });
+  });
+});
+
+describe('Vorlagen-Folien', () => {
+  it('Fokus und Heute: anlegen, ändern, Hinweise, Dauer, Manifest mit Schnappschuss', async () => {
+    const prod = await db.owner.query<{ id: string }>(
+      `INSERT INTO spielplan_produktionen (schluessel, titel, untertitel, leitung)
+       VALUES (md5('vorlage-x'), 'Produktion X', 'Oper', '[{"rolle":"Inszenierung","namen":["[Name]"]}]')
+       RETURNING id`,
+    );
+    const x = prod.rows[0]!.id;
+    await db.owner.query(
+      `INSERT INTO spielplan_termine (auff_nr, produktion_id, beginn, spielstaette, kartenstatus, anzeigegruppen)
+       VALUES ('v1', $1, now() + interval '2 days', 'Großes Haus', 'Ausverkauft', '{Anzeigegruppe 1}'),
+              ('v2', $1, now() + interval '3 days', 'Großes Haus', 'Tickets', '{Anzeigegruppe 2}')`,
+      [x],
+    );
+    const p = await inA((c) =>
+      createPlaylist(
+        c,
+        { bereichId: bereichA, name: 'Mit Vorlagen', ausrichtung: 'beides' },
+        red,
+        null,
+      ),
+    );
+    const fokus = {
+      vorlage: 'fokus' as const,
+      produktion: x,
+      termine: 2,
+      bild: true,
+      leer: 'ueberspringen' as const,
+      titel: null,
+      untertitel: null,
+    };
+    const f = await inA((c) => addVorlage(c, p.id, fokus, red, null));
+    await inA((c) =>
+      addVorlage(c, p.id, { vorlage: 'heute', spielstaette: null, leer: 'hinweis' }, red, null),
+    );
+    // unknown production is refused
+    await expect(
+      inA((c) =>
+        addVorlage(
+          c,
+          p.id,
+          { ...fokus, produktion: '00000000-0000-4000-8000-000000000999' },
+          red,
+          null,
+        ),
+      ),
+    ).rejects.toThrow(InhaltFehler);
+
+    let liste = (await inA((c) => getPlaylist(c, p.id)))!.folienliste;
+    expect(liste.map((z) => [z.art, z.vorlage, z.produktion, z.produktion_termine])).toEqual([
+      ['vorlage', 'fokus', 'Produktion X', 2],
+      ['vorlage', 'heute', null, 0],
+    ]);
+    expect(liste[0]!.produktion_bild).toBe(false);
+    await inA((c) => setDauer(c, p.id, f.id, 15));
+    await inA((c) => updateVorlage(c, p.id, f.id, { ...fokus, titel: 'Eigener Titel' }, red, null));
+    liste = (await inA((c) => getPlaylist(c, p.id)))!.folienliste;
+    expect(liste[0]!.einstellungen).toMatchObject({ titel: 'Eigener Titel', termine: 2 });
+    expect(liste[0]!.dauer_ms).toBe(15_000);
+    // the kind of template cannot change
+    await expect(
+      inA((c) =>
+        updateVorlage(
+          c,
+          p.id,
+          f.id,
+          { vorlage: 'heute', spielstaette: null, leer: 'hinweis' },
+          red,
+          null,
+        ),
+      ),
+    ).rejects.toThrow(/gibt es nicht mehr/);
+
+    // Area B sees neither the slides nor can change them.
+    const fremd = await withContext(db.appPool, ctx([bereichB]), (c) => getPlaylist(c, p.id));
+    expect(fremd).toBeNull();
+
+    // Manifest of a screen in a group with display group 1
+    const g = await db.owner.query<{ id: string }>(
+      `INSERT INTO gruppen (bereich_id, name, anzeigegruppen)
+       VALUES ($1, 'Vorlagen', '{Anzeigegruppe 1}') RETURNING id`,
+      [bereichA],
+    );
+    const gruppe = g.rows[0]!.id;
+    await inA((c) =>
+      createEintrag(
+        c,
+        {
+          gruppeId: gruppe,
+          playlistId: p.id,
+          tage: [1, 2, 3, 4, 5, 6, 7],
+          von: '00:00',
+          bis: '24:00',
+        },
+        red,
+        null,
+      ),
+    );
+    const ort = await db.owner.query<{ id: string }>(
+      "INSERT INTO standorte (kuerzel, name) VALUES ('standort-v', 'Standort V') RETURNING id",
+    );
+    const b = await db.owner.query<{ id: string }>(
+      `INSERT INTO bildschirme (bereich_id, gruppe_id, standort_id, name, ausrichtung, aufloesung)
+       VALUES ($1, $2, $3, 'Vorlagen-Test', 'quer', '1920x1080') RETURNING id`,
+      [bereichA, gruppe, ort.rows[0]!.id],
+    );
+    const bestand = await bestandLaden(db.jobsPool);
+    const zeile = bestand.bildschirme.find((z) => z.id === b.rows[0]!.id)!;
+    const m = manifestPruefen(manifestFuer(zeile, bestand));
+    expect(m.playlists[0]!.folien.map((z) => (z.art === 'vorlage' ? z.vorlage : z.art))).toEqual([
+      'fokus',
+      'heute',
+    ]);
+    expect(m.playlists[0]!.folien[0]).toMatchObject({ titel: 'Eigener Titel', dauer_ms: 15_000 });
+    expect(m.spielplan!.termine.map((t) => [t.id, t.kartenstatus])).toEqual([
+      ['v1', 'Ausverkauft'],
+    ]);
+    expect(m.spielplan!.produktionen.map((z) => [z.titel, z.bild])).toEqual([
+      ['Produktion X', null],
+    ]);
+  });
+
+  it('die Datenbank lässt keine Vorlage mit Medium und kein Medium ohne Medium zu', async () => {
+    await expect(
+      db.owner.query("INSERT INTO folien (bereich_id, art, dauer_ms) VALUES ($1, 'bild', 1000)", [
+        bereichA,
+      ]),
+    ).rejects.toThrow(/folien_vorlage_medium_check/);
+    await expect(
+      db.owner.query(
+        "INSERT INTO folien (bereich_id, art, vorlage, dauer_ms) VALUES ($1, 'vorlage', 'woche', 1000)",
+        [bereichA],
+      ),
+    ).rejects.toThrow(/vorlage_check/);
+  });
+
+  it('Spielplan-Bilder schreibt nur der Worker', async () => {
+    await expect(
+      db.appPool.query(
+        "INSERT INTO spielplan_bilder (produktion_id, url, status) SELECT id, 'https://example.com/a.jpg', 'fehler' FROM spielplan_produktionen LIMIT 1",
+      ),
+    ).rejects.toThrow(/permission denied/);
+    await db.jobsPool.query(
+      "INSERT INTO spielplan_bilder (produktion_id, url, status, fehler) SELECT id, 'https://example.com/a.jpg', 'fehler', 'Test' FROM spielplan_produktionen LIMIT 1",
+    );
+    const r = await db.appPool.query('SELECT count(*)::int AS n FROM spielplan_bilder');
+    expect(r.rows[0].n).toBe(1);
   });
 });

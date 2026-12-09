@@ -1,0 +1,182 @@
+// Data of the template slides (spec 7.4), computed on the player from the Spielplan snapshot
+// of the manifest at the current moment – also offline. Past performances are left out;
+// a slide without anything to show is skipped or shows a note, as set in the admin UI.
+import type {
+  FokusFolie,
+  Folie,
+  HeuteFolie,
+  Manifest,
+  SpielplanTermin,
+} from '@infobildschirme/manifest';
+import { medienUrl } from './wiedergabe.ts';
+
+export interface TerminAnzeige {
+  id: string;
+  /** „Sa“ */
+  wochentag: string;
+  /** „23.1.“ */
+  datum: string;
+  /** „19:00“ */
+  uhrzeit: string;
+  /** Note and ticket state, e.g. „Premiere · Restkarten“ */
+  hinweis: string | null;
+}
+
+export interface FokusDaten {
+  titel: string;
+  untertitel: string | null;
+  spielstaette: string | null;
+  leitung: string | null;
+  termine: TerminAnzeige[];
+  bild: { url: string; nachweis: string | null; alt: string } | null;
+}
+
+export interface HeuteZeile {
+  id: string;
+  uhrzeit: string;
+  titel: string;
+  untertitel: string | null;
+  spielstaette: string | null;
+  hinweis: string | null;
+}
+
+export interface HeuteDaten {
+  /** „Mittwoch, 13.1.“ */
+  datum: string;
+  zeilen: HeuteZeile[];
+}
+
+function teile(d: Date, zeitzone: string) {
+  const t = Object.fromEntries(
+    new Intl.DateTimeFormat('de-DE', {
+      timeZone: zeitzone,
+      weekday: 'short',
+      day: 'numeric',
+      month: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(d)
+      .map((p) => [p.type, p.value]),
+  );
+  return {
+    wochentag: String(t.weekday).replace('.', ''),
+    datum: `${t.day}.${t.month}.`,
+    tag: `${t.year}-${t.month}-${t.day}`,
+    uhrzeit: `${t.hour}:${t.minute}`,
+  };
+}
+
+function hinweis(t: SpielplanTermin): string | null {
+  const teileListe = [t.hinweis, t.kartenstatus].filter((x): x is string => !!x);
+  return teileListe.length > 0 ? teileListe.join(' · ') : null;
+}
+
+function kommende(m: Manifest, jetzt: Date): SpielplanTermin[] {
+  return (m.spielplan?.termine ?? [])
+    .filter((t) => new Date(t.beginn).getTime() > jetzt.getTime())
+    .sort((a, b) => a.beginn.localeCompare(b.beginn) || a.id.localeCompare(b.id));
+}
+
+/** Data of a "Fokus" slide; null = skip (production gone, or no dates and set to skip). */
+export function fokusDaten(m: Manifest, f: FokusFolie, jetzt: Date): FokusDaten | null {
+  const p = m.spielplan?.produktionen.find((x) => x.id === f.produktion);
+  if (!p) return null;
+  const alle = kommende(m, jetzt).filter((t) => t.produktion === p.id);
+  if (alle.length === 0 && f.leer === 'ueberspringen') return null;
+  const zone = m.bildschirm.zeitzone;
+  const termine = alle.slice(0, f.termine);
+  const orte = [
+    ...new Set((termine.length > 0 ? termine : alle.slice(0, 1)).map((t) => t.spielstaette)),
+  ];
+  return {
+    titel: f.titel ?? p.titel,
+    untertitel: f.untertitel ?? p.untertitel,
+    // One venue for all dates shown: in the head; several: none (it would mislead).
+    spielstaette: orte.length === 1 ? (orte[0] ?? null) : null,
+    leitung:
+      p.leitung.length > 0
+        ? p.leitung.map((l) => `${l.rolle} ${l.namen.join(', ')}`).join(' · ')
+        : null,
+    termine: termine.map((t) => {
+      const z = teile(new Date(t.beginn), zone);
+      return {
+        id: t.id,
+        wochentag: z.wochentag,
+        datum: z.datum,
+        uhrzeit: z.uhrzeit,
+        hinweis: hinweis(t),
+      };
+    }),
+    bild:
+      f.bild && p.bild
+        ? {
+            url: medienUrl(p.bild.datei),
+            nachweis: p.bild.nachweis ? `Foto: ${p.bild.nachweis}` : null,
+            alt: p.bild.alt ?? '',
+          }
+        : null,
+  };
+}
+
+/** Today's performances not yet begun; null = skip (nothing left and set to skip). */
+export function heuteDaten(m: Manifest, f: HeuteFolie, jetzt: Date): HeuteDaten | null {
+  const zone = m.bildschirm.zeitzone;
+  const heute = teile(jetzt, zone).tag;
+  const produktionen = new Map((m.spielplan?.produktionen ?? []).map((p) => [p.id, p]));
+  const zeilen = kommende(m, jetzt)
+    .filter((t) => teile(new Date(t.beginn), zone).tag === heute)
+    .filter((t) => !f.spielstaette || t.spielstaette === f.spielstaette)
+    .flatMap((t) => {
+      const p = produktionen.get(t.produktion);
+      if (!p) return [];
+      return [
+        {
+          id: t.id,
+          uhrzeit: teile(new Date(t.beginn), zone).uhrzeit,
+          titel: p.titel,
+          untertitel: p.untertitel,
+          spielstaette: f.spielstaette ? null : t.spielstaette,
+          hinweis: hinweis(t),
+        },
+      ];
+    });
+  if (zeilen.length === 0 && f.leer === 'ueberspringen') return null;
+  const datum = new Intl.DateTimeFormat('de-DE', {
+    timeZone: zone,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'numeric',
+  }).format(jetzt);
+  return { datum, zeilen };
+}
+
+/** Whether a slide has something to show now (media slides always). */
+export function zeigbar(m: Manifest | null, f: Folie, jetzt: Date): boolean {
+  if (f.art !== 'vorlage') return true;
+  if (!m) return false;
+  return f.vorlage === 'fokus'
+    ? fokusDaten(m, f, jetzt) !== null
+    : heuteDaten(m, f, jetzt) !== null;
+}
+
+/** Splits rows into pages of at most `je` rows (at least one page). */
+export function seiten<T>(zeilen: T[], je: number): T[][] {
+  if (zeilen.length === 0) return [[]];
+  const n = Math.max(1, je);
+  return Array.from({ length: Math.ceil(zeilen.length / n) }, (_, i) =>
+    zeilen.slice(i * n, i * n + n),
+  );
+}
+
+/** Title size steps (design rules): 112, 92, 72 px; never cut. */
+export const TITEL_STUFEN = [112, 92, 72] as const;
+export const TITEL_ZEILEN = 3;
+
+/** First step at which the title fits into three lines; `zeilen(px)` measures. */
+export function titelStufe(zeilen: (px: number) => number): number {
+  for (const px of TITEL_STUFEN) if (zeilen(px) <= TITEL_ZEILEN) return px;
+  return TITEL_STUFEN[2];
+}

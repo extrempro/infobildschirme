@@ -13,6 +13,7 @@ import type { PoolClient } from 'pg';
 import { tageText } from '../inhalte-text.ts';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
+import type { VorlageEinstellungen } from './vorlagen.ts';
 
 /** Error with a message for the editors. */
 export class InhaltFehler extends Error {}
@@ -286,16 +287,25 @@ export async function listPlaylists(c: PoolClient): Promise<PlaylistZeile[]> {
 export interface FolieZeile {
   id: string;
   position: number;
-  art: 'bild' | 'video';
+  art: 'bild' | 'video' | 'vorlage';
   dauer_ms: number | null;
-  medium_id: string;
-  medium_nummer: number;
-  medium: string;
-  status: MedienStatus;
+  /** null for template slides */
+  medium_id: string | null;
+  medium_nummer: number | null;
+  medium: string | null;
+  status: MedienStatus | null;
   vorschau: boolean;
   hochformat: boolean;
   querformat: boolean;
   video_dauer_ms: number | null;
+  vorlage: 'fokus' | 'heute' | null;
+  einstellungen: Record<string, unknown>;
+  /** Template "Fokus": title of the production; null = no longer in the API. */
+  produktion: string | null;
+  /** Template "Fokus": upcoming performances of the production. */
+  produktion_termine: number;
+  /** Template "Fokus": an image of the API is ready. */
+  produktion_bild: boolean;
 }
 
 export interface PlaylistDetail extends PlaylistZeile {
@@ -309,13 +319,21 @@ export async function getPlaylist(c: PoolClient, id: string): Promise<PlaylistDe
   if (!p) return null;
   const f = await c.query<FolieZeile>(
     `SELECT f.id, pf.position, f.art, f.dauer_ms, m.id AS medium_id, m.nummer AS medium_nummer,
-            m.name AS medium, m.status,
+            m.name AS medium, m.status, f.vorlage, f.einstellungen,
             EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'vorschau') AS vorschau,
-            EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'hoch') AS hochformat,
-            EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'quer') AS querformat,
+            (f.art = 'vorlage' OR EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'hoch')) AS hochformat,
+            (f.art = 'vorlage' OR EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'quer')) AS querformat,
             (SELECT d.dauer_ms FROM medien_varianten v JOIN dateien d ON d.sha256 = v.sha256
-              WHERE v.medium_id = m.id AND v.art IN ('quer', 'hoch') LIMIT 1) AS video_dauer_ms
-       FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id JOIN medien m ON m.id = f.medium_id
+              WHERE v.medium_id = m.id AND v.art IN ('quer', 'hoch') LIMIT 1) AS video_dauer_ms,
+            sp.titel AS produktion,
+            (SELECT count(*)::int FROM spielplan_termine t
+              WHERE t.produktion_id = sp.id AND t.beginn > now()) AS produktion_termine,
+            EXISTS (SELECT 1 FROM spielplan_bilder b
+                     WHERE b.produktion_id = sp.id AND b.status = 'ok') AS produktion_bild
+       FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id
+       LEFT JOIN medien m ON m.id = f.medium_id
+       LEFT JOIN spielplan_produktionen sp
+              ON f.vorlage = 'fokus' AND sp.aktiv AND sp.id::text = f.einstellungen ->> 'produktion'
       WHERE pf.playlist_id = $1 ORDER BY pf.position`,
     [id],
   );
@@ -485,6 +503,103 @@ export async function addFolie(
 }
 
 /** Moves a slide one place up or down (arrow buttons, spec 7.2). */
+export const VORLAGE_DAUER_MS = 12_000;
+
+/** Adds a template slide (spec 7.4) at the end; settings checked by `vorlageEinstellungen`. */
+export async function addVorlage(
+  c: PoolClient,
+  playlistId: string,
+  e: VorlageEinstellungen,
+  von: Handelnd,
+  ip: string | null,
+): Promise<{ id: string }> {
+  const p = await playlistZeile(c, playlistId);
+  await produktionPruefen(c, e);
+  const f = await c.query<{ id: string }>(
+    `INSERT INTO folien (bereich_id, art, vorlage, einstellungen, dauer_ms)
+     VALUES ($1, 'vorlage', $2, $3, $4) RETURNING id`,
+    [p.bereich_id, e.vorlage, JSON.stringify(einstellungenOhneArt(e)), VORLAGE_DAUER_MS],
+  );
+  await c.query(
+    `INSERT INTO playlist_folien (playlist_id, folie_id, bereich_id, position)
+     SELECT $1, $2, $3, coalesce(max(position) + 1, 0) FROM playlist_folien WHERE playlist_id = $1`,
+    [playlistId, f.rows[0]!.id, p.bereich_id],
+  );
+  await c.query('UPDATE playlists SET geaendert_am = now() WHERE id = $1', [playlistId]);
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: p.bereich_id,
+    modul: 'inhalte',
+    aktion: 'folie_hinzugefuegt',
+    objekt: playlistKuerzel(p.nummer),
+    ergebnis: 'ok',
+    details: { vorlage: e.vorlage },
+    ip,
+  });
+  return { id: f.rows[0]!.id };
+}
+
+/** Changes the settings of a template slide; the kind of template stays. */
+export async function updateVorlage(
+  c: PoolClient,
+  playlistId: string,
+  folieId: string,
+  e: VorlageEinstellungen,
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const p = await playlistZeile(c, playlistId);
+  await produktionPruefen(c, e);
+  const r = await c.query(
+    `UPDATE folien SET einstellungen = $3 WHERE id = $2 AND art = 'vorlage' AND vorlage = $4
+        AND id IN (SELECT folie_id FROM playlist_folien WHERE playlist_id = $1)`,
+    [playlistId, folieId, JSON.stringify(einstellungenOhneArt(e)), e.vorlage],
+  );
+  if (r.rowCount === 0) throw new InhaltFehler('Diese Folie gibt es nicht mehr.');
+  await c.query('UPDATE playlists SET geaendert_am = now() WHERE id = $1', [playlistId]);
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: p.bereich_id,
+    modul: 'inhalte',
+    aktion: 'folie_geaendert',
+    objekt: playlistKuerzel(p.nummer),
+    ergebnis: 'ok',
+    details: { vorlage: e.vorlage },
+    ip,
+  });
+}
+
+/** One template slide of a playlist, for the edit page. */
+export async function getVorlage(
+  c: PoolClient,
+  playlistId: string,
+  folieId: string,
+): Promise<{ vorlage: 'fokus' | 'heute'; einstellungen: Record<string, unknown> } | null> {
+  const r = await c.query<{ vorlage: 'fokus' | 'heute'; einstellungen: Record<string, unknown> }>(
+    `SELECT f.vorlage, f.einstellungen FROM folien f
+       JOIN playlist_folien pf ON pf.folie_id = f.id AND pf.playlist_id = $1
+      WHERE f.id = $2 AND f.art = 'vorlage'`,
+    [playlistId, folieId],
+  );
+  return r.rows[0] ?? null;
+}
+
+function einstellungenOhneArt(e: VorlageEinstellungen): Record<string, unknown> {
+  const rest: Record<string, unknown> = { ...e };
+  delete rest.vorlage;
+  return rest;
+}
+
+async function produktionPruefen(c: PoolClient, e: VorlageEinstellungen): Promise<void> {
+  if (e.vorlage !== 'fokus') return;
+  const r = await c.query('SELECT 1 FROM spielplan_produktionen WHERE id = $1 AND aktiv', [
+    e.produktion,
+  ]);
+  if (r.rowCount === 0) {
+    throw new InhaltFehler('Diese Produktion gibt es im Spielplan nicht mehr. Wähle eine andere.');
+  }
+}
+
 export async function moveFolie(
   c: PoolClient,
   playlistId: string,
@@ -516,7 +631,7 @@ export async function moveFolie(
   await c.query('UPDATE playlists SET geaendert_am = now() WHERE id = $1', [playlistId]);
 }
 
-/** Display time of an image slide in seconds. */
+/** Display time of an image or template slide in seconds. */
 export async function setDauer(
   c: PoolClient,
   playlistId: string,
@@ -530,11 +645,13 @@ export async function setDauer(
     );
   }
   const r = await c.query(
-    `UPDATE folien SET dauer_ms = $3 WHERE id = $2 AND art = 'bild'
+    `UPDATE folien SET dauer_ms = $3 WHERE id = $2 AND art IN ('bild', 'vorlage')
         AND id IN (SELECT folie_id FROM playlist_folien WHERE playlist_id = $1)`,
     [playlistId, folieId, sekunden * 1000],
   );
-  if (r.rowCount === 0) throw new InhaltFehler('Die Dauer lässt sich nur bei Bildern einstellen.');
+  if (r.rowCount === 0) {
+    throw new InhaltFehler('Die Dauer lässt sich nur bei Bildern und Vorlagen einstellen.');
+  }
 }
 
 export async function removeFolie(

@@ -10,6 +10,8 @@ import {
   type Folie,
   type Manifest,
   type Playlist,
+  type Spielplan,
+  type VorlageFolie,
 } from '@infobildschirme/manifest';
 import type { Wochentag } from '@infobildschirme/schedule';
 import type { Pool } from 'pg';
@@ -28,6 +30,7 @@ interface BildschirmZeile {
   abschalt_von: string | null;
   abschalt_bis: string | null;
   abschalt_wochenende: boolean;
+  anzeigegruppen: string[];
 }
 
 interface EintragZeile {
@@ -43,6 +46,7 @@ interface EintragZeile {
 
 interface FolieZeile {
   playlist_id: string;
+  position: number;
   id: string;
   art: 'bild' | 'video';
   dauer_ms: number | null;
@@ -59,19 +63,62 @@ interface PlaylistZeile {
   ausrichtung: 'quer' | 'hoch' | 'beides';
 }
 
+interface VorlageZeile {
+  playlist_id: string;
+  position: number;
+  id: string;
+  vorlage: 'fokus' | 'heute';
+  dauer_ms: number;
+  einstellungen: Record<string, unknown>;
+}
+
+interface ProduktionZeile {
+  id: string;
+  titel: string;
+  untertitel: string | null;
+  leitung: { rolle?: unknown; namen?: unknown }[];
+  bild_quer: Datei | null;
+  bild_hoch: Datei | null;
+  bildnachweis: string | null;
+  bild_alt: string | null;
+}
+
+interface TerminZeile {
+  id: string;
+  produktion: string;
+  beginn: string;
+  ende: string | null;
+  spielstaette: string | null;
+  kartenstatus: string | null;
+  hinweis: string | null;
+  terminart: string | null;
+  anzeigegruppen: string[];
+}
+
+export interface SpielplanBestand {
+  stand: string | null;
+  produktionen: ProduktionZeile[];
+  termine: TerminZeile[];
+}
+
 export interface Bestand {
   bildschirme: BildschirmZeile[];
   eintraege: EintragZeile[];
   playlists: PlaylistZeile[];
   folien: FolieZeile[];
+  vorlagen: VorlageZeile[];
+  spielplan: SpielplanBestand | null;
 }
+
+/** Days of performances in the snapshot (spec 6.7). */
+export const SPIELPLAN_TAGE = 30;
 
 export async function bestandLaden(pool: Pool): Promise<Bestand> {
   const bildschirme = await pool.query<BildschirmZeile>(
     `SELECT b.id, b.nummer, b.name, b.ausrichtung, b.aufloesung, b.gruppe_id,
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(g.abschalt_bis, 'HH24:MI') AS abschalt_bis,
-            g.abschalt_wochenende
+            g.abschalt_wochenende, g.anzeigegruppen
        FROM bildschirme b JOIN gruppen g ON g.id = b.gruppe_id
       WHERE b.ausgemustert_am IS NULL
       ORDER BY b.nummer`,
@@ -90,7 +137,7 @@ export async function bestandLaden(pool: Pool): Promise<Bestand> {
     [ids],
   );
   const folien = await pool.query<FolieZeile>(
-    `SELECT pf.playlist_id, f.id, f.art, f.dauer_ms, v.art AS art_variante, v.sha256, d.mime,
+    `SELECT pf.playlist_id, pf.position, f.id, f.art, f.dauer_ms, v.art AS art_variante, v.sha256, d.mime,
             d.groesse::text AS groesse, d.dauer_ms AS datei_dauer_ms
        FROM playlist_folien pf
        JOIN folien f ON f.id = pf.folie_id
@@ -100,11 +147,133 @@ export async function bestandLaden(pool: Pool): Promise<Bestand> {
       ORDER BY pf.playlist_id, pf.position, v.art`,
     [ids],
   );
+  const vorlagen = await pool.query<VorlageZeile>(
+    `SELECT pf.playlist_id, pf.position, f.id, f.vorlage, f.dauer_ms, f.einstellungen
+       FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id
+      WHERE pf.playlist_id = ANY ($1::uuid[]) AND f.art = 'vorlage'
+      ORDER BY pf.playlist_id, pf.position`,
+    [ids],
+  );
   return {
     bildschirme: bildschirme.rows,
     eintraege: eintraege.rows,
     playlists: playlists.rows,
     folien: folien.rows,
+    vorlagen: vorlagen.rows,
+    spielplan: vorlagen.rows.length > 0 ? await spielplanLaden(pool) : null,
+  };
+}
+
+async function spielplanLaden(pool: Pool): Promise<SpielplanBestand> {
+  const stand = await pool.query<{ zeit: Date | null }>(
+    `SELECT max(zeit) AS zeit FROM api_abrufe
+      WHERE ergebnis = 'ok' AND coalesce(neu, 0) + coalesce(geaendert, 0) + coalesce(entfernt, 0) > 0`,
+  );
+  const termine = await pool.query<TerminZeile>(
+    `SELECT t.auff_nr AS id, t.produktion_id AS produktion,
+            to_char(t.beginn AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS beginn,
+            to_char(t.ende AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ende,
+            t.spielstaette, t.kartenstatus, t.hinweis, t.terminart, t.anzeigegruppen
+       FROM spielplan_termine t JOIN spielplan_produktionen p ON p.id = t.produktion_id
+      WHERE p.aktiv
+        AND t.beginn >= (date_trunc('day', now() AT TIME ZONE '${ZEITZONE}') AT TIME ZONE '${ZEITZONE}')
+        AND t.beginn < (date_trunc('day', now() AT TIME ZONE '${ZEITZONE}') AT TIME ZONE '${ZEITZONE}')
+                       + make_interval(days => $1)
+      ORDER BY t.beginn, t.auff_nr`,
+    [SPIELPLAN_TAGE],
+  );
+  const produktionen = await pool.query<
+    Omit<ProduktionZeile, 'bild_quer' | 'bild_hoch'> & {
+      quer: string | null;
+      quer_groesse: string | null;
+      hoch: string | null;
+      hoch_groesse: string | null;
+    }
+  >(
+    `SELECT p.id, p.titel, p.untertitel, p.leitung, p.bildnachweis, p.bild_alt,
+            b.quer, dq.groesse::text AS quer_groesse, b.hoch, dh.groesse::text AS hoch_groesse
+       FROM spielplan_produktionen p
+       LEFT JOIN spielplan_bilder b ON b.produktion_id = p.id AND b.status = 'ok'
+       LEFT JOIN dateien dq ON dq.sha256 = b.quer
+       LEFT JOIN dateien dh ON dh.sha256 = b.hoch
+      WHERE p.aktiv
+      ORDER BY p.id`,
+  );
+  const datei = (sha: string | null, groesse: string | null): Datei | null =>
+    sha && groesse ? { sha256: sha, groesse: Number(groesse), mime: 'image/webp' } : null;
+  return {
+    stand: stand.rows[0]?.zeit?.toISOString() ?? null,
+    termine: termine.rows,
+    produktionen: produktionen.rows.map((p) => ({
+      id: p.id,
+      titel: p.titel,
+      untertitel: p.untertitel,
+      leitung: p.leitung,
+      bildnachweis: p.bildnachweis,
+      bild_alt: p.bild_alt,
+      bild_quer: datei(p.quer, p.quer_groesse),
+      bild_hoch: datei(p.hoch, p.hoch_groesse),
+    })),
+  };
+}
+
+/** Only these ticket states appear on screens (spec 8.2). */
+export function kartenstatus(roh: string | null): 'Ausverkauft' | 'Restkarten' | null {
+  if (!roh) return null;
+  if (/ausverkauft/i.test(roh)) return 'Ausverkauft';
+  if (/restkarten|wenige karten/i.test(roh)) return 'Restkarten';
+  return null;
+}
+
+/** Note at a performance: the API's short note, else a kind other than a plain performance. */
+export function terminHinweis(hinweis: string | null, terminart: string | null): string | null {
+  if (hinweis) return hinweis;
+  if (terminart && !/^vorstellung$/i.test(terminart.trim())) return terminart.trim();
+  return null;
+}
+
+function leitung(roh: ProduktionZeile['leitung']): Spielplan['produktionen'][number]['leitung'] {
+  return roh
+    .flatMap((r) => {
+      const rolle = typeof r.rolle === 'string' ? r.rolle.trim().slice(0, 120) : '';
+      const namen = Array.isArray(r.namen)
+        ? r.namen
+            .filter((n): n is string => typeof n === 'string' && n.trim() !== '')
+            .map((n) => n.trim().slice(0, 200))
+            .slice(0, 10)
+        : [];
+      return rolle && namen.length > 0 ? [{ rolle, namen }] : [];
+    })
+    .slice(0, 4);
+}
+
+/** Settings of a template slide as stored; invalid ones are skipped (logged by the caller). */
+function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
+  const e = v.einstellungen;
+  const dauer_ms = Math.min(Math.max(v.dauer_ms, 1000), 3_600_000);
+  const text = (x: unknown) => (typeof x === 'string' && x.trim() !== '' ? x.trim() : null);
+  if (v.vorlage === 'fokus') {
+    if (typeof e.produktion !== 'string') return null;
+    return {
+      id: v.id,
+      art: 'vorlage',
+      vorlage: 'fokus',
+      dauer_ms,
+      produktion: e.produktion,
+      termine: typeof e.termine === 'number' ? e.termine : 3,
+      bild: e.bild !== false,
+      leer: e.leer === 'zeigen' ? 'zeigen' : 'ueberspringen',
+      titel: text(e.titel),
+      untertitel: text(e.untertitel),
+    };
+  }
+  return {
+    id: v.id,
+    art: 'vorlage',
+    vorlage: 'heute',
+    dauer_ms,
+    spielstaette: text(e.spielstaette),
+    leer: e.leer === 'ueberspringen' ? 'ueberspringen' : 'hinweis',
   };
 }
 
@@ -125,25 +294,37 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
     .filter((p) => ids.has(p.id))
     .map((p) => {
       const passt = p.ausrichtung === 'beides' || p.ausrichtung === b.ausrichtung;
-      const folien: Folie[] = passt
-        ? bestand.folien
-            .filter((f) => f.playlist_id === p.id && f.art_variante === b.ausrichtung)
-            .flatMap((f) => {
-              const dauer = f.dauer_ms ?? f.datei_dauer_ms;
-              if (!dauer || (f.mime !== 'image/webp' && f.mime !== 'video/mp4')) return [];
-              dateien.set(f.sha256, { sha256: f.sha256, groesse: Number(f.groesse), mime: f.mime });
-              return [
-                {
-                  id: f.id,
-                  art: f.art,
-                  dauer_ms: Math.min(Math.max(dauer, 1000), 3_600_000),
-                  datei: f.sha256,
-                },
-              ];
-            })
+      const medien: [number, Folie][] = bestand.folien
+        .filter((f) => f.playlist_id === p.id && f.art_variante === b.ausrichtung)
+        .flatMap((f) => {
+          const dauer = f.dauer_ms ?? f.datei_dauer_ms;
+          if (!dauer || (f.mime !== 'image/webp' && f.mime !== 'video/mp4')) return [];
+          dateien.set(f.sha256, { sha256: f.sha256, groesse: Number(f.groesse), mime: f.mime });
+          return [
+            [
+              f.position,
+              {
+                id: f.id,
+                art: f.art,
+                dauer_ms: Math.min(Math.max(dauer, 1000), 3_600_000),
+                datei: f.sha256,
+              },
+            ],
+          ];
+        });
+      // Templates exist in both formats.
+      const vorlagen: [number, Folie][] = bestand.vorlagen
+        .filter((v) => v.playlist_id === p.id)
+        .flatMap((v) => {
+          const f = vorlageFolie(v);
+          return f ? [[v.position, f]] : [];
+        });
+      const folien = passt
+        ? [...medien, ...vorlagen].sort((x, y) => x[0] - y[0]).map(([, f]) => f)
         : [];
       return { id: p.id, name: p.name, folien };
     });
+  const spielplan = spielplanFuer(b, playlists, bestand.spielplan, dateien);
   return {
     schema: MANIFEST_SCHEMA,
     bildschirm: {
@@ -174,6 +355,61 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
       })),
     playlists,
     dateien: [...dateien.values()].sort((x, y) => (x.sha256 < y.sha256 ? -1 : 1)),
+    ...(spielplan ? { spielplan } : {}),
+  };
+}
+
+/**
+ * Snapshot for the template slides of one screen: performances of its group's display
+ * groups (none without a selection, spec 8.1), the productions they and the "Fokus" slides
+ * need, images only where a "Fokus" slide shows them. Null without template slides.
+ */
+function spielplanFuer(
+  b: BildschirmZeile,
+  playlists: Playlist[],
+  sp: SpielplanBestand | null,
+  dateien: Map<string, Datei>,
+): Spielplan | null {
+  const vorlagen = playlists.flatMap((p) => p.folien).filter((f) => f.art === 'vorlage');
+  if (vorlagen.length === 0) return null;
+  const gruppen = new Set(b.anzeigegruppen);
+  const termine = (sp?.termine ?? []).filter((t) => t.anzeigegruppen.some((g) => gruppen.has(g)));
+  const mitBild = new Set(
+    vorlagen.flatMap((f) => (f.vorlage === 'fokus' && f.bild ? [f.produktion] : [])),
+  );
+  const noetig = new Set([
+    ...termine.map((t) => t.produktion),
+    ...vorlagen.flatMap((f) => (f.vorlage === 'fokus' ? [f.produktion] : [])),
+  ]);
+  const produktionen = (sp?.produktionen ?? [])
+    .filter((p) => noetig.has(p.id))
+    .map((p) => {
+      const bild = b.ausrichtung === 'hoch' ? p.bild_hoch : p.bild_quer;
+      const zeigen = bild && mitBild.has(p.id);
+      if (zeigen) dateien.set(bild.sha256, bild);
+      return {
+        id: p.id,
+        titel: p.titel,
+        untertitel: p.untertitel,
+        leitung: leitung(p.leitung),
+        bild: zeigen ? { datei: bild.sha256, nachweis: p.bildnachweis, alt: p.bild_alt } : null,
+      };
+    });
+  const bekannt = new Set(produktionen.map((p) => p.id));
+  return {
+    stand: sp?.stand ?? null,
+    produktionen,
+    termine: termine
+      .filter((t) => bekannt.has(t.produktion))
+      .map((t) => ({
+        id: t.id,
+        produktion: t.produktion,
+        beginn: t.beginn,
+        ende: t.ende,
+        spielstaette: t.spielstaette,
+        kartenstatus: kartenstatus(t.kartenstatus),
+        hinweis: terminHinweis(t.hinweis, t.terminart),
+      })),
   };
 }
 

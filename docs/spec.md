@@ -207,7 +207,7 @@ JSON je Bildschirm, versioniert und signiert:
 - Bildschirm (ID, Ausrichtung, Auflösung, Zeitzone `Europe/Berlin`), Layout mit Zonen.
 - Abschaltzeit, Zeitplan-Einträge, Ausnahmen mit konkreten Daten für die nächsten 60 Tage.
 - Playlists mit Folien (Art, Dauer, Datei-Referenzen mit SHA-256, Vorlage und Felder, Hochformat ja/nein).
-- Daten-Schnappschüsse für dynamische Folien (Termine der nächsten 30 Tage, News), mit Zeitstempel.
+- Daten-Schnappschüsse für dynamische Folien (Termine der nächsten 30 Tage, News), mit Zeitstempel. Umgesetzt: `spielplan` mit den Terminen der Anzeigegruppen des Bildschirms und den nötigen Produktionen; nur vorhanden, wenn eine Vorlage eingeplant ist.
 - Notfall-Zustand.
 Der Player berechnet daraus selbst, was gerade gilt (Abschnitt 9.2).
 - **Signatur:** ECDSA P-256 über den Manifest-Text mit einem eigenen Zertifikat aus der Zwischen-CA (Verwendungszweck codeSigning); der Player prüft gegen die Wurzel-CA aus der Kopplung. Der Agent holt das Manifest über das Gateway (mTLS). Format und Prüfschritte: `docs/gateway-protokoll.md`.
@@ -259,6 +259,7 @@ Folienarten haben feste Farben (Design-Bausteine: KindTag).
 - Vorlagen v1: Produktion im Fokus, Nächste Premiere (Countdown), Heute im Spielplan, Diese Woche, Hinweis (Titel und Text von Hand), Intranet-News, Tagesplan (Excel), PDF-Aushang. Die Gestaltungsregeln stehen in den Design-Bausteinen (Abschnitt 13).
 - Die Redaktion wählt Vorlage, Produktion und Optionen (Anzahl Termine, Bild an/aus, Spielstätte, was bei leeren Terminen geschieht) und kann einzelne Felder überschreiben.
 - Jede Vorlage hat E2E-Tests für Grenzfälle: längster Titel, kein Bild, keine Termine, Hochformat.
+- **Umgesetzt (Etappe 2b):** „Produktion im Fokus“ (Produktion, Anzahl Termine 0–5, Bild an/aus, ohne Termine überspringen oder zeigen, eigener Titel/Untertitel) und „Heute im Spielplan“ (Spielstätte oder alle, ohne Vorstellungen Hinweis oder überspringen). Einzelheiten und Abweichungen: Entscheidungen 12/2026.
 
 ### 7.5 Kampagnen (Bereich Öffentlich)
 Assistent in fünf Schritten:
@@ -289,7 +290,7 @@ Assistent in fünf Schritten:
 - Die API hat **keine Produktions-ID**: Eine Produktion wird über Titel, Untertitel und Kategorie erkannt. Ändert sich einer davon, gilt sie als neue Produktion (die alte wird inaktiv).
 - **Anzeigegruppen:** Jeder Termin nennt die Anzeigegruppen, in denen er erscheinen soll. Je Bildschirmgruppe legt die IT fest, welche Anzeigegruppen sie zeigt (Bildschirme → Gruppen); ohne Auswahl zeigt die Gruppe keine Termine aus dem Spielplan.
 - **Terminarten:** In der Verwaltung wird nur festgelegt, wie eine Terminart erscheint (normal, hervorgehoben, Hinweis). Neue Terminart ohne Regel: läuft als „Vorstellung“, Hinweis in der Datenquelle.
-- **Bilder:** einmal geladen, zwischengespeichert, in Quer, Hoch und Seitenleiste umgerechnet; Fokuspunkt übernehmen. Zu kleines Bild: Warnung mit Möglichkeit für ein Ersatzbild.
+- **Bilder:** einmal geladen, zwischengespeichert, in Quer, Hoch und Seitenleiste umgerechnet; Fokuspunkt übernehmen. Zu kleines Bild: Warnung mit Möglichkeit für ein Ersatzbild. Stand 2b: geladen und in die Bildbereiche der Vorlage „Fokus“ geschnitten; die API liefert keinen Fokuspunkt (Ausschnitt nach dem auffälligsten Bildteil); Warnung und Ersatzbild folgen.
 - **Plausibilitätsprüfung:** Liefert die API keine oder mehr als 50 % weniger Termine als beim letzten Abruf, bleibt der letzte gute Stand aktiv; Meldung an die IT und Eintrag im Abruf-Protokoll.
 - **Neue Produktion:** erscheint sofort in den Spielplan-Listen; zusätzlich Hinweis „Neu in der API“ in der Übersicht mit „Fokus-Folie anlegen“ und „Kampagne anlegen“.
 - **Abruf-Protokoll** auf der Seite Datenquelle (Zeit, OK/Fehler, Anzahl Termine, Änderungen). Bei Ausfall laufen die zuletzt bekannten Daten weiter.
@@ -475,7 +476,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | Etappe | Inhalt | Ergebnis |
 |---|---|---|
 | 1 ✅ (12/2026) | Grundgerüst (Monorepo, CI, Design-Tokens), Anmeldung (SSO und lokal mit zweitem Faktor), Bereiche und Rollen mit RLS, Bildschirme koppeln, Player-Image mit Agent, eine Playlist aus Bildern und Videos offline abspielen, Protokoll-Grundlage; nachgezogen: automatische Erneuerung von Gateway- und Manifest-Zertifikat | Ein gekoppelter Player spielt eine Playlist, auch ohne Netz |
-| 2 | Spielplan-API mit Feldzuordnung und Plausibilitätsprüfung, Vorlagen „Fokus“ und „Heute“, Layouts und Zonen, Zeitpläne mit Ebenen, Abschaltzeit, Ausnahmen, Prüfung, Notfall | **Pilot im Foyer** |
+| 2 (2a ✅, 2b ✅) | Spielplan-API mit Feldzuordnung und Plausibilitätsprüfung (2a), Vorlagen „Fokus“ und „Heute“ (2b), Layouts und Zonen, Zeitpläne mit Ebenen, Abschaltzeit, Ausnahmen, Prüfung, Notfall | **Pilot im Foyer** |
 | 3 | Kampagnen, automatische Erneuerung der Gerätezertifikate, Neu koppeln und Gerät tauschen, Großansicht mit Screenshot, Wandansicht, Flotte & Diagnose, Updates in Ringen, Datensicherung, Protokoll-Seite vollständig | Betrieb durch die IT möglich |
 | 4 | Bereich Intern (Intranet, Mandanten), Bereich C (Excel- und PDF-Import), weitere Vorlagen | alle Bereiche |
 | 5 | Rollout in Ringen auf alle Bildschirme, ISO 9241-11-Messung, Version 1.0 | Version 1.0 |
@@ -495,3 +496,4 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | `cage` aus Debian aktuell genug oder selbst bauen | aus Debian, läuft am Testgerät (12/2026) |
 | WLAN mit WPA3-Enterprise (EAP-TLS) | später; Test im Pilot |
 | Betriebstemperatur der Player an schlecht belüfteten Plätzen | im Pilot messen |
+| Adresse in der Vorlage „Fokus“ (Design-Bausteine): Quelle | offen – keine Angabe in der API; Einstellung je Bereich? |

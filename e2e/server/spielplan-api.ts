@@ -1,6 +1,8 @@
 // Invented Spielplan-API for the E2E tests (spec 8.1): same structure as the real one,
 // placeholders only. Performances lie in the future relative to the start of the run.
+import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import {
   beispielAntwort,
   beispielProduktion,
@@ -25,9 +27,13 @@ function inTagen(n: number, stunde = 19): string {
   return `${tag} ${String(stunde).padStart(2, '0')}:00:00`;
 }
 
-export function antwort() {
+/** Image of „Produktion X“, served by this API (the worker loads it once). */
+const BILD = readFileSync(fileURLToPath(new URL('../fixtures/motiv-a.png', import.meta.url)));
+
+export function antwort(bildUrl = 'https://bilder.example.com/produktion-x.jpg') {
   return beispielAntwort([
     beispielProduktion({
+      picture: bildUrl,
       termine: [1, 2, 3].map((n) =>
         beispielTermin({
           auff_nr: String(100 + n),
@@ -51,11 +57,16 @@ export function antwort() {
 
 export async function startSpielplanApi(port: number): Promise<Server> {
   const server = createServer((req, res) => {
+    if (req.url === '/bild.png') {
+      res.writeHead(200, { 'content-type': 'image/png' }).end(BILD);
+      return;
+    }
     if (req.url !== '/spielplan' && req.url !== '/spielplan-neu') {
       res.writeHead(404).end();
       return;
     }
-    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(antwort()));
+    const bild = `http://127.0.0.1:${port}/bild.png`;
+    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(antwort(bild)));
   });
   await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
   return server;

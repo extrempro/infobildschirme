@@ -18,6 +18,7 @@ import {
 import type { Signierer } from '../manifest/signatur.ts';
 import { spielplanEintrag, wirksameAdresse } from '../spielplan/einstellung.ts';
 import { spielplanAktualisieren } from '../spielplan/speichern.ts';
+import { bilderAktualisieren } from '../spielplan/bilder.ts';
 
 export const BOSS_SCHEMA = 'pgboss';
 
@@ -33,6 +34,8 @@ export const QUEUES = {
   'zertifikate.pruefen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 600 },
   // No retries: the next regular fetch comes in 5 minutes anyway.
   'api.abruf': { expireInSeconds: 4 * 60, retryLimit: 0, retryDelay: 0 },
+  // Images of the API after each fetch; failed ones are retried by the next runs.
+  'spielplan.bilder': { expireInSeconds: 15 * 60, retryLimit: 0, retryDelay: 0 },
 } as const;
 export type QueueName = keyof typeof QUEUES;
 
@@ -159,13 +162,27 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
     await boss.schedule(name, cron, null, { tz: 'Europe/Berlin' });
   }
 
+  const manifesteEinreihen = () =>
+    boss.sendDebounced('manifest.bauen', null, null, MANIFEST_BUENDEL_S, 'alle');
+
   // Spielplan-API every 5 minutes, at start and on request from the admin UI (spec 8.1).
   // The address is read before each fetch, so a change in the admin UI needs no restart.
   await boss.work('api.abruf', async () => {
     const url = wirksameAdresse(await spielplanEintrag(pool), o.spielplanUrl ?? null);
     if (!url) return;
     const b = await spielplanAktualisieren(pool, url, { loopback: o.spielplanLoopback });
-    if (b.ergebnis !== 'ok') log(`Spielplan-Abruf ${b.ergebnis}: ${b.meldung ?? ''}`);
+    if (b.ergebnis !== 'ok') {
+      log(`Spielplan-Abruf ${b.ergebnis}: ${b.meldung ?? ''}`);
+      return;
+    }
+    // The snapshot for template slides lives in the manifests; images follow separately.
+    await manifesteEinreihen();
+    await boss.send('spielplan.bilder', null, { singletonKey: 'bilder' });
+  });
+  await boss.work('spielplan.bilder', async () => {
+    if (!root) return;
+    const r = await bilderAktualisieren(pool, root, { loopback: o.spielplanLoopback, log });
+    if (r.fehler > 0) log(`Spielplan-Bilder: ${r.geladen} geladen, ${r.fehler} fehlgeschlagen`);
   });
   const abrufEinreihen = () => boss.send('api.abruf', null, { singletonKey: 'abruf' });
   await boss.schedule('api.abruf', '*/5 * * * *', null, { tz: 'Europe/Berlin' });
@@ -182,8 +199,6 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
       },
     );
   };
-  const manifesteEinreihen = () =>
-    boss.sendDebounced('manifest.bauen', null, null, MANIFEST_BUENDEL_S, 'alle');
 
   const zertifikate = async () => {
     const neu = await o.zertifikatePruefen?.(pool);

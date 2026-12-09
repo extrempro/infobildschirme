@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.7.0] – 2026-12-09
+
+### Hinzugefügt
+
+- **Vorlagen „Produktion im Fokus“ und „Heute im Spielplan“ (Etappe 2b):** In der Playlist unter „Vorlage hinzufügen“. Fokus zeigt eine Produktion mit Bild, Leitungsteam und den nächsten Terminen (Anzahl, Bild an/aus, eigener Titel/Untertitel, ohne Termine überspringen oder zeigen); Heute listet die Vorstellungen des Tages (eine oder alle Spielstätten). Daten und Bild kommen aus der Spielplan-API, der Player blendet Vergangenes selbst aus – auch ohne Netz. Termine erscheinen nur bei Gruppen mit passenden Anzeigegruppen.
+- Der Worker lädt die Bilder der Produktionen aus der API und schneidet sie für die Vorlage zu.
+- Hinweise an Vorlagen-Folien, wenn die Produktion fehlt, keine Termine kommen oder das Bild fehlt.
+
+### Geändert
+
+- **Player-Image neu bauen:** Agent und Oberfläche vor 0.7.0 kennen keine Vorlagen und behalten bei Playlists mit Vorlagen den letzten Stand. Server zuerst aktualisieren, dann die Player.
+
 ## [0.6.0] – 2026-12-09
 
 ### Hinzugefügt

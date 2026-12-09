@@ -89,6 +89,30 @@ func TestVerifyIgnoresUnknownFields(t *testing.T) {
 	}
 }
 
+func TestVerifyTemplates(t *testing.T) {
+	ca := testca.New("Test")
+	signer := ca.ManifestSigner(x509.ExtKeyUsageCodeSigning)
+	vorlage := `{"art":"vorlage","vorlage":"heute"},`
+	mit := func(spielplan string) string {
+		return strings.Replace(content(spielplan), `"folien":[`, `"folien":[`+vorlage, 1)
+	}
+	ok := mit(`,"spielplan":{"produktionen":[{"bild":{"datei":"` + shaA + `"}},{"bild":null}],"termine":[]}`)
+	if _, err := Verify(envelope(signer, ok), ca.RootPool(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for name, inhalt := range map[string]string{
+		"Vorlage ohne Spielplan":    mit(""),
+		"Bild ohne Datei":           mit(`,"spielplan":{"produktionen":[{"bild":{"datei":"` + strings.Repeat("b", 64) + `"}}]}`),
+		"Vorlage mit fremder Datei": strings.Replace(ok, `{"art":"vorlage",`, `{"art":"vorlage","datei":"x",`, 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Verify(envelope(signer, inhalt), ca.RootPool(), time.Now()); err == nil {
+				t.Fatal("angenommen")
+			}
+		})
+	}
+}
+
 func TestParseRoot(t *testing.T) {
 	if _, err := ParseRoot("kein PEM"); err == nil {
 		t.Fatal("kaputte Wurzel angenommen")

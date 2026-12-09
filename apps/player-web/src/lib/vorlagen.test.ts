@@ -1,0 +1,203 @@
+import type { FokusFolie, HeuteFolie, Manifest } from '@infobildschirme/manifest';
+import { describe, expect, it } from 'vitest';
+import { fokusDaten, heuteDaten, seiten, titelStufe, zeigbar } from './vorlagen.ts';
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const X = id(401);
+const Y = id(402);
+const SHA = 'a'.repeat(64);
+
+function manifest(): Manifest {
+  return {
+    schema: 1,
+    bildschirm: {
+      id: id(1),
+      kuerzel: 'S-01',
+      name: 'Foyer',
+      ausrichtung: 'quer',
+      aufloesung: { breite: 1920, hoehe: 1080 },
+      zeitzone: 'Europe/Berlin',
+    },
+    layout: { art: 'vollbild', zonen: [{ id: 'haupt' }] },
+    abschaltzeit: null,
+    zeitplan: [],
+    playlists: [],
+    dateien: [{ sha256: SHA, groesse: 1, mime: 'image/webp' }],
+    spielplan: {
+      stand: null,
+      produktionen: [
+        {
+          id: X,
+          titel: 'Produktion X',
+          untertitel: 'Oper in drei Akten',
+          leitung: [
+            { rolle: 'Musikalische Leitung', namen: ['[Name]'] },
+            { rolle: 'Inszenierung', namen: ['[Name]', '[Name]'] },
+          ],
+          bild: { datei: SHA, nachweis: '[Name]', alt: 'Szene' },
+        },
+        { id: Y, titel: 'Produktion Y', untertitel: null, leitung: [], bild: null },
+      ],
+      termine: [
+        // Wed 13.1.2027 19:30 and Sat 16.1. 19:00 (UTC+1)
+        t('101', X, '2027-01-13T18:30:00Z', 'Großes Haus', 'Premiere', 'Restkarten'),
+        t('102', X, '2027-01-16T18:00:00Z', 'Großes Haus', null, null),
+        t('103', X, '2027-01-17T15:00:00Z', 'Großes Haus', null, 'Ausverkauft'),
+        t('201', Y, '2027-01-13T17:00:00Z', 'Studio', null, null),
+        t('202', Y, '2027-01-13T10:00:00Z', 'Studio', null, null),
+      ],
+    },
+  };
+}
+
+function t(
+  nr: string,
+  produktion: string,
+  beginn: string,
+  spielstaette: string | null,
+  hinweis: string | null,
+  kartenstatus: 'Ausverkauft' | 'Restkarten' | null,
+) {
+  return { id: nr, produktion, beginn, ende: null, spielstaette, kartenstatus, hinweis };
+}
+
+const fokus = (e: Partial<FokusFolie> = {}): FokusFolie => ({
+  id: id(301),
+  art: 'vorlage',
+  vorlage: 'fokus',
+  dauer_ms: 12_000,
+  produktion: X,
+  termine: 3,
+  bild: true,
+  leer: 'ueberspringen',
+  titel: null,
+  untertitel: null,
+  ...e,
+});
+const heute = (e: Partial<HeuteFolie> = {}): HeuteFolie => ({
+  id: id(302),
+  art: 'vorlage',
+  vorlage: 'heute',
+  dauer_ms: 12_000,
+  spielstaette: null,
+  leer: 'hinweis',
+  ...e,
+});
+const um = (iso: string) => new Date(iso);
+
+describe('fokusDaten', () => {
+  it('zeigt die nächsten Termine deutsch formatiert, mit Hinweis und Kartenstatus', () => {
+    const d = fokusDaten(manifest(), fokus(), um('2027-01-13T12:00:00Z'))!;
+    expect(d.titel).toBe('Produktion X');
+    expect(d.spielstaette).toBe('Großes Haus');
+    expect(d.leitung).toBe('Musikalische Leitung [Name] · Inszenierung [Name], [Name]');
+    expect(d.termine).toEqual([
+      {
+        id: '101',
+        wochentag: 'Mi',
+        datum: '13.1.',
+        uhrzeit: '19:30',
+        hinweis: 'Premiere · Restkarten',
+      },
+      { id: '102', wochentag: 'Sa', datum: '16.1.', uhrzeit: '19:00', hinweis: null },
+      { id: '103', wochentag: 'So', datum: '17.1.', uhrzeit: '16:00', hinweis: 'Ausverkauft' },
+    ]);
+    expect(d.bild).toEqual({ url: `/medien/${SHA}`, nachweis: 'Foto: [Name]', alt: 'Szene' });
+  });
+
+  it('blendet Vergangenes aus und begrenzt die Anzahl', () => {
+    const d = fokusDaten(manifest(), fokus({ termine: 1 }), um('2027-01-13T19:00:00Z'))!;
+    expect(d.termine.map((x) => x.id)).toEqual(['102']);
+  });
+
+  it('eigener Titel und kein Bild, wenn abgewählt', () => {
+    const d = fokusDaten(
+      manifest(),
+      fokus({ titel: 'Eigener Titel', bild: false }),
+      um('2027-01-13T12:00:00Z'),
+    )!;
+    expect(d.titel).toBe('Eigener Titel');
+    expect(d.untertitel).toBe('Oper in drei Akten');
+    expect(d.bild).toBeNull();
+  });
+
+  it('ohne kommende Termine: überspringen oder ohne Termine zeigen', () => {
+    const spaeter = um('2027-02-01T12:00:00Z');
+    expect(fokusDaten(manifest(), fokus(), spaeter)).toBeNull();
+    const d = fokusDaten(manifest(), fokus({ leer: 'zeigen' }), spaeter)!;
+    expect(d.termine).toEqual([]);
+    expect(d.spielstaette).toBeNull();
+  });
+
+  it('überspringt eine Produktion, die nicht mehr im Spielplan ist', () => {
+    expect(
+      fokusDaten(
+        manifest(),
+        fokus({ produktion: id(999), leer: 'zeigen' }),
+        um('2027-01-13T12:00:00Z'),
+      ),
+    ).toBeNull();
+  });
+
+  it('mehrere Spielstätten: keine im Kopf', () => {
+    const m = manifest();
+    m.spielplan!.termine[1]!.spielstaette = 'Studio';
+    expect(fokusDaten(m, fokus(), um('2027-01-13T12:00:00Z'))!.spielstaette).toBeNull();
+  });
+});
+
+describe('heuteDaten', () => {
+  it('listet die heute noch kommenden Vorstellungen nach Uhrzeit', () => {
+    const d = heuteDaten(manifest(), heute(), um('2027-01-13T12:00:00Z'))!;
+    expect(d.datum).toBe('Mittwoch, 13.1.');
+    expect(d.zeilen.map((z) => [z.uhrzeit, z.titel, z.spielstaette, z.hinweis])).toEqual([
+      ['18:00', 'Produktion Y', 'Studio', null],
+      ['19:30', 'Produktion X', 'Großes Haus', 'Premiere · Restkarten'],
+    ]);
+  });
+
+  it('filtert nach Spielstätte und lässt sie dann in den Zeilen weg', () => {
+    const d = heuteDaten(
+      manifest(),
+      heute({ spielstaette: 'Studio' }),
+      um('2027-01-13T12:00:00Z'),
+    )!;
+    expect(d.zeilen.map((z) => [z.id, z.spielstaette])).toEqual([['201', null]]);
+  });
+
+  it('nichts mehr heute: Hinweis oder überspringen', () => {
+    const abends = um('2027-01-13T20:00:00Z');
+    expect(heuteDaten(manifest(), heute(), abends)!.zeilen).toEqual([]);
+    expect(heuteDaten(manifest(), heute({ leer: 'ueberspringen' }), abends)).toBeNull();
+  });
+
+  it('der Tag richtet sich nach Europe/Berlin (kurz nach Mitternacht)', () => {
+    const m = manifest();
+    m.spielplan!.termine.push(t('301', Y, '2027-01-13T23:30:00Z', null, null, null));
+    // 00:10 local on 14.1.: the 00:30 performance counts as today
+    const d = heuteDaten(m, heute(), um('2027-01-13T23:10:00Z'))!;
+    expect(d.zeilen.map((z) => [z.id, z.uhrzeit])).toEqual([['301', '00:30']]);
+  });
+});
+
+describe('zeigbar, seiten, titelStufe', () => {
+  it('Medienfolien immer, Vorlagen nur mit Inhalt', () => {
+    const m = manifest();
+    const spaeter = um('2027-02-01T12:00:00Z');
+    expect(zeigbar(m, { id: id(1), art: 'bild', dauer_ms: 1000, datei: SHA }, spaeter)).toBe(true);
+    expect(zeigbar(m, fokus(), spaeter)).toBe(false);
+    expect(zeigbar(m, heute(), spaeter)).toBe(true);
+    expect(zeigbar(null, heute(), spaeter)).toBe(false);
+  });
+
+  it('teilt in Seiten, mindestens eine', () => {
+    expect(seiten([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(seiten([], 8)).toEqual([[]]);
+  });
+
+  it('stuft den Titel ab statt zu kürzen', () => {
+    expect(titelStufe(() => 2)).toBe(112);
+    expect(titelStufe((px) => (px > 92 ? 4 : 3))).toBe(92);
+    expect(titelStufe(() => 5)).toBe(72);
+  });
+});
