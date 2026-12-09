@@ -7,7 +7,8 @@ export interface Queryable {
 export type Ergebnis = 'ok' | 'fehler' | 'abgelehnt';
 
 export interface AuditEintrag {
-  benutzer?: { id: string; anzeigename: string } | null;
+  /** Who acted; id null for the IT on the command line (update-cli). */
+  benutzer?: { id: string | null; anzeigename: string } | null;
   bereichId?: string | null;
   modul: string;
   aktion: string;

@@ -22,6 +22,12 @@ type Config struct {
 	DisplayDir string
 	// RunDir holds runtime files for other services (health check after an update).
 	RunDir string
+	// UpdateDir holds a downloaded image update until infobildschirme-update.service writes
+	// it; UpdateRoot is the root CA in the image that update packages are checked against.
+	UpdateDir, UpdateRoot string
+	// UpdateNow installs image updates at once instead of in the night window 1–3 o'clock
+	// (staging device, tests).
+	UpdateNow bool
 	// Listen is the local address for the kiosk; must be a loopback address.
 	Listen   string
 	WebDir   string
@@ -93,6 +99,8 @@ func Load(getenv func(string) string) (*Config, error) {
 		DataDir:    get("DATA_DIR", "/var/lib/infobildschirme"),
 		DisplayDir: get("ANZEIGE_DIR", "/var/lib/infobildschirme-anzeige"),
 		RunDir:     get("RUN_DIR", "/run/infobildschirme"),
+		UpdateDir:  get("UPDATE_DIR", "/var/lib/infobildschirme-update"),
+		UpdateRoot: get("UPDATE_WURZEL", "/etc/infobildschirme/update-wurzel.pem"),
 		Listen:     get("LISTEN", "127.0.0.1:8173"),
 		WebDir:     get("WEB_DIR", "/usr/share/infobildschirme/player"),
 		LogoPath:   get("LOGO", "/etc/infobildschirme/logo.svg"),
@@ -109,6 +117,9 @@ func Load(getenv func(string) string) (*Config, error) {
 		return nil, err
 	}
 	if c.NightOnly, err = flag(get, "NIGHT_ONLY"); err != nil {
+		return nil, err
+	}
+	if c.UpdateNow, err = flag(get, "UPDATE_SOFORT"); err != nil {
 		return nil, err
 	}
 	if c.Actions.CECDevice != "" && !control.ValidCECDevice(c.Actions.CECDevice) {

@@ -179,6 +179,57 @@ func TestSessionWithMutualTLS(t *testing.T) {
 	}
 }
 
+func TestSendsUpdateStandOnChange(t *testing.T) {
+	ca := testca.New("Test")
+	g := newGateway(t, ca)
+	var mu sync.Mutex
+	stand := map[string]string{"version": "0.12.0", "zustand": "laedt"}
+	done := make(chan []map[string]any, 1)
+	g.script = func(s *ws.ServerConn, g *testGateway) {
+		var staende []map[string]any
+		for len(staende) < 2 {
+			m := g.read(s)
+			if m == nil {
+				return
+			}
+			if m["typ"] != "update_stand" {
+				continue
+			}
+			staende = append(staende, m)
+			mu.Lock()
+			stand = map[string]string{"version": "0.12.0", "zustand": "bereit"}
+			mu.Unlock()
+		}
+		_ = s.WriteClose(4003)
+		done <- staende
+	}
+	c := newClient(t, ca, g)
+	c.UpdateStand = func() any {
+		mu.Lock()
+		defer mu.Unlock()
+		return stand
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_ = c.Run(ctx)
+	staende := <-done
+	if staende[0]["zustand"] != "laedt" || staende[1]["zustand"] != "bereit" || staende[0]["v"] != 1.0 {
+		t.Fatalf("Meldungen: %v", staende)
+	}
+	// Unchanged states are not sent again with every heartbeat.
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	n := 0
+	for _, m := range g.got {
+		if m["typ"] == "update_stand" {
+			n++
+		}
+	}
+	if n != 2 {
+		t.Fatalf("%d Meldungen update_stand, erwartet 2", n)
+	}
+}
+
 func TestReconnectsAfterDrop(t *testing.T) {
 	ca := testca.New("Test")
 	g := newGateway(t, ca)

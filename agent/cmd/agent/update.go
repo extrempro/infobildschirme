@@ -5,13 +5,19 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"os"
+	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
+	"github.com/extrempro/infobildschirme/agent/internal/config"
 	"github.com/extrempro/infobildschirme/agent/internal/manifest"
+	"github.com/extrempro/infobildschirme/agent/internal/syncer"
 	"github.com/extrempro/infobildschirme/agent/internal/update"
+	"github.com/extrempro/infobildschirme/agent/internal/version"
 )
 
 // Defaults of the update commands (os-image: infobildschirme-update.service).
@@ -69,4 +75,30 @@ func updateCommand(name string, args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// newUpdater sets up the image updates over the gateway (spec 6.6) with the root CA from
+// the image; without it the updater reports that the image cannot update.
+func newUpdater(cfg *config.Config, sy *syncer.Syncer) *update.Updater {
+	u := &update.Updater{
+		Dir: cfg.UpdateDir, StatePath: filepath.Join(cfg.DataDir, "update-stand.json"),
+		Running: version.Version, HTTP: sy.HTTP, BaseURL: sy.BaseURL, Log: log.Printf,
+		Start: func(ctx context.Context) error {
+			// Writes the free partition and reboots; returns only when it failed.
+			return exec.CommandContext(ctx, "systemctl", "start", "infobildschirme-update.service").Run()
+		},
+	}
+	if !cfg.UpdateNow {
+		// Before the nightly reboot of the automatic updates (3:30).
+		u.Window = func(t time.Time) bool { return t.Hour() >= 1 && t.Hour() < 3 }
+	}
+	pem, err := os.ReadFile(cfg.UpdateRoot)
+	if err == nil {
+		u.Roots, err = manifest.ParseRoot(string(pem))
+	}
+	if err != nil {
+		u.RootErr = err
+		log.Printf("Image-Updates nicht möglich: Wurzel-Zertifikat %s: %v", cfg.UpdateRoot, err)
+	}
+	return u
 }

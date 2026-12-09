@@ -57,6 +57,7 @@ Das Gerätezertifikat gilt 1 Jahr, `CN` und der URI-Name `urn:infobildschirme:pl
 | `hello` | `{"v":1,"typ":"hello","version":"0.1.0","image":"<Image-Kennung>"}` | direkt nach dem Verbinden |
 | `heartbeat` | `{"v":1,"typ":"heartbeat","messwerte":{"temperatur_c":48,"speicher_belegt_prozent":20,"signal_dbm":-55,"laufzeit_s":3600,"manifest_version":"…"}}` (alle Felder optional, keine weiteren erlaubt) | alle 30 Sekunden |
 | `ack` | `{"v":1,"typ":"ack","id":"<Befehls-ID>","ok":true,"meldung":"…"}` | nach jedem Befehl |
+| `update_stand` | `{"v":1,"typ":"update_stand","version":"0.13.0","zustand":"laedt","meldung":"…"}` – `zustand`: `wartet`, `laedt`, `bereit`, `einspielen`, `aktuell`, `fehler`, `zurueckgesetzt`; `meldung` optional (höchstens 300 Zeichen) | ab Agent 0.12.0, wenn das Manifest ein Update nennt: nach dem Verbinden und mit dem nächsten Heartbeat nach jeder Änderung |
 
 ### Gateway → Player
 
@@ -118,6 +119,7 @@ Nach Verbindungsabbruch verbindet der Agent mit wachsender Pause neu (1 s bis 5 
 | `zeitplan` | Standard-Einträge: `id`, `art` `"standard"`, `modus` `"fest"`, `playlist_id`, `tage` (1 = Montag … 7 = Sonntag), `von`, `bis` (`HH:MM`, `bis` auch `24:00`; Ende vor Beginn = über Mitternacht), `gueltig_ab`, `gueltig_bis` (`JJJJ-MM-TT` oder `null`) |
 | `playlists` | `id`, `name`, `folien`: `id`, `art` (`bild`/`video`), `dauer_ms`, `datei` (SHA-256 der Fassung für diese Ausrichtung) |
 | `dateien` | `sha256`, `groesse` (Bytes), `mime` (`image/webp`, `video/mp4`) |
+| `update` | optional, nur für Player ab 0.12.0: Umschlag des Image-Updates für diesen Bildschirm (gleicher Aufbau wie der Manifest-Umschlag; `inhalt` mit `art` `"infobildschirme-update"`, `version`, `system` und `kernel` mit `sha256` und `groesse`). Der Agent prüft ihn gegen das Wurzel-Zertifikat **im Image** (Spec 6.6) |
 
 Was gerade läuft, rechnet der Player mit `aufloesen(planAus(manifest), jetzt)` aus `packages/schedule` und `packages/manifest` (Spec 9.2): Abschaltzeit → aus; sonst fester Eintrag → Playlist; sonst Rückfall.
 
@@ -132,6 +134,8 @@ Was gerade läuft, rechnet der Player mit `aufloesen(planAus(manifest), jetzt)` 
 | `416` | Start hinter dem Dateiende: Teil-Datei verwerfen, neu laden |
 | `404` | nicht im Manifest dieses Bildschirms oder unbekannt |
 | `429` | zu viele Anfragen (600 je Player und Minute), `Retry-After` beachten |
+
+Ebenso die beiden Dateien des Updates, das `update` nennt (`application/octet-stream`).
 
 Der Agent lädt in `<sha256>.part`, setzt nach einem Abbruch dort fort, prüft Größe und SHA-256 der ganzen Datei und benennt erst dann um. Stimmt etwas nicht, wird die Datei verworfen. Umgeschaltet wird erst, wenn alle Dateien des neuen Manifests da sind.
 

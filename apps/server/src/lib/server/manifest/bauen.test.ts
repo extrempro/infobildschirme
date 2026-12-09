@@ -28,6 +28,7 @@ function bestand(): Bestand {
         abschalt_wochenende: true,
         anzeigegruppen: ['Anzeigegruppe 1'],
         player_version: 'infobildschirme-agent/dev',
+        update_ring: 2,
       },
       {
         id: ID(2),
@@ -42,6 +43,7 @@ function bestand(): Bestand {
         abschalt_wochenende: false,
         anzeigegruppen: [],
         player_version: 'infobildschirme-agent/dev',
+        update_ring: 2,
       },
     ],
     eintraege: [
@@ -99,6 +101,7 @@ function bestand(): Bestand {
     ],
     vorlagen: [],
     spielplan: null,
+    updates: [],
   };
 }
 
@@ -327,16 +330,64 @@ describe('Kartenstatus und Hinweis', () => {
 
 describe('Manifest je Player-Version', () => {
   it('liest die Fähigkeiten aus der gemeldeten Version', () => {
-    expect(faehigkeiten(null)).toEqual({ vorlagen: false, drehung: false });
-    expect(faehigkeiten('infobildschirme-agent/0.6.0')).toEqual({
+    const k = (v: string | null) => faehigkeiten(v);
+    expect(k(null)).toEqual({ vorlagen: false, drehung: false, update: false });
+    expect(k('infobildschirme-agent/0.6.0')).toEqual({
       vorlagen: false,
       drehung: false,
+      update: false,
     });
-    expect(faehigkeiten('infobildschirme-agent/0.7.1')).toEqual({ vorlagen: true, drehung: false });
-    expect(faehigkeiten('infobildschirme-agent/0.8.0')).toEqual({ vorlagen: true, drehung: true });
-    expect(faehigkeiten('infobildschirme-agent/1.0.0')).toEqual({ vorlagen: true, drehung: true });
-    expect(faehigkeiten('infobildschirme-agent/0.11.1')).toEqual({ vorlagen: true, drehung: true });
-    expect(faehigkeiten('infobildschirme-agent/dev')).toEqual({ vorlagen: true, drehung: true });
+    expect(k('infobildschirme-agent/0.7.1')).toEqual({
+      vorlagen: true,
+      drehung: false,
+      update: false,
+    });
+    expect(k('infobildschirme-agent/0.8.0')).toEqual({
+      vorlagen: true,
+      drehung: true,
+      update: false,
+    });
+    expect(k('infobildschirme-agent/0.11.1')).toEqual({
+      vorlagen: true,
+      drehung: true,
+      update: false,
+    });
+    expect(k('infobildschirme-agent/0.12.0')).toEqual({
+      vorlagen: true,
+      drehung: true,
+      update: true,
+    });
+    expect(k('infobildschirme-agent/1.0.0')).toEqual({
+      vorlagen: true,
+      drehung: true,
+      update: true,
+    });
+    expect(k('infobildschirme-agent/dev')).toEqual({ vorlagen: true, drehung: true, update: true });
+  });
+
+  it('nennt das Update des Rings, nur für Player, die Updates kennen', () => {
+    const b = bestand();
+    const umschlag = (version: string) => ({
+      version: 'a'.repeat(32),
+      erstellt_am: '2026-12-09T10:00:00.000Z',
+      inhalt: JSON.stringify({ art: 'infobildschirme-update', version }),
+      signatur: 'c2ln',
+      zertifikat: '-----BEGIN CERTIFICATE-----\nx\n-----END CERTIFICATE-----\n',
+    });
+    b.updates = [
+      { version: '0.12.0', ring: 2, umschlag: umschlag('0.12.0') },
+      { version: '0.13.0', ring: 0, umschlag: umschlag('0.13.0') },
+    ];
+    const s = b.bildschirme[0]!;
+    s.player_version = 'infobildschirme-agent/0.12.0';
+    expect(manifestPruefen(manifestFuer(s, b)).update?.inhalt).toContain('0.12.0');
+    s.update_ring = 0;
+    expect(manifestPruefen(manifestFuer(s, b)).update?.inhalt).toContain('0.13.0');
+    s.player_version = 'infobildschirme-agent/0.11.1';
+    expect(manifestPruefen(manifestFuer(s, b)).update).toBeUndefined();
+    s.player_version = 'infobildschirme-agent/0.12.0';
+    b.updates = [];
+    expect(manifestPruefen(manifestFuer(s, b)).update).toBeUndefined();
   });
 
   it('ältere Player bekommen weder Vorlagen noch Drehung', () => {

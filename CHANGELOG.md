@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.12.0] – 2026-12-09
+
+### Hinzugefügt
+
+- **Image-Updates über das Gateway** (Spec 6.6, Schritt 4): Der Server nennt im Manifest das Update, das für den Ring des Bildschirms freigegeben ist; der Player lädt es fortsetzbar über das Gateway, prüft es gegen das Wurzel-Zertifikat im Image und spielt es nachts zwischen 1 und 3 Uhr ein (Staging: `INFOBILDSCHIRME_UPDATE_SOFORT=1`). Er meldet den Stand (lädt, bereit, eingespielt, aktuell, Fehler, zurückgesetzt).
+- `update-cli` im Worker-Container: `hochladen`, `freigeben` (Ring 0/1/2 oder zurück), `ring` je Bildschirm, `stand`. Die Seiten in der Verwaltung folgen.
+
+### Hinweise
+
+- **Zuerst den Server aktualisieren**, dann die Player. Player bis 0.11.x bekommen kein Update über das Gateway: einmal 0.12.0 per Installations-Stick oder von Hand (`update-pruefen`/`infobildschirme-update`) aufspielen.
+
 ## [0.11.1] – 2026-12-09
 
 ### Geändert

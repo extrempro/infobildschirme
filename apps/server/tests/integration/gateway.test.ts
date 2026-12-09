@@ -319,6 +319,61 @@ describe('Gateway mit mTLS', () => {
     expect((await holen(p, {}, '/v1/dateien/..%2F..%2Fetc')).status).toBe(404);
   });
 
+  it('Player lädt die Dateien des Updates aus seinem Manifest und meldet den Stand', async () => {
+    const p: SimPlayer = await simPlayer();
+    await koppeln(p, 'UP4D7Q', 'Lager');
+    const system = Buffer.from('system-abbild-gepackt');
+    const kernel = Buffer.from('kernel');
+    const shaSystem = await speichern(medien, system);
+    const shaKernel = await speichern(medien, kernel);
+    const fremd = await speichern(medien, Buffer.from('nicht im Update'));
+    const inhalt = JSON.stringify({
+      art: 'infobildschirme-update',
+      version: '0.12.0',
+      system: { datei: 'system.raw.zst', sha256: shaSystem, groesse: system.length },
+      kernel: { datei: 'kernel.efi', sha256: shaKernel, groesse: kernel.length },
+    });
+    await db.owner.query(
+      `INSERT INTO manifeste (bildschirm_id, version, inhalt, signatur, zertifikat)
+       VALUES ($1, $2, $3, 'c2ln', 'x')`,
+      [p.bildschirmId, 'd'.repeat(32), JSON.stringify({ dateien: [], update: { inhalt } })],
+    );
+    const s = await holen(p, {}, `/v1/dateien/${shaSystem}`);
+    expect([s.status, s.body]).toEqual([200, system.toString()]);
+    const rest = await holen(p, { Range: 'bytes=7-' }, `/v1/dateien/${shaSystem}`);
+    expect([rest.status, rest.body]).toEqual([206, system.subarray(7).toString()]);
+    expect((await holen(p, {}, `/v1/dateien/${shaKernel}`)).body).toBe('kernel');
+    expect((await holen(p, {}, `/v1/dateien/${fremd}`)).status).toBe(404);
+
+    const ws = await verbinden(p);
+    ws.send(JSON.stringify({ v: 1, typ: 'hello', version: '0.12.0', image: 'debian-13-test' }));
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        typ: 'update_stand',
+        version: '0.12.0',
+        zustand: 'fehler',
+        meldung: 'Signatur stimmt nicht',
+      }),
+    );
+    const stand = await warten(
+      async () =>
+        (
+          await db.owner.query<{ zustand: string; meldung: string }>(
+            `SELECT s.zustand, s.meldung FROM player_update_stand s
+               JOIN player pl ON pl.id = s.player_id WHERE pl.bildschirm_id = $1`,
+            [p.bildschirmId],
+          )
+        ).rows[0],
+      (r) => r?.zustand === 'fehler',
+    );
+    expect(stand?.meldung).toBe('Signatur stimmt nicht');
+    // Unknown state or version with a path: ignored (counts as invalid message).
+    ws.send(JSON.stringify({ v: 1, typ: 'update_stand', version: '../x', zustand: 'aktuell' }));
+    ws.close();
+    await geschlossen(ws);
+  });
+
   it('Player empfängt einen Befehl und bestätigt ihn; Ergebnis steht im Protokoll', async () => {
     const p = await player;
     const ws = await verbinden(p);

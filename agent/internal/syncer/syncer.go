@@ -236,10 +236,15 @@ func (s *Syncer) fetchManifest(ctx context.Context) (*manifest.Envelope, error) 
 	return &env, nil
 }
 
-// download fetches one file into <sha>.part, continuing a partial download, checks size
-// and SHA-256 and only then moves it into place.
+// download fetches one media file into the media folder.
 func (s *Syncer) download(ctx context.Context, f manifest.File) error {
-	final := filepath.Join(s.Dir.Files(), f.SHA256)
+	return Download(ctx, s.HTTP, s.BaseURL, f, filepath.Join(s.Dir.Files(), f.SHA256))
+}
+
+// Download fetches a file of the current manifest from the gateway into final+".part",
+// continuing a partial download, checks size and SHA-256 and only then moves it to final.
+// Media files and the files of an image update use it.
+func Download(ctx context.Context, client *http.Client, baseURL string, f manifest.File, final string) error {
 	part := final + ".part"
 	for attempt := 0; ; attempt++ {
 		var offset int64
@@ -251,7 +256,7 @@ func (s *Syncer) download(ctx context.Context, f manifest.File) error {
 			offset = 0
 		}
 		if offset < f.Groesse {
-			restart, err := s.fetchInto(ctx, f, part, offset)
+			restart, err := fetchInto(ctx, client, baseURL, f, part, offset)
 			if err != nil {
 				return err
 			}
@@ -273,15 +278,15 @@ func (s *Syncer) download(ctx context.Context, f manifest.File) error {
 	return os.Rename(part, final)
 }
 
-func (s *Syncer) fetchInto(ctx context.Context, f manifest.File, part string, offset int64) (restart bool, err error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.BaseURL+"/v1/dateien/"+f.SHA256, nil)
+func fetchInto(ctx context.Context, client *http.Client, baseURL string, f manifest.File, part string, offset int64) (restart bool, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/v1/dateien/"+f.SHA256, nil)
 	if err != nil {
 		return false, err
 	}
 	if offset > 0 {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
 	}
-	res, err := s.HTTP.Do(req)
+	res, err := client.Do(req)
 	if err != nil {
 		return false, err
 	}

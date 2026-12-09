@@ -170,10 +170,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.11.1 --installer
+os-image/build-im-container.sh 0.12.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.11.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.12.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -188,9 +188,24 @@ Am Gerät startet ein Assistent statt einer Anmeldung:
 
 Der Stick wird nie verändert und lässt sich für beliebig viele Geräte nutzen. Er enthält dasselbe wie das Player-Image – **auch den VPN-Anmeldeschlüssel und ggf. den WLAN-Schlüssel**: wie das Image behandeln und nach dem Ausrollen löschen. Mit „Neu einrichten“ meldet sich ein Gerät beim ersten Start neu an und muss gekoppelt werden; mit „Gerät behalten“ nicht. Fällt zwischen Schreiben und Übernahme der Strom aus, ist die Identität verloren (dann neu koppeln und im VPN neu anmelden).
 
+### Image-Update über das Gateway (ab 0.12.0)
+
+Ab Agent 0.12.0 holt sich der Player freigegebene Updates selbst. Bis die Verwaltung das anbietet (Spec 6.6, Schritt 5), geht alles im Worker-Container auf dem Server (im Ordner mit `docker-compose.yml`; der Paketordner aus `build.sh --update` liegt z. B. unter `/opt/infobildschirme-updates/`):
+
+```sh
+cli() { docker compose run --rm --no-deps -T -v /opt/infobildschirme-updates:/updates:ro worker node build-dienste/update-cli.js "$@"; }
+cli hochladen /updates/infobildschirme-update_0.12.1   # prüfen, signieren, ablegen (noch nicht freigegeben)
+cli ring S-03 0                                        # Staging-Bildschirm in Ring 0 (Vorgabe: Ring 2)
+cli freigeben 0.12.1 0                                 # erst Ring 0, später 1 (Pilot) und 2 (alle)
+cli stand                                              # Ring, Version und Rückmeldung je Bildschirm
+cli freigeben 0.12.1 zurueck                           # Freigabe zurückziehen
+```
+
+Der Player lädt und spielt nachts zwischen 1 und 3 Uhr ein (vor dem nächtlichen Neustart). Für das Staging-Gerät in `lokal/etc/infobildschirme/agent.env` `INFOBILDSCHIRME_UPDATE_SOFORT=1` setzen: dann sofort. `cli stand` zeigt je Bildschirm `wartet`, `laedt`, `bereit`, `einspielen`, `aktuell`, `fehler` (mit Meldung) oder `zurueckgesetzt`. Eine Version, die fehlschlug oder zurückgesetzt wurde, versucht der Player nicht noch einmal – Fehler beheben und eine neue Version bauen.
+
 ### Image-Update von Hand (Geräte mit A/B-Aufteilung, ab 0.11.0)
 
-Bis die Verwaltung Updates verteilt (Spec 6.6, Schritte 4 und 5), spielt die IT ein Update von Hand ein. Das Gerät muss schon ein Image ab 0.11.0 mit `update-wurzel.pem` haben (einmal per Installations-Stick mit „Gerät behalten“).
+Ohne Gateway (z. B. Geräte mit Agent 0.11.x) spielt die IT ein Update von Hand ein. Das Gerät muss schon ein Image ab 0.11.0 mit `update-wurzel.pem` haben (einmal per Installations-Stick mit „Gerät behalten“).
 
 1. **Bauen** (Version höher als auf dem Gerät, höchstens 13 Zeichen):
    ```sh
