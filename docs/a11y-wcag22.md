@@ -24,6 +24,7 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 | Bildschirm-Detail (Fakten, Gerät, Befehle, Sperren) | ✅ `bildschirme.spec.ts` | ❌ | Sperren mit Bestätigungsdialog; Befehlsergebnisse als Tabelle |
 | Bildschirm koppeln (Code, Gerät prüfen, anlegen) | ✅ `bildschirme.spec.ts` | ❌ | Ausrichtung als Radiogruppe mit `fieldset`/`legend` |
 | Gruppen, Standorte | ✅ `bildschirme.spec.ts` | ❌ | |
+| Verwaltung › Datenquelle (Stand, Abdeckung, Vorschau, Anzeigegruppen, Abruf-Protokoll); Gruppen › Termine aus dem Spielplan | ✅ `datenquelle.spec.ts` | ❌ | Ergebnis als StatusChip mit Wort; echte Tabellen mit `caption`; Vorschau-Auswahl als GET-Formular mit Label; Anzeigegruppen je Gruppe als `fieldset`/`legend` mit Kontrollkästchen (44 px), Speichern-Knopf mit Gruppennamen |
 | Inhalte › Medien (Liste, Hochladen) | ✅ `inhalte.spec.ts` | ❌ | Datei-Feld mit Hinweis zu Formaten und Grenzen; Fortschritt als `progress` mit sichtbarem Label; Fehler am Feld mit `aria-invalid`; Status als Chip mit Wort („Wird umgerechnet“, „Fertig“, „Fehler“ mit Meldung) |
 | Medium (Name, Fokuspunkt, Fassungen, Löschen) | ✅ `inhalte.spec.ts` | ❌ | Fokuspunkt per Klick **oder** Pfeiltasten auf der Bildfläche (Knopf mit Name, der die Werte nennt) **oder** Zahlenfelder; Rahmen der Zuschnitte durch Linienart unterschieden (durchgezogen/gestrichelt), Legende als Text; Fassungen mit Alternativtext; Videos ohne Ton, `controls` |
 | Inhalte › Playlists (Liste, anlegen) | ✅ `inhalte.spec.ts` | ❌ | Zuweisung als Chip mit Wort („Entwurf“, „1 Eintrag“) |

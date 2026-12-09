@@ -16,6 +16,7 @@ import {
   type Log,
 } from './auftraege.ts';
 import type { Signierer } from '../manifest/signatur.ts';
+import { spielplanAktualisieren } from '../spielplan/speichern.ts';
 
 export const BOSS_SCHEMA = 'pgboss';
 
@@ -29,6 +30,8 @@ export const QUEUES = {
   'anmeldung.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 60 },
   'dateien.aufraeumen': { expireInSeconds: 30 * 60, retryLimit: 2, retryDelay: 300 },
   'zertifikate.pruefen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 600 },
+  // No retries: the next regular fetch comes in 5 minutes anyway.
+  'api.abruf': { expireInSeconds: 4 * 60, retryLimit: 0, retryDelay: 0 },
 } as const;
 export type QueueName = keyof typeof QUEUES;
 
@@ -89,6 +92,8 @@ export interface DienstOptionen {
    * manifest certificate changed. Runs at start and daily.
    */
   zertifikatePruefen?: (pool: pg.Pool) => Promise<Signierer | null | undefined>;
+  /** Address of the Spielplan-API (spec 8.1); without it there is no fetch. */
+  spielplanUrl?: string | null;
   log?: Log;
 }
 
@@ -148,6 +153,22 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
     await boss.schedule(name, cron, null, { tz: 'Europe/Berlin' });
   }
 
+  // Spielplan-API every 5 minutes, at start and on request from the admin UI (spec 8.1).
+  const spielplanUrl = o.spielplanUrl ?? null;
+  await boss.work('api.abruf', async () => {
+    if (!spielplanUrl) return;
+    const b = await spielplanAktualisieren(pool, spielplanUrl);
+    if (b.ergebnis !== 'ok') log(`Spielplan-Abruf ${b.ergebnis}: ${b.meldung ?? ''}`);
+  });
+  const abrufEinreihen = () =>
+    spielplanUrl ? boss.send('api.abruf', null, { singletonKey: 'abruf' }) : Promise.resolve(null);
+  if (spielplanUrl) {
+    await boss.schedule('api.abruf', '*/5 * * * *', null, { tz: 'Europe/Berlin' });
+    await abrufEinreihen();
+  } else {
+    await boss.unschedule('api.abruf').catch(() => undefined);
+  }
+
   const mediumEinreihen = async (id: string, art?: string | null) => {
     const a = art ?? (await mediumArt(pool, id));
     if (!a) return;
@@ -194,7 +215,9 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
       const auftrag =
         n.channel === 'signage_medien' && n.payload
           ? mediumEinreihen(n.payload)
-          : manifesteEinreihen();
+          : n.channel === 'signage_spielplan'
+            ? abrufEinreihen()
+            : manifesteEinreihen();
       auftrag.catch((err: unknown) => log(`Auftrag nicht angelegt: ${meldung(err)}`));
     });
     client.on('error', (err) => log(`LISTEN-Verbindung: ${err.message}`));
@@ -204,7 +227,7 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
     });
     try {
       await client.connect();
-      await client.query('LISTEN signage_medien; LISTEN signage_inhalte');
+      await client.query('LISTEN signage_medien; LISTEN signage_inhalte; LISTEN signage_spielplan');
       hoerer = client;
       pause = 1000;
       // Catch up on everything that happened while nobody was listening.

@@ -40,6 +40,14 @@
     </div>
   </section>
 {/if}
+{#if data.spielplan}
+  <section class="sg-notice sg-notice--warn zertifikate" aria-labelledby="spielplan-titel">
+    <div>
+      <h2 id="spielplan-titel">Spielplan-API prüfen</h2>
+      <p>{data.spielplan} <a href="/verwaltung/datenquelle">Zur Datenquelle</a></p>
+    </div>
+  </section>
+{/if}
 <section class="notice" aria-labelledby="leer-titel">
   <h2 id="leer-titel">Noch keine Bildschirme</h2>
   <p>Sobald Bildschirme gekoppelt sind, siehst du hier ihren Zustand.</p>

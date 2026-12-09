@@ -148,11 +148,13 @@ export interface GruppeZeile {
   name: string;
   bereich_id: string;
   bildschirme: number;
+  /** Display groups of the Spielplan-API this group shows (spec 8.2). */
+  anzeigegruppen: string[];
 }
 
 export async function listGruppenMitAnzahl(c: PoolClient): Promise<GruppeZeile[]> {
   const { rows } = await c.query<GruppeZeile>(
-    `SELECT g.id, g.name, g.bereich_id,
+    `SELECT g.id, g.name, g.bereich_id, g.anzeigegruppen,
             (SELECT count(*)::int FROM bildschirme b WHERE b.gruppe_id = g.id AND b.ausgemustert_am IS NULL) AS bildschirme
        FROM gruppen g ORDER BY lower(g.name)`,
   );

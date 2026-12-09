@@ -282,8 +282,10 @@ Assistent in fünf Schritten:
 ## 8. Datenquellen
 
 ### 8.1 Spielplan-API
-- Abruf alle **5 Minuten** durch den Worker. Zugangsdaten nur auf dem Server; Player fragen die API nie selbst.
-- Geliefert werden (laut Planung): Produktionen, Termine, Terminarten, Kartenstatus, Bilder, Bildnachweise. Die echten Feldnamen kommen mit einer Beispiel-Antwort und werden in der Feldzuordnung hinterlegt.
+- Abruf alle **5 Minuten** durch den Worker (`SPIELPLAN_URL`, ohne Anmeldung; zusätzlich „Jetzt abrufen“ auf der Seite Datenquelle). Player fragen die API nie selbst.
+- Geliefert werden: Produktionen (Titel, Untertitel, Kategorie, Beschreibung, Bild mit Nachweis und Alternativtext, Leitungsteam, Besetzung, Pause) mit ihren Terminen (Aufführungsnummer, Beginn, Ende, Terminart, Sparte, Kartenstatus, Spielstätte, kurzfristiger Hinweis, musikalische Leitung, **Anzeigegruppen**). Zeiten sind Ortszeit Europe/Berlin und werden als UTC abgelegt; HTML in Texten wird zu Klartext.
+- Die API hat **keine Produktions-ID**: Eine Produktion wird über Titel, Untertitel und Kategorie erkannt. Ändert sich einer davon, gilt sie als neue Produktion (die alte wird inaktiv).
+- **Anzeigegruppen:** Jeder Termin nennt die Anzeigegruppen, in denen er erscheinen soll. Je Bildschirmgruppe legt die IT fest, welche Anzeigegruppen sie zeigt (Bildschirme → Gruppen); ohne Auswahl zeigt die Gruppe keine Termine aus dem Spielplan.
 - **Terminarten:** In der Verwaltung wird nur festgelegt, wie eine Terminart erscheint (normal, hervorgehoben, Hinweis). Neue Terminart ohne Regel: läuft als „Vorstellung“, Hinweis in der Datenquelle.
 - **Bilder:** einmal geladen, zwischengespeichert, in Quer, Hoch und Seitenleiste umgerechnet; Fokuspunkt übernehmen. Zu kleines Bild: Warnung mit Möglichkeit für ein Ersatzbild.
 - **Plausibilitätsprüfung:** Liefert die API keine oder mehr als 50 % weniger Termine als beim letzten Abruf, bleibt der letzte gute Stand aktiv; Meldung an die IT und Eintrag im Abruf-Protokoll.
@@ -291,7 +293,7 @@ Assistent in fünf Schritten:
 - **Abruf-Protokoll** auf der Seite Datenquelle (Zeit, OK/Fehler, Anzahl Termine, Änderungen). Bei Ausfall laufen die zuletzt bekannten Daten weiter.
 
 ### 8.2 Feldzuordnung
-- Seite „Datenquelle › Feldzuordnung“ (nur IT). Ordnet API-Felder den Feldern des eigenen Datenmodells zu, mit Umwandlung:
+- Die Zuordnung der API-Felder zum eigenen Datenmodell ist **fest im Programm** hinterlegt (`apps/server/src/lib/server/spielplan/adapter.ts`, Entscheidung 12/2026). Die Seite „Verwaltung › Datenquelle“ (nur IT) zeigt Stand, Abruf-Protokoll, die Abdeckung je Feld und eine Vorschau je Produktion:
 
 | Feld | Pflicht | Genutzt in | Umwandlung (Beispiel) |
 |---|---|---|---|
@@ -306,8 +308,8 @@ Assistent in fünf Schritten:
 | Terminart | | Hinweis am Termin | über die Anzeige-Regeln |
 | Kartenstatus | | Heute, Einblendung | „Ausverkauft“, „Restkarten“ |
 
-- Vorschau mit einer wählbaren Produktion und Abdeckung je Feld („4 von 5“). Prüfung über alle Produktionen: Ist ein Pflichtfeld bei einer Produktion leer, wird nicht gespeichert (Ausnahme Bildnachweis: dort Ersatzbild).
-- Ändert sich die API, wird nur die Zuordnung angepasst; alle Vorlagen laufen weiter.
+- Abdeckung je Feld („83 von 86“) über die Produktionen mit kommenden Terminen; fehlt ein Pflichtfeld, steht dort ein Hinweis. Eine einzelne unlesbare Produktion oder ein unlesbarer Termin wird übersprungen und im Abruf-Protokoll gezählt.
+- Ändert sich die API, wird nur der Adapter angepasst; alle Vorlagen laufen weiter.
 
 ### 8.3 Intranet
 Abgleich der freigegebenen News (und Speisepläne je Standort, sofern genutzt) mit dem Intranet; Anzeige von Status, Anzahl aktiver News und Mandanten auf der Seite Datenquelle.
@@ -318,7 +320,7 @@ Abgleich der freigegebenen News (und Speisepläne je Standort, sofern genutzt) m
 Je Gruppe:
 - **Woche:** je Tag eine Leiste von 0 bis 24 Uhr; Standard mit fester Uhrzeit, Standard aus dem Spielplan, Abschaltzeit, Überschneidungen markiert. Dieselben Angaben als Liste („Einträge“) für Screenreader.
 - **Einträge:** Liste mit „Bearbeiten“ und „Beenden“ (mit Rückfrage). **„+ Eintrag“:**
-  - **Standard:** Playlist, Tage (einzeln oder täglich/Mo–Fr/Sa–So), Uhrzeit fest oder **aus dem Spielplan** („ab Einlass bis Vorstellungsende“, nur an Vorstellungstagen), Gültigkeit (unbefristet, bis Spielzeitende, bis Datum).
+  - **Standard:** Playlist, Tage (einzeln oder täglich/Mo–Fr/Sa–So), Uhrzeit fest oder **aus dem Spielplan** („ab Einlass bis Vorstellungsende“, nur an Vorstellungstagen; die API liefert keinen Einlass – er ergibt sich aus einem festen Vorlauf vor Beginn, einstellbar je Bereich, Entscheidung 12/2026), Gültigkeit (unbefristet, bis Spielzeitende, bis Datum).
   - **Sonder-Zeitplan:** Playlist, Termin, Uhrzeit. Schaltet das Display auch in der Abschaltzeit ein.
   - Bei **Überschneidung** zweier fester Standard-Einträge wird nicht gespeichert; die Meldung nennt den anderen Eintrag. Teilweise in der Abschaltzeit: Warnung.
 - **Abschaltzeit:** aus ab, wieder an um, Wochenende aus, „bei Vorstellungen bis 30 Minuten nach Ende an“ (je Bereich abschaltbar).
@@ -441,7 +443,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | Tabelle | Wichtige Felder |
 |---|---|
 | `bereiche`, `mandanten`, `standorte` | Name, Kürzel |
-| `gruppen` | bereich_id, Name, layout_id, Abschaltzeit (von, bis, Wochenende, verlängern) |
+| `gruppen` | bereich_id, Name, layout_id, Abschaltzeit (von, bis, Wochenende, verlängern), Anzeigegruppen der Spielplan-API |
 | `bildschirme` | bereich_id, gruppe_id, standort_id, mandant_id, Name, Ausrichtung, Auflösung, Status, letzter Heartbeat, Ring |
 | `player` | bildschirm_id, Gerätekennung (TPM), Zertifikat (Fingerabdruck, gültig bis, erneuert am), Version, Image, gesperrt |
 | `kopplungen` | Art (neu, erneut, Tausch), Code (gehasht), CSR, Gerätekennung, Netz der Anfrage, läuft ab, Versuche, Status |
@@ -453,8 +455,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | `zeitplan_eintraege` | gruppe_id, Ebene, playlist_id, Tage, von, bis, Modus (fest/Spielplan), Gültigkeit, Termin |
 | `ausnahmen` | gruppe_id, Art, Regel |
 | `layouts` | Name, Zonen quer/hoch |
-| `produktionen`, `termine`, `terminart_regeln` | Daten aus der API (Cache), Anzeige-Regeln |
-| `feldzuordnung` | Feld, API-Pfad, Umwandlung, Version |
+| `spielplan_produktionen`, `spielplan_termine`, `terminart_regeln` | Daten aus der API (Cache, ohne Bereich), Anzeige-Regeln |
 | `api_abrufe` | Zeit, Ergebnis, Anzahl, Änderungen |
 | `news` | Titel, Bild, Mandant, auf Bildschirmen |
 | `plaene` | Art, Gültigkeit, Zeilen (JSON), Spaltenzuordnung |
@@ -471,7 +472,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 ## 19. Etappen
 | Etappe | Inhalt | Ergebnis |
 |---|---|---|
-| 1 | Grundgerüst (Monorepo, CI, Design-Tokens), Anmeldung (SSO und lokal mit zweitem Faktor), Bereiche und Rollen mit RLS, Bildschirme koppeln, Player-Image mit Agent, eine Playlist aus Bildern und Videos offline abspielen, Protokoll-Grundlage; nachgezogen: automatische Erneuerung von Gateway- und Manifest-Zertifikat | Ein gekoppelter Player spielt eine Playlist, auch ohne Netz |
+| 1 ✅ (12/2026) | Grundgerüst (Monorepo, CI, Design-Tokens), Anmeldung (SSO und lokal mit zweitem Faktor), Bereiche und Rollen mit RLS, Bildschirme koppeln, Player-Image mit Agent, eine Playlist aus Bildern und Videos offline abspielen, Protokoll-Grundlage; nachgezogen: automatische Erneuerung von Gateway- und Manifest-Zertifikat | Ein gekoppelter Player spielt eine Playlist, auch ohne Netz |
 | 2 | Spielplan-API mit Feldzuordnung und Plausibilitätsprüfung, Vorlagen „Fokus“ und „Heute“, Layouts und Zonen, Zeitpläne mit Ebenen, Abschaltzeit, Ausnahmen, Prüfung, Notfall | **Pilot im Foyer** |
 | 3 | Kampagnen, automatische Erneuerung der Gerätezertifikate, Neu koppeln und Gerät tauschen, Großansicht mit Screenshot, Wandansicht, Flotte & Diagnose, Updates in Ringen, Datensicherung, Protokoll-Seite vollständig | Betrieb durch die IT möglich |
 | 4 | Bereich Intern (Intranet, Mandanten), Bereich C (Excel- und PDF-Import), weitere Vorlagen | alle Bereiche |
@@ -480,14 +481,15 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 ## 20. Offene Punkte und Entscheidungen
 | Punkt | Stand |
 |---|---|
-| Beispiel-Antwort der Spielplan-API (Feldnamen) | wird geliefert |
+| Beispiel-Antwort der Spielplan-API (Feldnamen) | geliefert (12/2026), feste Zuordnung im Code |
+| Produktions-ID in der Spielplan-API | fehlt; Erkennung über Titel, Untertitel, Kategorie – beim Hersteller der API anfragen |
 | Vier-Augen-Freigabe vor dem Veröffentlichen | offen |
 | Englisch auf öffentlichen Bildschirmen | offen |
-| Repository öffentlich oder privat | offen (bis dahin: so arbeiten, als wäre es öffentlich) |
+| Repository öffentlich oder privat | öffentlich |
 | Abspielnachweis für das Marketing | offen |
 | Empfänger und Schwellen der Alarme | offen |
 | Vorhandene Displays: Profi-Displays oder Fernseher | offen |
 | Chromium mit VA-API ruckelfrei oder mpv nötig | im Pilot prüfen |
-| `cage` aus Debian aktuell genug oder selbst bauen | beim Bau des Player-Images prüfen |
+| `cage` aus Debian aktuell genug oder selbst bauen | aus Debian, läuft am Testgerät (12/2026) |
 | WLAN mit WPA3-Enterprise (EAP-TLS) | später; Test im Pilot |
 | Betriebstemperatur der Player an schlecht belüfteten Plätzen | im Pilot messen |

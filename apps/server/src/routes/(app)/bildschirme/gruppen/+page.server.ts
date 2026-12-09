@@ -8,18 +8,31 @@ import {
 } from '#lib/server/bildschirme.ts';
 import { handelnd, mitKontext, requireRight } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
+import {
+  anzeigegruppen,
+  AnzeigegruppenFehler,
+  gruppeAnzeigegruppenSetzen,
+} from '#lib/server/spielplan/lesen.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'verwaltung');
-  const gruppen = await mitKontext(a, listGruppenMitAnzahl);
+  const [gruppen, bekannt] = await mitKontext(
+    a,
+    async (c) => [await listGruppenMitAnzahl(c), await anzeigegruppen(c)] as const,
+  );
   return {
     gruppen: gruppen.map((g) => ({
       id: g.id,
       name: g.name,
       bereich: a.zugriff.bereiche.find((b) => b.id === g.bereich_id)?.name ?? '',
       bildschirme: g.bildschirme,
+      anzeigegruppen: g.anzeigegruppen,
     })),
+    // Known from the API, plus chosen ones that currently have no performances.
+    anzeigegruppen: [
+      ...new Set([...bekannt.map((x) => x.name), ...gruppen.flatMap((g) => g.anzeigegruppen)]),
+    ].sort((x, y) => x.localeCompare(y, 'de')),
     bereiche: a.zugriff.bereiche.map((b) => ({ id: b.id, name: b.name })),
   };
 };
@@ -58,6 +71,24 @@ export const actions: Actions = {
       throw err;
     }
     return { toast: 'Gruppe angelegt.' };
+  },
+
+  anzeigegruppen: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const daten = await event.request.formData();
+    const id = String(daten.get('gruppe') ?? '');
+    if (!z.uuid().safeParse(id).success)
+      return fail(400, { fehler: 'Diese Gruppe gibt es nicht.' });
+    const auswahl = daten.getAll('anzeigegruppe').map(String);
+    try {
+      await mitKontext(a, (c) =>
+        gruppeAnzeigegruppenSetzen(c, id, auswahl, handelnd(a), clientIp(event)),
+      );
+    } catch (err) {
+      if (err instanceof AnzeigegruppenFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    return { toast: 'Anzeigegruppen gespeichert.' };
   },
 
   loeschen: async (event) => {

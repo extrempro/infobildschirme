@@ -45,6 +45,7 @@ export function buildNav(rechte: NavRechte): NavItem[] {
         { href: '/verwaltung/einladungen', label: 'Einladungen' },
         { href: '/verwaltung/gruppen', label: 'SSO-Gruppen' },
         { href: '/verwaltung/standorte', label: 'Standorte' },
+        { href: '/verwaltung/datenquelle', label: 'Datenquelle' },
       ],
     });
   }

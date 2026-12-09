@@ -13,6 +13,25 @@ import type { Signierer } from './lib/server/manifest/signatur.ts';
 
 const onlyMigrate = process.argv.includes('--nur-migrieren');
 
+/** SPIELPLAN_URL (spec 8.1): only http(s); without it the worker does not fetch. */
+function spielplanAdresse(): string | null {
+  const url = readSetting('SPIELPLAN_URL');
+  if (!url) {
+    console.warn('SPIELPLAN_URL fehlt – kein Abruf der Spielplan-API');
+    return null;
+  }
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    throw new Error('SPIELPLAN_URL ist keine gültige Adresse');
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') {
+    throw new Error('SPIELPLAN_URL muss mit https:// beginnen');
+  }
+  return u.toString();
+}
+
 async function main(): Promise<void> {
   const ownerUrl = databaseUrl('MIGRATION_DATABASE');
   const applied = await migrate(ownerUrl);
@@ -58,6 +77,7 @@ async function main(): Promise<void> {
     medienRoot,
     signierer,
     zertifikatePruefen,
+    spielplanUrl: spielplanAdresse(),
   });
   console.log('Worker bereit');
 
