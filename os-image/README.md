@@ -45,7 +45,7 @@ Der Player kann selbst Teil eures VPN sein: Dann erreicht ihn die IT per SSH von
 
 | Datei in `os-image/lokal/` | Inhalt |
 |---|---|
-| `bau.conf` | `VPN_PAKETE` (Paketnamen), `VPN_DIENSTE` (systemd-Dienste, die beim Start laufen sollen), `VPN_SCHNITTSTELLE` (Netzwerk-Schnittstelle des Clients; SSH nur darüber), `VPN_UDP_PORT` (optional: eingehender UDP-Port für direkte Verbindungen), `VPN_SERVER` (optional: Adresse des VPN-Servers, z. B. `https://vpn.example.com`; die Geräte-Info prüft damit DNS und Erreichbarkeit von außerhalb des VPN) |
+| `bau.conf` | `VPN_PAKETE` (Paketnamen), `VPN_DIENSTE` (systemd-Dienste, die beim Start laufen sollen), `VPN_SCHNITTSTELLE` (Netzwerk-Schnittstelle des Clients; SSH nur darüber), `VPN_UDP_PORT` (optional: eingehender UDP-Port für direkte Verbindungen), `VPN_SERVER` (optional: Adresse des VPN-Servers, z. B. `https://vpn.example.com`; die Geräte-Info prüft damit DNS und Erreichbarkeit von außerhalb des VPN), `BEHALTEN` (Daten des Clients unter `/var`, z. B. `lib/vpn-client`; der Installations-Stick übernimmt sie bei „Gerät behalten“, siehe dort) |
 | `etc/infobildschirme/vpn-fehler.conf` | optional: eigene Muster für den Grund einer gescheiterten Anmeldung (Vorgabe im Image: allgemeine Fehlerwörter). Je Zeile erweiterter regulärer Ausdruck, TAB, Meldung; die erste passende Zeile gewinnt |
 | `etc/apt/sources.list.d/vpn.sources` | Paketquelle des Clients mit `Signed-By: /usr/share/keyrings/vpn.gpg` |
 | `usr/share/keyrings/vpn.gpg` | öffentlicher Schlüssel der Paketquelle (binär, `gpg --dearmor`). Fingerabdruck mit der Angabe des Herstellers vergleichen |
@@ -167,19 +167,23 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.8.0 --installer
+os-image/build-im-container.sh 0.9.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.8.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.9.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
 1. Er sucht **eingebaute** Datenträger (eMMC, NVMe, SATA). Was per USB hängt – auch der Stick selbst – und die Boot-/RPMB-Bereiche des eMMC (`mmcblk0boot0` …) bietet er nie an. Bei mehreren fragt er nach der Nummer.
-2. Er zeigt Gerät, Größe und Modell und schreibt erst, wenn `JA` eingetippt wird. Ist das Ziel kleiner als das Image, bricht er ab.
-3. Schreiben, danach Prüfsumme vom Datenträger gelesen (nicht aus dem Zwischenspeicher) gegen die beim Bau berechnete.
+2. Er zeigt Gerät, Größe und Modell. Ist darauf schon ein Player eingerichtet (Datenpartition `infobildschirme-var`), fragt er:
+   - **1) Gerät behalten:** Er liest von der alten Datenpartition nur die Identität – Kopplung und Geräteschlüssel (`lib/infobildschirme` ohne Medien und Manifest), die Drehung und die Pfade aus `BEHALTEN` (z. B. die Daten des VPN-Clients) – in den Arbeitsspeicher. Fehlt die Kopplung oder ein Pfad aus `BEHALTEN`, bricht er ab, **bevor** er schreibt.
+   - **2) Neu einrichten:** wie ein neues Gerät.
+
+   Geschrieben wird erst, wenn `JA` eingetippt wird. Ist das Ziel kleiner als das Image, bricht er ab.
+3. Schreiben, danach Prüfsumme vom Datenträger gelesen (nicht aus dem Zwischenspeicher) gegen die beim Bau berechnete. Bei „Gerät behalten“ legt er danach die Identität in die neue Datenpartition und löscht den Anmeldeschlüssel des neuen Images – das Gerät meldet sich nicht noch einmal im VPN an und muss nicht neu gekoppelt werden. Medien und Manifest lädt der Player beim Start neu; die Eigentümer der übernommenen Dateien setzt `systemd-tmpfiles` beim Start.
 4. „Fertig … geschrieben und geprüft“: Stick abziehen, Enter schaltet aus. Bei jedem Fehler steht da, dass bzw. ob etwas geschrieben wurde.
 
-Der Stick wird nie verändert und lässt sich für beliebig viele Geräte nutzen. Er enthält dasselbe wie das Player-Image – **auch den VPN-Anmeldeschlüssel und ggf. den WLAN-Schlüssel**: wie das Image behandeln und nach dem Ausrollen löschen. Jedes so bespielte Gerät meldet sich beim ersten Start neu an und muss gekoppelt werden.
+Der Stick wird nie verändert und lässt sich für beliebig viele Geräte nutzen. Er enthält dasselbe wie das Player-Image – **auch den VPN-Anmeldeschlüssel und ggf. den WLAN-Schlüssel**: wie das Image behandeln und nach dem Ausrollen löschen. Mit „Neu einrichten“ meldet sich ein Gerät beim ersten Start neu an und muss gekoppelt werden; mit „Gerät behalten“ nicht. Fällt zwischen Schreiben und Übernahme der Strom aus, ist die Identität verloren (dann neu koppeln und im VPN neu anmelden).
 
 ## Test am Mini-PC
 

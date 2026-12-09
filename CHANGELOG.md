@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.9.0] – 2026-12-09
+
+### Hinzugefügt
+
+- **Installations-Stick: „Gerät behalten“.** Ist auf dem Datenträger schon ein Player eingerichtet, übernimmt der Stick auf Wunsch Kopplung, Geräteschlüssel, Drehung und die VPN-Daten (Pfade aus `BEHALTEN` in `bau.conf`). Nach dem Neubespielen verbindet sich das Gerät wie bisher – ohne neue Kopplung und ohne neue VPN-Anmeldung. Medien lädt es neu.
+
 ## [0.8.0] – 2026-12-09
 
 ### Hinzugefügt

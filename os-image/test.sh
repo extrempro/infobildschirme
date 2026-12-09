@@ -333,6 +333,108 @@ rm "$tmp/daten/player.raw.zst"
 if printf '\n' | assistent; then fehler "ohne Image kein Erfolg"; fi
 enthaelt "$tmp/bildschirm" "Player-Image fehlt"
 
+# „Gerät behalten“: Identität aus der alten Datenpartition in die neue übernehmen.
+bh="$tmp/behalten"
+mkdir -p "$bh/bin" "$bh/daten"
+cp "$tmp/daten/player.sha256" "$tmp/daten/player.groesse" "$tmp/daten/version" "$bh/daten/"
+zstd -q -o "$bh/daten/player.raw.zst" "$tmp/bild.raw"
+printf 'lib/netbird\n' > "$bh/daten/behalten"
+# mount/umount/partx-Platzhalter: eine „Partition“ ist das Verzeichnis <gerät>.d
+cat > "$bh/bin/mount" << 'STUB'
+#!/bin/sh
+rmdir "$4" 2> /dev/null || rm -f "$4"
+ln -s "$3.d" "$4"
+STUB
+# shellcheck disable=SC2016 # $1 soll erst im Platzhalter-Programm ausgewertet werden
+printf '#!/bin/sh\nrm -f "$1"\n' > "$bh/bin/umount"
+# partx: die neue Partitionstabelle hat die Datenpartition als p4 (A/B-Aufteilung)
+cat > "$bh/bin/partx" << STUB
+#!/bin/sh
+[ -f "$bh/neue-tabelle" ] || exit 0
+rm -rf "$sb/geraete/pci/mmc0/mmcblk0/mmcblk0p3"
+mkdir -p "$sb/geraete/pci/mmc0/mmcblk0/mmcblk0p4"
+echo "PARTNAME=infobildschirme-var" > "$sb/geraete/pci/mmc0/mmcblk0/mmcblk0p4/uevent"
+STUB
+chmod +x "$bh/bin/"*
+behalten_vorbereiten() {
+  rm -rf "$sb/geraete/pci/mmc0/mmcblk0" "${sb:?}/block/"* "${tmp:?}/dev/"* "$bh/arbeit"
+  geraet mmcblk0 pci/mmc0 128 name "DA4064"
+  mkdir -p "$sb/geraete/pci/mmc0/mmcblk0/mmcblk0p3"
+  echo "PARTNAME=infobildschirme-var" > "$sb/geraete/pci/mmc0/mmcblk0/mmcblk0p3/uevent"
+  head -c 65536 /dev/zero > "$tmp/dev/mmcblk0"
+  alt="$tmp/dev/mmcblk0p3.d"
+  mkdir -p "$alt/lib/infobildschirme/schluessel" "$alt/lib/infobildschirme/dateien" \
+    "$alt/lib/infobildschirme-anzeige" "$alt/lib/netbird"
+  echo '{"gateway":"wss://signage.example.com"}' > "$alt/lib/infobildschirme/kopplung.json"
+  echo geraeteschluessel > "$alt/lib/infobildschirme/schluessel/geraet.key"
+  echo manifest > "$alt/lib/infobildschirme/manifest.json"
+  echo medium > "$alt/lib/infobildschirme/dateien/abc"
+  echo 270 > "$alt/lib/infobildschirme-anzeige/drehung"
+  echo peer > "$alt/lib/netbird/config.json"
+  # neue Datenpartition aus dem Image: Anmeldeschlüssel und leere Verzeichnisse
+  neu="$tmp/dev/mmcblk0p4.d"
+  mkdir -p "$neu/lib/infobildschirme-vpn" "$neu/lib/infobildschirme"
+  echo setup-key > "$neu/lib/infobildschirme-vpn/schluessel"
+  rm -f "$bh/neue-tabelle"
+  touch "$bh/neue-tabelle"
+}
+assistent_bh() {
+  PATH="$bh/bin:$PATH" INSTALLER_DATEN="$bh/daten" INSTALLER_BLOCK_SYS="$sb/block" \
+    INSTALLER_DEV="$tmp/dev" INSTALLER_CACHE_LEEREN="$tmp/cache" INSTALLER_AUSSCHALTEN="true" \
+    INSTALLER_WARTEN=0 INSTALLER_ARBEIT="$bh/arbeit" sh "$inst" > "$tmp/bildschirm" 2>&1
+}
+# 1: behalten
+behalten_vorbereiten
+printf '1\nJA\n\n' | assistent_bh || fehler "Gerät behalten gescheitert: $(cat "$tmp/bildschirm")"
+enthaelt "$tmp/bildschirm" "schon ein Player eingerichtet"
+enthaelt "$tmp/bildschirm" "Kopplung und VPN übernommen"
+cmp -s -n 40000 "$tmp/bild.raw" "$tmp/dev/mmcblk0" || fehler "Image nicht geschrieben"
+enthaelt "$neu/lib/infobildschirme/kopplung.json" "signage.example.com"
+enthaelt "$neu/lib/infobildschirme/schluessel/geraet.key" "geraeteschluessel"
+enthaelt "$neu/lib/infobildschirme-anzeige/drehung" "270"
+enthaelt "$neu/lib/netbird/config.json" "peer"
+test ! -e "$neu/lib/infobildschirme-vpn" || fehler "Anmeldeschlüssel des neuen Images nicht entfernt"
+test ! -e "$neu/lib/infobildschirme/dateien" || fehler "Medien mitkopiert"
+test ! -e "$neu/lib/infobildschirme/manifest.json" || fehler "Manifest mitkopiert (Medien würden fehlen)"
+test ! -e "$bh/arbeit/sicher" || fehler "Sicherung im Arbeitsspeicher nicht gelöscht"
+# 2: neu einrichten – nichts übernommen
+behalten_vorbereiten
+printf '2\nJA\n\n' | assistent_bh || fehler "Neu einrichten gescheitert: $(cat "$tmp/bildschirm")"
+test -e "$neu/lib/infobildschirme-vpn/schluessel" || fehler "beim Neueinrichten Anmeldeschlüssel entfernt"
+test ! -e "$neu/lib/infobildschirme/kopplung.json" || fehler "beim Neueinrichten Kopplung übernommen"
+# nicht gekoppelt: Abbruch vor dem Schreiben
+behalten_vorbereiten
+rm "$alt/lib/infobildschirme/kopplung.json"
+if printf '1\nJA\n\n' | assistent_bh; then fehler "ohne Kopplung behalten"; fi
+enthaelt "$tmp/bildschirm" "nicht gekoppelt"
+[ "$(head -c 40000 "$tmp/dev/mmcblk0" | tr -d '\0' | wc -c)" = 0 ] || fehler "ohne Kopplung geschrieben"
+# Pfad aus BEHALTEN fehlt: Abbruch vor dem Schreiben
+behalten_vorbereiten
+rm -r "$alt/lib/netbird"
+if printf '1\nJA\n\n' | assistent_bh; then fehler "fehlender VPN-Pfad angenommen"; fi
+enthaelt "$tmp/bildschirm" "fehlt lib/netbird"
+[ "$(head -c 40000 "$tmp/dev/mmcblk0" | tr -d '\0' | wc -c)" = 0 ] || fehler "trotz fehlendem Pfad geschrieben"
+# gleiche Aufteilung wie bisher (Image ohne A/B): die Datenpartition bleibt p3
+behalten_vorbereiten
+rm -f "$bh/neue-tabelle"
+mkdir -p "$alt/lib/infobildschirme-vpn"
+echo setup-key > "$alt/lib/infobildschirme-vpn/schluessel"
+printf '1\nJA\n\n' | assistent_bh || fehler "Übernahme in p3 gescheitert: $(cat "$tmp/bildschirm")"
+test ! -e "$alt/lib/infobildschirme-vpn" || fehler "Anmeldeschlüssel in p3 nicht entfernt"
+enthaelt "$alt/lib/infobildschirme/kopplung.json" "signage.example.com"
+# BEHALTEN beim Bau: nur Pfade unter lib/
+mkdir -p "$lokal"
+printf 'BEHALTEN="lib/netbird lib/vpn-client"\n' > "$lokal/bau.conf"
+sh "$tmp/repo/os-image/build.sh" --installer 1.2.5 > /dev/null
+[ "$(cat "$tmp/installer-baum/usr/share/infobildschirme-installer/behalten")" = "lib/netbird
+lib/vpn-client" ] || fehler "BEHALTEN nicht übernommen"
+for falsch in 'BEHALTEN="etc/netbird"' 'BEHALTEN="lib/../etc"' 'BEHALTEN="lib/a;b"'; do
+  printf '%s\n' "$falsch" > "$lokal/bau.conf"
+  if sh "$tmp/repo/os-image/build.sh" --installer 1.2.5 > /dev/null 2>&1; then fehler "BEHALTEN angenommen: $falsch"; fi
+done
+rm -f "$lokal/bau.conf"
+enthaelt "$quelle/dateien/usr/lib/tmpfiles.d/infobildschirme.conf" "Z /var/lib/infobildschirme - infobildschirme-agent"
+
 # Drehung der Anzeige: Kiosk dreht jeden Ausgang laut Datei des Agents, sonst nichts.
 enthaelt "$quelle/mkosi.conf" "wlr-randr"
 enthaelt "$quelle/dateien/usr/lib/tmpfiles.d/infobildschirme.conf" "d /var/lib/infobildschirme-anzeige 0755 infobildschirme-agent"
