@@ -87,6 +87,8 @@ services:
       MEDIEN_MAX_BILD_MB: ${MEDIEN_MAX_BILD_MB:-50}
       MEDIEN_MAX_VIDEO_MB: ${MEDIEN_MAX_VIDEO_MB:-2048}
       RATE_LIMIT_UPLOAD: ${RATE_LIMIT_UPLOAD:-120}
+      # Image-Updates für die Player (Verwaltung › Updates), Grenze in MB
+      UPDATE_MAX_MB: ${UPDATE_MAX_MB:-4096}
     secrets: [db_app_password, settings_key, oidc_client_secret, ca_intermediate_key]
     volumes:
       - ./ca:/run/ca:ro

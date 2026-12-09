@@ -158,6 +158,8 @@ assert s["entpackt_sha256"] == erwartet and s["entpackt_groesse"] == 4 << 20, s
 assert k["datei"] == "kernel.efi" and k["sha256"] == sha("kernel.efi") and k["groesse"] == 7, k
 PY2
 test ! -e "$up/paket/update.json" || fehler "Paket darf beim Bau nicht signiert sein"
+[ "$(tar -tf "$up/paket.tar" | tr '\n' ' ')" = "inhalt.json system.raw.zst kernel.efi " ] || fehler "tar-Paket: $(tar -tf "$up/paket.tar")"
+tar -xOf "$up/paket.tar" kernel.efi | cmp -s - "$up/paket/kernel.efi" || fehler "tar-Paket: Kernel anders"
 # Zwei Kernel-Pakete: nicht eindeutig.
 MTOOLS_SKIP_CHECK=1 mcopy -i "$up/esp.img" "$up/k.efi" ::/EFI/Linux/alt.efi
 dd if="$up/esp.img" of="$up/player.raw" bs=1M seek=1 conv=notrunc status=none

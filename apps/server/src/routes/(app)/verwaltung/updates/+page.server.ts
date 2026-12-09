@@ -1,0 +1,72 @@
+import { fail } from '@sveltejs/kit';
+import { z } from 'zod';
+import { handelnd, mitKontext, requireRight } from '#lib/server/guard.ts';
+import { medienPfad } from '#lib/server/medien/ablage.ts';
+import { limitFromEnv } from '#lib/server/ratelimit.ts';
+import { clientIp } from '#lib/server/request.ts';
+import {
+  freigabeSetzen,
+  updateRingSetzen,
+  UpdateFehler,
+  updatesSeite,
+} from '#lib/server/update/seite.ts';
+import type { Ring } from '#lib/server/update/verteilen.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+// Verwaltung › Updates (spec 6.6, step 5): only the IT.
+export const load: PageServerLoad = async ({ locals }) => {
+  const a = requireRight(locals, 'verwaltung');
+  return {
+    ...(await mitKontext(a, (c) => updatesSeite(c))),
+    eingerichtet: medienPfad() !== null,
+    grenzeMb: limitFromEnv('UPDATE_MAX_MB', 4096),
+  };
+};
+
+const ringSchema = z.enum(['0', '1', '2']).transform((r) => Number(r) as Ring);
+
+export const actions: Actions = {
+  freigeben: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const f = await event.request.formData();
+    const p = z
+      .object({
+        version: z.string().regex(/^[A-Za-z0-9._][A-Za-z0-9._-]{0,12}$/),
+        ring: z.union([ringSchema, z.literal('zurueck').transform(() => null)]),
+      })
+      .safeParse({ version: f.get('version'), ring: f.get('ring') });
+    if (!p.success) return fail(400, { fehler: 'Wähle, für welchen Ring das Update gelten soll.' });
+    try {
+      await mitKontext(a, (c) =>
+        freigabeSetzen(c, p.data.version, p.data.ring, handelnd(a), clientIp(event)),
+      );
+    } catch (err) {
+      if (err instanceof UpdateFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    return {
+      toast:
+        p.data.ring === null
+          ? `Freigabe von ${p.data.version} zurückgezogen.`
+          : `${p.data.version} freigegeben bis Ring ${p.data.ring}. Die Player laden es im Nacht-Fenster.`,
+    };
+  },
+
+  ring: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const f = await event.request.formData();
+    const p = z
+      .object({ bildschirm: z.uuid(), ring: ringSchema })
+      .safeParse({ bildschirm: f.get('bildschirm'), ring: f.get('ring') });
+    if (!p.success) return fail(400, { fehler: 'Ring muss 0, 1 oder 2 sein.' });
+    try {
+      await mitKontext(a, (c) =>
+        updateRingSetzen(c, p.data.bildschirm, p.data.ring, handelnd(a), clientIp(event)),
+      );
+    } catch (err) {
+      if (err instanceof UpdateFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    return { toast: `Ring gespeichert.` };
+  },
+};

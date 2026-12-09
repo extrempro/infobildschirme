@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.13.0] – 2026-12-09
+
+### Hinzugefügt
+
+- **Verwaltung › Updates** (Spec 6.6, Schritt 5, nur IT): Update-Paket (`infobildschirme-update_<Version>.tar` aus `build.sh --update`) hochladen; der Server prüft und signiert es im Hintergrund und zeigt die Prüfsumme zum Abgleich mit dem Bau. Freigabe je Version in Ringen mit Bestätigung und Warnung (Ring übersprungen, voriger Ring erst kurz, Fehler oder Zurücksetzen im früheren Ring). Ring und Stand je Bildschirm.
+- `build.sh --update` legt zusätzlich die tar-Datei zum Hochladen an und gibt ihre Prüfsumme aus.
+- Neue Einstellung `UPDATE_MAX_MB` (Vorgabe 4.096) für den Server.
+
 ## [0.12.0] – 2026-12-09
 
 ### Hinzugefügt

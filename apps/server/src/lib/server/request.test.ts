@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyPruefen, UPLOAD_PFAD } from './request.ts';
+import { bodyPruefen, UPDATE_UPLOAD_PFAD, UPLOAD_PFAD } from './request.ts';
 
 function anfrage(method: string, kopf: Record<string, string> = {}) {
   return new Request('http://localhost/x', { method, headers: kopf });
@@ -24,6 +24,12 @@ describe('bodyPruefen', () => {
   it('der Upload prüft selbst', () => {
     expect(
       bodyPruefen(anfrage('POST', { 'content-length': String(500 * 1024 * 1024) }), UPLOAD_PFAD),
+    ).toBeNull();
+    expect(
+      bodyPruefen(
+        anfrage('POST', { 'content-length': String(1500 * 1024 * 1024) }),
+        UPDATE_UPLOAD_PFAD,
+      ),
     ).toBeNull();
   });
 });
