@@ -1,16 +1,26 @@
 #!/bin/sh
 # Baut das Player-Image: Agent (Go) und Player-Oberfläche (Vite) aus diesem Repository,
-# danach das Debian-Image mit mkosi. Aufruf aus dem Repository: os-image/build.sh [Version]
+# danach das Debian-Image mit mkosi. Aufruf aus dem Repository: os-image/build.sh [Version] [--installer]
+# --installer baut zusätzlich den Installations-Stick mit diesem Image (installer/, README.md).
 # Voraussetzungen: go, pnpm, mkosi (>= 25), Root-Rechte für mkosi. Ohne Debian-Rechner:
 # build-im-container.sh. Lokale Einstellungen (Server-Adresse, SSH-Schlüssel, VPN-Client …)
 # liegen in os-image/lokal/ (nicht im Repository) und überschreiben die Vorgaben aus dateien/.
 set -eu
 cd "$(dirname "$0")"
-version="${1:-dev}"
+version="dev"
+installer=0
+for arg in "$@"; do
+  case "$arg" in
+    --installer) installer=1 ;;
+    -*) echo "Fehler: unbekannte Option $arg (erlaubt: --installer)." >&2; exit 1 ;;
+    *) version="$arg" ;;
+  esac
+done
 build="$PWD/build"
 staging="$build/extra"
 sandbox="$build/sandbox"
-rm -rf "$staging" "$sandbox"
+inst="$build/installer-extra"
+rm -rf "$staging" "$sandbox" "$inst"
 mkdir -p "$staging"
 # Ein einziger Dateibaum in fester Reihenfolge: Vorgaben, gebaute Teile, lokale Einstellungen.
 cp -a dateien/. "$staging/"
@@ -180,3 +190,32 @@ if [ ! -f "$ziel" ]; then
   exit 1
 fi
 echo "Fertig: os-image/$ziel – auf den Datenträger schreiben, siehe README.md"
+
+# Installations-Stick (optional): eigenes kleines Image, das das Player-Image gepackt
+# mitbringt und auf den eingebauten Datenträger schreibt. Enthält damit dieselben
+# Geheimnisse wie das Player-Image (Anmeldeschlüssel, WLAN-Schlüssel).
+if [ "$installer" = 1 ]; then
+  mkdir -p "$inst"
+  cp -a installer/dateien/. "$inst/"
+  daten="$inst/usr/share/infobildschirme-installer"
+  mkdir -p "$daten"
+  zstd -q -T0 -9 -f -o "$daten/player.raw.zst" "$ziel"
+  sha256sum "$ziel" | cut -d' ' -f1 > "$daten/player.sha256"
+  stat -c %s "$ziel" > "$daten/player.groesse"
+  printf '%s\n' "$version" > "$daten/version"
+  chmod 0700 "$daten"
+  chmod 0600 "$daten"/*
+  if [ "$(id -u)" = 0 ]; then
+    chown -R 0:0 "$inst"
+  fi
+  # shellcheck disable=SC2086 # bewusst mehrere Wörter oder leer
+  (cd installer && mkosi ${MKOSI_ARGS:-} --image-version "$version" --extra-tree "$inst" --force build)
+  rm -rf "$inst"
+  inst_ziel="infobildschirme-installer_${version}.raw"
+  if [ ! -f installer/infobildschirme-installer.raw ]; then
+    echo "Fehler: mkosi hat keinen Installations-Stick erzeugt (installer/infobildschirme-installer.raw fehlt)." >&2
+    exit 1
+  fi
+  mv -f installer/infobildschirme-installer.raw "$inst_ziel"
+  echo "Fertig: os-image/$inst_ziel – mit balenaEtcher auf einen USB-Stick schreiben, siehe README.md"
+fi

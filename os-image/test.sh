@@ -12,7 +12,7 @@ fehlt() { if grep -qF -- "$2" "$1"; then fehler "$1 enthält: $2"; fi; }
 
 # Aufbau wie im Repository, mit Platzhalter-Programmen für go, pnpm und mkosi.
 mkdir -p "$tmp/repo/os-image" "$tmp/repo/agent" "$tmp/repo/apps/player-web/dist" "$tmp/bin"
-cp -a "$quelle/dateien" "$quelle/build.sh" "$quelle/logo-png.mjs" "$tmp/repo/os-image/"
+cp -a "$quelle/dateien" "$quelle/build.sh" "$quelle/logo-png.mjs" "$quelle/installer" "$tmp/repo/os-image/"
 echo '<!doctype html>' > "$tmp/repo/apps/player-web/dist/index.html"
 cat > "$tmp/bin/go" <<'STUB'
 #!/bin/sh
@@ -23,7 +23,22 @@ printf '#!/bin/sh\n' > "$tmp/bin/pnpm"
 # shellcheck disable=SC2016 # $3 soll erst im Platzhalter-Programm ausgewertet werden
 printf '#!/bin/sh\n: > "$3"\n' > "$tmp/bin/node"
 # mkosi-Platzhalter: merkt sich den Aufruf und legt das Image wie mkosi ohne Version ab.
-printf '#!/bin/sh\necho "$@" > "%s/mkosi-aufruf"\n: > infobildschirme-player.raw\n' "$tmp" > "$tmp/bin/mkosi"
+# Im Ordner installer/ (Installations-Stick) eigener Aufruf; der Extra-Baum wird kopiert,
+# weil build.sh ihn danach löscht.
+cat > "$tmp/bin/mkosi" <<STUB
+#!/bin/sh
+if [ "\${PWD##*/}" = installer ]; then
+  echo "\$@" > "$tmp/mkosi-installer"
+  while [ \$# -gt 0 ]; do
+    [ "\$1" = --extra-tree ] && { rm -rf "$tmp/installer-baum"; cp -a "\$2" "$tmp/installer-baum"; }
+    shift
+  done
+  : > infobildschirme-installer.raw
+else
+  echo "\$@" > "$tmp/mkosi-aufruf"
+  printf 'player-image' > infobildschirme-player.raw
+fi
+STUB
 chmod +x "$tmp/bin/"*
 export PATH="$tmp/bin:$PATH" SOURCE_DATE_EPOCH=0
 extra="$tmp/repo/os-image/build/extra"
@@ -219,5 +234,98 @@ printf '#!/bin/sh\necho verbunden\n' > "$skript"
 anmelden > /dev/null 2>&1 || fehler "erfolgreiche Anmeldung meldet Fehler"
 test ! -e "$lauf/fehler" || fehler "Fehlerzeile nach Erfolg nicht gelöscht"
 enthaelt "$extra/etc/systemd/system/infobildschirme-vpn-anmelden.service" "ExecStart=/usr/local/bin/infobildschirme-vpn-anmelden"
+
+# Installations-Stick: nur mit --installer, Player-Image gepackt mit Prüfsumme.
+test ! -e "$tmp/mkosi-installer" || fehler "Installations-Stick ohne --installer gebaut"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 --gibtsnicht > /dev/null 2>&1; then fehler "unbekannte Option angenommen"; fi
+rm -rf "$tmp/repo/os-image/lokal"
+sh "$tmp/repo/os-image/build.sh" --installer 1.2.4 > /dev/null
+enthaelt "$tmp/mkosi-installer" "--image-version 1.2.4"
+test -f "$tmp/repo/os-image/infobildschirme-installer_1.2.4.raw" || fehler "Installations-Stick nicht mit Version abgelegt"
+test -f "$tmp/repo/os-image/infobildschirme-player_1.2.4.raw" || fehler "Player-Image fehlt neben dem Stick"
+test ! -e "$tmp/repo/os-image/build/installer-extra" || fehler "Extra-Baum des Sticks (mit Geheimnissen) liegt noch herum"
+ib="$tmp/installer-baum"
+id="$ib/usr/share/infobildschirme-installer"
+[ "$(zstd -dc "$id/player.raw.zst")" = player-image ] || fehler "gepacktes Image falsch"
+[ "$(cat "$id/player.sha256")" = "$(printf player-image | sha256sum | cut -d' ' -f1)" ] || fehler "Prüfsumme falsch"
+[ "$(cat "$id/player.groesse")" = 12 ] || fehler "Größe falsch"
+[ "$(cat "$id/version")" = 1.2.4 ] || fehler "Version falsch"
+[ "$(stat -c %a "$id")" = 700 ] && [ "$(stat -c %a "$id/player.raw.zst")" = 600 ] || fehler "Rechte der Image-Daten"
+test -x "$ib/usr/local/bin/infobildschirme-installieren" || fehler "Assistent fehlt oder nicht ausführbar"
+enthaelt "$ib/etc/systemd/system-preset/10-infobildschirme-installer.preset" "enable infobildschirme-installieren.service"
+enthaelt "$ib/etc/systemd/system/infobildschirme-installieren.service" "Conflicts=getty@tty1.service"
+enthaelt "$quelle/installer/mkosi.conf" "usb-storage"
+enthaelt "$quelle/installer/mkosi.conf" "zstd"
+enthaelt "$quelle/container/Dockerfile" "zstd"
+
+# Assistent des Sticks: findet nur eingebaute Datenträger, schreibt erst nach JA, prüft.
+inst="$quelle/installer/dateien/usr/local/bin/infobildschirme-installieren"
+sb="$tmp/sys"
+mkdir -p "$sb/block" "$sb/geraete/pci/mmc0" "$sb/geraete/pci/usb1/1-1" "$tmp/dev" "$tmp/daten"
+geraet() { # Name Ort Sektoren Modell-Datei Modell
+  mkdir -p "$sb/geraete/$2/$1/device"
+  echo "$3" > "$sb/geraete/$2/$1/size"
+  echo 0 > "$sb/geraete/$2/$1/ro"
+  echo "$5" > "$sb/geraete/$2/$1/device/$4"
+  ln -sfn "../geraete/$2/$1" "$sb/block/$1"
+}
+geraet mmcblk0 pci/mmc0 128 name "DA4064"
+geraet mmcblk0boot0 pci/mmc0 8 name "DA4064"
+geraet sda pci/usb1/1-1 4096 model "USB Stick"
+geraet loop0 virtual 4096 model "-"
+head -c 40000 /dev/urandom > "$tmp/bild.raw"
+zstd -q -o "$tmp/daten/player.raw.zst" "$tmp/bild.raw"
+sha256sum "$tmp/bild.raw" | cut -d' ' -f1 > "$tmp/daten/player.sha256"
+stat -c %s "$tmp/bild.raw" > "$tmp/daten/player.groesse"
+echo 1.2.4 > "$tmp/daten/version"
+assistent() {
+  INSTALLER_DATEN="$tmp/daten" INSTALLER_BLOCK_SYS="$sb/block" INSTALLER_DEV="$tmp/dev" \
+    INSTALLER_CACHE_LEEREN="$tmp/cache" INSTALLER_AUSSCHALTEN="touch $tmp/aus" INSTALLER_WARTEN=0 \
+    sh "$inst" > "$tmp/bildschirm" 2>&1
+}
+neues_ziel() { rm -f "$tmp/aus"; head -c 65536 /dev/zero > "$tmp/dev/mmcblk0"; }
+# Ohne JA: nichts geschrieben
+neues_ziel
+if printf 'ja\n\n' | assistent; then fehler "ohne JA kein Erfolg"; fi
+enthaelt "$tmp/bildschirm" "Ziel: $tmp/dev/mmcblk0 - 0,0 GB - DA4064"
+[ "$(head -c 40000 "$tmp/dev/mmcblk0" | tr -d '\0' | wc -c)" = 0 ] || fehler "ohne JA geschrieben"
+test -e "$tmp/aus" || fehler "schaltet nach Abbruch nicht aus"
+fehlt "$tmp/bildschirm" "sda"
+fehlt "$tmp/bildschirm" "boot0"
+# Mit JA: geschrieben und geprüft
+neues_ziel
+printf 'JA\n\n' | assistent || fehler "Schreiben gescheitert: $(cat "$tmp/bildschirm")"
+cmp -s -n 40000 "$tmp/bild.raw" "$tmp/dev/mmcblk0" || fehler "Image nicht geschrieben"
+enthaelt "$tmp/bildschirm" "geschrieben und geprüft"
+enthaelt "$tmp/cache" "3"
+# Falsche Prüfsumme: Fehler
+neues_ziel
+echo 0000 > "$tmp/daten/player.sha256"
+if printf 'JA\n\n' | assistent; then fehler "falsche Prüfsumme nicht erkannt"; fi
+enthaelt "$tmp/bildschirm" "Prüfsumme stimmt nicht"
+sha256sum "$tmp/bild.raw" | cut -d' ' -f1 > "$tmp/daten/player.sha256"
+# Ziel zu klein
+neues_ziel
+echo 64 > "$sb/geraete/pci/mmc0/mmcblk0/size"
+if printf 'JA\n\n' | assistent; then fehler "zu kleines Ziel angenommen"; fi
+enthaelt "$tmp/bildschirm" "kleiner als das Image"
+echo 128 > "$sb/geraete/pci/mmc0/mmcblk0/size"
+# Zwei eingebaute Datenträger: Auswahl per Nummer
+geraet nvme0n1 pci/nvme0 256 model "SSD X"
+head -c 131072 /dev/zero > "$tmp/dev/nvme0n1"
+neues_ziel
+printf '2\nJA\n\n' | assistent || fehler "Auswahl gescheitert: $(cat "$tmp/bildschirm")"
+cmp -s -n 40000 "$tmp/bild.raw" "$tmp/dev/nvme0n1" || fehler "nicht auf das gewählte Ziel geschrieben"
+[ "$(head -c 40000 "$tmp/dev/mmcblk0" | tr -d '\0' | wc -c)" = 0 ] || fehler "falsches Ziel beschrieben"
+if printf '7\n\n' | assistent; then fehler "ungültige Nummer angenommen"; fi
+rm "$sb/block/nvme0n1"
+# Kein eingebauter Datenträger (nur USB): Fehler, nichts geschrieben
+rm "$sb/block/mmcblk0"
+if printf 'JA\n\n' | assistent; then fehler "ohne eingebauten Datenträger kein Erfolg"; fi
+enthaelt "$tmp/bildschirm" "Kein eingebauter Datenträger"
+# Image fehlt auf dem Stick
+rm "$tmp/daten/player.raw.zst"
+if printf '\n' | assistent; then fehler "ohne Image kein Erfolg"; fi
+enthaelt "$tmp/bildschirm" "Player-Image fehlt"
 
 echo "os-image/test.sh: alles in Ordnung"

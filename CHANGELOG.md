@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.6.0] – 2026-12-09
+
+### Hinzugefügt
+
+- **Installations-Stick:** `build-im-container.sh <Version> --installer` baut zusätzlich `infobildschirme-installer_<Version>.raw`. Vom USB-Stick gestartet, schreibt ein Assistent das mitgelieferte Player-Image auf den eingebauten Datenträger (z. B. fest verlöteter eMMC): nur eingebaute Datenträger, Bestätigung mit „JA“, Prüfsumme nach dem Schreiben.
+
 ## [0.5.2] – 2026-12-09
 
 ### Behoben

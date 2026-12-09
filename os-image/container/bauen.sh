@@ -2,7 +2,13 @@
 # Läuft im Container: baut den eingecheckten Stand aus /src (nur lesend eingebunden) plus
 # die lokalen Einstellungen aus os-image/lokal/ und legt das Image in /ausgabe ab.
 set -eu
-version="${1:-dev}"
+version="dev"
+for arg in "$@"; do
+  case "$arg" in
+    -*) ;;
+    *) version="$arg" ;;
+  esac
+done
 
 rm -rf /work
 git clone --quiet /src /work
@@ -15,10 +21,14 @@ cd /work
 # Der Baum kommt aus Debian stable (trixie), nicht aus testing (Vorgabe von mkosi): In testing
 # fallen immer wieder Pakete weg, die mkosi für den Baum verlangt (12/2026: dnf).
 MKOSI_ARGS="--tools-tree=default --tools-tree-release=trixie --cache-directory=/cache/mkosi" \
-  sh os-image/build.sh "$version"
+  sh os-image/build.sh "$@"
 
-cp "os-image/infobildschirme-player_${version}.raw" /ausgabe/
-if [ -n "${HOST_UID:-}" ]; then
-  chown "${HOST_UID}:${HOST_GID:-$HOST_UID}" "/ausgabe/infobildschirme-player_${version}.raw"
-fi
-echo "Fertig: os-image/ausgabe/infobildschirme-player_${version}.raw"
+for art in player installer; do
+  datei="infobildschirme-${art}_${version}.raw"
+  [ -f "os-image/$datei" ] || continue
+  cp "os-image/$datei" /ausgabe/
+  if [ -n "${HOST_UID:-}" ]; then
+    chown "${HOST_UID}:${HOST_GID:-$HOST_UID}" "/ausgabe/$datei"
+  fi
+  echo "Fertig: os-image/ausgabe/$datei"
+done

@@ -71,6 +71,7 @@ Browser (Verwaltung) ──HTTPS──▶ Server (SvelteKit) ──▶ PostgreSQ
 
 ### 3.3 Player
 - **Hardware:** lüfterloser Mini-PC mit Intel N150/N355 (VA-API), 8 GB RAM, SSD, TPM 2.0, LAN (WLAN nur als Notlösung: WPA2-PSK aus den lokalen Bau-Einstellungen, Kabel hat Vorrang; Entscheidung 12/2026), Ausgabe in 1080p auch auf 4K-Panels. Pilot: zwei Geräte unterschiedlicher Hersteller.
+- **Installation:** Image per balenaEtcher auf den ausgebauten Datenträger oder – bei fest verlötetem eMMC und zum Neubespielen vor Ort – mit einem **Installations-Stick** aus demselben Bau: startet vom USB-Stick, bietet nur eingebaute Datenträger an, schreibt erst nach Eingabe „JA“ und prüft das Geschriebene per Prüfsumme (Entscheidung 12/2026).
 - **Betriebssystem:** Debian 13 minimal, Systempartition schreibgeschützt eingehängt (apt hängt sie nur für Updates schreibbar ein; veränderliche Daten auf eigener Partition), `unattended-upgrades` mit Neustart zwischen 3 und 4 Uhr, Secure Boot, verschlüsselter Datenträger, USB und BIOS gesperrt.
 - **Anzeige:** `cage` (Wayland-Kiosk) mit Chromium im Kiosk-Modus, Videowiedergabe per VA-API. Plan B, falls Videos ruckeln: mpv für Video-Zonen.
 - **Agent (Go, systemd-Dienst):**
