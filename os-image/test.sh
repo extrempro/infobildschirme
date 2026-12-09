@@ -472,6 +472,7 @@ enthaelt "$quelle/dateien/etc/systemd/system-preset/50-infobildschirme.preset" "
 enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "RuntimeDirectory=infobildschirme"
 # Kernel nur mit Image-Updates
 enthaelt "$quelle/mkosi.postinst.chroot" "apt-mark hold"
+enthaelt "$quelle/mkosi.postinst.chroot" "db:Status-Abbrev"
 
 # Drehung der Anzeige: Kiosk dreht jeden Ausgang laut Datei des Agents, sonst nichts.
 enthaelt "$quelle/mkosi.conf" "wlr-randr"
