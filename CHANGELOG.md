@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.7.1] – 2026-12-09
+
+### Behoben
+
+- **WLAN verband sich nicht:** Die Zugangsdatei lag immer unter `=<SSID in hex>.psk`; `iwd` sucht sie bei SSIDs aus Buchstaben, Ziffern, Leerzeichen, `_` und `-` aber unter dem Namen selbst. Jetzt so, wie `iwd` sie erwartet.
+
 ## [0.7.0] – 2026-12-09
 
 ### Hinzugefügt

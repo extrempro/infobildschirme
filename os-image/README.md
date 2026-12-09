@@ -104,7 +104,7 @@ WLAN_PASSWORT="geheim-und-lang"
 | Passwort 8–63 druckbare ASCII-Zeichen | Vorgabe von WPA2-PSK |
 | nur WPA2-/WPA3-Personal, kein Enterprise (802.1X) | eigene Zertifikate je Gerät wären ein eigenes Thema |
 
-Der Bau legt nicht das Passwort ins Image, sondern den daraus abgeleiteten Schlüssel (PSK, `/var/lib/iwd/=<SSID hex>.psk`, nur root lesbar). Mit dem Schlüssel kommt man trotzdem ins WLAN – das Image also wie beim VPN-Schlüssel behandeln. Empfehlung: ein eigenes WLAN bzw. VLAN nur für Player, das nur Gateway, Verwaltung, DNS und NTP erreicht.
+Der Bau legt nicht das Passwort ins Image, sondern den daraus abgeleiteten Schlüssel (PSK, `/var/lib/iwd/<SSID>.psk`, bei Sonderzeichen in der SSID `=<SSID in hex>.psk` – so sucht ihn `iwd`; nur root lesbar). Mit dem Schlüssel kommt man trotzdem ins WLAN – das Image also wie beim VPN-Schlüssel behandeln. Empfehlung: ein eigenes WLAN bzw. VLAN nur für Player, das nur Gateway, Verwaltung, DNS und NTP erreicht.
 
 Kabel und WLAN dürfen gleichzeitig verbunden sein; Verkehr geht dann übers Kabel. Die Funk-Region ist fest Deutschland (`cfg80211.ieee80211_regdom=DE`). Die Geräte-Info zeigt im Schritt „Netzwerk“ Name und Signalstärke (z. B. „WLAN „Test A“ verbunden · -62 dBm“; besser als -67 dBm ist gut, schlechter als -75 dBm wackelig). Der Rechnername kommt weiter von der kabelgebundenen Karte; ein Gerät ohne Kabelkarte heißt `player`.
 
@@ -166,10 +166,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.7.0 --installer
+os-image/build-im-container.sh 0.7.1 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.7.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.7.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
