@@ -170,10 +170,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.12.0 --installer
+os-image/build-im-container.sh 0.13.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.12.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.13.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -190,7 +190,9 @@ Der Stick wird nie verändert und lässt sich für beliebig viele Geräte nutzen
 
 ### Image-Update über das Gateway (ab 0.12.0)
 
-Ab Agent 0.12.0 holt sich der Player freigegebene Updates selbst. Bis die Verwaltung das anbietet (Spec 6.6, Schritt 5), geht alles im Worker-Container auf dem Server (im Ordner mit `docker-compose.yml`; der Paketordner aus `build.sh --update` liegt z. B. unter `/opt/infobildschirme-updates/`):
+Ab Agent 0.12.0 holt sich der Player freigegebene Updates selbst. `build.sh --update` legt dafür zusätzlich `infobildschirme-update_<Version>.tar` an und gibt dessen Prüfsumme aus. Dieses Paket in der Verwaltung unter **Verwaltung › Updates** hochladen: Der Server prüft und signiert es, die Prüfsumme steht zum Abgleich daneben. Dort auch freigeben (erst Ring 0, dann 1 und 2), Ring je Bildschirm setzen und den Stand sehen.
+
+Ohne Browser geht dasselbe im Worker-Container auf dem Server (im Ordner mit `docker-compose.yml`; der Paketordner liegt z. B. unter `/opt/infobildschirme-updates/`):
 
 ```sh
 cli() { docker compose run --rm --no-deps -T -v /opt/infobildschirme-updates:/updates:ro worker node build-dienste/update-cli.js "$@"; }
@@ -201,7 +203,7 @@ cli stand                                              # Ring, Version und Rück
 cli freigeben 0.12.1 zurueck                           # Freigabe zurückziehen
 ```
 
-Der Player lädt und spielt nachts zwischen 1 und 3 Uhr ein (vor dem nächtlichen Neustart). Für das Staging-Gerät in `lokal/etc/infobildschirme/agent.env` `INFOBILDSCHIRME_UPDATE_SOFORT=1` setzen: dann sofort. `cli stand` zeigt je Bildschirm `wartet`, `laedt`, `bereit`, `einspielen`, `aktuell`, `fehler` (mit Meldung) oder `zurueckgesetzt`. Eine Version, die fehlschlug oder zurückgesetzt wurde, versucht der Player nicht noch einmal – Fehler beheben und eine neue Version bauen.
+Der Player lädt und spielt nachts zwischen 1 und 3 Uhr ein (vor dem nächtlichen Neustart). Für das Staging-Gerät in `lokal/etc/infobildschirme/agent.env` `INFOBILDSCHIRME_UPDATE_SOFORT=1` setzen: dann sofort. Die Verwaltung bzw. `cli stand` zeigt je Bildschirm `wartet`, `laedt`, `bereit`, `einspielen`, `aktuell`, `fehler` (mit Meldung) oder `zurueckgesetzt`. Eine Version, die fehlschlug oder zurückgesetzt wurde, versucht der Player nicht noch einmal – Fehler beheben und eine neue Version bauen.
 
 ### Image-Update von Hand (Geräte mit A/B-Aufteilung, ab 0.11.0)
 

@@ -22,6 +22,7 @@ test.describe('Rechte: Redaktion', () => {
       '/verwaltung/einladungen',
       '/verwaltung/gruppen',
       '/verwaltung/datenquelle',
+      '/verwaltung/updates',
       '/verwaltung/benutzer/00000000-0000-4000-8000-000000000000',
     ]) {
       const res = await page.goto(path);
@@ -46,5 +47,16 @@ test.describe('Rechte: Redaktion', () => {
     const body = await res.text();
     expect(body).toContain('403');
     expect(body).not.toContain('Einladung erstellt');
+  });
+
+  test('kann keine Updates hochladen', async ({ page }) => {
+    await ssoLogin(page, 'redaktion');
+    await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+    const origin = new URL(page.url()).origin;
+    const res = await page.request.post('/verwaltung/updates/hochladen?name=paket.tar', {
+      headers: { origin, 'content-type': 'application/octet-stream' },
+      data: Buffer.from('kein Paket'),
+    });
+    expect(res.status()).toBe(403);
   });
 });

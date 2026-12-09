@@ -39,5 +39,9 @@ if [ -d "os-image/$paket" ]; then
   if [ -n "${HOST_UID:-}" ]; then
     chown -R "${HOST_UID}:${HOST_GID:-$HOST_UID}" "/ausgabe/$paket"
   fi
-  echo "Fertig: os-image/ausgabe/$paket (vor dem Einspielen signieren, siehe README.md)"
+  cp "os-image/$paket.tar" /ausgabe/
+  if [ -n "${HOST_UID:-}" ]; then
+    chown "${HOST_UID}:${HOST_GID:-$HOST_UID}" "/ausgabe/$paket.tar"
+  fi
+  echo "Fertig: os-image/ausgabe/$paket.tar – in der Verwaltung unter Updates hochladen"
 fi

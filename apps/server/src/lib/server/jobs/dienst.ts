@@ -19,6 +19,7 @@ import type { Signierer } from '../manifest/signatur.ts';
 import { spielplanEintrag, wirksameAdresse } from '../spielplan/einstellung.ts';
 import { spielplanAktualisieren } from '../spielplan/speichern.ts';
 import { bilderAktualisieren } from '../spielplan/bilder.ts';
+import { offenePruefungen, updatePruefen } from '../update/pruefen.ts';
 
 export const BOSS_SCHEMA = 'pgboss';
 
@@ -36,6 +37,8 @@ export const QUEUES = {
   'api.abruf': { expireInSeconds: 4 * 60, retryLimit: 0, retryDelay: 0 },
   // Images of the API after each fetch; failed ones are retried by the next runs.
   'spielplan.bilder': { expireInSeconds: 15 * 60, retryLimit: 0, retryDelay: 0 },
+  // Image update from the admin UI: unpack, check (unpacked system), sign (spec 6.6)
+  'update.pruefen': { expireInSeconds: 60 * 60, retryLimit: 0, retryDelay: 0 },
 } as const;
 export type QueueName = keyof typeof QUEUES;
 
@@ -188,6 +191,16 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
   await boss.schedule('api.abruf', '*/5 * * * *', null, { tz: 'Europe/Berlin' });
   await abrufEinreihen();
 
+  await boss.work(
+    'update.pruefen',
+    { localConcurrency: 1 },
+    async (jobs: { data: { id: string } }[]) => {
+      if (!root) throw new Error('MEDIEN_PFAD fehlt');
+      for (const job of jobs) await updatePruefen(pool, root, job.data.id, signierer, log);
+    },
+  );
+  const updateEinreihen = (id: string) => boss.send('update.pruefen', { id }, { singletonKey: id });
+
   const mediumEinreihen = async (id: string, art?: string | null) => {
     const a = art ?? (await mediumArt(pool, id));
     if (!a) return;
@@ -234,7 +247,9 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
           ? mediumEinreihen(n.payload)
           : n.channel === 'signage_spielplan'
             ? abrufEinreihen()
-            : manifesteEinreihen();
+            : n.channel === 'signage_updates' && n.payload
+              ? updateEinreihen(n.payload)
+              : manifesteEinreihen();
       auftrag.catch((err: unknown) => log(`Auftrag nicht angelegt: ${meldung(err)}`));
     });
     client.on('error', (err) => log(`LISTEN-Verbindung: ${err.message}`));
@@ -244,11 +259,14 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
     });
     try {
       await client.connect();
-      await client.query('LISTEN signage_medien; LISTEN signage_inhalte; LISTEN signage_spielplan');
+      await client.query(
+        'LISTEN signage_medien; LISTEN signage_inhalte; LISTEN signage_spielplan; LISTEN signage_updates',
+      );
       hoerer = client;
       pause = 1000;
       // Catch up on everything that happened while nobody was listening.
       for (const m of await liegengebliebeneMedien(pool)) await mediumEinreihen(m.id, m.art);
+      for (const id of await offenePruefungen(pool)) await updateEinreihen(id);
       await manifesteEinreihen();
     } catch (err) {
       log(`LISTEN fehlgeschlagen: ${meldung(err)}`);

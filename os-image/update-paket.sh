@@ -4,6 +4,7 @@
 # Anmelde- und WLAN-Schlüssel. Signiert wird das Paket vom Server (update-cli signieren),
 # erst dann nimmt der Player es an.
 # Aufruf: update-paket.sh <player.raw> <Version> <Zielordner>   (von build.sh --update)
+# Ergebnis: <Zielordner>/ und <Zielordner>.tar (dasselbe als eine Datei zum Hochladen).
 # Braucht python3, zstd, mtools (mdir, mcopy), sha256sum.
 set -eu
 if [ $# -ne 3 ]; then
@@ -37,7 +38,7 @@ if [ "$(wc -l < "$tmp/kernel")" -ne 1 ]; then
   exit 1
 fi
 
-rm -rf "$ziel"
+rm -rf "$ziel" "$ziel.tar"
 mkdir -p "$ziel"
 mcopy -n -i "$tmp/esp.img" "$(cat "$tmp/kernel")" "$ziel/kernel.efi"
 entpackt_sha="$(lesen "$sys_anfang" "$sys_laenge" | sha256sum | cut -d' ' -f1)"
@@ -49,4 +50,8 @@ printf '{"art":"infobildschirme-update","version":"%s","system":{"datei":"system
   "$version" \
   "$(sha "$ziel/system.raw.zst")" "$(groesse "$ziel/system.raw.zst")" "$entpackt_sha" "$sys_laenge" \
   "$(sha "$ziel/kernel.efi")" "$(groesse "$ziel/kernel.efi")" > "$ziel/inhalt.json"
-echo "Fertig: Update-Paket $ziel (noch unsigniert)"
+# Eine Datei zum Hochladen in der Verwaltung (Verwaltung › Updates); die Prüfsumme zeigt die
+# Verwaltung zum Abgleich an.
+tar -C "$ziel" --owner=0 --group=0 --numeric-owner -cf "$ziel.tar" inhalt.json system.raw.zst kernel.efi
+echo "Fertig: Update-Paket $ziel.tar (zum Hochladen) und Ordner $ziel"
+echo "SHA-256 des Pakets: $(sha256sum "$ziel.tar" | cut -d' ' -f1)"

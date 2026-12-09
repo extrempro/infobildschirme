@@ -1,0 +1,115 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { zstdCompressSync } from 'node:zlib';
+import { expect, test } from '@playwright/test';
+import { expectNoSeriousA11yViolations } from './a11y.ts';
+import { ssoLogin } from './helpers.ts';
+
+const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
+
+/** Update package like build.sh --update (tar with the three files), with placeholders. */
+function paket(version: string): { pfad: string; sha256: string } {
+  const ordner = mkdtempSync(join(tmpdir(), 'e2e-update-'));
+  const system = Buffer.alloc(64 * 1024, version);
+  const gepackt = zstdCompressSync(system);
+  const kernel = Buffer.from(`kernel ${version}`);
+  writeFileSync(join(ordner, 'system.raw.zst'), gepackt);
+  writeFileSync(join(ordner, 'kernel.efi'), kernel);
+  writeFileSync(
+    join(ordner, 'inhalt.json'),
+    JSON.stringify({
+      art: 'infobildschirme-update',
+      version,
+      system: {
+        datei: 'system.raw.zst',
+        sha256: sha(gepackt),
+        groesse: gepackt.length,
+        entpackt_sha256: sha(system),
+        entpackt_groesse: system.length,
+      },
+      kernel: { datei: 'kernel.efi', sha256: sha(kernel), groesse: kernel.length },
+    }),
+  );
+  const pfad = join(ordner, `infobildschirme-update_${version}.tar`);
+  execFileSync('tar', ['-C', ordner, '-cf', pfad, 'inhalt.json', 'system.raw.zst', 'kernel.efi']);
+  return { pfad, sha256: execFileSync('sha256sum', [pfad]).toString().slice(0, 64) };
+}
+
+const VERSION: Record<string, string> = { desktop: '0.90.1', tablet: '0.90.2', handy: '0.90.3' };
+
+test.describe('Verwaltung › Updates', () => {
+  test('IT lädt ein Paket hoch, sieht die Prüfung und gibt es für Ring 0 frei', async ({
+    page,
+  }, info) => {
+    const version = VERSION[info.project.name] ?? '0.90.9';
+    const p = paket(version);
+    await ssoLogin(page, 'it');
+    await page.goto('/verwaltung/updates');
+    await expect(page).toHaveTitle('Updates – Verwaltung – Infobildschirme');
+    await expectNoSeriousA11yViolations(page);
+
+    // Wrong file: error at the field
+    await page.getByLabel('Paket').setInputFiles({
+      name: 'bild.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('x'),
+    });
+    await page.getByRole('button', { name: 'Hochladen' }).click();
+    await expect(page.locator('#paket-fehler')).toContainText('infobildschirme-update_');
+    await expect(page.getByLabel('Paket')).toHaveAttribute('aria-invalid', 'true');
+
+    await page.getByLabel('Paket').setInputFiles(p.pfad);
+    await page.getByRole('button', { name: 'Hochladen' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Hochgeladen.' })).toBeVisible();
+
+    const hochgeladen = page.getByRole('table', {
+      name: 'Hochgeladene Pakete mit Prüfsumme und Ergebnis der Prüfung',
+    });
+    const zeile = hochgeladen.getByRole('row').filter({ hasText: p.sha256 });
+    await expect(zeile).toBeVisible();
+    await expect(zeile).toContainText('Geprüft', { timeout: 30_000 });
+    await expect(zeile).toContainText(`Version ${version}`);
+
+    const updates = page.getByRole('table', {
+      name: 'Updates mit Freigabe und Stand der Bildschirme',
+    });
+    const u = updates
+      .getByRole('row')
+      .filter({ has: page.getByRole('rowheader', { name: new RegExp(`^${version}`) }) });
+    await expect(u).toContainText('nicht freigegeben');
+    await u.getByRole('button', { name: 'Freigabe ändern' }).click();
+    const dialog = page.getByRole('dialog', { name: `Freigabe von ${version} ändern?` });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('Ring 0 (Staging) hat diese Version noch nicht bekommen');
+    await expectNoSeriousA11yViolations(page);
+    await dialog.getByLabel('Freigeben für').selectOption({ label: 'bis Ring 0 (Staging)' });
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: `${version} freigegeben bis Ring 0` }),
+    ).toBeVisible();
+    await expect(u).toContainText('bis Ring 0 (Staging)');
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test('ein kaputtes Paket wird bei der Prüfung abgelehnt', async ({ page }) => {
+    await ssoLogin(page, 'it');
+    await page.goto('/verwaltung/updates');
+    await page.getByLabel('Paket').setInputFiles({
+      name: 'kaputt.tar',
+      mimeType: 'application/x-tar',
+      buffer: Buffer.alloc(4096, 1),
+    });
+    await page.getByRole('button', { name: 'Hochladen' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Hochgeladen.' })).toBeVisible();
+    const zeile = page
+      .getByRole('table', { name: 'Hochgeladene Pakete mit Prüfsumme und Ergebnis der Prüfung' })
+      .getByRole('row')
+      .filter({ hasText: 'kaputt.tar' })
+      .first();
+    await expect(zeile).toContainText('Fehler', { timeout: 30_000 });
+    await expect(zeile).toContainText('kein gültiges tar-Archiv');
+  });
+});
