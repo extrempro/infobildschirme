@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.5.2] – 2026-12-09
+
+### Behoben
+
+- **Bau des Player-Images brach ab** mit „not writing through dangling symlink …/etc/vconsole.conf“: Debian legt `/etc/vconsole.conf` als Verweis auf `/etc/default/keyboard` an, die im Image fehlt. Die Datei kommt jetzt aus dem Bauschritt im Image, der den Verweis durch die Datei ersetzt.
+
 ## [0.5.1] – 2026-12-09
 
 ### Hinzugefügt

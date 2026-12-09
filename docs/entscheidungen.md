@@ -22,7 +22,7 @@ Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben
 
 ## 2026-12 – Deutsches Tastaturlayout am Player
 
-- `Keymap=de` in `mkosi.conf` wirkte nicht: Ohne Tastaturtabellen im Image bleibt die Konsole still beim US-Layout. Jetzt Pakete `kbd` und `console-data`, `/etc/vconsole.conf` mit `de-latin1-nodeadkeys` (ohne Tottasten, für Befehle angenehmer) und für die Kiosk-Oberfläche `XKB_DEFAULT_LAYOUT=de`/`nodeadkeys`. `mkosi.postinst.chroot` lässt den Bau scheitern, wenn die Tabelle fehlt – so fällt ein falsches Paket beim Bau auf, nicht am Gerät.
+- `Keymap=de` in `mkosi.conf` wirkte nicht: Ohne Tastaturtabellen im Image bleibt die Konsole still beim US-Layout. Jetzt Pakete `kbd` und `console-data`, `/etc/vconsole.conf` mit `de-latin1-nodeadkeys` (ohne Tottasten, für Befehle angenehmer) und für die Kiosk-Oberfläche `XKB_DEFAULT_LAYOUT=de`/`nodeadkeys`. `mkosi.postinst.chroot` lässt den Bau scheitern, wenn die Tabelle fehlt – so fällt ein falsches Paket beim Bau auf, nicht am Gerät. Nachtrag: `/etc/vconsole.conf` schreibt ebenfalls `mkosi.postinst.chroot` und ersetzt dabei den Verweis, den Debian auf `/etc/default/keyboard` anlegt – als Datei aus `dateien/` scheiterte das Kopieren am leeren Verweis.
 
 ## 2026-12 – Früh startende Dienste warten auf /var
 

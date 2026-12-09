@@ -184,7 +184,10 @@ for dienst in systemd-resolved systemd-timesyncd; do
 done
 enthaelt "$quelle/mkosi.repart/10-root.conf" "GrowFileSystem=no"
 # Deutsches Tastaturlayout: Konsole, Kiosk, Prüfung beim Bau
-enthaelt "$extra/etc/vconsole.conf" "KEYMAP=de-latin1-nodeadkeys"
+# /etc/vconsole.conf schreibt mkosi.postinst.chroot (Debian legt dort einen Verweis an,
+# an dem das Kopieren der Dateien scheitert) – also nicht in dateien/.
+test ! -e "$extra/etc/vconsole.conf" && test ! -L "$extra/etc/vconsole.conf" || fehler "vconsole.conf gehört nicht in dateien/ (Bau scheitert am Verweis)"
+enthaelt "$quelle/mkosi.postinst.chroot" "rm -f /etc/vconsole.conf"
 enthaelt "$extra/etc/systemd/system/infobildschirme-kiosk.service" "XKB_DEFAULT_LAYOUT=de"
 enthaelt "$quelle/mkosi.conf" "console-data"
 test -x "$quelle/mkosi.postinst.chroot" || fehler "mkosi.postinst.chroot fehlt oder ist nicht ausführbar"
