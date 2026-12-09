@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.10.1] – 2026-12-09
+
+### Behoben
+
+- Bau des Player-Images brach beim Sperren der Kernel-Pakete ab („Can't select installed nor candidate version“): Gesperrt werden jetzt nur installierte Pakete.
+
 ## [0.10.0] – 2026-12-09
 
 ### Geändert

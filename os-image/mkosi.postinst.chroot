@@ -20,7 +20,10 @@ fi
 # Kernel nur mit Image-Updates (A/B, Spec 6.6): Jede Version startet ihr eigenes Kernel-Paket
 # aus dem Bootmenü. Ein Kernel von apt würde nie gestartet, und neue Module passten nicht zum
 # laufenden Kernel – deshalb alle Kernel-Pakete für die nächtlichen Updates sperren.
-dpkg-query -W -f '${Package}\n' 'linux-image-*' | xargs -r apt-mark hold > /dev/null
+# Nur installierte Pakete: dpkg kennt auch nur erwähnte (z. B. linux-image-generic) ohne Version,
+# und apt-mark bricht bei diesen ab.
+dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' 'linux-image-*' \
+  | awk '$1 == "ii" { print $2 }' | xargs -r apt-mark hold > /dev/null
 if ! apt-mark showhold | grep -q '^linux-image-'; then
   echo "Fehler: Kernel-Pakete nicht gesperrt." >&2
   exit 1
