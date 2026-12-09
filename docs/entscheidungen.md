@@ -11,6 +11,7 @@ Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben
 - **Signatur beim Hochladen** durch den Server (Zertifikat aus der Zwischen-CA, wie Manifeste): kein Signaturschlüssel auf dem Bau-Rechner; Vertrauen wie bei Inhalten (nur IT, zweiter Faktor, Protokoll). Später strenger möglich (Schlüssel beim Bau, Server prüft nur) – die Geräte prüfen ohnehin gegen die Wurzel-CA.
 - **Größen:** Pilotgeräte mit 64 GB eMMC bzw. SSD – ESP 1 GB, System A/B je 6 GB, Rest für `/var`.
 - **Gesundheitsprüfung** ohne VPN-Pflicht (abgestimmt).
+- **Manifest je Player-Version (Schritt 1, umgesetzt):** Der Worker baut das Manifest passend zur Version, die der aktive Player beim Verbinden meldet (`player.version`): Vorlagen und Spielplan erst ab 0.7.0, Drehung ab 0.8.0 (`AB_VERSION` in `manifest/bauen.ts`). Ohne gemeldete Version (noch nie verbunden) nichts davon; Entwicklungsstände ohne Versionsnummer bekommen alles. Meldet ein Player eine andere Version, werden die Manifeste neu gebaut (Trigger auf `player.version`). Neue Felder im Manifest bekommen künftig immer einen Eintrag in `AB_VERSION`.
 - Schritte: (1) Manifest je Player-Version, (2) Partitionen, Kernel-Pakete mit Startversuchen, Gesundheitsprüfung, Umstieg per Stick, (3) Update-Paket und `systemd-sysupdate` aus lokaler Datei (Test in VM), (4) Verteilung über das Gateway mit Rückmeldung, (5) Verwaltung: Updates, Ringe, Stand je Bildschirm.
 
 ## 2026-12 – Installations-Stick: „Gerät behalten“

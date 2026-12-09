@@ -413,6 +413,7 @@ describe('Vorlagen-Folien', () => {
     );
     const bestand = await bestandLaden(db.jobsPool);
     const zeile = bestand.bildschirme.find((z) => z.id === b.rows[0]!.id)!;
+    zeile.player_version = 'infobildschirme-agent/0.9.1';
     const m = manifestPruefen(manifestFuer(zeile, bestand));
     expect(m.playlists[0]!.folien.map((z) => (z.art === 'vorlage' ? z.vorlage : z.art))).toEqual([
       'fokus',

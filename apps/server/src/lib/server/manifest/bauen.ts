@@ -32,6 +32,8 @@ interface BildschirmZeile {
   abschalt_bis: string | null;
   abschalt_wochenende: boolean;
   anzeigegruppen: string[];
+  /** Version reported by the active player („infobildschirme-agent/0.9.1“); null = none yet. */
+  player_version: string | null;
 }
 
 interface EintragZeile {
@@ -119,8 +121,9 @@ export async function bestandLaden(pool: Pool): Promise<Bestand> {
     `SELECT b.id, b.nummer, b.name, b.ausrichtung, b.drehung, b.aufloesung, b.gruppe_id,
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(g.abschalt_bis, 'HH24:MI') AS abschalt_bis,
-            g.abschalt_wochenende, g.anzeigegruppen
+            g.abschalt_wochenende, g.anzeigegruppen, p.version AS player_version
        FROM bildschirme b JOIN gruppen g ON g.id = b.gruppe_id
+       LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
       WHERE b.ausgemustert_am IS NULL
       ORDER BY b.nummer`,
   );
@@ -286,8 +289,44 @@ function aufloesung(text: string, ausrichtung: 'quer' | 'hoch') {
   return ausrichtung === 'hoch' ? { breite: kurz, hoehe: lang } : { breite: lang, hoehe: kurz };
 }
 
+/**
+ * What a player version understands (spec 6.6): parts of the manifest newer players know.
+ * An older player rejects a manifest with unknown parts and keeps playing its last state –
+ * or, after a restart, only the fallback.
+ */
+export const AB_VERSION = {
+  /** Template slides and the Spielplan snapshot */
+  vorlagen: [0, 7, 0],
+  /** Rotation of the picture */
+  drehung: [0, 8, 0],
+} as const satisfies Record<string, readonly [number, number, number]>;
+
+export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
+
+/**
+ * Capabilities from the reported version: none without a report (the gateway sends the first
+ * manifest before the hello message updates it), all for a development build without a
+ * version number („…/dev“).
+ */
+export function faehigkeiten(version: string | null): Faehigkeiten {
+  const alle = (wert: boolean) =>
+    Object.fromEntries(Object.keys(AB_VERSION).map((k) => [k, wert])) as Faehigkeiten;
+  if (version === null) return alle(false);
+  const m = /(\d+)\.(\d+)\.(\d+)/.exec(version);
+  if (!m) return alle(true);
+  const v = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const mindestens = (ab: readonly number[]) => {
+    for (let i = 0; i < 3; i++) if (v[i]! !== ab[i]!) return v[i]! > ab[i]!;
+    return true;
+  };
+  return Object.fromEntries(
+    Object.entries(AB_VERSION).map(([k, ab]) => [k, mindestens(ab)]),
+  ) as Faehigkeiten;
+}
+
 /** Manifest of one screen from the loaded data. Slides without a fitting variant are skipped. */
 export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
+  const kann = faehigkeiten(b.player_version);
   const eintraege = bestand.eintraege.filter((e) => e.gruppe_id === b.gruppe_id);
   const ids = new Set(eintraege.map((e) => e.playlist_id));
   const dateien = new Map<string, Datei>();
@@ -314,8 +353,9 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
           ];
         });
       // Templates exist in both formats.
+      // Older players know no templates: left out (they would be skipped anyway).
       const vorlagen: [number, Folie][] = bestand.vorlagen
-        .filter((v) => v.playlist_id === p.id)
+        .filter((v) => kann.vorlagen && v.playlist_id === p.id)
         .flatMap((v) => {
           const f = vorlageFolie(v);
           return f ? [[v.position, f]] : [];
@@ -335,7 +375,9 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
       ausrichtung: b.ausrichtung,
       aufloesung: aufloesung(b.aufloesung, b.ausrichtung),
       zeitzone: ZEITZONE,
-      ...(b.drehung === 90 || b.drehung === 180 || b.drehung === 270 ? { drehung: b.drehung } : {}),
+      ...(kann.drehung && (b.drehung === 90 || b.drehung === 180 || b.drehung === 270)
+        ? { drehung: b.drehung }
+        : {}),
     },
     layout: { art: 'vollbild', zonen: [{ id: 'haupt' }] },
     abschaltzeit:

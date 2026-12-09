@@ -1,6 +1,7 @@
 import { manifestPruefen } from '@infobildschirme/manifest';
 import { describe, expect, it } from 'vitest';
 import {
+  faehigkeiten,
   kartenstatus,
   manifestFuer,
   manifestVersion,
@@ -26,6 +27,7 @@ function bestand(): Bestand {
         abschalt_bis: '06:00',
         abschalt_wochenende: true,
         anzeigegruppen: ['Anzeigegruppe 1'],
+        player_version: 'infobildschirme-agent/dev',
       },
       {
         id: ID(2),
@@ -39,6 +41,7 @@ function bestand(): Bestand {
         abschalt_bis: null,
         abschalt_wochenende: false,
         anzeigegruppen: [],
+        player_version: 'infobildschirme-agent/dev',
       },
     ],
     eintraege: [
@@ -319,5 +322,49 @@ describe('Kartenstatus und Hinweis', () => {
     expect(terminHinweis(null, 'Premiere')).toBe('Premiere');
     expect(terminHinweis(null, 'Vorstellung')).toBeNull();
     expect(terminHinweis(null, null)).toBeNull();
+  });
+});
+
+describe('Manifest je Player-Version', () => {
+  it('liest die Fähigkeiten aus der gemeldeten Version', () => {
+    expect(faehigkeiten(null)).toEqual({ vorlagen: false, drehung: false });
+    expect(faehigkeiten('infobildschirme-agent/0.6.0')).toEqual({
+      vorlagen: false,
+      drehung: false,
+    });
+    expect(faehigkeiten('infobildschirme-agent/0.7.1')).toEqual({ vorlagen: true, drehung: false });
+    expect(faehigkeiten('infobildschirme-agent/0.8.0')).toEqual({ vorlagen: true, drehung: true });
+    expect(faehigkeiten('infobildschirme-agent/1.0.0')).toEqual({ vorlagen: true, drehung: true });
+    expect(faehigkeiten('infobildschirme-agent/0.10.0')).toEqual({ vorlagen: true, drehung: true });
+    expect(faehigkeiten('infobildschirme-agent/dev')).toEqual({ vorlagen: true, drehung: true });
+  });
+
+  it('ältere Player bekommen weder Vorlagen noch Drehung', () => {
+    const b = bestand();
+    b.vorlagen = [
+      {
+        playlist_id: ID(30),
+        position: 5,
+        id: ID(45),
+        vorlage: 'heute',
+        dauer_ms: 10_000,
+        einstellungen: {},
+      },
+    ];
+    b.spielplan = { stand: null, produktionen: [], termine: [] };
+    const hoch = b.bildschirme[1]!;
+    hoch.player_version = 'infobildschirme-agent/0.6.0';
+    const alt = manifestPruefen(manifestFuer(hoch, b));
+    expect('drehung' in alt.bildschirm).toBe(false);
+    expect(alt.playlists[0]!.folien.some((f) => f.art === 'vorlage')).toBe(false);
+    expect(alt.spielplan).toBeUndefined();
+
+    hoch.player_version = 'infobildschirme-agent/0.7.0';
+    const mittel = manifestPruefen(manifestFuer(hoch, b));
+    expect('drehung' in mittel.bildschirm).toBe(false);
+    expect(mittel.spielplan).toBeDefined();
+
+    hoch.player_version = 'infobildschirme-agent/0.9.1';
+    expect(manifestPruefen(manifestFuer(hoch, b)).bildschirm.drehung).toBe(270);
   });
 });
