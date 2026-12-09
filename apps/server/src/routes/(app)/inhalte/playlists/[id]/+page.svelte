@@ -21,6 +21,9 @@
 
   onMount(() => {
     if (page.url.searchParams.has('neu')) toast.show('Playlist angelegt.');
+    const v = page.url.searchParams.get('vorlage');
+    if (v === 'neu') toast.show('Folie hinzugefügt.');
+    if (v === 'geaendert') toast.show('Folie gespeichert.');
   });
   $effect(() => {
     if (form && 'toast' in form && form.toast) toast.show(form.toast);
@@ -125,11 +128,18 @@
                 {/if}
               </td>
               <th scope="row">
-                <a href={`/inhalte/medien/${f.medium_id}`}>{f.medium}</a>
+                {#if f.art === 'vorlage'}
+                  <a href={`/inhalte/playlists/${p.id}/vorlage?folie=${f.id}`}>{f.medium}</a>
+                {:else}
+                  <a href={`/inhalte/medien/${f.medium_id}`}>{f.medium}</a>
+                {/if}
                 <span class="sg-meta block">
                   <span class={`sg-kind ${ART_KLASSE[f.art]}`}>{ART_TEXT[f.art]}</span>
-                  {f.medium_kuerzel}
+                  {f.medium_kuerzel ?? ''}
                 </span>
+                {#each f.hinweise as h (h)}
+                  <span class="sg-meta block warnung"><strong>Hinweis:</strong> {h}</span>
+                {/each}
                 {#if f.status !== 'fertig'}
                   <span class={`sg-chip ${MEDIEN_STATUS[f.status].klasse}`}>
                     {MEDIEN_STATUS[f.status].text}
@@ -168,7 +178,8 @@
                     </span>
                   {/if}
                 {:else}
-                  {dauerText(f.dauer_ms)} <span class="sg-meta">(Länge des Videos)</span>
+                  {dauerText(f.dauer_ms)}
+                  <span class="sg-meta">(Länge des Videos)</span>
                 {/if}
               </td>
               <td data-label="Reihenfolge">
@@ -232,6 +243,17 @@
       <button class="sg-btn sg-btn--primary">Hinzufügen</button>
     </form>
   {/if}
+
+  <h3>Vorlage hinzufügen</h3>
+  <p class="sg-meta">Folien mit Daten aus dem Spielplan, für Quer- und Hochformat.</p>
+  <div class="knoepfe">
+    <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=fokus`}>
+      Produktion im Fokus
+    </a>
+    <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=heute`}>
+      Heute im Spielplan
+    </a>
+  </div>
 </section>
 
 <section class="karte" aria-labelledby="zeitplan-titel">
@@ -321,6 +343,14 @@
   }
   .fehlertext {
     color: var(--danger-ink);
+  }
+  .knoepfe {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .warnung {
+    color: var(--warning);
   }
   .liste {
     margin: 0 0 var(--space-3);

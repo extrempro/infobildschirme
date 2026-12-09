@@ -183,6 +183,29 @@ export async function produktionenListe(c: PoolClient): Promise<ProduktionKurz[]
   return rows;
 }
 
+/** Productions for the template "Fokus" with their upcoming performances. */
+export async function produktionenFuerVorlage(
+  c: PoolClient,
+): Promise<(ProduktionKurz & { termine: number })[]> {
+  const { rows } = await c.query<ProduktionKurz & { termine: number }>(
+    `SELECT p.id, p.titel, p.untertitel,
+            (SELECT count(*)::int FROM spielplan_termine t
+              WHERE t.produktion_id = p.id AND t.beginn > now()) AS termine
+       FROM spielplan_produktionen p
+      WHERE p.aktiv ORDER BY lower(p.titel), lower(coalesce(p.untertitel, ''))`,
+  );
+  return rows;
+}
+
+/** Venues of the upcoming performances (filter of the template "Heute"). */
+export async function spielstaetten(c: PoolClient): Promise<string[]> {
+  const { rows } = await c.query<{ name: string }>(
+    `SELECT DISTINCT spielstaette AS name FROM spielplan_termine
+      WHERE spielstaette IS NOT NULL AND beginn > now() ORDER BY 1`,
+  );
+  return rows.map((r) => r.name);
+}
+
 export interface ProduktionVoll {
   id: string;
   titel: string;

@@ -11,7 +11,7 @@ ALTER TABLE folien
   ADD COLUMN vorlage text CHECK (vorlage IN ('fokus', 'heute')),
   -- Einstellungen der Vorlage; geprüft im Programm (Schema je Vorlage)
   ADD COLUMN einstellungen jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(einstellungen) = 'object'),
-  ADD CONSTRAINT folien_vorlage_check CHECK (
+  ADD CONSTRAINT folien_vorlage_medium_check CHECK (
     (art = 'vorlage' AND vorlage IS NOT NULL AND medium_id IS NULL)
     OR (art <> 'vorlage' AND vorlage IS NULL AND medium_id IS NOT NULL)
   );
@@ -49,7 +49,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON spielplan_bilder TO signage_jobs;
 
 DROP TABLE IF EXISTS spielplan_bilder;
 DELETE FROM folien WHERE art = 'vorlage';
-ALTER TABLE folien DROP CONSTRAINT IF EXISTS folien_vorlage_check;
+ALTER TABLE folien DROP CONSTRAINT IF EXISTS folien_vorlage_medium_check;
 ALTER TABLE folien DROP COLUMN IF EXISTS einstellungen, DROP COLUMN IF EXISTS vorlage;
 ALTER TABLE folien ALTER COLUMN medium_id SET NOT NULL;
 ALTER TABLE folien DROP CONSTRAINT folien_art_check;

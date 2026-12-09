@@ -7,6 +7,7 @@ import {
   deletePlaylist,
   getPlaylist,
   InhaltFehler,
+  type FolieZeile,
   listMedien,
   medienKuerzel,
   moveFolie,
@@ -16,8 +17,37 @@ import {
   updatePlaylist,
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
+import { VORLAGEN } from '#lib/server/vorlagen.ts';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+
+function vorlageName(f: FolieZeile): string {
+  if (f.vorlage === 'heute') {
+    const ort = f.einstellungen.spielstaette;
+    return typeof ort === 'string' && ort ? `${VORLAGEN.heute} · ${ort}` : VORLAGEN.heute;
+  }
+  return `${VORLAGEN.fokus}: ${f.produktion ?? 'Produktion fehlt'}`;
+}
+
+/** Warnings at a "Fokus" slide; the player skips or shows less. */
+function vorlageHinweise(f: FolieZeile): string[] {
+  if (f.vorlage !== 'fokus') return [];
+  if (f.produktion === null) {
+    return ['Die Produktion ist nicht mehr im Spielplan. Die Folie wird übersprungen.'];
+  }
+  const h: string[] = [];
+  if (f.produktion_termine === 0) {
+    h.push(
+      f.einstellungen.leer === 'zeigen'
+        ? 'Keine kommenden Termine. Die Folie erscheint ohne Termine.'
+        : 'Keine kommenden Termine. Die Folie wird übersprungen.',
+    );
+  }
+  if (f.einstellungen.bild !== false && !f.produktion_bild) {
+    h.push('Kein Bild aus der API. Die Folie erscheint ohne Bild.');
+  }
+  return h;
+}
 
 function id(params: { id: string }): string {
   if (!z.uuid().safeParse(params.id).success) error(404, 'Diese Playlist gibt es nicht.');
@@ -43,14 +73,17 @@ export const load: PageServerLoad = async ({ locals, params }) => {
         id: f.id,
         art: f.art,
         dauer_ms: f.dauer_ms ?? f.video_dauer_ms,
-        einstellbar: f.art === 'bild',
+        einstellbar: f.art !== 'video',
         medium_id: f.medium_id,
-        medium: f.medium,
-        medium_kuerzel: medienKuerzel(f.medium_nummer),
-        status: f.status,
+        medium: f.art === 'vorlage' ? vorlageName(f) : (f.medium ?? ''),
+        medium_kuerzel: f.medium_nummer === null ? null : medienKuerzel(f.medium_nummer),
+        // Templates are always ready; media until processed.
+        status: f.status ?? 'fertig',
         vorschau: f.vorschau,
         querformat: f.querformat,
         hochformat: f.hochformat,
+        vorlage: f.vorlage,
+        hinweise: vorlageHinweise(f),
       })),
       eintraege: p.eintraege,
     },
