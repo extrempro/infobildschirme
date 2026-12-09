@@ -158,6 +158,12 @@ export const manifestSchema = z
         hoehe: z.int().min(320).max(7680),
       }),
       zeitzone: z.string().min(1).max(64),
+      /**
+       * Rotation of the picture in degrees, as the display is mounted; only when not 0
+       * (older players know no rotation). The player rotates its output; the contents follow
+       * `ausrichtung`.
+       */
+      drehung: z.union([z.literal(90), z.literal(180), z.literal(270)]).optional(),
     }),
     // Layouts and zones follow in stage 2; until then one full-screen zone.
     layout: z.strictObject({

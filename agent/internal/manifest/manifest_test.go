@@ -66,6 +66,9 @@ func TestVerify(t *testing.T) {
 		"fremder Dateityp": func(*Envelope) (*Envelope, *x509.CertPool, time.Time) {
 			return envelope(signer, strings.Replace(content(""), "image/webp", "text/html", 1)), ca.RootPool(), now
 		},
+		"ungültige Drehung": func(*Envelope) (*Envelope, *x509.CertPool, time.Time) {
+			return envelope(signer, strings.Replace(content(""), `"name":"Foyer"`, `"name":"Foyer","drehung":45`, 1)), ca.RootPool(), now
+		},
 		"Pfad statt Prüfsumme": func(*Envelope) (*Envelope, *x509.CertPool, time.Time) {
 			return envelope(signer, strings.ReplaceAll(content(""), shaA, "../../etc/passwd")), ca.RootPool(), now
 		},
@@ -86,6 +89,19 @@ func TestVerifyIgnoresUnknownFields(t *testing.T) {
 	// Fields the agent does not use (schedule, layout …) pass through to the player UI.
 	if _, err := Verify(envelope(signer, content(`,"zeitplan":[],"abschaltzeit":null`)), ca.RootPool(), time.Now()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestVerifyRotation(t *testing.T) {
+	ca := testca.New("Test")
+	signer := ca.ManifestSigner(x509.ExtKeyUsageCodeSigning)
+	c, err := Verify(envelope(signer, strings.Replace(content(""), `"name":"Foyer"`, `"name":"Foyer","drehung":270`, 1)), ca.RootPool(), time.Now())
+	if err != nil || c.Bildschirm.Drehung != 270 {
+		t.Fatalf("%v %+v", err, c)
+	}
+	c, err = Verify(envelope(signer, content("")), ca.RootPool(), time.Now())
+	if err != nil || c.Bildschirm.Drehung != 0 {
+		t.Fatalf("ohne Drehung: %v %+v", err, c)
 	}
 }
 

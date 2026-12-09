@@ -21,7 +21,7 @@ Alle Beispiele in diesem Repository verwenden **Platzhalter** (Standort A, B, �
 | Bereich | Oberste Trennung der Inhalte: **Öffentlich**, **Intern**, **Bereich C**. Rechte, Inhalte, Bildschirme und Protokoll sind je Bereich getrennt (Row Level Security). |
 | Mandant | Unterteilung im Bereich Intern. Jeder interne Bildschirm gehört einem Mandanten. |
 | Gruppe | Bildschirme mit gleichem Zweck und gleichem Zeitplan, z. B. „Foyer“, „Kantine“. Zeitpläne und Layouts gelten je Gruppe. |
-| Bildschirm | Ein Display mit genau einem Player, Ausrichtung quer oder hoch. |
+| Bildschirm | Ein Display mit genau einem Player, Ausrichtung quer oder hoch; die **Montage** sagt zusätzlich, um wie viel Grad der Player das Bild dreht (Hochformat 90° oder 270°, Querformat 0° oder 180°). |
 | Player | Lüfterloser Mini-PC am Bildschirm mit Debian, Agent und Player-Oberfläche. |
 | Folie | Ein Element einer Playlist: Video, Bild, Dynamisch (Daten), Vorlage oder PDF-Seite, mit Dauer. |
 | Playlist | Geordnete Liste von Folien eines Bereichs. |
@@ -145,7 +145,7 @@ Nach dem Baustein „Anmeldung“ der Design-Bausteine: links dunkle Fläche mit
 **Erstkopplung**
 1. Ein neuer Player ohne Zertifikat zeigt am Display einen **Kopplungscode** (6 Zeichen aus `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, ohne verwechselbare Zeichen) und erzeugt im TPM ein Schlüsselpaar (EC P-256).
 2. Der Agent meldet sich am Kopplungs-Endpunkt (TLS nur serverseitig) mit Code, Zertifikatsanfrage (CSR) und der **Gerätekennung des TPM** (Hash des Endorsement-Schlüssels).
-3. Die Verwaltung gibt den Code ein und legt Name, Standort, Gruppe, Ausrichtung und ggf. Mandant fest.
+3. Die Verwaltung gibt den Code ein und legt Name, Standort, Gruppe, Montage (Ausrichtung und Drehung) und ggf. Mandant fest. Die Montage lässt sich am Bildschirm später ändern (IT); vor der Kopplung zeigt der Player ungedreht.
 4. Der Server signiert die CSR mit der Zwischen-CA (Gültigkeit **1 Jahr**), speichert die Gerätekennung am Bildschirm und der Agent verbindet sich danach per mTLS. Der Agent holt Zertifikat, Wurzel-Zertifikat und Gateway-Adresse mit einem Abhol-Token ab, das er bei der Anfrage erhalten hat; das Zertifikat wird nur einmal ausgegeben.
 
 **Automatische Erneuerung**
@@ -204,7 +204,7 @@ Seite neu laden, Player neu starten, Display aus/an, Testbild, Identifizieren (N
 
 ### 6.7 Manifest
 JSON je Bildschirm, versioniert und signiert:
-- Bildschirm (ID, Ausrichtung, Auflösung, Zeitzone `Europe/Berlin`), Layout mit Zonen.
+- Bildschirm (ID, Ausrichtung, Auflösung, Zeitzone `Europe/Berlin`, Drehung nur wenn nicht 0°), Layout mit Zonen.
 - Abschaltzeit, Zeitplan-Einträge, Ausnahmen mit konkreten Daten für die nächsten 60 Tage.
 - Playlists mit Folien (Art, Dauer, Datei-Referenzen mit SHA-256, Vorlage und Felder, Hochformat ja/nein).
 - Daten-Schnappschüsse für dynamische Folien (Termine der nächsten 30 Tage, News), mit Zeitstempel. Umgesetzt: `spielplan` mit den Terminen der Anzeigegruppen des Bildschirms und den nötigen Produktionen; nur vorhanden, wenn eine Vorlage eingeplant ist.
@@ -447,7 +447,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 |---|---|
 | `bereiche`, `mandanten`, `standorte` | Name, Kürzel |
 | `gruppen` | bereich_id, Name, layout_id, Abschaltzeit (von, bis, Wochenende, verlängern), Anzeigegruppen der Spielplan-API |
-| `bildschirme` | bereich_id, gruppe_id, standort_id, mandant_id, Name, Ausrichtung, Auflösung, Status, letzter Heartbeat, Ring |
+| `bildschirme` | bereich_id, gruppe_id, standort_id, mandant_id, Name, Ausrichtung, Drehung, Auflösung, Status, letzter Heartbeat, Ring |
 | `player` | bildschirm_id, Gerätekennung (TPM), Zertifikat (Fingerabdruck, gültig bis, erneuert am), Version, Image, gesperrt |
 | `kopplungen` | Art (neu, erneut, Tausch), Code (gehasht), CSR, Gerätekennung, Netz der Anfrage, läuft ab, Versuche, Status |
 | `dateien` | sha256, MIME, Größe, Breite, Höhe, Dauer (Ablage nach Inhalt, ohne Bereich) |

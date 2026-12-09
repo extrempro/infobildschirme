@@ -103,6 +103,17 @@ describe('manifestPruefen', () => {
     expect(() => manifestPruefen(sha)).toThrow();
   });
 
+  it('accepts a rotation of 90, 180 or 270 degrees only', () => {
+    const m = beispiel();
+    m.bildschirm.drehung = 270;
+    expect(manifestPruefen(m).bildschirm.drehung).toBe(270);
+    const falsch = beispiel() as unknown as { bildschirm: { drehung: number } };
+    falsch.bildschirm.drehung = 45;
+    expect(() => manifestPruefen(falsch)).toThrow();
+    falsch.bildschirm.drehung = 0;
+    expect(() => manifestPruefen(falsch)).toThrow();
+  });
+
   it('allows 24:00 only as the end', () => {
     const ende = beispiel();
     ende.zeitplan[0]!.bis = '24:00';

@@ -333,4 +333,36 @@ rm "$tmp/daten/player.raw.zst"
 if printf '\n' | assistent; then fehler "ohne Image kein Erfolg"; fi
 enthaelt "$tmp/bildschirm" "Player-Image fehlt"
 
+# Drehung der Anzeige: Kiosk dreht jeden Ausgang laut Datei des Agents, sonst nichts.
+enthaelt "$quelle/mkosi.conf" "wlr-randr"
+enthaelt "$quelle/dateien/usr/lib/tmpfiles.d/infobildschirme.conf" "d /var/lib/infobildschirme-anzeige 0755 infobildschirme-agent"
+enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "/var/lib/infobildschirme-anzeige"
+kiosk="$tmp/kiosk"
+mkdir -p "$kiosk/bin" "$kiosk/anzeige"
+cat > "$kiosk/bin/wlr-randr" << STUB
+#!/bin/sh
+if [ \$# -eq 0 ]; then
+  printf 'HDMI-A-1 "Display A"\n  Enabled: yes\nHDMI-A-2 "Display B"\n  Enabled: yes\n'
+else
+  echo "\$*" >> "$kiosk/aufrufe"
+fi
+STUB
+printf '#!/bin/sh\necho gestartet > "%s/chromium"\n' "$kiosk" > "$kiosk/bin/chromium"
+chmod +x "$kiosk/bin/"*
+starten() {
+  rm -f "$kiosk/aufrufe" "$kiosk/chromium"
+  PATH="$kiosk/bin:$PATH" XDG_RUNTIME_DIR="$kiosk" INFOBILDSCHIRME_ANZEIGE_DIR="$kiosk/anzeige" \
+    INFOBILDSCHIRME_CHROMIUM="$kiosk/bin/chromium" sh "$quelle/dateien/usr/local/bin/infobildschirme-chromium"
+  test -f "$kiosk/chromium" || fehler "Chromium nicht gestartet"
+}
+starten
+test ! -e "$kiosk/aufrufe" || fehler "ohne Datei gedreht"
+echo 270 > "$kiosk/anzeige/drehung"
+starten
+[ "$(cat "$kiosk/aufrufe")" = "--output HDMI-A-1 --transform 270
+--output HDMI-A-2 --transform 270" ] || fehler "Drehung falsch: $(cat "$kiosk/aufrufe")"
+echo 45 > "$kiosk/anzeige/drehung"
+starten
+test ! -e "$kiosk/aufrufe" || fehler "ungültige Drehung angewandt"
+
 echo "os-image/test.sh: alles in Ordnung"

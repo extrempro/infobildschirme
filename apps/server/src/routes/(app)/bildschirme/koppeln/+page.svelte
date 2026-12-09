@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MONTAGEN, MONTAGE_WERTE } from '#lib/montage.ts';
   import { enhance } from '$app/forms';
   import { datumZeit } from '#lib/format.ts';
   import type { ActionData, PageData } from './$types';
@@ -102,10 +103,18 @@
             placeholder="z. B. Foyer links"
           />
         </div>
-        <fieldset class="ausrichtung">
-          <legend class="sg-field__label">Ausrichtung</legend>
-          <label><input type="radio" name="ausrichtung" value="quer" checked /> Querformat</label>
-          <label><input type="radio" name="ausrichtung" value="hoch" /> Hochformat</label>
+        <fieldset class="ausrichtung" aria-describedby="montage-hinweis">
+          <legend class="sg-field__label">Wie hängt das Display?</legend>
+          {#each MONTAGE_WERTE as m (m)}
+            <label>
+              <input type="radio" name="montage" value={m} checked={m === 'quer'} />
+              {MONTAGEN[m].text}
+            </label>
+          {/each}
+          <span class="sg-field__hint" id="montage-hinweis">
+            Steht das Bild nach dem Koppeln auf dem Kopf, am Bildschirm die andere
+            Hochformat-Variante wählen.
+          </span>
         </fieldset>
       </div>
       <div class="formular-zeile">

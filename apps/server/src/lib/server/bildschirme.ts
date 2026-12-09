@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
 import type { Befehl } from './gateway/protocol.ts';
+import { MONTAGEN, montageVon, type Montage } from '../montage.ts';
 
 export class BildschirmFehler extends Error {}
 
@@ -15,6 +16,7 @@ export interface BildschirmZeile {
   standort_id: string;
   standort: string;
   ausrichtung: 'quer' | 'hoch';
+  drehung: number;
   aufloesung: string;
   letzter_heartbeat: Date | null;
   messwerte: Record<string, unknown>;
@@ -33,7 +35,7 @@ export function kuerzel(nummer: number): string {
 
 const SELECT_BILDSCHIRM = `
   SELECT b.id, b.nummer, b.name, b.bereich_id, b.gruppe_id, g.name AS gruppe, b.standort_id,
-         s.name AS standort, b.ausrichtung, b.aufloesung, b.letzter_heartbeat, b.messwerte,
+         s.name AS standort, b.ausrichtung, b.drehung, b.aufloesung, b.letzter_heartbeat, b.messwerte,
          p.id AS player_id, p.geraetekennung, p.zertifikat_gueltig_bis, p.gekoppelt_am, p.version,
          (p.id IS NULL AND EXISTS (SELECT 1 FROM player x WHERE x.bildschirm_id = b.id AND x.gesperrt_am IS NOT NULL)) AS gesperrt
     FROM bildschirme b
@@ -139,6 +141,42 @@ export async function lockPlayer(
     objekt: b.id,
     ergebnis: 'ok',
     details: { bildschirm: b.name, zertifikat_seriennummer: p.zertifikat_seriennummer },
+    ip,
+  });
+}
+
+/** How the display is mounted: orientation of the contents and rotation of the picture. */
+export async function setMontage(
+  c: PoolClient,
+  b: {
+    id: string;
+    bereich_id: string;
+    name: string;
+    ausrichtung: 'quer' | 'hoch';
+    drehung: number;
+  },
+  montage: Montage,
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const m = MONTAGEN[montage];
+  const r = await c.query(
+    'UPDATE bildschirme SET ausrichtung = $2, drehung = $3 WHERE id = $1 AND ausgemustert_am IS NULL',
+    [b.id, m.ausrichtung, m.drehung],
+  );
+  if (r.rowCount === 0) throw new BildschirmFehler('Diesen Bildschirm gibt es nicht mehr.');
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: b.bereich_id,
+    modul: 'bildschirme',
+    aktion: 'montage_geaendert',
+    objekt: b.id,
+    ergebnis: 'ok',
+    details: {
+      bildschirm: b.name,
+      vorher: montageVon(b.ausrichtung, b.drehung),
+      nachher: montage,
+    },
     ip,
   });
 }

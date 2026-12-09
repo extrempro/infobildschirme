@@ -2,6 +2,14 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Drehung der Anzeige (Montage)
+
+- Am Testgerät ließ sich ein hochkant montiertes Display nicht drehen: „Hochformat“ stellte nur die Inhalte um. Jetzt hat der Bildschirm eine **Montage** (Querformat, Hochformat 90°, Hochformat 270°, Querformat 180°); zwei Hochformat-Varianten, weil ein Display links- oder rechtsherum hängen kann. Die Datenbank erzwingt, dass Ausrichtung und Drehung zusammenpassen. Ändern nur mit Recht „verwaltung“ (IT), mit Protokoll.
+- Gedreht wird im Kiosk: Der Agent schreibt die Drehung aus dem Manifest nach `/var/lib/infobildschirme-anzeige/drehung` (nur die Gradzahl, für den Kiosk lesbar) und startet den Kiosk bei einer Änderung neu; das Startskript dreht alle Ausgänge mit `wlr-randr` (cage unterstützt wlr-output-management; eine eigene Drehoption von cage ist für die Version in Debian 13 nicht dokumentiert).
+- Im Manifest steht `drehung` nur, wenn sie nicht 0 ist – ältere Player mit Querformat-Displays laufen unverändert weiter.
+- Vor der Kopplung kennt das Gerät seine Drehung nicht und zeigt den Code ungedreht (mit der Person abgestimmt: hinnehmen). Startbild und Textkonsole bleiben ungedreht.
+- Zu prüfen im Pilot: Ein gedrehtes Bild muss der Kiosk selbst drehen (keine direkte Ausgabe) – Videoleistung auf dem N150.
+
 ## 2026-12 – Vorlagen „Fokus“ und „Heute“ (Etappe 2b)
 
 - **Manifest:** Vorlagen-Folien tragen nur ihre Einstellungen; die Daten kommen als Schnappschuss `spielplan` ins Manifest (Termine der Anzeigegruppen der Gruppe ab heute 0 Uhr für 30 Tage, die nötigen Produktionen, Bilder nur für Fokus-Folien mit Bild). Der Player berechnet daraus selbst, was gilt – vergangene Termine fallen weg, auch offline. Das Feld fehlt, solange keine Vorlage eingeplant ist: Ältere Player (Agent und Oberfläche vor 0.7.0) lehnen Manifeste mit Vorlagen ab und behalten den letzten Stand; ohne Vorlagen laufen sie unverändert weiter. Zeitstempel ist der letzte Abruf mit Änderungen, damit sich die Version nicht alle 5 Minuten ändert.

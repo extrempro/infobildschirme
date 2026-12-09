@@ -225,11 +225,14 @@ test.describe('Player-Oberfläche', () => {
       '09:58 Prüfung: VPN-Anmeldung: fehlgeschlagen',
     );
     await expect(info).toContainText('geprüft 10:00');
+    // no rotation: not mentioned
+    await expect(info).not.toContainText('Drehung');
     await expectNoSeriousA11yViolations(page);
 
     // T tests again; afterwards the chain shows the new state.
     z.diagnose = {
       ...z.diagnose,
+      drehung: 270,
       pruefung: {
         schritte: [
           { id: 'netz', name: 'Netzwerk', zustand: 'ok', text: 'enp2s0 verbunden (Kabel)' },
@@ -243,6 +246,7 @@ test.describe('Player-Oberfläche', () => {
     await expect.poll(() => z.pruefungen).toBe(2);
     await expect(page.getByTestId('schritt-gateway')).toHaveAttribute('data-zustand', 'ok');
     await expect(page.getByTestId('schritt-vpnanmeldung')).toHaveCount(0);
+    await expect(info).toContainText('Drehung 270°');
 
     // While open, the chain is tested again every 30 s.
     await page.clock.runFor(31_000);

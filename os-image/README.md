@@ -8,11 +8,12 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 
 | Teil | Umsetzung |
 |---|---|
+| Drehung | Display hochkant, Bildschirm in der Verwaltung auf „Hochformat, um 90° gedreht“: nach dem nächsten Manifest startet der Kiosk neu und zeigt hochkant; Kopfstand → „270°“. `Strg+Alt+I` zeigt „Drehung 90°“. Video im Hochformat ruckelfrei? |
 | Installations-Stick | optional (`--installer`): eigenes kleines Debian-Image aus `installer/`, bringt das Player-Image gepackt mit und schreibt es nach Bestätigung auf den eingebauten Datenträger (siehe „Installations-Stick“) |
 | Bau | [`mkosi`](https://github.com/systemd/mkosi) aus `mkosi.conf`, Partitionen aus `mkosi.repart/`, Dateien aus `dateien/` und lokal aus `lokal/`; `build.sh` baut vorher Agent und Oberfläche aus diesem Repository |
 | Partitionen | ESP (512 MB), System (6 GB, ext4, **schreibgeschützt eingehängt**), Daten `/var` (Partitionsname `infobildschirme-var`, über `/etc/fstab` eingehängt; `systemd-repart` vergrößert sie beim Start auf den Rest des Datenträgers, `x-systemd.growfs` das Dateisystem) |
 | Updates | `unattended-upgrades` zwischen 2 und 3 Uhr, Neustart 3:30 Uhr. Für die Dauer von `dpkg` hängt apt die Systempartition schreibbar ein (`apt.conf.d/05infobildschirme-readonly`) |
-| Anzeige | `infobildschirme-kiosk.service`: `cage` auf tty1 startet Chromium (`--kiosk`, Wayland, VA-API) auf `http://127.0.0.1:8173/`; Profil im flüchtigen Laufzeitverzeichnis |
+| Anzeige | `infobildschirme-kiosk.service`: `cage` auf tty1 startet Chromium (`--kiosk`, Wayland, VA-API) auf `http://127.0.0.1:8173/`; Profil im flüchtigen Laufzeitverzeichnis. Drehung laut Montage in der Verwaltung: Der Agent schreibt sie nach `/var/lib/infobildschirme-anzeige/drehung`, das Startskript dreht die Ausgänge mit `wlr-randr` |
 | Agent | `infobildschirme-agent.service`, eigenes Konto, Daten in `/var/lib/infobildschirme` (Schlüssel, Kopplung, Manifest, Medien), Einstellungen in `/etc/infobildschirme/agent.env` |
 | Konten | `infobildschirme-agent` und `kiosk` getrennt – der Browser kann die Schlüssel nicht lesen. Der Agent darf per polkit nur neu starten und den Kiosk-Dienst neu starten. Die Gruppe `it-admin` (Wartung per SSH) darf per `sudo` ohne Passwort alles als root; jeder Aufruf steht im Journal |
 | Startbild | Plymouth mit eigenem Thema (`/usr/share/plymouth/themes/infobildschirme`): weißer Grund, Logo aus `lokal/` (beim Bau als PNG), Statuszeile über `infobildschirme-startstatus`. Bleibt stehen, bis der Kiosk zeichnet; bei einem Startfehler mit „Startfehler – bitte IT informieren“ |
@@ -166,10 +167,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.7.1 --installer
+os-image/build-im-container.sh 0.8.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.7.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.8.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 

@@ -1,4 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { MONTAGE_WERTE } from '#lib/montage.ts';
 import { z } from 'zod';
 import { listGruppenMitAnzahl, listStandorteMitAnzahl } from '#lib/server/bildschirme.ts';
 import { serverCa } from '#lib/server/ca/instance.ts';
@@ -39,7 +40,7 @@ const koppelnSchema = z.object({
   name: z.string().trim().min(1, 'Gib einen Namen ein.').max(80, 'Der Name ist zu lang.'),
   standort: z.uuid('Wähle einen Standort.'),
   gruppe: z.uuid('Wähle eine Gruppe.'),
-  ausrichtung: z.enum(['quer', 'hoch'], 'Wähle die Ausrichtung.'),
+  montage: z.enum(MONTAGE_WERTE, 'Wähle, wie das Display hängt.'),
 });
 
 export const actions: Actions = {
@@ -94,7 +95,7 @@ export const actions: Actions = {
             name: parsed.data.name,
             standortId: parsed.data.standort,
             gruppeId: parsed.data.gruppe,
-            ausrichtung: parsed.data.ausrichtung,
+            montage: parsed.data.montage,
           },
           ca,
           caSettings.intermediateCertPem,

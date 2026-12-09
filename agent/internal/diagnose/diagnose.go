@@ -299,6 +299,8 @@ type Info struct {
 	Agent    string `json:"agent"`
 	Image    string `json:"image"`
 	Manifest string `json:"manifest,omitempty"`
+	// Drehung is the rotation of the picture the kiosk uses (degrees).
+	Drehung int `json:"drehung"`
 }
 
 // Info builds the panel content.

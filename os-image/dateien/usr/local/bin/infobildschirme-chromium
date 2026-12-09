@@ -5,7 +5,21 @@
 set -eu
 profil="${XDG_RUNTIME_DIR:-/run/kiosk}/chromium"
 rm -rf "$profil"
-exec /usr/bin/chromium \
+
+# Drehung der Anzeige, wie das Display montiert ist (Verwaltung › Bildschirm › Montage). Der
+# Agent schreibt sie aus dem Manifest und startet den Kiosk bei einer Änderung neu; cage dreht
+# seine Ausgänge über wlr-output-management (wlr-randr).
+anzeige="${INFOBILDSCHIRME_ANZEIGE_DIR:-/var/lib/infobildschirme-anzeige}"
+drehung="$(cat "$anzeige/drehung" 2> /dev/null || echo 0)"
+case "$drehung" in
+  90 | 180 | 270)
+    for ausgang in $(wlr-randr 2> /dev/null | awk '/^[^ \t]/ { print $1 }'); do
+      wlr-randr --output "$ausgang" --transform "$drehung" || echo "Drehung von $ausgang nicht möglich" >&2
+    done
+    ;;
+esac
+
+exec "${INFOBILDSCHIRME_CHROMIUM:-/usr/bin/chromium}" \
   --kiosk \
   --ozone-platform=wayland \
   --user-data-dir="$profil" \

@@ -58,7 +58,7 @@ async function koppeln(p: SimPlayer, code: string, name: string): Promise<void> 
     expect(k?.geraetekennung).toBe(p.kennung);
     return confirmPairing(
       c,
-      { kopplungId: k!.id, name, standortId, gruppeId, ausrichtung: 'quer' },
+      { kopplungId: k!.id, name, standortId, gruppeId, montage: 'quer' },
       ca,
       zwischen.certPem,
       admin,

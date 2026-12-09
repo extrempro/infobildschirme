@@ -18,6 +18,8 @@ type Config struct {
 	// ServerURL is the admin server for pairing, e.g. https://signage.example.com.
 	ServerURL string
 	DataDir   string
+	// DisplayDir holds the rotation for the kiosk (readable by the kiosk user); empty = none.
+	DisplayDir string
 	// Listen is the local address for the kiosk; must be a loopback address.
 	Listen   string
 	WebDir   string
@@ -85,13 +87,14 @@ func Load(getenv func(string) string) (*Config, error) {
 		return def
 	}
 	c := &Config{
-		ServerURL: get("SERVER_URL", ""),
-		DataDir:   get("DATA_DIR", "/var/lib/infobildschirme"),
-		Listen:    get("LISTEN", "127.0.0.1:8173"),
-		WebDir:    get("WEB_DIR", "/usr/share/infobildschirme/player"),
-		LogoPath:  get("LOGO", "/etc/infobildschirme/logo.svg"),
-		Image:     get("IMAGE", "unbekannt"),
-		Actions:   control.Enabled{CECDevice: get("CEC_DEVICE", "")},
+		ServerURL:  get("SERVER_URL", ""),
+		DataDir:    get("DATA_DIR", "/var/lib/infobildschirme"),
+		DisplayDir: get("ANZEIGE_DIR", "/var/lib/infobildschirme-anzeige"),
+		Listen:     get("LISTEN", "127.0.0.1:8173"),
+		WebDir:     get("WEB_DIR", "/usr/share/infobildschirme/player"),
+		LogoPath:   get("LOGO", "/etc/infobildschirme/logo.svg"),
+		Image:      get("IMAGE", "unbekannt"),
+		Actions:    control.Enabled{CECDevice: get("CEC_DEVICE", "")},
 	}
 	// The programs behind these actions are fixed (package control); the settings only
 	// switch them on.

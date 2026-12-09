@@ -9,7 +9,9 @@ import {
   listBefehle,
   lockPlayer,
   sendBefehl,
+  setMontage,
 } from '#lib/server/bildschirme.ts';
+import { MONTAGE_WERTE, montageVon } from '#lib/montage.ts';
 import { BEFEHLE } from '#lib/server/gateway/protocol.ts';
 import { handelnd, mitKontext, requireRight, type Angemeldet } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
@@ -44,6 +46,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       gruppe: b.gruppe,
       standort: b.standort,
       ausrichtung: b.ausrichtung,
+      montage: montageVon(b.ausrichtung, b.drehung),
       aufloesung: b.aufloesung.replace('x', ' × '),
       letzteMeldung: b.letzter_heartbeat,
       status: s.status,
@@ -74,6 +77,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     ),
     darfSteuern: darfSteuern(a.zugriff, b) && !!b.player_id,
     darfSperren: darf(a.zugriff, 'verwaltung') && !!b.player_id,
+    darfMontage: darf(a.zugriff, 'verwaltung'),
   };
 };
 
@@ -87,6 +91,20 @@ export const actions: Actions = {
     if (!b.player_id) return fail(400, { fehler: 'Dieser Bildschirm hat kein aktives Gerät.' });
     await mitKontext(a, (c) => sendBefehl(c, b, art.data, handelnd(a), clientIp(event)));
     return { toast: 'Befehl gesendet.' };
+  },
+
+  montage: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const b = await laden(a, event.params.id);
+    const m = z.enum(MONTAGE_WERTE).safeParse((await event.request.formData()).get('montage'));
+    if (!m.success) return fail(400, { fehler: 'Wähle, wie das Display hängt.' });
+    try {
+      await mitKontext(a, (c) => setMontage(c, b, m.data, handelnd(a), clientIp(event)));
+    } catch (err) {
+      if (err instanceof BildschirmFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    return { toast: 'Gespeichert. Das Gerät dreht die Anzeige mit dem nächsten Manifest.' };
   },
 
   sperren: async (event) => {

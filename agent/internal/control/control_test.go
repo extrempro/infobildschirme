@@ -2,6 +2,8 @@ package control
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -146,5 +148,53 @@ func TestCECDeviceMustBeADevicePath(t *testing.T) {
 	// Without a valid device the display action does not start any program.
 	if err := execute(context.Background(), DisplayOff, "/dev/sda"); err == nil {
 		t.Fatal("ungültiges Gerät ausgeführt")
+	}
+}
+
+func TestDrehung(t *testing.T) {
+	c, rec := newControl(t)
+	if changed, err := c.SetDrehung(90); changed || err != nil {
+		t.Fatal("ohne Verzeichnis keine Drehung")
+	}
+	c.DisplayDir = t.TempDir()
+	if c.Drehung() != 0 {
+		t.Fatal("ohne Datei 0°")
+	}
+	// 0 without a file: nothing to do, the kiosk already shows 0°
+	if changed, _ := c.SetDrehung(0); changed {
+		t.Fatal("0° ohne Datei ist keine Änderung")
+	}
+	if changed, err := c.SetDrehung(270); !changed || err != nil {
+		t.Fatal(err)
+	}
+	if got := rec.wait(t, 1); len(got) != 1 || got[0] != "kiosk restart" {
+		t.Fatalf("Kiosk nicht neu gestartet: %v", got)
+	}
+	info, err := os.Stat(filepath.Join(c.DisplayDir, "drehung"))
+	if err != nil || info.Mode().Perm() != 0o644 {
+		t.Fatalf("Datei: %v %v", info, err)
+	}
+	raw, _ := os.ReadFile(filepath.Join(c.DisplayDir, "drehung"))
+	if string(raw) != "270\n" || c.Drehung() != 270 {
+		t.Fatalf("Inhalt %q", raw)
+	}
+	// unchanged: no restart
+	if changed, _ := c.SetDrehung(270); changed {
+		t.Fatal("gleiche Drehung neu geschrieben")
+	}
+	if _, err := c.SetDrehung(45); err == nil {
+		t.Fatal("45° angenommen")
+	}
+	if len(rec.wait(t, 2)) != 1 {
+		t.Fatal("unnötiger Neustart")
+	}
+	// back to 0: restart again
+	if changed, _ := c.SetDrehung(0); !changed || c.Drehung() != 0 {
+		t.Fatal("zurück auf 0° nicht übernommen")
+	}
+	// garbage in the file counts as 0
+	_ = os.WriteFile(filepath.Join(c.DisplayDir, "drehung"), []byte("quer"), 0o644)
+	if c.Drehung() != 0 {
+		t.Fatal("unlesbare Datei nicht 0°")
 	}
 }
