@@ -150,7 +150,7 @@ rm -f "$lokal/etc/nftables.conf"
 # WLAN mit WPA2-Passwort: abgeleiteter Schlüssel (Prüfwert aus IEEE 802.11i), Passwort nicht im Image.
 printf 'WLAN_SSID="IEEE"\nWLAN_PASSWORT="password"\n' > "$lokal/bau.conf"
 sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null
-psk="$extra/var/lib/iwd/=49454545.psk"
+psk="$extra/var/lib/iwd/IEEE.psk"
 enthaelt "$psk" "PreSharedKey=f42c6fc52df0ebef9ebb4b90b38a5f902e83fe1b135a70e23aed762e9710a12e"
 enthaelt "$psk" "AutoConnect=true"
 fehlt "$psk" "password"
@@ -161,10 +161,15 @@ enthaelt "$extra/etc/systemd/system-preset/41-infobildschirme-wlan.preset" "enab
 enthaelt "$extra/etc/infobildschirme/wlan.env" 'INFOBILDSCHIRME_WLAN_SSID="IEEE"'
 enthaelt "$tmp/mkosi-aufruf" "--package=iwd"
 enthaelt "$tmp/mkosi-aufruf" "--package=wireless-regdb"
-# SSID mit Leerzeichen: Dateiname in hex
-printf 'WLAN_SSID="Test A"\nWLAN_PASSWORT="geheim-geheim"\n' > "$lokal/bau.conf"
+# Dateiname wie iwd ihn sucht: SSID selbst bei einfachen Zeichen (auch Leerzeichen),
+# sonst „=“ und hex (z. B. mit Punkt oder Plus).
+printf 'WLAN_SSID="Test A_1-x"\nWLAN_PASSWORT="geheim-geheim"\n' > "$lokal/bau.conf"
 sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null
-test -f "$extra/var/lib/iwd/=546573742041.psk" || fehler "SSID mit Leerzeichen: Dateiname nicht in hex"
+test -f "$extra/var/lib/iwd/Test A_1-x.psk" || fehler "einfache SSID: Dateiname nicht die SSID"
+test "$(find "$extra/var/lib/iwd" -name '=*' | wc -l)" = 0 || fehler "einfache SSID zusätzlich in hex"
+printf 'WLAN_SSID="Netz.A+"\nWLAN_PASSWORT="geheim-geheim"\n' > "$lokal/bau.conf"
+sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null
+test -f "$extra/var/lib/iwd/=4e65747a2e412b.psk" || fehler "SSID mit Punkt/Plus: Dateiname nicht in hex"
 for falsch in 'WLAN_SSID="IEEE"|WLAN_PASSWORT="kurz"' 'WLAN_SSID=""|WLAN_PASSWORT="password1"' \
   "WLAN_SSID='a\"b'|WLAN_PASSWORT=\"password1\"" 'WLAN_SSID="IEEE"|WLAN_PASSWORT="pässword1"' \
   'WLAN_SSID="123456789012345678901234567890123"|WLAN_PASSWORT="password1"'; do

@@ -104,7 +104,7 @@ WLAN_PASSWORT="geheim-und-lang"
 | Passwort 8–63 druckbare ASCII-Zeichen | Vorgabe von WPA2-PSK |
 | nur WPA2-/WPA3-Personal, kein Enterprise (802.1X) | eigene Zertifikate je Gerät wären ein eigenes Thema |
 
-Der Bau legt nicht das Passwort ins Image, sondern den daraus abgeleiteten Schlüssel (PSK, `/var/lib/iwd/=<SSID hex>.psk`, nur root lesbar). Mit dem Schlüssel kommt man trotzdem ins WLAN – das Image also wie beim VPN-Schlüssel behandeln. Empfehlung: ein eigenes WLAN bzw. VLAN nur für Player, das nur Gateway, Verwaltung, DNS und NTP erreicht.
+Der Bau legt nicht das Passwort ins Image, sondern den daraus abgeleiteten Schlüssel (PSK, `/var/lib/iwd/<SSID>.psk`, bei Sonderzeichen in der SSID `=<SSID in hex>.psk` – so sucht ihn `iwd`; nur root lesbar). Mit dem Schlüssel kommt man trotzdem ins WLAN – das Image also wie beim VPN-Schlüssel behandeln. Empfehlung: ein eigenes WLAN bzw. VLAN nur für Player, das nur Gateway, Verwaltung, DNS und NTP erreicht.
 
 Kabel und WLAN dürfen gleichzeitig verbunden sein; Verkehr geht dann übers Kabel. Die Funk-Region ist fest Deutschland (`cfg80211.ieee80211_regdom=DE`). Die Geräte-Info zeigt im Schritt „Netzwerk“ Name und Signalstärke (z. B. „WLAN „Test A“ verbunden · -62 dBm“; besser als -67 dBm ist gut, schlechter als -75 dBm wackelig). Der Rechnername kommt weiter von der kabelgebundenen Karte; ein Gerät ohne Kabelkarte heißt `player`.
 

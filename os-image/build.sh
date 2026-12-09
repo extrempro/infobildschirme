@@ -137,8 +137,12 @@ if [ -n "$WLAN_SSID" ] || [ -n "$WLAN_PASSWORT" ]; then
   # Über die Umgebung, nicht als Argument: so steht das Passwort nicht in der Prozessliste.
   psk=$(WLAN_SSID="$WLAN_SSID" WLAN_PASSWORT="$WLAN_PASSWORT" python3 -c \
     'import hashlib, os; print(hashlib.pbkdf2_hmac("sha1", os.environb[b"WLAN_PASSWORT"], os.environb[b"WLAN_SSID"], 4096, 32).hex())')
-  # Dateiname in hex (=…), damit jede SSID passt
-  name="=$(printf '%s' "$WLAN_SSID" | od -An -tx1 | tr -d ' \n')"
+  # Dateiname wie iwd ihn sucht (iwd.network(5)): die SSID selbst, wenn sie nur aus
+  # Buchstaben, Ziffern, Leerzeichen, _ und - besteht, sonst „=“ und die SSID in hex.
+  case "$WLAN_SSID" in
+    *[!A-Za-z0-9\ _-]*) name="=$(printf '%s' "$WLAN_SSID" | od -An -tx1 | tr -d ' \n')" ;;
+    *) name="$WLAN_SSID" ;;
+  esac
   mkdir -p "$staging/var/lib/iwd"
   printf '[Security]\nPreSharedKey=%s\n\n[Settings]\nAutoConnect=true\n' "$psk" \
     > "$staging/var/lib/iwd/$name.psk"
