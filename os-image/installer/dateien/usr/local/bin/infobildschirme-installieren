@@ -3,6 +3,10 @@
 # Datenträger (eMMC, NVMe, SATA) und prüft es danach per Prüfsumme.
 # Ziele: nur eingebaute Datenträger – nichts, was per USB hängt (also auch nicht der Stick),
 # keine Boot- und RPMB-Bereiche des eMMC. Geschrieben wird erst nach der Eingabe „JA“.
+# „Gerät behalten“: Ist schon ein Player eingerichtet, übernimmt der Stick dessen Identität
+# (Kopplung, Geräteschlüssel, Drehung und die Pfade aus BEHALTEN, z. B. die Daten des
+# VPN-Clients) in die neue Datenpartition – keine neue Kopplung, keine neue VPN-Anmeldung.
+# Medien und Manifest lädt der Player danach selbst neu.
 # Die Pfade lassen sich für os-image/test.sh umlenken.
 set -u
 daten="${INSTALLER_DATEN:-/usr/share/infobildschirme-installer}"
@@ -11,6 +15,8 @@ dev="${INSTALLER_DEV:-/dev}"
 cache="${INSTALLER_CACHE_LEEREN:-/proc/sys/vm/drop_caches}"
 aus="${INSTALLER_AUSSCHALTEN:-systemctl poweroff}"
 warten="${INSTALLER_WARTEN:-20}"
+arbeit="${INSTALLER_ARBEIT:-/run/installer}"
+DATEN_NAME=infobildschirme-var
 
 ende() {
   printf '\n%s\n\nEnter: ausschalten ' "$2"
@@ -38,6 +44,46 @@ ziele() {
     [ "$(cat "$pfad/ro" 2> /dev/null)" != 1 ] || continue
     [ "$(cat "$pfad/size" 2> /dev/null || echo 0)" -gt 0 ] || continue
     printf '%s\n' "$name"
+  done
+}
+
+# Datenpartition eines eingerichteten Players auf dem Datenträger $1 (Name), sonst leer
+datenpartition() {
+  for p in "$block/$1/$1"*; do
+    [ -f "$p/uevent" ] || continue
+    if grep -qx "PARTNAME=$DATEN_NAME" "$p/uevent"; then
+      printf '%s\n' "${p##*/}"
+      return
+    fi
+  done
+}
+
+# Pfade unter /var, die „Gerät behalten“ übernimmt (fest plus aus BEHALTEN beim Bau)
+behalten_pfade() {
+  printf '%s\n' lib/infobildschirme lib/infobildschirme-anzeige
+  [ -f "$daten/behalten" ] && grep -E '^lib/[A-Za-z0-9._/-]+$' "$daten/behalten" || true
+}
+
+# Kopiert die Identität aus der alten Datenpartition (eingehängt in $1) nach $2. Medien,
+# Manifest und Zwischendateien bleiben zurück; ohne Kopplung bricht es ab.
+identitaet_sichern() {
+  alt="$1"
+  sicher="$2"
+  [ -f "$alt/lib/infobildschirme/kopplung.json" ] || return 1
+  for pfad in $(behalten_pfade); do
+    if [ ! -e "$alt/$pfad" ]; then
+      [ "$pfad" = lib/infobildschirme-anzeige ] && continue
+      fehlt="$pfad"
+      return 1
+    fi
+    mkdir -p "$sicher/$pfad"
+    for eintrag in "$alt/$pfad"/* "$alt/$pfad"/.[!.]*; do
+      [ -e "$eintrag" ] || continue
+      case "$pfad/${eintrag##*/}" in
+        lib/infobildschirme/dateien | lib/infobildschirme/manifest.json | lib/infobildschirme/unbenutzt.json | */.tmp-*) continue ;;
+      esac
+      cp -a "$eintrag" "$sicher/$pfad/" || return 1
+    done
   done
 }
 
@@ -99,7 +145,43 @@ fi
 [ "$(bytes "$ziel")" -ge "$groesse" ] || ende 1 "Das Ziel ist kleiner als das Image ($(gb "$(bytes "$ziel")") statt mindestens $(gb "$groesse")). Nichts geschrieben."
 
 printf 'Ziel: %s\n\n' "$(beschreibung "$ziel")"
-printf 'ACHTUNG: Alles auf diesem Datenträger wird gelöscht, auch ein vorinstalliertes Windows.\n\n'
+
+behalten=nein
+alt_teil="$(datenpartition "$ziel")"
+if [ -n "$alt_teil" ]; then
+  printf 'Auf diesem Datenträger ist schon ein Player eingerichtet.\n'
+  printf '  1) Gerät behalten: Kopplung und VPN bleiben, keine neue Anmeldung (empfohlen)\n'
+  printf '  2) Neu einrichten: alles löschen, danach neu koppeln und im VPN anmelden\n\n'
+  printf 'Nummer eingeben und Enter: '
+  read -r modus || modus=""
+  case "$modus" in
+    1) behalten=ja ;;
+    2) ;;
+    *) ende 1 "Keine gültige Nummer. Nichts geschrieben." ;;
+  esac
+fi
+
+if [ "$behalten" = ja ]; then
+  rm -rf "$arbeit"
+  mkdir -p "$arbeit/alt" "$arbeit/neu" "$arbeit/sicher"
+  mount -o ro "$dev/$alt_teil" "$arbeit/alt" || ende 1 "Die Daten des Players lassen sich nicht lesen. Nichts geschrieben.
+Zum Neueinrichten den Stick neu starten und 2 wählen."
+  fehlt=""
+  if ! identitaet_sichern "$arbeit/alt" "$arbeit/sicher"; then
+    umount "$arbeit/alt" 2> /dev/null || true
+    if [ -n "$fehlt" ]; then
+      ende 1 "Auf dem Player fehlt $fehlt (BEHALTEN beim Bau). Nichts geschrieben.
+Zum Neueinrichten den Stick neu starten und 2 wählen."
+    fi
+    ende 1 "Der Player ist nicht gekoppelt oder seine Daten sind unvollständig. Nichts geschrieben.
+Zum Neueinrichten den Stick neu starten und 2 wählen."
+  fi
+  umount "$arbeit/alt" || true
+  printf '\nÜbernommen werden: %s\n' "$(behalten_pfade | tr '\n' ' ')"
+  printf 'Das System wird neu geschrieben; Kopplung und VPN bleiben. Medien lädt der Player neu.\n\n'
+else
+  printf 'ACHTUNG: Alles auf diesem Datenträger wird gelöscht, auch ein vorinstalliertes Windows.\n\n'
+fi
 printf 'Zum Schreiben JA eintippen und Enter (alles andere bricht ab): '
 read -r antwort || antwort=""
 [ "$antwort" = JA ] || ende 1 "Abgebrochen. Nichts geschrieben."
@@ -115,6 +197,33 @@ printf '\nPrüfe das Geschriebene ...\n'
 echo 3 > "$cache" 2> /dev/null || true
 ist="$(head -c "$groesse" "$dev/$ziel" | sha256sum | cut -d' ' -f1)"
 [ "$ist" = "$soll" ] || ende 1 "Fehler: Prüfsumme stimmt nicht - der Datenträger ist womöglich defekt. Wiederholen; tritt es wieder auf, Gerät zur IT."
+
+if [ "$behalten" = ja ]; then
+  printf '\nÜbernehme Kopplung und VPN ...\n'
+  # Neue Partitionstabelle einlesen und auf die neue Datenpartition warten
+  partx -u "$dev/$ziel" 2> /dev/null || partx -a "$dev/$ziel" 2> /dev/null || true
+  neu_teil=""
+  i=0
+  while [ -z "$neu_teil" ] && [ "$i" -lt 20 ]; do
+    neu_teil="$(datenpartition "$ziel")"
+    [ -n "$neu_teil" ] || sleep 0.5
+    i=$((i + 1))
+  done
+  verloren="Das Image ist geschrieben, aber Kopplung und VPN ließen sich nicht übernehmen.
+Der Player startet neu eingerichtet: in der Verwaltung neu koppeln, im VPN neu anmelden."
+  [ -n "$neu_teil" ] || ende 1 "$verloren"
+  mount -o rw "$dev/$neu_teil" "$arbeit/neu" || ende 1 "$verloren"
+  # Ohne den Anmeldeschlüssel des neuen Images meldet sich das Gerät nicht noch einmal an.
+  if ! cp -a "$arbeit/sicher/." "$arbeit/neu/" || ! rm -rf "$arbeit/neu/lib/infobildschirme-vpn"; then
+    umount "$arbeit/neu" 2> /dev/null || true
+    ende 1 "$verloren"
+  fi
+  sync
+  umount "$arbeit/neu" || true
+  rm -rf "$arbeit/sicher"
+  ende 0 "Fertig: Player-Image $version geschrieben und geprüft, Kopplung und VPN übernommen.
+Stick abziehen. Beim nächsten Einschalten verbindet sich der Player wie bisher und lädt seine Inhalte."
+fi
 
 ende 0 "Fertig: Player-Image $version geschrieben und geprüft.
 Stick abziehen. Beim nächsten Einschalten startet der Player vom eingebauten Datenträger."

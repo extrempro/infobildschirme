@@ -2,6 +2,12 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Installations-Stick: „Gerät behalten“
+
+- Neu bespielen bedeutete bisher: neue Kopplung in der Verwaltung und neue Anmeldung im VPN (neuer Peer). Das Gerät ist aber nur eine Handvoll Dateien auf der Datenpartition. Der Stick übernimmt sie jetzt auf Wunsch: Kopplung und Geräteschlüssel, Drehung und die Pfade aus `BEHALTEN` (Daten des VPN-Clients – herstellerneutral, steht nur in `os-image/lokal/bau.conf`). Medien und Manifest nicht: Ein übernommenes Manifest ließe den Agenten fehlende Medien nie nachladen (er fragt nur nach neuen Versionen).
+- Gesichert wird in den Arbeitsspeicher **vor** dem Schreiben; fehlt etwas Nötiges, schreibt der Stick nichts. Nach dem Schreiben wird der Anmeldeschlüssel des neuen Images gelöscht, damit sich das Gerät nicht erneut anmeldet. Eigentümer der Dateien setzt `systemd-tmpfiles` beim Start (Benutzerkennungen können zwischen Images abweichen). Das WLAN kommt aus dem neuen Image, nicht vom alten Gerät (geänderte Zugangsdaten sollen gelten).
+- Grundlage für den späteren Umstieg auf A/B-Updates ohne neue Registrierung; schon jetzt nutzbar, um Geräte auf eine neue Version zu bringen.
+
 ## 2026-12 – Drehung der Anzeige (Montage)
 
 - Am Testgerät ließ sich ein hochkant montiertes Display nicht drehen: „Hochformat“ stellte nur die Inhalte um. Jetzt hat der Bildschirm eine **Montage** (Querformat, Hochformat 90°, Hochformat 270°, Querformat 180°); zwei Hochformat-Varianten, weil ein Display links- oder rechtsherum hängen kann. Die Datenbank erzwingt, dass Ausrichtung und Drehung zusammenpassen. Ändern nur mit Recht „verwaltung“ (IT), mit Protokoll.

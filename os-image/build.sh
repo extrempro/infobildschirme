@@ -44,6 +44,7 @@ VPN_UDP_PORT=""
 VPN_SERVER=""
 WLAN_SSID=""
 WLAN_PASSWORT=""
+BEHALTEN=""
 if [ -d lokal ]; then
   cp -a lokal/. "$staging/"
   rm -f "$staging/bau.conf"
@@ -152,6 +153,17 @@ if [ -n "$WLAN_SSID" ] || [ -n "$WLAN_PASSWORT" ]; then
   printf 'INFOBILDSCHIRME_WLAN_SSID="%s"\n' "$WLAN_SSID" > "$staging/etc/infobildschirme/wlan.env"
   mkosi_pakete="$mkosi_pakete --package=iwd --package=wireless-regdb"
 fi
+# „Gerät behalten“ (Installations-Stick): weitere Pfade unter /var, z. B. die Daten des
+# VPN-Clients (lib/<client>). Nur Pfade unter lib/, ohne „..“.
+for pfad in $BEHALTEN; do
+  case "$pfad" in
+    lib/*/* | lib/?*) ;;
+    *) echo "Fehler: BEHALTEN: $pfad liegt nicht unter lib/ (Pfad relativ zu /var)." >&2; exit 1 ;;
+  esac
+  case "$pfad" in
+    *..* | *[!A-Za-z0-9._/-]* | */) echo "Fehler: BEHALTEN: $pfad enthält ungültige Zeichen." >&2; exit 1 ;;
+  esac
+done
 # Anmeldeskript und Schlüssel: nur root darf sie lesen (Datenpartition, Dienst läuft als root).
 if [ -d "$staging/var/lib/infobildschirme-vpn" ]; then
   chmod 0700 "$staging/var/lib/infobildschirme-vpn"
@@ -207,6 +219,8 @@ if [ "$installer" = 1 ]; then
   sha256sum "$ziel" | cut -d' ' -f1 > "$daten/player.sha256"
   stat -c %s "$ziel" > "$daten/player.groesse"
   printf '%s\n' "$version" > "$daten/version"
+  : > "$daten/behalten"
+  for pfad in $BEHALTEN; do printf '%s\n' "$pfad" >> "$daten/behalten"; done
   chmod 0700 "$daten"
   chmod 0600 "$daten"/*
   if [ "$(id -u)" = 0 ]; then
