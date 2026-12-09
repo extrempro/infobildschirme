@@ -357,3 +357,25 @@ func TestProbeRealHelpers(t *testing.T) {
 		t.Fatalf("%s %s", h, a)
 	}
 }
+
+func TestChainResolverDown(t *testing.T) {
+	sys := chainSystem(t)
+	if err := os.Remove(sys.ResolvFile); err != nil {
+		t.Fatal(err)
+	}
+	c := probed(t, sys, newState()).Chain
+	d := step(t, c, "dns")
+	if d.State != StepFailed || d.Text != "DNS-Dienst läuft nicht (systemd-resolved)" || !strings.Contains(d.Do, "systemctl status systemd-resolved") {
+		t.Fatalf("%+v", d)
+	}
+}
+
+func TestChainNoDNSFromDHCP(t *testing.T) {
+	sys := chainSystem(t)
+	if err := os.WriteFile(sys.ResolvFile, []byte("# kein Server\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if d := step(t, probed(t, sys, newState()).Chain, "dns"); d.State != StepFailed || d.Text != "kein DNS-Server per DHCP" {
+		t.Fatalf("%+v", d)
+	}
+}

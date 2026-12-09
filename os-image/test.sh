@@ -144,6 +144,11 @@ test ! -e "$tmp/hostname" || fehler "ohne kabelgebundene Karte darf kein Name ge
 enthaelt "$extra/etc/chromium/policies/managed/infobildschirme.json" '"TranslateEnabled": false'
 enthaelt "$extra/etc/chromium/policies/managed/infobildschirme.json" '"DeveloperToolsAvailability": 2'
 enthaelt "$extra/etc/systemd/system/infobildschirme-agent.service" "AF_NETLINK"
+# Früh startende Dienste mit privatem /var/tmp warten auf die Datenpartition (sonst 226/NAMESPACE).
+for dienst in systemd-resolved systemd-timesyncd; do
+  enthaelt "$extra/etc/systemd/system/$dienst.service.d/infobildschirme-var.conf" "RequiresMountsFor=/var/tmp"
+done
+enthaelt "$quelle/mkosi.repart/10-root.conf" "GrowFileSystem=no"
 
 # VPN-Anmeldung: Fehlerzeile für die Geräte-Info nur aus vpn-fehler.conf, nie die Rohausgabe.
 anm="$quelle/dateien/usr/local/bin/infobildschirme-vpn-anmelden"

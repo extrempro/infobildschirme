@@ -315,6 +315,7 @@ func (s *State) Info(sys System, agent, image, manifest string) Info {
 		info.Synced = err == nil && synced
 	}
 	in.ifaces, in.route, in.dns, in.synced, in.vpn = info.Interfaces, info.Route, sys.DNSServers(), info.Synced, info.VPN
+	in.resolver = sys.ResolvFile == "" || sys.Exists(sys.ResolvFile)
 	info.Chain = sys.buildChain(in)
 
 	s.mu.Lock()

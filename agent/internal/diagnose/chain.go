@@ -41,6 +41,7 @@ type chainInput struct {
 	ifaces    []Interface
 	route     string
 	dns       []string
+	resolver  bool // the local DNS service runs (its resolv.conf exists)
 	synced    bool
 	vpn       *VPNStatus
 	probes    Probes
@@ -225,6 +226,10 @@ func (sys System) buildChain(in chainInput) Chain {
 
 	// 4. DNS: servers by DHCP, and with a test one name outside the VPN.
 	switch {
+	case !in.resolver:
+		steps = append(steps, Step{ID: "dns", Name: "DNS", State: StepFailed,
+			Text: "DNS-Dienst läuft nicht (systemd-resolved)",
+			Do:   "Dienst am Player prüfen: systemctl status systemd-resolved"})
 	case len(in.dns) == 0:
 		steps = append(steps, Step{ID: "dns", Name: "DNS", State: StepFailed,
 			Text: "kein DNS-Server per DHCP", Do: "DHCP-Option „DNS-Server“ prüfen"})

@@ -2,6 +2,11 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Früh startende Dienste warten auf /var
+
+- Am Testgerät brach `systemd-resolved` beim Start mit 226/NAMESPACE ab: Er startet vor `local-fs.target`, richtet `PrivateTmp` ein und braucht dafür `/var/tmp` – das liegt auf der eigenen Datenpartition, die zu dem Zeitpunkt noch nicht eingehängt ist, und auf der schreibgeschützten Wurzel lässt es sich nicht anlegen. Gleiches gilt für `systemd-timesyncd`. Lösung: Drop-in `RequiresMountsFor=/var/tmp` für beide (statt leerer Verzeichnisse auf der Wurzel, damit die Dienste wirklich die Datenpartition sehen). `test.sh` prüft das.
+- Systempartition mit `GrowFileSystem=no`: Sie ist fest und schreibgeschützt; das Vergrößern scheiterte nur.
+
 ## 2026-12 – Prüfkette in der Geräte-Info
 
 - Die Geräte-Info zeigte nur den letzten Fehler; ob Netz, Firewall, VPN oder Server schuld ist, blieb offen. Jetzt eine Prüfkette in fester Reihenfolge (Kabel → IP → Router → DNS → Uhrzeit → VPN-Server → VPN-Anmeldung → VPN-Verbindung → Verwaltung → Kopplung → Gateway). Der erste Fehler beendet die Kette und nennt einen festen Handlungshinweis; die Uhr ist nur Warnung, weil der Rest trotzdem prüfbar ist. Entwurf mit der Person abgestimmt.
