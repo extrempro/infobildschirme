@@ -388,3 +388,10 @@ func TestInstallBadImageLeavesSlotEmpty(t *testing.T) {
 		t.Fatal("Startpartition nicht ausgehängt")
 	}
 }
+
+func TestRunOnlyFixedPrograms(t *testing.T) {
+	err := run(context.Background(), "sh", "-c", "true")
+	if err == nil || !strings.Contains(err.Error(), "nicht vorgesehen") {
+		t.Fatalf("Fehler: %v", err)
+	}
+}

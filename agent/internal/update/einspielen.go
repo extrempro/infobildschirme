@@ -91,8 +91,20 @@ func Standard(runDir string) *Device {
 	return d
 }
 
+// run starts one of the fixed programs of the updater; anything else is refused.
 func run(ctx context.Context, name string, args ...string) error {
-	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
+	var cmd *exec.Cmd
+	switch name {
+	case "sfdisk":
+		cmd = exec.CommandContext(ctx, "sfdisk", args...)
+	case "mount":
+		cmd = exec.CommandContext(ctx, "mount", args...)
+	case "umount":
+		cmd = exec.CommandContext(ctx, "umount", args...)
+	default:
+		return fmt.Errorf("Programm %s ist nicht vorgesehen", name)
+	}
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%s: %w: %s", name, err, strings.TrimSpace(string(out)))
 	}
