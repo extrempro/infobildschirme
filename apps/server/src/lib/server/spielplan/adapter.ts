@@ -133,7 +133,7 @@ export function klartext(wert: string): string {
     return ENTITIES[e.toLowerCase()] ?? ganz;
   });
   let text = entschluesselt.replace(/<\s*br\s*\/?>/gi, '\n').replace(/<\/\s*p\s*>/gi, '\n');
-  for (let vorher = ''; vorher !== text; ) {
+  for (let vorher = ''; vorher !== text;) {
     vorher = text;
     text = text.replace(/<\/?[a-z!?][^<>]*>/gi, '');
   }
