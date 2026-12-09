@@ -282,7 +282,8 @@ Assistent in fünf Schritten:
 ## 8. Datenquellen
 
 ### 8.1 Spielplan-API
-- Abruf alle **5 Minuten** durch den Worker (`SPIELPLAN_URL`, ohne Anmeldung; zusätzlich „Jetzt abrufen“ auf der Seite Datenquelle). Player fragen die API nie selbst.
+- Abruf alle **5 Minuten** durch den Worker (ohne Anmeldung; zusätzlich „Jetzt abrufen“ auf der Seite Datenquelle). Player fragen die API nie selbst.
+- **Adresse:** trägt die IT auf der Seite „Verwaltung › Datenquelle“ ein (Speichern stößt sofort einen Abruf an, leer = Abruf aus); ohne Eintrag gilt `SPIELPLAN_URL` aus der Konfiguration des Workers. Nur `http(s)`, keine Zugangsdaten; Ziele auf dem Server selbst, Link-Local und Cloud-Metadaten sind gesperrt – auch nach der Namensauflösung und bei Weiterleitungen. Jede Änderung steht im Protokoll.
 - Geliefert werden: Produktionen (Titel, Untertitel, Kategorie, Beschreibung, Bild mit Nachweis und Alternativtext, Leitungsteam, Besetzung, Pause) mit ihren Terminen (Aufführungsnummer, Beginn, Ende, Terminart, Sparte, Kartenstatus, Spielstätte, kurzfristiger Hinweis, musikalische Leitung, **Anzeigegruppen**). Zeiten sind Ortszeit Europe/Berlin und werden als UTC abgelegt; HTML in Texten wird zu Klartext.
 - Die API hat **keine Produktions-ID**: Eine Produktion wird über Titel, Untertitel und Kategorie erkannt. Ändert sich einer davon, gilt sie als neue Produktion (die alte wird inaktiv).
 - **Anzeigegruppen:** Jeder Termin nennt die Anzeigegruppen, in denen er erscheinen soll. Je Bildschirmgruppe legt die IT fest, welche Anzeigegruppen sie zeigt (Bildschirme → Gruppen); ohne Auswahl zeigt die Gruppe keine Termine aus dem Spielplan.

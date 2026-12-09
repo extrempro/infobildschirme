@@ -118,7 +118,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | `OIDC_GROUPS_CLAIM` | Claim mit den Gruppen im ID-Token | `groups` |
 | `OIDC_VERWALTUNG_GRUPPE` | Gruppe, die immer die Rolle Verwaltung (IT) ergibt | – |
 | `ADDRESS_HEADER`, `XFF_DEPTH` | Client-Adresse hinter dem Reverse Proxy (Protokoll, Ratenbegrenzung) | – / `1` |
-| `SPIELPLAN_URL` | Adresse der Spielplan-API (JSON, ohne Anmeldung); nur der Worker ruft sie ab, alle 5 Minuten. Er braucht dafür Zugriff nach außen | leer = kein Abruf |
+| `SPIELPLAN_URL` | Startwert für die Adresse der Spielplan-API (JSON, ohne Anmeldung), solange in der Verwaltung („Datenquelle“) keine eingetragen ist. Nur der Worker ruft sie ab, alle 5 Minuten; er braucht dafür Zugriff nach außen | leer |
 | `GATEWAY_URL` | Adresse, mit der sich die Player verbinden; ihr Hostname kommt ins Gateway-Zertifikat | `wss://localhost:8443/v1/verbinden` |
 | `GATEWAY_BIND`, `GATEWAY_PORT` | Adresse und Port des Gateways auf dem Host | `0.0.0.0` / `8443` |
 | `MEDIEN_MAX_BILD_MB`, `MEDIEN_MAX_VIDEO_MB` | Größte Datei beim Upload | `50` / `2048` |

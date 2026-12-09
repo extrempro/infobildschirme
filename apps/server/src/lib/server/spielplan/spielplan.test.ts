@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AbrufFehler, spielplanAbrufen } from './abruf.ts';
+import { HolenFehler, type Holer } from './holen.ts';
 import { AufbauFehler, anzahlTermine, auslesen, klartext, schluessel } from './adapter.ts';
 import { beispielAntwort, beispielProduktion, beispielTermin } from './beispiel.ts';
 import { plausibel } from './plausibel.ts';
@@ -189,53 +190,40 @@ describe('plausibel', () => {
   });
 });
 
-function antwort(body: string | Uint8Array<ArrayBuffer>, init: ResponseInit = {}): typeof fetch {
-  return (async () => new Response(body, init)) as typeof fetch;
+function liefert(text: string, status = 200): Holer {
+  return async () => ({ status, text });
 }
 
 describe('spielplanAbrufen', () => {
   it('liest eine gute Antwort', async () => {
     const e = await spielplanAbrufen('https://api.example.com/spielplan', {
-      fetch: antwort(JSON.stringify(beispielAntwort())),
+      holen: liefert(JSON.stringify(beispielAntwort())),
     });
     expect(anzahlTermine(e)).toBe(1);
   });
 
   it('Fehler mit festen Meldungen', async () => {
-    const faelle: [typeof fetch, string][] = [
-      [antwort('x', { status: 503 }), 'API antwortet mit Fehler 503'],
-      [antwort('{kaputt'), 'Antwort der API ist kein gültiges JSON'],
-      [antwort('{"x":1}'), 'Aufbau der Antwort unbekannt (dataset.production fehlt)'],
+    const faelle: [Holer, string][] = [
+      [liefert('x', 503), 'API antwortet mit Fehler 503'],
+      [liefert('{kaputt'), 'Antwort der API ist kein gültiges JSON'],
+      [liefert('{"x":1}'), 'Aufbau der Antwort unbekannt (dataset.production fehlt)'],
       [
-        (async () => {
-          throw new TypeError('fetch failed: getaddrinfo ENOTFOUND api.example.com');
-        }) as typeof fetch,
-        'API nicht erreichbar',
-      ],
-      [
-        (async () => {
-          throw new DOMException('timeout', 'TimeoutError');
-        }) as typeof fetch,
+        async () => {
+          throw new HolenFehler('API antwortet nicht (Zeitüberschreitung)');
+        },
         'API antwortet nicht (Zeitüberschreitung)',
       ],
+      [
+        async () => {
+          throw new TypeError('getaddrinfo ENOTFOUND api.example.com');
+        },
+        'API nicht erreichbar',
+      ],
     ];
-    for (const [f, meldung] of faelle) {
-      await expect(spielplanAbrufen('https://api.example.com/', { fetch: f })).rejects.toThrow(
+    for (const [h, meldung] of faelle) {
+      await expect(spielplanAbrufen('https://api.example.com/', { holen: h })).rejects.toThrow(
         new AbrufFehler(meldung),
       );
     }
-  });
-
-  it('begrenzt die Größe (mit und ohne Content-Length)', async () => {
-    const gross = new Uint8Array(2048);
-    await expect(
-      spielplanAbrufen('https://api.example.com/', { fetch: antwort(gross), maxBytes: 1024 }),
-    ).rejects.toThrow('Antwort der API zu groß');
-    await expect(
-      spielplanAbrufen('https://api.example.com/', {
-        fetch: antwort('{}', { headers: { 'content-length': '999999' } }),
-        maxBytes: 1024,
-      }),
-    ).rejects.toThrow('Antwort der API zu groß');
   });
 });

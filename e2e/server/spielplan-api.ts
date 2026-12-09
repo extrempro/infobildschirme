@@ -51,7 +51,7 @@ export function antwort() {
 
 export async function startSpielplanApi(port: number): Promise<Server> {
   const server = createServer((req, res) => {
-    if (req.url !== '/spielplan') {
+    if (req.url !== '/spielplan' && req.url !== '/spielplan-neu') {
       res.writeHead(404).end();
       return;
     }

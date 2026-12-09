@@ -18,6 +18,13 @@ import {
   spielplanStand,
   standWarnung,
 } from '../../src/lib/server/spielplan/lesen.ts';
+import {
+  EinstellungFehler,
+  spielplanAdresseSetzen,
+  spielplanEintrag,
+  wirksameAdresse,
+} from '../../src/lib/server/spielplan/einstellung.ts';
+import type { Holer } from '../../src/lib/server/spielplan/holen.ts';
 import { spielplanAktualisieren } from '../../src/lib/server/spielplan/speichern.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
@@ -27,8 +34,8 @@ let gruppe: string;
 const IT = { bereiche: [] as string[], voll: true };
 const URL = 'https://api.example.com/spielplan';
 
-function liefert(body: unknown): typeof fetch {
-  return (async () => new Response(JSON.stringify(body))) as typeof fetch;
+function liefert(body: unknown, status = 200): Holer {
+  return async () => ({ status, text: typeof body === 'string' ? body : JSON.stringify(body) });
 }
 
 /** n future performances in one production. */
@@ -63,7 +70,7 @@ afterAll(async () => {
 describe('Abruf', () => {
   it('erster Abruf übernimmt alles und steht im Protokoll', async () => {
     const b = await spielplanAktualisieren(db.jobsPool, URL, {
-      fetch: liefert(
+      holen: liefert(
         beispielAntwort([
           beispielProduktion({ termine: termine(10) }),
           beispielProduktion({ title: 'Produktion Y', picture: '', termine: termine(2, 100) }),
@@ -92,7 +99,7 @@ describe('Abruf', () => {
     });
     neu.push(...termine(1, 50));
     const b = await spielplanAktualisieren(db.jobsPool, URL, {
-      fetch: liefert(beispielAntwort([beispielProduktion({ termine: neu })])),
+      holen: liefert(beispielAntwort([beispielProduktion({ termine: neu })])),
     });
     expect(b).toMatchObject({ ergebnis: 'ok', termine: 11, neu: 1, geaendert: 1, entfernt: 2 });
     const p = await db.owner.query(
@@ -106,7 +113,7 @@ describe('Abruf', () => {
 
   it('weniger als die Hälfte: verworfen, alter Stand bleibt', async () => {
     const b = await spielplanAktualisieren(db.jobsPool, URL, {
-      fetch: liefert(beispielAntwort([beispielProduktion({ termine: termine(3) })])),
+      holen: liefert(beispielAntwort([beispielProduktion({ termine: termine(3) })])),
     });
     expect(b.ergebnis).toBe('verworfen');
     expect(b.meldung).toContain('letzter guter Stand bleibt aktiv');
@@ -116,7 +123,7 @@ describe('Abruf', () => {
 
   it('Fehler der API: Protokoll, Daten bleiben', async () => {
     const b = await spielplanAktualisieren(db.jobsPool, URL, {
-      fetch: (async () => new Response('x', { status: 502 })) as typeof fetch,
+      holen: liefert('x', 502),
     });
     expect(b).toEqual({ ergebnis: 'fehler', meldung: 'API antwortet mit Fehler 502' });
     const n = await db.owner.query('SELECT count(*)::int AS n FROM spielplan_termine');
@@ -128,7 +135,7 @@ describe('Abruf', () => {
       "INSERT INTO api_abrufe (zeit, ergebnis, termine) VALUES (now() - interval '40 days', 'ok', 1)",
     );
     await spielplanAktualisieren(db.jobsPool, URL, {
-      fetch: liefert(beispielAntwort([beispielProduktion({ termine: termine(11) })])),
+      holen: liefert(beispielAntwort([beispielProduktion({ termine: termine(11) })])),
     });
     const alt = await db.owner.query(
       "SELECT count(*)::int AS n FROM api_abrufe WHERE zeit < now() - interval '30 days'",
@@ -171,7 +178,7 @@ describe('Lesen in der Verwaltung', () => {
 
   it('Warnung bei fehlgeschlagenem letzten Abruf', async () => {
     await spielplanAktualisieren(db.jobsPool, URL, {
-      fetch: (async () => new Response('{x')) as typeof fetch,
+      holen: liefert('{x'),
     });
     await withContext(db.appPool, IT, async (c) => {
       expect(standWarnung(await spielplanStand(c))).toBe(
@@ -226,6 +233,65 @@ describe('Lesen in der Verwaltung', () => {
         gruppeAnzeigegruppenSetzen(c, gruppe, [], von, null),
       ),
     ).rejects.toThrow('Diese Gruppe gibt es nicht.');
+  });
+});
+
+describe('Adresse in der Verwaltung', () => {
+  const von = { id: '00000000-0000-4000-8000-000000000001', anzeigename: '[Name]' };
+
+  it('ohne Eintrag gilt die Konfiguration', async () => {
+    expect(await spielplanEintrag(db.jobsPool)).toBeUndefined();
+    expect(wirksameAdresse(undefined, 'https://api.example.com/a')).toBe(
+      'https://api.example.com/a',
+    );
+  });
+
+  it('speichert, protokolliert und stößt einen Abruf an; der Worker liest sie', async () => {
+    const hoerer = await db.jobsPool.connect();
+    const gemeldet = new Promise<string>((resolve) =>
+      hoerer.on('notification', (n) => resolve(n.channel)),
+    );
+    await hoerer.query('LISTEN signage_spielplan');
+    await withContext(db.appPool, IT, (c) =>
+      spielplanAdresseSetzen(c, ' https://api.example.com/neu ', von, null),
+    );
+    expect(await gemeldet).toBe('signage_spielplan');
+    hoerer.release();
+    const eintrag = await spielplanEintrag(db.jobsPool);
+    expect(eintrag).toBe('https://api.example.com/neu');
+    expect(wirksameAdresse(eintrag, 'https://api.example.com/a')).toBe(
+      'https://api.example.com/neu',
+    );
+    const log = await db.owner.query(
+      "SELECT details FROM audit_log WHERE aktion = 'spielplan_adresse' ORDER BY id",
+    );
+    expect(log.rows.at(-1).details).toEqual({
+      vorher: null,
+      nachher: 'https://api.example.com/neu',
+    });
+  });
+
+  it('leer schaltet den Abruf ab, auch gegen die Konfiguration', async () => {
+    await withContext(db.appPool, IT, (c) => spielplanAdresseSetzen(c, '  ', von, null));
+    const eintrag = await spielplanEintrag(db.jobsPool);
+    expect(eintrag).toBeNull();
+    expect(wirksameAdresse(eintrag, 'https://api.example.com/a')).toBeNull();
+    const log = await db.owner.query(
+      "SELECT details FROM audit_log WHERE aktion = 'spielplan_adresse' ORDER BY id",
+    );
+    expect(log.rows.at(-1).details).toEqual({
+      vorher: 'https://api.example.com/neu',
+      nachher: null,
+    });
+  });
+
+  it('verbotene Adresse wird nicht gespeichert', async () => {
+    await expect(
+      withContext(db.appPool, IT, (c) =>
+        spielplanAdresseSetzen(c, 'http://169.254.169.254/latest/meta-data', von, null),
+      ),
+    ).rejects.toThrow(EinstellungFehler);
+    expect(await spielplanEintrag(db.jobsPool)).toBeNull();
   });
 });
 

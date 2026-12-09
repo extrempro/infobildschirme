@@ -16,6 +16,7 @@ import {
   type Log,
 } from './auftraege.ts';
 import type { Signierer } from '../manifest/signatur.ts';
+import { spielplanEintrag, wirksameAdresse } from '../spielplan/einstellung.ts';
 import { spielplanAktualisieren } from '../spielplan/speichern.ts';
 
 export const BOSS_SCHEMA = 'pgboss';
@@ -92,8 +93,13 @@ export interface DienstOptionen {
    * manifest certificate changed. Runs at start and daily.
    */
   zertifikatePruefen?: (pool: pg.Pool) => Promise<Signierer | null | undefined>;
-  /** Address of the Spielplan-API (spec 8.1); without it there is no fetch. */
+  /**
+   * Address of the Spielplan-API from the configuration (SPIELPLAN_URL); an entry in the
+   * admin UI takes precedence (spec 8.1). Without either there is no fetch.
+   */
   spielplanUrl?: string | null;
+  /** Only for tests on one machine: allow loopback addresses for the API. */
+  spielplanLoopback?: boolean;
   log?: Log;
 }
 
@@ -154,20 +160,16 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
   }
 
   // Spielplan-API every 5 minutes, at start and on request from the admin UI (spec 8.1).
-  const spielplanUrl = o.spielplanUrl ?? null;
+  // The address is read before each fetch, so a change in the admin UI needs no restart.
   await boss.work('api.abruf', async () => {
-    if (!spielplanUrl) return;
-    const b = await spielplanAktualisieren(pool, spielplanUrl);
+    const url = wirksameAdresse(await spielplanEintrag(pool), o.spielplanUrl ?? null);
+    if (!url) return;
+    const b = await spielplanAktualisieren(pool, url, { loopback: o.spielplanLoopback });
     if (b.ergebnis !== 'ok') log(`Spielplan-Abruf ${b.ergebnis}: ${b.meldung ?? ''}`);
   });
-  const abrufEinreihen = () =>
-    spielplanUrl ? boss.send('api.abruf', null, { singletonKey: 'abruf' }) : Promise.resolve(null);
-  if (spielplanUrl) {
-    await boss.schedule('api.abruf', '*/5 * * * *', null, { tz: 'Europe/Berlin' });
-    await abrufEinreihen();
-  } else {
-    await boss.unschedule('api.abruf').catch(() => undefined);
-  }
+  const abrufEinreihen = () => boss.send('api.abruf', null, { singletonKey: 'abruf' });
+  await boss.schedule('api.abruf', '*/5 * * * *', null, { tz: 'Europe/Berlin' });
+  await abrufEinreihen();
 
   const mediumEinreihen = async (id: string, art?: string | null) => {
     const a = art ?? (await mediumArt(pool, id));

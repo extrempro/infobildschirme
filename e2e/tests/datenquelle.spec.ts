@@ -89,4 +89,51 @@ test.describe('Datenquelle Spielplan', () => {
     await expect(gruppe.getByLabel('Anzeigegruppe 1')).not.toBeChecked();
     await expectNoSeriousA11yViolations(page);
   });
+
+  test('IT trägt die Adresse der API ein; Unzulässiges wird abgewiesen', async ({ page }) => {
+    await ssoLogin(page, 'it');
+    await page.goto('/verwaltung/datenquelle');
+    const feld = page.getByLabel('Adresse der Spielplan-API');
+    const speichern = page
+      .getByRole('region', { name: 'Einstellungen' })
+      .getByRole('button', { name: 'Speichern' });
+
+    for (const [wert, meldung] of [
+      ['api.example.com', 'Gib eine vollständige Adresse ein'],
+      ['http://169.254.169.254/latest/meta-data', 'Diese Adresse ist nicht erlaubt'],
+      ['https://nutzer:pw@api.example.com/', 'Zugangsdaten gehören nicht in die Adresse.'],
+    ] as const) {
+      await feld.fill(wert);
+      await speichern.click();
+      await expect(page.locator('#fehler-adresse')).toContainText(meldung);
+      await expect(feld).toHaveAttribute('aria-invalid', 'true');
+    }
+    await expectNoSeriousA11yViolations(page);
+
+    const protokoll = page.getByRole('table', { name: 'Die letzten Abrufe der Spielplan-API' });
+    const vorher = await protokoll.getByRole('row').count();
+    await feld.fill('http://127.0.0.1:4176/spielplan-neu');
+    await speichern.click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Adresse gespeichert.' }),
+    ).toBeVisible();
+    await expect(async () => {
+      await page.reload();
+      expect(await protokoll.getByRole('row').count()).toBeGreaterThan(vorher);
+    }).toPass({ timeout: 20_000 });
+    await expect(feld).toHaveValue('http://127.0.0.1:4176/spielplan-neu');
+
+    await feld.fill('');
+    await speichern.click();
+    await expect(page.getByRole('status').filter({ hasText: 'Abruf abgeschaltet.' })).toBeVisible();
+    await page.reload();
+    await expect(page.locator('#hilfe-adresse')).toHaveText('Abruf abgeschaltet.');
+
+    // Back to the test API for the following runs.
+    await feld.fill('http://127.0.0.1:4176/spielplan');
+    await speichern.click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Adresse gespeichert.' }),
+    ).toBeVisible();
+  });
 });

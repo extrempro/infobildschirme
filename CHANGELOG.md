@@ -9,7 +9,7 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 ### Hinzugefügt
 
 - **Spielplan-API (Etappe 2):** Der Worker ruft den Spielplan alle 5 Minuten ab (`SPIELPLAN_URL`), wandelt ihn über eine feste Zuordnung in das eigene Datenmodell und legt Produktionen und Termine ab. Plausibilitätsprüfung: Liefert die API keine oder weniger als halb so viele Termine wie zuletzt, bleibt der letzte gute Stand.
-- **Seite „Verwaltung › Datenquelle“** (nur IT): Stand, „Jetzt abrufen“, Abdeckung je Feld, Vorschau je Produktion, Anzeigegruppen der API und Abruf-Protokoll.
+- **Seite „Verwaltung › Datenquelle“** (nur IT): Adresse der API (ohne Eintrag gilt `SPIELPLAN_URL`), Stand, „Jetzt abrufen“, Abdeckung je Feld, Vorschau je Produktion, Anzeigegruppen der API und Abruf-Protokoll.
 - **Anzeigegruppen je Bildschirmgruppe:** Unter „Bildschirme › Gruppen“ legt die IT fest, welche Anzeigegruppen der API eine Gruppe zeigt.
 - Hinweis in der Übersicht (IT), wenn der letzte Abruf fehlschlug oder seit 30 Minuten keiner gelang.
 

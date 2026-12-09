@@ -102,6 +102,8 @@ const worker = spawn(process.execPath, ['src/worker.ts'], {
     CA_INTERMEDIATE_KEY: zwischen.keyPem,
     GATEWAY_URL: gatewayUrl,
     SPIELPLAN_URL: `http://127.0.0.1:${apiPort}/spielplan`,
+    // Only here: the invented API runs on the same machine.
+    SPIELPLAN_ERLAUBE_LOOPBACK: '1',
   },
 });
 // Player gateway (mTLS) for the test with the real agent (tests/zusammenspiel.spec.ts).
@@ -141,6 +143,7 @@ const child = spawn(process.execPath, ['build'], {
     CA_INTERMEDIATE_CERT: zwischen.certPem,
     CA_INTERMEDIATE_KEY: zwischen.keyPem,
     GATEWAY_URL: gatewayUrl,
+    SPIELPLAN_ERLAUBE_LOOPBACK: '1',
     // All test logins come from one address; the per-address limit is tested in unit tests.
     RATE_LIMIT_ANMELDUNG_IP: '100000',
     RATE_LIMIT_KOPPLUNG_IP: '100000',

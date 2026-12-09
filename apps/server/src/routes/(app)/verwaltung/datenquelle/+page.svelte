@@ -21,6 +21,16 @@
   const z = (n: number | null | undefined) =>
     n === null || n === undefined ? '–' : zahl.format(n);
   const v = $derived(data.vorschau);
+  const adresseFehler = $derived(
+    form && 'feld' in form && form.feld === 'adresse' ? form.fehler : null,
+  );
+  const adresseWert = $derived(
+    form && 'wert' in form && typeof form.wert === 'string'
+      ? form.wert
+      : data.adresse.art === 'eintrag'
+        ? (data.adresse.url ?? '')
+        : '',
+  );
 </script>
 
 <svelte:head>
@@ -32,6 +42,35 @@
   Der Worker ruft die Spielplan-API alle 5 Minuten ab. Fällt sie aus oder liefert sie unplausible
   Daten, laufen die zuletzt bekannten weiter.
 </p>
+
+<section class="karte" aria-labelledby="einstellungen-titel">
+  <h2 id="einstellungen-titel">Einstellungen</h2>
+  <form method="POST" action="?/adresse" use:enhance novalidate class="formular-zeile">
+    <div class="sg-field breit" class:sg-field--error={!!adresseFehler}>
+      <label class="sg-field__label" for="adresse">Adresse der Spielplan-API</label>
+      <input
+        class="sg-field__input"
+        id="adresse"
+        name="adresse"
+        type="url"
+        inputmode="url"
+        maxlength="1000"
+        autocomplete="off"
+        spellcheck="false"
+        value={adresseWert}
+        aria-invalid={adresseFehler ? 'true' : undefined}
+        aria-describedby={adresseFehler ? 'fehler-adresse' : 'hilfe-adresse'}
+      />
+      {#if adresseFehler}<span class="sg-field__hint" id="fehler-adresse">{adresseFehler}</span>
+      {:else}<span class="sg-field__hint" id="hilfe-adresse">
+          {#if data.adresse.art === 'konfiguration'}Nicht eingetragen: Der Worker nutzt
+            <code>SPIELPLAN_URL</code> aus seiner Konfiguration, falls gesetzt.{:else if !data.adresse.url}Abruf
+            abgeschaltet.{:else}Leer lassen und speichern schaltet den Abruf ab.{/if}
+        </span>{/if}
+    </div>
+    <button class="sg-btn sg-btn--primary">Speichern</button>
+  </form>
+</section>
 
 <section class="karte" aria-labelledby="stand-titel">
   <h2 id="stand-titel">Stand</h2>
@@ -276,6 +315,9 @@
   }
   section + section {
     margin-top: var(--space-6);
+  }
+  .breit {
+    flex: 1 1 28rem;
   }
   .aktion {
     margin-top: var(--space-4);
