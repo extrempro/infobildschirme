@@ -2,6 +2,14 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Installations-Stick für eMMC-Geräte
+
+- Fest verlöteter eMMC ließ sich bisher nur mit Live-Linux, zweitem Stick und `dd` von Hand bespielen – fehleranfällig (falsches Ziel) und nichts für Kolleginnen und Kollegen vor Ort. Auf Wunsch der Person: ein eigener Stick aus demselben Bau (`build.sh --installer`), nicht Ventoy (wäre schneller, aber weiter von Hand und mit offener Frage, ob das Live-System die Stick-Partition einhängt).
+- Eigenes kleines Image (`os-image/installer/`, mkosi, nur Kernel, systemd, zstd) statt eines Modus im Player-Image: Das Player-Image vom Stick zu starten und sich selbst zu kopieren, würde den Zustand nach dem ersten Start mitkopieren (vergrößerte Partition, verbrauchter VPN-Schlüssel, Geräteschlüssel).
+- Ziele nur eingebaute Datenträger: alles unter einem USB-Gerät ausgeschlossen (damit nie der Stick selbst), dazu Boot-/RPMB-Bereiche des eMMC, schreibgeschützte und Partitionen. Schreiben erst nach Eingabe „JA“; danach Prüfsumme vom Datenträger statt aus dem Zwischenspeicher. Eingaben nur „JA“ und Ziffern – auf deutscher und US-Tastatur gleich, deshalb kein Tastaturlayout im Stick.
+- Der Stick enthält das Player-Image samt Geheimnissen – Umgang wie mit dem Image. Er selbst ist schreibgeschützt eingehängt und bleibt unverändert.
+- Nicht geprüft in der Entwicklungsumgebung (kein mkosi/Root): Start vom USB-Stick und Erkennung des eMMC. Treiber für USB-Speicher stehen deshalb ausdrücklich im initrd.
+
 ## 2026-12 – WLAN am Player (WPA2-PSK, zum Testen)
 
 - Die Spec sieht LAN vor, WLAN nur als Notlösung. Auf Wunsch der Person: WLAN mit SSID und WPA2-Passwort aus `os-image/lokal/bau.conf`, nicht im Repository. Umsetzung mit `iwd` (klein, eigene Schlüsselablage) und DHCP über das vorhandene systemd-networkd statt NetworkManager.

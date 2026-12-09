@@ -1,0 +1,120 @@
+#!/bin/sh
+# Installations-Stick: schreibt das mitgelieferte Player-Image auf den eingebauten
+# Datenträger (eMMC, NVMe, SATA) und prüft es danach per Prüfsumme.
+# Ziele: nur eingebaute Datenträger – nichts, was per USB hängt (also auch nicht der Stick),
+# keine Boot- und RPMB-Bereiche des eMMC. Geschrieben wird erst nach der Eingabe „JA“.
+# Die Pfade lassen sich für os-image/test.sh umlenken.
+set -u
+daten="${INSTALLER_DATEN:-/usr/share/infobildschirme-installer}"
+block="${INSTALLER_BLOCK_SYS:-/sys/block}"
+dev="${INSTALLER_DEV:-/dev}"
+cache="${INSTALLER_CACHE_LEEREN:-/proc/sys/vm/drop_caches}"
+aus="${INSTALLER_AUSSCHALTEN:-systemctl poweroff}"
+warten="${INSTALLER_WARTEN:-20}"
+
+ende() {
+  printf '\n%s\n\nEnter: ausschalten ' "$2"
+  read -r _ || true
+  $aus
+  exit "$1"
+}
+
+# Eingebaute Datenträger, je Zeile ein Name (z. B. mmcblk0)
+ziele() {
+  for pfad in "$block"/*; do
+    [ -e "$pfad" ] || continue
+    name="${pfad##*/}"
+    case "$name" in
+      *boot[0-9]* | *rpmb*) continue ;;
+      mmcblk[0-9]* | nvme[0-9]*n[0-9]* | sd[a-z]* | vd[a-z]*) ;;
+      *) continue ;;
+    esac
+    case "$name" in
+      nvme*p[0-9]* | mmcblk*p[0-9]*) continue ;;
+    esac
+    case "$(readlink -f "$pfad")" in
+      */usb[0-9]*) continue ;;
+    esac
+    [ "$(cat "$pfad/ro" 2> /dev/null)" != 1 ] || continue
+    [ "$(cat "$pfad/size" 2> /dev/null || echo 0)" -gt 0 ] || continue
+    printf '%s\n' "$name"
+  done
+}
+
+bytes() { echo $(($(cat "$block/$1/size") * 512)); }
+gb() { awk -v b="$1" 'BEGIN { s = sprintf("%.1f", b / 1000000000); sub(/\./, ",", s); print s " GB" }'; }
+modell() {
+  for datei in device/model device/name; do
+    if [ -r "$block/$1/$datei" ]; then
+      tr -s ' ' < "$block/$1/$datei" | sed 's/^ //; s/ $//'
+      return
+    fi
+  done
+  echo "unbekanntes Modell"
+}
+beschreibung() { printf '%s%s - %s - %s' "$dev/" "$1" "$(gb "$(bytes "$1")")" "$(modell "$1")"; }
+
+printf '\nInfobildschirme - Installations-Stick\n'
+printf '=====================================\n\n'
+
+for datei in player.raw.zst player.sha256 player.groesse version; do
+  [ -s "$daten/$datei" ] || ende 1 "Fehler: Das Player-Image fehlt auf dem Stick ($datei). Stick neu bauen (build.sh --installer)."
+done
+version="$(cat "$daten/version")"
+groesse="$(cat "$daten/player.groesse")"
+soll="$(cat "$daten/player.sha256")"
+printf 'Player-Image: Version %s, %s\n\n' "$version" "$(gb "$groesse")"
+
+# Der eMMC-Treiber lädt erst nach dem Start: einige Sekunden auf Datenträger warten.
+liste=""
+i=0
+while :; do
+  liste="$(ziele)"
+  [ -z "$liste" ] && [ "$i" -lt "$warten" ] || break
+  i=$((i + 1))
+  sleep 0.5
+done
+[ -n "$liste" ] || ende 1 "Kein eingebauter Datenträger gefunden. Nichts geschrieben.
+USB-Laufwerke werden nie beschrieben. Steckt die SSD/der eMMC? Im BIOS aktiviert?"
+
+anzahl="$(printf '%s\n' "$liste" | wc -l)"
+if [ "$anzahl" -eq 1 ]; then
+  ziel="$liste"
+else
+  printf 'Eingebaute Datenträger:\n'
+  n=0
+  for name in $liste; do
+    n=$((n + 1))
+    printf '  %s) %s\n' "$n" "$(beschreibung "$name")"
+  done
+  printf '\nNummer des Ziels eingeben und Enter: '
+  read -r wahl || wahl=""
+  case "$wahl" in
+    '' | *[!0-9]*) ende 1 "Keine gültige Nummer. Nichts geschrieben." ;;
+  esac
+  [ "$wahl" -ge 1 ] && [ "$wahl" -le "$anzahl" ] || ende 1 "Keine gültige Nummer. Nichts geschrieben."
+  ziel="$(printf '%s\n' "$liste" | sed -n "${wahl}p")"
+fi
+
+[ "$(bytes "$ziel")" -ge "$groesse" ] || ende 1 "Das Ziel ist kleiner als das Image ($(gb "$(bytes "$ziel")") statt mindestens $(gb "$groesse")). Nichts geschrieben."
+
+printf 'Ziel: %s\n\n' "$(beschreibung "$ziel")"
+printf 'ACHTUNG: Alles auf diesem Datenträger wird gelöscht, auch ein vorinstalliertes Windows.\n\n'
+printf 'Zum Schreiben JA eintippen und Enter (alles andere bricht ab): '
+read -r antwort || antwort=""
+[ "$antwort" = JA ] || ende 1 "Abgebrochen. Nichts geschrieben."
+
+printf '\nSchreibe Image nach %s ...\n' "$dev/$ziel"
+if ! zstd -dc -- "$daten/player.raw.zst" | dd of="$dev/$ziel" bs=4M iflag=fullblock conv=fsync status=progress; then
+  ende 1 "Fehler beim Schreiben. Das Gerät startet so nicht - Stick erneut starten und wiederholen."
+fi
+sync
+
+printf '\nPrüfe das Geschriebene ...\n'
+# Aus dem Datenträger lesen, nicht aus dem Zwischenspeicher
+echo 3 > "$cache" 2> /dev/null || true
+ist="$(head -c "$groesse" "$dev/$ziel" | sha256sum | cut -d' ' -f1)"
+[ "$ist" = "$soll" ] || ende 1 "Fehler: Prüfsumme stimmt nicht - der Datenträger ist womöglich defekt. Wiederholen; tritt es wieder auf, Gerät zur IT."
+
+ende 0 "Fertig: Player-Image $version geschrieben und geprüft.
+Stick abziehen. Beim nächsten Einschalten startet der Player vom eingebauten Datenträger."

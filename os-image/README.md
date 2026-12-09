@@ -8,6 +8,7 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 
 | Teil | Umsetzung |
 |---|---|
+| Installations-Stick | optional (`--installer`): eigenes kleines Debian-Image aus `installer/`, bringt das Player-Image gepackt mit und schreibt es nach Bestätigung auf den eingebauten Datenträger (siehe „Installations-Stick“) |
 | Bau | [`mkosi`](https://github.com/systemd/mkosi) aus `mkosi.conf`, Partitionen aus `mkosi.repart/`, Dateien aus `dateien/` und lokal aus `lokal/`; `build.sh` baut vorher Agent und Oberfläche aus diesem Repository |
 | Partitionen | ESP (512 MB), System (6 GB, ext4, **schreibgeschützt eingehängt**), Daten `/var` (Partitionsname `infobildschirme-var`, über `/etc/fstab` eingehängt; `systemd-repart` vergrößert sie beim Start auf den Rest des Datenträgers, `x-systemd.growfs` das Dateisystem) |
 | Updates | `unattended-upgrades` zwischen 2 und 3 Uhr, Neustart 3:30 Uhr. Für die Dauer von `dpkg` hängt apt die Systempartition schreibbar ein (`apt.conf.d/05infobildschirme-readonly`) |
@@ -150,7 +151,7 @@ Unter Windows den Befehl in WSL ausführen (Repository innerhalb von WSL auschec
 
 ### Auf einem Debian-Rechner
 
-Auf Debian 13 (oder in einem Container mit Root-Rechten) mit `mkosi` ≥ 25, `go`, `pnpm`:
+Auf Debian 13 (oder in einem Container mit Root-Rechten) mit `mkosi` ≥ 25, `go`, `pnpm` (für den Installations-Stick zusätzlich `zstd`):
 
 ```sh
 sudo os-image/build.sh 0.1.0
@@ -159,6 +160,25 @@ sudo os-image/build.sh 0.1.0
 Ergebnis: `os-image/infobildschirme-player_0.1.0.raw`.
 
 Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE_DATE_EPOCH` aus dem letzten Commit, Agent mit `-trimpath`). Bitgleiche Images setzen zusätzlich einen festen Paketstand voraus (Snapshot-Spiegel) – offen.
+
+### Installations-Stick (eMMC und Geräte ohne ausbaubaren Datenträger)
+
+Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
+
+```sh
+os-image/build-im-container.sh 0.6.0 --installer
+```
+
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.6.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+
+Am Gerät startet ein Assistent statt einer Anmeldung:
+
+1. Er sucht **eingebaute** Datenträger (eMMC, NVMe, SATA). Was per USB hängt – auch der Stick selbst – und die Boot-/RPMB-Bereiche des eMMC (`mmcblk0boot0` …) bietet er nie an. Bei mehreren fragt er nach der Nummer.
+2. Er zeigt Gerät, Größe und Modell und schreibt erst, wenn `JA` eingetippt wird. Ist das Ziel kleiner als das Image, bricht er ab.
+3. Schreiben, danach Prüfsumme vom Datenträger gelesen (nicht aus dem Zwischenspeicher) gegen die beim Bau berechnete.
+4. „Fertig … geschrieben und geprüft“: Stick abziehen, Enter schaltet aus. Bei jedem Fehler steht da, dass bzw. ob etwas geschrieben wurde.
+
+Der Stick wird nie verändert und lässt sich für beliebig viele Geräte nutzen. Er enthält dasselbe wie das Player-Image – **auch den VPN-Anmeldeschlüssel und ggf. den WLAN-Schlüssel**: wie das Image behandeln und nach dem Ausrollen löschen. Jedes so bespielte Gerät meldet sich beim ersten Start neu an und muss gekoppelt werden.
 
 ## Test am Mini-PC
 
@@ -179,6 +199,7 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 | Schreibschutz | `findmnt /` zeigt `ro`; `touch /usr/test` scheitert |
 | Updates | `sudo unattended-upgrade -d` – läuft durch, danach ist `/` wieder `ro`; Kernel-Update übersteht den Neustart; mit VPN-Client erscheint dessen Paketquelle unter „Allowed origins“ |
 | Watchdog | `sudo pkill chromium` – der Kiosk startet neu; Oberfläche „einfrieren“ (`kill -STOP`) – nach etwa 90 Sekunden Neustart des Kiosks |
+| Installations-Stick | Stick am Gerät mit eMMC starten: Assistent zeigt nur `/dev/mmcblk0` (nicht den Stick, nicht `boot0`/`boot1`), Größe und Modell stimmen. Etwas anderes als `JA` → „Abgebrochen. Nichts geschrieben.“. Mit `JA`: Fortschritt, dann „geschrieben und geprüft“. Stick ab, Player startet vom eMMC. Gerät mit eingebauter SSD und eMMC → Auswahl per Nummer |
 | WLAN | Image mit `WLAN_SSID`/`WLAN_PASSWORT`, Kabel ziehen: nach wenigen Sekunden „Online“ über WLAN, Geräte-Info „Netzwerk ✓ WLAN „…“ verbunden · -NN dBm“. Falsches Passwort → „Netzwerk ✗ kein Kabel, WLAN „…“ nicht verbunden“. Kabel wieder einstecken → Verkehr übers Kabel (`ip route`: Metrik 100 vor 600) |
 | Geräte-Info | Tastatur anschließen, `Strg+Alt+I`: Prüfkette von Netzwerk bis Gateway. Kabel ziehen (ohne WLAN) → „Netzwerk ✗ kein Netzwerkkabel erkannt“, Rest „nicht geprüft“. Falscher Anmeldeschlüssel → „VPN-Anmeldung ✗ fehlgeschlagen: Anmeldedaten ungültig oder abgelaufen (n Versuche)“. TCP zum VPN-Server in der Firewall sperren → „VPN-Server ✗ Zeitüberschreitung“ mit Hinweis auf die Firewall. NTP sperren → „Uhrzeit !“. `T` prüft sofort neu; schließt mit `Esc` und nach einer Minute. `Strg+Shift+I` öffnet **keine** Entwicklerwerkzeuge |
 | Tastatur | In der Notfall-Konsole (`systemd.debug-shell=1`, `Strg+Alt+F9`) tippen: `y`/`z`, `ß`, `-` und `/` liegen wie auf einer deutschen Tastatur; `cat /etc/vconsole.conf` zeigt `de-latin1-nodeadkeys` |
