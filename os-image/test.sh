@@ -52,6 +52,13 @@ done
 if grep -q '^\(Format\|CopyFiles\)=' "$extra"/usr/lib/repart.d/*.conf; then fehler "repart.d darf nichts formatieren oder kopieren"; fi
 test ! -e "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" || fehler "VPN-Preset ohne VPN"
 test ! -e "$extra/etc/infobildschirme/vpn.env" || fehler "vpn.env ohne VPN"
+test ! -e "$extra/etc/infobildschirme/wlan.env" || fehler "wlan.env ohne WLAN"
+test ! -e "$extra/etc/systemd/system-preset/41-infobildschirme-wlan.preset" || fehler "WLAN-Preset ohne WLAN"
+enthaelt "$extra/etc/systemd/network/30-wlan.network" "RouteMetric=600"
+enthaelt "$extra/etc/systemd/network/20-lan.network" "RouteMetric=100"
+enthaelt "$extra/etc/iwd/main.conf" "EnableNetworkConfiguration=false"
+enthaelt "$extra/etc/systemd/system/iwd.service.d/infobildschirme-var.conf" "RequiresMountsFor=/var/lib/iwd"
+enthaelt "$quelle/mkosi.conf" "cfg80211.ieee80211_regdom=DE"
 enthaelt "$extra/etc/systemd/system/infobildschirme-agent.service" "EnvironmentFile=-/etc/infobildschirme/vpn.env"
 # Startbild: Thema vorhanden, ohne Logo kein logo.png.
 test -f "$extra/usr/share/plymouth/themes/infobildschirme/infobildschirme.script" || fehler "Startbild-Thema fehlt"
@@ -123,6 +130,33 @@ if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "Dienst 
 echo 'VPN_SCHNITTSTELLE="vpn0"' > "$lokal/bau.conf"
 grep -v 'VPN-REGELN' "$quelle/dateien/etc/nftables.conf" > "$lokal/etc/nftables.conf"
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "nftables.conf ohne Markierung angenommen"; fi
+rm -f "$lokal/etc/nftables.conf"
+
+# WLAN mit WPA2-Passwort: abgeleiteter Schlüssel (Prüfwert aus IEEE 802.11i), Passwort nicht im Image.
+printf 'WLAN_SSID="IEEE"\nWLAN_PASSWORT="password"\n' > "$lokal/bau.conf"
+sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null
+psk="$extra/var/lib/iwd/=49454545.psk"
+enthaelt "$psk" "PreSharedKey=f42c6fc52df0ebef9ebb4b90b38a5f902e83fe1b135a70e23aed762e9710a12e"
+enthaelt "$psk" "AutoConnect=true"
+fehlt "$psk" "password"
+if grep -rqF "password" "$extra/etc" "$extra/var"; then fehler "WLAN-Passwort im Image"; fi
+[ "$(stat -c %a "$psk")" = 600 ] || fehler "WLAN-Schlüssel nicht 0600"
+[ "$(stat -c %a "$extra/var/lib/iwd")" = 700 ] || fehler "/var/lib/iwd nicht 0700"
+enthaelt "$extra/etc/systemd/system-preset/41-infobildschirme-wlan.preset" "enable iwd.service"
+enthaelt "$extra/etc/infobildschirme/wlan.env" 'INFOBILDSCHIRME_WLAN_SSID="IEEE"'
+enthaelt "$tmp/mkosi-aufruf" "--package=iwd"
+enthaelt "$tmp/mkosi-aufruf" "--package=wireless-regdb"
+# SSID mit Leerzeichen: Dateiname in hex
+printf 'WLAN_SSID="Test A"\nWLAN_PASSWORT="geheim-geheim"\n' > "$lokal/bau.conf"
+sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null
+test -f "$extra/var/lib/iwd/=546573742041.psk" || fehler "SSID mit Leerzeichen: Dateiname nicht in hex"
+for falsch in 'WLAN_SSID="IEEE"|WLAN_PASSWORT="kurz"' 'WLAN_SSID=""|WLAN_PASSWORT="password1"' \
+  "WLAN_SSID='a\"b'|WLAN_PASSWORT=\"password1\"" 'WLAN_SSID="IEEE"|WLAN_PASSWORT="pässword1"' \
+  'WLAN_SSID="123456789012345678901234567890123"|WLAN_PASSWORT="password1"'; do
+  printf '%s\n' "$falsch" | tr '|' '\n' > "$lokal/bau.conf"
+  if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "WLAN angenommen: $falsch"; fi
+done
+rm -f "$lokal/bau.conf"
 
 # Rechnername aus der MAC: erste kabelgebundene Karte, nicht lo, VPN oder WLAN.
 sys="$tmp/sys"

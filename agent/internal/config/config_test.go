@@ -101,3 +101,17 @@ func TestLoadVPNServer(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadWLAN(t *testing.T) {
+	base := map[string]string{"INFOBILDSCHIRME_SERVER_URL": "https://signage.example.com", "INFOBILDSCHIRME_WLAN_SSID": "Test A"}
+	c, err := Load(env(base))
+	if err != nil || c.WLANSSID != "Test A" {
+		t.Fatalf("%v %+v", err, c)
+	}
+	for _, bad := range []string{"123456789012345678901234567890123", "a\nb"} {
+		base["INFOBILDSCHIRME_WLAN_SSID"] = bad
+		if _, err := Load(env(base)); err == nil {
+			t.Errorf("angenommen: %q", bad)
+		}
+	}
+}

@@ -188,6 +188,10 @@ type System struct {
 	Exists  func(path string) bool
 	// Clock returns the system time and whether it is synchronised (NTP).
 	Clock func() (time.Time, bool, error)
+	// WLAN from the image (os-image, bau.conf): its name; empty = no WLAN.
+	WLAN WLANConfig
+	// WirelessFile is /proc/net/wireless (signal level).
+	WirelessFile string
 	// NetDir is /sys/class/net, ResolvFile the resolv.conf with the DHCP servers.
 	NetDir     string
 	ResolvFile string
@@ -200,17 +204,18 @@ type System struct {
 // Default reads the real machine.
 func Default() System {
 	return System{
-		Interfaces: net.Interfaces,
-		Addrs:      func(i net.Interface) ([]net.Addr, error) { return i.Addrs() },
-		RouteFile:  "/proc/net/route",
-		Hostname:   os.Hostname,
-		Unit:       systemdUnit,
-		Exists:     exists,
-		NetDir:     "/sys/class/net",
-		ResolvFile: "/run/systemd/resolve/resolv.conf",
-		Lookup:     lookup,
-		Dial:       dial,
-		Get:        get,
+		Interfaces:   net.Interfaces,
+		Addrs:        func(i net.Interface) ([]net.Addr, error) { return i.Addrs() },
+		RouteFile:    "/proc/net/route",
+		Hostname:     os.Hostname,
+		Unit:         systemdUnit,
+		Exists:       exists,
+		NetDir:       "/sys/class/net",
+		WirelessFile: "/proc/net/wireless",
+		ResolvFile:   "/run/systemd/resolve/resolv.conf",
+		Lookup:       lookup,
+		Dial:         dial,
+		Get:          get,
 		Clock: func() (time.Time, bool, error) {
 			ok, err := kernelSynced()
 			return time.Now(), ok, err
@@ -267,6 +272,11 @@ func (sys System) DefaultRoute() string {
 		return net.IPv4(raw[3], raw[2], raw[1], raw[0]).String() + " (" + fields[0] + ")"
 	}
 	return ""
+}
+
+// WLANConfig is the WLAN of the image (only the name, never the key).
+type WLANConfig struct {
+	SSID string
 }
 
 // Info is the answer of GET /api/diagnose.

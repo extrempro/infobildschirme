@@ -16,6 +16,7 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 | Konten | `infobildschirme-agent` und `kiosk` getrennt – der Browser kann die Schlüssel nicht lesen. Der Agent darf per polkit nur neu starten und den Kiosk-Dienst neu starten. Die Gruppe `it-admin` (Wartung per SSH) darf per `sudo` ohne Passwort alles als root; jeder Aufruf steht im Journal |
 | Startbild | Plymouth mit eigenem Thema (`/usr/share/plymouth/themes/infobildschirme`): weißer Grund, Logo aus `lokal/` (beim Bau als PNG), Statuszeile über `infobildschirme-startstatus`. Bleibt stehen, bis der Kiosk zeichnet; bei einem Startfehler mit „Startfehler – bitte IT informieren“ |
 | Rechnername | `player-` und die letzten vier Hex-Stellen der MAC der ersten kabelgebundenen Netzwerkkarte, z. B. `player-1f3e` (`infobildschirme-hostname.service`, bei jedem Start vor dem Netz); ohne Netzwerkkarte `player`. DHCP setzt keinen Namen |
+| WLAN | optional, nur zum Testen bzw. als Notlösung (siehe „WLAN“): `iwd` mit WPA2-PSK, DHCP über systemd-networkd; Kabel hat Vorrang (Routen-Metrik 100 statt 600) |
 | Netz | DHCP am LAN, DNS über systemd-resolved (`/etc/resolv.conf` → Stub, fest im Image); eingehend nur SSH aus dem VPN-Netz (`/etc/nftables.conf`, Platzhalter `10.0.0.0/24`) oder über die Schnittstelle eines VPN-Clients auf dem Player (optional, siehe „VPN-Client“), nur mit Schlüssel, nur Gruppe `it-admin` |
 | Zeit | `systemd-timesyncd`; Zeitzone `Europe/Berlin` (Zeitplan und Zertifikatsprüfung brauchen die richtige Uhrzeit) |
 
@@ -34,7 +35,7 @@ Was nur euch betrifft, gehört **nicht ins Repository**, sondern nach `os-image/
 | `usr/lib/sysusers.d/it.conf` | Konto für die IT, z. B. `u it - "IT" /run/it /bin/bash`, dazu `m it it-admin` (SSH und `sudo`) und `m it systemd-journal` (Protokolle ohne `sudo` lesen) |
 | `etc/ssh/authorized_keys/<Konto>` | öffentliche SSH-Schlüssel der IT für dieses Konto, je Zeile einer |
 | `etc/infobildschirme/logo.svg` | optional: Logo für die Rückfall-Anzeige (siehe „Logo“) |
-| `bau.conf` | nur für den Bau, kommt nicht ins Image: VPN-Client (siehe unten) |
+| `bau.conf` | nur für den Bau, kommt nicht ins Image: VPN-Client und WLAN (siehe unten) |
 
 ### VPN-Client (optional)
 
@@ -86,6 +87,25 @@ Ablauf am Gerät: Der Dienst `infobildschirme-vpn-anmelden` startet nach dem Net
 Die Firewall-Regel setzt der Bau an der Zeile `# VPN-REGELN` in `etc/nftables.conf` ein. Eine eigene `nftables.conf` in `lokal/` muss diese Zeile behalten.
 
 Hinweis: Die Geräte melden sich mit ihrem Rechnernamen an (`player-` und vier Stellen der MAC, siehe oben); so lassen sie sich im VPN dem Gerät zuordnen. Die Maschinen-ID ändert sich dagegen bei schreibgeschützter Wurzel mit jedem Start (siehe „Offen“); die Kennung des Clients bleibt auf der Datenpartition erhalten.
+
+### WLAN (optional)
+
+Nur zum Testen oder als Notlösung, wo kein Kabel liegt. In `os-image/lokal/bau.conf`:
+
+```sh
+WLAN_SSID="Test A"
+WLAN_PASSWORT="geheim-und-lang"
+```
+
+| Regel | Warum |
+|---|---|
+| SSID 1–32 Zeichen, nur Buchstaben, Ziffern, Leerzeichen und `_ . + -` | der Name steht im Dateinamen und in der Einstellung des Agenten; ungewöhnliche Zeichen bricht der Bau ab |
+| Passwort 8–63 druckbare ASCII-Zeichen | Vorgabe von WPA2-PSK |
+| nur WPA2-/WPA3-Personal, kein Enterprise (802.1X) | eigene Zertifikate je Gerät wären ein eigenes Thema |
+
+Der Bau legt nicht das Passwort ins Image, sondern den daraus abgeleiteten Schlüssel (PSK, `/var/lib/iwd/=<SSID hex>.psk`, nur root lesbar). Mit dem Schlüssel kommt man trotzdem ins WLAN – das Image also wie beim VPN-Schlüssel behandeln. Empfehlung: ein eigenes WLAN bzw. VLAN nur für Player, das nur Gateway, Verwaltung, DNS und NTP erreicht.
+
+Kabel und WLAN dürfen gleichzeitig verbunden sein; Verkehr geht dann übers Kabel. Die Funk-Region ist fest Deutschland (`cfg80211.ieee80211_regdom=DE`). Die Geräte-Info zeigt im Schritt „Netzwerk“ Name und Signalstärke (z. B. „WLAN „Test A“ verbunden · -62 dBm“; besser als -67 dBm ist gut, schlechter als -75 dBm wackelig). Der Rechnername kommt weiter von der kabelgebundenen Karte; ein Gerät ohne Kabelkarte heißt `player`.
 
 ### Logo
 
@@ -159,7 +179,8 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 | Schreibschutz | `findmnt /` zeigt `ro`; `touch /usr/test` scheitert |
 | Updates | `sudo unattended-upgrade -d` – läuft durch, danach ist `/` wieder `ro`; Kernel-Update übersteht den Neustart; mit VPN-Client erscheint dessen Paketquelle unter „Allowed origins“ |
 | Watchdog | `sudo pkill chromium` – der Kiosk startet neu; Oberfläche „einfrieren“ (`kill -STOP`) – nach etwa 90 Sekunden Neustart des Kiosks |
-| Geräte-Info | Tastatur anschließen, `Strg+Alt+I`: Prüfkette von Kabel bis Gateway. Kabel ziehen → „Netzwerkkabel ✗“, Rest „nicht geprüft“. Falscher Anmeldeschlüssel → „VPN-Anmeldung ✗ fehlgeschlagen: Anmeldedaten ungültig oder abgelaufen (n Versuche)“. TCP zum VPN-Server in der Firewall sperren → „VPN-Server ✗ Zeitüberschreitung“ mit Hinweis auf die Firewall. NTP sperren → „Uhrzeit !“. `T` prüft sofort neu; schließt mit `Esc` und nach einer Minute. `Strg+Shift+I` öffnet **keine** Entwicklerwerkzeuge |
+| WLAN | Image mit `WLAN_SSID`/`WLAN_PASSWORT`, Kabel ziehen: nach wenigen Sekunden „Online“ über WLAN, Geräte-Info „Netzwerk ✓ WLAN „…“ verbunden · -NN dBm“. Falsches Passwort → „Netzwerk ✗ kein Kabel, WLAN „…“ nicht verbunden“. Kabel wieder einstecken → Verkehr übers Kabel (`ip route`: Metrik 100 vor 600) |
+| Geräte-Info | Tastatur anschließen, `Strg+Alt+I`: Prüfkette von Netzwerk bis Gateway. Kabel ziehen (ohne WLAN) → „Netzwerk ✗ kein Netzwerkkabel erkannt“, Rest „nicht geprüft“. Falscher Anmeldeschlüssel → „VPN-Anmeldung ✗ fehlgeschlagen: Anmeldedaten ungültig oder abgelaufen (n Versuche)“. TCP zum VPN-Server in der Firewall sperren → „VPN-Server ✗ Zeitüberschreitung“ mit Hinweis auf die Firewall. NTP sperren → „Uhrzeit !“. `T` prüft sofort neu; schließt mit `Esc` und nach einer Minute. `Strg+Shift+I` öffnet **keine** Entwicklerwerkzeuge |
 | Tastatur | In der Notfall-Konsole (`systemd.debug-shell=1`, `Strg+Alt+F9`) tippen: `y`/`z`, `ß`, `-` und `/` liegen wie auf einer deutschen Tastatur; `cat /etc/vconsole.conf` zeigt `de-latin1-nodeadkeys` |
 | Rechnername | `hostname` zeigt `player-` und die letzten vier Stellen der MAC (`ip link`); gleicher Name im VPN und beim DHCP-Server |
 | Kiosk ohne Browser-Leisten | keine Übersetzungs-Leiste, keine Anmelde- oder Passwort-Abfragen (Richtlinien in `/etc/chromium/policies/managed/`) |

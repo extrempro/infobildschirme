@@ -1,0 +1,13 @@
+# WLAN (iwd verbindet, networkd holt die Adresse). Kabel geht vor: höhere Metrik.
+[Match]
+Type=wlan
+
+[Network]
+DHCP=yes
+
+[DHCPv4]
+UseHostname=no
+RouteMetric=600
+
+[IPv6AcceptRA]
+RouteMetric=600

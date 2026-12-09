@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.5.1] – 2026-12-09
+
+### Hinzugefügt
+
+- **WLAN am Player (optional, zum Testen):** `WLAN_SSID` und `WLAN_PASSWORT` in `os-image/lokal/bau.conf` richten WPA2-Personal ein (`iwd`, DHCP). Ins Image kommt nur der abgeleitete Schlüssel, nicht das Passwort. Kabel hat Vorrang.
+
+### Geändert
+
+- Geräte-Info: Der Schritt „Netzwerkkabel“ heißt jetzt „Netzwerk“ und gilt auch mit WLAN als erfüllt; er zeigt Name und Signalstärke des WLANs oder, wenn es nicht verbunden ist, einen Hinweis auf Passwort und Reichweite.
+
 ## [0.5.0] – 2026-12-09
 
 ### Hinzugefügt

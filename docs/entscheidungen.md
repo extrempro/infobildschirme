@@ -2,6 +2,13 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – WLAN am Player (WPA2-PSK, zum Testen)
+
+- Die Spec sieht LAN vor, WLAN nur als Notlösung. Auf Wunsch der Person: WLAN mit SSID und WPA2-Passwort aus `os-image/lokal/bau.conf`, nicht im Repository. Umsetzung mit `iwd` (klein, eigene Schlüsselablage) und DHCP über das vorhandene systemd-networkd statt NetworkManager.
+- Ins Image kommt der abgeleitete Schlüssel (PBKDF2, wie WPA2 ihn selbst bildet), nicht das Passwort. Das schützt nur das Passwort selbst (falls es woanders auch gilt); der Schlüssel reicht für den Zugang zum WLAN. Deshalb: Image wie ein Geheimnis behandeln, eigenes WLAN/VLAN für Player empfohlen.
+- Kabel hat Vorrang (Routen-Metrik), beide dürfen gleichzeitig verbunden sein. Funk-Region fest DE. Kein 802.1X/Enterprise – bräuchte Zertifikate je Gerät.
+- Geräte-Info: Schritt „Netzwerkkabel“ heißt jetzt „Netzwerk“, gilt auch mit WLAN als erfüllt und zeigt Name und Signalstärke; den Namen des WLANs bekommt der Agent aus `/etc/infobildschirme/wlan.env`, die Signalstärke aus `/proc/net/wireless` (ohne Rechte).
+
 ## 2026-12 – Spielplan-API: feste Zuordnung, Anzeigegruppen, Einlass
 
 - Die Beispiel-Antwort und das JSON-Schema der API liegen vor. Statt einer Seite, auf der die IT API-Felder zuordnet (Spec 8.2 alt), ist die Zuordnung **fest im Code** (`spielplan/adapter.ts`): Das Schema steht fest, eine Oberfläche dafür wäre viel Aufwand für seltene Änderungen. Die Seite „Datenquelle“ zeigt Stand, Abruf-Protokoll, Abdeckung je Feld und Vorschau. Mit der Person abgestimmt.

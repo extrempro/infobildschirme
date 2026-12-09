@@ -57,6 +57,56 @@ func notChecked(id, name string) Step {
 	return Step{ID: id, Name: name, State: StepOpen, Text: "noch nicht geprüft – Taste T"}
 }
 
+func firstActive(list []Interface) *Interface {
+	for i := range list {
+		if list[i].Active {
+			return &list[i]
+		}
+	}
+	return nil
+}
+
+// wireless returns the WLAN interfaces (sysfs "wireless" directory).
+func (sys System) wireless(ifaces []Interface) []Interface {
+	var out []Interface
+	if sys.NetDir == "" {
+		return out
+	}
+	for _, i := range ifaces {
+		if sys.Exists(filepath.Join(sys.NetDir, i.Name, "wireless")) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// signal reads the signal level in dBm from /proc/net/wireless.
+func (sys System) signal(name string) (int, bool) {
+	if sys.WirelessFile == "" {
+		return 0, false
+	}
+	raw, err := os.ReadFile(sys.WirelessFile)
+	if err != nil {
+		return 0, false
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		kopf, rest, ok := strings.Cut(strings.TrimSpace(line), ":")
+		if !ok || kopf != name {
+			continue
+		}
+		f := strings.Fields(rest)
+		if len(f) < 3 {
+			return 0, false
+		}
+		v, err := strconv.ParseFloat(strings.TrimSuffix(f[2], "."), 64)
+		if err != nil || v >= 0 || v < -120 {
+			return 0, false
+		}
+		return int(v), true
+	}
+	return 0, false
+}
+
 // wired returns the wired interfaces: with a device, without wireless, not the VPN.
 func (sys System) wired(ifaces []Interface) []Interface {
 	var out []Interface
@@ -181,7 +231,7 @@ func (sys System) buildChain(in chainInput) Chain {
 	var steps []Step
 	wired := sys.wired(in.ifaces)
 
-	// 1. Cable
+	// 1. Network: cable first (it also wins the route), else WLAN.
 	var link *Interface
 	for i := range wired {
 		if wired[i].Active {
@@ -189,15 +239,32 @@ func (sys System) buildChain(in chainInput) Chain {
 			break
 		}
 	}
-	if link == nil {
-		steps = append(steps, Step{ID: "kabel", Name: "Netzwerkkabel", State: StepFailed,
-			Text: "kein Netzwerkkabel erkannt", Do: "Kabel, Netzwerkdose und Switch-Port prüfen"})
-	} else {
-		text := link.Name + " verbunden"
+	funk := sys.wireless(in.ifaces)
+	ssid := sys.WLAN.SSID
+	switch {
+	case link != nil:
+		text := link.Name + " verbunden (Kabel)"
 		if sp := sys.speed(link.Name); sp != "" {
 			text += " · " + sp
 		}
-		steps = append(steps, Step{ID: "kabel", Name: "Netzwerkkabel", State: StepOK, Text: text, Detail: link.MAC})
+		steps = append(steps, Step{ID: "netz", Name: "Netzwerk", State: StepOK, Text: text, Detail: link.MAC})
+	case ssid != "" && firstActive(funk) != nil:
+		link = firstActive(funk)
+		text := "WLAN „" + ssid + "“ verbunden"
+		if dbm, ok := sys.signal(link.Name); ok {
+			text += " · " + strconv.Itoa(dbm) + " dBm"
+		}
+		steps = append(steps, Step{ID: "netz", Name: "Netzwerk", State: StepOK, Text: text, Detail: link.Name + " · " + link.MAC})
+	case ssid != "" && len(funk) == 0:
+		steps = append(steps, Step{ID: "netz", Name: "Netzwerk", State: StepFailed,
+			Text: "kein Kabel und keine WLAN-Karte erkannt", Do: "Kabel stecken; WLAN-Karte und Treiber prüfen"})
+	case ssid != "":
+		steps = append(steps, Step{ID: "netz", Name: "Netzwerk", State: StepFailed,
+			Text: "kein Kabel, WLAN „" + ssid + "“ nicht verbunden",
+			Do:   "Kabel stecken – oder: WLAN in Reichweite? Name und Passwort in der Bau-Einstellung prüfen"})
+	default:
+		steps = append(steps, Step{ID: "netz", Name: "Netzwerk", State: StepFailed,
+			Text: "kein Netzwerkkabel erkannt", Do: "Kabel, Netzwerkdose und Switch-Port prüfen"})
 	}
 
 	// 2. IP address (IPv4 by DHCP)

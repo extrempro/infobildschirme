@@ -34,6 +34,8 @@ type Config struct {
 	VPNInterface string
 	// VPNServer is the address of the VPN server for the reachability test (optional).
 	VPNServer string
+	// WLANSSID is the name of the WLAN of the image, for the info panel (optional).
+	WLANSSID string
 }
 
 // validUnit accepts systemd unit names like vpn.service.
@@ -128,6 +130,10 @@ func Load(getenv func(string) string) (*Config, error) {
 	c.VPNInterface = get("VPN_SCHNITTSTELLE", "")
 	if !validInterface(c.VPNInterface) {
 		return nil, errors.New(prefix + "VPN_SCHNITTSTELLE: ungültiger Name einer Schnittstelle")
+	}
+	c.WLANSSID = get("WLAN_SSID", "")
+	if len(c.WLANSSID) > 32 || strings.ContainsFunc(c.WLANSSID, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+		return nil, errors.New(prefix + "WLAN_SSID: höchstens 32 Zeichen, keine Steuerzeichen")
 	}
 	if c.VPNServer = get("VPN_SERVER", ""); c.VPNServer != "" {
 		u, err := url.Parse(c.VPNServer)

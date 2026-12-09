@@ -7,3 +7,8 @@ DHCP=yes
 [DHCPv4]
 # Den Rechnernamen setzt infobildschirme-hostname (aus der MAC), nicht der DHCP-Server.
 UseHostname=no
+# Kabel vor WLAN (30-wlan.network: 600)
+RouteMetric=100
+
+[IPv6AcceptRA]
+RouteMetric=100
