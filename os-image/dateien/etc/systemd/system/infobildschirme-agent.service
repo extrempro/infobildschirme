@@ -11,6 +11,8 @@ EnvironmentFile=/etc/infobildschirme/agent.env
 EnvironmentFile=-/etc/infobildschirme/image.env
 # VPN-Dienste und -Schnittstelle für das Infofeld (schreibt build.sh, nur mit VPN)
 EnvironmentFile=-/etc/infobildschirme/vpn.env
+# WLAN-Name für das Infofeld (schreibt build.sh, nur mit WLAN)
+EnvironmentFile=-/etc/infobildschirme/wlan.env
 ExecStartPre=+/bin/sh -c 'cec-ctl -d /dev/cec0 --playback >/dev/null 2>&1 || true'
 ExecStart=/usr/local/bin/infobildschirme-agent
 Restart=always

@@ -32,6 +32,8 @@ VPN_DIENSTE=""
 VPN_SCHNITTSTELLE=""
 VPN_UDP_PORT=""
 VPN_SERVER=""
+WLAN_SSID=""
+WLAN_PASSWORT=""
 if [ -d lokal ]; then
   cp -a lokal/. "$staging/"
   rm -f "$staging/bau.conf"
@@ -71,9 +73,9 @@ esac
 case "$VPN_UDP_PORT" in
   *[!0-9]*) echo "Fehler: VPN_UDP_PORT muss eine Zahl sein." >&2; exit 1 ;;
 esac
-mkosi_vpn=""
+mkosi_pakete=""
 for paket in $VPN_PAKETE; do
-  mkosi_vpn="$mkosi_vpn --package=$paket"
+  mkosi_pakete="$mkosi_pakete --package=$paket"
 done
 if [ -n "$VPN_DIENSTE" ]; then
   preset="$staging/etc/systemd/system-preset/40-infobildschirme-vpn.preset"
@@ -101,6 +103,40 @@ fi
 if [ -n "$VPN_DIENSTE" ] || [ -n "$VPN_SCHNITTSTELLE" ]; then
   printf 'INFOBILDSCHIRME_VPN_DIENSTE=%s\nINFOBILDSCHIRME_VPN_SCHNITTSTELLE=%s\nINFOBILDSCHIRME_VPN_SERVER=%s\n' \
     "$VPN_DIENSTE" "$VPN_SCHNITTSTELLE" "$VPN_SERVER" > "$staging/etc/infobildschirme/vpn.env"
+fi
+# WLAN (optional, WPA2 mit Passwort, os-image/README.md): iwd mit dem daraus abgeleiteten
+# Schlüssel (PBKDF2 wie WPA2). Das Passwort selbst kommt nicht ins Image.
+if [ -n "$WLAN_SSID" ] || [ -n "$WLAN_PASSWORT" ]; then
+  ssid_laenge=$(printf '%s' "$WLAN_SSID" | wc -c)
+  if [ "$ssid_laenge" -lt 1 ] || [ "$ssid_laenge" -gt 32 ]; then
+    echo "Fehler: WLAN_SSID muss 1 bis 32 Zeichen lang sein." >&2
+    exit 1
+  fi
+  case "$WLAN_SSID" in
+    *[!A-Za-z0-9\ _.+-]*) echo "Fehler: WLAN_SSID: nur Buchstaben, Ziffern, Leerzeichen und _ . + - (ohne Umlaute)." >&2; exit 1 ;;
+  esac
+  pw_laenge=$(printf '%s' "$WLAN_PASSWORT" | wc -c)
+  if [ "$pw_laenge" -lt 8 ] || [ "$pw_laenge" -gt 63 ]; then
+    echo "Fehler: WLAN_PASSWORT muss 8 bis 63 Zeichen lang sein (WPA2)." >&2
+    exit 1
+  fi
+  if printf '%s' "$WLAN_PASSWORT" | LC_ALL=C grep -q '[^ -~]'; then
+    echo "Fehler: WLAN_PASSWORT: nur druckbare ASCII-Zeichen (WPA2)." >&2
+    exit 1
+  fi
+  # Über die Umgebung, nicht als Argument: so steht das Passwort nicht in der Prozessliste.
+  psk=$(WLAN_SSID="$WLAN_SSID" WLAN_PASSWORT="$WLAN_PASSWORT" python3 -c \
+    'import hashlib, os; print(hashlib.pbkdf2_hmac("sha1", os.environb[b"WLAN_PASSWORT"], os.environb[b"WLAN_SSID"], 4096, 32).hex())')
+  # Dateiname in hex (=…), damit jede SSID passt
+  name="=$(printf '%s' "$WLAN_SSID" | od -An -tx1 | tr -d ' \n')"
+  mkdir -p "$staging/var/lib/iwd"
+  printf '[Security]\nPreSharedKey=%s\n\n[Settings]\nAutoConnect=true\n' "$psk" \
+    > "$staging/var/lib/iwd/$name.psk"
+  chmod 0700 "$staging/var/lib/iwd"
+  chmod 0600 "$staging/var/lib/iwd/$name.psk"
+  printf 'enable iwd.service\n' > "$staging/etc/systemd/system-preset/41-infobildschirme-wlan.preset"
+  printf 'INFOBILDSCHIRME_WLAN_SSID="%s"\n' "$WLAN_SSID" > "$staging/etc/infobildschirme/wlan.env"
+  mkosi_pakete="$mkosi_pakete --package=iwd --package=wireless-regdb"
 fi
 # Anmeldeskript und Schlüssel: nur root darf sie lesen (Datenpartition, Dienst läuft als root).
 if [ -d "$staging/var/lib/infobildschirme-vpn" ]; then
@@ -132,7 +168,7 @@ if [ "$(id -u)" = 0 ]; then
 fi
 
 # shellcheck disable=SC2086 # bewusst mehrere Wörter oder leer
-mkosi ${MKOSI_ARGS:-} $mkosi_sandbox $mkosi_vpn --image-version "$version" \
+mkosi ${MKOSI_ARGS:-} $mkosi_sandbox $mkosi_pakete --image-version "$version" \
   --extra-tree "$staging" --force build
 # mkosi schreibt die Datei ohne Version (Output= in mkosi.conf); hier mit Version ablegen.
 ziel="infobildschirme-player_${version}.raw"

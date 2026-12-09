@@ -105,11 +105,11 @@ func TestChainAllFine(t *testing.T) {
 	s.SetPaired("wss://gateway.example.com:8443/v1/verbinden")
 	s.SetConnected(true)
 	c := probed(t, sys, s).Chain
-	want := "kabel=ok ip=ok router=ok dns=ok uhr=ok vpnserver=ok vpnanmeldung=ok vpnverbindung=ok verwaltung=ok kopplung=ok gateway=ok"
+	want := "netz=ok ip=ok router=ok dns=ok uhr=ok vpnserver=ok vpnanmeldung=ok vpnverbindung=ok verwaltung=ok kopplung=ok gateway=ok"
 	if got := ids(c); got != want {
 		t.Fatalf("%s", got)
 	}
-	if k := step(t, c, "kabel"); k.Text != "enp2s0 verbunden · 1 Gbit/s" || k.Detail != "52:54:00:12:1f:3e" {
+	if k := step(t, c, "netz"); k.Text != "enp2s0 verbunden (Kabel) · 1 Gbit/s" || k.Detail != "52:54:00:12:1f:3e" {
 		t.Fatalf("%+v", k)
 	}
 	if d := step(t, c, "dns"); d.Text != "vpn.example.com → 203.0.113.10" || d.Detail != "Server 10.0.0.53" {
@@ -142,7 +142,7 @@ func TestChainStopsAtFirstFailure(t *testing.T) {
 		return list, nil
 	}
 	c := probed(t, sys, newState()).Chain
-	if k := step(t, c, "kabel"); k.State != StepFailed || k.Do == "" {
+	if k := step(t, c, "netz"); k.State != StepFailed || k.Do == "" {
 		t.Fatalf("%+v", k)
 	}
 	for _, s := range c.Steps[1:] {
@@ -159,7 +159,7 @@ func TestChainWLANIsNoCable(t *testing.T) {
 		list, _ := inner()
 		return []net.Interface{list[0], list[2], list[3]}, nil // only WLAN and VPN
 	}
-	if k := step(t, newState().Info(sys, "", "", "").Chain, "kabel"); k.State != StepFailed {
+	if k := step(t, newState().Info(sys, "", "", "").Chain, "netz"); k.State != StepFailed {
 		t.Fatalf("%+v", k)
 	}
 }
@@ -377,5 +377,64 @@ func TestChainNoDNSFromDHCP(t *testing.T) {
 	}
 	if d := step(t, probed(t, sys, newState()).Chain, "dns"); d.State != StepFailed || d.Text != "kein DNS-Server per DHCP" {
 		t.Fatalf("%+v", d)
+	}
+}
+
+func TestChainWLAN(t *testing.T) {
+	sys := chainSystem(t)
+	sys.WLAN = WLANConfig{SSID: "Test A"}
+	sys.WirelessFile = filepath.Join(t.TempDir(), "wireless")
+	if err := os.WriteFile(sys.WirelessFile, []byte("Inter-| sta-|   Quality        |   Discarded packets\n face | tus | link level noise |  nwid  crypt\n wlan0: 0000   48.  -62.  -256        0      0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	inner := sys.Interfaces
+	innerAddrs := sys.Addrs
+	sys.Interfaces = func() ([]net.Interface, error) {
+		list, _ := inner()
+		list[1].Flags = net.FlagUp // cable out
+		return list, nil
+	}
+	sys.Addrs = func(i net.Interface) ([]net.Addr, error) {
+		if i.Name == "wlan0" {
+			return []net.Addr{&net.IPNet{IP: net.ParseIP("10.0.1.7").To4(), Mask: net.CIDRMask(24, 32)}}, nil
+		}
+		return innerAddrs(i)
+	}
+	c := probed(t, sys, newState()).Chain
+	n := step(t, c, "netz")
+	if n.State != StepOK || n.Text != "WLAN „Test A“ verbunden · -62 dBm" || n.Detail != "wlan0 · 52:54:00:aa:bb:cc" {
+		t.Fatalf("%+v", n)
+	}
+	if ip := step(t, c, "ip"); ip.Text != "10.0.1.7/24" {
+		t.Fatalf("%+v", ip)
+	}
+
+	// WLAN configured, not connected, no cable
+	sys.Interfaces = func() ([]net.Interface, error) {
+		list, _ := inner()
+		list[1].Flags = net.FlagUp
+		list[2].Flags = net.FlagUp
+		return list, nil
+	}
+	n = step(t, probed(t, sys, newState()).Chain, "netz")
+	if n.State != StepFailed || n.Text != "kein Kabel, WLAN „Test A“ nicht verbunden" || !strings.Contains(n.Do, "Passwort") {
+		t.Fatalf("%+v", n)
+	}
+	// no WLAN card at all
+	sys.Interfaces = func() ([]net.Interface, error) {
+		list, _ := inner()
+		list[1].Flags = net.FlagUp
+		return []net.Interface{list[0], list[1], list[3]}, nil
+	}
+	n = step(t, probed(t, sys, newState()).Chain, "netz")
+	if n.Text != "kein Kabel und keine WLAN-Karte erkannt" {
+		t.Fatalf("%+v", n)
+	}
+}
+
+func TestSignalOhneDatei(t *testing.T) {
+	sys := chainSystem(t)
+	if _, ok := sys.signal("wlan0"); ok {
+		t.Fatal("ohne Datei kein Signal")
 	}
 }

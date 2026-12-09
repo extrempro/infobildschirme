@@ -211,7 +211,7 @@ test.describe('Player-Oberfläche', () => {
     await expect(page.getByTestId('info-uhr')).toHaveText('13.01.2027 10:00 · synchronisiert');
     // Opening runs the active tests once.
     await expect.poll(() => z.pruefungen).toBe(1);
-    await expect(page.getByTestId('schritt-kabel')).toHaveAttribute('data-zustand', 'ok');
+    await expect(page.getByTestId('schritt-netz')).toHaveAttribute('data-zustand', 'ok');
     const anmeldung = page.getByTestId('schritt-vpnanmeldung');
     await expect(anmeldung).toHaveAttribute('data-zustand', 'fehler');
     await expect(anmeldung).toContainText('Anmeldedaten ungültig oder abgelaufen (4 Versuche)');
@@ -232,7 +232,7 @@ test.describe('Player-Oberfläche', () => {
       ...z.diagnose,
       pruefung: {
         schritte: [
-          { id: 'kabel', name: 'Netzwerkkabel', zustand: 'ok', text: 'enp2s0 verbunden' },
+          { id: 'netz', name: 'Netzwerk', zustand: 'ok', text: 'enp2s0 verbunden (Kabel)' },
           { id: 'verwaltung', name: 'Verwaltung', zustand: 'ok', text: 'erreichbar (HTTP 200)' },
           { id: 'kopplung', name: 'Kopplung', zustand: 'ok', text: 'gekoppelt' },
           { id: 'gateway', name: 'Gateway', zustand: 'ok', text: 'verbunden' },

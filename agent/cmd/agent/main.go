@@ -68,6 +68,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 	diag := &diagnose.State{}
 	diag.SetServer(cfg.ServerURL)
 	sys := diagnose.Default()
+	sys.WLAN = diagnose.WLANConfig{SSID: cfg.WLANSSID}
 	sys.VPNConf = diagnose.VPNConfig{
 		Services: cfg.VPNServices, Interface: cfg.VPNInterface,
 		EnrolDir: "/var/lib/infobildschirme-vpn", EnrolUnit: "infobildschirme-vpn-anmelden.service",

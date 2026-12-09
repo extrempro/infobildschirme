@@ -135,10 +135,10 @@ export async function agent(
         geprueft_um: new Date(Date.UTC(2027, 0, 13, 9, 0)).toISOString(),
         schritte: [
           {
-            id: 'kabel',
-            name: 'Netzwerkkabel',
+            id: 'netz',
+            name: 'Netzwerk',
             zustand: 'ok',
-            text: 'enp2s0 verbunden · 1 Gbit/s',
+            text: 'enp2s0 verbunden (Kabel) · 1 Gbit/s',
           },
           { id: 'ip', name: 'IP-Adresse', zustand: 'ok', text: '10.0.0.23/24' },
           { id: 'router', name: 'Router', zustand: 'ok', text: '10.0.0.1 (enp2s0)' },
