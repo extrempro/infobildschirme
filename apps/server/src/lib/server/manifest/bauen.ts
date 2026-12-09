@@ -25,6 +25,7 @@ interface BildschirmZeile {
   nummer: number;
   name: string;
   ausrichtung: 'quer' | 'hoch';
+  drehung: number;
   aufloesung: string;
   gruppe_id: string;
   abschalt_von: string | null;
@@ -115,7 +116,7 @@ export const SPIELPLAN_TAGE = 30;
 
 export async function bestandLaden(pool: Pool): Promise<Bestand> {
   const bildschirme = await pool.query<BildschirmZeile>(
-    `SELECT b.id, b.nummer, b.name, b.ausrichtung, b.aufloesung, b.gruppe_id,
+    `SELECT b.id, b.nummer, b.name, b.ausrichtung, b.drehung, b.aufloesung, b.gruppe_id,
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(g.abschalt_bis, 'HH24:MI') AS abschalt_bis,
             g.abschalt_wochenende, g.anzeigegruppen
@@ -334,6 +335,7 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
       ausrichtung: b.ausrichtung,
       aufloesung: aufloesung(b.aufloesung, b.ausrichtung),
       zeitzone: ZEITZONE,
+      ...(b.drehung === 90 || b.drehung === 180 || b.drehung === 270 ? { drehung: b.drehung } : {}),
     },
     layout: { art: 'vollbild', zonen: [{ id: 'haupt' }] },
     abschaltzeit:

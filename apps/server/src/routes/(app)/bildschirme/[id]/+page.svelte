@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MONTAGEN, MONTAGE_WERTE } from '#lib/montage.ts';
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
@@ -79,8 +80,8 @@
   <section class="karte" aria-labelledby="fakten-titel">
     <h2 id="fakten-titel">Fakten</h2>
     <dl class="daten">
-      <dt>Ausrichtung</dt>
-      <dd>{b.ausrichtung === 'hoch' ? 'Hochformat' : 'Querformat'}</dd>
+      <dt>Montage</dt>
+      <dd>{MONTAGEN[b.montage].text}</dd>
       <dt>Auflösung</dt>
       <dd>{b.aufloesung}</dd>
       <dt>Letzte Meldung</dt>
@@ -124,6 +125,28 @@
       </div>
     {/if}
   </section>
+
+  {#if data.darfMontage}
+    <section class="karte" aria-labelledby="montage-titel">
+      <h2 id="montage-titel">Montage</h2>
+      <form method="POST" action="?/montage" use:enhance>
+        <fieldset class="montage" aria-describedby="montage-hinweis">
+          <legend class="sg-field__label">Wie hängt das Display?</legend>
+          {#each MONTAGE_WERTE as m (m)}
+            <label class="haken">
+              <input type="radio" name="montage" value={m} checked={m === b.montage} />
+              {MONTAGEN[m].text}
+            </label>
+          {/each}
+          <span class="sg-field__hint" id="montage-hinweis">
+            Der Player dreht die Anzeige selbst. Steht das Bild auf dem Kopf, die andere Variante
+            wählen.
+          </span>
+        </fieldset>
+        <button class="sg-btn sg-btn--primary">Speichern</button>
+      </form>
+    </section>
+  {/if}
 </div>
 
 {#if data.darfSteuern}
@@ -194,6 +217,22 @@
   }
   .daten dd {
     margin: 0;
+  }
+  .montage {
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    border: 0;
+  }
+  .haken {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--size-touch);
+  }
+  .haken input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent);
   }
   .knoepfe {
     display: flex;

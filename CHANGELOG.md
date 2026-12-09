@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.8.0] – 2026-12-09
+
+### Hinzugefügt
+
+- **Drehung der Anzeige (Montage):** Beim Koppeln und später am Bildschirm (IT) wählst du, wie das Display hängt: Querformat, Hochformat um 90° oder 270° gedreht, Querformat kopfüber. Der Player dreht das Bild selbst; die Geräte-Info zeigt die Drehung. Bisher stellte „Hochformat“ nur die Inhalte um.
+
+### Geändert
+
+- Bestehende Hochformat-Bildschirme bekommen 90°. Steht das Bild auf dem Kopf, am Bildschirm „270°“ wählen.
+- **Player-Image neu bauen** (Paket `wlr-randr`, Agent mit Drehung).
+
 ## [0.7.1] – 2026-12-09
 
 ### Behoben

@@ -41,6 +41,9 @@ type Content struct {
 		ID      string `json:"id"`
 		Kuerzel string `json:"kuerzel"`
 		Name    string `json:"name"`
+		// Drehung is the rotation of the picture in degrees (0, 90, 180, 270), applied by
+		// the kiosk; missing = 0.
+		Drehung int `json:"drehung"`
 	} `json:"bildschirm"`
 	Playlists []struct {
 		Folien []struct {
@@ -71,6 +74,9 @@ const MaxFileSize = 16 << 30
 
 // SchemaVersion is the manifest schema this agent understands.
 const SchemaVersion = 1
+
+// ValidRotation says whether the kiosk can rotate the picture by d degrees.
+func ValidRotation(d int) bool { return d == 0 || d == 90 || d == 180 || d == 270 }
 
 // ParseRoot reads the root certificate from the pairing into a pool.
 func ParseRoot(rootPEM string) (*x509.CertPool, error) {
@@ -151,6 +157,9 @@ func Verify(env *Envelope, roots *x509.CertPool, now time.Time) (*Content, error
 	}
 	if c.Schema != SchemaVersion {
 		return nil, fmt.Errorf("Manifest: Schema %d wird nicht unterstützt", c.Schema)
+	}
+	if !ValidRotation(c.Bildschirm.Drehung) {
+		return nil, errors.New("Manifest: ungültige Drehung")
 	}
 	known := make(map[string]bool, len(c.Dateien))
 	for _, f := range c.Dateien {

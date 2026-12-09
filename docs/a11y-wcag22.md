@@ -21,8 +21,8 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 | Verwaltung › SSO-Gruppen | ✅ `lokal.spec.ts` | ❌ | |
 | Konto und Sicherheit | ✅ `lokal.spec.ts` | ❌ | |
 | Bildschirme (Liste mit Gruppenfilter) | ✅ `bildschirme.spec.ts` | ❌ | Filter als Links mit `aria-current`, Status als Text |
-| Bildschirm-Detail (Fakten, Gerät, Befehle, Sperren) | ✅ `bildschirme.spec.ts` | ❌ | Sperren mit Bestätigungsdialog; Befehlsergebnisse als Tabelle |
-| Bildschirm koppeln (Code, Gerät prüfen, anlegen) | ✅ `bildschirme.spec.ts` | ❌ | Ausrichtung als Radiogruppe mit `fieldset`/`legend` |
+| Bildschirm-Detail (Fakten, Gerät, Befehle, Sperren, Montage) | ✅ `bildschirme.spec.ts` | ❌ | Sperren mit Bestätigungsdialog; Befehlsergebnisse als Tabelle; Montage als Radiogruppe mit `fieldset`/`legend` und Hinweis per `aria-describedby`, Region mit Überschrift |
+| Bildschirm koppeln (Code, Gerät prüfen, anlegen) | ✅ `bildschirme.spec.ts` | ❌ | Montage als Radiogruppe mit `fieldset`/`legend`, Hinweis per `aria-describedby` |
 | Gruppen, Standorte | ✅ `bildschirme.spec.ts` | ❌ | |
 | Verwaltung › Datenquelle (Einstellungen, Stand, Abdeckung, Vorschau, Anzeigegruppen, Abruf-Protokoll); Gruppen › Termine aus dem Spielplan | ✅ `datenquelle.spec.ts` | ❌ | Adressfeld `type=url` mit Label, Fehler mit `aria-invalid`/`aria-describedby`; Ergebnis als StatusChip mit Wort; echte Tabellen mit `caption`; Vorschau-Auswahl als GET-Formular mit Label; Anzeigegruppen je Gruppe als `fieldset`/`legend` mit Kontrollkästchen (44 px), Speichern-Knopf mit Gruppennamen |
 | Inhalte › Medien (Liste, Hochladen) | ✅ `inhalte.spec.ts` | ❌ | Datei-Feld mit Hinweis zu Formaten und Grenzen; Fortschritt als `progress` mit sichtbarem Label; Fehler am Feld mit `aria-invalid`; Status als Chip mit Wort („Wird umgerechnet“, „Fertig“, „Fehler“ mit Meldung) |

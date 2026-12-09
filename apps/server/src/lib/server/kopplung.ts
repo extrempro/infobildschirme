@@ -2,6 +2,7 @@
 // 1. The agent shows a 6-character code and sends code, CSR and TPM device ID.
 // 2. The IT enters the code and sets name, location, group and orientation.
 // 3. The server signs the CSR (1 year); the agent fetches the certificate with its pickup token.
+import { MONTAGEN, type Montage } from '../montage.ts';
 import { createHmac, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { shortenIp, writeAudit } from './audit.ts';
@@ -132,7 +133,7 @@ export interface KopplungsDaten {
   name: string;
   standortId: string;
   gruppeId: string;
-  ausrichtung: 'quer' | 'hoch';
+  montage: Montage;
 }
 
 /**
@@ -167,15 +168,16 @@ export async function confirmPairing(
   if (!bereichId) throw new KopplungsFehler('nicht_gefunden', 'Diese Gruppe gibt es nicht.');
 
   const b = await c.query<{ id: string; nummer: number }>(
-    `INSERT INTO bildschirme (bereich_id, gruppe_id, standort_id, name, ausrichtung, aufloesung)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, nummer`,
+    `INSERT INTO bildschirme (bereich_id, gruppe_id, standort_id, name, ausrichtung, drehung, aufloesung)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, nummer`,
     [
       bereichId,
       d.gruppeId,
       d.standortId,
       d.name,
-      d.ausrichtung,
-      d.ausrichtung === 'hoch' ? '1080x1920' : '1920x1080',
+      MONTAGEN[d.montage].ausrichtung,
+      MONTAGEN[d.montage].drehung,
+      MONTAGEN[d.montage].ausrichtung === 'hoch' ? '1080x1920' : '1920x1080',
     ],
   );
   const bildschirm = b.rows[0]!;

@@ -58,7 +58,7 @@ test.describe('Bildschirme koppeln und steuern', () => {
 
     const name = `Foyer ${rand()}`;
     await page.getByLabel('Name', { exact: true }).fill(name);
-    await page.getByLabel('Hochformat').check();
+    await page.getByLabel('Hochformat, um 90° gedreht').check();
     await page.getByRole('combobox', { name: 'Standort' }).selectOption({ label: standort });
     await page
       .getByRole('combobox', { name: 'Gruppe' })
@@ -72,6 +72,18 @@ test.describe('Bildschirme koppeln und steuern', () => {
     ).toBeVisible();
     await expect(page.getByText('1080 × 1920')).toBeVisible();
     await expectNoSeriousA11yViolations(page);
+
+    // Mounting: shown and changeable (IT); the other portrait variant if upside down.
+    const montage = page.getByRole('region', { name: 'Montage' });
+    await expect(montage.getByLabel('Hochformat, um 90° gedreht')).toBeChecked();
+    await montage.getByLabel('Hochformat, um 270° gedreht').check();
+    await montage.getByRole('button', { name: 'Speichern' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Das Gerät dreht die Anzeige' }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(montage.getByLabel('Hochformat, um 270° gedreht')).toBeChecked();
+    await expect(page.getByText('Hochformat, um 270° gedreht').first()).toBeVisible();
 
     // The player fetches its certificate exactly once.
     const abgeholt = (await (

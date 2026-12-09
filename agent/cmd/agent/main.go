@@ -57,6 +57,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 		return fmt.Errorf("Schlüssel: %w", err)
 	}
 	ctl := control.New(cfg.Actions, log.Printf)
+	ctl.DisplayDir = cfg.DisplayDir
 	sy := &syncer.Syncer{
 		Dir: dir, Log: log.Printf,
 		NightOnly: cfg.NightOnly, NightFrom: 1, NightTo: 5, LargeBytes: 50 << 20,
@@ -64,6 +65,15 @@ func run(ctx context.Context, cfg *config.Config) error {
 	if err := sy.Load(); err != nil {
 		log.Printf("Gespeichertes Manifest nicht lesbar: %v", err)
 	}
+	// Rotation of the picture from the active manifest; the kiosk restarts when it changes.
+	drehen := func() {
+		if _, c := sy.Active(); c != nil {
+			if _, err := ctl.SetDrehung(c.Bildschirm.Drehung); err != nil {
+				log.Printf("Drehung nicht gespeichert: %v", err)
+			}
+		}
+	}
+	drehen()
 
 	diag := &diagnose.State{}
 	diag.SetServer(cfg.ServerURL)
@@ -74,7 +84,11 @@ func run(ctx context.Context, cfg *config.Config) error {
 		EnrolDir: "/var/lib/infobildschirme-vpn", EnrolUnit: "infobildschirme-vpn-anmelden.service",
 		Server: cfg.VPNServer, ErrorFile: "/run/infobildschirme-vpn/fehler",
 	}
-	info := func() any { return diag.Info(sys, version.String(), cfg.Image, sy.ActiveVersion()) }
+	info := func() any {
+		i := diag.Info(sys, version.String(), cfg.Image, sy.ActiveVersion())
+		i.Drehung = ctl.Drehung()
+		return i
+	}
 
 	// Local server first: the kiosk shows the pairing code or the last content at once.
 	listener, err := net.Listen("tcp", cfg.Listen)
@@ -159,8 +173,12 @@ func run(ctx context.Context, cfg *config.Config) error {
 			case <-trigger:
 			case <-retry.C:
 			}
-			if _, err := sy.Sync(ctx); err != nil && ctx.Err() == nil {
+			neu, err := sy.Sync(ctx)
+			if err != nil && ctx.Err() == nil {
 				log.Printf("Synchronisation: %v", err)
+			}
+			if neu {
+				drehen()
 			}
 		}
 	}()

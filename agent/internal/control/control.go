@@ -6,8 +6,12 @@ package control
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -87,6 +91,9 @@ type Control struct {
 	Now func() time.Time
 	// RebootDelay gives the acknowledgement time to reach the server.
 	RebootDelay time.Duration
+	// DisplayDir holds files the kiosk reads at its start (readable by the kiosk user):
+	// "drehung" with the rotation in degrees. Empty = no rotation support.
+	DisplayDir string
 
 	mu            sync.Mutex
 	zustand       string
@@ -119,6 +126,63 @@ func (c *Control) SetCode(code string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.code = code
+}
+
+// Drehung returns the rotation the kiosk uses (0 without a file).
+func (c *Control) Drehung() int {
+	if c.DisplayDir == "" {
+		return 0
+	}
+	raw, err := os.ReadFile(filepath.Join(c.DisplayDir, "drehung"))
+	if err != nil {
+		return 0
+	}
+	d, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+	if err != nil || (d != 90 && d != 180 && d != 270) {
+		return 0
+	}
+	return d
+}
+
+// SetDrehung stores the rotation for the kiosk (spec 3.3). When it differs from what the
+// kiosk uses, the kiosk restarts so it rotates its output; returns whether it changed.
+func (c *Control) SetDrehung(d int) (bool, error) {
+	if c.DisplayDir == "" {
+		return false, nil
+	}
+	if d != 0 && d != 90 && d != 180 && d != 270 {
+		return false, errors.New("ungültige Drehung")
+	}
+	if c.Drehung() == d {
+		return false, nil
+	}
+	tmp, err := os.CreateTemp(c.DisplayDir, ".drehung-*")
+	if err != nil {
+		return false, err
+	}
+	defer os.Remove(tmp.Name())
+	// Readable by the kiosk user, written only by the agent.
+	if err := tmp.Chmod(0o644); err != nil {
+		tmp.Close()
+		return false, err
+	}
+	if _, err := tmp.WriteString(strconv.Itoa(d) + "\n"); err != nil {
+		tmp.Close()
+		return false, err
+	}
+	if err := tmp.Close(); err != nil {
+		return false, err
+	}
+	if err := os.Rename(tmp.Name(), filepath.Join(c.DisplayDir, "drehung")); err != nil {
+		return false, err
+	}
+	c.Log("Drehung der Anzeige: %d°", d)
+	if c.On.KioskRestart {
+		if err := c.Run(context.Background(), KioskRestart); err != nil {
+			c.Log("Kiosk-Neustart fehlgeschlagen: %v", err)
+		}
+	}
+	return true, nil
 }
 
 // Status returns the snapshot for the player UI.

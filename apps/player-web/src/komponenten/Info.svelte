@@ -115,10 +115,8 @@
         </ul>
       {/if}
       <p class="fuss">
-        {daten.agent} · {daten.image}{#if daten.manifest}&nbsp;· Inhalt {daten.manifest.slice(
-            0,
-            8,
-          )}{/if}
+        {daten.agent} · {daten.image}{#if daten.drehung}&nbsp;· Drehung {daten.drehung}°{/if}{#if daten.manifest}&nbsp;·
+          Inhalt {daten.manifest.slice(0, 8)}{/if}
         {#if daten.pruefung.geprueft_um}&nbsp;· geprüft {uhrzeitKurz(
             daten.pruefung.geprueft_um,
           )}{/if}

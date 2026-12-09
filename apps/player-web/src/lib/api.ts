@@ -63,6 +63,8 @@ export interface Diagnose {
   synchronisiert: boolean;
   agent: string;
   image: string;
+  /** Rotation of the picture the kiosk uses (degrees); missing with older agents. */
+  drehung?: number;
   manifest?: string;
   /** Check chain: the first failed step ends it, the steps after it are „offen“. */
   pruefung: { schritte: Schritt[]; geprueft_um?: string };

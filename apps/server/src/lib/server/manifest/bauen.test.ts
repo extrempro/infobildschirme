@@ -19,6 +19,7 @@ function bestand(): Bestand {
         nummer: 3,
         name: 'Foyer',
         ausrichtung: 'quer',
+        drehung: 0,
         aufloesung: '1920x1080',
         gruppe_id: ID(10),
         abschalt_von: '23:00',
@@ -31,6 +32,7 @@ function bestand(): Bestand {
         nummer: 4,
         name: 'Stele',
         ausrichtung: 'hoch',
+        drehung: 270,
         aufloesung: '1920x1080',
         gruppe_id: ID(10),
         abschalt_von: null,
@@ -116,6 +118,9 @@ describe('manifestFuer', () => {
 
     const hoch = manifestPruefen(manifestFuer(b.bildschirme[1]!, b));
     expect(hoch.bildschirm.aufloesung).toEqual({ breite: 1080, hoehe: 1920 });
+    // rotation only when not 0
+    expect(hoch.bildschirm.drehung).toBe(270);
+    expect('drehung' in quer.bildschirm).toBe(false);
     expect(hoch.abschaltzeit).toBeNull();
     expect(hoch.playlists[0]!.folien.map((f) => (f.art === 'vorlage' ? null : f.datei))).toEqual([
       SHA('b'),
