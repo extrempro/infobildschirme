@@ -34,9 +34,8 @@ describe('ausFormular', () => {
     });
     // checkbox not sent = no image
     expect(
-      ausFormular('fokus', formular({ produktion: PROD, termine: '0', leer: 'ueberspringen' }))
-        .bild,
-    ).toBe(false);
+      ausFormular('fokus', formular({ produktion: PROD, termine: '0', leer: 'ueberspringen' })),
+    ).toMatchObject({ bild: false });
   });
 
   it('meldet fehlende oder falsche Werte mit verständlichem Text', () => {

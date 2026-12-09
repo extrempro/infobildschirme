@@ -97,7 +97,11 @@ export const spielplanSchema = z.strictObject({
           .max(4),
         /** Image cut for this screen's orientation. */
         bild: z
-          .strictObject({ datei: sha256, nachweis: text(300).nullable(), alt: text(500).nullable() })
+          .strictObject({
+            datei: sha256,
+            nachweis: text(300).nullable(),
+            alt: text(500).nullable(),
+          })
           .nullable(),
       }),
     )

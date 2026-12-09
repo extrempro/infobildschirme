@@ -221,7 +221,9 @@ describe('Vorlagen und Spielplan', () => {
     const vorlage = mitVorlagen() as unknown as { playlists: { folien: { vorlage?: string }[] }[] };
     vorlage.playlists[0]!.folien[2]!.vorlage = 'woche';
     expect(() => manifestPruefen(vorlage)).toThrow();
-    const status = mitVorlagen() as unknown as { spielplan: { termine: { kartenstatus: string }[] } };
+    const status = mitVorlagen() as unknown as {
+      spielplan: { termine: { kartenstatus: string }[] };
+    };
     status.spielplan.termine[0]!.kartenstatus = 'Tickets';
     expect(() => manifestPruefen(status)).toThrow();
     const anzahl = mitVorlagen();

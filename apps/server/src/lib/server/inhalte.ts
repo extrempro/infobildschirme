@@ -585,7 +585,8 @@ export async function getVorlage(
 }
 
 function einstellungenOhneArt(e: VorlageEinstellungen): Record<string, unknown> {
-  const { vorlage: _vorlage, ...rest } = e;
+  const rest: Record<string, unknown> = { ...e };
+  delete rest.vorlage;
   return rest;
 }
 
