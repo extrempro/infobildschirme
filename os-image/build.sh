@@ -299,5 +299,7 @@ if [ "$installer" = 1 ]; then
     exit 1
   fi
   mv -f installer/infobildschirme-installer.raw "$inst_ziel"
+  # Auch der Stick startet nur mit Kernel-Paket.
+  sh ./uki-pruefen.sh "$inst_ziel"
   echo "Fertig: os-image/$inst_ziel – mit balenaEtcher auf einen USB-Stick schreiben, siehe README.md"
 fi
