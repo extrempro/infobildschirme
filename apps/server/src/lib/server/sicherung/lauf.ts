@@ -38,6 +38,11 @@ export interface SicherungsKonfig {
   tar?: string;
 }
 
+/** Text for one log line: answers of the object storage must not start new lines (log injection). */
+export function einzeilig(t: string): string {
+  return t.replace(/[\r\n]+/g, ' ').replace(/\p{Cc}/gu, '');
+}
+
 /**
  * Path of a PostgreSQL client tool: PG_DUMP / PG_RESTORE when set, else the newest version
  * under /usr/lib/postgresql (Debian/Ubuntu; the wrapper in the PATH may choose an older one
@@ -299,7 +304,7 @@ export async function sicherungAusfuehren(
             0,
             300,
           );
-        log(`Sicherung ${ordner}: ${meldung}`);
+        log(`Sicherung ${ordner}: ${einzeilig(meldung)}`);
       }
     }
     await pool.query(
@@ -358,7 +363,7 @@ export async function aufraeumen(
         for (const datei of [DATEI_DB, DATEI_MEDIEN, DATEI_INFO]) {
           await s3Loeschen(k.s3, `${ordner}/${datei}`).catch((err: unknown) =>
             log(
-              `Sicherung ${ordner}: außer Haus nicht gelöscht (${err instanceof Error ? err.message : String(err)})`,
+              `Sicherung ${ordner}: außer Haus nicht gelöscht (${einzeilig(err instanceof Error ? err.message : String(err))})`,
             ),
           );
         }
