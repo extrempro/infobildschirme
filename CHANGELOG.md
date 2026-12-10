@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.31.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Verwaltung › Protokoll:** Einträge nach Zeitraum, Bereich, Art, Ergebnis und Suchbegriff filtern, Details aufklappen, als Excel exportieren (der Export steht selbst im Protokoll). Die Aufbewahrung (30 bis 3650 Tage) lässt sich dort einstellen.
+
 ## [0.30.0] – 2026-12-10
 
 ### Hinzugefügt
