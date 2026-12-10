@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.34.0] – 2026-12-10
+
+### Geändert
+
+- **Medien hochladen:** mehrere Dateien auf einmal, auch per Hineinziehen. Je Datei ein eigener Name, Fortschritt und Meldungen; schon vor dem Hochladen Hinweise, wenn ein Bild für ein Format zu klein ist oder dort nur ein schmaler Ausschnitt bleibt. Eine fehlerhafte Datei hält die anderen nicht auf. Während des Hochladens fragt der Browser, bevor du die Seite verlässt.
+
 ## [0.33.1] – 2026-12-10
 
 ### Hinzugefügt
