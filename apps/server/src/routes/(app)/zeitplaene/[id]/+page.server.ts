@@ -12,7 +12,9 @@ import {
   WOCHEN_VORAUS,
   ZEITZONE,
   zeitreise,
+  zeitpunkt,
 } from '#lib/server/zeitplan-ansicht.ts';
+import { playerWebPfad } from '#lib/server/vorschau.ts';
 import type { PageServerLoad } from './$types';
 
 // Week view, check and time travel of a group (spec 9.1).
@@ -42,6 +44,11 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 
   const gp = await mitInhaltsKontext(a, (c) => gruppenPlan(c, params.id, heute, ende));
   if (!gp) error(404, 'Diese Gruppe gibt es nicht.');
+  const fGewuenscht = url.searchParams.get('format');
+  const format =
+    fGewuenscht === 'quer' || fGewuenscht === 'hoch'
+      ? fGewuenscht
+      : (gp.bildschirme[0]?.ausrichtung ?? 'quer');
   const tage = [];
   for (let d = heute; d <= ende; d = nachDatum(d)) tage.push(tagesVerlauf(gp.plan, d));
 
@@ -56,9 +63,12 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     woche: woche(gp, montag),
     hinweise: pruefen(gp, tage),
     ebenen: EBENE_TEXT,
+    vorschau: playerWebPfad() !== null,
     reise: {
       datum: reiseDatum ?? heute,
       uhrzeit: reiseZeit ?? jetztZeit,
+      format,
+      zeitpunkt: zeitpunkt(reiseDatum ?? heute, reiseZeit ?? jetztZeit).toISOString(),
       ergebnis:
         reiseDatum && reiseZeit
           ? zeitreise(gp, reiseDatum, reiseZeit)

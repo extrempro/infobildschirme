@@ -2,6 +2,15 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Vorschau der Player-Oberfläche in der Zeitreise
+
+- **Dieselbe Oberfläche** wie auf den Playern (`apps/player-web`), keine Nachbildung: Der Server liefert sie unter `/vorschau/player/<Gruppe>/<Format>/` aus und beantwortet dort die lokale Schnittstelle des Agents (Status, Manifest, Lebenszeichen, Medien). Die Oberfläche nutzt dafür nur noch relative Pfade; auf dem Player ändert sich nichts.
+- **Zeit:** Unterhalb von `/vorschau/` nimmt die Oberfläche `?zeit=` als Startzeitpunkt und läuft von dort weiter. Auf dem Player wird der Parameter nie gelesen.
+- **Manifest** wie für einen Bildschirm der Gruppe im gewählten Format, aber mit Vorstellungen und Ausnahmen für das ganze Fenster der Zeitreise (8 Wochen) und ohne Notfall.
+- **Sicherheit:** nur mit Recht „Inhalte“, Gruppe und Medien nur aus sichtbaren Bereichen (RLS), statische Dateien nur aus dem gebauten Ordner (Pfad geprüft, feste Dateitypen). Eigene CSP mit `frame-ancestors 'self'` und `X-Frame-Options: SAMEORIGIN` nur für diese Pfade; alle anderen Seiten bleiben bei `DENY`.
+- Darstellung: Die Oberfläche rendert in Bildschirmgröße (1920 × 1080 bzw. 1080 × 1920) und wird verkleinert, damit Schriftgrößen und Sicherheitsrand wie auf dem Gerät wirken. Der Rahmen ist nicht fokussierbar (`tabindex=-1`); was läuft, steht ohnehin als Text daneben.
+- Betrieb: Das Server-Image enthält die gebaute Oberfläche (`PLAYER_WEB_PFAD`); fehlt sie, entfällt nur die Vorschau.
+
 ## 2026-12 – Kernel-Paket im Image absichern
 
 - Anlass: Ein Bau 0.22.0 hatte kein UKI in der Startpartition. Vermutete Ursache (bekannter Debian-Fehler #1107159): Für `systemd-boot` wurde die signierte Variante installiert, der `linuxx64.efi.stub` fehlt; ohne Stub baut mkosi kein UKI.

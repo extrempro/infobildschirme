@@ -6,6 +6,7 @@
   import type { Folie, Manifest, Playlist } from '@infobildschirme/manifest';
   import { onMount } from 'svelte';
   import { fokusDaten, heuteDaten, zeigbar } from '../lib/vorlagen.ts';
+  import { jetzt } from '../lib/uhr.ts';
   import { medienUrl } from '../lib/wiedergabe.ts';
   import Fokus from './vorlagen/Fokus.svelte';
   import Heute from './vorlagen/Heute.svelte';
@@ -27,17 +28,17 @@
 
   /** Templates follow the clock (dates that have passed disappear). */
   const UHR_MS = 15_000;
-  let uhr = $state(new Date());
+  let uhr = $state(jetzt());
   const hoch = $derived(manifest.bildschirm.ausrichtung === 'hoch');
   const zone = $derived(manifest.bildschirm.zeitzone);
 
   /** Next slide after `index` that can be shown now; null = none. */
   function naechsterZeigbarer(index: number, auchSelbst = false): number | null {
     const n = playlist.folien.length;
-    const jetzt = new Date();
+    const zeitpunkt = jetzt();
     for (let i = auchSelbst ? 0 : 1; i <= n; i++) {
       const k = (index + i) % n;
-      if (zeigbar(manifest, playlist.folien[k]!, jetzt)) return k;
+      if (zeigbar(manifest, playlist.folien[k]!, zeitpunkt)) return k;
     }
     return null;
   }
@@ -101,7 +102,7 @@
     const folie = index === null ? undefined : playlist.folien[index];
     if (folie?.art === 'bild') new Image().src = medienUrl(folie.datei);
     if (folie?.art === 'vorlage' && folie.vorlage === 'fokus') {
-      const bild = fokusDaten(manifest, folie, new Date())?.bild;
+      const bild = fokusDaten(manifest, folie, jetzt())?.bild;
       if (bild) new Image().src = bild.url;
     }
   }
@@ -141,7 +142,7 @@
     }
     planen();
     vorladen(naechsterZeigbarer(start));
-    const takt = setInterval(() => (uhr = new Date()), UHR_MS);
+    const takt = setInterval(() => (uhr = jetzt()), UHR_MS);
     return () => {
       clearTimeout(timer);
       clearTimeout(aufraeumen);

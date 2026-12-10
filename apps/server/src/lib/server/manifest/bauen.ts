@@ -21,7 +21,7 @@ import { freigabenLaden, zielFuer, type Freigabe } from '../update/verteilen.ts'
 
 export const ZEITZONE = 'Europe/Berlin';
 
-interface BildschirmZeile {
+export interface BildschirmZeile {
   id: string;
   bereich_id: string;
   standort_id: string;

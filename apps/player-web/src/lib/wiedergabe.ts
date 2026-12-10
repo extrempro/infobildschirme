@@ -34,7 +34,7 @@ export function playlistSchluessel(p: Playlist): string {
 }
 
 export function medienUrl(sha256: string): string {
-  return `/medien/${sha256}`;
+  return `medien/${sha256}`;
 }
 
 /** „14:05“ in the time zone of the screen. */
