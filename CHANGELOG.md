@@ -8,6 +8,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.23.1] – 2026-12-10
+
+### Behoben
+
+- **Player-Image ohne Kernel-Paket:** Debian 13 kann für `systemd-boot` die signierte Variante installieren, der der UEFI-Stub fehlt. Dann baute mkosi kein Kernel-Paket (UKI), das Update-Paket brach ab („nicht genau ein Kernel-Paket“), und das Image hätte nicht gestartet. `systemd-boot-efi` ist jetzt fest im Image.
+- Der Bau prüft jetzt nach **jedem** Bau, dass genau ein Kernel-Paket in der Startpartition liegt, und bricht sonst mit dem Inhalt der Startpartition ab. Beim Bau im Container landet ein fehlerhaftes Image zur Fehlersuche als `…_fehlerhaft.raw` in `os-image/ausgabe/`.
+
 ## [0.23.0] – 2026-12-10
 
 ### Hinzugefügt

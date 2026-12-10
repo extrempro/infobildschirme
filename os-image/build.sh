@@ -262,6 +262,8 @@ if [ ! -f "$ziel" ]; then
   echo "Fehler: mkosi hat kein Image erzeugt (infobildschirme-player.raw fehlt)." >&2
   exit 1
 fi
+# Ohne Kernel-Paket (UKI) startet das Image nicht: lieber hier abbrechen.
+sh ./uki-pruefen.sh "$ziel"
 echo "Fertig: os-image/$ziel – auf den Datenträger schreiben, siehe README.md"
 
 # Update-Paket (optional): Systempartition und Kernel-Paket dieser Version, unsigniert.

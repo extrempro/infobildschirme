@@ -2,6 +2,12 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Kernel-Paket im Image absichern
+
+- Anlass: Ein Bau 0.22.0 hatte kein UKI in der Startpartition. Vermutete Ursache (bekannter Debian-Fehler #1107159): Für `systemd-boot` wurde die signierte Variante installiert, der `linuxx64.efi.stub` fehlt; ohne Stub baut mkosi kein UKI.
+- `systemd-boot-efi` steht deshalb ausdrücklich in `mkosi.conf`, und `build.sh` prüft nach jedem Bau mit `uki-pruefen.sh`, dass genau ein UKI vorhanden ist. Ein Image ohne UKI würde nicht starten; ein abgebrochener Bau ist besser als ein Gerät, das nach dem Aufspielen hängt.
+- Beim Bau im Container wird ein fehlerhaftes Image als `…_fehlerhaft.raw` abgelegt, damit man nachsehen kann, ohne neu zu bauen.
+
 ## 2026-12 – Wochenansicht, Prüfung, Zeitreise
 
 - **Darstellung** (abgestimmt): Ergebnis-Leiste je Tag, die Ebenen aufklappbar (`details`, ohne Skript bedienbar). Unter „Ebenen“ verstehen wir die Stufen der Auflösung (Spec 9.2).

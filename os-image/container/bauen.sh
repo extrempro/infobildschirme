@@ -42,8 +42,22 @@ cd /work
 # Werkzeuge baut mkosi in einem eigenen Baum; so hängt der Bau nicht von diesem Container ab.
 # Der Baum kommt aus Debian stable (trixie), nicht aus testing (Vorgabe von mkosi): In testing
 # fallen immer wieder Pakete weg, die mkosi für den Baum verlangt (12/2026: dnf).
+status=0
 MKOSI_ARGS="--tools-tree=default --tools-tree-release=trixie --cache-directory=/cache/mkosi --incremental=yes --package-cache-dir=/cache/pakete" \
-  sh os-image/build.sh "$@"
+  sh os-image/build.sh "$@" || status=$?
+if [ "$status" -ne 0 ]; then
+  # Zur Fehlersuche das Image trotzdem ablegen, deutlich als fehlerhaft benannt.
+  for art in player installer; do
+    datei="infobildschirme-${art}_${version}.raw"
+    [ -f "os-image/$datei" ] || continue
+    cp "os-image/$datei" "/ausgabe/${datei%.raw}_fehlerhaft.raw"
+    if [ -n "${HOST_UID:-}" ]; then
+      chown "${HOST_UID}:${HOST_GID:-$HOST_UID}" "/ausgabe/${datei%.raw}_fehlerhaft.raw"
+    fi
+    echo "Nur zur Fehlersuche, nicht aufspielen: os-image/ausgabe/${datei%.raw}_fehlerhaft.raw" >&2
+  done
+  exit "$status"
+fi
 
 for art in player installer; do
   datei="infobildschirme-${art}_${version}.raw"
