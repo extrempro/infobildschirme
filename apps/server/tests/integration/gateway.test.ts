@@ -122,6 +122,36 @@ function holen(
   });
 }
 
+/** POST over mTLS (upload of a diagnosis command); returns the status. */
+function senden(
+  p: { keyPem: string; zertifikat?: string },
+  pfad: string,
+  kopf: Record<string, string>,
+  body: Buffer | string,
+): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const req = request(
+      {
+        host: 'localhost',
+        port: gateway.port,
+        path: pfad,
+        method: 'POST',
+        key: p.keyPem,
+        cert: p.zertifikat,
+        ca: root.certPem,
+        minVersion: 'TLSv1.3',
+        headers: kopf,
+      },
+      (res) => {
+        res.resume();
+        res.on('end', () => resolve(res.statusCode ?? 0));
+      },
+    );
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
 function naechsteNachricht(ws: WebSocket): Promise<Record<string, unknown>> {
   return new Promise((resolve) => ws.once('message', (d) => resolve(JSON.parse(d.toString()))));
 }
@@ -435,6 +465,75 @@ describe('Gateway mit mTLS', () => {
       [befehlId],
     );
     expect(log.rows).toEqual([{ ergebnis: 'ok' }]);
+    ws.close();
+    await geschlossen(ws);
+  });
+
+  it('Screenshot und Logs: nur zum gesendeten Befehl dieser Art, geprüft und einmal', async () => {
+    const p = await player;
+    const ws = await verbinden(p);
+    await warten(
+      async () => gateway.verbunden().length,
+      (n) => n === 1,
+    );
+    const ziel = { id: p.bildschirmId!, bereich_id: voll.bereiche[0]!, name: 'Foyer links' };
+    const befehl = async (art: 'screenshot' | 'logs') => {
+      const nachricht = naechsteNachricht(ws);
+      const id = await withContext(db.appPool, voll, (c) => sendBefehl(c, ziel, art, admin, null));
+      expect(await nachricht).toMatchObject({ typ: 'command', id, befehl: art });
+      return id;
+    };
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(100, 1)]);
+
+    const shot = await befehl('screenshot');
+    const typ = { 'Content-Type': 'image/jpeg' };
+    expect(await senden(p, '/v1/screenshot', { ...typ }, jpeg)).toBe(400); // without command
+    expect(await senden(p, '/v1/screenshot', { ...typ, 'X-Befehl': shot }, 'kein jpeg')).toBe(415);
+    expect(await senden(p, '/v1/logs', { 'X-Befehl': shot }, '{"zeilen":[]}')).toBe(409);
+    expect(await senden(p, '/v1/screenshot', { ...typ, 'X-Befehl': shot }, jpeg)).toBe(204);
+    expect(await senden(p, '/v1/screenshot', { ...typ, 'X-Befehl': shot }, jpeg)).toBe(409);
+    const s = await db.owner.query<{ groesse: number; daten: Buffer }>(
+      'SELECT groesse, daten FROM screenshots WHERE befehl_id = $1',
+      [shot],
+    );
+    expect(s.rows[0]!.groesse).toBe(jpeg.length);
+    expect(s.rows[0]!.daten.equals(jpeg)).toBe(true);
+    // Too large: refused before it is read
+    expect(
+      await senden(
+        p,
+        '/v1/screenshot',
+        { ...typ, 'X-Befehl': shot },
+        Buffer.alloc(6 * 1024 * 1024),
+      ),
+    ).toBe(413);
+
+    const logs = await befehl('logs');
+    const zeile = { t: '2027-01-13T09:00:00Z', p: 4, q: 'kernel', m: 'firmware: failed to load' };
+    expect(
+      await senden(
+        p,
+        '/v1/logs',
+        { 'X-Befehl': logs },
+        JSON.stringify({ zeilen: [{ ...zeile, x: 1 }] }),
+      ),
+    ).toBe(400);
+    expect(await senden(p, '/v1/logs', { 'X-Befehl': logs }, 'kaputt')).toBe(400);
+    expect(
+      await senden(p, '/v1/logs', { 'X-Befehl': logs }, JSON.stringify({ zeilen: [zeile] })),
+    ).toBe(204);
+    const l = await db.owner.query('SELECT zeilen FROM player_logs WHERE befehl_id = $1', [logs]);
+    expect(l.rows[0]!.zeilen).toEqual([zeile]);
+
+    // The app reads them only with full view (IT)
+    const ohne = await withContext(
+      db.appPool,
+      { bereiche: voll.bereiche, voll: false },
+      async (c) =>
+        (await c.query('SELECT 1 FROM screenshots UNION ALL SELECT 1 FROM player_logs')).rowCount,
+    );
+    expect(ohne).toBe(0);
+    for (const id of [shot, logs]) ws.send(JSON.stringify({ v: 1, typ: 'ack', id, ok: true }));
     ws.close();
     await geschlossen(ws);
   });

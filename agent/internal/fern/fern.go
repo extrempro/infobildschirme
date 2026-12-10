@@ -1,0 +1,238 @@
+// Package fern carries out the remote diagnosis commands (spec 6.3): a screenshot of the
+// display and the logs of the last hour, uploaded to the gateway (mTLS) for the command.
+// Programs and arguments are fixed; nothing configurable is executed.
+package fern
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+)
+
+const (
+	// MaxScreenshot is the largest screenshot accepted (the gateway has the same limit).
+	MaxScreenshot = 5 << 20
+	// MaxZeilen and MaxText limit the log upload.
+	MaxZeilen = 3000
+	MaxText   = 400
+	// ScreenshotUnit takes the picture as the kiosk user (polkit allows the agent to start it).
+	ScreenshotUnit = "infobildschirme-screenshot.service"
+	ScreenshotFile = "/run/infobildschirme-bild/screenshot.jpg"
+)
+
+// Units whose journal goes to the server, besides the VPN services of the image.
+var Units = []string{
+	"infobildschirme-agent.service",
+	"infobildschirme-kiosk.service",
+	"infobildschirme-update.service",
+	"infobildschirme-gesund.service",
+	"infobildschirme-vpn-anmelden.service",
+	"systemd-networkd.service",
+	"iwd.service",
+}
+
+var unitRe = regexp.MustCompile(`^[A-Za-z0-9@._-]{1,80}\.service$`)
+
+// Runner runs a fixed program; replaceable in tests.
+type Runner func(ctx context.Context, name string, args ...string) ([]byte, error)
+
+// Run is the real runner (no shell): only the two fixed programs.
+func Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+	switch name {
+	case "systemctl":
+		return exec.CommandContext(ctx, "systemctl", args...).Output()
+	case "journalctl":
+		return exec.CommandContext(ctx, "journalctl", args...).Output()
+	default:
+		return nil, errors.New("Programm nicht erlaubt")
+	}
+}
+
+// Diagnose holds what the commands need.
+type Diagnose struct {
+	HTTP    *http.Client
+	BaseURL string
+	Run     Runner
+	// File is where the screenshot service writes; Stat and Read are replaceable in tests.
+	File     string
+	ReadFile func(string) ([]byte, error)
+	Stat     func(string) (os.FileInfo, error)
+	Now      func() time.Time
+	// VPNUnits are added to Units (checked names).
+	VPNUnits []string
+}
+
+func (d *Diagnose) now() time.Time {
+	if d.Now != nil {
+		return d.Now()
+	}
+	return time.Now()
+}
+
+// Screenshot asks the screenshot service for a picture and uploads it for command `id`.
+func (d *Diagnose) Screenshot(ctx context.Context, id string) error {
+	start := d.now().Add(-time.Second)
+	if _, err := d.Run(ctx, "systemctl", "start", ScreenshotUnit); err != nil {
+		return errors.New("Screenshot nicht möglich: Dienst für Bildschirmfotos fehlgeschlagen")
+	}
+	file := d.File
+	if file == "" {
+		file = ScreenshotFile
+	}
+	info, err := d.Stat(file)
+	if err != nil || info.ModTime().Before(start) {
+		return errors.New("Screenshot nicht möglich: kein neues Bild")
+	}
+	if info.Size() <= 0 || info.Size() > MaxScreenshot {
+		return errors.New("Screenshot zu groß oder leer")
+	}
+	raw, err := d.ReadFile(file)
+	if err != nil {
+		return errors.New("Screenshot nicht lesbar")
+	}
+	if len(raw) < 3 || raw[0] != 0xFF || raw[1] != 0xD8 || raw[2] != 0xFF {
+		return errors.New("Screenshot ist kein JPEG")
+	}
+	return d.upload(ctx, "/v1/screenshot", id, "image/jpeg", raw)
+}
+
+// Zeile is one log line for the server.
+type Zeile struct {
+	// T is the time (RFC 3339, UTC), P the syslog priority (0 emerg … 7 debug).
+	T string `json:"t"`
+	P int    `json:"p"`
+	// Q is the source: unit or "kernel".
+	Q string `json:"q"`
+	M string `json:"m"`
+}
+
+// Logs collects the journal of the last hour (own units at all levels, kernel from
+// warnings) and uploads it for command `id`.
+func (d *Diagnose) Logs(ctx context.Context, id string) error {
+	units := append([]string{}, Units...)
+	for _, u := range d.VPNUnits {
+		if unitRe.MatchString(u) {
+			units = append(units, u)
+		}
+	}
+	args := []string{"--no-pager", "-o", "json", "--since", "-1h"}
+	for _, u := range units {
+		args = append(args, "-u", u)
+	}
+	eigen, err := d.Run(ctx, "journalctl", args...)
+	if err != nil {
+		return errors.New("Logs nicht lesbar (journalctl)")
+	}
+	kernel, err := d.Run(ctx, "journalctl", "--no-pager", "-o", "json", "--since", "-1h", "-k", "-p", "warning")
+	if err != nil {
+		kernel = nil // kernel messages are optional
+	}
+	zeilen := append(Parse(eigen, ""), Parse(kernel, "kernel")...)
+	sort.SliceStable(zeilen, func(i, j int) bool { return zeilen[i].T < zeilen[j].T })
+	if len(zeilen) > MaxZeilen {
+		zeilen = zeilen[len(zeilen)-MaxZeilen:]
+	}
+	raw, err := json.Marshal(map[string]any{"zeilen": zeilen})
+	if err != nil {
+		return err
+	}
+	return d.upload(ctx, "/v1/logs", id, "application/json", raw)
+}
+
+// Parse reads `journalctl -o json` output. Messages that are not text (byte arrays) are
+// marked; control characters except tab are removed, long messages shortened.
+func Parse(raw []byte, quelle string) []Zeile {
+	var out []Zeile
+	sc := bufio.NewScanner(bytes.NewReader(raw))
+	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+	for sc.Scan() {
+		var e map[string]json.RawMessage
+		if json.Unmarshal(sc.Bytes(), &e) != nil {
+			continue
+		}
+		var ts, prio, unit, ident, msg string
+		_ = json.Unmarshal(e["__REALTIME_TIMESTAMP"], &ts)
+		_ = json.Unmarshal(e["PRIORITY"], &prio)
+		_ = json.Unmarshal(e["_SYSTEMD_UNIT"], &unit)
+		_ = json.Unmarshal(e["SYSLOG_IDENTIFIER"], &ident)
+		if json.Unmarshal(e["MESSAGE"], &msg) != nil {
+			msg = "[keine Textmeldung]"
+		}
+		us, err := strconv.ParseInt(ts, 10, 64)
+		if err != nil {
+			continue
+		}
+		p, err := strconv.Atoi(prio)
+		if err != nil || p < 0 || p > 7 {
+			p = 6
+		}
+		q := quelle
+		if q == "" {
+			q = unit
+			if q == "" {
+				q = ident
+			}
+		}
+		out = append(out, Zeile{
+			T: time.UnixMicro(us).UTC().Format(time.RFC3339Nano),
+			P: p,
+			Q: bereinigen(q, 80),
+			M: bereinigen(msg, MaxText),
+		})
+	}
+	return out
+}
+
+func bereinigen(s string, max int) string {
+	if !utf8.ValidString(s) {
+		s = strings.ToValidUTF8(s, "?")
+	}
+	s = strings.Map(func(r rune) rune {
+		if r == '\t' {
+			return ' '
+		}
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
+	if utf8.RuneCountInString(s) > max {
+		s = string([]rune(s)[:max-1]) + "…"
+	}
+	return s
+}
+
+func (d *Diagnose) upload(ctx context.Context, pfad, id, typ string, body []byte) error {
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.BaseURL+pfad, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", typ)
+	req.Header.Set("X-Befehl", id)
+	res, err := d.HTTP.Do(req)
+	if err != nil {
+		return errors.New("Hochladen fehlgeschlagen: Gateway nicht erreichbar")
+	}
+	defer res.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
+	if res.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("Hochladen fehlgeschlagen: Gateway antwortet mit %d", res.StatusCode)
+	}
+	return nil
+}

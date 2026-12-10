@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withContext } from '../../src/lib/server/db/context.ts';
 import { writeAudit } from '../../src/lib/server/audit.ts';
-import { messwerteBereinigen } from '../../src/lib/server/jobs/auftraege.ts';
+import { diagnoseBereinigen, messwerteBereinigen } from '../../src/lib/server/jobs/auftraege.ts';
 import { ereignisse, listFlotte, messwertVerlauf } from '../../src/lib/server/flotte.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
@@ -131,6 +131,35 @@ describe('Latenz im Verlauf (Migration 0016)', () => {
     await heartbeat({ temperatur_c: 50, latenz_ms: 23, netz: { art: 'kabel' } });
     const r = await als([oeffentlich], (c) => messwertVerlauf(c, bildschirm));
     expect(r.at(-1)).toMatchObject({ temperatur_c: 50, latenz_ms: 23 });
+  });
+});
+
+describe('Screenshots und Logs (Migration 0017)', () => {
+  it('löscht Screenshots nach 30 und Logs nach 14 Tagen; die App kann nichts schreiben', async () => {
+    await db.owner.query(
+      `INSERT INTO screenshots (bildschirm_id, zeit, mime, groesse, daten) VALUES
+         ($1, now() - interval '31 days', 'image/jpeg', 1, '\\xff'),
+         ($1, now() - interval '20 days', 'image/jpeg', 1, '\\xff')`,
+      [bildschirm],
+    );
+    await db.owner.query(
+      `INSERT INTO player_logs (bildschirm_id, zeit, zeilen) VALUES
+         ($1, now() - interval '15 days', '[]'), ($1, now() - interval '1 day', '[]')`,
+      [bildschirm],
+    );
+    expect(await diagnoseBereinigen(db.jobsPool)).toBe(2);
+    expect((await db.owner.query('SELECT 1 FROM screenshots')).rowCount).toBe(1);
+    expect((await db.owner.query('SELECT 1 FROM player_logs')).rowCount).toBe(1);
+    await expect(
+      als([oeffentlich], (c) => c.query('DELETE FROM screenshots'), true),
+    ).rejects.toThrow(/permission denied/);
+    // Only the IT (full view) sees them
+    expect((await als([oeffentlich], (c) => c.query('SELECT 1 FROM screenshots'))).rowCount).toBe(
+      0,
+    );
+    expect(
+      (await als([oeffentlich], (c) => c.query('SELECT 1 FROM screenshots'), true)).rowCount,
+    ).toBe(1);
   });
 });
 

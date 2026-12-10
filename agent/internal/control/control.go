@@ -94,6 +94,10 @@ type Control struct {
 	// DisplayDir holds files the kiosk reads at its start (readable by the kiosk user):
 	// "drehung" with the rotation in degrees. Empty = no rotation support.
 	DisplayDir string
+	// Screenshot and Logs carry out the diagnosis commands (upload for command id);
+	// nil = not available on this device.
+	Screenshot func(ctx context.Context, id string) error
+	Logs       func(ctx context.Context, id string) error
 
 	mu            sync.Mutex
 	zustand       string
@@ -237,8 +241,24 @@ func (c *Control) Status() Status {
 }
 
 // Execute carries out a command from the server and returns the result for the ack.
-func (c *Control) Execute(befehl string) (ok bool, meldung string) {
+// Screenshot and logs take some seconds (upload); the gateway client runs commands outside
+// its read loop.
+func (c *Control) Execute(id, befehl string) (ok bool, meldung string) {
 	switch befehl {
+	case "screenshot", "logs":
+		run := c.Screenshot
+		if befehl == "logs" {
+			run = c.Logs
+		}
+		if run == nil {
+			return false, "Auf diesem Gerät nicht eingerichtet"
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		defer cancel()
+		if err := run(ctx, id); err != nil {
+			return false, err.Error()
+		}
+		return true, ""
 	case "neu_laden":
 		c.mu.Lock()
 		c.reload++

@@ -139,6 +139,19 @@ export async function messwerteBereinigen(pool: Pool, tage = MESSWERTE_TAGE): Pr
   return Number(r.rows[0]?.n ?? 0);
 }
 
+/** Screenshots after 30 days, player logs after 14 days (spec 16). */
+export async function diagnoseBereinigen(
+  pool: Pool,
+  screenshotTage = 30,
+  logTage = 14,
+): Promise<number> {
+  const r = await pool.query<{ n: string }>('SELECT diagnose_bereinigen($1, $2) AS n', [
+    screenshotTage,
+    logTage,
+  ]);
+  return Number(r.rows[0]?.n ?? 0);
+}
+
 export async function kopplungenAufraeumen(pool: Pool): Promise<number> {
   const r = await pool.query<{ n: string }>('SELECT kopplungen_aufraeumen() AS n');
   return Number(r.rows[0]?.n ?? 0);

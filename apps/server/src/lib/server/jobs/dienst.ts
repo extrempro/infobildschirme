@@ -12,6 +12,7 @@ import {
   manifesteAktualisieren,
   mediumArt,
   mediumUmrechnen,
+  diagnoseBereinigen,
   messwerteBereinigen,
   protokollBereinigen,
   type Log,
@@ -32,6 +33,8 @@ export const QUEUES = {
   'protokoll.bereinigen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 60 },
   // Readings for the diagnosis curves: 14 days (spec 12.1, technical data)
   'messwerte.bereinigen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 60 },
+  // Screenshots after 30 days, player logs after 14 days (spec 16)
+  'diagnose.bereinigen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 600 },
   'kopplungen.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 60 },
   'anmeldung.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 60 },
   'dateien.aufraeumen': { expireInSeconds: 30 * 60, retryLimit: 2, retryDelay: 300 },
@@ -48,6 +51,7 @@ export type QueueName = keyof typeof QUEUES;
 const ZEITPLAENE: [QueueName, string][] = [
   ['protokoll.bereinigen', '7 * * * *'],
   ['messwerte.bereinigen', '37 * * * *'],
+  ['diagnose.bereinigen', '47 3 * * *'],
   ['kopplungen.aufraeumen', '17 * * * *'],
   ['anmeldung.aufraeumen', '27 * * * *'],
   ['dateien.aufraeumen', '40 3 * * *'],
@@ -152,6 +156,9 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
   let signierer = o.signierer;
   await boss.work('manifest.bauen', { localConcurrency: 1 }, async () => {
     await manifesteAktualisieren(pool, signierer, log);
+  });
+  await boss.work('diagnose.bereinigen', async () => {
+    await diagnoseBereinigen(pool);
   });
   await boss.work('messwerte.bereinigen', async () => {
     await messwerteBereinigen(pool);

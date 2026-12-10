@@ -269,6 +269,8 @@ const BEFEHL_TEXT: Record<string, string> = {
   neu_laden: 'Seite neu laden',
   neu_starten: 'Player neu starten',
   identifizieren: 'Identifizieren',
+  screenshot: 'Screenshot',
+  logs: 'Logs',
 };
 const BEFEHL_STATUS: Record<string, string> = {
   ok: 'ausgeführt',
@@ -362,4 +364,102 @@ export async function diagnoseKopf(
     netz: netzAus(r.messwerte),
     wiedergabe: wiedergabeAus(r.messwerte),
   };
+}
+
+// ---------- Screenshot and logs (step 3, only the IT: RLS app_voll) ----------
+
+export interface ScreenshotKopf {
+  id: string;
+  zeit: Date;
+  groesse: number;
+}
+
+export async function letzterScreenshot(
+  c: PoolClient,
+  bildschirmId: string,
+): Promise<ScreenshotKopf | null> {
+  const { rows } = await c.query<ScreenshotKopf>(
+    `SELECT id, zeit, groesse FROM screenshots WHERE bildschirm_id = $1
+      ORDER BY zeit DESC LIMIT 1`,
+    [bildschirmId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function screenshotDaten(
+  c: PoolClient,
+  bildschirmId: string,
+  id: string,
+): Promise<{ daten: Buffer; zeit: Date } | null> {
+  const { rows } = await c.query<{ daten: Buffer; zeit: Date }>(
+    'SELECT daten, zeit FROM screenshots WHERE id = $1 AND bildschirm_id = $2',
+    [id, bildschirmId],
+  );
+  return rows[0] ?? null;
+}
+
+export interface LogZeile {
+  t: string;
+  p: number;
+  q: string;
+  m: string;
+}
+
+export interface Logs {
+  id: string;
+  zeit: Date;
+  zeilen: LogZeile[];
+}
+
+export async function letzteLogs(
+  c: PoolClient,
+  bildschirmId: string,
+  id?: string,
+): Promise<Logs | null> {
+  const { rows } = await c.query<Logs>(
+    `SELECT id, zeit, zeilen FROM player_logs WHERE bildschirm_id = $1
+        AND ($2::uuid IS NULL OR id = $2)
+      ORDER BY zeit DESC LIMIT 1`,
+    [bildschirmId, id ?? null],
+  );
+  return rows[0] ?? null;
+}
+
+export const PRIORITAET_TEXT = [
+  'Notfall',
+  'Alarm',
+  'Kritisch',
+  'Fehler',
+  'Warnung',
+  'Hinweis',
+  'Info',
+  'Debug',
+] as const;
+
+export type LogFilter = 'alle' | 'warnungen' | 'fehler';
+
+/** Lines of a filter: warnings and errors (priority ≤ 4) or only errors (≤ 3). */
+export function logFilter(zeilen: readonly LogZeile[], f: LogFilter): LogZeile[] {
+  if (f === 'alle') return [...zeilen];
+  const grenze = f === 'fehler' ? 3 : 4;
+  return zeilen.filter((z) => z.p <= grenze);
+}
+
+/** Plain text for the download: time (Europe/Berlin), level, source, message. */
+export function logText(zeilen: readonly LogZeile[]): string {
+  const fmt = new Intl.DateTimeFormat('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    timeZone: 'Europe/Berlin',
+  });
+  return zeilen
+    .map(
+      (z) =>
+        `${fmt.format(new Date(z.t))}  ${(PRIORITAET_TEXT[z.p] ?? String(z.p)).padEnd(8)}  ${z.q}  ${z.m}`,
+    )
+    .join('\n');
 }

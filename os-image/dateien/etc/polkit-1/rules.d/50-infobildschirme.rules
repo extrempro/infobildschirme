@@ -1,6 +1,6 @@
-// Der Agent darf den Player neu starten, den Kiosk-Dienst neu starten und ein geprüftes
-// Image-Update einspielen lassen (infobildschirme-update.service prüft selbst noch einmal) –
-// sonst nichts.
+// Der Agent darf den Player neu starten, den Kiosk-Dienst neu starten, ein geprüftes
+// Image-Update einspielen lassen (infobildschirme-update.service prüft selbst noch einmal) und
+// ein Bildschirmfoto für die Diagnose aufnehmen lassen – sonst nichts.
 polkit.addRule(function (action, subject) {
   if (subject.user !== "infobildschirme-agent") return;
   if (action.id === "org.freedesktop.login1.reboot" || action.id === "org.freedesktop.login1.reboot-multiple-sessions") {
@@ -16,6 +16,13 @@ polkit.addRule(function (action, subject) {
   if (
     action.id === "org.freedesktop.systemd1.manage-units" &&
     action.lookup("unit") === "infobildschirme-update.service" &&
+    action.lookup("verb") === "start"
+  ) {
+    return polkit.Result.YES;
+  }
+  if (
+    action.id === "org.freedesktop.systemd1.manage-units" &&
+    action.lookup("unit") === "infobildschirme-screenshot.service" &&
     action.lookup("verb") === "start"
   ) {
     return polkit.Result.YES;

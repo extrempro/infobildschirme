@@ -18,6 +18,9 @@ ExecStart=/usr/local/bin/infobildschirme-agent
 Restart=always
 RestartSec=5
 # Der Agent braucht nur sein Datenverzeichnis, das Netz und die Messwerte aus /sys und /proc.
+# Logs für die Diagnose (Spec 6.3): journalctl mit fester Auswahl der Dienste; nur diese
+# verlassen das Gerät.
+SupplementaryGroups=systemd-journal
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

@@ -40,7 +40,20 @@
     neu_laden: 'Seite neu laden',
     neu_starten: 'Player neu starten',
     identifizieren: 'Identifizieren',
+    screenshot: 'Screenshot',
+    logs: 'Logs',
   } as const;
+  const uhr = new Intl.DateTimeFormat('de-DE', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    timeZone: 'Europe/Berlin',
+  });
+  const LOG_FILTER = [
+    ['alle', 'Alle'],
+    ['warnungen', 'Warnungen und Fehler'],
+    ['fehler', 'Nur Fehler'],
+  ] as const;
   const ERGEBNIS_TEXT = {
     offen: 'Wartet',
     gesendet: 'Gesendet',
@@ -271,46 +284,107 @@
           </tbody>
         </table>
       {/if}
-      <p class="sg-meta">
-        Aus dem Protokoll und dem Verlauf der Meldungen. Logs des Players folgen mit einem späteren
-        Schritt.
-      </p>
+      <p class="sg-meta">Aus dem Protokoll und dem Verlauf der Meldungen.</p>
+
+      <h3 id="logs-titel">Logs des Players</h3>
+      {#if data.darfSteuern}
+        <form method="POST" action="?reiter=ereignisse&/befehl" class="knoepfe" use:enhance>
+          <button class="sg-btn sg-btn--secondary" name="befehl" value="logs">
+            Logs der letzten Stunde anfordern
+          </button>
+        </form>
+      {/if}
+      {#if data.logs}
+        <p class="sg-meta">
+          Stand {datumZeit(data.logs.zeit)} · {data.logs.anzahl.toLocaleString('de-DE')} Zeilen ·
+          <a href={`/bildschirme/${z.id}/diagnose/logs/${data.logs.id}`} download>Herunterladen</a>
+        </p>
+        <nav class="reiter" aria-label="Logs filtern">
+          {#each LOG_FILTER as [wert, text] (wert)}
+            <a
+              class="sg-pill"
+              href={`?reiter=ereignisse&log=${wert}`}
+              aria-current={data.logs.filter === wert ? 'page' : undefined}
+            >
+              {text}
+            </a>
+          {/each}
+        </nav>
+        {#if data.logs.zeilen.length === 0}
+          <p class="sg-meta">Keine Zeilen für diese Auswahl.</p>
+        {:else}
+          <ol class="logs" aria-labelledby="logs-titel">
+            {#each data.logs.zeilen as l, i (i)}
+              <li class:warnung={l.p <= 4}>
+                <span class="sg-meta">{uhr.format(new Date(l.t))} · {l.stufe} · {l.q}</span>
+                <span class="log-text">{l.m}</span>
+              </li>
+            {/each}
+          </ol>
+        {/if}
+      {:else}
+        <p class="sg-meta">Noch keine Logs angefordert. Sie bleiben 14 Tage gespeichert.</p>
+      {/if}
     {/if}
   </section>
 
-  <section class="karte" aria-labelledby="fern-titel">
-    <h2 id="fern-titel">Fernaktionen</h2>
-    {#if data.darfSteuern}
-      <form method="POST" action={`?reiter=${data.reiter}&/befehl`} class="knoepfe" use:enhance>
-        <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_laden">
-          Seite neu laden
-        </button>
-        <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_starten">
-          Player neu starten
-        </button>
-        <button class="sg-btn sg-btn--secondary" name="befehl" value="identifizieren">
-          Identifizieren
-        </button>
-      </form>
-      <p class="sg-meta">Jede Aktion steht mit Person und Zeit im Protokoll.</p>
-    {:else}
-      <p class="sg-meta">Kein aktives Gerät.</p>
-    {/if}
-    {#if data.befehle.length}
-      <h3>Letzte Befehle</h3>
-      <ul class="befehle">
-        {#each data.befehle as x (x.id)}
-          <li>
-            <strong>{BEFEHL_TEXT[x.art]}</strong> · {ERGEBNIS_TEXT[x.status]}
-            <span class="sg-meta block">
-              {datumZeit(x.erstellt_am)}{#if x.meldung}
-                · {x.meldung}{/if}
-            </span>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </section>
+  <div class="seite">
+    <section class="karte" aria-labelledby="shot-titel">
+      <h2 id="shot-titel">Screenshot</h2>
+      <p class="sg-meta">Was der Bildschirm tatsächlich zeigt.</p>
+      {#if data.screenshot}
+        <img
+          class="screenshot"
+          src={`/bildschirme/${z.id}/diagnose/screenshot/${data.screenshot.id}`}
+          alt={`Screenshot von ${z.name}, ${datumZeit(data.screenshot.zeit)}`}
+        />
+        <p class="sg-meta">Aufgenommen {datumZeit(data.screenshot.zeit)} · 30 Tage gespeichert</p>
+      {:else}
+        <p class="sg-meta">Noch kein Screenshot.</p>
+      {/if}
+      {#if data.darfSteuern}
+        <form method="POST" action={`?reiter=${data.reiter}&/befehl`} class="knoepfe" use:enhance>
+          <button class="sg-btn sg-btn--secondary" name="befehl" value="screenshot">
+            Neuen Screenshot anfordern
+          </button>
+        </form>
+      {/if}
+    </section>
+
+    <section class="karte" aria-labelledby="fern-titel">
+      <h2 id="fern-titel">Fernaktionen</h2>
+      {#if data.darfSteuern}
+        <form method="POST" action={`?reiter=${data.reiter}&/befehl`} class="knoepfe" use:enhance>
+          <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_laden">
+            Seite neu laden
+          </button>
+          <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_starten">
+            Player neu starten
+          </button>
+          <button class="sg-btn sg-btn--secondary" name="befehl" value="identifizieren">
+            Identifizieren
+          </button>
+        </form>
+        <p class="sg-meta">Jede Aktion steht mit Person und Zeit im Protokoll.</p>
+      {:else}
+        <p class="sg-meta">Kein aktives Gerät.</p>
+      {/if}
+      {#if data.befehle.length}
+        <h3>Letzte Befehle</h3>
+        <ul class="befehle">
+          {#each data.befehle as x (x.id)}
+            <li>
+              <strong>{BEFEHL_TEXT[x.art]}</strong> · {ERGEBNIS_TEXT[x.status]}
+              <span class="sg-meta block">
+                {datumZeit(x.erstellt_am)}{#if x.meldung}
+                  · {x.meldung}{/if}
+              </span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+  </div>
 </div>
 
 <style>
@@ -364,6 +438,49 @@
     .daten dd {
       margin-bottom: var(--space-2);
     }
+  }
+  .seite {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .seite .karte {
+    margin-bottom: 0;
+  }
+  .screenshot {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-md);
+    background: var(--preview-ground);
+    margin: var(--space-2) 0;
+  }
+  .logs {
+    list-style: none;
+    margin: var(--space-2) 0 0;
+    padding: var(--space-2) var(--space-3);
+    background: var(--surface-subtle);
+    border-radius: var(--radius-md);
+    font-family: var(--type-log-family);
+    font-size: var(--type-log-size);
+    line-height: var(--type-log-line);
+  }
+  .logs li {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-1) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .logs li:last-child {
+    border-bottom: 0;
+  }
+  .logs li.warnung .log-text {
+    color: var(--danger-ink);
+    font-weight: 600;
+  }
+  .log-text {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
   }
   .knoepfe {
     display: flex;

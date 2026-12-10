@@ -7,10 +7,12 @@ import { createServer, type Server } from 'node:https';
 import type { TLSSocket } from 'node:tls';
 import pg from 'pg';
 import { WebSocket, WebSocketServer } from 'ws';
+import { z } from 'zod';
 import { dateiPfad } from '../medien/ablage.ts';
 import { RateLimiter } from '../ratelimit.ts';
 import {
   commandNachricht,
+  logsSchema,
   manifestNachricht,
   MAX_NACHRICHT_BYTES,
   parseEingehend,
@@ -22,6 +24,11 @@ const CLIENT_AUTH_OID = '1.3.6.1.5.5.7.3.2';
 export const PFAD = '/v1/verbinden';
 export const MANIFEST_PFAD = '/v1/manifest';
 export const DATEI_PFAD = /^\/v1\/dateien\/([0-9a-f]{64})$/;
+/** Uploads for diagnosis commands (spec 6.3) with their size limits. */
+export const HOCHLADEN = {
+  '/v1/screenshot': 5 * 1024 * 1024,
+  '/v1/logs': 2 * 1024 * 1024,
+} as const;
 
 export interface GatewayOptions {
   /** Server certificate of the gateway and the CA chain for checking device certificates. */
@@ -178,11 +185,84 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
     });
   }
 
+  /** Reads a request body up to `max` bytes; null when it is larger. */
+  function koerper(req: import('node:http').IncomingMessage, max: number): Promise<Buffer | null> {
+    return new Promise((resolve, reject) => {
+      const teile: Buffer[] = [];
+      let n = 0;
+      req.on('data', (c: Buffer) => {
+        n += c.length;
+        if (n > max) {
+          resolve(null);
+          req.destroy();
+          return;
+        }
+        teile.push(c);
+      });
+      req.once('end', () => resolve(Buffer.concat(teile)));
+      req.once('error', reject);
+    });
+  }
+
+  /**
+   * Screenshot or logs for a command sent to this player (spec 6.3). Only for a command of
+   * that kind that is waiting for its result; JPEG checked by content, logs against the schema.
+   */
+  async function hochladen(
+    pfad: keyof typeof HOCHLADEN,
+    req: import('node:http').IncomingMessage,
+    res: import('node:http').ServerResponse,
+    kopf: Record<string, string>,
+  ): Promise<void> {
+    if (req.method !== 'POST') return void res.writeHead(405, { ...kopf, Allow: 'POST' }).end();
+    const p = await playerAus(req.socket as TLSSocket);
+    if ('status' in p) return void res.writeHead(p.status, kopf).end();
+    if (!limit.hit(p.playerId)) {
+      return void res.writeHead(429, { ...kopf, 'Retry-After': '60' }).end();
+    }
+    const befehl = z.uuid().safeParse(req.headers['x-befehl']);
+    if (!befehl.success) return void res.writeHead(400, kopf).end();
+    const max = HOCHLADEN[pfad];
+    if (Number(req.headers['content-length'] ?? 0) > max) {
+      return void res.writeHead(413, { ...kopf, Connection: 'close' }).end();
+    }
+    const body = await koerper(req, max);
+    if (!body) return void res.writeHead(413, { ...kopf, Connection: 'close' }).end();
+    let ok: boolean | undefined;
+    if (pfad === '/v1/screenshot') {
+      if (body.length < 3 || body[0] !== 0xff || body[1] !== 0xd8 || body[2] !== 0xff) {
+        return void res.writeHead(415, kopf).end();
+      }
+      const r = await opts.pool.query<{ ok: boolean }>(
+        'SELECT gateway_screenshot_speichern($1, $2, $3) AS ok',
+        [p.playerId, befehl.data, body],
+      );
+      ok = r.rows[0]?.ok;
+    } else {
+      let daten: unknown;
+      try {
+        daten = JSON.parse(body.toString('utf8'));
+      } catch {
+        return void res.writeHead(400, kopf).end();
+      }
+      const l = logsSchema.safeParse(daten);
+      if (!l.success) return void res.writeHead(400, kopf).end();
+      const r = await opts.pool.query<{ ok: boolean }>(
+        'SELECT gateway_logs_speichern($1, $2, $3) AS ok',
+        [p.playerId, befehl.data, JSON.stringify(l.data.zeilen)],
+      );
+      ok = r.rows[0]?.ok;
+    }
+    res.writeHead(ok ? 204 : 409, kopf).end();
+  }
+
   // HTTPS requests of the agent: the signed manifest of its screen and its files (spec 6.5).
   server.on('request', async (req, res) => {
     const kopf = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
     try {
       const url = new URL(req.url ?? '/', 'https://gateway');
+      if (url.pathname in HOCHLADEN)
+        return void (await hochladen(url.pathname as keyof typeof HOCHLADEN, req, res, kopf));
       const datei = DATEI_PFAD.exec(url.pathname)?.[1];
       if (url.pathname !== MANIFEST_PFAD && !datei) return void res.writeHead(404, kopf).end();
       if (req.method !== 'GET') {

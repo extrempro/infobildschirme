@@ -8,6 +8,23 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.18.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Screenshot** in der Diagnose: „Neuen Screenshot anfordern“ zeigt, was der Bildschirm wirklich anzeigt (aufgenommen mit `grim` auf dem Player, 30 Tage gespeichert).
+- **Logs der letzten Stunde** in der Diagnose (Reiter Ereignisse): eigene Dienste, VPN, Netz und Kernel-Warnungen; Filter nach Warnungen und Fehlern, Download als Textdatei (14 Tage gespeichert).
+- Player-Image: Dienst `infobildschirme-screenshot.service` (als Kiosk-Benutzer, ohne Netz), polkit-Regel dafür; der Agent liest das Journal (Gruppe `systemd-journal`).
+
+### Geändert
+
+- Agent: Befehle laufen außerhalb der Leseschleife der Verbindung (Hochladen dauert einige Sekunden).
+- Screenshot und Logs nur für die IT; die Seite des Bildschirms nimmt nur Steuerbefehle an.
+
+### Hinweis zum Update
+
+- Erst den Server, dann die Player. Screenshots und Logs machen das System mitbestimmungspflichtig (Spec 16): erst nutzen, wenn die Vereinbarung mit dem Betriebsrat steht.
+
 ## [0.17.0] – 2026-12-10
 
 ### Hinzugefügt

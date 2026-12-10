@@ -20,6 +20,7 @@ import (
 	"github.com/extrempro/infobildschirme/agent/internal/config"
 	"github.com/extrempro/infobildschirme/agent/internal/control"
 	"github.com/extrempro/infobildschirme/agent/internal/diagnose"
+	"github.com/extrempro/infobildschirme/agent/internal/fern"
 	"github.com/extrempro/infobildschirme/agent/internal/gateway"
 	"github.com/extrempro/infobildschirme/agent/internal/keystore"
 	"github.com/extrempro/infobildschirme/agent/internal/local"
@@ -158,6 +159,12 @@ func run(ctx context.Context, cfg *config.Config) error {
 		IdleConnTimeout:       90 * time.Second,
 		ForceAttemptHTTP2:     false,
 	}}
+
+	// Screenshot and logs on request of the IT (spec 6.3), uploaded over the gateway.
+	fd := &fern.Diagnose{HTTP: sy.HTTP, BaseURL: base, Run: fern.Run, ReadFile: os.ReadFile,
+		Stat: os.Stat, VPNUnits: cfg.VPNServices}
+	ctl.Screenshot = fd.Screenshot
+	ctl.Logs = fd.Logs
 
 	// Image updates (spec 6.6): after every sync and every ten minutes (night window).
 	upd := newUpdater(cfg, sy)
