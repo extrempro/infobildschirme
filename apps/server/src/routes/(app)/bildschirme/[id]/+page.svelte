@@ -126,6 +126,31 @@
     {/if}
   </section>
 
+  {#if data.gruppen.length > 0}
+    <section class="karte" aria-labelledby="gruppe-titel">
+      <h2 id="gruppe-titel">Gruppe</h2>
+      <form method="POST" action="?/gruppe" use:enhance>
+        <div class="sg-field">
+          <label class="sg-field__label" for="gruppe">Gruppe des Bildschirms</label>
+          <select
+            class="sg-field__input"
+            id="gruppe"
+            name="gruppe"
+            aria-describedby="gruppe-hinweis"
+          >
+            {#each data.gruppen as g (g.id)}
+              <option value={g.id} selected={g.id === b.gruppeId}>{g.name}</option>
+            {/each}
+          </select>
+          <span class="sg-field__hint" id="gruppe-hinweis">
+            Die Gruppe bestimmt, welche Zeitpläne der Bildschirm zeigt.
+          </span>
+        </div>
+        <button class="sg-btn sg-btn--primary">Speichern</button>
+      </form>
+    </section>
+  {/if}
+
   {#if data.darfMontage}
     <section class="karte" aria-labelledby="montage-titel">
       <h2 id="montage-titel">Montage</h2>

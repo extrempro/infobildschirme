@@ -709,6 +709,8 @@ export interface GruppePlan {
   bereich_id: string;
   bereich: string;
   bildschirme: number;
+  /** Screens of the group as „Name (S-01)“, so the schedule shows where it plays. */
+  bildschirmNamen: string[];
   abschaltzeit: Abschaltzeit | null;
   eintraege: EintragZeile[];
 }
@@ -720,12 +722,15 @@ export async function listZeitplaene(c: PoolClient): Promise<GruppePlan[]> {
     bereich_id: string;
     bereich: string;
     bildschirme: number;
+    namen: string[] | null;
     von: string | null;
     bis: string | null;
     wochenende: boolean;
   }>(
     `SELECT g.id, g.name, g.bereich_id, b.name AS bereich,
             (SELECT count(*)::int FROM bildschirme s WHERE s.gruppe_id = g.id AND s.ausgemustert_am IS NULL) AS bildschirme,
+            (SELECT array_agg(s.name || ' (S-' || lpad(s.nummer::text, 2, '0') || ')' ORDER BY s.nummer)
+               FROM bildschirme s WHERE s.gruppe_id = g.id AND s.ausgemustert_am IS NULL) AS namen,
             to_char(g.abschalt_von, 'HH24:MI') AS von, to_char(g.abschalt_bis, 'HH24:MI') AS bis,
             g.abschalt_wochenende AS wochenende
        FROM gruppen g JOIN bereiche b ON b.id = g.bereich_id
@@ -744,6 +749,7 @@ export async function listZeitplaene(c: PoolClient): Promise<GruppePlan[]> {
     bereich_id: r.bereich_id,
     bereich: r.bereich,
     bildschirme: r.bildschirme,
+    bildschirmNamen: r.namen ?? [],
     abschaltzeit: r.von && r.bis ? { aus_ab: r.von, an_um: r.bis, wochenende: r.wochenende } : null,
     eintraege: e.rows.filter((x) => x.gruppe_id === r.id),
   }));

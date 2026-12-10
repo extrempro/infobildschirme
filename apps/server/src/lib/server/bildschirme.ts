@@ -146,6 +146,50 @@ export async function lockPlayer(
 }
 
 /**
+ * Moves a screen to another group (spec 6.1: set at pairing, changeable later by the IT).
+ * The group decides the schedule; a group of another area moves the screen there too.
+ */
+export async function setGruppe(
+  c: PoolClient,
+  b: { id: string; bereich_id: string; gruppe_id: string; gruppe: string | null; name: string },
+  gruppeId: string,
+  von: Handelnd,
+  ip: string | null,
+): Promise<string> {
+  const g = await c.query<{ name: string; bereich_id: string }>(
+    'SELECT name, bereich_id FROM gruppen WHERE id = $1',
+    [gruppeId],
+  );
+  const neu = g.rows[0];
+  if (!neu) throw new BildschirmFehler('Diese Gruppe gibt es nicht.');
+  if (gruppeId === b.gruppe_id) return neu.name;
+  const r = await c.query(
+    `UPDATE bildschirme SET gruppe_id = $2, bereich_id = $3
+      WHERE id = $1 AND ausgemustert_am IS NULL`,
+    [b.id, gruppeId, neu.bereich_id],
+  );
+  if (r.rowCount === 0) throw new BildschirmFehler('Diesen Bildschirm gibt es nicht mehr.');
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: neu.bereich_id,
+    modul: 'bildschirme',
+    aktion: 'gruppe_geaendert',
+    objekt: b.id,
+    ergebnis: 'ok',
+    details: {
+      bildschirm: b.name,
+      vorher: b.gruppe,
+      nachher: neu.name,
+      ...(neu.bereich_id !== b.bereich_id
+        ? { bereich_vorher: b.bereich_id, bereich_nachher: neu.bereich_id }
+        : {}),
+    },
+    ip,
+  });
+  return neu.name;
+}
+
+/**
  * Retires a screen (spec 6.2, decision 12/2026): its device is locked (certificate revoked),
  * the screen disappears from lists, groups and manifests. Nothing is deleted, so the audit
  * log and history keep their reference; a new device is paired as a new screen.
