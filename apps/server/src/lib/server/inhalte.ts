@@ -712,7 +712,7 @@ export interface EintragZeile {
   gueltig_bis: string | null;
 }
 
-const EINTRAG_SPALTEN = `z.id, z.gruppe_id, z.playlist_id, p.name AS playlist,
+export const EINTRAG_SPALTEN = `z.id, z.gruppe_id, z.playlist_id, p.name AS playlist,
             CASE WHEN z.art = 'sonder' THEN 'sonder' ELSE z.modus END AS art,
             z.tage::int[] AS tage, to_char(z.von, 'HH24:MI') AS von,
             to_char(z.bis, 'HH24:MI') AS bis, z.datum::text AS datum,
@@ -870,7 +870,7 @@ export type NeuerEintrag = { gruppeId: string; playlistId: string } & (
 );
 
 /** Today in Berlin as YYYY-MM-DD. */
-function heuteBerlin(jetzt = new Date()): string {
+export function heuteBerlin(jetzt = new Date()): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(jetzt);
 }
 

@@ -268,6 +268,52 @@ test.describe('Inhalte und Zeitpläne', () => {
     }
   });
 
+  test('Woche, Prüfung und Zeitreise einer Gruppe', async ({ page }, info) => {
+    const gruppe = await gruppeAnlegen(page, info.project.name);
+    await ssoLogin(page, 'redaktion');
+    const name = `Leer ${rand()}`;
+    await page.goto('/inhalte/playlists');
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await page.getByRole('link', { name: 'Im Zeitplan zuweisen' }).click();
+    const karte = page.getByRole('region', { name: gruppe });
+    await karte.getByLabel('Von').fill('07:00');
+    await karte.getByLabel('Bis').fill('22:00');
+    await karte.getByRole('button', { name: 'Eintrag anlegen' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Eintrag angelegt.' })).toBeVisible();
+    await karte.getByRole('link', { name: `Woche, Prüfung und Zeitreise für ${gruppe}` }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: `Zeitplan: ${gruppe}` }),
+    ).toBeVisible();
+
+    // Check: the playlist has no slides; gaps without a shutdown time
+    const pruefung = page.getByRole('region', { name: 'Prüfung' });
+    await expect(pruefung).toContainText(`„${name}“ hat keine Folien.`);
+    await expect(pruefung).toContainText('Jeden Tag 00:00–07:00, 22:00–24:00 Uhr nur Rückfall');
+
+    // Week: seven days, levels can be opened
+    const woche = page.getByRole('region', { name: /^Woche / });
+    await expect(woche.getByRole('heading', { level: 3 })).toHaveCount(7);
+    await expect(woche.getByText(`07:00–22:00: „${name}“ (Feste Uhrzeit)`).first()).toBeAttached();
+    await woche.getByText('Ebenen').first().click();
+    await expect(woche.getByText('Abschaltzeit', { exact: true }).first()).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await woche.getByRole('link', { name: 'Nächste Woche' }).click();
+    await expect(page.getByRole('link', { name: 'Vorherige Woche' })).toBeVisible();
+
+    // Time travel
+    const reise = page.getByRole('region', { name: 'Zeitreise' });
+    await reise.getByLabel('Uhrzeit').fill('12:00');
+    await reise.getByRole('button', { name: 'Anzeigen' }).click();
+    await expect(reise.getByRole('status')).toContainText(`12:00 Uhr: „${name}“`);
+    await expect(reise.getByRole('status')).toContainText('Feste Uhrzeit');
+    await reise.getByLabel('Uhrzeit').fill('23:00');
+    await reise.getByRole('button', { name: 'Anzeigen' }).click();
+    await expect(reise.getByRole('status')).toContainText('23:00 Uhr: Rückfall');
+    await expectNoSeriousA11yViolations(page);
+  });
+
   test('Upload lehnt Dateien ab, die kein Bild und kein Video sind', async ({ page }) => {
     await ssoLogin(page, 'redaktion');
     await page.goto('/inhalte/medien');

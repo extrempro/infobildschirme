@@ -356,3 +356,4 @@ export function aktiveAusnahme(ausnahmen: readonly Ausnahme[], datum: string): A
     );
   return gilt[0] ?? null;
 }
+export * from './verlauf.ts';

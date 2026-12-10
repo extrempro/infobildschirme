@@ -2,6 +2,15 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Wochenansicht, Prüfung, Zeitreise
+
+- **Darstellung** (abgestimmt): Ergebnis-Leiste je Tag, die Ebenen aufklappbar (`details`, ohne Skript bedienbar). Unter „Ebenen“ verstehen wir die Stufen der Auflösung (Spec 9.2).
+- **Zeitraum** (abgestimmt): aktuelle Woche, blättern bis 8 Wochen voraus – passend zu den Daten, die es gibt (Spielplan, Ausnahmen).
+- **Prüfung** (abgestimmt): Lücken, leere oder unpassende Playlists, Spielplan-Einträge ohne Vorstellungen, Einträge, die nie greifen. Lücken sind Hinweise, keine Warnungen: Rückfall ist ein gültiger Zustand.
+- **Rechnen an Wechselpunkten:** Statt jede Minute aufzulösen, rechnet `tagesVerlauf` nur an den Zeitpunkten, an denen sich etwas ändern kann (Uhrzeiten der Einträge und der Abschaltzeit mit ±60 Minuten für die Zeitumstellung, Einlass und Ende der Vorstellungen, volle Stunden). Dazwischen ist der Zustand gleich; so bleiben 8 Wochen Prüfung schnell und trotzdem exakt.
+- **Zeitreise in zwei Schritten:** Zuerst Text (was läuft, welche Ebene entscheidet, was jede Ebene sagt); die Vorschau der Player-Oberfläche (abgestimmt) folgt als eigener Schritt, weil sie die Oberfläche des Players im Server ausliefern muss.
+- Notfälle stehen nicht in Woche und Zeitreise: Sie sind nicht geplant und haben ihr eigenes Band.
+
 ## 2026-12 – Ausnahmen (Schließtage)
 
 - **Geltung** (abgestimmt): je Bereich, optional für eine Gruppe. Die Ausnahme der Gruppe geht der des Bereichs vor; auf derselben Ebene gilt die stärkere Wirkung (aus vor Rückfall vor Wochenplan).
