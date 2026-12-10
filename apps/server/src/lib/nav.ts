@@ -49,6 +49,7 @@ export function buildNav(rechte: NavRechte): NavItem[] {
         { href: '/verwaltung/datenquelle', label: 'Datenquelle' },
         { href: '/verwaltung/updates', label: 'Updates' },
         { href: '/verwaltung/notfall-texte', label: 'Notfall-Texte' },
+        { href: '/verwaltung/darstellung', label: 'Darstellung' },
       ],
     });
   }

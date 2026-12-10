@@ -18,6 +18,7 @@ describe('ausFormular', () => {
           produktion: PROD,
           termine: '2',
           bild: 'ja',
+          besetzung: 'ja',
           leer: 'zeigen',
           titel: '  Mein   Titel ',
           untertitel: '',
@@ -28,6 +29,7 @@ describe('ausFormular', () => {
       produktion: PROD,
       termine: 2,
       bild: true,
+      besetzung: true,
       leer: 'zeigen',
       titel: 'Mein Titel',
       untertitel: null,
@@ -35,7 +37,10 @@ describe('ausFormular', () => {
     // checkbox not sent = no image
     expect(
       ausFormular('fokus', formular({ produktion: PROD, termine: '0', leer: 'ueberspringen' })),
-    ).toMatchObject({ bild: false });
+    ).toMatchObject({ bild: false, besetzung: false });
+    expect(
+      ausFormular('fokus', formular({ produktion: PROD, termine: '60', leer: 'ueberspringen' })),
+    ).toMatchObject({ termine: 60 });
   });
 
   it('meldet fehlende oder falsche Werte mit verständlichem Text', () => {
@@ -48,7 +53,9 @@ describe('ausFormular', () => {
       return null;
     };
     expect(fehler({ produktion: '', termine: '3', leer: 'zeigen' })).toBe('Wähle eine Produktion.');
-    expect(fehler({ produktion: PROD, termine: '6', leer: 'zeigen' })).toBe('Höchstens 5 Termine.');
+    expect(fehler({ produktion: PROD, termine: '6', leer: 'zeigen' })).toBe(
+      'Wähle 0 bis 5 Termine oder „alle“.',
+    );
     expect(
       fehler({ produktion: PROD, termine: '3', leer: 'zeigen', titel: 'x'.repeat(121) }),
     ).toMatch(/höchstens 120 Zeichen/);
@@ -66,7 +73,12 @@ describe('ausFormular', () => {
 
 describe('formularWerte', () => {
   it('füllt Vorgaben für eine neue Folie', () => {
-    expect(formularWerte('fokus')).toMatchObject({ termine: 3, bild: true, leer: 'ueberspringen' });
+    expect(formularWerte('fokus')).toMatchObject({
+      termine: 60,
+      bild: true,
+      besetzung: true,
+      leer: 'ueberspringen',
+    });
     expect(formularWerte('heute')).toMatchObject({ leer: 'hinweis', spielstaette: '' });
     expect(
       formularWerte('fokus', { produktion: PROD, bild: false, leer: 'zeigen', termine: 0 }),

@@ -1,18 +1,30 @@
 <script lang="ts">
-  // Template „Produktion im Fokus“ (spec 7.4, design rules „Bildschirm“ / ScreenFocus):
-  // landscape image left (38 %), portrait image on top (40 %), text beside or below. Never
-  // text on the image; the title steps down (112 → 92 → 72 px) instead of being cut.
+  // Template „Produktion im Fokus“ (spec 7.4, decision 12/2026, after the printed boards):
+  // landscape: image left over the full height, beside it the head (logo between two words),
+  // the text (title, subtitle, leading team, cast) and a column with venue and dates, the web
+  // address at the foot. Portrait: image on top, dates in two columns below the text.
+  // Never text on the image; the title steps down (112 → 92 → 72 px) instead of being cut;
+  // dates: as many as fit, then „+ N“.
   import { tick } from 'svelte';
   import { titelStufe, type FokusDaten } from '../../lib/vorlagen.ts';
 
   let { daten, hoch, logo }: { daten: FokusDaten; hoch: boolean; logo: boolean } = $props();
 
   let titelEl = $state<HTMLElement>();
+  let listeEl = $state<HTMLElement>();
   let titelPx = $state(112);
+  let sichtbar = $state(Number.POSITIVE_INFINITY);
   let logoDefekt = $state(false);
 
-  // Measure after every change of the title: lines = height / line height.
+  /** Words of the head; „|“ separates items set apart (e.g. a list of sections). */
+  const teile = (text: string) =>
+    text
+      .split('|')
+      .map((x) => x.trim())
+      .filter(Boolean);
+
   const titel = $derived(daten.titel);
+  // Measure after every change of the title: lines = height / line height.
   $effect(() => {
     void titel;
     const el = titelEl;
@@ -25,11 +37,38 @@
       };
       await tick();
       titelPx = titelStufe(zeilen);
-      // Leave the chosen size in place (the style directive does not set it again when the
-      // step stays the same).
       el.style.fontSize = `calc(${titelPx} * var(--px))`;
     })();
   });
+
+  // Dates: all are rendered, then only those that lie fully inside the list stay. When some
+  // do not fit, the line „+ N“ takes its place below the list and the list is measured again.
+  const termine = $derived(daten.termine);
+  let knapp = $state(false);
+  function ersterDraussen(): number {
+    const liste = listeEl;
+    if (!liste) return -1;
+    const rahmen = liste.getBoundingClientRect();
+    return [...liste.querySelectorAll<HTMLElement>('[data-termin]')].findIndex((g) => {
+      const r = g.getBoundingClientRect();
+      return r.bottom > rahmen.bottom + 0.5 || r.right > rahmen.right + 0.5;
+    });
+  }
+  $effect(() => {
+    void termine;
+    void titelPx;
+    sichtbar = Number.POSITIVE_INFINITY;
+    knapp = false;
+    void (async () => {
+      await tick();
+      if (ersterDraussen() === -1) return;
+      knapp = true;
+      await tick();
+      sichtbar = Math.max(ersterDraussen(), 0);
+    })();
+  });
+  const gezeigt = $derived(termine.slice(0, sichtbar));
+  const mehr = $derived(knapp ? termine.length - Math.min(sichtbar, termine.length) : 0);
 </script>
 
 <div
@@ -38,6 +77,7 @@
   class:ohne-bild={!daten.bild}
   data-testid="vorlage-fokus"
   data-titel-px={titelPx}
+  style:--akzent={daten.farbe}
 >
   {#if daten.bild}
     <div class="bildbereich">
@@ -47,61 +87,111 @@
       {/if}
     </div>
   {/if}
-  <div class="text">
-    {#if daten.spielstaette}
-      <p class="ort">{daten.spielstaette}</p>
-    {/if}
-    <h1 class="titel" bind:this={titelEl} style:font-size="calc({titelPx} * var(--px))">
-      {daten.titel}
-    </h1>
-    {#if daten.untertitel}
-      <p class="untertitel">{daten.untertitel}</p>
-    {/if}
-    {#if daten.leitung}
-      <p class="leitung">{daten.leitung}</p>
-    {/if}
-    {#if daten.termine.length > 0}
-      <table class="termine">
-        <caption class="unsichtbar">Termine</caption>
-        <tbody>
-          {#each daten.termine as t (t.id)}
-            <tr>
-              <td class="tag">{t.wochentag}</td>
-              <td class="datum">{t.datum}</td>
-              <td class="zeit">{t.uhrzeit}</td>
-              <td class="hinweis">{t.hinweis ?? ''}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    {/if}
-    {#if logo && !logoDefekt}
-      <div class="fuss">
-        <img class="logo" src="logo" alt="" onerror={() => (logoDefekt = true)} />
+  <div class="inhalt">
+    {#if (logo && !logoDefekt) || daten.kopf}
+      <div class="kopf" data-testid="kopf">
+        {#if daten.kopf}
+          <span class="wort links">
+            {#each teile(daten.kopf.links) as w, i (i)}<span>{w}</span>{/each}
+          </span>
+        {/if}
+        {#if logo && !logoDefekt}
+          <img class="logo" src="logo" alt="" onerror={() => (logoDefekt = true)} />
+        {/if}
+        {#if daten.kopf}
+          <span class="wort rechts">
+            {#each teile(daten.kopf.rechts) as w, i (i)}<span>{w}</span>{/each}
+          </span>
+        {/if}
       </div>
+    {/if}
+    <div class="mitte">
+      <div class="text">
+        <h1 class="titel" bind:this={titelEl} style:font-size="calc({titelPx} * var(--px))">
+          {daten.titel}
+        </h1>
+        {#if daten.untertitel}
+          <p class="untertitel">{daten.untertitel}</p>
+        {/if}
+        {#if daten.leitung.length > 0}
+          <dl class="leitung">
+            {#each daten.leitung as l, i (i)}
+              <div>
+                <dt>{l.rolle}</dt>
+                <dd>{l.namen}</dd>
+              </div>
+            {/each}
+          </dl>
+        {/if}
+        {#if daten.besetzung}
+          <p class="besetzung" data-testid="besetzung">{daten.besetzung}</p>
+        {/if}
+      </div>
+      {#if termine.length > 0 || daten.spielstaette}
+        <div class="spalte">
+          {#if daten.spielstaette}
+            <p class="ort">{daten.spielstaette}</p>
+          {/if}
+          {#if termine.length > 0}
+            <div class="liste" bind:this={listeEl}>
+              <table class="termine">
+                <caption class="unsichtbar">Termine</caption>
+                {#each gezeigt as t (t.id)}
+                  <tbody data-termin={t.id}>
+                    {#if t.hinweis || t.ort}
+                      <tr class="notiz">
+                        <td colspan="3">{[t.ort, t.hinweis].filter(Boolean).join(' · ')}</td>
+                      </tr>
+                    {/if}
+                    <tr class="zeile">
+                      <td class="tag">{t.wochentag}</td>
+                      <td class="datum">{t.datum}</td>
+                      <td class="zeit">{t.uhrzeit}</td>
+                    </tr>
+                  </tbody>
+                {/each}
+              </table>
+            </div>
+            {#if knapp}
+              <p class="mehr" data-testid="mehr">
+                +&#8239;{mehr}<span class="unsichtbar"> weitere Termine</span>
+              </p>
+            {/if}
+          {/if}
+        </div>
+      {/if}
+    </div>
+    {#if daten.fuss}
+      <p class="fuss" data-testid="fuss">{daten.fuss}</p>
     {/if}
   </div>
 </div>
 
 <style>
   .fokus {
+    --farbe: var(--akzent, var(--screen-accent));
+    --schrift-titel: var(--fokus-schrift-titel, var(--type-screen-title-family));
+    --schrift-text: var(--fokus-schrift-text, var(--type-screen-body-family));
     position: absolute;
     inset: 0;
     display: grid;
-    grid-template-columns: 38% 1fr;
+    grid-template-columns: 37.5% 1fr;
     background: var(--screen-ground);
     color: var(--screen-ink);
+    font-family: var(--schrift-text);
   }
   .fokus.hoch {
     grid-template-columns: 1fr;
-    grid-template-rows: 40% 1fr;
+    grid-template-rows: 32% 1fr;
   }
   .fokus.ohne-bild {
     grid-template-columns: 1fr;
     grid-template-rows: 1fr;
   }
   p,
-  h1 {
+  h1,
+  dl,
+  dd {
     margin: 0;
   }
   .bildbereich {
@@ -116,7 +206,7 @@
     height: 100%;
     object-fit: cover;
   }
-  /* Credit beside the image, never on it: vertical in landscape, below in portrait. */
+  /* Credit beside the image, never on it: vertical in the margin, below it in portrait. */
   .nachweis {
     position: absolute;
     left: 100%;
@@ -124,7 +214,6 @@
     padding-left: calc(8 * var(--px));
     writing-mode: vertical-rl;
     transform: rotate(180deg);
-    font-family: var(--type-screen-note-family);
     font-size: calc(22 * var(--px));
     line-height: 1.2;
     color: var(--ink-muted);
@@ -139,86 +228,175 @@
     writing-mode: horizontal-tb;
     transform: none;
   }
-  .text {
+  .inhalt {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    padding: 5vh 5vw 5vh calc(72 * var(--px));
-    gap: calc(16 * var(--px));
+    min-height: 0;
+    padding: calc(56 * var(--px)) 5vw 5vh calc(44 * var(--px));
+    gap: calc(40 * var(--px));
+  }
+  .hoch .inhalt {
+    padding: calc(56 * var(--px)) 5vw 5vh;
+  }
+  .ohne-bild .inhalt {
+    padding-left: 5vw;
+  }
+
+  .kopf {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(40 * var(--px));
+    min-height: calc(68 * var(--px));
+    font-size: calc(30 * var(--px));
+    line-height: 1.2;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .wort {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 calc(44 * var(--px));
+  }
+  .links {
+    justify-content: flex-end;
+    text-align: right;
+  }
+  .logo {
+    height: calc(68 * var(--px));
+    max-width: 30%;
+    object-fit: contain;
+  }
+
+  .mitte {
+    flex: 1;
+    display: flex;
+    gap: calc(40 * var(--px));
+    min-height: 0;
+  }
+  .hoch .mitte {
+    flex-direction: column;
+  }
+  .text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: calc(28 * var(--px));
+    min-width: 0;
+    overflow: hidden;
+    color: var(--farbe);
   }
   .hoch .text {
-    padding: calc(64 * var(--px)) 5vw 5vh;
-  }
-  .ohne-bild .text {
-    padding: 5vh 5vw;
-  }
-  .ort {
-    font-family: var(--type-screen-dates-family);
-    font-size: calc(30 * var(--px));
-    line-height: var(--type-screen-note-line);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    flex: 0 0 auto;
+    max-height: 60%;
   }
   .titel {
-    font-family: var(--type-screen-title-family);
+    font-family: var(--schrift-titel);
     font-weight: var(--type-screen-title-weight);
     line-height: var(--type-screen-title-line);
     text-transform: uppercase;
-    color: var(--screen-accent);
     overflow-wrap: break-word;
     hyphens: auto;
   }
   .untertitel {
-    font-family: var(--type-screen-subtitle-family);
+    margin-top: calc(-12 * var(--px));
     font-weight: var(--type-screen-subtitle-weight);
     font-size: calc(44 * var(--px));
     line-height: var(--type-screen-subtitle-line);
     text-transform: uppercase;
-    color: var(--screen-accent);
   }
   .leitung {
-    font-family: var(--type-screen-body-family);
+    display: flex;
+    flex-direction: column;
+    gap: calc(16 * var(--px));
     font-size: calc(34 * var(--px));
     line-height: var(--type-screen-body-line);
-    color: var(--screen-accent);
+  }
+  .besetzung {
+    font-size: calc(34 * var(--px));
+    line-height: var(--type-screen-body-line);
+    /* at most 4 lines (decision 12/2026) */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
+  }
+
+  .spalte {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: calc(20 * var(--px));
+    min-height: 0;
+  }
+  .hoch .spalte {
+    flex: 1 1 0;
+  }
+  .ort {
+    max-width: calc(300 * var(--px));
+    font-size: calc(34 * var(--px));
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .hoch .ort {
+    max-width: none;
+  }
+  .liste {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .hoch .liste {
+    columns: 2;
+    column-gap: calc(64 * var(--px));
+    column-fill: auto;
   }
   .termine {
-    margin-top: auto;
     border-collapse: collapse;
-    font-family: var(--type-screen-dates-family);
     font-size: calc(40 * var(--px));
     line-height: var(--type-screen-dates-line);
     font-variant-numeric: tabular-nums;
   }
-  .termine td {
-    padding: calc(10 * var(--px)) calc(24 * var(--px)) calc(10 * var(--px)) 0;
-    border-top: calc(2 * var(--px)) solid var(--screen-ink);
-    vertical-align: baseline;
+  .hoch .termine {
+    width: 100%;
+  }
+  .termine tbody {
+    break-inside: avoid;
+  }
+  .zeile td {
+    padding: calc(4 * var(--px)) calc(24 * var(--px)) calc(6 * var(--px)) 0;
+    border-bottom: calc(2 * var(--px)) solid var(--screen-ink);
     white-space: nowrap;
   }
-  .termine tr:last-child td {
-    border-bottom: calc(2 * var(--px)) solid var(--screen-ink);
-  }
-  .termine .hinweis {
-    width: 100%;
+  .zeile td:last-child {
     padding-right: 0;
-    white-space: normal;
+  }
+  .datum,
+  .zeit {
+    text-align: right;
+  }
+  .notiz td {
+    padding-top: calc(8 * var(--px));
+    max-width: calc(300 * var(--px));
     font-size: calc(30 * var(--px));
-    color: var(--screen-accent);
+    line-height: 1.2;
+    color: var(--farbe);
   }
+  .mehr {
+    align-self: flex-start;
+    padding: calc(2 * var(--px)) calc(10 * var(--px));
+    font-size: calc(30 * var(--px));
+    background: var(--surface-subtle);
+  }
+
   .fuss {
-    display: flex;
-    justify-content: center;
-    margin-top: auto;
-    padding-top: calc(24 * var(--px));
-  }
-  .termine + .fuss {
-    margin-top: 0;
-  }
-  .logo {
-    height: calc(80 * var(--px));
-    max-width: 40%;
-    object-fit: contain;
+    align-self: flex-end;
+    font-size: calc(30 * var(--px));
+    line-height: 1.2;
+    text-transform: uppercase;
   }
   .unsichtbar {
     position: absolute;

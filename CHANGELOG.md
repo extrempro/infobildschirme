@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.28.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Neue Vorlage „Produktion im Fokus“** nach dem Vorbild der gedruckten Tafeln: Bild links über die volle Höhe, Kopf mit Logo zwischen zwei Wörtern je Sparte, Titel, Untertitel, Leitungsteam als Blöcke, Besetzung (höchstens 4 Zeilen, je Folie abschaltbar), rechts Spielstätte und Termine mit „Premiere“ usw. über dem Termin, unten die Web-Adresse. Im Hochformat Bild oben und Termine zweispaltig.
+- **Alle kommenden Termine:** Neue Fokus-Folien zeigen alle kommenden Termine – so viele passen, dann „+ N“; auch Termine nach den nächsten 30 Tagen.
+- **Verwaltung › Darstellung** (IT): Farben (jede Produktion bekommt zufällig, aber fest eine davon), Wörter im Kopf je Sparte, Web-Adresse und eigene Schriften (WOFF2).
+
+### Geändert
+
+- Ältere Player (vor 0.28.0) zeigen weiter die bisherige Fokus-Vorlage mit höchstens 5 Terminen.
+
 ## [0.27.0] – 2026-12-10
 
 ### Hinzugefügt

@@ -174,6 +174,9 @@ export async function dateienAufraeumen(pool: Pool, root: string): Promise<numbe
         AND NOT EXISTS (SELECT 1 FROM medien m WHERE m.original = d.sha256)
         AND NOT EXISTS (SELECT 1 FROM medien_varianten v WHERE v.sha256 = d.sha256)
         AND NOT EXISTS (SELECT 1 FROM spielplan_bilder b WHERE b.quer = d.sha256 OR b.hoch = d.sha256)
+        AND NOT EXISTS (SELECT 1 FROM einstellungen e
+                         WHERE e.schluessel = 'darstellung'
+                           AND d.sha256 IN (e.wert -> 'schriften' ->> 'titel', e.wert -> 'schriften' ->> 'text'))
       RETURNING sha256`,
   );
   for (const { sha256 } of r.rows) {

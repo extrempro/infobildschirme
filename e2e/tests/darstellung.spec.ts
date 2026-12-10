@@ -1,0 +1,84 @@
+import { expect, test } from '@playwright/test';
+import { expectNoSeriousA11yViolations } from './a11y.ts';
+import { ssoLogin } from './helpers.ts';
+
+// Verwaltung › Darstellung (decision 12/2026): colours, head per section, foot, fonts.
+// Placeholders only; the settings are global, so every step sets them completely.
+test.describe('Verwaltung › Darstellung', () => {
+  test.describe.configure({ mode: 'serial' });
+
+  test('IT setzt Farben, Kopf und Fuß; zu helle Farben werden abgelehnt', async ({ page }) => {
+    await ssoLogin(page, 'it');
+    await page.goto('/verwaltung/darstellung');
+    await expect(page).toHaveTitle('Darstellung – Verwaltung – Infobildschirme');
+    await expectNoSeriousA11yViolations(page);
+
+    await page.getByLabel('Farben (eine je Zeile, #rrggbb)').fill('#123456\n#ffd700');
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByRole('alert')).toContainText('#ffd700 ist auf Weiß zu schwach');
+
+    await page.getByLabel('Farben (eine je Zeile, #rrggbb)').fill('#123456\n#8a3b12');
+    await page.getByLabel('Links vom Logo: Allgemein').fill('Haus');
+    await page.getByLabel('Rechts vom Logo: Allgemein').fill('Bereich A | Bereich B');
+    await page.getByLabel('Web-Adresse unten rechts (optional)').fill('www.example.com');
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Darstellung gespeichert.' }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel('Farben (eine je Zeile, #rrggbb)')).toHaveValue(
+      '#123456\n#8a3b12',
+    );
+    await expect(page.getByRole('list', { name: 'Gespeicherte Farben' })).toContainText(
+      '#8a3b12 · Kontrast',
+    );
+    await expect(page.getByLabel('Rechts vom Logo: Allgemein')).toHaveValue(
+      'Bereich A | Bereich B',
+    );
+    await expect(page.getByLabel('Web-Adresse unten rechts (optional)')).toHaveValue(
+      'www.example.com',
+    );
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test('IT lädt eine Schrift hoch und entfernt sie; anderes als WOFF2 wird abgelehnt', async ({
+    page,
+  }) => {
+    await ssoLogin(page, 'it');
+    await page.goto('/verwaltung/darstellung');
+    const feld = page.getByLabel('Datei für Titelschrift');
+    await feld.setInputFiles({
+      name: 'schrift.woff2',
+      mimeType: 'font/woff2',
+      buffer: Buffer.from('keine Schrift, nur Text'.repeat(10)),
+    });
+    await page.getByRole('button', { name: 'Hochladen' }).first().click();
+    await expect(page.getByRole('alert')).toContainText('keine WOFF2-Datei');
+    await expect(feld).toHaveAttribute('aria-invalid', 'true');
+
+    await feld.setInputFiles({
+      name: 'schrift.woff2',
+      mimeType: 'font/woff2',
+      buffer: Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(200, 7)]),
+    });
+    await page.getByRole('button', { name: 'Hochladen' }).first().click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Schrift gespeichert.' }),
+    ).toBeVisible();
+    await expect(page.getByText(/eigene Schrift \(1 KB\)/)).toBeVisible();
+    await page.getByRole('button', { name: 'Entfernen' }).click();
+    await page
+      .getByRole('dialog', { name: 'Titelschrift entfernen?' })
+      .getByRole('button', { name: 'Entfernen' })
+      .click();
+    await expect(page.getByRole('status').filter({ hasText: 'Schrift entfernt.' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Entfernen' })).toHaveCount(0);
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test('die Redaktion sieht die Seite nicht', async ({ page }) => {
+    await ssoLogin(page, 'redaktion');
+    const r = await page.goto('/verwaltung/darstellung');
+    expect(r?.status()).toBe(403);
+  });
+});

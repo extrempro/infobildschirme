@@ -266,6 +266,26 @@ describe('umschlagSchema', () => {
   });
 });
 
+describe('Darstellung (ab 0.28.0)', () => {
+  it('Schriften müssen als font/woff2 in „dateien“ stehen; Farben nur #rrggbb', () => {
+    const m = beispiel() as unknown as Record<string, unknown> & {
+      dateien: { sha256: string; groesse: number; mime: string }[];
+    };
+    const schrift = 'f'.repeat(64);
+    m.darstellung = {
+      farben: ['#123456'],
+      kopf: [{ sparte: null, links: 'A', rechts: 'B' }],
+      fuss: null,
+      schriften: { titel: schrift, text: null },
+    };
+    expect(() => manifestPruefen(m)).toThrow();
+    m.dateien.push({ sha256: schrift, groesse: 100, mime: 'font/woff2' });
+    expect(manifestPruefen(m).darstellung!.schriften.titel).toBe(schrift);
+    (m.darstellung as { farben: string[] }).farben = ['rot'];
+    expect(() => manifestPruefen(m)).toThrow();
+  });
+});
+
 describe('Vorlagen und Spielplan', () => {
   const PROD = '00000000-0000-4000-8000-000000000401';
   function mitVorlagen(): Manifest {
@@ -347,7 +367,7 @@ describe('Vorlagen und Spielplan', () => {
     status.spielplan.termine[0]!.kartenstatus = 'Tickets';
     expect(() => manifestPruefen(status)).toThrow();
     const anzahl = mitVorlagen();
-    (anzahl.playlists[0]!.folien[2] as { termine: number }).termine = 6;
+    (anzahl.playlists[0]!.folien[2] as { termine: number }).termine = 61;
     expect(() => manifestPruefen(anzahl)).toThrow();
   });
 });

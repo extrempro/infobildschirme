@@ -1,6 +1,14 @@
 import type { FokusFolie, HeuteFolie, Manifest } from '@infobildschirme/manifest';
 import { describe, expect, it } from 'vitest';
-import { fokusDaten, heuteDaten, seiten, titelStufe, zeigbar } from './vorlagen.ts';
+import {
+  farbeFuer,
+  fokusDaten,
+  heuteDaten,
+  kopfFuer,
+  seiten,
+  titelStufe,
+  zeigbar,
+} from './vorlagen.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const X = id(401);
@@ -90,7 +98,12 @@ describe('fokusDaten', () => {
     const d = fokusDaten(manifest(), fokus(), um('2027-01-13T12:00:00Z'))!;
     expect(d.titel).toBe('Produktion X');
     expect(d.spielstaette).toBe('Großes Haus');
-    expect(d.leitung).toBe('Musikalische Leitung [Name] · Inszenierung [Name], [Name]');
+    expect(d.leitung).toEqual([
+      { rolle: 'Musikalische Leitung', namen: '[Name]' },
+      { rolle: 'Inszenierung', namen: '[Name], [Name]' },
+    ]);
+    // without a look from the server (older manifest): defaults
+    expect([d.farbe, d.kopf, d.fuss, d.besetzung]).toEqual([null, null, null, null]);
     expect(d.termine).toEqual([
       {
         id: '101',
@@ -98,11 +111,63 @@ describe('fokusDaten', () => {
         datum: '13.1.',
         uhrzeit: '19:30',
         hinweis: 'Premiere · Restkarten',
+        ort: null,
       },
-      { id: '102', wochentag: 'Sa', datum: '16.1.', uhrzeit: '19:00', hinweis: null },
-      { id: '103', wochentag: 'So', datum: '17.1.', uhrzeit: '16:00', hinweis: 'Ausverkauft' },
+      { id: '102', wochentag: 'Sa', datum: '16.1.', uhrzeit: '19:00', hinweis: null, ort: null },
+      {
+        id: '103',
+        wochentag: 'So',
+        datum: '17.1.',
+        uhrzeit: '16:00',
+        hinweis: 'Ausverkauft',
+        ort: null,
+      },
     ]);
     expect(d.bild).toEqual({ url: `medien/${SHA}`, nachweis: 'Foto: [Name]', alt: 'Szene' });
+  });
+
+  it('Darstellung: feste Farbe je Produktion, Kopf der Sparte, Fuß, Besetzung', () => {
+    const m = manifest();
+    m.spielplan!.produktionen[0]!.sparte = 'Sparte A';
+    m.spielplan!.produktionen[0]!.besetzung = 'Mit [Name 1], [Name 2]';
+    m.darstellung = {
+      farben: ['#111111', '#222222', '#333333'],
+      kopf: [
+        { sparte: null, links: 'Allgemein L', rechts: 'Allgemein R' },
+        { sparte: 'sparte a', links: 'A L', rechts: 'A R' },
+      ],
+      fuss: 'www.example.com',
+      schriften: { titel: null, text: null },
+    };
+    const d = fokusDaten(m, fokus(), um('2027-01-13T12:00:00Z'))!;
+    expect(d.farbe).toBe(farbeFuer(m.darstellung.farben, X));
+    expect(fokusDaten(m, fokus(), um('2027-01-14T12:00:00Z'))!.farbe).toBe(d.farbe);
+    expect(d.kopf).toEqual({ links: 'A L', rechts: 'A R' });
+    expect(d.fuss).toBe('www.example.com');
+    expect(d.besetzung).toBe('Mit [Name 1], [Name 2]');
+    expect(fokusDaten(m, fokus({ besetzung: false }), um('2027-01-13T12:00:00Z'))!.besetzung).toBe(
+      null,
+    );
+  });
+
+  it('farbeFuer und kopfFuer', () => {
+    expect(farbeFuer([], X)).toBeNull();
+    const farben = ['#111111', '#222222', '#333333', '#444444'];
+    const gewaehlt = new Set(Array.from({ length: 40 }, (_, i) => farbeFuer(farben, id(i))));
+    expect(gewaehlt.size).toBeGreaterThan(1);
+    expect(kopfFuer([{ sparte: null, links: 'L', rechts: 'R' }], 'Sparte B')).toEqual({
+      links: 'L',
+      rechts: 'R',
+    });
+    expect(kopfFuer([{ sparte: 'Sparte A', links: 'L', rechts: 'R' }], null)).toBeNull();
+  });
+
+  it('mehrere Spielstätten: an jedem Termin', () => {
+    const m = manifest();
+    m.spielplan!.termine[1]!.spielstaette = 'Studio';
+    const d = fokusDaten(m, fokus(), um('2027-01-13T12:00:00Z'))!;
+    expect(d.spielstaette).toBeNull();
+    expect(d.termine.map((x) => x.ort)).toEqual(['Großes Haus', 'Studio', 'Großes Haus']);
   });
 
   it('blendet Vergangenes aus und begrenzt die Anzahl', () => {

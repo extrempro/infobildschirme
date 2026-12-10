@@ -177,7 +177,7 @@ func Verify(env *Envelope, roots *x509.CertPool, now time.Time) (*Content, error
 		if !shaRe.MatchString(f.SHA256) || f.Groesse <= 0 || f.Groesse > MaxFileSize {
 			return nil, errors.New("Manifest: ungültige Datei")
 		}
-		if f.MIME != "image/webp" && f.MIME != "video/mp4" {
+		if f.MIME != "image/webp" && f.MIME != "video/mp4" && f.MIME != "font/woff2" {
 			return nil, fmt.Errorf("Manifest: Dateityp %q wird nicht unterstützt", f.MIME)
 		}
 		if known[f.SHA256] {

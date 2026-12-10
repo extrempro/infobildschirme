@@ -56,6 +56,7 @@ beforeAll(async () => {
         produktion: prod.rows[0]!.id,
         termine: 3,
         bild: false,
+        besetzung: false,
         leer: 'ueberspringen',
         titel: null,
         untertitel: null,

@@ -14,7 +14,8 @@ const wochentag = z.union([1, 2, 3, 4, 5, 6, 7].map((t) => z.literal(t))) as z.Z
   1 | 2 | 3 | 4 | 5 | 6 | 7
 >;
 
-export const DATEI_MIME = ['image/webp', 'video/mp4'] as const;
+/** Fonts (font/woff2) only from 0.28.0 (`darstellung`). */
+export const DATEI_MIME = ['image/webp', 'video/mp4', 'font/woff2'] as const;
 
 export const dateiSchema = z.strictObject({
   sha256,
@@ -33,6 +34,9 @@ export const medienFolieSchema = z.strictObject({
   datei: sha256,
 });
 
+/** Most performances on a "Fokus" slide; the player shows as many as fit and „+N“. */
+export const TERMINE_MAX = 60;
+
 /** Spec 7.4: "Produktion im Fokus" – one production with image and its next performances. */
 export const fokusFolieSchema = z.strictObject({
   id,
@@ -41,8 +45,10 @@ export const fokusFolieSchema = z.strictObject({
   dauer_ms,
   /** Production in `spielplan.produktionen`; missing = no longer in the API, slide skipped. */
   produktion: id,
-  /** How many upcoming performances (0 = none). */
-  termine: z.int().min(0).max(5),
+  /** How many upcoming performances (0 = none; up to 5 before 0.28.0, 60 = all). */
+  termine: z.int().min(0).max(TERMINE_MAX),
+  /** Show the cast (from 0.28.0; at most 4 lines). */
+  besetzung: z.boolean().optional(),
   bild: z.boolean(),
   /** Without upcoming performances: skip the slide or show it without dates. */
   leer: z.enum(['ueberspringen', 'zeigen']),
@@ -95,6 +101,10 @@ export const spielplanSchema = z.strictObject({
         leitung: z
           .array(z.strictObject({ rolle: text(120), namen: z.array(text(200)).min(1).max(10) }))
           .max(4),
+        /** Section of the production (from 0.28.0): picks the brand line in the head. */
+        sparte: text(60).nullable().optional(),
+        /** Cast as one line „Mit …“ (from 0.28.0). */
+        besetzung: text(3000).nullable().optional(),
         /** Image cut for this screen's orientation. */
         bild: z
           .strictObject({
@@ -122,6 +132,24 @@ export const spielplanSchema = z.strictObject({
     )
     .max(5000),
 });
+
+const farbe = z.string().regex(/^#[0-9a-f]{6}$/);
+
+/**
+ * Look of the template slides (from 0.28.0), set by the IT: accent colours (one per
+ * production, picked at random but fixed), brand line in the head per section, web address
+ * at the foot, own fonts (files in `dateien`).
+ */
+export const darstellungSchema = z.strictObject({
+  farben: z.array(farbe).min(1).max(8),
+  /** Brand line per section; `sparte` null = the general one. */
+  kopf: z
+    .array(z.strictObject({ sparte: text(60).nullable(), links: text(60), rechts: text(120) }))
+    .max(20),
+  fuss: text(120).nullable(),
+  schriften: z.strictObject({ titel: sha256.nullable(), text: sha256.nullable() }),
+});
+export type Darstellung = z.infer<typeof darstellungSchema>;
 
 export const standardEintragSchema = z.strictObject({
   id,
@@ -260,6 +288,8 @@ export const manifestSchema = z
     dateien: z.array(dateiSchema).max(5000),
     /** Only present when a template slide needs it (older players know no templates). */
     spielplan: spielplanSchema.optional(),
+    /** Look of the template slides (from 0.28.0). */
+    darstellung: darstellungSchema.optional(),
     /**
      * Image update for this screen (spec 6.6): the signed update package envelope; the agent
      * checks it against the root CA in its image. Only for players that know updates.
@@ -296,6 +326,18 @@ export const manifestSchema = z
         }
       }),
     );
+    if (m.darstellung) {
+      for (const art of ['titel', 'text'] as const) {
+        const sha = m.darstellung.schriften[art];
+        if (sha && !m.dateien.some((d) => d.sha256 === sha && d.mime === 'font/woff2')) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['darstellung', 'schriften', art],
+            message: 'Schrift fehlt in „dateien“',
+          });
+        }
+      }
+    }
     if (m.spielplan) {
       const produktionen = new Set(m.spielplan.produktionen.map((p) => p.id));
       if (produktionen.size !== m.spielplan.produktionen.length) {
