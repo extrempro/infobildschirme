@@ -4,7 +4,7 @@
 // go by number, never one a restore still needs.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, readdirSync } from 'node:fs';
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -36,6 +36,28 @@ export interface SicherungsKonfig {
   pgDump?: string;
   gpg?: string;
   tar?: string;
+}
+
+/**
+ * Path of a PostgreSQL client tool: PG_DUMP / PG_RESTORE when set, else the newest version
+ * under /usr/lib/postgresql (Debian/Ubuntu; the wrapper in the PATH may choose an older one
+ * than the server), else the name in the PATH.
+ */
+export function pgWerkzeug(name: 'pg_dump' | 'pg_restore', env = process.env): string {
+  const gesetzt = env[name === 'pg_dump' ? 'PG_DUMP' : 'PG_RESTORE'];
+  if (gesetzt) return gesetzt;
+  const basis = '/usr/lib/postgresql';
+  try {
+    const neueste = readdirSync(basis)
+      .filter((v) => /^\d+$/.test(v))
+      .sort((a, b) => Number(b) - Number(a))
+      .map((v) => `${basis}/${v}/bin/${name}`)
+      .find((p) => existsSync(p));
+    if (neueste) return neueste;
+  } catch {
+    // no Debian layout
+  }
+  return name;
 }
 
 export const DATEI_DB = 'datenbank.dump.gpg';

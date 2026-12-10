@@ -8,7 +8,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import pg, { type Pool } from 'pg';
-import { DATEI_DB, DATEI_INFO, DATEI_MEDIEN, verbindung } from './lauf.ts';
+import { DATEI_DB, DATEI_INFO, DATEI_MEDIEN, pgWerkzeug, verbindung } from './lauf.ts';
 
 export interface Info {
   art: 'infobildschirme-sicherung';
@@ -129,7 +129,7 @@ export async function wiederherstellen(
   const v = verbindung(k.datenbankUrl);
   const dec = entschluesseln(join(k.pfad, ordner, DATEI_DB), k.schluessel, gpgHome, k.gpg);
   const restore = laufen(
-    k.pgRestore ?? 'pg_restore',
+    k.pgRestore ?? pgWerkzeug('pg_restore'),
     ['--clean', '--if-exists', '--single-transaction', '--exit-on-error', '--dbname', v.url],
     v.passwort ? { PGPASSWORD: v.passwort } : {},
   );

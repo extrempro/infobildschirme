@@ -13,6 +13,7 @@ import {
   DATEI_DB,
   DATEI_INFO,
   DATEI_MEDIEN,
+  pgWerkzeug,
   sicherungAusfuehren,
   sicherungPruefen,
   type SicherungsKonfig,
@@ -89,7 +90,8 @@ beforeAll(async () => {
   const server = (await owner.query<{ v: string }>('SHOW server_version')).rows[0]!.v;
   try {
     geeignet =
-      hauptversion(execFileSync('pg_dump', ['--version']).toString()) >= hauptversion(server);
+      hauptversion(execFileSync(pgWerkzeug('pg_dump'), ['--version']).toString()) >=
+      hauptversion(server);
     execFileSync('gpg', ['--version']);
   } catch {
     geeignet = false;
