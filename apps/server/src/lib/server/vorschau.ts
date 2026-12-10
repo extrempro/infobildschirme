@@ -6,7 +6,12 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Pool, PoolClient } from 'pg';
 import { readSetting } from './config.ts';
-import { bestandLaden, manifestFuer, type BildschirmZeile } from './manifest/bauen.ts';
+import {
+  bestandLaden,
+  manifestFuer,
+  type BildschirmZeile,
+  type EintragZeile,
+} from './manifest/bauen.ts';
 import { fenster, gruppenPlan } from './zeitplan-ansicht.ts';
 
 export type Format = 'quer' | 'hoch';
@@ -72,4 +77,61 @@ export async function vorschauManifest(
   if (ausnahmen.length > 0) m.ausnahmen = ausnahmen;
   else delete m.ausnahmen;
   return manifestPruefen(m);
+}
+
+/**
+ * Manifest that plays one playlist all day (preview in the assistant, spec 7.2). Template
+ * slides get the performances of the display groups of all groups of the area.
+ */
+export async function playlistManifest(
+  c: PoolClient,
+  playlistId: string,
+  format: Format,
+): Promise<Manifest | null> {
+  const p = await c.query<{ bereich_id: string; anzeigegruppen: string[] | null }>(
+    `SELECT p.bereich_id,
+            (SELECT array_agg(DISTINCT x) FROM gruppen g, unnest(g.anzeigegruppen) x
+              WHERE g.bereich_id = p.bereich_id) AS anzeigegruppen
+       FROM playlists p WHERE p.id = $1`,
+    [playlistId],
+  );
+  const zeile = p.rows[0];
+  if (!zeile) return null;
+  const eintrag: EintragZeile = {
+    id: playlistId,
+    gruppe_id: playlistId,
+    playlist_id: playlistId,
+    art: 'standard',
+    modus: 'fest',
+    tage: [1, 2, 3, 4, 5, 6, 7],
+    von: '00:00',
+    bis: '24:00',
+    datum: null,
+    gueltig_ab: null,
+    gueltig_bis: null,
+  };
+  const bestand = await bestandLaden(c as unknown as Pool, { eintraege: [eintrag] });
+  bestand.notfaelle = [];
+  bestand.updates = [];
+  bestand.ausnahmen = [];
+  const bildschirm: BildschirmZeile = {
+    id: playlistId,
+    bereich_id: zeile.bereich_id,
+    standort_id: playlistId,
+    nummer: 0,
+    name: 'Vorschau',
+    ausrichtung: format,
+    drehung: 0,
+    aufloesung: '1920x1080',
+    gruppe_id: playlistId,
+    abschalt_von: null,
+    abschalt_bis: null,
+    abschalt_wochenende: false,
+    abschalt_verlaengern: false,
+    anzeigegruppen: zeile.anzeigegruppen ?? [],
+    einlass_minuten: 60,
+    player_version: 'infobildschirme-agent/dev',
+    update_ring: 2,
+  };
+  return manifestPruefen(manifestFuer(bildschirm, bestand));
 }

@@ -311,7 +311,7 @@ export interface FolieZeile {
 
 export interface PlaylistDetail extends PlaylistZeile {
   folienliste: FolieZeile[];
-  eintraege: { id: string; gruppe: string; tage: number[]; von: string; bis: string }[];
+  eintraege: (EintragZeile & { gruppe: string })[];
 }
 
 export async function getPlaylist(c: PoolClient, id: string): Promise<PlaylistDetail | null> {
@@ -339,10 +339,12 @@ export async function getPlaylist(c: PoolClient, id: string): Promise<PlaylistDe
     [id],
   );
   const e = await c.query<PlaylistDetail['eintraege'][number]>(
-    `SELECT z.id, g.name AS gruppe, z.tage::int[] AS tage, to_char(z.von, 'HH24:MI') AS von,
-            to_char(z.bis, 'HH24:MI') AS bis
+    `SELECT ${EINTRAG_SPALTEN}, g.name AS gruppe
        FROM zeitplan_eintraege z JOIN gruppen g ON g.id = z.gruppe_id
-      WHERE z.playlist_id = $1 ORDER BY g.name, z.von`,
+       JOIN playlists p ON p.id = z.playlist_id
+      WHERE z.playlist_id = $1
+        AND (z.datum IS NULL OR z.datum >= (now() AT TIME ZONE 'Europe/Berlin')::date)
+      ORDER BY g.name, z.art, z.datum NULLS FIRST, z.von NULLS FIRST`,
     [id],
   );
   return { ...p, folienliste: f.rows, eintraege: e.rows };
@@ -362,14 +364,26 @@ function eindeutig(err: unknown): boolean {
   return (err as { code?: string }).code === '23505';
 }
 
+/**
+ * New playlist, empty or as a copy of the slides of another playlist of the same area
+ * (assistant, spec 7.2). Slides are copied, so later changes do not affect the original.
+ */
 export async function createPlaylist(
   c: PoolClient,
-  e: { bereichId: string; name: string; ausrichtung: Ausrichtung },
+  e: { bereichId: string; name: string; ausrichtung: Ausrichtung; kopieVon?: string | null },
   von: Handelnd,
   ip: string | null,
 ): Promise<{ id: string }> {
   const name = namePruefen(e.name, 80);
   if (!AUSRICHTUNGEN.includes(e.ausrichtung)) throw new InhaltFehler('Wähle eine Ausrichtung.');
+  let quelle: { id: string; nummer: number } | null = null;
+  if (e.kopieVon) {
+    const q = await playlistZeile(c, e.kopieVon);
+    if (q.bereich_id !== e.bereichId) {
+      throw new InhaltFehler('Die Playlist zum Kopieren gehört zu einem anderen Bereich.');
+    }
+    quelle = { id: e.kopieVon, nummer: q.nummer };
+  }
   try {
     await c.query('SAVEPOINT playlist_neu');
     const r = await c.query<{ id: string; nummer: number }>(
@@ -378,6 +392,33 @@ export async function createPlaylist(
       [e.bereichId, name, e.ausrichtung, von.id],
     );
     const p = r.rows[0]!;
+    if (quelle) {
+      const folien = await c.query<{
+        art: string;
+        medium_id: string | null;
+        dauer_ms: number | null;
+        vorlage: string | null;
+        einstellungen: unknown;
+        position: number;
+      }>(
+        `SELECT f.art, f.medium_id, f.dauer_ms, f.vorlage, f.einstellungen, pf.position
+           FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id
+          WHERE pf.playlist_id = $1 ORDER BY pf.position`,
+        [quelle.id],
+      );
+      for (const f of folien.rows) {
+        const neu = await c.query<{ id: string }>(
+          `INSERT INTO folien (bereich_id, art, medium_id, dauer_ms, vorlage, einstellungen)
+           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+          [e.bereichId, f.art, f.medium_id, f.dauer_ms, f.vorlage, JSON.stringify(f.einstellungen)],
+        );
+        await c.query(
+          `INSERT INTO playlist_folien (playlist_id, folie_id, bereich_id, position)
+           VALUES ($1, $2, $3, $4)`,
+          [p.id, neu.rows[0]!.id, e.bereichId, f.position],
+        );
+      }
+    }
     await writeAudit(c, {
       benutzer: von,
       bereichId: e.bereichId,
@@ -385,7 +426,11 @@ export async function createPlaylist(
       aktion: 'playlist_angelegt',
       objekt: playlistKuerzel(p.nummer),
       ergebnis: 'ok',
-      details: { name, ausrichtung: e.ausrichtung },
+      details: {
+        name,
+        ausrichtung: e.ausrichtung,
+        ...(quelle ? { kopie_von: playlistKuerzel(quelle.nummer) } : {}),
+      },
       ip,
     });
     return { id: p.id };
@@ -869,6 +914,13 @@ export type NeuerEintrag = { gruppeId: string; playlistId: string } & (
   | { art: 'sonder'; datum: string; von: string; bis: string }
 );
 
+/** A new entry without its group (the same for several groups). */
+export type EintragOhneGruppe = NeuerEintrag extends infer T
+  ? T extends unknown
+    ? Omit<T, 'gruppeId'>
+    : never
+  : never;
+
 /** Today in Berlin as YYYY-MM-DD. */
 export function heuteBerlin(jetzt = new Date()): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(jetzt);
@@ -1011,6 +1063,41 @@ export async function createEintrag(
     ip,
   });
   return { id: r.rows[0]!.id, warnung };
+}
+
+/**
+ * The same entry for several groups at once (assistant, spec 7.2): all or none – on an
+ * overlap nothing is saved and the message names the group.
+ */
+export async function createEintraege(
+  c: PoolClient,
+  gruppen: string[],
+  e: EintragOhneGruppe,
+  von: Handelnd,
+  ip: string | null,
+): Promise<{ anzahl: number; warnungen: string[] }> {
+  if (gruppen.length === 0) throw new InhaltFehler('Wähle mindestens eine Gruppe.');
+  const warnungen: string[] = [];
+  await c.query('SAVEPOINT eintraege_neu');
+  for (const gruppeId of gruppen) {
+    try {
+      const r = await createEintrag(c, { ...e, gruppeId } as NeuerEintrag, von, ip);
+      if (r.warnung) {
+        const g = await gruppeZeile(c, gruppeId);
+        warnungen.push(`${g.name}: ${r.warnung}`);
+      }
+    } catch (err) {
+      await c.query('ROLLBACK TO SAVEPOINT eintraege_neu');
+      if (err instanceof InhaltFehler) {
+        const g = await gruppeZeile(c, gruppeId).catch(() => null);
+        throw new InhaltFehler(
+          `${g ? `Gruppe „${g.name}“: ` : ''}${err.message} Es wurde nichts gespeichert.`,
+        );
+      }
+      throw err;
+    }
+  }
+  return { anzahl: gruppen.length, warnungen };
 }
 
 export async function deleteEintrag(

@@ -44,7 +44,7 @@ export interface BildschirmZeile {
   update_ring: number;
 }
 
-interface EintragZeile {
+export interface EintragZeile {
   id: string;
   gruppe_id: string;
   playlist_id: string;
@@ -171,7 +171,14 @@ const MAX_VORSTELLUNGEN = 500;
 /** Days of performances in the snapshot (spec 6.7). */
 export const SPIELPLAN_TAGE = 30;
 
-export async function bestandLaden(pool: Pool): Promise<Bestand> {
+/**
+ * Loads everything the manifests need. `nur.eintraege` replaces the schedule (preview of one
+ * playlist in the assistant): then only their playlists and slides are loaded.
+ */
+export async function bestandLaden(
+  pool: Pool,
+  nur?: { eintraege: EintragZeile[] },
+): Promise<Bestand> {
   const bildschirme = await pool.query<BildschirmZeile>(
     `SELECT b.id, b.bereich_id, b.standort_id, b.nummer, b.name, b.ausrichtung, b.drehung, b.aufloesung, b.gruppe_id,
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
@@ -184,15 +191,17 @@ export async function bestandLaden(pool: Pool): Promise<Bestand> {
       WHERE b.ausgemustert_am IS NULL
       ORDER BY b.nummer`,
   );
-  const eintraege = await pool.query<EintragZeile>(
-    `SELECT id, gruppe_id, playlist_id, art, modus, tage::int[] AS tage,
+  const eintraege = nur
+    ? { rows: nur.eintraege }
+    : await pool.query<EintragZeile>(
+        `SELECT id, gruppe_id, playlist_id, art, modus, tage::int[] AS tage,
             to_char(von, 'HH24:MI') AS von, to_char(bis, 'HH24:MI') AS bis, datum::text AS datum,
             gueltig_ab::text AS gueltig_ab, gueltig_bis::text AS gueltig_bis
        FROM zeitplan_eintraege
       WHERE (gueltig_bis IS NULL OR gueltig_bis >= (now() AT TIME ZONE '${ZEITZONE}')::date - 1)
         AND (datum IS NULL OR datum >= (now() AT TIME ZONE '${ZEITZONE}')::date - 1)
       ORDER BY gruppe_id, datum NULLS FIRST, von NULLS FIRST, id`,
-  );
+      );
   const ids = [...new Set(eintraege.rows.map((e) => e.playlist_id))];
   const playlists = await pool.query<PlaylistZeile>(
     'SELECT id, name, ausrichtung FROM playlists WHERE id = ANY ($1::uuid[]) ORDER BY id',

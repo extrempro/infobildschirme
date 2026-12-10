@@ -137,10 +137,10 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
   await hochladen(page, 'motiv-a.png', a);
   await hochladen(page, 'motiv-b.png', b);
   const playlist = `Foyer ${rand()}`;
-  await page.goto('/inhalte/playlists');
+  await page.goto('/inhalte/playlists/neu');
   await page.getByLabel('Name', { exact: true }).fill(playlist);
   await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
-  await page.getByRole('button', { name: 'Anlegen' }).click();
+  await page.getByRole('button', { name: 'Weiter: Folien' }).click();
   await expect(page.getByRole('heading', { level: 1, name: playlist })).toBeVisible();
   const playlistUrl = page.url();
   await folieHinzufuegen(page, a);
