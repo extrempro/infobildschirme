@@ -15,6 +15,8 @@ mkdir -p "$tmp/repo/os-image" "$tmp/repo/agent" "$tmp/repo/apps/player-web/dist"
 cp -a "$quelle/dateien" "$quelle/build.sh" "$quelle/logo-png.mjs" "$quelle/installer" "$quelle/repart" "$tmp/repo/os-image/"
 # update-paket.sh als Platzhalter (merkt sich den Aufruf); geprüft wird es unten für sich.
 printf '#!/bin/sh\necho "$*" > "%s/update-aufruf"\n' "$tmp" > "$tmp/repo/os-image/update-paket.sh"
+# uki-pruefen.sh als Platzhalter (das Platzhalter-Image hat keine Startpartition); geprüft unten.
+printf '#!/bin/sh\necho "$*" > "%s/uki-aufruf"\n' "$tmp" > "$tmp/repo/os-image/uki-pruefen.sh"
 echo '<!doctype html>' > "$tmp/repo/apps/player-web/dist/index.html"
 cat > "$tmp/bin/go" <<'STUB'
 #!/bin/sh
@@ -84,6 +86,9 @@ for falsch in '1.2.3;reboot' '-x' 'sehr-lange-version'; do
   if sh "$tmp/repo/os-image/build.sh" "$falsch" > /dev/null 2>&1; then fehler "Version angenommen: $falsch"; fi
 done
 sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null
+[ "$(cat "$tmp/uki-aufruf")" = "infobildschirme-player_1.2.3.raw" ] || fehler "uki-pruefen.sh nicht aufgerufen"
+enthaelt "$quelle/mkosi.conf" "    systemd-boot-efi"
+enthaelt "$quelle/container/bauen.sh" "_fehlerhaft.raw"
 if grep -q '^\(Format\|CopyFiles\)=' "$extra"/usr/lib/repart.d/*.conf; then fehler "repart.d darf nichts formatieren oder kopieren"; fi
 test ! -e "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" || fehler "VPN-Preset ohne VPN"
 test ! -e "$extra/etc/infobildschirme/vpn.env" || fehler "vpn.env ohne VPN"
@@ -160,11 +165,20 @@ PY2
 test ! -e "$up/paket/update.json" || fehler "Paket darf beim Bau nicht signiert sein"
 [ "$(tar -tf "$up/paket.tar" | tr '\n' ' ')" = "inhalt.json system.raw.zst kernel.efi " ] || fehler "tar-Paket: $(tar -tf "$up/paket.tar")"
 tar -xOf "$up/paket.tar" kernel.efi | cmp -s - "$up/paket/kernel.efi" || fehler "tar-Paket: Kernel anders"
+# uki-pruefen.sh: genau ein Kernel-Paket in der Startpartition.
+sh "$quelle/uki-pruefen.sh" "$up/player.raw" | grep -q "infobildschirme-player_1.2.3.efi" || fehler "uki-pruefen.sh: Kernel-Paket nicht erkannt"
 # Zwei Kernel-Pakete: nicht eindeutig.
 MTOOLS_SKIP_CHECK=1 mcopy -i "$up/esp.img" "$up/k.efi" ::/EFI/Linux/alt.efi
 dd if="$up/esp.img" of="$up/player.raw" bs=1M seek=1 conv=notrunc status=none
 if sh "$quelle/update-paket.sh" "$up/player.raw" 1.2.3 "$up/paket" > /dev/null 2>&1; then fehler "zwei Kernel-Pakete angenommen"; fi
 if sh "$quelle/update-paket.sh" "$up/player.raw" 9.9.9 "$up/paket" > /dev/null 2>&1; then fehler "fremde Version angenommen"; fi
+if sh "$quelle/uki-pruefen.sh" "$up/player.raw" > /dev/null 2>&1; then fehler "uki-pruefen.sh: zwei Kernel-Pakete angenommen"; fi
+# Ohne Kernel-Paket (z. B. fehlender UEFI-Stub): Abbruch mit Inhalt der Startpartition.
+truncate -s 4M "$up/leer.img"
+MTOOLS_SKIP_CHECK=1 mformat -i "$up/leer.img" ::
+dd if="$up/leer.img" of="$up/player.raw" bs=1M seek=1 conv=notrunc status=none
+if sh "$quelle/uki-pruefen.sh" "$up/player.raw" > /dev/null 2> "$up/uki-fehler"; then fehler "uki-pruefen.sh: Image ohne Kernel-Paket angenommen"; fi
+enthaelt "$up/uki-fehler" "nicht genau ein Kernel-Paket (UKI)"
 
 # Einspielen (agent update-einspielen): eigener Dienst als root, startet nach Erfolg neu.
 us="$quelle/dateien/etc/systemd/system/infobildschirme-update.service"

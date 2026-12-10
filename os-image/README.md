@@ -139,6 +139,8 @@ os-image/build-im-container.sh 0.1.0
 
 Unter Windows den Befehl in WSL ausführen (Repository innerhalb von WSL auschecken, nicht unter `/mnt/c` – das ist deutlich schneller). Das Skript baut einmalig die Bau-Umgebung (`os-image/container/`: Debian 13 mit Node 24, Go und mkosi) und startet sie mit `--privileged` – mkosi braucht Root-Rechte für die Partitionen. Im Container wird der **eingecheckte Stand** gebaut (lokale Änderungen an versionierten Dateien zählen nicht), dazu `os-image/lokal/`. Ergebnis: `os-image/ausgabe/infobildschirme-player_0.1.0.raw`. Pakete, Werkzeuge und – ab dem zweiten Bau – der Stand von Player und Stick direkt nach der Paketinstallation (mkosi `Incremental`) liegen im Docker-Volume `infobildschirme-image-cache`; ein zweiter Bau geht deutlich schneller. Eigene Dateien, Agent, Oberfläche und Skripte kommen bei jedem Bau neu dazu. Damit Pakete, vor allem der Kernel (der kommt nur mit neuen Images), nicht veralten, baut der Container den Zwischenspeicher nach spätestens **7 Tagen** neu auf; sofort mit `--frisch` (z. B. vor einem Release nach einer Sicherheitsmeldung zum Kernel). Ändert sich die Paketliste (`mkosi.conf`, `VPN_PAKETE`, WLAN), baut mkosi ihn ohnehin neu.
 
+Nach jedem Bau prüft `uki-pruefen.sh`, dass in der Startpartition genau ein Kernel-Paket (UKI) unter `EFI/Linux` liegt – ohne startet das Image nicht. Scheitert der Bau, legt der Container das Image zur Fehlersuche als `…_fehlerhaft.raw` in `os-image/ausgabe/` ab (**nicht aufspielen**). Bau ohne Container: `build.sh` braucht dafür `mtools` und `python3`.
+
 #### Unter Windows mit WSL
 
 1. PowerShell als Administrator: `wsl --install -d Debian`, neu starten, in „Debian“ einen Benutzer anlegen.
@@ -172,10 +174,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.23.0 --installer
+os-image/build-im-container.sh 0.23.1 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.23.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.23.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
