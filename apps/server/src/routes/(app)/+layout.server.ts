@@ -1,6 +1,7 @@
 import { darf, ROLLEN_NAMEN } from '#lib/server/auth/rights.ts';
 import { buildNav } from '#lib/nav.ts';
 import { requireLogin } from '#lib/server/guard.ts';
+import { APP_VERSION } from '#lib/server/version.ts';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = ({ locals }) => {
@@ -14,6 +15,7 @@ export const load: LayoutServerLoad = ({ locals }) => {
     },
     bereiche: zugriff.bereiche.map((b) => ({ id: b.id, name: b.name })),
     bereichAuswahl: zugriff.auswahl,
+    version: APP_VERSION,
     nav: buildNav({
       verwaltung: darf(zugriff, 'verwaltung'),
       bildschirme: darf(zugriff, 'bildschirme'),
