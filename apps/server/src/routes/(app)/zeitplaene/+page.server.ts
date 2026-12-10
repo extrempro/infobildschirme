@@ -138,7 +138,8 @@ export const actions: Actions = {
       bis: String(raw.bis ?? ''),
       datum: String(raw.datum ?? ''),
     };
-    const parsed = eintragSchema.safeParse(raw);
+    // Without a choice (form without script) the entry has fixed times.
+    const parsed = eintragSchema.safeParse({ art: 'fest', ...raw });
     if (!parsed.success)
       return fail(400, { form: 'eintrag', gruppe, werte, ...issue(parsed.error) });
     try {

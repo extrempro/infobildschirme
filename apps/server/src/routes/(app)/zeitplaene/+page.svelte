@@ -150,7 +150,16 @@
     {:else}
       {@const fehler = fehlerBei(g.id, 'eintrag')}
       {@const gewaehlt = art(g.id)}
-      <form method="POST" action="?/eintrag" class="formular-zeile" use:enhance novalidate>
+      <!-- No reset after saving: a reset would clear the chosen kind (radio state). -->
+      <form
+        method="POST"
+        action="?/eintrag"
+        class="formular-zeile"
+        use:enhance={() =>
+          ({ update }) =>
+            update({ reset: false })}
+        novalidate
+      >
         <input type="hidden" name="gruppe" value={g.id} />
         <fieldset class="arten">
           <legend class="sg-field__label">Wann läuft der Eintrag?</legend>
