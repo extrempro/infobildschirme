@@ -470,12 +470,23 @@ printf '#!/bin/sh\nrm -f "$1"\n' > "$bh/bin/umount"
 # partx: die neue Partitionstabelle hat die Datenpartition als p4 (A/B-Aufteilung)
 cat > "$bh/bin/partx" << STUB
 #!/bin/sh
+# Lesen der Tabelle vom Datenträger: Nummer und Name der Partitionen
+if [ "\$1" = -g ]; then
+  [ -f "$bh/ohne-gpt" ] && exit 1
+  [ -f "$bh/neue-tabelle" ] && printf '1 esp\\n2 infobildschirme-system-1.2.3\\n3 _empty\\n4 infobildschirme-var\\n'
+  [ -f "$bh/neue-tabelle" ] || printf '1 esp\\n2 infobildschirme-system\\n3 infobildschirme-var\\n'
+  exit 0
+fi
 [ -f "$bh/neue-tabelle" ] || exit 0
 rm -rf "$sb/geraete/pci/mmc0/mmcblk0/mmcblk0p3"
 mkdir -p "$sb/geraete/pci/mmc0/mmcblk0/mmcblk0p4"
-echo "PARTNAME=infobildschirme-var" > "$sb/geraete/pci/mmc0/mmcblk0/mmcblk0p4/uevent"
+# Wie der Kernel nach BLKPG: Partition ohne PARTNAME, außer im Test „mit Namen“
+if [ -f "$bh/mit-namen" ]; then echo "PARTNAME=infobildschirme-var"; else echo "PARTN=4"; fi \\
+  > "$sb/geraete/pci/mmc0/mmcblk0/mmcblk0p4/uevent"
 [ -f "$bh/ohne-geraet" ] || : > "$tmp/dev/mmcblk0p4"
 STUB
+# blockdev --rereadpt scheitert hier (kein Gerät): es bleibt bei partx
+printf '#!/bin/sh\nexit 1\n' > "$bh/bin/blockdev"
 chmod +x "$bh/bin/"*
 behalten_vorbereiten() {
   rm -rf "$sb/geraete/pci/mmc0/mmcblk0" "${sb:?}/block/"* "${tmp:?}/dev/"* "$bh/arbeit"
@@ -528,6 +539,12 @@ enthaelt "$tmp/bildschirm" "NICHT übernommen"
 enthaelt "$tmp/bildschirm" "kopplung.json"
 fehlt "$tmp/bildschirm" "Kopplung und VPN übernommen"
 test ! -e "$bh/arbeit/sicher" || fehler "Sicherung nach Fehler nicht gelöscht"
+# Tabelle nicht lesbar, aber /sys kennt den Namen: Rückfall auf /sys
+behalten_vorbereiten
+touch "$bh/ohne-gpt" "$bh/mit-namen"
+printf '1\nJA\n\n' | assistent_bh || fehler "Rückfall auf /sys gescheitert: $(cat "$tmp/bildschirm")"
+rm -f "$bh/ohne-gpt" "$bh/mit-namen"
+enthaelt "$neu/lib/infobildschirme/kopplung.json" "signage.example.com"
 # Gerät der neuen Partition erscheint nicht: Grund in der Meldung
 behalten_vorbereiten
 touch "$bh/ohne-geraet"
