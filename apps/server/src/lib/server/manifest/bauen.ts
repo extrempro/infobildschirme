@@ -34,7 +34,10 @@ interface BildschirmZeile {
   abschalt_von: string | null;
   abschalt_bis: string | null;
   abschalt_wochenende: boolean;
+  abschalt_verlaengern: boolean;
   anzeigegruppen: string[];
+  /** Admission in minutes before a performance (setting of the area). */
+  einlass_minuten: number;
   /** Version reported by the active player („infobildschirme-agent/0.12.0“); null = none yet. */
   player_version: string | null;
   /** Ring for image updates (0 staging, 1 pilot, 2 all). */
@@ -45,11 +48,21 @@ interface EintragZeile {
   id: string;
   gruppe_id: string;
   playlist_id: string;
-  tage: number[];
-  von: string;
-  bis: string;
+  art: 'standard' | 'sonder';
+  modus: 'fest' | 'spielplan';
+  tage: number[] | null;
+  von: string | null;
+  bis: string | null;
+  datum: string | null;
   gueltig_ab: string | null;
   gueltig_bis: string | null;
+}
+
+/** Performance for entries „aus dem Spielplan“; end = start + 3 hours without one. */
+export interface VorstellungZeile {
+  beginn: string;
+  ende: string;
+  anzeigegruppen: string[];
 }
 
 interface FolieZeile {
@@ -130,7 +143,14 @@ export interface Bestand {
   updates: Freigabe[];
   /** Active emergencies (spec 10); missing = none. */
   notfaelle?: NotfallZeile[];
+  /** Performances from yesterday on (spec 9.1); missing = none. */
+  vorstellungen?: VorstellungZeile[];
 }
+
+/** End of a performance when the API gives none (decision 12/2026). */
+export const VORSTELLUNG_OHNE_ENDE_STUNDEN = 3;
+/** Most performances in one manifest. */
+const MAX_VORSTELLUNGEN = 500;
 
 /** Days of performances in the snapshot (spec 6.7). */
 export const SPIELPLAN_TAGE = 30;
@@ -140,19 +160,22 @@ export async function bestandLaden(pool: Pool): Promise<Bestand> {
     `SELECT b.id, b.bereich_id, b.standort_id, b.nummer, b.name, b.ausrichtung, b.drehung, b.aufloesung, b.gruppe_id,
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(g.abschalt_bis, 'HH24:MI') AS abschalt_bis,
-            g.abschalt_wochenende, g.anzeigegruppen, p.version AS player_version, b.update_ring
+            g.abschalt_wochenende, g.abschalt_verlaengern, g.anzeigegruppen,
+            p.version AS player_version, b.update_ring, be.einlass_minuten
        FROM bildschirme b JOIN gruppen g ON g.id = b.gruppe_id
+       JOIN bereiche be ON be.id = b.bereich_id
        LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
       WHERE b.ausgemustert_am IS NULL
       ORDER BY b.nummer`,
   );
   const eintraege = await pool.query<EintragZeile>(
-    `SELECT id, gruppe_id, playlist_id, tage::int[] AS tage,
-            to_char(von, 'HH24:MI') AS von, to_char(bis, 'HH24:MI') AS bis,
+    `SELECT id, gruppe_id, playlist_id, art, modus, tage::int[] AS tage,
+            to_char(von, 'HH24:MI') AS von, to_char(bis, 'HH24:MI') AS bis, datum::text AS datum,
             gueltig_ab::text AS gueltig_ab, gueltig_bis::text AS gueltig_bis
        FROM zeitplan_eintraege
-      WHERE gueltig_bis IS NULL OR gueltig_bis >= (now() AT TIME ZONE '${ZEITZONE}')::date - 1
-      ORDER BY gruppe_id, von, id`,
+      WHERE (gueltig_bis IS NULL OR gueltig_bis >= (now() AT TIME ZONE '${ZEITZONE}')::date - 1)
+        AND (datum IS NULL OR datum >= (now() AT TIME ZONE '${ZEITZONE}')::date - 1)
+      ORDER BY gruppe_id, datum NULLS FIRST, von NULLS FIRST, id`,
   );
   const ids = [...new Set(eintraege.rows.map((e) => e.playlist_id))];
   const playlists = await pool.query<PlaylistZeile>(
@@ -191,7 +214,34 @@ export async function bestandLaden(pool: Pool): Promise<Bestand> {
            FROM notfaelle WHERE beendet_am IS NULL ORDER BY ausgeloest_am DESC, id`,
       )
     ).rows,
+    vorstellungen:
+      eintraege.rows.some((e) => e.modus === 'spielplan') ||
+      bildschirme.rows.some((b) => b.abschalt_verlaengern)
+        ? await vorstellungenLaden(pool)
+        : [],
   };
+}
+
+/**
+ * Performances from yesterday (a performance may run past midnight) for the snapshot days;
+ * without an end the server assumes 3 hours (decision 12/2026).
+ */
+async function vorstellungenLaden(pool: Pool): Promise<VorstellungZeile[]> {
+  const r = await pool.query<VorstellungZeile>(
+    `SELECT to_char(t.beginn AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS beginn,
+            to_char(coalesce(t.ende, t.beginn + make_interval(hours => $2)) AT TIME ZONE 'UTC',
+                    'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ende,
+            t.anzeigegruppen
+       FROM spielplan_termine t JOIN spielplan_produktionen p ON p.id = t.produktion_id
+      WHERE p.aktiv
+        AND t.beginn >= (date_trunc('day', now() AT TIME ZONE '${ZEITZONE}') AT TIME ZONE '${ZEITZONE}')
+                        - interval '1 day'
+        AND t.beginn < (date_trunc('day', now() AT TIME ZONE '${ZEITZONE}') AT TIME ZONE '${ZEITZONE}')
+                       + make_interval(days => $1)
+      ORDER BY t.beginn, t.auff_nr`,
+    [SPIELPLAN_TAGE, VORSTELLUNG_OHNE_ENDE_STUNDEN],
+  );
+  return r.rows;
 }
 
 async function spielplanLaden(pool: Pool): Promise<SpielplanBestand> {
@@ -329,6 +379,8 @@ export const AB_VERSION = {
   update: [0, 12, 0],
   /** Emergency display (spec 10) */
   notfall: [0, 20, 0],
+  /** Entries „aus dem Spielplan“, special entries, extended shutdown time (spec 9.1) */
+  eintragsarten: [0, 21, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -375,7 +427,12 @@ export function notfallFuer(
 /** Manifest of one screen from the loaded data. Slides without a fitting variant are skipped. */
 export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
   const kann = faehigkeiten(b.player_version);
-  const eintraege = bestand.eintraege.filter((e) => e.gruppe_id === b.gruppe_id);
+  // Older players know only fixed entries: the others are left out.
+  const eintraege = bestand.eintraege.filter(
+    (e) =>
+      e.gruppe_id === b.gruppe_id &&
+      (kann.eintragsarten || (e.art === 'standard' && e.modus === 'fest')),
+  );
   const ids = new Set(eintraege.map((e) => e.playlist_id));
   const dateien = new Map<string, Datei>();
   const playlists: Playlist[] = bestand.playlists
@@ -418,6 +475,11 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
   // player decides whether it is newer than its own.
   const update = kann.update ? (zielFuer(bestand.updates, b.update_ring)?.umschlag ?? null) : null;
   const notfall = kann.notfall ? notfallFuer(b, bestand.notfaelle ?? []) : null;
+  const verlaengern = kann.eintragsarten && b.abschalt_verlaengern;
+  const vorstellungen =
+    kann.eintragsarten && (verlaengern || eintraege.some((e) => e.modus === 'spielplan'))
+      ? vorstellungenFuer(b, bestand.vorstellungen ?? [])
+      : null;
   return {
     schema: MANIFEST_SCHEMA,
     bildschirm: {
@@ -434,21 +496,15 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
     layout: { art: 'vollbild', zonen: [{ id: 'haupt' }] },
     abschaltzeit:
       b.abschalt_von && b.abschalt_bis
-        ? { aus_ab: b.abschalt_von, an_um: b.abschalt_bis, wochenende: b.abschalt_wochenende }
+        ? {
+            aus_ab: b.abschalt_von,
+            an_um: b.abschalt_bis,
+            wochenende: b.abschalt_wochenende,
+            ...(verlaengern ? { verlaengern: true } : {}),
+          }
         : null,
-    zeitplan: eintraege
-      .filter((e) => ids.has(e.playlist_id))
-      .map((e) => ({
-        id: e.id,
-        art: 'standard' as const,
-        modus: 'fest' as const,
-        playlist_id: e.playlist_id,
-        tage: e.tage as Wochentag[],
-        von: e.von,
-        bis: e.bis,
-        gueltig_ab: e.gueltig_ab,
-        gueltig_bis: e.gueltig_bis,
-      })),
+    zeitplan: eintraege.filter((e) => ids.has(e.playlist_id)).map(eintragFuer),
+    ...(vorstellungen ? { vorstellungen, einlass_minuten: b.einlass_minuten } : {}),
     playlists,
     dateien: [...dateien.values()].sort((x, y) => (x.sha256 < y.sha256 ? -1 : 1)),
     ...(spielplan ? { spielplan } : {}),
@@ -463,6 +519,64 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
         }
       : {}),
   };
+}
+
+/** Manifest entry from a stored row (the database checks which fields an art has). */
+function eintragFuer(e: EintragZeile): Manifest['zeitplan'][number] {
+  if (e.art === 'sonder') {
+    return {
+      id: e.id,
+      art: 'sonder',
+      playlist_id: e.playlist_id,
+      datum: e.datum!,
+      von: e.von!,
+      bis: e.bis!,
+    };
+  }
+  if (e.modus === 'spielplan') {
+    return {
+      id: e.id,
+      art: 'standard',
+      modus: 'spielplan',
+      playlist_id: e.playlist_id,
+      tage: e.tage as Wochentag[],
+      gueltig_ab: e.gueltig_ab,
+      gueltig_bis: e.gueltig_bis,
+    };
+  }
+  return {
+    id: e.id,
+    art: 'standard',
+    modus: 'fest',
+    playlist_id: e.playlist_id,
+    tage: e.tage as Wochentag[],
+    von: e.von!,
+    bis: e.bis!,
+    gueltig_ab: e.gueltig_ab,
+    gueltig_bis: e.gueltig_bis,
+  };
+}
+
+/**
+ * Performances of the screen's display groups (none without a selection, spec 8.1); the
+ * same performance at several groups counts once.
+ */
+export function vorstellungenFuer(
+  b: Pick<BildschirmZeile, 'anzeigegruppen'>,
+  alle: readonly VorstellungZeile[],
+): { beginn: string; ende: string }[] {
+  const gruppen = new Set(b.anzeigegruppen);
+  const gesehen = new Set<string>();
+  const ergebnis: { beginn: string; ende: string }[] = [];
+  for (const v of alle) {
+    if (!v.anzeigegruppen.some((g) => gruppen.has(g))) continue;
+    const schluessel = `${v.beginn}|${v.ende}`;
+    if (gesehen.has(schluessel)) continue;
+    gesehen.add(schluessel);
+    ergebnis.push({ beginn: v.beginn, ende: v.ende });
+    if (ergebnis.length === MAX_VORSTELLUNGEN) break;
+  }
+  return ergebnis;
 }
 
 /**

@@ -24,6 +24,11 @@
   const adresseFehler = $derived(
     form && 'feld' in form && form.feld === 'adresse' ? form.fehler : null,
   );
+  const einlassFehler = $derived(
+    form && 'feld' in form && form.feld === 'einlass' && 'bereich' in form
+      ? { bereich: String(form.bereich), fehler: String(form.fehler), wert: String(form.wert) }
+      : null,
+  );
   const adresseWert = $derived(
     form && 'wert' in form && typeof form.wert === 'string'
       ? form.wert
@@ -70,6 +75,41 @@
     </div>
     <button class="sg-btn sg-btn--primary">Speichern</button>
   </form>
+</section>
+
+<section class="karte" aria-labelledby="einlass-titel">
+  <h2 id="einlass-titel">Einlass</h2>
+  <p class="sg-meta">
+    Die API nennt keinen Einlass. So viele Minuten vor Beginn starten Einträge „Aus dem Spielplan“
+    und die verlängerte Abschaltzeit. Ohne Ende in der API gilt eine Vorstellung 3 Stunden.
+  </p>
+  {#each data.einlass as b (b.id)}
+    {@const fehler = einlassFehler?.bereich === b.id ? einlassFehler : null}
+    <form method="POST" action="?/einlass" use:enhance novalidate class="formular-zeile">
+      <input type="hidden" name="bereich" value={b.id} />
+      <div class="sg-field" class:sg-field--error={!!fehler}>
+        <label class="sg-field__label" for={`einlass-${b.id}`}>{b.name}: Minuten vor Beginn</label>
+        <input
+          class="sg-field__input"
+          id={`einlass-${b.id}`}
+          name="minuten"
+          type="number"
+          inputmode="numeric"
+          min="0"
+          max="240"
+          step="1"
+          required
+          value={fehler ? fehler.wert : b.minuten}
+          aria-invalid={fehler ? 'true' : undefined}
+          aria-describedby={fehler ? `einlass-fehler-${b.id}` : undefined}
+        />
+        {#if fehler}<span class="sg-field__hint" id={`einlass-fehler-${b.id}`}>
+            {fehler.fehler}
+          </span>{/if}
+      </div>
+      <button class="sg-btn sg-btn--secondary">Einlass speichern</button>
+    </form>
+  {/each}
 </section>
 
 <section class="karte" aria-labelledby="stand-titel">

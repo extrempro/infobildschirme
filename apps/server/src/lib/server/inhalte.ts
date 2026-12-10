@@ -3,6 +3,7 @@
 // Level Security limits them to the areas the person edits.
 import {
   ALLE_TAGE,
+  sonderUeberschneiden,
   teilweiseInAbschaltzeit,
   ueberschneiden,
   type Abschaltzeit,
@@ -691,17 +692,31 @@ export async function removeFolie(
 
 // ---------------------------------------------------------------- Zeitpläne
 
+export type EintragArt = 'fest' | 'spielplan' | 'sonder';
+
 export interface EintragZeile {
   id: string;
   gruppe_id: string;
   playlist_id: string;
   playlist: string;
-  tage: Wochentag[];
-  von: string;
-  bis: string;
+  /** Fixed times, from the performance schedule, or special entry on one date. */
+  art: EintragArt;
+  /** Null for special entries. */
+  tage: Wochentag[] | null;
+  /** Null for entries from the performance schedule. */
+  von: string | null;
+  bis: string | null;
+  /** Only for special entries. */
+  datum: string | null;
   gueltig_ab: string | null;
   gueltig_bis: string | null;
 }
+
+const EINTRAG_SPALTEN = `z.id, z.gruppe_id, z.playlist_id, p.name AS playlist,
+            CASE WHEN z.art = 'sonder' THEN 'sonder' ELSE z.modus END AS art,
+            z.tage::int[] AS tage, to_char(z.von, 'HH24:MI') AS von,
+            to_char(z.bis, 'HH24:MI') AS bis, z.datum::text AS datum,
+            z.gueltig_ab::text AS gueltig_ab, z.gueltig_bis::text AS gueltig_bis`;
 
 export interface GruppePlan {
   id: string;
@@ -712,6 +727,8 @@ export interface GruppePlan {
   /** Screens of the group as „Name (S-01)“, so the schedule shows where it plays. */
   bildschirmNamen: string[];
   abschaltzeit: Abschaltzeit | null;
+  /** Display groups of the API the group shows (spec 8.1); empty = no performances. */
+  anzeigegruppen: string[];
   eintraege: EintragZeile[];
 }
 
@@ -726,8 +743,11 @@ export async function listZeitplaene(c: PoolClient): Promise<GruppePlan[]> {
     von: string | null;
     bis: string | null;
     wochenende: boolean;
+    verlaengern: boolean;
+    anzeigegruppen: string[];
   }>(
-    `SELECT g.id, g.name, g.bereich_id, b.name AS bereich,
+    `SELECT g.id, g.name, g.bereich_id, b.name AS bereich, g.anzeigegruppen,
+            g.abschalt_verlaengern AS verlaengern,
             (SELECT count(*)::int FROM bildschirme s WHERE s.gruppe_id = g.id AND s.ausgemustert_am IS NULL) AS bildschirme,
             (SELECT array_agg(s.name || ' (S-' || lpad(s.nummer::text, 2, '0') || ')' ORDER BY s.nummer)
                FROM bildschirme s WHERE s.gruppe_id = g.id AND s.ausgemustert_am IS NULL) AS namen,
@@ -736,12 +756,12 @@ export async function listZeitplaene(c: PoolClient): Promise<GruppePlan[]> {
        FROM gruppen g JOIN bereiche b ON b.id = g.bereich_id
       ORDER BY b.name, g.name`,
   );
+  // Past special entries are no longer shown (they no longer play).
   const e = await c.query<EintragZeile>(
-    `SELECT z.id, z.gruppe_id, z.playlist_id, p.name AS playlist, z.tage::int[] AS tage,
-            to_char(z.von, 'HH24:MI') AS von, to_char(z.bis, 'HH24:MI') AS bis,
-            z.gueltig_ab::text AS gueltig_ab, z.gueltig_bis::text AS gueltig_bis
+    `SELECT ${EINTRAG_SPALTEN}
        FROM zeitplan_eintraege z JOIN playlists p ON p.id = z.playlist_id
-      ORDER BY z.von, p.name`,
+      WHERE z.datum IS NULL OR z.datum >= (now() AT TIME ZONE 'Europe/Berlin')::date
+      ORDER BY z.art, z.datum NULLS FIRST, z.modus, z.von NULLS FIRST, p.name`,
   );
   return g.rows.map((r) => ({
     id: r.id,
@@ -750,7 +770,11 @@ export async function listZeitplaene(c: PoolClient): Promise<GruppePlan[]> {
     bereich: r.bereich,
     bildschirme: r.bildschirme,
     bildschirmNamen: r.namen ?? [],
-    abschaltzeit: r.von && r.bis ? { aus_ab: r.von, an_um: r.bis, wochenende: r.wochenende } : null,
+    abschaltzeit:
+      r.von && r.bis
+        ? { aus_ab: r.von, an_um: r.bis, wochenende: r.wochenende, verlaengern: r.verlaengern }
+        : null,
+    anzeigegruppen: r.anzeigegruppen,
     eintraege: e.rows.filter((x) => x.gruppe_id === r.id),
   }));
 }
@@ -762,9 +786,12 @@ async function gruppeZeile(c: PoolClient, id: string) {
     von: string | null;
     bis: string | null;
     wochenende: boolean;
+    verlaengern: boolean;
+    anzeigegruppen: string[];
   }>(
     `SELECT name, bereich_id, to_char(abschalt_von, 'HH24:MI') AS von,
-            to_char(abschalt_bis, 'HH24:MI') AS bis, abschalt_wochenende AS wochenende
+            to_char(abschalt_bis, 'HH24:MI') AS bis, abschalt_wochenende AS wochenende,
+            abschalt_verlaengern AS verlaengern, anzeigegruppen
        FROM gruppen WHERE id = $1`,
     [id],
   );
@@ -785,9 +812,16 @@ export async function setAbschaltzeit(
     throw new InhaltFehler('„Aus ab“ und „An um“ müssen sich unterscheiden.');
   }
   await c.query(
-    `UPDATE gruppen SET abschalt_von = $2, abschalt_bis = $3, abschalt_wochenende = $4
+    `UPDATE gruppen SET abschalt_von = $2, abschalt_bis = $3, abschalt_wochenende = $4,
+                        abschalt_verlaengern = $5
       WHERE id = $1`,
-    [gruppeId, a?.aus_ab ?? null, a?.an_um ?? null, a?.wochenende ?? false],
+    [
+      gruppeId,
+      a?.aus_ab ?? null,
+      a?.an_um ?? null,
+      a?.wochenende ?? false,
+      a?.verlaengern ?? false,
+    ],
   );
   await writeAudit(c, {
     benutzer: von,
@@ -797,7 +831,9 @@ export async function setAbschaltzeit(
     objekt: g.name,
     ergebnis: 'ok',
     details: {
-      vorher: g.von ? { aus_ab: g.von, an_um: g.bis, wochenende: g.wochenende } : null,
+      vorher: g.von
+        ? { aus_ab: g.von, an_um: g.bis, wochenende: g.wochenende, verlaengern: g.verlaengern }
+        : null,
       nachher: a,
     },
     ip,
@@ -826,13 +862,31 @@ function alsStandard(e: {
   };
 }
 
+/** Input for a new schedule entry (spec 9.1). */
+export type NeuerEintrag = { gruppeId: string; playlistId: string } & (
+  | { art?: 'fest'; von: string; bis: string; tage?: Wochentag[] }
+  | { art: 'spielplan'; tage?: Wochentag[] }
+  | { art: 'sonder'; datum: string; von: string; bis: string }
+);
+
+/** Today in Berlin as YYYY-MM-DD. */
+function heuteBerlin(jetzt = new Date()): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(jetzt);
+}
+
+function datumKurz(iso: string): string {
+  const [j, m, t] = iso.split('-').map(Number);
+  return `${t}.${m}.${j}`;
+}
+
 /**
- * New standard entry with fixed times (stage 1: daily). Refused on overlap with another
- * fixed entry of the group (spec 9.1); returns a warning when it reaches into the shutdown.
+ * New schedule entry (spec 9.1): fixed times (daily), from the performance schedule
+ * (from admission to the end) or special on one date. Refused on overlap with an entry of the
+ * same kind in the group; returns a warning when it cannot play as expected.
  */
 export async function createEintrag(
   c: PoolClient,
-  e: { gruppeId: string; playlistId: string; von: string; bis: string; tage?: Wochentag[] },
+  e: NeuerEintrag,
   von: Handelnd,
   ip: string | null,
 ): Promise<{ id: string; warnung: string | null }> {
@@ -841,29 +895,110 @@ export async function createEintrag(
   if (p.bereich_id !== g.bereich_id) {
     throw new InhaltFehler('Die Playlist gehört zu einem anderen Bereich als die Gruppe.');
   }
-  const tage = e.tage ?? [...ALLE_TAGE];
-  if (e.von === e.bis || (e.von === '00:00' && e.bis === '00:00')) {
-    throw new InhaltFehler('Beginn und Ende müssen sich unterscheiden.');
+  const art = e.art ?? 'fest';
+  if (art !== 'spielplan') {
+    const z = e as { von: string; bis: string };
+    if (z.von === z.bis || (z.von === '00:00' && z.bis === '00:00')) {
+      throw new InhaltFehler('Beginn und Ende müssen sich unterscheiden.');
+    }
   }
-  const neu = alsStandard({ id: 'neu', playlist_id: e.playlistId, tage, von: e.von, bis: e.bis });
+  if (e.art === 'sonder') {
+    if (e.datum < heuteBerlin()) {
+      throw new InhaltFehler('Das Datum liegt in der Vergangenheit. Wähle heute oder später.');
+    }
+    if (e.bis !== '24:00' && e.bis !== '00:00' && e.bis <= e.von) {
+      throw new InhaltFehler(
+        'Ein Sonder-Eintrag endet am selben Tag. Wähle ein Ende nach dem Beginn oder 00:00.',
+      );
+    }
+  }
   const vorhanden = await c.query<EintragZeile>(
-    `SELECT z.id, z.playlist_id, p.name AS playlist, z.tage::int[] AS tage,
-            to_char(z.von, 'HH24:MI') AS von, to_char(z.bis, 'HH24:MI') AS bis,
-            z.gueltig_ab::text AS gueltig_ab, z.gueltig_bis::text AS gueltig_bis
+    `SELECT ${EINTRAG_SPALTEN}
        FROM zeitplan_eintraege z JOIN playlists p ON p.id = z.playlist_id
       WHERE z.gruppe_id = $1 FOR UPDATE OF z`,
     [e.gruppeId],
   );
-  const konflikt = vorhanden.rows.find((x) => ueberschneiden(neu, alsStandard(x)));
-  if (konflikt) {
-    throw new InhaltFehler(
-      `Überschneidet sich mit „${konflikt.playlist}“ (${tageText(konflikt.tage)} ${konflikt.von}–${konflikt.bis}). Ändere die Uhrzeit oder beende den anderen Eintrag.`,
+  const abschaltzeit =
+    g.von && g.bis ? { aus_ab: g.von, an_um: g.bis, wochenende: g.wochenende } : null;
+  let warnung: string | null = null;
+  let werte: {
+    tage: Wochentag[] | null;
+    von: string | null;
+    bis: string | null;
+    datum: string | null;
+  };
+
+  if (e.art === 'sonder') {
+    // A special entry ends on its day; 00:00 as the end means midnight.
+    const bis = e.bis === '00:00' ? '24:00' : e.bis;
+    const konflikt = vorhanden.rows.find(
+      (x) =>
+        x.art === 'sonder' &&
+        sonderUeberschneiden(
+          { datum: e.datum, von: e.von, bis },
+          {
+            datum: x.datum!,
+            von: x.von!,
+            bis: x.bis!,
+          },
+        ),
     );
+    if (konflikt) {
+      throw new InhaltFehler(
+        `Überschneidet sich mit dem Sonder-Eintrag „${konflikt.playlist}“ am ${datumKurz(konflikt.datum!)} (${konflikt.von}–${konflikt.bis}). Ändere die Uhrzeit oder beende den anderen Eintrag.`,
+      );
+    }
+    werte = { tage: null, von: e.von, bis, datum: e.datum };
+  } else if (e.art === 'spielplan') {
+    const tage = e.tage ?? [...ALLE_TAGE];
+    const konflikt = vorhanden.rows.find(
+      (x) => x.art === 'spielplan' && (x.tage ?? []).some((t) => tage.includes(t)),
+    );
+    if (konflikt) {
+      throw new InhaltFehler(
+        `Die Gruppe hat schon einen Eintrag aus dem Spielplan („${konflikt.playlist}“, ${tageText(konflikt.tage ?? [])}). Beende ihn zuerst.`,
+      );
+    }
+    if (g.anzeigegruppen.length === 0) {
+      warnung =
+        'Die Gruppe zeigt noch keine Anzeigegruppe der Spielplan-API. Ohne sie gibt es keine Vorstellungen, der Eintrag läuft dann nie. Die IT wählt sie unter „Bildschirme → Gruppen“.';
+    }
+    werte = { tage, von: null, bis: null, datum: null };
+  } else {
+    const tage = e.tage ?? [...ALLE_TAGE];
+    const neu = alsStandard({ id: 'neu', playlist_id: e.playlistId, tage, von: e.von, bis: e.bis });
+    const konflikt = vorhanden.rows.find(
+      (x) =>
+        x.art === 'fest' &&
+        ueberschneiden(neu, alsStandard({ ...x, tage: x.tage ?? [], von: x.von!, bis: x.bis! })),
+    );
+    if (konflikt) {
+      throw new InhaltFehler(
+        `Überschneidet sich mit „${konflikt.playlist}“ (${tageText(konflikt.tage ?? [])} ${konflikt.von}–${konflikt.bis}). Ändere die Uhrzeit oder beende den anderen Eintrag.`,
+      );
+    }
+    if (teilweiseInAbschaltzeit(neu, abschaltzeit)) {
+      warnung = 'Der Eintrag liegt teilweise in der Abschaltzeit. Dann bleibt der Bildschirm aus.';
+    }
+    werte = { tage, von: e.von, bis: e.bis, datum: null };
   }
+
   const r = await c.query<{ id: string }>(
-    `INSERT INTO zeitplan_eintraege (bereich_id, gruppe_id, playlist_id, tage, von, bis, erstellt_von)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [g.bereich_id, e.gruppeId, e.playlistId, tage, e.von, e.bis, von.id],
+    `INSERT INTO zeitplan_eintraege
+       (bereich_id, gruppe_id, playlist_id, art, modus, tage, von, bis, datum, erstellt_von)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+    [
+      g.bereich_id,
+      e.gruppeId,
+      e.playlistId,
+      art === 'sonder' ? 'sonder' : 'standard',
+      art === 'spielplan' ? 'spielplan' : 'fest',
+      werte.tage,
+      werte.von,
+      werte.bis,
+      werte.datum,
+      von.id,
+    ],
   );
   await writeAudit(c, {
     benutzer: von,
@@ -872,17 +1007,10 @@ export async function createEintrag(
     aktion: 'eintrag_angelegt',
     objekt: g.name,
     ergebnis: 'ok',
-    details: { playlist: playlistKuerzel(p.nummer), tage, von: e.von, bis: e.bis },
+    details: { playlist: playlistKuerzel(p.nummer), art, ...werte },
     ip,
   });
-  const abschaltzeit =
-    g.von && g.bis ? { aus_ab: g.von, an_um: g.bis, wochenende: g.wochenende } : null;
-  return {
-    id: r.rows[0]!.id,
-    warnung: teilweiseInAbschaltzeit(neu, abschaltzeit)
-      ? 'Der Eintrag liegt teilweise in der Abschaltzeit. Dann bleibt der Bildschirm aus.'
-      : null,
-  };
+  return { id: r.rows[0]!.id, warnung };
 }
 
 export async function deleteEintrag(

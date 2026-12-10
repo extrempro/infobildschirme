@@ -29,7 +29,9 @@ function bestand(): Bestand {
         abschalt_von: '23:00',
         abschalt_bis: '06:00',
         abschalt_wochenende: true,
+        abschalt_verlaengern: false,
         anzeigegruppen: ['Anzeigegruppe 1'],
+        einlass_minuten: 60,
         player_version: 'infobildschirme-agent/dev',
         update_ring: 2,
       },
@@ -46,7 +48,9 @@ function bestand(): Bestand {
         abschalt_von: null,
         abschalt_bis: null,
         abschalt_wochenende: false,
+        abschalt_verlaengern: false,
         anzeigegruppen: [],
+        einlass_minuten: 60,
         player_version: 'infobildschirme-agent/dev',
         update_ring: 2,
       },
@@ -56,9 +60,12 @@ function bestand(): Bestand {
         id: ID(20),
         gruppe_id: ID(10),
         playlist_id: ID(30),
+        art: 'standard',
+        modus: 'fest',
         tage: [1, 2, 3, 4, 5, 6, 7],
         von: '07:00',
         bis: '22:00',
+        datum: null,
         gueltig_ab: null,
         gueltig_bis: null,
       },
@@ -336,55 +343,102 @@ describe('Kartenstatus und Hinweis', () => {
 describe('Manifest je Player-Version', () => {
   it('liest die Fähigkeiten aus der gemeldeten Version', () => {
     const k = (v: string | null) => faehigkeiten(v);
-    expect(k(null)).toEqual({ vorlagen: false, drehung: false, update: false, notfall: false });
-    expect(k('infobildschirme-agent/0.6.0')).toEqual({
-      vorlagen: false,
-      drehung: false,
-      update: false,
-      notfall: false,
-    });
-    expect(k('infobildschirme-agent/0.7.1')).toEqual({
-      vorlagen: true,
-      drehung: false,
-      update: false,
-      notfall: false,
-    });
-    expect(k('infobildschirme-agent/0.8.0')).toEqual({
-      vorlagen: true,
-      drehung: true,
-      update: false,
-      notfall: false,
-    });
-    expect(k('infobildschirme-agent/0.11.1')).toEqual({
-      vorlagen: true,
-      drehung: true,
-      update: false,
-      notfall: false,
-    });
-    expect(k('infobildschirme-agent/0.12.0')).toEqual({
-      vorlagen: true,
-      drehung: true,
-      update: true,
-      notfall: false,
-    });
-    expect(k('infobildschirme-agent/0.20.0')).toEqual({
-      vorlagen: true,
-      drehung: true,
-      update: true,
-      notfall: true,
-    });
-    expect(k('infobildschirme-agent/1.0.0')).toEqual({
-      vorlagen: true,
-      drehung: true,
-      update: true,
-      notfall: true,
-    });
-    expect(k('infobildschirme-agent/dev')).toEqual({
-      vorlagen: true,
-      drehung: true,
-      update: true,
-      notfall: true,
-    });
+    const f = (
+      vorlagen: boolean,
+      drehung: boolean,
+      update: boolean,
+      notfall: boolean,
+      eintragsarten: boolean,
+    ) => ({ vorlagen, drehung, update, notfall, eintragsarten });
+    expect(k(null)).toEqual(f(false, false, false, false, false));
+    expect(k('infobildschirme-agent/0.6.0')).toEqual(f(false, false, false, false, false));
+    expect(k('infobildschirme-agent/0.7.1')).toEqual(f(true, false, false, false, false));
+    expect(k('infobildschirme-agent/0.8.0')).toEqual(f(true, true, false, false, false));
+    expect(k('infobildschirme-agent/0.11.1')).toEqual(f(true, true, false, false, false));
+    expect(k('infobildschirme-agent/0.12.0')).toEqual(f(true, true, true, false, false));
+    expect(k('infobildschirme-agent/0.20.0')).toEqual(f(true, true, true, true, false));
+    expect(k('infobildschirme-agent/0.21.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/1.0.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/dev')).toEqual(f(true, true, true, true, true));
+  });
+
+  it('Eintragsarten: Sonder, aus dem Spielplan, Verlängerung – nur für Player ab 0.21.0', () => {
+    const b = bestand();
+    const basis = b.eintraege[0]!;
+    b.eintraege.push(
+      {
+        ...basis,
+        id: ID(21),
+        modus: 'spielplan',
+        tage: [5, 6],
+        von: null,
+        bis: null,
+      },
+      {
+        ...basis,
+        id: ID(22),
+        art: 'sonder',
+        tage: null,
+        datum: '2027-01-15',
+        von: '18:00',
+        bis: '24:00',
+      },
+    );
+    b.vorstellungen = [
+      {
+        beginn: '2027-01-15T18:30:00.000Z',
+        ende: '2027-01-15T21:30:00.000Z',
+        anzeigegruppen: ['Anzeigegruppe 1', 'Anzeigegruppe 2'],
+      },
+      {
+        beginn: '2027-01-15T18:30:00.000Z',
+        ende: '2027-01-15T21:30:00.000Z',
+        anzeigegruppen: ['Anzeigegruppe 1'],
+      },
+      {
+        beginn: '2027-01-16T18:30:00.000Z',
+        ende: '2027-01-16T21:30:00.000Z',
+        anzeigegruppen: ['Anzeigegruppe 2'],
+      },
+    ];
+    const foyer = b.bildschirme[0]!;
+    foyer.abschalt_verlaengern = true;
+    foyer.einlass_minuten = 45;
+    const m = manifestPruefen(manifestFuer(foyer, b));
+    expect(m.zeitplan.map((e) => [e.id, e.art, 'modus' in e ? e.modus : null])).toEqual([
+      [ID(20), 'standard', 'fest'],
+      [ID(21), 'standard', 'spielplan'],
+      [ID(22), 'sonder', null],
+    ]);
+    expect(m.zeitplan[1]).not.toHaveProperty('von');
+    expect(m.zeitplan[2]).toMatchObject({ datum: '2027-01-15', von: '18:00', bis: '24:00' });
+    expect(m.abschaltzeit).toMatchObject({ verlaengern: true });
+    // Only the own display groups, the same performance once.
+    expect(m.vorstellungen).toEqual([
+      { beginn: '2027-01-15T18:30:00.000Z', ende: '2027-01-15T21:30:00.000Z' },
+    ]);
+    expect(m.einlass_minuten).toBe(45);
+
+    foyer.player_version = 'infobildschirme-agent/0.20.0';
+    const alt = manifestPruefen(manifestFuer(foyer, b));
+    expect(alt.zeitplan.map((e) => e.id)).toEqual([ID(20)]);
+    expect(alt.abschaltzeit).not.toHaveProperty('verlaengern');
+    expect(alt.vorstellungen).toBeUndefined();
+    expect(alt.einlass_minuten).toBeUndefined();
+  });
+
+  it('ohne Spielplan-Eintrag und Verlängerung keine Vorstellungen im Manifest', () => {
+    const b = bestand();
+    b.vorstellungen = [
+      {
+        beginn: '2027-01-15T18:30:00.000Z',
+        ende: '2027-01-15T21:30:00.000Z',
+        anzeigegruppen: ['Anzeigegruppe 1'],
+      },
+    ];
+    const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+    expect(m.vorstellungen).toBeUndefined();
+    expect(m.abschaltzeit).not.toHaveProperty('verlaengern');
   });
 
   it('Notfall: der neueste passende, nur für Player, die ihn kennen', () => {

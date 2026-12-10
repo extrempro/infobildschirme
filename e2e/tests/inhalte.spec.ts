@@ -154,6 +154,68 @@ test.describe('Inhalte und Zeitpläne', () => {
     await expect(bereich.getByRole('row', { name: new RegExp(name) })).toHaveCount(0);
   });
 
+  test('Sonder-Eintrag, Eintrag aus dem Spielplan und verlängerte Abschaltzeit', async ({
+    page,
+  }, info) => {
+    const gruppe = await gruppeAnlegen(page, info.project.name);
+    await ssoLogin(page, 'redaktion');
+    const name = `Abend ${rand()}`;
+    await page.goto('/inhalte/playlists');
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await page.getByRole('link', { name: 'Im Zeitplan zuweisen' }).click();
+    const bereich = page.getByRole('region', { name: gruppe });
+
+    // Special entry on a date
+    await bereich.getByRole('radio', { name: 'Sonder' }).check();
+    await expect(bereich.getByLabel('Datum')).toBeVisible();
+    await expect(bereich.locator('[id^="eintrag-hinweis"]')).toContainText(
+      'auch in der Abschaltzeit',
+    );
+    await bereich.getByLabel('Datum').fill('2099-12-24');
+    await bereich.getByLabel('Von').fill('14:00');
+    await bereich.getByLabel('Bis').fill('00:00');
+    await bereich.getByRole('button', { name: 'Eintrag anlegen' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Eintrag angelegt.' })).toBeVisible();
+    const sonder = bereich.getByRole('row').filter({ hasText: 'Do, 24.12.2099' });
+    await expect(sonder).toContainText('Sonder');
+    await expect(sonder).toContainText('14:00–24:00 Uhr');
+
+    // Overlap on the same date is refused.
+    await bereich.getByRole('radio', { name: 'Sonder' }).check();
+    await bereich.getByLabel('Datum').fill('2099-12-24');
+    await bereich.getByLabel('Von').fill('20:00');
+    await bereich.getByLabel('Bis').fill('21:00');
+    await bereich.getByRole('button', { name: 'Eintrag anlegen' }).click();
+    await expect(bereich.getByRole('alert')).toContainText(
+      'Überschneidet sich mit dem Sonder-Eintrag',
+    );
+    await expect(bereich.getByLabel('Datum')).toHaveValue('2099-12-24');
+
+    // From the performance schedule: no times; the group shows no display group yet.
+    await bereich.getByRole('radio', { name: 'Aus dem Spielplan' }).check();
+    await expect(bereich.getByLabel('Von')).toHaveCount(0);
+    await bereich.getByRole('button', { name: 'Eintrag anlegen' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Eintrag angelegt.' })).toBeVisible();
+    await expect(bereich.getByText(/zeigt noch keine Anzeigegruppe/).first()).toBeVisible();
+    await expect(
+      bereich.getByRole('row').filter({ hasText: 'Einlass bis Vorstellungsende' }),
+    ).toContainText('täglich mit Vorstellung');
+
+    // Shutdown time, on during performances
+    await bereich.getByLabel('Aus ab').fill('23:00');
+    await bereich.getByLabel('An um').fill('06:00');
+    await bereich.getByLabel('Bei Vorstellungen an').check();
+    await bereich.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Abschaltzeit gespeichert.' }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(bereich.getByLabel('Bei Vorstellungen an')).toBeChecked();
+    await expectNoSeriousA11yViolations(page);
+  });
+
   test('Upload lehnt Dateien ab, die kein Bild und kein Video sind', async ({ page }) => {
     await ssoLogin(page, 'redaktion');
     await page.goto('/inhalte/medien');

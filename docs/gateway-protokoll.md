@@ -115,13 +115,15 @@ Nach Verbindungsabbruch verbindet der Agent mit wachsender Pause neu (1 s bis 5 
 | `schema` | `1` |
 | `bildschirm` | `id`, `kuerzel` (`S-01`), `name`, `ausrichtung` (`quer`/`hoch`), `aufloesung` (`breite`, `hoehe` in Pixeln, bei hoch gedreht), `zeitzone` (`Europe/Berlin`) |
 | `layout` | Etappe 1: `{"art":"vollbild","zonen":[{"id":"haupt"}]}` |
-| `abschaltzeit` | `{"aus_ab":"23:00","an_um":"06:00","wochenende":false}` oder `null` |
-| `zeitplan` | Standard-Einträge: `id`, `art` `"standard"`, `modus` `"fest"`, `playlist_id`, `tage` (1 = Montag … 7 = Sonntag), `von`, `bis` (`HH:MM`, `bis` auch `24:00`; Ende vor Beginn = über Mitternacht), `gueltig_ab`, `gueltig_bis` (`JJJJ-MM-TT` oder `null`) |
+| `abschaltzeit` | `{"aus_ab":"23:00","an_um":"06:00","wochenende":false}` oder `null`; ab 0.21.0 optional `"verlaengern":true` (bei Vorstellungen ab Einlass bis 30 Minuten nach Ende an) |
+| `zeitplan` | Standard-Einträge: `id`, `art` `"standard"`, `modus` `"fest"`, `playlist_id`, `tage` (1 = Montag … 7 = Sonntag), `von`, `bis` (`HH:MM`, `bis` auch `24:00`; Ende vor Beginn = über Mitternacht), `gueltig_ab`, `gueltig_bis` (`JJJJ-MM-TT` oder `null`). Ab 0.21.0 außerdem `modus` `"spielplan"` (ohne `von`/`bis`) und Sonder-Einträge: `id`, `art` `"sonder"`, `playlist_id`, `datum`, `von`, `bis` (am selben Tag) |
+| `vorstellungen` | optional, ab 0.21.0: `beginn`, `ende` (ISO 8601) der Vorstellungen der Anzeigegruppen dieser Gruppe, ab gestern; ohne Ende in der API 3 Stunden |
+| `einlass_minuten` | optional, ab 0.21.0: Einlass vor Beginn (Einstellung des Bereichs) |
 | `playlists` | `id`, `name`, `folien`: `id`, `art` (`bild`/`video`), `dauer_ms`, `datei` (SHA-256 der Fassung für diese Ausrichtung) |
 | `dateien` | `sha256`, `groesse` (Bytes), `mime` (`image/webp`, `video/mp4`) |
 | `update` | optional, nur für Player ab 0.12.0: Umschlag des Image-Updates für diesen Bildschirm (gleicher Aufbau wie der Manifest-Umschlag; `inhalt` mit `art` `"infobildschirme-update"`, `version`, `system` und `kernel` mit `sha256` und `groesse`). Der Agent prüft ihn gegen das Wurzel-Zertifikat **im Image** (Spec 6.6) |
 
-Was gerade läuft, rechnet der Player mit `aufloesen(planAus(manifest), jetzt)` aus `packages/schedule` und `packages/manifest` (Spec 9.2): Abschaltzeit → aus; sonst fester Eintrag → Playlist; sonst Rückfall.
+Was gerade läuft, rechnet der Player mit `aufloesen(planAus(manifest), jetzt)` aus `packages/schedule` und `packages/manifest` (Spec 9.2): Notfall → Einblendung; Sonder-Eintrag → Playlist (auch in der Abschaltzeit); Abschaltzeit (außer bei Verlängerung durch eine Vorstellung) → aus; Eintrag aus dem Spielplan während einer Vorstellung ab Einlass → Playlist; fester Eintrag → Playlist; sonst Rückfall.
 
 ### Dateien laden
 

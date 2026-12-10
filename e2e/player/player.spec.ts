@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from '../tests/a11y.ts';
-import { FOLIE, agent, type Ausrichtung } from './agent.ts';
+import { FOLIE, PLAYLIST, agent, type Ausrichtung } from './agent.ts';
 
 // 13.01.2027 is a Wednesday; local time Europe/Berlin (UTC+1).
 const um = (uhrzeit: string, tag = '2027-01-13') => new Date(`${tag}T${uhrzeit}:00+01:00`);
@@ -260,6 +260,71 @@ test.describe('Player-Oberfläche', () => {
     await page.clock.runFor(2_500);
     await expect(notfall).toHaveCount(0);
     await expect(page.getByTestId('aus')).toBeVisible();
+  });
+
+  test('Sonder-Eintrag läuft auch in der Abschaltzeit, Vorstellung verlängert sie', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = z.manifest!;
+    z.manifest = {
+      ...m,
+      abschaltzeit: { ...m.abschaltzeit!, verlaengern: true },
+      zeitplan: [
+        ...m.zeitplan,
+        {
+          id: '00000000-0000-4000-8000-0000000000e1',
+          art: 'sonder',
+          playlist_id: PLAYLIST,
+          datum: '2027-01-14',
+          von: '05:00',
+          bis: '05:30',
+        },
+      ],
+      // Performance 22:00–00:30 (local), admission 60 minutes: on until 01:00.
+      vorstellungen: [
+        { beginn: um('22:00').toISOString(), ende: um('00:30', '2027-01-14').toISOString() },
+      ],
+      einlass_minuten: 60,
+    };
+    await starten(page, um('00:59', '2027-01-14'));
+    await expect(page.getByTestId('rueckfall')).toBeVisible();
+    await page.clock.runFor(70_000);
+    await expect(page.getByTestId('aus')).toBeVisible();
+    await page.clock.setSystemTime(um('04:59', '2027-01-14'));
+    await page.clock.runFor(61_000);
+    await expect(oben(page)).toHaveAttribute('data-folie', FOLIE.a);
+    await expect.poll(() => z.lebenszeichen.at(-1)).toBe('playlist');
+  });
+
+  test('Eintrag aus dem Spielplan läuft ab Einlass bis zum Ende der Vorstellung', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = z.manifest!;
+    z.manifest = {
+      ...m,
+      zeitplan: [
+        {
+          id: '00000000-0000-4000-8000-0000000000e2',
+          art: 'standard',
+          modus: 'spielplan',
+          playlist_id: PLAYLIST,
+          tage: [1, 2, 3, 4, 5, 6, 7],
+          gueltig_ab: null,
+          gueltig_bis: null,
+        },
+      ],
+      vorstellungen: [{ beginn: um('19:30').toISOString(), ende: um('22:30').toISOString() }],
+      einlass_minuten: 45,
+    };
+    await starten(page, um('18:44'));
+    await expect(page.getByTestId('rueckfall')).toBeVisible();
+    await page.clock.runFor(61_000);
+    await expect(oben(page)).toHaveAttribute('data-folie', FOLIE.a);
+    await page.clock.setSystemTime(um('22:29'));
+    await page.clock.runFor(61_000);
+    await expect(page.getByTestId('rueckfall')).toBeVisible();
   });
 
   test('Testbild zeigt Kürzel und Pixel und endet von selbst', async ({ page }) => {

@@ -338,6 +338,7 @@ Je Gruppe:
 - **Prüfung:** Überschneidungen und Lücken (Sendezeit ohne Playlist → nur Rückfall).
 - **Ebenen** und **Zeitreise-Vorschau** (was läuft zu einem gewählten Zeitpunkt).
 - Die Spielzeit (Geschäftsjahr) ist einstellbar, Vorgabe 01.08. bis 31.07.
+- **Umgesetzt (0.21.0, Eintragsarten):** Beim Anlegen wählt man „Feste Uhrzeit“, „Aus dem Spielplan“ oder „Sonder“. *Aus dem Spielplan:* läuft an jedem Tag mit einer Vorstellung der Anzeigegruppen der Gruppe ab Einlass bis Vorstellungsende; Einlass je Bereich unter Verwaltung › Datenquelle (Vorgabe 60 Minuten, 0–240); ohne Ende in der API gilt eine Vorstellung 3 Stunden. Einer je Tag und Gruppe; ohne Anzeigegruppen gespeichert mit Warnung. *Sonder:* ein Datum (heute oder später) mit von–bis am selben Tag (00:00 als Ende = Mitternacht); Überschneidung zweier Sonder-Einträge am Datum wird nicht gespeichert; vergangene erscheinen nicht mehr. *Abschaltzeit:* „Bei Vorstellungen an“ **je Gruppe** (statt je Bereich) – ab Einlass bis 30 Minuten nach Ende. Tage und Gültigkeit sind in der Oberfläche noch nicht wählbar (täglich, unbefristet); Datenmodell, Manifest und Player können sie. Nur für Player ab 0.21.0; ältere bekommen nur die festen Einträge.
 
 ### 9.2 Auflösung (Player und Vorschau rechnen gleich)
 Für Bildschirm, Datum und Uhrzeit:
@@ -464,7 +465,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | `folien` | bereich_id, Art, Dauer, medium_id, vorlage, Felder (JSON); Hochformat ergibt sich aus den Varianten |
 | `playlists`, `playlist_folien` | Name, Ausrichtung, Reihenfolge |
 | `kampagnen` | produktion_id, Start, Ende-Regel, Rechte bis, Einblendung, Häufigkeit, Tageszeiten, Gruppen |
-| `zeitplan_eintraege` | gruppe_id, Ebene, playlist_id, Tage, von, bis, Modus (fest/Spielplan), Gültigkeit, Termin |
+| `zeitplan_eintraege` | gruppe_id, Art (standard/sonder), playlist_id, Tage, von, bis, Modus (fest/Spielplan), Gültigkeit, Datum (Sonder); welche Felder je Art gelten, prüft die Datenbank |
 | `ausnahmen` | gruppe_id, Art, Regel |
 | `layouts` | Name, Zonen quer/hoch |
 | `spielplan_produktionen`, `spielplan_termine`, `terminart_regeln` | Daten aus der API (Cache, ohne Bereich), Anzeige-Regeln |
@@ -488,7 +489,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | Etappe | Inhalt | Ergebnis |
 |---|---|---|
 | 1 ✅ (12/2026) | Grundgerüst (Monorepo, CI, Design-Tokens), Anmeldung (SSO und lokal mit zweitem Faktor), Bereiche und Rollen mit RLS, Bildschirme koppeln, Player-Image mit Agent, eine Playlist aus Bildern und Videos offline abspielen, Protokoll-Grundlage; nachgezogen: automatische Erneuerung von Gateway- und Manifest-Zertifikat | Ein gekoppelter Player spielt eine Playlist, auch ohne Netz |
-| 2 (2a ✅, 2b ✅, Notfall ✅) | Spielplan-API mit Feldzuordnung und Plausibilitätsprüfung (2a), Vorlagen „Fokus“ und „Heute“ (2b), Layouts und Zonen, Zeitpläne mit Ebenen, Abschaltzeit, Ausnahmen, Prüfung, Notfall | **Pilot im Foyer** |
+| 2 (2a ✅, 2b ✅, Notfall ✅, Eintragsarten ✅) | Spielplan-API mit Feldzuordnung und Plausibilitätsprüfung (2a), Vorlagen „Fokus“ und „Heute“ (2b), Layouts und Zonen, Zeitpläne mit Ebenen, Abschaltzeit, Ausnahmen, Prüfung, Notfall | **Pilot im Foyer** |
 | 3 | Kampagnen, automatische Erneuerung der Gerätezertifikate, Neu koppeln und Gerät tauschen, Großansicht mit Screenshot, Wandansicht, Flotte & Diagnose, Updates in Ringen (A/B-Images vorgezogen, siehe 6.6), Datensicherung, Protokoll-Seite vollständig | Betrieb durch die IT möglich |
 | 4 | Bereich Intern (Intranet, Mandanten), Bereich C (Excel- und PDF-Import), weitere Vorlagen | alle Bereiche |
 | 5 | Rollout in Ringen auf alle Bildschirme, ISO 9241-11-Messung, Version 1.0 | Version 1.0 |

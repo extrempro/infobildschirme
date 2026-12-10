@@ -6,7 +6,10 @@ import {
   minuten,
   ortszeit,
   teilweiseInAbschaltzeit,
+  sonderUeberschneiden,
   ueberschneiden,
+  type SonderEintrag,
+  type SpielplanEintrag,
   type Plan,
   type StandardEintrag,
 } from '../src/index.ts';
@@ -176,6 +179,98 @@ describe('aufloesen – step 1 emergency', () => {
 
   it('without emergency the schedule applies', () => {
     expect(aufloesen(plan({ notfall: null }), at('2027-01-13T10:00:00Z')).art).toBe('playlist');
+  });
+});
+
+describe('aufloesen – step 2 special entry', () => {
+  const sonder = (teil: Partial<SonderEintrag> = {}): SonderEintrag => ({
+    id: 's1',
+    art: 'sonder',
+    playlist_id: 'premiere',
+    datum: '2027-01-13',
+    von: '17:00',
+    bis: '24:00',
+    ...teil,
+  });
+
+  it('plays on its date, before the standard entry and in the shutdown time', () => {
+    const p = plan({
+      eintraege: [eintrag(), sonder()],
+      abschaltzeit: { aus_ab: '20:00', an_um: '06:00', wochenende: false },
+    });
+    expect(aufloesen(p, at('2027-01-13T16:30:00Z'))).toMatchObject({ playlist_id: 'premiere' });
+    // 23:30 local: shutdown time, still on
+    expect(aufloesen(p, at('2027-01-13T22:30:00Z'))).toMatchObject({ playlist_id: 'premiere' });
+    // another day: the standard entry
+    expect(aufloesen(p, at('2027-01-14T16:30:00Z'))).toMatchObject({ playlist_id: 'p1' });
+    // before 17:00
+    expect(aufloesen(p, at('2027-01-13T14:00:00Z'))).toMatchObject({ playlist_id: 'p1' });
+  });
+
+  it('two special entries: the later start wins; overlap is detected', () => {
+    const p = plan({ eintraege: [sonder(), sonder({ id: 's2', playlist_id: 'b', von: '19:00' })] });
+    expect(aufloesen(p, at('2027-01-13T18:30:00Z'))).toMatchObject({ playlist_id: 'b' });
+    expect(sonderUeberschneiden(sonder(), sonder({ von: '23:00' }))).toBe(true);
+    expect(sonderUeberschneiden(sonder({ bis: '19:00' }), sonder({ von: '19:00' }))).toBe(false);
+    expect(sonderUeberschneiden(sonder(), sonder({ datum: '2027-01-14' }))).toBe(false);
+  });
+});
+
+describe('aufloesen – step 5 entries from the performance schedule', () => {
+  const sp = (teil: Partial<SpielplanEintrag> = {}): SpielplanEintrag => ({
+    id: 'sp1',
+    art: 'standard',
+    modus: 'spielplan',
+    playlist_id: 'abend',
+    tage: [1, 2, 3, 4, 5, 6, 7],
+    gueltig_ab: null,
+    gueltig_bis: null,
+    ...teil,
+  });
+  // Wednesday 13.01. 19:30–22:15 local
+  const vorstellungen = [{ beginn: '2027-01-13T18:30:00Z', ende: '2027-01-13T21:15:00Z' }];
+
+  it('from admission (60 minutes) to the end, before the fixed entry', () => {
+    const p = plan({ eintraege: [eintrag(), sp()], vorstellungen });
+    expect(aufloesen(p, at('2027-01-13T17:29:00Z'))).toMatchObject({ playlist_id: 'p1' });
+    expect(aufloesen(p, at('2027-01-13T17:30:00Z'))).toMatchObject({ playlist_id: 'abend' });
+    expect(aufloesen(p, at('2027-01-13T21:14:00Z'))).toMatchObject({ playlist_id: 'abend' });
+    // 22:15 local: performance over, the fixed entry ends at 22:00 → fallback
+    expect(aufloesen(p, at('2027-01-13T21:15:00Z')).art).toBe('rueckfall');
+  });
+
+  it('admission configurable; only on its days and within its validity', () => {
+    const p = plan({ eintraege: [sp()], vorstellungen, einlass_minuten: 30 });
+    expect(aufloesen(p, at('2027-01-13T17:45:00Z')).art).toBe('rueckfall');
+    expect(aufloesen(p, at('2027-01-13T18:00:00Z')).art).toBe('playlist');
+    const nurMontag = plan({ eintraege: [sp({ tage: [1] })], vorstellungen });
+    expect(aufloesen(nurMontag, at('2027-01-13T19:00:00Z')).art).toBe('rueckfall');
+    const abgelaufen = plan({ eintraege: [sp({ gueltig_bis: '2027-01-12' })], vorstellungen });
+    expect(aufloesen(abgelaufen, at('2027-01-13T19:00:00Z')).art).toBe('rueckfall');
+  });
+
+  it('no performances: no playlist', () => {
+    expect(aufloesen(plan({ eintraege: [sp()] }), at('2027-01-13T19:00:00Z')).art).toBe(
+      'rueckfall',
+    );
+  });
+});
+
+describe('aufloesen – step 4 extended during performances', () => {
+  // Late performance 20:00–23:00 local, shutdown from 22:00
+  const vorstellungen = [{ beginn: '2027-01-13T19:00:00Z', ende: '2027-01-13T22:00:00Z' }];
+  const abschaltzeit = { aus_ab: '22:00', an_um: '06:00', wochenende: false, verlaengern: true };
+
+  it('stays on until 30 minutes after the end, then off', () => {
+    const p = plan({ abschaltzeit, vorstellungen });
+    // 23:29 local: still on (no entry → fallback instead of off)
+    expect(aufloesen(p, at('2027-01-13T22:29:00Z'))).toMatchObject({ art: 'rueckfall' });
+    expect(aufloesen(p, at('2027-01-13T22:30:00Z'))).toEqual({ art: 'aus', grund: 'abschaltzeit' });
+  });
+
+  it('without the option off as usual', () => {
+    const p = plan({ abschaltzeit: { ...abschaltzeit, verlaengern: false }, vorstellungen });
+    expect(aufloesen(p, at('2027-01-13T21:30:00Z')).art).toBe('aus');
   });
 });
 
