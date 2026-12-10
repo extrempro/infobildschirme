@@ -166,6 +166,24 @@ describe('manifestPruefen', () => {
     expect(() => manifestPruefen({ ...b, einlass_minuten: 241 })).toThrow();
   });
 
+  it('accepts exceptions and rejects an end before the start', () => {
+    const a = {
+      id: '00000000-0000-4000-8000-0000000000a1',
+      von: '2027-12-24',
+      bis: '2027-12-26',
+      wirkung: 'aus',
+      gruppe: false,
+    };
+    expect(planAus(manifestPruefen({ ...beispiel(), ausnahmen: [a] })).ausnahmen).toEqual([a]);
+    expect(planAus(manifestPruefen(beispiel())).ausnahmen).toEqual([]);
+    expect(() =>
+      manifestPruefen({ ...beispiel(), ausnahmen: [{ ...a, bis: '2027-12-23' }] }),
+    ).toThrow();
+    expect(() =>
+      manifestPruefen({ ...beispiel(), ausnahmen: [{ ...a, wirkung: 'feiertag' }] }),
+    ).toThrow();
+  });
+
   it('rejects unknown fields', () => {
     expect(() => manifestPruefen({ ...beispiel(), extra: true })).toThrow();
   });

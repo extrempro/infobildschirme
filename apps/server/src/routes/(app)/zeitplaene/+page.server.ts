@@ -3,8 +3,11 @@ import { istUhrzeit } from '@infobildschirme/schedule';
 import { z } from 'zod';
 import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import {
+  createAusnahme,
   createEintrag,
+  deleteAusnahme,
   deleteEintrag,
+  listAusnahmen,
   InhaltFehler,
   listPlaylists,
   listZeitplaene,
@@ -16,13 +19,19 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   const a = requireRight(locals, 'inhalte');
-  const { gruppen, playlists } = await mitInhaltsKontext(a, async (c) => ({
+  const { gruppen, playlists, ausnahmen } = await mitInhaltsKontext(a, async (c) => ({
     gruppen: await listZeitplaene(c),
     playlists: await listPlaylists(c),
+    ausnahmen: await listAusnahmen(c),
   }));
   const vorwahl = url.searchParams.get('playlist');
+  const bereiche = [
+    ...new Map(gruppen.map((g) => [g.bereich_id, { id: g.bereich_id, name: g.bereich }])).values(),
+  ];
   return {
     gruppen,
+    ausnahmen,
+    bereiche,
     playlists: playlists.map((p) => ({ id: p.id, name: p.name, bereich_id: p.bereich_id })),
     vorwahl: playlists.some((p) => p.id === vorwahl) ? vorwahl : null,
     mehrereBereiche: new Set(gruppen.map((g) => g.bereich_id)).size > 1,
@@ -67,6 +76,31 @@ function neuerEintrag(d: z.infer<typeof eintragSchema>): NeuerEintrag {
   if (d.art === 'spielplan') return { ...ids, art: 'spielplan' };
   if (d.art === 'sonder') return { ...ids, art: 'sonder', datum: d.datum, von: d.von, bis: d.bis };
   return { ...ids, art: 'fest', von: d.von, bis: d.bis };
+}
+
+const ausnahmeSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Gib einen Namen ein, z. B. „Heiligabend“.')
+      .max(80, 'Der Name hat höchstens 80 Zeichen.'),
+    ziel: z.string().min(1, 'Wähle, für wen die Ausnahme gilt.'),
+    von: z.iso.date('Gib den ersten Tag ein.'),
+    bis: z.iso.date('Gib den letzten Tag ein.'),
+    wirkung: z.enum(['wochenplan', 'rueckfall', 'aus'], 'Wähle, was an diesen Tagen gilt.'),
+  })
+  .refine((d) => d.von <= d.bis, { path: ['bis'], message: 'Das Ende liegt vor dem Beginn.' });
+
+/** Target „bereich:<id>“ (all groups) or „gruppe:<id>“. */
+function ziel(roh: string): { bereichId: string; gruppeId: string | null } | null {
+  const [art, id] = roh.split(':');
+  if (!z.uuid().safeParse(id).success) return null;
+  return art === 'bereich'
+    ? { bereichId: id!, gruppeId: null }
+    : art === 'gruppe'
+      ? { bereichId: '', gruppeId: id! }
+      : null;
 }
 
 function issue(err: z.ZodError) {
@@ -154,6 +188,77 @@ export const actions: Actions = {
       }
       throw err;
     }
+  },
+
+  ausnahme: async (event) => {
+    const a = requireRight(event.locals, 'inhalte');
+    const raw = Object.fromEntries(await event.request.formData());
+    const werte = {
+      name: String(raw.name ?? ''),
+      ziel: String(raw.ziel ?? ''),
+      von: String(raw.von ?? ''),
+      bis: String(raw.bis ?? ''),
+      wirkung: String(raw.wirkung ?? ''),
+    };
+    const parsed = ausnahmeSchema.safeParse(raw);
+    if (!parsed.success) return fail(400, { form: 'ausnahme', werte, ...issue(parsed.error) });
+    const z_ = ziel(parsed.data.ziel);
+    if (!z_) {
+      return fail(400, {
+        form: 'ausnahme',
+        werte,
+        feld: 'ziel',
+        fehler: 'Wähle, für wen die Ausnahme gilt.',
+      });
+    }
+    try {
+      await mitInhaltsKontext(a, async (c) => {
+        let bereichId = z_.bereichId;
+        if (z_.gruppeId) {
+          const g = (await listZeitplaene(c)).find((x) => x.id === z_.gruppeId);
+          if (!g) throw new InhaltFehler('Diese Gruppe gibt es nicht mehr.');
+          bereichId = g.bereich_id;
+        }
+        await createAusnahme(
+          c,
+          {
+            bereichId,
+            gruppeId: z_.gruppeId,
+            name: parsed.data.name,
+            von: parsed.data.von,
+            bis: parsed.data.bis,
+            wirkung: parsed.data.wirkung,
+          },
+          handelnd(a),
+          clientIp(event),
+        );
+      });
+    } catch (err) {
+      if (err instanceof InhaltFehler) {
+        const feld = /Name/.test(err.message)
+          ? 'name'
+          : /Gruppe|Bereich/.test(err.message)
+            ? 'ziel'
+            : 'von';
+        return fail(400, { form: 'ausnahme', werte, feld, fehler: err.message });
+      }
+      throw err;
+    }
+    return { toast: 'Ausnahme angelegt.' };
+  },
+
+  ausnahme_loeschen: async (event) => {
+    const a = requireRight(event.locals, 'inhalte');
+    const id = String((await event.request.formData()).get('ausnahme') ?? '');
+    if (!z.uuid().safeParse(id).success)
+      return fail(400, { form: 'ausnahmen', fehler: 'Diese Ausnahme gibt es nicht.' });
+    try {
+      await mitInhaltsKontext(a, (c) => deleteAusnahme(c, id, handelnd(a), clientIp(event)));
+    } catch (err) {
+      if (err instanceof InhaltFehler) return fail(400, { form: 'ausnahmen', fehler: err.message });
+      throw err;
+    }
+    return { toast: 'Ausnahme gelöscht.' };
   },
 
   beenden: async (event) => {

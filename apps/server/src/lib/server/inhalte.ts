@@ -1038,3 +1038,148 @@ export async function deleteEintrag(
     ip,
   });
 }
+
+// ---------------------------------------------------------------- Ausnahmen
+
+export type AusnahmeWirkung = 'wochenplan' | 'rueckfall' | 'aus';
+
+export interface AusnahmeListe {
+  id: string;
+  bereich_id: string;
+  bereich: string;
+  /** Null = all groups of the area. */
+  gruppe_id: string | null;
+  gruppe: string | null;
+  name: string;
+  von: string;
+  bis: string;
+  wirkung: AusnahmeWirkung;
+}
+
+/** Longest exception in days, both ends included (the database allows one more). */
+export const AUSNAHME_MAX_TAGE = 366;
+
+/** Current and future exceptions of the areas in the context (past ones no longer act). */
+export async function listAusnahmen(c: PoolClient): Promise<AusnahmeListe[]> {
+  const r = await c.query<AusnahmeListe>(
+    `SELECT a.id, a.bereich_id, b.name AS bereich, a.gruppe_id, g.name AS gruppe, a.name,
+            a.von::text AS von, a.bis::text AS bis, a.wirkung
+       FROM zeitplan_ausnahmen a
+       JOIN bereiche b ON b.id = a.bereich_id
+       LEFT JOIN gruppen g ON g.id = a.gruppe_id
+      WHERE a.bis >= (now() AT TIME ZONE 'Europe/Berlin')::date
+      ORDER BY a.von, a.bis, b.name, g.name NULLS FIRST, a.name`,
+  );
+  return r.rows;
+}
+
+function zeitraumText(von: string, bis: string): string {
+  return von === bis ? datumKurz(von) : `${datumKurz(von)}–${datumKurz(bis)}`;
+}
+
+/**
+ * New exception on whole days (spec 9.1): for the whole area or one group. Refused when it
+ * overlaps another one for the same target (for the area or the same group).
+ */
+export async function createAusnahme(
+  c: PoolClient,
+  a: {
+    bereichId: string;
+    gruppeId: string | null;
+    name: string;
+    von: string;
+    bis: string;
+    wirkung: AusnahmeWirkung;
+  },
+  von: Handelnd,
+  ip: string | null,
+): Promise<{ id: string }> {
+  const name = a.name.trim();
+  if (name === '' || name.length > 80) {
+    throw new InhaltFehler('Gib einen Namen mit höchstens 80 Zeichen ein, z. B. „Heiligabend“.');
+  }
+  if (a.bis < a.von) throw new InhaltFehler('Das Ende liegt vor dem Beginn.');
+  if (a.bis < heuteBerlin()) {
+    throw new InhaltFehler('Der Zeitraum liegt in der Vergangenheit. Wähle heute oder später.');
+  }
+  const tage = (Date.parse(a.bis) - Date.parse(a.von)) / 86_400_000 + 1;
+  if (tage > AUSNAHME_MAX_TAGE) {
+    throw new InhaltFehler('Eine Ausnahme dauert höchstens ein Jahr. Teile sie auf.');
+  }
+  const b = await c.query<{ name: string }>('SELECT name FROM bereiche WHERE id = $1', [
+    a.bereichId,
+  ]);
+  if (!b.rows[0]) throw new InhaltFehler('Diesen Bereich gibt es nicht.');
+  let gruppe: string | null = null;
+  if (a.gruppeId) {
+    const g = await gruppeZeile(c, a.gruppeId);
+    if (g.bereich_id !== a.bereichId) {
+      throw new InhaltFehler('Die Gruppe gehört zu einem anderen Bereich.');
+    }
+    gruppe = g.name;
+  }
+  // Two people saving at once in the same area: one after the other.
+  await c.query("SELECT pg_advisory_xact_lock(hashtextextended('ausnahmen:' || $1, 0))", [
+    a.bereichId,
+  ]);
+  const konflikt = await c.query<{ name: string; von: string; bis: string }>(
+    `SELECT name, von::text AS von, bis::text AS bis FROM zeitplan_ausnahmen
+      WHERE bereich_id = $1 AND gruppe_id IS NOT DISTINCT FROM $2
+        AND von <= $4::date AND bis >= $3::date
+      ORDER BY von LIMIT 1`,
+    [a.bereichId, a.gruppeId, a.von, a.bis],
+  );
+  const k = konflikt.rows[0];
+  if (k) {
+    throw new InhaltFehler(
+      `Überschneidet sich mit „${k.name}“ (${zeitraumText(k.von, k.bis)}). Ändere den Zeitraum oder lösche die andere Ausnahme.`,
+    );
+  }
+  const r = await c.query<{ id: string }>(
+    `INSERT INTO zeitplan_ausnahmen (bereich_id, gruppe_id, name, von, bis, wirkung, erstellt_von)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [a.bereichId, a.gruppeId, name, a.von, a.bis, a.wirkung, von.id],
+  );
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: a.bereichId,
+    modul: 'zeitplaene',
+    aktion: 'ausnahme_angelegt',
+    objekt: name,
+    ergebnis: 'ok',
+    details: { gruppe, von: a.von, bis: a.bis, wirkung: a.wirkung },
+    ip,
+  });
+  return { id: r.rows[0]!.id };
+}
+
+export async function deleteAusnahme(
+  c: PoolClient,
+  id: string,
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const r = await c.query<{
+    bereich_id: string;
+    name: string;
+    von: string;
+    bis: string;
+    wirkung: string;
+  }>(
+    `DELETE FROM zeitplan_ausnahmen WHERE id = $1
+     RETURNING bereich_id, name, von::text AS von, bis::text AS bis, wirkung`,
+    [id],
+  );
+  const a = r.rows[0];
+  if (!a) throw new InhaltFehler('Diese Ausnahme gibt es nicht mehr.');
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: a.bereich_id,
+    modul: 'zeitplaene',
+    aktion: 'ausnahme_geloescht',
+    objekt: a.name,
+    ergebnis: 'ok',
+    details: { von: a.von, bis: a.bis, wirkung: a.wirkung },
+    ip,
+  });
+}

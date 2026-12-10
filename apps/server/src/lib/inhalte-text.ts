@@ -76,6 +76,12 @@ export const EINTRAG_ART_TEXT: Record<'fest' | 'spielplan' | 'sonder', string> =
   sonder: 'Sonder',
 };
 
+export const AUSNAHME_WIRKUNG_TEXT: Record<'wochenplan' | 'rueckfall' | 'aus', string> = {
+  aus: 'Displays aus',
+  rueckfall: 'Nur Rückfall (Logo, Uhr, Datum)',
+  wochenplan: 'Wochenplan gilt',
+};
+
 /** File name without extension as the default name of a medium. */
 export function nameAusDatei(datei: string): string {
   const ohne = datei

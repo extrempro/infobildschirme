@@ -216,6 +216,58 @@ test.describe('Inhalte und Zeitpläne', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
+  test('Ausnahmen: anlegen für alle Gruppen oder eine, Überschneidung, löschen', async ({
+    page,
+  }, info) => {
+    const gruppe = await gruppeAnlegen(page, info.project.name);
+    await ssoLogin(page, 'redaktion');
+    await page.goto('/zeitplaene');
+    const bereich = page.getByRole('region', { name: 'Ausnahmen' });
+    // A year per project, so runs do not collide.
+    const jahr = { desktop: 2097, tablet: 2098, handy: 2099 }[info.project.name] ?? 2096;
+    const name = `Betriebsferien ${rand()}`;
+    await bereich.getByLabel('Name').fill(name);
+    await bereich.getByLabel('Gilt für').selectOption({ label: 'Alle Gruppen' });
+    await bereich.getByLabel('Erster Tag').fill(`${jahr}-07-20`);
+    await bereich.getByLabel('Letzter Tag').fill(`${jahr}-07-31`);
+    await bereich.getByLabel('An diesen Tagen').selectOption({ label: 'Displays aus' });
+    await bereich.getByRole('button', { name: 'Ausnahme anlegen' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Ausnahme angelegt.' })).toBeVisible();
+    const zeile = bereich.getByRole('row', { name: new RegExp(name) });
+    await expect(zeile).toContainText(`20.7.${jahr} –`);
+    await expect(zeile).toContainText('Alle Gruppen');
+    await expect(zeile).toContainText('Displays aus');
+
+    // Same days for all groups again: refused, the values stay.
+    await bereich.getByLabel('Name').fill('Doppelt');
+    await bereich.getByLabel('Erster Tag').fill(`${jahr}-07-30`);
+    await bereich.getByLabel('Letzter Tag').fill(`${jahr}-08-02`);
+    await bereich.getByRole('button', { name: 'Ausnahme anlegen' }).click();
+    await expect(bereich.getByRole('alert')).toContainText(`Überschneidet sich mit „${name}“`);
+    await expect(bereich.getByLabel('Name')).toHaveValue('Doppelt');
+
+    // For one group the weekly plan applies.
+    const offen = `Kasse offen ${rand()}`;
+    await bereich.getByLabel('Name').fill(offen);
+    await bereich.getByLabel('Gilt für').selectOption({ label: gruppe });
+    await bereich.getByLabel('Erster Tag').fill(`${jahr}-07-20`);
+    await bereich.getByLabel('Letzter Tag').fill(`${jahr}-07-20`);
+    await bereich.getByLabel('An diesen Tagen').selectOption({ label: 'Wochenplan gilt' });
+    await bereich.getByRole('button', { name: 'Ausnahme anlegen' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Ausnahme angelegt.' })).toBeVisible();
+    await expect(bereich.getByRole('row', { name: new RegExp(offen) })).toContainText(gruppe);
+    await expectNoSeriousA11yViolations(page);
+
+    for (const n of [name, offen]) {
+      await bereich
+        .getByRole('row', { name: new RegExp(n) })
+        .getByRole('button', { name: 'Löschen' })
+        .click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click();
+      await expect(bereich.getByRole('row', { name: new RegExp(n) })).toHaveCount(0);
+    }
+  });
+
   test('Upload lehnt Dateien ab, die kein Bild und kein Video sind', async ({ page }) => {
     await ssoLogin(page, 'redaktion');
     await page.goto('/inhalte/medien');

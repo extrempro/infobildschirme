@@ -94,11 +94,13 @@ test.describe('Verwaltung › Updates', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
-  test('ein kaputtes Paket wird bei der Prüfung abgelehnt', async ({ page }) => {
+  test('ein kaputtes Paket wird bei der Prüfung abgelehnt', async ({ page }, info) => {
     await ssoLogin(page, 'it');
     await page.goto('/verwaltung/updates');
+    // Own name per run: rows of earlier runs must not be mistaken for this one.
+    const datei = `kaputt-${info.project.name}-${Date.now().toString(36)}.tar`;
     await page.getByLabel('Paket').setInputFiles({
-      name: 'kaputt.tar',
+      name: datei,
       mimeType: 'application/x-tar',
       buffer: Buffer.alloc(4096, 1),
     });
@@ -107,8 +109,7 @@ test.describe('Verwaltung › Updates', () => {
     const zeile = page
       .getByRole('table', { name: 'Hochgeladene Pakete mit Prüfsumme und Ergebnis der Prüfung' })
       .getByRole('row')
-      .filter({ hasText: 'kaputt.tar' })
-      .first();
+      .filter({ hasText: datei });
     await expect(zeile).toContainText('Fehler', { timeout: 30_000 });
     await expect(zeile).toContainText('kein gültiges tar-Archiv');
   });

@@ -145,7 +145,23 @@ export interface Bestand {
   notfaelle?: NotfallZeile[];
   /** Performances from yesterday on (spec 9.1); missing = none. */
   vorstellungen?: VorstellungZeile[];
+  /** Exceptions from yesterday for the next days (spec 6.7, 9.1); missing = none. */
+  ausnahmen?: AusnahmeZeile[];
 }
+
+export interface AusnahmeZeile {
+  id: string;
+  bereich_id: string;
+  /** Null = whole area. */
+  gruppe_id: string | null;
+  von: string;
+  bis: string;
+  wirkung: 'wochenplan' | 'rueckfall' | 'aus';
+}
+
+/** Exceptions in the manifest: those that touch the next days (spec 6.7). */
+export const AUSNAHMEN_TAGE = 60;
+const MAX_AUSNAHMEN = 200;
 
 /** End of a performance when the API gives none (decision 12/2026). */
 export const VORSTELLUNG_OHNE_ENDE_STUNDEN = 3;
@@ -212,6 +228,16 @@ export async function bestandLaden(pool: Pool): Promise<Bestand> {
       await pool.query<NotfallZeile>(
         `SELECT id, bereich_id, ziel_art, standort_id, gruppe_id, text, ausgeloest_am
            FROM notfaelle WHERE beendet_am IS NULL ORDER BY ausgeloest_am DESC, id`,
+      )
+    ).rows,
+    ausnahmen: (
+      await pool.query<AusnahmeZeile>(
+        `SELECT id, bereich_id, gruppe_id, von::text AS von, bis::text AS bis, wirkung
+           FROM zeitplan_ausnahmen
+          WHERE bis >= (now() AT TIME ZONE '${ZEITZONE}')::date - 1
+            AND von <= (now() AT TIME ZONE '${ZEITZONE}')::date + $1::int
+          ORDER BY von, id`,
+        [AUSNAHMEN_TAGE],
       )
     ).rows,
     vorstellungen:
@@ -381,6 +407,8 @@ export const AB_VERSION = {
   notfall: [0, 20, 0],
   /** Entries „aus dem Spielplan“, special entries, extended shutdown time (spec 9.1) */
   eintragsarten: [0, 21, 0],
+  /** Exceptions (closing days, spec 9.1) */
+  ausnahmen: [0, 22, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -476,6 +504,7 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
   const update = kann.update ? (zielFuer(bestand.updates, b.update_ring)?.umschlag ?? null) : null;
   const notfall = kann.notfall ? notfallFuer(b, bestand.notfaelle ?? []) : null;
   const verlaengern = kann.eintragsarten && b.abschalt_verlaengern;
+  const ausnahmen = kann.ausnahmen ? ausnahmenFuer(b, bestand.ausnahmen ?? []) : [];
   const vorstellungen =
     kann.eintragsarten && (verlaengern || eintraege.some((e) => e.modus === 'spielplan'))
       ? vorstellungenFuer(b, bestand.vorstellungen ?? [])
@@ -505,6 +534,7 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
         : null,
     zeitplan: eintraege.filter((e) => ids.has(e.playlist_id)).map(eintragFuer),
     ...(vorstellungen ? { vorstellungen, einlass_minuten: b.einlass_minuten } : {}),
+    ...(ausnahmen.length > 0 ? { ausnahmen } : {}),
     playlists,
     dateien: [...dateien.values()].sort((x, y) => (x.sha256 < y.sha256 ? -1 : 1)),
     ...(spielplan ? { spielplan } : {}),
@@ -555,6 +585,25 @@ function eintragFuer(e: EintragZeile): Manifest['zeitplan'][number] {
     gueltig_ab: e.gueltig_ab,
     gueltig_bis: e.gueltig_bis,
   };
+}
+
+/** Exceptions of the screen's area: for the whole area or its group. */
+export function ausnahmenFuer(
+  b: Pick<BildschirmZeile, 'bereich_id' | 'gruppe_id'>,
+  alle: readonly AusnahmeZeile[],
+): NonNullable<Manifest['ausnahmen']> {
+  return alle
+    .filter(
+      (a) => a.bereich_id === b.bereich_id && (a.gruppe_id === null || a.gruppe_id === b.gruppe_id),
+    )
+    .slice(0, MAX_AUSNAHMEN)
+    .map((a) => ({
+      id: a.id,
+      von: a.von,
+      bis: a.bis,
+      wirkung: a.wirkung,
+      gruppe: a.gruppe_id !== null,
+    }));
 }
 
 /**

@@ -1,7 +1,13 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
-  import { EINTRAG_ART_TEXT, kalenderText, tageText, zeitText } from '#lib/inhalte-text.ts';
+  import {
+    AUSNAHME_WIRKUNG_TEXT,
+    EINTRAG_ART_TEXT,
+    kalenderText,
+    tageText,
+    zeitText,
+  } from '#lib/inhalte-text.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import type { ActionData, PageData } from './$types';
 
@@ -46,6 +52,24 @@
     sonder:
       'Nur an diesem Datum, auch in der Abschaltzeit. Geht vor allen anderen Einträgen. 00:00 als Ende ist Mitternacht.',
   };
+  type AusnahmeWerte = { name: string; ziel: string; von: string; bis: string; wirkung: string };
+  const ausnahmeFehler = $derived(
+    form && 'form' in form && form.form === 'ausnahme' && 'fehler' in form
+      ? {
+          feld: 'feld' in form ? String(form.feld) : '',
+          fehler: String(form.fehler),
+          werte: ('werte' in form ? form.werte : null) as AusnahmeWerte | null,
+        }
+      : null,
+  );
+  const ausnahmenListenFehler = $derived(
+    form && 'form' in form && form.form === 'ausnahmen' && 'fehler' in form
+      ? String(form.fehler)
+      : null,
+  );
+  const afeld = (feld: string) => ausnahmeFehler?.feld === feld;
+  const zeitraum = (von: string, bis: string) =>
+    von === bis ? kalenderText(von) : `${kalenderText(von)} – ${kalenderText(bis)}`;
   const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
 
   function fehlerBei(gruppe: string, formular: string, feld?: string) {
@@ -73,6 +97,156 @@
   <div class="sg-notice sg-notice--info">
     <span>Noch keine Gruppen. Gruppen legt die IT unter „Bildschirme → Gruppen“ an.</span>
   </div>
+{/if}
+
+{#if data.gruppen.length > 0}
+  <section class="karte" aria-labelledby="ausnahmen-titel">
+    <h2 id="ausnahmen-titel">Ausnahmen</h2>
+    <p class="sg-meta unter-titel">
+      Schließtage wie Heiligabend, Spielpause oder Betriebsferien, ganze Tage. Sonder-Einträge und
+      Notfälle gelten trotzdem. Eine Ausnahme für eine Gruppe geht der für alle Gruppen vor – mit
+      „Wochenplan gilt“ läuft eine Gruppe also normal weiter, obwohl der Bereich geschlossen ist.
+    </p>
+    {#if ausnahmenListenFehler}
+      <div class="sg-notice sg-notice--error abstand" role="alert">
+        <span>{ausnahmenListenFehler}</span>
+      </div>
+    {/if}
+    {#if data.ausnahmen.length === 0}
+      <p class="sg-meta">Keine anstehenden Ausnahmen.</p>
+    {:else}
+      <div class="tabelle-rahmen innen">
+        <table>
+          <caption class="vh">Anstehende Ausnahmen</caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Zeitraum</th>
+              <th scope="col">Gilt für</th>
+              <th scope="col">Wirkung</th>
+              <th scope="col"><span class="vh">Aktion</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each data.ausnahmen as a (a.id)}
+              <tr>
+                <th scope="row">{a.name}</th>
+                <td data-label="Zeitraum">{zeitraum(a.von, a.bis)}</td>
+                <td data-label="Gilt für">
+                  {a.gruppe ?? 'Alle Gruppen'}{data.mehrereBereiche ? ` · ${a.bereich}` : ''}
+                </td>
+                <td data-label="Wirkung">{AUSNAHME_WIRKUNG_TEXT[a.wirkung]}</td>
+                <td>
+                  <Bestaetigen
+                    knopf="Löschen"
+                    titel="Ausnahme löschen?"
+                    text={`„${a.name}“ gilt dann nicht mehr; die Bildschirme folgen wieder dem Zeitplan.`}
+                    bestaetigen="Löschen"
+                    action="?/ausnahme_loeschen"
+                  >
+                    <input type="hidden" name="ausnahme" value={a.id} />
+                  </Bestaetigen>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+
+    <form
+      method="POST"
+      action="?/ausnahme"
+      class="formular-zeile"
+      use:enhance={() =>
+        ({ update }) =>
+          update({ reset: false })}
+      novalidate
+    >
+      <div class="sg-field" class:sg-field--error={afeld('name')}>
+        <label class="sg-field__label" for="ausnahme-name">Name</label>
+        <input
+          class="sg-field__input"
+          id="ausnahme-name"
+          name="name"
+          maxlength="80"
+          required
+          value={ausnahmeFehler?.werte?.name ?? ''}
+          aria-invalid={afeld('name') ? 'true' : undefined}
+          aria-describedby={ausnahmeFehler ? 'ausnahme-fehler' : undefined}
+        />
+      </div>
+      <div class="sg-field" class:sg-field--error={afeld('ziel')}>
+        <label class="sg-field__label" for="ausnahme-ziel">Gilt für</label>
+        <select
+          class="sg-field__input"
+          id="ausnahme-ziel"
+          name="ziel"
+          value={ausnahmeFehler?.werte?.ziel ?? `bereich:${data.bereiche[0]?.id}`}
+          aria-invalid={afeld('ziel') ? 'true' : undefined}
+          aria-describedby={ausnahmeFehler ? 'ausnahme-fehler' : undefined}
+        >
+          {#each data.bereiche as b (b.id)}
+            <optgroup label={b.name}>
+              <option value={`bereich:${b.id}`}>
+                Alle Gruppen{data.mehrereBereiche ? ` in ${b.name}` : ''}
+              </option>
+              {#each data.gruppen.filter((g) => g.bereich_id === b.id) as g (g.id)}
+                <option value={`gruppe:${g.id}`}>{g.name}</option>
+              {/each}
+            </optgroup>
+          {/each}
+        </select>
+      </div>
+      <div class="sg-field" class:sg-field--error={afeld('von')}>
+        <label class="sg-field__label" for="ausnahme-von">Erster Tag</label>
+        <input
+          class="sg-field__input"
+          id="ausnahme-von"
+          name="von"
+          type="date"
+          required
+          min={heute}
+          value={ausnahmeFehler?.werte?.von || heute}
+          aria-invalid={afeld('von') ? 'true' : undefined}
+          aria-describedby={ausnahmeFehler ? 'ausnahme-fehler' : undefined}
+        />
+      </div>
+      <div class="sg-field" class:sg-field--error={afeld('bis')}>
+        <label class="sg-field__label" for="ausnahme-bis">Letzter Tag</label>
+        <input
+          class="sg-field__input"
+          id="ausnahme-bis"
+          name="bis"
+          type="date"
+          required
+          min={heute}
+          value={ausnahmeFehler?.werte?.bis || heute}
+          aria-invalid={afeld('bis') ? 'true' : undefined}
+          aria-describedby={ausnahmeFehler ? 'ausnahme-fehler' : undefined}
+        />
+      </div>
+      <div class="sg-field" class:sg-field--error={afeld('wirkung')}>
+        <label class="sg-field__label" for="ausnahme-wirkung">An diesen Tagen</label>
+        <select
+          class="sg-field__input"
+          id="ausnahme-wirkung"
+          name="wirkung"
+          value={ausnahmeFehler?.werte?.wirkung || 'aus'}
+        >
+          {#each ['aus', 'rueckfall', 'wochenplan'] as const as w (w)}
+            <option value={w}>{AUSNAHME_WIRKUNG_TEXT[w]}</option>
+          {/each}
+        </select>
+      </div>
+      <button class="sg-btn sg-btn--primary">Ausnahme anlegen</button>
+    </form>
+    {#if ausnahmeFehler}
+      <div class="sg-notice sg-notice--error" role="alert" id="ausnahme-fehler">
+        <span>{ausnahmeFehler.fehler}</span>
+      </div>
+    {/if}
+  </section>
 {/if}
 
 {#each data.gruppen as g (g.id)}

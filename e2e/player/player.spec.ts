@@ -327,6 +327,45 @@ test.describe('Player-Oberfläche', () => {
     await expect(page.getByTestId('rueckfall')).toBeVisible();
   });
 
+  test('Ausnahme: aus oder nur Rückfall an ganzen Tagen, eine der Gruppe geht vor', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = z.manifest!;
+    const ausnahme = (id: string, wirkung: 'aus' | 'rueckfall' | 'wochenplan', gruppe = false) => ({
+      id: `00000000-0000-4000-8000-0000000000${id}`,
+      von: '2027-01-13',
+      bis: '2027-01-13',
+      wirkung,
+      gruppe,
+    });
+    z.manifest = { ...m, ausnahmen: [ausnahme('a1', 'aus')] };
+    await starten(page, um('10:00'));
+    await expect(page.getByTestId('aus')).toBeVisible();
+    await expect.poll(() => z.lebenszeichen.at(-1)).toBe('aus');
+
+    z.manifest = { ...m, ausnahmen: [ausnahme('a2', 'rueckfall')] };
+    z.status.manifest_version = 'v2';
+    await page.clock.runFor(2_500);
+    await expect(page.getByTestId('rueckfall')).toBeVisible();
+
+    // For the group „Wochenplan gilt“: the playlist plays despite the closure of the area.
+    z.manifest = { ...m, ausnahmen: [ausnahme('a1', 'aus'), ausnahme('a3', 'wochenplan', true)] };
+    z.status.manifest_version = 'v3';
+    await page.clock.runFor(2_500);
+    await expect(oben(page)).toHaveAttribute('data-folie', FOLIE.a);
+
+    // The next day the weekly plan applies again.
+    z.manifest = { ...m, ausnahmen: [ausnahme('a1', 'aus')] };
+    z.status.manifest_version = 'v4';
+    await page.clock.runFor(2_500);
+    await expect(page.getByTestId('aus')).toBeVisible();
+    await page.clock.setSystemTime(um('10:00', '2027-01-14'));
+    await page.clock.runFor(61_000);
+    await expect(page.getByTestId('wiedergabe')).toBeVisible();
+    await expect.poll(() => z.lebenszeichen.at(-1)).toBe('playlist');
+  });
+
   test('Testbild zeigt Kürzel und Pixel und endet von selbst', async ({ page }) => {
     const z = await agent(page, ausrichtung);
     await starten(page, um('10:00'));
