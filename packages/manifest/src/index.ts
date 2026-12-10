@@ -139,10 +139,49 @@ export const standardEintragSchema = z.strictObject({
   gueltig_bis: datum.nullable(),
 });
 
+/** Entry „aus dem Spielplan“ (from 0.21.0): from admission to the end of a performance. */
+export const spielplanEintragSchema = z.strictObject({
+  id,
+  art: z.literal('standard'),
+  modus: z.literal('spielplan'),
+  playlist_id: id,
+  tage: z
+    .array(wochentag)
+    .min(1)
+    .max(7)
+    .refine((t) => new Set(t).size === t.length, 'Tage doppelt'),
+  gueltig_ab: datum.nullable(),
+  gueltig_bis: datum.nullable(),
+});
+
+/** Special entry on one date (from 0.21.0), also in the shutdown time. */
+export const sonderEintragSchema = z.strictObject({
+  id,
+  art: z.literal('sonder'),
+  playlist_id: id,
+  datum,
+  von: uhrzeit,
+  bis: uhrzeitEnde,
+});
+
+export const eintragSchema = z.union([
+  standardEintragSchema,
+  spielplanEintragSchema,
+  sonderEintragSchema,
+]);
+
+/** Performance of the group's display groups (from 0.21.0). */
+export const vorstellungSchema = z.strictObject({
+  beginn: z.iso.datetime({ offset: true }),
+  ende: z.iso.datetime({ offset: true }),
+});
+
 export const abschaltzeitSchema = z.strictObject({
   aus_ab: uhrzeit,
   an_um: uhrzeit,
   wochenende: z.boolean(),
+  /** On during performances until 30 minutes after the end (from 0.21.0). */
+  verlaengern: z.boolean().optional(),
 });
 
 /** Active emergency for the screen (spec 10); only for players from 0.20.0. */
@@ -198,7 +237,11 @@ export const manifestSchema = z
     abschaltzeit: abschaltzeitSchema.nullable(),
     /** Active emergency; only present while one applies to this screen. */
     notfall: notfallSchema.optional(),
-    zeitplan: z.array(standardEintragSchema).max(500),
+    zeitplan: z.array(eintragSchema).max(500),
+    /** Performances for entries „aus dem Spielplan“ and the extended shutdown (from 0.21.0). */
+    vorstellungen: z.array(vorstellungSchema).max(500).optional(),
+    /** Admission in minutes before the start (from 0.21.0). */
+    einlass_minuten: z.int().min(0).max(240).optional(),
     playlists: z.array(playlistSchema).max(200),
     dateien: z.array(dateiSchema).max(5000),
     /** Only present when a template slide needs it (older players know no templates). */
@@ -315,5 +358,7 @@ export function planAus(m: Manifest): Plan {
     notfall: m.notfall ? { id: m.notfall.id, text: m.notfall.text } : null,
     abschaltzeit: m.abschaltzeit,
     eintraege: m.zeitplan,
+    vorstellungen: m.vorstellungen ?? [],
+    ...(m.einlass_minuten !== undefined ? { einlass_minuten: m.einlass_minuten } : {}),
   };
 }

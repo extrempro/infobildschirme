@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dauerText, nameAusDatei, tageText, zeitText } from './inhalte-text.ts';
+import { dauerText, kalenderText, nameAusDatei, tageText, zeitText } from './inhalte-text.ts';
 
 describe('Texte für Inhalte', () => {
   it('Dauer in Sekunden oder Minuten', () => {
@@ -24,5 +24,12 @@ describe('Texte für Inhalte', () => {
     expect(nameAusDatei('Plakat_Premiere.final.JPG')).toBe('Plakat Premiere.final');
     expect(nameAusDatei('trailer.mp4')).toBe('trailer');
     expect(nameAusDatei('.png')).toBe('.png');
+  });
+});
+
+describe('kalenderText', () => {
+  it('nennt Wochentag und Datum deutsch, ohne führende Nullen', () => {
+    expect(kalenderText('2027-01-23')).toBe('Sa, 23.1.2027');
+    expect(kalenderText('2026-12-24')).toBe('Do, 24.12.2026');
   });
 });

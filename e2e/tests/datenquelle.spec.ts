@@ -90,6 +90,35 @@ test.describe('Datenquelle Spielplan', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
+  test('IT stellt den Einlass je Bereich ein', async ({ page }) => {
+    await ssoLogin(page, 'it');
+    await page.goto('/verwaltung/datenquelle');
+    const einlass = page.getByRole('region', { name: 'Einlass' });
+    const feld = einlass.getByLabel('Intern: Minuten vor Beginn');
+    const speichern = einlass
+      .locator('form')
+      .filter({ hasText: 'Intern: Minuten vor Beginn' })
+      .getByRole('button', { name: 'Einlass speichern' });
+    await feld.fill('300');
+    await speichern.click();
+    await expect(feld).toHaveAttribute('aria-invalid', 'true');
+    await expect(einlass.getByText('0 bis 240')).toBeVisible();
+    await feld.fill('45');
+    await speichern.click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Einlass gespeichert.' }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(feld).toHaveValue('45');
+    await expectNoSeriousA11yViolations(page);
+    // Back to the default for the following runs.
+    await feld.fill('60');
+    await speichern.click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Einlass gespeichert.' }),
+    ).toBeVisible();
+  });
+
   test('IT trägt die Adresse der API ein; Unzulässiges wird abgewiesen', async ({ page }) => {
     await ssoLogin(page, 'it');
     await page.goto('/verwaltung/datenquelle');

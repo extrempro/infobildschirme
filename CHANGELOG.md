@@ -8,6 +8,20 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.21.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Eintragsarten im Zeitplan** (Spec 9.1): Beim Anlegen wählst du „Feste Uhrzeit“, „Aus dem Spielplan“ oder „Sonder“.
+  - **Aus dem Spielplan:** läuft an Tagen mit Vorstellung der Anzeigegruppen der Gruppe ab Einlass bis Vorstellungsende. Ohne Ende in der API gilt eine Vorstellung 3 Stunden.
+  - **Sonder:** ein Datum mit Uhrzeit, gilt auch in der Abschaltzeit und vor allen anderen Einträgen.
+- **Abschaltzeit „Bei Vorstellungen an“:** Die Bildschirme der Gruppe bleiben ab Einlass bis 30 Minuten nach Vorstellungsende an.
+- **Verwaltung › Datenquelle › Einlass:** Minuten vor Beginn je Bereich (Vorgabe 60), nur für die IT, mit Protokoll.
+
+### Hinweis zum Update
+
+- Erst den Server, dann die Player: Die neuen Eintragsarten und die Verlängerung kennen Player ab 0.21.0. Ältere spielen weiter nur die festen Einträge.
+
 ## [0.20.0] – 2026-12-10
 
 ### Hinzugefügt

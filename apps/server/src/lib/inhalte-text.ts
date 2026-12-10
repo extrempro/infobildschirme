@@ -61,6 +61,21 @@ export function zeitText(von: string, bis: string): string {
   return `${von}–${bis === '00:00' ? '24:00' : bis} Uhr`;
 }
 
+/** Calendar date „Sa, 23.1.2027“ from YYYY-MM-DD (a day without time zone). */
+export function kalenderText(iso: string): string {
+  const [j, m, t] = iso.split('-').map(Number) as [number, number, number];
+  const tag = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][
+    new Date(Date.UTC(j, m - 1, t)).getUTCDay()
+  ];
+  return `${tag}, ${t}.${m}.${j}`;
+}
+
+export const EINTRAG_ART_TEXT: Record<'fest' | 'spielplan' | 'sonder', string> = {
+  fest: 'Feste Uhrzeit',
+  spielplan: 'Aus dem Spielplan',
+  sonder: 'Sonder',
+};
+
 /** File name without extension as the default name of a medium. */
 export function nameAusDatei(datei: string): string {
   const ohne = datei

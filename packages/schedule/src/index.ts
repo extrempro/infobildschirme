@@ -24,6 +24,11 @@ export interface Abschaltzeit {
   an_um: string;
   /** Saturday and Sunday off all day. */
   wochenende: boolean;
+  /**
+   * On during performances: from the admission until 30 minutes after the end (spec 9.1);
+   * missing = no.
+   */
+  verlaengern?: boolean;
 }
 
 /** Standard entry with fixed times (spec 9.1). */
@@ -43,7 +48,43 @@ export interface StandardEintrag {
   gueltig_bis: string | null;
 }
 
-export type Eintrag = StandardEintrag;
+/** Standard entry from the performance schedule: from admission to the end (spec 9.1). */
+export interface SpielplanEintrag {
+  id: string;
+  art: 'standard';
+  modus: 'spielplan';
+  playlist_id: string;
+  /** Days on which performances count (local day of the start). */
+  tage: Wochentag[];
+  gueltig_ab: string | null;
+  gueltig_bis: string | null;
+}
+
+/** Special entry on one date, also in the shutdown time (spec 9.1, 9.2 step 2). */
+export interface SonderEintrag {
+  id: string;
+  art: 'sonder';
+  playlist_id: string;
+  /** Local date YYYY-MM-DD. */
+  datum: string;
+  von: string;
+  /** End on the same day, "HH:MM" or "24:00". */
+  bis: string;
+}
+
+export type Eintrag = StandardEintrag | SpielplanEintrag | SonderEintrag;
+
+/** A performance of the group's display groups (spec 8.1). Times as ISO 8601. */
+export interface Vorstellung {
+  beginn: string;
+  /** End; the server fills in 3 hours after the start when the API has none. */
+  ende: string;
+}
+
+/** Admission before the start when the area sets none (decision 12/2026). */
+export const EINLASS_MINUTEN = 60;
+/** The shutdown time is extended until this long after the end of a performance. */
+export const NACHLAUF_MINUTEN = 30;
 
 /** Active emergency for the screen (spec 10): shown above everything. */
 export interface Notfall {
@@ -58,6 +99,10 @@ export interface Plan {
   notfall?: Notfall | null;
   abschaltzeit: Abschaltzeit | null;
   eintraege: Eintrag[];
+  /** Performances for entries „aus dem Spielplan“ and the extended shutdown time. */
+  vorstellungen?: Vorstellung[];
+  /** Admission in minutes before the start; missing = EINLASS_MINUTEN. */
+  einlass_minuten?: number;
 }
 
 export type Ergebnis =
@@ -71,12 +116,28 @@ export function aufloesen(plan: Plan, zeitpunkt: Date): Ergebnis {
   const jetzt = ortszeit(zeitpunkt, plan.zeitzone);
   // 1. Emergency: above everything, also in the shutdown time.
   if (plan.notfall) return { art: 'notfall', notfall_id: plan.notfall.id, text: plan.notfall.text };
-  // 2. special entry, 3. exception: stage 2.
-  // 4. Shutdown time.
+  // 2. Special entry on the date, also in the shutdown time.
+  const sonder = aktiverSonder(plan.eintraege, jetzt);
+  if (sonder) return { art: 'playlist', playlist_id: sonder.playlist_id, eintrag_id: sonder.id };
+  // 3. exception: next package.
+  // 4. Shutdown time – extended during performances (from admission until 30 minutes after).
+  const t = zeitpunkt.getTime();
+  const einlass = (plan.einlass_minuten ?? EINLASS_MINUTEN) * 60_000;
+  const vorstellungen = plan.vorstellungen ?? [];
   if (plan.abschaltzeit && inAbschaltzeit(plan.abschaltzeit, jetzt)) {
-    return { art: 'aus', grund: 'abschaltzeit' };
+    const verlaengert =
+      plan.abschaltzeit.verlaengern === true &&
+      vorstellungen.some(
+        (v) =>
+          t >= Date.parse(v.beginn) - einlass && t < Date.parse(v.ende) + NACHLAUF_MINUTEN * 60_000,
+      );
+    if (!verlaengert) return { art: 'aus', grund: 'abschaltzeit' };
   }
-  // 5. Standard entry from the performance schedule: stage 2.
+  // 5. Standard entry from the performance schedule: from admission to the end.
+  const ausSpielplan = aktiverSpielplanEintrag(plan, zeitpunkt);
+  if (ausSpielplan) {
+    return { art: 'playlist', playlist_id: ausSpielplan.playlist_id, eintrag_id: ausSpielplan.id };
+  }
   // 6. Standard entry with fixed times.
   const eintrag = aktiverEintrag(plan.eintraege, jetzt);
   if (eintrag) return { art: 'playlist', playlist_id: eintrag.playlist_id, eintrag_id: eintrag.id };
@@ -126,9 +187,13 @@ export function eintragAktiv(e: StandardEintrag, jetzt: Ortszeit): boolean {
  * Active fixed standard entry. Overlaps are refused when saving; should two entries
  * still apply, the later start wins, then the smaller ID (deterministic on all players).
  */
-export function aktiverEintrag(eintraege: readonly Eintrag[], jetzt: Ortszeit): Eintrag | null {
+export function aktiverEintrag(
+  eintraege: readonly Eintrag[],
+  jetzt: Ortszeit,
+): StandardEintrag | null {
   const aktiv = eintraege.filter(
-    (e) => e.art === 'standard' && e.modus === 'fest' && eintragAktiv(e, jetzt),
+    (e): e is StandardEintrag =>
+      e.art === 'standard' && e.modus === 'fest' && eintragAktiv(e, jetzt),
   );
   aktiv.sort((a, b) => minuten(b.von) - minuten(a.von) || (a.id < b.id ? -1 : 1));
   return aktiv[0] ?? null;
@@ -193,4 +258,62 @@ export function teilweiseInAbschaltzeit(
   a: Abschaltzeit | null,
 ): boolean {
   return a !== null && schneiden(eintragIntervalle(e), abschaltIntervalle(a));
+}
+
+/** Special entry active at the local moment (same day, [von, bis)). Several: later start wins. */
+export function aktiverSonder(
+  eintraege: readonly Eintrag[],
+  jetzt: Ortszeit,
+): SonderEintrag | null {
+  const aktiv = eintraege.filter(
+    (e): e is SonderEintrag =>
+      e.art === 'sonder' &&
+      e.datum === jetzt.datum &&
+      jetzt.minute >= minuten(e.von) &&
+      jetzt.minute < minuten(e.bis, true),
+  );
+  aktiv.sort((a, b) => minuten(b.von) - minuten(a.von) || (a.id < b.id ? -1 : 1));
+  return aktiv[0] ?? null;
+}
+
+/**
+ * Entry „aus dem Spielplan“ for a performance running now (from admission to the end) that
+ * starts on one of its days within its validity. Several: the one of the later performance,
+ * then the smaller ID.
+ */
+export function aktiverSpielplanEintrag(plan: Plan, zeitpunkt: Date): SpielplanEintrag | null {
+  const eintraege = plan.eintraege.filter(
+    (e): e is SpielplanEintrag => e.art === 'standard' && e.modus === 'spielplan',
+  );
+  if (eintraege.length === 0) return null;
+  const t = zeitpunkt.getTime();
+  const einlass = (plan.einlass_minuten ?? EINLASS_MINUTEN) * 60_000;
+  const laufend = (plan.vorstellungen ?? [])
+    .filter((v) => t >= Date.parse(v.beginn) - einlass && t < Date.parse(v.ende))
+    .sort((a, b) => Date.parse(b.beginn) - Date.parse(a.beginn));
+  for (const v of laufend) {
+    const start = ortszeit(new Date(v.beginn), plan.zeitzone);
+    const passend = eintraege
+      .filter(
+        (e) =>
+          e.tage.includes(start.tag) &&
+          (!e.gueltig_ab || start.datum >= e.gueltig_ab) &&
+          (!e.gueltig_bis || start.datum <= e.gueltig_bis),
+      )
+      .sort((a, b) => (a.id < b.id ? -1 : 1));
+    if (passend[0]) return passend[0];
+  }
+  return null;
+}
+
+/** Whether two special entries on the same date overlap (not saved, like fixed entries). */
+export function sonderUeberschneiden(
+  a: Pick<SonderEintrag, 'datum' | 'von' | 'bis'>,
+  b: Pick<SonderEintrag, 'datum' | 'von' | 'bis'>,
+): boolean {
+  return (
+    a.datum === b.datum &&
+    minuten(a.von) < minuten(b.bis, true) &&
+    minuten(b.von) < minuten(a.bis, true)
+  );
 }

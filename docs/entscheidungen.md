@@ -2,6 +2,17 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Eintragsarten: Sonder, aus dem Spielplan, verlängerte Abschaltzeit
+
+- **Einlass** (abgestimmt): Die API liefert keinen; Vorlauf je Bereich, Vorgabe 60 Minuten, einstellbar 0–240 von der IT unter Datenquelle (dort, wo auch die Anzeigegruppen stehen).
+- **Vorstellung ohne Ende** (abgestimmt): 3 Stunden ab Beginn; der Server füllt das Ende im Manifest, der Player rechnet nur mit Beginn und Ende.
+- **Sonder-Zeitplan** (abgestimmt): ein Datum mit von–bis am selben Tag, gilt auch in der Abschaltzeit (Stufe 2 der Auflösung). Mehrtägige Sonderfälle werden als mehrere Einträge angelegt; Schließtage folgen mit den Ausnahmen.
+- **Verlängerung je Gruppe statt je Bereich:** Die Spalte gab es schon an der Gruppe, und die Abschaltzeit selbst gilt je Gruppe; ein Schalter je Bereich hätte sie für Gruppen mit anderen Abschaltzeiten nicht unterscheiden können.
+- **Vorstellungen im Manifest:** nur die der Anzeigegruppen der Gruppe, ab gestern (Vorstellungen über Mitternacht) für die Tage des Schnappschusses, höchstens 500, und nur, wenn die Gruppe einen Eintrag aus dem Spielplan oder die Verlängerung hat – sonst änderte jeder Spielplan-Abruf alle Manifeste.
+- **Einer „aus dem Spielplan“ je Tag und Gruppe:** zwei solche Einträge am selben Tag hätten kein sinnvolles Ergebnis. Er geht festen Einträgen vor (Stufe 5 vor 6), deshalb keine Überschneidungsprüfung mit ihnen.
+- Tage und Gültigkeit bleiben in der Oberfläche zunächst „täglich, unbefristet“ wie bei festen Einträgen; sie kommen mit „Bearbeiten“ und der Wochenansicht.
+- Neue Teile im Manifest nur für Player ab 0.21.0 (`AB_VERSION.eintragsarten`); ältere bekommen nur die festen Einträge und spielen außerhalb davon den Rückfall.
+
 ## 2026-12 – Etappe 2 abschließen: Umfang und Notfall
 
 - **Umfang und Reihenfolge (abgestimmt):** Notfall, weitere Eintragsarten (Sonder, Spielplan, Verlängerung der Abschaltzeit), Ausnahmen, Prüfung und Wochenansicht mit Ebenen und Zeitreise, Playlist-Assistent, zuletzt Layouts und Zonen.

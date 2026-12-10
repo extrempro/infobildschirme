@@ -9,6 +9,7 @@ import {
   listPlaylists,
   listZeitplaene,
   setAbschaltzeit,
+  type NeuerEintrag,
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -35,14 +36,38 @@ const abschaltSchema = z.object({
   aus_ab: z.string(),
   an_um: z.string(),
   wochenende: z.string().optional(),
+  verlaengern: z.string().optional(),
 });
 
-const eintragSchema = z.object({
+const basis = {
   gruppe: z.uuid('Diese Gruppe gibt es nicht.'),
   playlist: z.uuid('Wähle eine Playlist.'),
+};
+const zeiten = {
   von: uhrzeit('Gib den Beginn als Uhrzeit ein, z. B. 07:00.'),
   bis: uhrzeit('Gib das Ende als Uhrzeit ein, z. B. 22:00.'),
-});
+};
+const eintragSchema = z.discriminatedUnion(
+  'art',
+  [
+    z.object({ art: z.literal('fest'), ...basis, ...zeiten }),
+    z.object({ art: z.literal('spielplan'), ...basis }),
+    z.object({
+      art: z.literal('sonder'),
+      ...basis,
+      datum: z.iso.date('Gib das Datum ein, z. B. 24.12.'),
+      ...zeiten,
+    }),
+  ],
+  { error: 'Wähle, wann der Eintrag läuft.' },
+);
+
+function neuerEintrag(d: z.infer<typeof eintragSchema>): NeuerEintrag {
+  const ids = { gruppeId: d.gruppe, playlistId: d.playlist };
+  if (d.art === 'spielplan') return { ...ids, art: 'spielplan' };
+  if (d.art === 'sonder') return { ...ids, art: 'sonder', datum: d.datum, von: d.von, bis: d.bis };
+  return { ...ids, art: 'fest', von: d.von, bis: d.bis };
+}
 
 function issue(err: z.ZodError) {
   const i = err.issues[0];
@@ -56,7 +81,7 @@ export const actions: Actions = {
     const parsed = abschaltSchema.safeParse(raw);
     const gruppe = String(raw.gruppe ?? '');
     if (!parsed.success) return fail(400, { form: 'abschaltzeit', gruppe, ...issue(parsed.error) });
-    const { aus_ab, an_um, wochenende } = parsed.data;
+    const { aus_ab, an_um, wochenende, verlaengern } = parsed.data;
     const leer = aus_ab === '' && an_um === '';
     if (!leer && (!istUhrzeit(aus_ab) || !istUhrzeit(an_um))) {
       return fail(400, {
@@ -66,12 +91,14 @@ export const actions: Actions = {
         fehler: 'Gib beide Uhrzeiten ein oder lass beide leer (keine Abschaltzeit).',
       });
     }
-    if (leer && wochenende) {
+    if (leer && (wochenende || verlaengern)) {
       return fail(400, {
         form: 'abschaltzeit',
         gruppe,
         feld: 'aus_ab',
-        fehler: 'Für „Am Wochenende aus“ gib auch die Uhrzeiten für die Nacht ein.',
+        fehler: wochenende
+          ? 'Für „Am Wochenende aus“ gib auch die Uhrzeiten für die Nacht ein.'
+          : 'Für „Bei Vorstellungen an“ gib auch die Uhrzeiten der Abschaltzeit ein.',
       });
     }
     try {
@@ -79,7 +106,14 @@ export const actions: Actions = {
         setAbschaltzeit(
           c,
           parsed.data.gruppe,
-          leer ? null : { aus_ab, an_um, wochenende: wochenende === 'on' },
+          leer
+            ? null
+            : {
+                aus_ab,
+                an_um,
+                wochenende: wochenende === 'on',
+                verlaengern: verlaengern === 'on',
+              },
           handelnd(a),
           clientIp(event),
         ),
@@ -98,31 +132,25 @@ export const actions: Actions = {
     const raw = Object.fromEntries(await event.request.formData());
     const gruppe = String(raw.gruppe ?? '');
     const werte = {
+      art: String(raw.art ?? 'fest'),
       playlist: String(raw.playlist ?? ''),
       von: String(raw.von ?? ''),
       bis: String(raw.bis ?? ''),
+      datum: String(raw.datum ?? ''),
     };
-    const parsed = eintragSchema.safeParse(raw);
+    // Without a choice (form without script) the entry has fixed times.
+    const parsed = eintragSchema.safeParse({ art: 'fest', ...raw });
     if (!parsed.success)
       return fail(400, { form: 'eintrag', gruppe, werte, ...issue(parsed.error) });
     try {
       const r = await mitInhaltsKontext(a, (c) =>
-        createEintrag(
-          c,
-          {
-            gruppeId: parsed.data.gruppe,
-            playlistId: parsed.data.playlist,
-            von: parsed.data.von,
-            bis: parsed.data.bis,
-          },
-          handelnd(a),
-          clientIp(event),
-        ),
+        createEintrag(c, neuerEintrag(parsed.data), handelnd(a), clientIp(event)),
       );
       return { toast: 'Eintrag angelegt.', gruppe, warnung: r.warnung };
     } catch (err) {
       if (err instanceof InhaltFehler) {
-        return fail(400, { form: 'eintrag', gruppe, werte, feld: 'von', fehler: err.message });
+        const feld = /Datum/.test(err.message) ? 'datum' : 'von';
+        return fail(400, { form: 'eintrag', gruppe, werte, feld, fehler: err.message });
       }
       throw err;
     }

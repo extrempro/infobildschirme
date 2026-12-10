@@ -14,6 +14,8 @@ import {
 } from '#lib/server/spielplan/lesen.ts';
 import {
   EinstellungFehler,
+  einlassListe,
+  einlassSetzen,
   spielplanAdresseSetzen,
   spielplanEintrag,
 } from '#lib/server/spielplan/einstellung.ts';
@@ -37,6 +39,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
         eintrag === undefined
           ? { art: 'konfiguration' as const }
           : { art: 'eintrag' as const, url: eintrag },
+      einlass: await einlassListe(c),
       stand: await spielplanStand(c),
       protokoll: await abrufProtokoll(c, 20),
       abdeckung: await abdeckung(c),
@@ -66,6 +69,28 @@ export const actions: Actions = {
           ? 'Abruf abgeschaltet.'
           : 'Adresse gespeichert. Der Abruf läuft, das Ergebnis steht gleich im Protokoll.',
     };
+  },
+
+  einlass: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const fd = await event.request.formData();
+    const bereich = String(fd.get('bereich') ?? '');
+    const roh = String(fd.get('minuten') ?? '');
+    if (!z.uuid().safeParse(bereich).success)
+      return fail(400, {
+        feld: 'einlass',
+        bereich,
+        fehler: 'Diesen Bereich gibt es nicht.',
+        wert: roh,
+      });
+    try {
+      await mitKontext(a, (c) => einlassSetzen(c, bereich, roh, handelnd(a), clientIp(event)));
+    } catch (err) {
+      if (err instanceof EinstellungFehler)
+        return fail(400, { feld: 'einlass', bereich, fehler: err.message, wert: roh });
+      throw err;
+    }
+    return { toast: 'Einlass gespeichert. Die Bildschirme übernehmen ihn gleich.' };
   },
 
   abrufen: async (event) => {

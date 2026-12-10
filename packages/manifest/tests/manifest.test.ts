@@ -9,6 +9,9 @@ import {
 } from '../src/index.ts';
 
 const SHA_A = 'a'.repeat(64);
+/** The fixed entry of the example (the schedule holds several kinds). */
+const fest = (m: Manifest) =>
+  m.zeitplan[0] as Extract<Manifest['zeitplan'][number], { modus: 'fest' }>;
 const SHA_B = 'b'.repeat(64);
 const PLAYLIST = '00000000-0000-4000-8000-000000000101';
 
@@ -92,6 +95,77 @@ describe('manifestPruefen', () => {
     ).toThrow();
   });
 
+  it('accepts special entries, entries from the Spielplan and performances', () => {
+    const b = beispiel();
+    const playlist_id = b.zeitplan[0]!.playlist_id;
+    const m = manifestPruefen({
+      ...b,
+      abschaltzeit: { aus_ab: '23:00', an_um: '06:00', wochenende: false, verlaengern: true },
+      zeitplan: [
+        ...b.zeitplan,
+        {
+          id: '00000000-0000-4000-8000-0000000000e1',
+          art: 'sonder',
+          playlist_id,
+          datum: '2027-12-24',
+          von: '14:00',
+          bis: '24:00',
+        },
+        {
+          id: '00000000-0000-4000-8000-0000000000e2',
+          art: 'standard',
+          modus: 'spielplan',
+          playlist_id,
+          tage: [5, 6],
+          gueltig_ab: null,
+          gueltig_bis: null,
+        },
+      ],
+      vorstellungen: [{ beginn: '2027-01-15T18:30:00.000Z', ende: '2027-01-15T21:30:00.000Z' }],
+      einlass_minuten: 45,
+    });
+    const plan = planAus(m);
+    expect(plan.eintraege).toHaveLength(3);
+    expect(plan.vorstellungen).toHaveLength(1);
+    expect(plan.einlass_minuten).toBe(45);
+    expect(plan.abschaltzeit?.verlaengern).toBe(true);
+  });
+
+  it('rejects mixed fields of the entry kinds and an admission out of range', () => {
+    const b = beispiel();
+    const playlist_id = b.zeitplan[0]!.playlist_id;
+    const sonder = {
+      id: '00000000-0000-4000-8000-0000000000e1',
+      art: 'sonder',
+      playlist_id,
+      datum: '2027-12-24',
+      von: '14:00',
+      bis: '18:00',
+    };
+    expect(() => manifestPruefen({ ...b, zeitplan: [{ ...sonder, tage: [1] }] })).toThrow();
+    expect(() =>
+      manifestPruefen({ ...b, zeitplan: [{ ...sonder, datum: '24.12.2027' }] }),
+    ).toThrow();
+    expect(() =>
+      manifestPruefen({
+        ...b,
+        zeitplan: [
+          {
+            id: sonder.id,
+            art: 'standard',
+            modus: 'spielplan',
+            playlist_id,
+            tage: [1],
+            von: '10:00',
+            gueltig_ab: null,
+            gueltig_bis: null,
+          },
+        ],
+      }),
+    ).toThrow();
+    expect(() => manifestPruefen({ ...b, einlass_minuten: 241 })).toThrow();
+  });
+
   it('rejects unknown fields', () => {
     expect(() => manifestPruefen({ ...beispiel(), extra: true })).toThrow();
   });
@@ -110,10 +184,10 @@ describe('manifestPruefen', () => {
 
   it('rejects invalid times, days and checksums', () => {
     const zeit = beispiel();
-    zeit.zeitplan[0]!.von = '7:00';
+    fest(zeit).von = '7:00';
     expect(() => manifestPruefen(zeit)).toThrow();
     const tage = beispiel();
-    tage.zeitplan[0]!.tage = [1, 1];
+    fest(tage).tage = [1, 1];
     expect(() => manifestPruefen(tage)).toThrow();
     const sha = beispiel();
     sha.dateien[0]!.sha256 = 'A'.repeat(64);
@@ -133,10 +207,10 @@ describe('manifestPruefen', () => {
 
   it('allows 24:00 only as the end', () => {
     const ende = beispiel();
-    ende.zeitplan[0]!.bis = '24:00';
+    fest(ende).bis = '24:00';
     expect(() => manifestPruefen(ende)).not.toThrow();
     const start = beispiel();
-    start.zeitplan[0]!.von = '24:00';
+    fest(start).von = '24:00';
     expect(() => manifestPruefen(start)).toThrow();
   });
 });
