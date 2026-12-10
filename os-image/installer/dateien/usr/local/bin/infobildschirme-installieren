@@ -200,23 +200,39 @@ ist="$(head -c "$groesse" "$dev/$ziel" | sha256sum | cut -d' ' -f1)"
 
 if [ "$behalten" = ja ]; then
   printf '\nÜbernehme Kopplung und VPN ...\n'
-  # Neue Partitionstabelle einlesen und auf die neue Datenpartition warten
-  partx -u "$dev/$ziel" 2> /dev/null || partx -a "$dev/$ziel" 2> /dev/null || true
+  # Neue Partitionstabelle einlesen, auf die neue Datenpartition und ihr Gerät warten (udev
+  # legt /dev/<partition> nach dem Einlesen neu an).
+  partx -u "$dev/$ziel" 2> /dev/null || partx -a "$dev/$ziel" 2> /dev/null ||
+    blockdev --rereadpt "$dev/$ziel" 2> /dev/null || true
+  udevadm settle --timeout=10 2> /dev/null || true
   neu_teil=""
   i=0
-  while [ -z "$neu_teil" ] && [ "$i" -lt 20 ]; do
+  while :; do
     neu_teil="$(datenpartition "$ziel")"
-    [ -n "$neu_teil" ] || sleep 0.5
+    [ -n "$neu_teil" ] && [ -e "$dev/$neu_teil" ] && break
+    [ "$i" -lt $((warten * 2)) ] || break
+    sleep 0.5
     i=$((i + 1))
   done
-  verloren="Das Image ist geschrieben, aber Kopplung und VPN ließen sich nicht übernehmen.
-Der Player startet neu eingerichtet: in der Verwaltung neu koppeln, im VPN neu anmelden."
-  [ -n "$neu_teil" ] || ende 1 "$verloren"
-  mount -o rw "$dev/$neu_teil" "$arbeit/neu" || ende 1 "$verloren"
+  verloren() {
+    rm -rf "$arbeit/sicher"
+    ende 1 "ACHTUNG: Kopplung und VPN wurden NICHT übernommen ($1).
+Das Image ist geschrieben. Der Player startet neu eingerichtet: in der Verwaltung neu koppeln,
+im VPN neu anmelden. Bitte diese Meldung (Foto) der IT melden."
+  }
+  grund() { tr '\n' ' ' < "$arbeit/fehler" | cut -c1-160; }
+  [ -n "$neu_teil" ] || verloren "neue Datenpartition nicht gefunden"
+  [ -e "$dev/$neu_teil" ] || verloren "Gerät $dev/$neu_teil fehlt"
+  mount -o rw "$dev/$neu_teil" "$arbeit/neu" 2> "$arbeit/fehler" ||
+    verloren "Einhängen von $dev/$neu_teil: $(grund)"
   # Ohne den Anmeldeschlüssel des neuen Images meldet sich das Gerät nicht noch einmal an.
-  if ! cp -a "$arbeit/sicher/." "$arbeit/neu/" || ! rm -rf "$arbeit/neu/lib/infobildschirme-vpn"; then
+  if ! cp -a "$arbeit/sicher/." "$arbeit/neu/" 2> "$arbeit/fehler"; then
     umount "$arbeit/neu" 2> /dev/null || true
-    ende 1 "$verloren"
+    verloren "Kopieren: $(grund)"
+  fi
+  if ! rm -rf "$arbeit/neu/lib/infobildschirme-vpn" 2> "$arbeit/fehler"; then
+    umount "$arbeit/neu" 2> /dev/null || true
+    verloren "Anmeldeschlüssel entfernen: $(grund)"
   fi
   sync
   umount "$arbeit/neu" || true

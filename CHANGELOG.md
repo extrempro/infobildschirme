@@ -8,6 +8,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.19.1] – 2026-12-10
+
+### Behoben
+
+- **Installations-Stick „Gerät behalten“:** Nach dem Schreiben wartet der Stick, bis udev das Gerät der neuen Datenpartition angelegt hat (`udevadm settle`, bis 20 Sekunden), und liest die Partitionstabelle notfalls mit `blockdev --rereadpt` ein. Scheitert die Übernahme, nennt die Meldung jetzt den Schritt und den Grund (z. B. die Fehlermeldung von `mount`) statt nur „ließen sich nicht übernehmen“.
+
 ## [0.19.0] – 2026-12-10
 
 ### Hinzugefügt
