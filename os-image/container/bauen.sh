@@ -3,12 +3,34 @@
 # die lokalen Einstellungen aus os-image/lokal/ und legt das Image in /ausgabe ab.
 set -eu
 version="dev"
+frisch=0
+weiter=""
 for arg in "$@"; do
   case "$arg" in
+    --frisch) frisch=1; continue ;;
     -*) ;;
     *) version="$arg" ;;
   esac
+  weiter="$weiter $arg"
 done
+# shellcheck disable=SC2086 # Argumente ohne Leerzeichen (Version, Optionen), siehe build.sh
+set -- $weiter
+
+# Zwischenspeicher (Volume /cache): Pakete und – ab der zweiten Runde – der Stand von Player
+# und Stick direkt nach der Paketinstallation (mkosi Incremental). Eigene Dateien, Agent,
+# Oberfläche und Skripte kommen bei jedem Bau neu dazu. Pakete aus dem Zwischenspeicher
+# veralten aber, vor allem der Kernel (kommt nur mit Images): Nach höchstens sieben Tagen
+# oder mit --frisch wird er neu aufgebaut.
+stand=/cache/mkosi/.angelegt
+if [ "$frisch" = 1 ] || [ ! -f "$stand" ] || [ -n "$(find "$stand" -mtime +6 2> /dev/null)" ]; then
+  rm -rf /cache/mkosi
+  mkdir -p /cache/mkosi
+  touch "$stand"
+  echo "Zwischenspeicher wird neu aufgebaut (Pakete auf aktuellem Stand)."
+else
+  echo "Zwischenspeicher vom $(date -r "$stand" '+%d.%m.%Y') (spätestens nach 7 Tagen neu; sofort: --frisch)."
+fi
+mkdir -p /cache/pakete
 
 rm -rf /work
 git clone --quiet /src /work
@@ -20,7 +42,7 @@ cd /work
 # Werkzeuge baut mkosi in einem eigenen Baum; so hängt der Bau nicht von diesem Container ab.
 # Der Baum kommt aus Debian stable (trixie), nicht aus testing (Vorgabe von mkosi): In testing
 # fallen immer wieder Pakete weg, die mkosi für den Baum verlangt (12/2026: dnf).
-MKOSI_ARGS="--tools-tree=default --tools-tree-release=trixie --cache-directory=/cache/mkosi" \
+MKOSI_ARGS="--tools-tree=default --tools-tree-release=trixie --cache-directory=/cache/mkosi --incremental=yes --package-cache-dir=/cache/pakete" \
   sh os-image/build.sh "$@"
 
 for art in player installer; do
