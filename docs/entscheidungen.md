@@ -2,6 +2,13 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Protokoll-Seite
+
+- **Nur IT:** Die Spec nennt in 12.1 eine „Bereichsverwaltung“, die Rollen in 4.2 kennen sie nicht. Die Seite hängt daher am Recht Verwaltung; RLS trennt trotzdem nach Bereich, falls später eine solche Rolle kommt.
+- **Filter als GET-Formular:** Filter stehen in der Adresse (Lesezeichen, Zurück-Knopf, Export mit demselben Filter); Tage gelten in `Europe/Berlin`.
+- **Seiten statt endloser Liste:** 50 je Seite mit „Neuere/Ältere“, damit die Tabelle ohne inneren Scrollbalken auskommt.
+- **Export begrenzt** auf 50.000 Zeilen (Speicher des Servers); wer mehr braucht, schränkt den Zeitraum ein.
+
 ## 2026-12 – Datensicherung
 
 - **Inkrementell mit Vollsicherung:** Jeder Lauf sichert die ganze Datenbank, aber nur neue Dateien; voll, sobald die behaltenen Läufe keine Vollsicherung mehr enthalten. Die Aufbewahrung löscht nie die Vollsicherung und die Läufe danach, auf denen ein behaltener Lauf aufbaut – sonst ließe er sich nicht zurückspielen.

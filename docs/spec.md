@@ -379,6 +379,7 @@ Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, d
 - Seite „Verwaltung › Protokoll“: Filter nach Zeitraum, Bereich, Art, Suche; Details je Eintrag; **Excel-Export** (der Export steht selbst im Protokoll).
 - **Technische Logs** getrennt und ohne Personendaten: Player-Logs (journald, in der Diagnose), Server-Logs (Monitoring), je 14 Tage.
 - Das Protokoll ist personenbezogen; Zweck, Leserechte und Aufbewahrung regelt die Vereinbarung mit dem Betriebsrat.
+- **Umgesetzt (0.31.0):** Seite „Verwaltung › Protokoll“ nur für die Rolle Verwaltung (IT); eine Rolle „Bereichsverwaltung“ gibt es in 4.2 nicht, die Trennung nach Bereich bleibt in der Datenbank (RLS) trotzdem wirksam. Filter: Von/Bis (ganze Tage, Ortszeit), Bereich (auch „ohne Bereich“ für Anmeldung und Verwaltung), Art, Ergebnis, Suche in Person, Aktion, Objekt und Details. 50 Einträge je Seite, neueste zuerst; Details und gekürzte IP aufklappbar. Excel-Export mit demselben Filter, höchstens 50.000 Zeilen, Eintrag „Protokoll exportiert“ mit Anzahl und Filter. Aufbewahrung auf derselben Seite (30–3650 Tage, im Protokoll).
 
 ### 12.2 Datensicherung
 - **Im Worker eingebaut:** täglich zur eingestellten Uhrzeit (Vorgabe 03:15, Europe/Berlin), höchstens ein geplanter Versuch je Tag, zusätzlich „Jetzt sichern“ und per Kommando.
