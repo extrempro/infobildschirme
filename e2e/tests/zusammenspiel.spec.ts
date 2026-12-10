@@ -213,6 +213,9 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
     'Zuletzt',
   );
   // A life sign of the UI (every 15 s) carries playlist and slide to the next heartbeat.
+  // Back inside the schedule (07:00–22:00): with the real time from step 7 the test failed
+  // in the evening, because the player then rightly showed the fallback.
+  await player.clock.setSystemTime(new Date('2027-01-13T10:02:00+01:00'));
   await player.clock.runFor(15_000);
   await expect(async () => {
     await page.goto(`${bildschirmUrl}/diagnose?reiter=wiedergabe`);
