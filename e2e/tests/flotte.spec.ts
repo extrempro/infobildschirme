@@ -1,0 +1,121 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+import { simPlayer, zufallsCode } from '../../apps/server/tests/support/sim-player.ts';
+import { expectNoSeriousA11yViolations } from './a11y.ts';
+import { openNav, ssoLogin } from './helpers.ts';
+
+const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
+
+test.describe('Flotte & Diagnose', () => {
+  test('IT sieht die Flotte, filtert, exportiert und öffnet die Diagnose', async ({
+    page,
+    request,
+  }, info) => {
+    await ssoLogin(page, 'it');
+    await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+
+    // A paired screen that never connected.
+    const standort = `Standort ${info.project.name} ${rand()}`;
+    const gruppe = `Gruppe ${info.project.name} ${rand()}`;
+    await page.goto('/verwaltung/standorte');
+    await page.getByLabel('Name', { exact: true }).fill(standort);
+    await page.getByLabel('Kürzel').fill(`st-${rand()}`);
+    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await expect(page.getByRole('row', { name: new RegExp(standort) })).toBeVisible();
+    await page.goto('/bildschirme/gruppen');
+    await page.getByLabel('Name', { exact: true }).fill(gruppe);
+    await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
+    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await expect(page.getByRole('row', { name: new RegExp(gruppe) })).toBeVisible();
+    const player = await simPlayer();
+    const code = zufallsCode();
+    const anfrage = await request.post('/api/player/v1/kopplung', {
+      data: { code, csr: player.csrPem, geraetekennung: player.kennung },
+    });
+    expect(anfrage.status()).toBe(201);
+    await page.goto('/bildschirme/koppeln');
+    await page.getByLabel('Code vom Display').fill(code);
+    await page.getByRole('button', { name: 'Gerät suchen' }).click();
+    const name = `Diagnose-Test ${rand()}`;
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByRole('combobox', { name: 'Standort' }).selectOption({ label: standort });
+    await page
+      .getByRole('combobox', { name: 'Gruppe' })
+      .selectOption({ label: `${gruppe} (Öffentlich)` });
+    await page.getByRole('button', { name: 'Koppeln' }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+
+    // Fleet via the navigation
+    await openNav(page);
+    await page.getByRole('link', { name: 'Flotte', exact: true }).first().click();
+    await expect(page).toHaveTitle('Flotte – Bildschirme – Infobildschirme');
+    await expect(page.getByRole('heading', { level: 1, name: 'Flotte' })).toBeVisible();
+    const kennzahlen = page.getByRole('list', { name: 'Kennzahlen' });
+    await expect(kennzahlen).toContainText('Player');
+    await expect(kennzahlen).toContainText('Mit Hinweisen');
+    const tabelle = page.getByRole('table', {
+      name: 'Player mit Status, Version und Messwerten',
+    });
+    const zeile = tabelle.getByRole('row').filter({ hasText: name });
+    await expect(zeile).toContainText('Noch nie verbunden');
+    await expectNoSeriousA11yViolations(page);
+
+    // Filter: a screen that never connected has a hint.
+    await page.getByRole('link', { name: /Nur mit Hinweisen/ }).click();
+    await expect(page).toHaveURL(/filter=hinweise/);
+    await expect(page.getByRole('link', { name: /Nur mit Hinweisen/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await expect(zeile).toBeVisible();
+
+    // Excel export
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('link', { name: 'Als Excel exportieren' }).click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/^flotte-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    const datei = await readFile((await download.path())!);
+    expect(datei.subarray(0, 2).toString()).toBe('PK');
+
+    // Diagnose with tabs
+    await zeile.getByRole('link', { name }).click();
+    await expect(page).toHaveTitle(`Diagnose ${name} – Bildschirme – Infobildschirme`);
+    const bereiche = page.getByRole('navigation', { name: 'Diagnose-Bereich' });
+    await expect(bereiche.getByRole('link', { name: 'System' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page.getByText('Temperatur · 24 Std.')).toBeVisible();
+    await expect(page.getByText('Keine Werte in diesem Zeitraum.').first()).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+
+    await bereiche.getByRole('link', { name: 'Netzwerk' }).click();
+    await expect(page.getByText('Zertifikat gültig bis')).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+
+    await bereiche.getByRole('link', { name: 'Wiedergabe' }).click();
+    await expect(page.getByText('Manifest auf dem Player')).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+
+    await bereiche.getByRole('link', { name: 'Ereignisse' }).click();
+    const ereignisse = page.getByRole('table', {
+      name: 'Ereignisse der letzten 14 Tage, neueste zuerst',
+    });
+    await expect(ereignisse.getByRole('row').filter({ hasText: 'Gekoppelt' })).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+
+    // Command from the diagnosis is logged as an event.
+    await page.getByRole('button', { name: 'Identifizieren' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
+    await expect(page).toHaveURL(/reiter=ereignisse/);
+    await page.reload();
+    await expect(
+      ereignisse.getByRole('row').filter({ hasText: '„Identifizieren“ gesendet' }),
+    ).toBeVisible();
+
+    // Detail page links to the diagnosis.
+    await page.getByRole('link', { name: 'Zum Bildschirm' }).click();
+    await expect(page.getByRole('link', { name: 'Diagnose öffnen' })).toBeVisible();
+  });
+});

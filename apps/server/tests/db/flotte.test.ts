@@ -1,0 +1,167 @@
+// Flotte & Diagnose (migration 0015, spec 6.4): samples from the heartbeat, visibility by
+// area (RLS), clean-up after 14 days, fleet and events as the app role.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { withContext } from '../../src/lib/server/db/context.ts';
+import { writeAudit } from '../../src/lib/server/audit.ts';
+import { messwerteBereinigen } from '../../src/lib/server/jobs/auftraege.ts';
+import { ereignisse, listFlotte, messwertVerlauf } from '../../src/lib/server/flotte.ts';
+import { createTestDb, type TestDb } from './setup.ts';
+
+let db: TestDb;
+let oeffentlich: string;
+let intern: string;
+let bildschirm: string;
+let player: string;
+
+const als = <T>(bereiche: string[], fn: Parameters<typeof withContext<T>>[2], voll = false) =>
+  withContext(db.appPool, { bereiche, voll, standorte: [] }, fn);
+
+async function heartbeat(messwerte: Record<string, unknown>) {
+  const r = await db.gatewayPool.query<{ ok: boolean | null }>(
+    'SELECT gateway_heartbeat($1, $2) AS ok',
+    [player, JSON.stringify(messwerte)],
+  );
+  return r.rows[0]!.ok;
+}
+
+beforeAll(async () => {
+  db = await createTestDb();
+  const b = await db.owner.query<{ id: string; kuerzel: string }>(
+    'SELECT id, kuerzel FROM bereiche',
+  );
+  oeffentlich = b.rows.find((x) => x.kuerzel === 'oeffentlich')!.id;
+  intern = b.rows.find((x) => x.kuerzel !== 'oeffentlich')!.id;
+  const g = await db.owner.query<{ id: string }>(
+    "INSERT INTO gruppen (bereich_id, name) VALUES ($1, 'Gruppe A') RETURNING id",
+    [oeffentlich],
+  );
+  const s = await db.owner.query<{ id: string }>(
+    "INSERT INTO standorte (kuerzel, name) VALUES ('standort-a', 'Standort A') RETURNING id",
+  );
+  bildschirm = (
+    await db.owner.query<{ id: string }>(
+      `INSERT INTO bildschirme (bereich_id, gruppe_id, standort_id, name, ausrichtung)
+       VALUES ($1, $2, $3, 'Foyer', 'quer') RETURNING id`,
+      [oeffentlich, g.rows[0]!.id, s.rows[0]!.id],
+    )
+  ).rows[0]!.id;
+  player = (
+    await db.owner.query<{ id: string }>(
+      `INSERT INTO player (bildschirm_id, geraetekennung, zertifikat_seriennummer,
+                           zertifikat_fingerabdruck, zertifikat_gueltig_bis, version)
+       VALUES ($1, $2, 'ab12', $3, now() + interval '1 year', 'infobildschirme-agent/0.16.0')
+       RETURNING id`,
+      [bildschirm, 'a'.repeat(64), Buffer.alloc(32, 7)],
+    )
+  ).rows[0]!.id;
+});
+
+afterAll(async () => {
+  await db?.drop();
+});
+
+describe('Messwert-Verlauf', () => {
+  it('speichert höchstens eine Stichprobe alle 5 Minuten', async () => {
+    expect(
+      await heartbeat({ temperatur_c: 51.5, speicher_belegt_prozent: 30, laufzeit_s: 60 }),
+    ).toBe(true);
+    expect(await heartbeat({ temperatur_c: 52, signal_dbm: 'x' })).toBe(true);
+    let n = await db.owner.query<{ temperatur_c: number; signal_dbm: number | null }>(
+      'SELECT temperatur_c, signal_dbm FROM player_messwerte WHERE bildschirm_id = $1',
+      [bildschirm],
+    );
+    expect(n.rows).toEqual([{ temperatur_c: 51.5, signal_dbm: null }]);
+
+    await db.owner.query(
+      "UPDATE player_messwerte SET zeit = zeit - interval '6 minutes' WHERE bildschirm_id = $1",
+      [bildschirm],
+    );
+    await heartbeat({ temperatur_c: 53 });
+    n = await db.owner.query('SELECT temperatur_c FROM player_messwerte WHERE bildschirm_id = $1', [
+      bildschirm,
+    ]);
+    expect(n.rows).toHaveLength(2);
+  });
+
+  it('ein gesperrtes Gerät meldet nichts mehr', async () => {
+    const zweit = await db.owner.query<{ id: string }>(
+      `INSERT INTO player (bildschirm_id, geraetekennung, zertifikat_seriennummer,
+                           zertifikat_fingerabdruck, zertifikat_gueltig_bis, gesperrt_am)
+       VALUES ($1, $2, 'cd34', $3, now() + interval '1 year', now()) RETURNING id`,
+      [bildschirm, 'b'.repeat(64), Buffer.alloc(32, 8)],
+    );
+    const r = await db.gatewayPool.query<{ ok: boolean | null }>(
+      'SELECT gateway_heartbeat($1, $2) AS ok',
+      [zweit.rows[0]!.id, '{}'],
+    );
+    expect(r.rows[0]!.ok).toBeNull();
+  });
+
+  it('sieht nur, wer den Bildschirm sieht (RLS)', async () => {
+    const fremd = await als([intern], (c) => messwertVerlauf(c, bildschirm));
+    expect(fremd).toEqual([]);
+    const eigen = await als([oeffentlich], (c) => messwertVerlauf(c, bildschirm));
+    expect(eigen.length).toBe(2);
+    expect(eigen[0]!.zeit.getTime()).toBeLessThan(eigen[1]!.zeit.getTime());
+  });
+
+  it('die Anwendung kann den Verlauf nicht ändern', async () => {
+    await expect(
+      als([oeffentlich], (c) => c.query('DELETE FROM player_messwerte'), true),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it('der Aufräumauftrag löscht Stichproben nach 14 Tagen', async () => {
+    await db.owner.query(
+      `INSERT INTO player_messwerte (bildschirm_id, zeit, temperatur_c)
+       VALUES ($1, now() - interval '15 days', 40), ($1, now() - interval '13 days', 41)`,
+      [bildschirm],
+    );
+    expect(await messwerteBereinigen(db.jobsPool)).toBe(1);
+    const r = await db.owner.query(
+      "SELECT 1 FROM player_messwerte WHERE zeit < now() - interval '14 days'",
+    );
+    expect(r.rowCount).toBe(0);
+  });
+});
+
+describe('Flotte und Ereignisse', () => {
+  it('listet den Player mit Messwerten, Version und Ring', async () => {
+    const zeilen = await als([oeffentlich, intern], (c) => listFlotte(c), true);
+    expect(zeilen).toHaveLength(1);
+    expect(zeilen[0]).toMatchObject({
+      name: 'Foyer',
+      kuerzel: expect.stringMatching(/^S-\d+/),
+      status: 'online',
+      version: '0.16.0',
+      ring: 2,
+      temperatur: 53,
+      sync: 'unbekannt',
+    });
+    expect(await als([intern], (c) => listFlotte(c))).toEqual([]);
+  });
+
+  it('zeigt Protokolleinträge zum Bildschirm als Ereignisse', async () => {
+    await als(
+      [oeffentlich],
+      (c) =>
+        writeAudit(c, {
+          benutzer: { id: null, anzeigename: '[Name IT]' },
+          bereichId: oeffentlich,
+          modul: 'bildschirme',
+          aktion: 'befehl_gesendet',
+          objekt: bildschirm,
+          ergebnis: 'ok',
+          details: { art: 'identifizieren' },
+        }),
+      true,
+    );
+    const e = await als([oeffentlich], (c) => ereignisse(c, bildschirm), true);
+    expect(e[0]).toMatchObject({
+      art: 'Befehl',
+      text: '„Identifizieren“ gesendet',
+      wer: '[Name IT]',
+    });
+    expect(await als([intern], (c) => ereignisse(c, bildschirm))).toEqual([]);
+  });
+});

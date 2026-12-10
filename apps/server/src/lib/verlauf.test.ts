@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { dauerText, kurve, luecken } from './verlauf.ts';
+
+const t = (min: number) => new Date(Date.UTC(2027, 0, 13, 0, min));
+
+describe('luecken', () => {
+  it('findet Pausen über 12 Minuten und das Ende ohne Meldung', () => {
+    const zeiten = [t(0), t(5), t(10), t(15), t(20)];
+    expect(luecken(zeiten, t(25))).toEqual([]);
+    expect(luecken(zeiten, t(40))).toEqual([{ von: t(20), bis: t(40) }]);
+    expect(luecken([t(10), t(0), t(40)], t(41))).toEqual([{ von: t(10), bis: t(40) }]);
+  });
+
+  it('ohne Stichproben gibt es keine bekannte Lücke', () => {
+    expect(luecken([], t(60))).toEqual([]);
+  });
+});
+
+describe('kurve', () => {
+  const opts = { breite: 300, hoehe: 80 };
+
+  it('zeichnet Werte von links nach rechts und trennt die Linie an Lücken', () => {
+    const k = kurve(
+      [
+        { zeit: t(0), wert: 40 },
+        { zeit: t(5), wert: 50 },
+        { zeit: t(60), wert: 45 },
+        { zeit: t(65), wert: null },
+      ],
+      t(0),
+      t(120),
+      opts,
+    );
+    expect(k.pfade).toHaveLength(2);
+    expect(k.pfade[0]).toMatch(/^M0 /);
+    expect(k.pfade[1]).toMatch(/^M150 /);
+    expect(k.min).toBe(40);
+    expect(k.max).toBe(50);
+    expect(k.letzter).toBe(45);
+  });
+
+  it('nimmt die Schwelle in den Bereich auf, damit die Linie sichtbar ist', () => {
+    const k = kurve([{ zeit: t(0), wert: 40 }], t(0), t(60), { ...opts, schwelle: 70 });
+    expect(k.oben).toBeGreaterThan(70);
+    expect(k.schwelleY).toBeGreaterThan(0);
+    expect(k.schwelleY).toBeLessThan(80);
+    // Higher values are further up (smaller y).
+    const y40 = Number(k.pfade[0]!.split(' ')[1]);
+    expect(y40).toBeGreaterThan(k.schwelleY!);
+  });
+
+  it('ohne Werte: leere Kurve', () => {
+    const k = kurve([], t(0), t(60), opts);
+    expect(k.pfade).toEqual([]);
+    expect(k.min).toBeNull();
+    expect(k.letzter).toBeNull();
+  });
+
+  it('lässt Werte außerhalb des Zeitraums weg', () => {
+    const k = kurve(
+      [
+        { zeit: t(-10), wert: 99 },
+        { zeit: t(10), wert: 20 },
+      ],
+      t(0),
+      t(60),
+      opts,
+    );
+    expect(k.max).toBe(20);
+  });
+});
+
+describe('dauerText', () => {
+  it('schreibt Laufzeiten deutsch', () => {
+    expect(dauerText(59)).toBe('0 Min.');
+    expect(dauerText(4 * 60)).toBe('4 Min.');
+    expect(dauerText(5 * 3600 + 12 * 60)).toBe('5 Std. 12 Min.');
+    expect(dauerText(86400 + 3 * 3600)).toBe('1 Tag 3 Std.');
+    expect(dauerText(2 * 86400)).toBe('2 Tage 0 Std.');
+    expect(dauerText(null)).toBe('–');
+    expect(dauerText(-1)).toBe('–');
+  });
+});

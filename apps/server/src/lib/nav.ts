@@ -22,6 +22,7 @@ export function buildNav(rechte: NavRechte): NavItem[] {
     if (rechte.verwaltung) {
       sub.push({ href: '/bildschirme/gruppen', label: 'Gruppen' });
       sub.push({ href: '/bildschirme/koppeln', label: 'Koppeln' });
+      sub.push({ href: '/bildschirme/flotte', label: 'Flotte' });
     }
     items.push({ href: '/bildschirme', label: 'Bildschirme', sub });
   }

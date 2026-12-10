@@ -8,6 +8,14 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.16.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Bildschirme › Flotte** (nur IT): alle Player mit Status und Hinweisen, Version, Ring, Messwerten, Laufzeit und ob die Inhalte aktuell sind; Kennzahlen, Filter „Nur mit Hinweisen“, Export als Excel (steht im Protokoll).
+- **Diagnose je Player** mit den Reitern System, Netzwerk, Wiedergabe und Ereignisse: Temperatur-, Speicher- und Signal-Verlauf der letzten 24 Stunden (mit Werten je Stunde als Tabelle), Zertifikat, Manifest auf Server und Player, Update-Stand, Ereignisse aus dem Protokoll und Pausen ohne Meldung; Fernaktionen mit den letzten Befehlen. Erreichbar aus der Flotte und über „Diagnose öffnen“ am Bildschirm.
+- Verlauf der Messwerte: eine Stichprobe des Heartbeats alle 5 Minuten (Migration 0015), gelöscht nach 14 Tagen (Auftrag `messwerte.bereinigen`).
+
 ## [0.15.3] – 2026-12-10
 
 ### Behoben

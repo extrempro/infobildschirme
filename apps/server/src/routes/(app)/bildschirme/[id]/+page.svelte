@@ -57,7 +57,10 @@
   <h1>{b.name}</h1>
   <StatusChip status={b.status} text={b.statusText} />
 </div>
-<p class="einleitung">{b.kuerzel} · {b.gruppe ?? 'ohne Gruppe'} · {b.standort}</p>
+<p class="einleitung">
+  {b.kuerzel} · {b.gruppe ?? 'ohne Gruppe'} · {b.standort}{#if data.darfDiagnose}
+    · <a href={`/bildschirme/${b.id}/diagnose`}>Diagnose öffnen</a>{/if}
+</p>
 
 {#if form && 'fehler' in form && form.fehler}
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{form.fehler}</span></div>

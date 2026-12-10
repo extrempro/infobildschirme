@@ -131,6 +131,14 @@ export async function protokollBereinigen(pool: Pool): Promise<number> {
   return Number(r.rows[0]?.n ?? 0);
 }
 
+/** Readings of the diagnosis curves: technical data, 14 days (spec 12.1). */
+export const MESSWERTE_TAGE = 14;
+
+export async function messwerteBereinigen(pool: Pool, tage = MESSWERTE_TAGE): Promise<number> {
+  const r = await pool.query<{ n: string }>('SELECT messwerte_bereinigen($1) AS n', [tage]);
+  return Number(r.rows[0]?.n ?? 0);
+}
+
 export async function kopplungenAufraeumen(pool: Pool): Promise<number> {
   const r = await pool.query<{ n: string }>('SELECT kopplungen_aufraeumen() AS n');
   return Number(r.rows[0]?.n ?? 0);

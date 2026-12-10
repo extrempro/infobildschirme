@@ -189,7 +189,14 @@ test.describe('Bildschirme: Rechte der Redaktion', () => {
     await expect(page.getByRole('link', { name: 'Bildschirm koppeln' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Koppeln' })).toHaveCount(0);
     await expectNoSeriousA11yViolations(page);
-    for (const path of ['/bildschirme/koppeln', '/bildschirme/gruppen', '/verwaltung/standorte']) {
+    await expect(page.getByRole('link', { name: 'Flotte', exact: true })).toHaveCount(0);
+    for (const path of [
+      '/bildschirme/koppeln',
+      '/bildschirme/gruppen',
+      '/bildschirme/flotte',
+      '/bildschirme/flotte/export',
+      '/verwaltung/standorte',
+    ]) {
       const res = await page.goto(path);
       expect(res?.status(), path).toBe(403);
     }
