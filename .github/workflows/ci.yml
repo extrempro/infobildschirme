@@ -125,5 +125,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: shellcheck os-image/build.sh os-image/build-im-container.sh os-image/container/bauen.sh os-image/test.sh os-image/installer/dateien/usr/local/bin/infobildschirme-installieren os-image/dateien/usr/local/bin/infobildschirme-gesund os-image/update-paket.sh os-image/dateien/usr/lib/infobildschirme/geraetedaten-leeren
       # mtools: Test von update-paket.sh (Startpartition lesen)
-      - run: sudo apt-get install -y --no-install-recommends mtools
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mtools
       - run: sh os-image/test.sh
