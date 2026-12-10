@@ -129,7 +129,8 @@ function senden(
         const s = res.statusCode ?? 0;
         if (s >= 200 && s < 300) resolve();
         else {
-          const code = /<Code>([^<]{1,60})<\/Code>/.exec(text)?.[1];
+          // error codes of S3 are plain words; anything else is dropped
+          const code = /<Code>([A-Za-z]{1,60})<\/Code>/.exec(text)?.[1];
           reject(new Error(`Object Storage antwortet mit ${s}${code ? ` (${code})` : ''}`));
         }
       });

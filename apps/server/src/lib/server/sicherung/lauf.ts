@@ -299,7 +299,10 @@ export async function sicherungAusfuehren(
             0,
             300,
           );
-        log(`Sicherung ${ordner}: ${meldung.replace(/\n|\r/g, ' ')}`);
+        // the storage's answer stays out of the log (log injection); it is on the page
+        log(
+          `Sicherung ${ordner}: Kopie außer Haus fehlgeschlagen, siehe Verwaltung › Datensicherung`,
+        );
       }
     }
     await pool.query(
@@ -356,10 +359,8 @@ export async function aufraeumen(
       await rm(join(k.pfad, ordner), { recursive: true, force: true });
       if (k.s3 && l.status === 'ok') {
         for (const datei of [DATEI_DB, DATEI_MEDIEN, DATEI_INFO]) {
-          await s3Loeschen(k.s3, `${ordner}/${datei}`).catch((err: unknown) =>
-            log(
-              `Sicherung ${ordner}: außer Haus nicht gelöscht (${(err instanceof Error ? err.message : String(err)).replace(/\n|\r/g, ' ')})`,
-            ),
+          await s3Loeschen(k.s3, `${ordner}/${datei}`).catch(() =>
+            log(`Sicherung ${ordner}: ${datei} außer Haus nicht gelöscht`),
           );
         }
       }
