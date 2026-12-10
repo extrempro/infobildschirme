@@ -40,6 +40,23 @@
     </div>
   </section>
 {/if}
+{#if data.geraete.length > 0}
+  <section class="sg-notice sg-notice--warn zertifikate" aria-labelledby="geraete-titel">
+    <div>
+      <h2 id="geraete-titel">Braucht Aufmerksamkeit</h2>
+      <ul>
+        {#each data.geraete as g (g.id)}
+          <li>
+            <a href={`/bildschirme/${g.id}`}>{g.name}</a>:
+            {#if g.grund === 'kopplung'}Kopplung nötig – das Gerät fragt neu an.
+            {:else if g.grund === 'abgelaufen'}Gerätezertifikat abgelaufen – neu koppeln.
+            {:else}Gerätezertifikat läuft am {datum(g.gueltigBis)} ab und ist nicht erneuert.{/if}
+          </li>
+        {/each}
+      </ul>
+    </div>
+  </section>
+{/if}
 {#if data.spielplan}
   <section class="sg-notice sg-notice--warn zertifikate" aria-labelledby="spielplan-titel">
     <div>

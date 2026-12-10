@@ -78,7 +78,7 @@ export function beispiel(ausrichtung: Ausrichtung) {
 
 export interface AgentZustand {
   status: {
-    zustand: 'koppeln' | 'bereit' | 'gesperrt';
+    zustand: 'koppeln' | 'bereit' | 'neu_koppeln' | 'gesperrt';
     code?: string;
     neu_laden: number;
     identifizieren_bis?: string;

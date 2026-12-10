@@ -49,6 +49,24 @@ test.describe('Player-Oberfläche', () => {
     }
   });
 
+  test('Kopplung nötig: spielt weiter und zeigt den Code klein im Sicherheitsrand', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    z.status.zustand = 'neu_koppeln';
+    z.status.code = 'AB3K7M';
+    await starten(page, um('10:00'));
+    await expect(oben(page)).toHaveAttribute('data-folie', FOLIE.a);
+    const hinweis = page.getByTestId('neu-koppeln');
+    await expect(hinweis).toHaveText(/Kopplung nötig · Code AB3\s?K7M/);
+    const box = (await hinweis.boundingBox())!;
+    const v = page.viewportSize()!;
+    expect(box.x).toBeGreaterThanOrEqual(v.width * 0.05 - 1);
+    expect(box.y + box.height).toBeLessThanOrEqual(v.height * 0.95 + 1);
+    await expect(page.getByTestId('koppeln')).toHaveCount(0);
+    await expectNoSeriousA11yViolations(page);
+  });
+
   test('zeigt beim Start den Startbildschirm, bis der Agent geantwortet hat', async ({ page }) => {
     const z = await agent(page, ausrichtung);
     let antworten: () => void = () => undefined;

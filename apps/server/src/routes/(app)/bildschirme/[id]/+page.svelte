@@ -35,6 +35,15 @@
     return () => clearInterval(t);
   });
 
+  const tauschFehler = $derived(
+    form && 'feld' in form && form.feld === 'tausch' && 'fehler' in form ? form.fehler : null,
+  );
+  const STAND_TEXT = {
+    erneuerung: 'Automatische Erneuerung läuft (das Gerät erneuert selbst).',
+    knapp: 'Achtung: Zertifikat läuft bald ab und ist noch nicht erneuert.',
+    abgelaufen: 'Zertifikat abgelaufen: Das Gerät muss neu gekoppelt werden.',
+  } as const;
+
   const ERGEBNIS_TEXT = {
     offen: 'Wartet',
     gesendet: 'Gesendet',
@@ -58,7 +67,7 @@
     · <a href={`/bildschirme/${b.id}/diagnose`}>Diagnose öffnen</a>{/if}
 </p>
 
-{#if form && 'fehler' in form && form.fehler}
+{#if form && 'fehler' in form && form.fehler && !('feld' in form && form.feld === 'tausch')}
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{form.fehler}</span></div>
 {/if}
 {#if b.gruende.length}
@@ -69,8 +78,7 @@
 {#if b.gesperrt}
   <div class="sg-notice sg-notice--error abstand">
     <span>
-      Das Gerät dieses Bildschirms ist gesperrt. Ein neues Gerät kommt über „Gerät tauschen“ dazu
-      (folgt).
+      Das Gerät dieses Bildschirms ist gesperrt. Ein neues Gerät kommt über „Gerät tauschen“ dazu.
     </span>
   </div>
 {/if}
@@ -108,7 +116,14 @@
         <dd><code>{b.geraet.kennung}</code></dd>
         <dt>Gekoppelt am</dt>
         <dd>{datumZeit(b.geraet.gekoppeltAm)}</dd>
+        <dt>Zuletzt erneuert</dt>
+        <dd>{b.geraet.erneuertAm ? datumZeit(b.geraet.erneuertAm) : 'noch nicht'}</dd>
       </dl>
+      {#if b.geraet.stand && b.geraet.stand !== 'ok'}
+        <p class="sg-meta">
+          <strong>{STAND_TEXT[b.geraet.stand]}</strong>
+        </p>
+      {/if}
     {:else}
       <p class="sg-meta">Kein aktives Gerät.</p>
     {/if}
@@ -124,6 +139,77 @@
       </div>
     {/if}
   </section>
+
+  {#if data.darfGeraet}
+    <section class="karte" aria-labelledby="koppeln-titel">
+      <h2 id="koppeln-titel">Neu koppeln und Gerät tauschen</h2>
+      {#if !data.frisch}
+        <div class="sg-notice sg-notice--info">
+          <span>
+            Neu koppeln und Gerät tauschen brauchen eine frische Anmeldung (höchstens 15 Minuten
+            alt).
+          </span>
+        </div>
+        <form method="POST" action="/abmelden" class="oben">
+          <input type="hidden" name="weiter" value={`/bildschirme/${b.id}`} />
+          <button class="sg-btn sg-btn--secondary">Neu anmelden</button>
+        </form>
+      {:else}
+        {#if data.wartend}
+          <div class="sg-notice sg-notice--warn" data-testid="kopplung-noetig">
+            <span>
+              <strong>Kopplung nötig:</strong> Das Gerät dieses Bildschirms fragt neu an –
+              <strong>gleiche Hardware wie bisher</strong> (Kennung
+              <code>{data.wartend.kennung}</code>), seit {datumZeit(data.wartend.seit)}{data.wartend
+                .netz
+                ? `, aus ${data.wartend.netz}`
+                : ''}.
+            </span>
+          </div>
+          <div class="oben">
+            <Bestaetigen
+              knopf="Neu koppeln"
+              titel={`${b.name} neu koppeln?`}
+              text="Das Gerät bekommt ein neues Zertifikat. Name, Gruppe und Verlauf bleiben erhalten; das bisherige Zertifikat wird ungültig."
+              bestaetigen="Neu koppeln"
+              action="?/neu_koppeln"
+            >
+              <input type="hidden" name="kopplung" value={data.wartend.id} />
+            </Bestaetigen>
+          </div>
+        {:else}
+          <p class="sg-meta">
+            Neu koppeln erscheint hier, wenn das bisherige Gerät aus der Ferne neu anfragt (z. B.
+            nach abgelaufenem Zertifikat).
+          </p>
+        {/if}
+        <form method="POST" action="?/tauschen" use:enhance class="tausch">
+          <div class="sg-field" class:sg-field--error={tauschFehler}>
+            <label class="sg-field__label" for="tausch-code">Code vom neuen Gerät</label>
+            <input
+              class="sg-field__input schmal"
+              id="tausch-code"
+              name="code"
+              autocomplete="off"
+              maxlength="9"
+              value={form && 'code' in form ? form.code : ''}
+              aria-invalid={tauschFehler ? 'true' : undefined}
+              aria-describedby={tauschFehler ? 'tausch-fehler' : 'tausch-hinweis'}
+            />
+            {#if tauschFehler}
+              <span class="sg-field__hint" id="tausch-fehler" role="alert">{tauschFehler}</span>
+            {:else}
+              <span class="sg-field__hint" id="tausch-hinweis">
+                Für ein anderes Gerät (neuer Mini-PC): Das bisherige wird gesperrt, das neue
+                übernimmt alle Einstellungen.
+              </span>
+            {/if}
+          </div>
+          <div><button class="sg-btn sg-btn--secondary">Gerät tauschen</button></div>
+        </form>
+      {/if}
+    </section>
+  {/if}
 
   {#if data.gruppen.length > 0}
     <section class="karte" aria-labelledby="gruppe-titel">
@@ -281,5 +367,15 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+  }
+  .tausch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+  }
+  .schmal {
+    max-width: 12rem;
   }
 </style>

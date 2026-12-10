@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.29.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Gerätezertifikate erneuern sich selbst:** Ab 30 Tagen vor Ablauf holt der Player ein neues Zertifikat mit neuem Schlüssel und schaltet um, sobald es funktioniert. Wird ein Zertifikat 14 Tage vor Ablauf nicht erneuert, zeigt die Übersicht den Bildschirm unter „Braucht Aufmerksamkeit“.
+- **Neu koppeln:** Lehnt das Gateway ein Zertifikat ab (abgelaufen, nach CA-Wechsel), spielt der Player weiter, fragt neu an und zeigt den Code klein. Am Bildschirm erscheint „Kopplung nötig“ mit „Neu koppeln“.
+- **Gerät tauschen:** Am Bildschirm den Code vom neuen Gerät eingeben; das bisherige Gerät wird gesperrt, das neue übernimmt alle Einstellungen.
+- Für Neu koppeln und Gerät tauschen ist eine frische Anmeldung nötig (höchstens 15 Minuten alt).
+
+### Geändert
+
+- Ein gesperrtes Gerät bekommt beim Koppeln keinen Code mehr.
+
 ## [0.28.0] – 2026-12-10
 
 ### Hinzugefügt

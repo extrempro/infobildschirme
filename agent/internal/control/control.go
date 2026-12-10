@@ -71,8 +71,9 @@ func execute(ctx context.Context, a Action, cecDevice string) error {
 
 // Status is what the player UI gets from the local server.
 type Status struct {
-	// Zustand: "koppeln" (not paired yet), "bereit", "gesperrt" (certificate revoked;
-	// the last content keeps playing).
+	// Zustand: "koppeln" (not paired yet), "bereit", "neu_koppeln" (certificate refused or
+	// expired: the last content keeps playing, the code shows small) or "gesperrt"
+	// (certificate revoked; the last content keeps playing).
 	Zustand string `json:"zustand"`
 	// Code to show while pairing; empty until the server accepted one.
 	Code string `json:"code,omitempty"`
@@ -139,12 +140,14 @@ func New(on Enabled, log func(string, ...any)) *Control {
 	return c
 }
 
-// SetZustand switches between "koppeln", "bereit" and "gesperrt".
+// SetZustand switches between "koppeln", "bereit", "neu_koppeln" (the gateway refused the
+// certificate: the last content keeps playing, the code shows small; spec 6.1) and
+// "gesperrt".
 func (c *Control) SetZustand(z string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.zustand = z
-	if z != "koppeln" {
+	if z != "koppeln" && z != "neu_koppeln" {
 		c.code = ""
 	}
 }

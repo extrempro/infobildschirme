@@ -16,13 +16,37 @@ import {
 } from '#lib/server/bildschirme.ts';
 import { MONTAGE_WERTE, montageVon } from '#lib/montage.ts';
 import { STEUER_BEFEHLE } from '#lib/server/gateway/protocol.ts';
+import { serverCa } from '#lib/server/ca/instance.ts';
+import {
+  ERNEUERN_AB_TAGE,
+  frisch,
+  geraetTauschen,
+  neuKoppeln,
+  wartetAufNeuKoppeln,
+  zertifikatStand,
+} from '#lib/server/geraet.ts';
+import { KopplungsFehler } from '#lib/server/kopplung.ts';
+import { RateLimiter } from '#lib/server/ratelimit.ts';
+import { settings, type CaSettings } from '#lib/server/settings.ts';
 import { handelnd, mitKontext, requireRight, type Angemeldet } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const uuid = z.uuid();
-/** Automatic renewal starts 30 days before expiry (spec 6.1). */
-const ERNEUERUNG_TAGE = 30;
+/** Code entry for swapping per person: limited, so codes cannot be tried out (spec 6.1). */
+const tauschLimit = new RateLimiter(20, 15 * 60_000);
+const FRISCH_TEXT =
+  'Dafür brauchst du eine frische Anmeldung (höchstens 15 Minuten alt). Melde dich neu an und bestätige dann.';
+
+/** Pairing again and swapping: only the IT, with a CA and a fresh login (spec 6.1). */
+function geraetPruefen(
+  a: Angemeldet,
+): { ca: CaSettings; fehler?: never } | { ca?: never; fehler: string } {
+  const ca = settings().ca;
+  if (!ca) return { fehler: 'Koppeln ist noch nicht eingerichtet (CA fehlt).' };
+  if (!frisch(a.sitzung.erstelltAm)) return { fehler: FRISCH_TEXT };
+  return { ca };
+}
 
 async function laden(a: Angemeldet, id: string) {
   if (!uuid.safeParse(id).success) error(404, 'Diesen Bildschirm gibt es nicht.');
@@ -38,6 +62,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const verwaltung = darf(a.zugriff, 'verwaltung');
   const gruppen = verwaltung ? await mitKontext(a, (c) => listGruppenMitAnzahl(c)) : [];
   const mehrereBereiche = new Set(gruppen.map((g) => g.bereich_id)).size > 1;
+  const wartend = verwaltung ? await mitKontext(a, (c) => wartetAufNeuKoppeln(c, b.id)) : null;
+  const stand = b.player_id ? zertifikatStand(b.zertifikat_gueltig_bis) : null;
   const s = bildschirmStatus({
     letzterHeartbeat: b.letzter_heartbeat,
     messwerte: b.messwerte,
@@ -58,7 +84,12 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       letzteMeldung: b.letzter_heartbeat,
       status: s.status,
       statusText: STATUS_TEXT[s.status],
-      gruende: s.gruende,
+      gruende: [
+        ...s.gruende,
+        ...(wartend ? ['Kopplung nötig'] : []),
+        ...(stand === 'abgelaufen' ? ['Zertifikat abgelaufen'] : []),
+        ...(stand === 'knapp' ? ['Zertifikat bald abgelaufen und nicht erneuert'] : []),
+      ],
       temperatur: typeof m.temperatur_c === 'number' ? m.temperatur_c : null,
       speicher: typeof m.speicher_belegt_prozent === 'number' ? m.speicher_belegt_prozent : null,
       signal: typeof m.signal_dbm === 'number' ? m.signal_dbm : null,
@@ -67,8 +98,10 @@ export const load: PageServerLoad = async ({ locals, params }) => {
         ? {
             gueltigBis: b.zertifikat_gueltig_bis,
             erneuerungAb: b.zertifikat_gueltig_bis
-              ? new Date(b.zertifikat_gueltig_bis.getTime() - ERNEUERUNG_TAGE * 864e5)
+              ? new Date(b.zertifikat_gueltig_bis.getTime() - ERNEUERN_AB_TAGE * 864e5)
               : null,
+            erneuertAm: b.zertifikat_erneuert_am,
+            stand,
             kennung: b.geraetekennung ? `${b.geraetekennung.slice(0, 12)}…` : null,
             gekoppeltAm: b.gekoppelt_am,
           }
@@ -87,6 +120,16 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     darfMontage: darf(a.zugriff, 'verwaltung'),
     darfAusmustern: darf(a.zugriff, 'verwaltung'),
     darfDiagnose: darf(a.zugriff, 'verwaltung'),
+    darfGeraet: verwaltung && settings().ca !== null,
+    frisch: frisch(a.sitzung.erstelltAm),
+    wartend: wartend
+      ? {
+          id: wartend.id,
+          kennung: `${wartend.geraetekennung.slice(0, 12)}…`,
+          netz: wartend.netz,
+          seit: wartend.erstellt_am,
+        }
+      : null,
     // Groups to move the screen to (only the IT); with the area if there are several.
     gruppen: gruppen.map((g) => ({
       id: g.id,
@@ -150,6 +193,60 @@ export const actions: Actions = {
       throw err;
     }
     return { toast: 'Gerät gesperrt.' };
+  },
+
+  neu_koppeln: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const b = await laden(a, event.params.id);
+    const g = geraetPruefen(a);
+    if (!g.ca) return fail(400, { fehler: g.fehler });
+    const k = uuid.safeParse((await event.request.formData()).get('kopplung'));
+    if (!k.success) return fail(400, { fehler: 'Das Gerät wartet nicht mehr.' });
+    const ca = await serverCa();
+    try {
+      await mitKontext(a, (c) =>
+        neuKoppeln(c, b.id, k.data, ca, g.ca.intermediateCertPem, handelnd(a), clientIp(event)),
+      );
+    } catch (err) {
+      if (err instanceof KopplungsFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    return { toast: 'Neu gekoppelt. Das Gerät verbindet sich in wenigen Sekunden wieder.' };
+  },
+
+  tauschen: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const b = await laden(a, event.params.id);
+    const g = geraetPruefen(a);
+    if (!g.ca) return fail(400, { fehler: g.fehler, feld: 'tausch', code: '' });
+    const code = String((await event.request.formData()).get('code') ?? '');
+    if (!tauschLimit.hit(a.sitzung.benutzer.id)) {
+      return fail(429, {
+        fehler: 'Zu viele Versuche. Warte bitte einige Minuten.',
+        feld: 'tausch',
+        code,
+      });
+    }
+    const ca = await serverCa();
+    try {
+      await mitKontext(a, (c) =>
+        geraetTauschen(
+          c,
+          b.id,
+          code,
+          settings().settingsKey,
+          ca,
+          g.ca.intermediateCertPem,
+          handelnd(a),
+          clientIp(event),
+        ),
+      );
+    } catch (err) {
+      if (err instanceof KopplungsFehler)
+        return fail(400, { fehler: err.message, feld: 'tausch', code });
+      throw err;
+    }
+    return { toast: 'Gerät getauscht. Das neue Gerät übernimmt alle Einstellungen.' };
   },
 
   ausmustern: async (event) => {

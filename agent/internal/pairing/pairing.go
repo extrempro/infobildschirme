@@ -78,6 +78,12 @@ type StatusError int
 func (e StatusError) Error() string   { return fmt.Sprintf("Server antwortet mit %d", int(e)) }
 func (e StatusError) StatusCode() int { return int(e) }
 
+// ErrLocked: the server refuses because the device is locked.
+var ErrLocked error = diagnose.Message("Gerät ist in der Verwaltung gesperrt")
+
+// LockedPause is the wait before a locked device asks again.
+var LockedPause = time.Hour
+
 // ErrIncomplete: the server confirmed the pairing but the answer lacks data.
 var ErrIncomplete error = diagnose.Message("Antwort des Servers unvollständig")
 
@@ -147,6 +153,11 @@ func (c *Client) attempt(ctx context.Context, csr string, poll, retry time.Durat
 		return nil, retryLater, retry
 	case status == http.StatusConflict:
 		return nil, newCode, 0 // another device waits with this code
+	case status == http.StatusForbidden:
+		// Locked in the admin UI: no code until the lock is lifted (asks again hourly).
+		c.Log("Kopplung: Gerät ist gesperrt")
+		c.report(ErrLocked)
+		return nil, retryLater, LockedPause
 	case status == http.StatusTooManyRequests:
 		c.Log("Kopplung: zu viele Anfragen, Pause")
 		c.report(StatusError(status))

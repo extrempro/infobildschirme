@@ -23,6 +23,7 @@ export interface BildschirmZeile {
   player_id: string | null;
   geraetekennung: string | null;
   zertifikat_gueltig_bis: Date | null;
+  zertifikat_erneuert_am: Date | null;
   gekoppelt_am: Date | null;
   version: string | null;
   gesperrt: boolean;
@@ -36,7 +37,8 @@ export function kuerzel(nummer: number): string {
 const SELECT_BILDSCHIRM = `
   SELECT b.id, b.nummer, b.name, b.bereich_id, b.gruppe_id, g.name AS gruppe, b.standort_id,
          s.name AS standort, b.ausrichtung, b.drehung, b.aufloesung, b.letzter_heartbeat, b.messwerte,
-         p.id AS player_id, p.geraetekennung, p.zertifikat_gueltig_bis, p.gekoppelt_am, p.version,
+         p.id AS player_id, p.geraetekennung, p.zertifikat_gueltig_bis, p.zertifikat_erneuert_am,
+         p.gekoppelt_am, p.version,
          (p.id IS NULL AND EXISTS (SELECT 1 FROM player x WHERE x.bildschirm_id = b.id AND x.gesperrt_am IS NOT NULL)) AS gesperrt
     FROM bildschirme b
     JOIN standorte s ON s.id = b.standort_id
