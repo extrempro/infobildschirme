@@ -13,6 +13,7 @@ export function clientIp(event: Pick<RequestEvent, 'getClientAddress'>): string 
 export function isPublicPath(pathname: string): boolean {
   return (
     pathname === '/healthz' ||
+    pathname === '/metrics' ||
     pathname === '/abmelden' ||
     pathname === '/anmelden' ||
     pathname.startsWith('/anmelden/') ||

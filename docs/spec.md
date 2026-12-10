@@ -55,7 +55,7 @@ Browser (Verwaltung) ──HTTPS──▶ Server (SvelteKit) ──▶ PostgreSQ
 - **pg-boss 12** für Hintergrundaufträge (Abschnitt 15.3), läuft im eigenen Worker-Container mit demselben Code.
 - **Medien-Worker:** ffmpeg (Video prüfen, Ton entfernen, umrechnen), sharp/libvips (Bilder, Ausschnitte), poppler (PDF → Bilder), SheetJS Community Edition (Excel; Bezug von `cdn.sheetjs.com`, nicht aus npm).
 - **Dateien:** Docker-Volume, abgelegt nach SHA-256 (gleiche Datei = ein Objekt). Optional S3-kompatibler Object Storage des Hosters, einstellbar.
-- **Messwerte:** Endpunkt im Prometheus-Format für das Monitoring (Player-Status, Abrufe, Jobs, Sicherung).
+- **Messwerte:** Endpunkt im Prometheus-Format für das Monitoring (Player-Status, Abrufe, Jobs, Sicherung). Umgesetzt (0.30.0): `/metrics` mit Bearer-Token (`METRICS_TOKEN`, ohne Token aus): Bildschirme nach Verbindung, Geräte mit Kopplung nötig oder (bald) abgelaufenem Zertifikat, letzter Spielplan-Abruf, letzte erfolgreiche Sicherung, fehlgeschlagener Lauf, Kopie außer Haus. Jobs folgen.
 - **Betrieb:** Docker beim Cloud-Hoster, fertige Images aus der Container-Registry, Konfiguration über Umgebungsvariablen und Docker-Secrets.
 
 ### 3.2 Player-Gateway
@@ -390,6 +390,7 @@ Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, d
 - **Schlüssel der Wurzel-CA** nicht im normalen Backup: verschlüsselt und offline im Passwort-Tresor; „Ablage geprüft“ mit Datum. Den Schlüssel der Zwischen-CA sichert die IT wie die anderen Docker-Secrets getrennt im Passwort-Tresor.
 - Player brauchen kein Backup (Image neu aufspielen, koppeln).
 - Seite „Verwaltung › Datensicherung“ (nur IT): Kennzahlen, Läufe, Einstellungen, Zurückspielen, CA-Schlüssel. Fehlgeschlagener Lauf: Alarm ans Monitoring und Protokolleintrag.
+- **Umgesetzt (0.30.0):** wie oben. Entscheidungen 12/2026: Dateien inkrementell mit Vollsicherung, sobald die behaltenen Läufe keine mehr enthalten (die Aufbewahrung löscht nie, was ein behaltener Lauf zum Zurückspielen braucht); Kopie außer Haus in einen S3-kompatiblen Object Storage (Signatur V4, ohne SDK; je Datei bis 5 GB), ohne Kopie läuft die Sicherung nur lokal mit roter Warnung; Uhrzeit und Aufbewahrung in der Verwaltung; „Jetzt sichern“ startet der Worker innerhalb einer Minute; `sicherung-cli` (liste, jetzt, pruefen, wiederherstellen). Restore-Test und Prüfung der CA-Ablage trägt die IT mit Datum ein.
 
 ## 13. Gestaltung
 - Verbindlich sind die **Design-Bausteine „Infobildschirme – Design-Bausteine“**: Tokens (Farben, Schrift, Abstände, Radien, Schatten), Brand Book, Abschnitt „Bildschirm“, Bausteine (Button, Navigation, Pill, StatusChip, KindTag, StatTile, Notice, TextField, Toast, Anmeldung, ScreenFocus, ScreenList). Die Tokens liegen als `packages/design-tokens/tokens.json` im Repo und werden zu CSS-Variablen gebaut.

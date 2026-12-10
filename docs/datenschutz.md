@@ -35,6 +35,7 @@
 | Notfälle (Text, Ziel, wer ausgelöst und beendet hat, Zeiten) und Notfall-Vorlagen | `notfaelle`, `notfall_texte`, Protokoll | Rolle Notfall, IT | Sicherheit, Nachweis | Notfälle bleiben als Nachweis **[OFFEN: Löschfrist]**; Protokoll nach Aufbewahrung | in Betrieb ab 0.20.0 |
 | Screenshots der Bildschirme (was öffentlich angezeigt wird; nur auf Anforderung der IT) | `screenshots` | Player | Fehlersuche | 30 Tage (`diagnose.bereinigen`, täglich) | in Betrieb ab 0.18.0 – Nutzung erst nach Vereinbarung mit dem Betriebsrat |
 | Technische Logs (ohne Personendaten): Logs der Player auf Anforderung der IT (eigene Dienste, VPN, Netz, Kernel-Warnungen der letzten Stunde) | `player_logs`; Server: Monitoring | Player, Server | Fehlersuche, Betrieb | 14 Tage (`diagnose.bereinigen`) | Player-Logs in Betrieb ab 0.18.0 – Nutzung erst nach Vereinbarung mit dem Betriebsrat |
+| Sicherungen: Kopie der ganzen Datenbank und aller Dateien (damit alle Daten dieser Liste), verschlüsselt | Volume `sicherung`, Object Storage des Hosters (Kopie außer Haus), `sicherungen` | Worker | Wiederherstellung nach Ausfall | Anzahl Läufe (Vorgabe 14, einstellbar 3–365); Gelöschtes verschwindet aus den Sicherungen erst mit dem Ablauf der Läufe, die es noch enthalten | in Betrieb ab 0.30.0 |
 | Kürzel von Personen in Plänen (Bereich C) | `plaene` | Upload | Anzeige in Räumen für Beschäftigte | bis Ablauf der Gültigkeit **[OFFEN]** | Etappe 4 |
 
 ## 3. Technische und organisatorische Maßnahmen
@@ -42,7 +43,7 @@
 - Zugriff nach Bereich in der Datenbank (Row Level Security), Rechte serverseitig
 - Protokoll nur anhängen, Löschung nur durch die Bereinigung
 - IP-Adressen im Protokoll und in Sitzungen nur gekürzt
-- Verschlüsselte Sicherungen (ab Etappe 3), Geheimnisse als Docker-Secrets
+- Verschlüsselte Sicherungen (GnuPG, AES-256, ab 0.30.0; Passphrase getrennt im Passwort-Tresor), Geheimnisse als Docker-Secrets; Kopie außer Haus nur verschlüsselt (Auftragsverarbeitung mit dem Hoster)
 - Abgelaufene Sitzungen und Anmeldeschritte werden stündlich gelöscht (`anmeldung.aufraeumen`)
 - Hochgeladene Bilder werden neu kodiert; Metadaten (EXIF, z. B. Ort und Kamera) und bei Videos die Tonspur werden entfernt. Die Originale bleiben bis zum Löschen des Mediums in der Medienablage (für neue Zuschnitte)
 - Keine Auswertung von Personen über Protokoll, Screenshots oder Logs (Vereinbarung mit dem Betriebsrat) **[OFFEN]**

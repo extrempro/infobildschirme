@@ -18,6 +18,7 @@ import {
   type Log,
 } from './auftraege.ts';
 import type { Signierer } from '../manifest/signatur.ts';
+import { sicherungPruefen, type SicherungsKonfig } from '../sicherung/lauf.ts';
 import { spielplanEintrag, wirksameAdresse } from '../spielplan/einstellung.ts';
 import { spielplanAktualisieren } from '../spielplan/speichern.ts';
 import { bilderAktualisieren } from '../spielplan/bilder.ts';
@@ -45,6 +46,8 @@ export const QUEUES = {
   'spielplan.bilder': { expireInSeconds: 15 * 60, retryLimit: 0, retryDelay: 0 },
   // Image update from the admin UI: unpack, check (unpacked system), sign (spec 6.6)
   'update.pruefen': { expireInSeconds: 60 * 60, retryLimit: 0, retryDelay: 0 },
+  // Backup (spec 12.2): checked every minute; a run may take hours, no retries (one try a day).
+  'sicherung.pruefen': { expireInSeconds: 6 * 60 * 60, retryLimit: 0, retryDelay: 0 },
 } as const;
 export type QueueName = keyof typeof QUEUES;
 
@@ -58,6 +61,7 @@ const ZEITPLAENE: [QueueName, string][] = [
   ['zertifikate.pruefen', '50 3 * * *'],
   // After midnight: exceptions and performances move into the window of the manifests.
   ['manifest.bauen', '5 0 * * *'],
+  ['sicherung.pruefen', '* * * * *'],
 ];
 
 /** Seconds in which changes are collected before manifests are built. */
@@ -116,6 +120,8 @@ export interface DienstOptionen {
   spielplanUrl?: string | null;
   /** Only for tests on one machine: allow loopback addresses for the API. */
   spielplanLoopback?: boolean;
+  /** Backup (spec 12.2) with the owner connection; missing = no backup configured. */
+  sicherung?: { pool: pg.Pool; konfig: SicherungsKonfig } | null;
   log?: Log;
 }
 
@@ -173,6 +179,9 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
   });
   await boss.work('anmeldung.aufraeumen', async () => {
     await anmeldungAufraeumen(pool);
+  });
+  await boss.work('sicherung.pruefen', { localConcurrency: 1 }, async () => {
+    if (o.sicherung) await sicherungPruefen(o.sicherung.pool, o.sicherung.konfig, new Date(), log);
   });
   await boss.work('dateien.aufraeumen', async () => {
     if (root) await dateienAufraeumen(pool, root);

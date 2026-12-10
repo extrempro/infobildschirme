@@ -16,6 +16,7 @@ export default defineConfig({
         gateway: 'src/gateway.ts',
         'ca-cli': 'src/ca-cli.ts',
         'update-cli': 'src/update-cli.ts',
+        'sicherung-cli': 'src/sicherung-cli.ts',
       },
       output: { format: 'es', entryFileNames: '[name].js' },
     },
