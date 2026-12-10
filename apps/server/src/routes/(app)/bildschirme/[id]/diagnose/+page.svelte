@@ -237,12 +237,7 @@
   <section class="karte" aria-labelledby="fern-titel">
     <h2 id="fern-titel">Fernaktionen</h2>
     {#if data.darfSteuern}
-      <form
-        method="POST"
-        action={`?reiter=${data.reiter}&/befehl`}
-        class="knoepfe"
-        use:enhance
-      >
+      <form method="POST" action={`?reiter=${data.reiter}&/befehl`} class="knoepfe" use:enhance>
         <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_laden">
           Seite neu laden
         </button>
