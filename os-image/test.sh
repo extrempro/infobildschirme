@@ -175,6 +175,11 @@ enthaelt "$quelle/dateien/usr/lib/tmpfiles.d/infobildschirme.conf" "d /var/lib/i
 enthaelt "$quelle/mkosi.conf" "    zstd"
 enthaelt "$quelle/mkosi.conf" "    fdisk"
 enthaelt "$quelle/container/Dockerfile" "mtools"
+# Zwischenspeicher im Container: inkrementell, höchstens 7 Tage alt, --frisch verwirft ihn.
+enthaelt "$quelle/container/bauen.sh" "--incremental=yes"
+enthaelt "$quelle/container/bauen.sh" "--package-cache-dir=/cache/pakete"
+enthaelt "$quelle/container/bauen.sh" "-mtime +6"
+enthaelt "$quelle/container/bauen.sh" "--frisch) frisch=1; continue"
 # Verteilung (Schritt 4): Der Agent lädt in seinen Ordner und darf nur diesen Dienst starten.
 enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "/var/lib/infobildschirme-update"
 regeln="$quelle/dateien/etc/polkit-1/rules.d/50-infobildschirme.rules"
