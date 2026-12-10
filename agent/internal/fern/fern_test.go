@@ -156,3 +156,9 @@ func TestLogsOhneJournal(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRunNurFesteProgramme(t *testing.T) {
+	if _, err := Run(context.Background(), "sh", "-c", "true"); err == nil {
+		t.Fatal("fremdes Programm ausgeführt")
+	}
+}

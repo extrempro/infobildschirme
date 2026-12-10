@@ -50,9 +50,16 @@ var unitRe = regexp.MustCompile(`^[A-Za-z0-9@._-]{1,80}\.service$`)
 // Runner runs a fixed program; replaceable in tests.
 type Runner func(ctx context.Context, name string, args ...string) ([]byte, error)
 
-// Run is the real runner (no shell).
+// Run is the real runner (no shell): only the two fixed programs.
 func Run(ctx context.Context, name string, args ...string) ([]byte, error) {
-	return exec.CommandContext(ctx, name, args...).Output()
+	switch name {
+	case "systemctl":
+		return exec.CommandContext(ctx, "systemctl", args...).Output()
+	case "journalctl":
+		return exec.CommandContext(ctx, "journalctl", args...).Output()
+	default:
+		return nil, errors.New("Programm nicht erlaubt")
+	}
 }
 
 // Diagnose holds what the commands need.
