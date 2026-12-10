@@ -5,6 +5,7 @@
   import type { Manifest } from '@infobildschirme/manifest';
   import { onMount } from 'svelte';
   import Identifizieren from './komponenten/Identifizieren.svelte';
+  import Testbild from './komponenten/Testbild.svelte';
   import Info from './komponenten/Info.svelte';
   import Koppeln from './komponenten/Koppeln.svelte';
   import Rueckfall from './komponenten/Rueckfall.svelte';
@@ -40,6 +41,9 @@
   );
   const zustand: Lebenszeichen = $derived(
     koppeln ? 'koppeln' : anzeige.art === 'aus' ? 'aus' : playlist ? 'playlist' : 'rueckfall',
+  );
+  const testbild = $derived(
+    !!status?.testbild_bis && new Date(status.testbild_bis).getTime() > jetzt.getTime(),
   );
   const identifizieren = $derived(
     !!status?.identifizieren_bis && new Date(status.identifizieren_bis).getTime() > jetzt.getTime(),
@@ -141,6 +145,13 @@
 
 {#if identifizieren}
   <Identifizieren
+    kuerzel={manifest?.bildschirm.kuerzel ?? null}
+    name={manifest?.bildschirm.name ?? null}
+  />
+{/if}
+
+{#if testbild}
+  <Testbild
     kuerzel={manifest?.bildschirm.kuerzel ?? null}
     name={manifest?.bildschirm.name ?? null}
   />

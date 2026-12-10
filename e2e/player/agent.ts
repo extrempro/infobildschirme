@@ -82,6 +82,7 @@ export interface AgentZustand {
     code?: string;
     neu_laden: number;
     identifizieren_bis?: string;
+    testbild_bis?: string;
     manifest_version?: string;
     logo: boolean;
     agent: string;

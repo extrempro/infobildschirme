@@ -8,6 +8,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.19.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Testbild** (60 Sekunden: Farbbalken, Graustufen, Randlinien, Sicherheitsrand, Pixelzahl) – in der Diagnose und am Bildschirm.
+- **Display aus/an** in der Diagnose, nur wenn der Player HDMI-CEC hat (meldet er ab 0.19.0). „Aus“ hält bis „Display an“ oder einem Neustart des Agents; die Flotte zeigt es als Hinweis.
+- **Sammelaktion** in der Flotte: alle Player, nur mit Hinweisen oder eine Gruppe; Seite neu laden, Identifizieren, Testbild oder Player neu starten – vor dem Senden mit Anzahl und Namen.
+
+### Behoben
+
+- Player-Image: Beim Start meldet sich der Player per HDMI-CEC mit dem Gerät aus `agent.env` am Display an (bisher fest `/dev/cec0`); ohne Eintrag kein Aufruf.
+
 ## [0.18.1] – 2026-12-10
 
 ### Behoben

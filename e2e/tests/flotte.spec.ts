@@ -129,7 +129,30 @@ test.describe('Flotte & Diagnose', () => {
     ).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
+    // Test pattern from the diagnosis; display on/off only with HDMI-CEC (not reported here).
+    await page.getByRole('button', { name: 'Testbild' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Display (aus|an)$/ })).toHaveCount(0);
+    await expect(page.getByText('Display aus/an gibt es nur mit HDMI-CEC am Gerät.')).toBeVisible();
+
+    // Bulk action: choose group and action, confirm with the number, send.
+    await page.goto('/bildschirme/flotte');
+    const sammel = page.getByRole('region', { name: 'Sammelaktion' });
+    await sammel.getByLabel('Player').selectOption({ label: `Gruppe „${gruppe}“` });
+    await sammel.getByLabel('Aktion').selectOption({ label: 'Identifizieren' });
+    await sammel.getByRole('button', { name: 'Weiter' }).click();
+    await expect(sammel).toContainText('„Identifizieren“ an 1 Player senden');
+    await expect(sammel).toContainText(name);
+    await expectNoSeriousA11yViolations(page);
+    await sammel.getByRole('button', { name: 'An 1 Player senden' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Befehl an 1 Player gesendet.' }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/gesendet=1/);
+
     // Detail page links to the diagnosis.
+    await page.goto('/bildschirme/flotte');
+    await page.getByRole('link', { name }).click();
     await page.getByRole('link', { name: 'Zum Bildschirm' }).click();
     await expect(page.getByRole('link', { name: 'Diagnose öffnen' })).toBeVisible();
   });

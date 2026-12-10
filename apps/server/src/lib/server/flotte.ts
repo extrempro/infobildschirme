@@ -4,12 +4,16 @@ import type { PoolClient } from 'pg';
 import { bildschirmStatus, STATUS_TEXT, type Status } from './bildschirm-status.ts';
 import { kuerzel } from './bildschirme.ts';
 import { agentVersion } from './update/seite.ts';
+import { BEFEHL_TEXT as BEFEHLE_TEXT } from '../befehle.ts';
 
 /** Hint when the device certificate expires this soon (renewal starts 30 days before). */
 export const ZERTIFIKAT_WARNUNG_TAGE = 14;
 
 export interface FlotteRoh {
   id: string;
+  gruppe_id: string;
+  bereich_id: string;
+  aktiv: boolean;
   nummer: number;
   name: string;
   gruppe: string | null;
@@ -30,6 +34,12 @@ export type Sync = 'aktuell' | 'laedt' | 'unbekannt';
 
 export interface FlotteZeile {
   id: string;
+  gruppeId: string;
+  bereichId: string;
+  /** Has an active device (commands can be sent). */
+  aktiv: boolean;
+  /** Display: switchable by HDMI-CEC, switched off by the IT (agent from 0.19.0). */
+  display: { steuerbar: boolean; aus: boolean };
   kuerzel: string;
   name: string;
   gruppe: string | null;
@@ -93,8 +103,20 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     hinweise.push('Gerätezertifikat läuft bald ab');
   }
   const m = r.messwerte ?? {};
+  const d = (m.display && typeof m.display === 'object' ? m.display : {}) as Record<
+    string,
+    unknown
+  >;
+  const display = { steuerbar: d.steuerbar === true, aus: d.aus === true };
+  if (display.aus && (s.status === 'online' || s.status === 'warnung')) {
+    hinweise.push('Display von der IT ausgeschaltet');
+  }
   return {
     id: r.id,
+    gruppeId: r.gruppe_id,
+    bereichId: r.bereich_id,
+    aktiv: r.aktiv,
+    display,
     kuerzel: kuerzel(r.nummer),
     name: r.name,
     gruppe: r.gruppe,
@@ -117,7 +139,7 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
 }
 
 const SELECT_FLOTTE = `
-  SELECT b.id, b.nummer, b.name, g.name AS gruppe, s.name AS standort, br.name AS bereich,
+  SELECT b.id, b.gruppe_id, b.bereich_id, (p.id IS NOT NULL) AS aktiv, b.nummer, b.name, g.name AS gruppe, s.name AS standort, br.name AS bereich,
          b.letzter_heartbeat, b.messwerte, b.update_ring, p.version, p.zertifikat_gueltig_bis,
          us.version AS update_version, us.zustand AS update_zustand, m.version AS manifest_version,
          (p.id IS NULL AND EXISTS (SELECT 1 FROM player x WHERE x.bildschirm_id = b.id AND x.gesperrt_am IS NOT NULL)) AS gesperrt
@@ -265,13 +287,7 @@ export interface Ereignis {
   fehler: boolean;
 }
 
-const BEFEHL_TEXT: Record<string, string> = {
-  neu_laden: 'Seite neu laden',
-  neu_starten: 'Player neu starten',
-  identifizieren: 'Identifizieren',
-  screenshot: 'Screenshot',
-  logs: 'Logs',
-};
+const BEFEHL_TEXT: Record<string, string> = BEFEHLE_TEXT;
 const BEFEHL_STATUS: Record<string, string> = {
   ok: 'ausgeführt',
   fehler: 'fehlgeschlagen',
@@ -462,4 +478,19 @@ export function logText(zeilen: readonly LogZeile[]): string {
         `${fmt.format(new Date(z.t))}  ${(PRIORITAET_TEXT[z.p] ?? String(z.p)).padEnd(8)}  ${z.q}  ${z.m}`,
     )
     .join('\n');
+}
+
+// ---------- Bulk action in the fleet (step 4) ----------
+
+/** Commands for several players at once (spec 6.3); no screenshot/logs, no display. */
+export const SAMMEL_BEFEHLE = ['neu_laden', 'identifizieren', 'testbild', 'neu_starten'] as const;
+export type SammelBefehl = (typeof SAMMEL_BEFEHLE)[number];
+
+/** Selection: all, only with hints, or a group („gruppe:<uuid>“). */
+export function sammelZiele(zeilen: readonly FlotteZeile[], auswahl: string): FlotteZeile[] {
+  const aktiv = zeilen.filter((z) => z.aktiv);
+  if (auswahl === 'alle') return aktiv;
+  if (auswahl === 'hinweise') return aktiv.filter((z) => z.hinweise.length > 0);
+  const m = /^gruppe:([0-9a-f-]{36})$/.exec(auswahl);
+  return m ? aktiv.filter((z) => z.gruppeId === m[1]) : [];
 }

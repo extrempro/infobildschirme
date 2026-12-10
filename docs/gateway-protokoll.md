@@ -55,7 +55,7 @@ Das Gerätezertifikat gilt 1 Jahr, `CN` und der URI-Name `urn:infobildschirme:pl
 | Typ | Inhalt | Wann |
 |---|---|---|
 | `hello` | `{"v":1,"typ":"hello","version":"0.1.0","image":"<Image-Kennung>"}` | direkt nach dem Verbinden |
-| `heartbeat` | `{"v":1,"typ":"heartbeat","messwerte":{"temperatur_c":48,"speicher_belegt_prozent":20,"signal_dbm":-55,"laufzeit_s":3600,"manifest_version":"…","netz":{"art":"kabel","schnittstelle":"enp2s0","adresse":"10.0.0.23/24","router":"10.0.0.1","geschwindigkeit":"1 Gbit/s","vpn":"verbunden","vpn_adresse":"100.64.0.5/16"},"wiedergabe":{"zustand":"playlist","playlist_id":"…","playlist":"Foyer","folie":2,"folien":5}}}` (alle Felder optional, keine weiteren erlaubt; `netz` und `wiedergabe` ab Agent 0.17.0, Server muss mindestens 0.17.0 sein). `latenz_ms` sendet der Player nicht: Das Gateway misst die Latenz selbst (Ping/Pong) und ergänzt sie | alle 30 Sekunden |
+| `heartbeat` | `{"v":1,"typ":"heartbeat","messwerte":{"temperatur_c":48,"speicher_belegt_prozent":20,"signal_dbm":-55,"laufzeit_s":3600,"manifest_version":"…","netz":{"art":"kabel","schnittstelle":"enp2s0","adresse":"10.0.0.23/24","router":"10.0.0.1","geschwindigkeit":"1 Gbit/s","vpn":"verbunden","vpn_adresse":"100.64.0.5/16"},"display":{"steuerbar":true,"aus":false},"wiedergabe":{"zustand":"playlist","playlist_id":"…","playlist":"Foyer","folie":2,"folien":5}}}` (alle Felder optional, keine weiteren erlaubt; `netz` und `wiedergabe` ab Agent 0.17.0, Server muss mindestens 0.17.0 sein). `latenz_ms` sendet der Player nicht: Das Gateway misst die Latenz selbst (Ping/Pong) und ergänzt sie | alle 30 Sekunden |
 | `ack` | `{"v":1,"typ":"ack","id":"<Befehls-ID>","ok":true,"meldung":"…"}` | nach jedem Befehl |
 | `update_stand` | `{"v":1,"typ":"update_stand","version":"0.13.0","zustand":"laedt","meldung":"…"}` – `zustand`: `wartet`, `laedt`, `bereit`, `einspielen`, `aktuell`, `fehler`, `zurueckgesetzt`; `meldung` optional (höchstens 300 Zeichen) | ab Agent 0.12.0, wenn das Manifest ein Update nennt: nach dem Verbinden und mit dem nächsten Heartbeat nach jeder Änderung |
 
@@ -63,7 +63,7 @@ Das Gerätezertifikat gilt 1 Jahr, `CN` und der URI-Name `urn:infobildschirme:pl
 
 | Typ | Inhalt |
 |---|---|
-| `command` | `{"v":1,"typ":"command","id":"<uuid>","befehl":"neu_laden" \| "neu_starten" \| "identifizieren" \| "screenshot" \| "logs"}` (`screenshot` und `logs` ab 0.18.0: Der Agent lädt erst hoch, dann kommt das `ack`) |
+| `command` | `{"v":1,"typ":"command","id":"<uuid>","befehl":"neu_laden" \| "neu_starten" \| "identifizieren" \| "screenshot" \| "logs" \| "testbild" \| "display_aus" \| "display_an"}` (`testbild`, `display_aus`/`display_an` ab 0.19.0; `screenshot` und `logs` ab 0.18.0: Der Agent lädt erst hoch, dann kommt das `ack`) |
 | `manifest` | `{"v":1,"typ":"manifest","version":"<32 Hex-Zeichen>"}` – direkt nach `hello` (aktueller Stand) und bei jeder neuen Version. Weicht die Version vom geladenen Manifest ab: Manifest holen (Abschnitt 3) |
 
 ### Schließen
@@ -146,7 +146,7 @@ Umsetzung in `agent/` (Go, nur Standardbibliothek). Auf `127.0.0.1:8173` bedient
 | Pfad | Zweck |
 |---|---|
 | `GET /` | Player-Oberfläche (`apps/player-web`) |
-| `GET /api/status` | `zustand` (`koppeln`, `bereit`, `gesperrt`), `code`, `manifest_version`, `neu_laden` (Zähler), `identifizieren_bis`, `logo`, `agent` |
+| `GET /api/status` | `zustand` (`koppeln`, `bereit`, `gesperrt`), `code`, `manifest_version`, `neu_laden` (Zähler), `identifizieren_bis`, `testbild_bis` (ab 0.19.0), `logo`, `agent` |
 | `GET /api/manifest` | Inhalt des aktiven, geprüften Manifests |
 | `GET /medien/<sha256>` | Datei aus dem aktiven Manifest (mit `Range`) |
 | `GET /logo` | eigenes Logo vom Gerät, falls vorhanden |

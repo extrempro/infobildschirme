@@ -232,6 +232,19 @@ test.describe('Player-Oberfläche', () => {
     await expect(hinweis).toHaveCount(0);
   });
 
+  test('Testbild zeigt Kürzel und Pixel und endet von selbst', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    await starten(page, um('10:00'));
+    z.status.testbild_bis = new Date(um('10:00').getTime() + 60_000).toISOString();
+    await page.clock.runFor(2_500);
+    const bild = page.getByTestId('testbild');
+    await expect(bild).toContainText('Testbild · S-03 · Foyer links');
+    await expect(bild).toContainText(/\d+ × \d+ Pixel/);
+    await expectNoSeriousA11yViolations(page);
+    await page.clock.runFor(60_000);
+    await expect(bild).toHaveCount(0);
+  });
+
   test('Strg+Alt+I zeigt die Prüfkette und schließt sie wieder', async ({ page }) => {
     const z = await agent(page, ausrichtung, false);
     z.status.zustand = 'koppeln';

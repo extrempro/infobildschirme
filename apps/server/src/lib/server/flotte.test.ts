@@ -6,6 +6,7 @@ import {
   logFilter,
   logText,
   netzAus,
+  sammelZiele,
   syncStand,
   wiedergabeAus,
   type FlotteRoh,
@@ -16,6 +17,9 @@ const now = Date.UTC(2027, 0, 13, 10, 0);
 function roh(over: Partial<FlotteRoh> = {}): FlotteRoh {
   return {
     id: '00000000-0000-4000-8000-000000000001',
+    gruppe_id: '00000000-0000-4000-8000-0000000000a1',
+    bereich_id: '00000000-0000-4000-8000-0000000000b1',
+    aktiv: true,
     nummer: 3,
     name: 'Foyer',
     gruppe: 'Gruppe A',
@@ -208,5 +212,30 @@ describe('Logs', () => {
     expect(logText(zeilen).split('\n')[1]).toBe(
       '13.01.2027, 10:00:01  Warnung   kernel  firmware: failed to load',
     );
+  });
+});
+
+describe('Display und Sammelaktion', () => {
+  it('Display aus durch die IT ist ein Hinweis', () => {
+    const z = flotteZeile(roh({ messwerte: { display: { steuerbar: true, aus: true } } }), now);
+    expect(z.display).toEqual({ steuerbar: true, aus: true });
+    expect(z.hinweise).toEqual(['Display von der IT ausgeschaltet']);
+    expect(flotteZeile(roh(), now).display).toEqual({ steuerbar: false, aus: false });
+  });
+
+  it('wählt nur Player mit aktivem Gerät: alle, mit Hinweisen, Gruppe', () => {
+    const a = flotteZeile(roh(), now);
+    const b = flotteZeile(
+      roh({ id: 'b', gruppe_id: '00000000-0000-4000-8000-0000000000a2', letzter_heartbeat: null }),
+      now,
+    );
+    const ohne = flotteZeile(roh({ id: 'c', aktiv: false }), now);
+    expect(sammelZiele([a, b, ohne], 'alle').map((z) => z.id)).toEqual([a.id, 'b']);
+    expect(sammelZiele([a, b, ohne], 'hinweise').map((z) => z.id)).toEqual(['b']);
+    expect(
+      sammelZiele([a, b, ohne], 'gruppe:00000000-0000-4000-8000-0000000000a1').map((z) => z.id),
+    ).toEqual([a.id]);
+    expect(sammelZiele([a, b], 'gruppe:x')).toEqual([]);
+    expect(sammelZiele([a, b], 'unsinn')).toEqual([]);
   });
 });

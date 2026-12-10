@@ -257,3 +257,57 @@ func TestDiagnoseBefehle(t *testing.T) {
 		t.Fatalf("Logs: %v %q", ok, msg)
 	}
 }
+
+func TestTestbild(t *testing.T) {
+	jetzt := time.Date(2027, 1, 13, 10, 0, 0, 0, time.UTC)
+	c := New(Enabled{}, func(string, ...any) {})
+	c.Now = func() time.Time { return jetzt }
+	if ok, _ := c.Execute("id", "testbild"); !ok || c.Status().TestbildBis == nil {
+		t.Fatal("Testbild fehlt")
+	}
+	jetzt = jetzt.Add(TestbildFor)
+	if c.Status().TestbildBis != nil {
+		t.Fatal("Testbild endet nicht")
+	}
+}
+
+func TestDisplayVonHand(t *testing.T) {
+	c := New(Enabled{}, func(string, ...any) {})
+	if ok, msg := c.Execute("id", "display_aus"); ok || !strings.Contains(msg, "HDMI-CEC") {
+		t.Fatalf("ohne CEC: %v %q", ok, msg)
+	}
+	c = New(Enabled{CECDevice: "/dev/cec0"}, func(string, ...any) {})
+	var mu sync.Mutex
+	var aufrufe []Action
+	c.Run = func(_ context.Context, a Action) error {
+		mu.Lock()
+		defer mu.Unlock()
+		aufrufe = append(aufrufe, a)
+		return nil
+	}
+	if ok, _ := c.Execute("id", "display_aus"); !ok {
+		t.Fatal("display_aus")
+	}
+	if steuerbar, aus := c.Display(); !steuerbar || !aus {
+		t.Fatalf("Zustand: %v %v", steuerbar, aus)
+	}
+	// Life signs do not switch it on again.
+	c.LifeSign(Wiedergabe{Zustand: "playlist"})
+	c.LifeSign(Wiedergabe{Zustand: "rueckfall"})
+	time.Sleep(20 * time.Millisecond)
+	mu.Lock()
+	if len(aufrufe) != 1 || aufrufe[0] != DisplayOff {
+		t.Fatalf("Aufrufe: %v", aufrufe)
+	}
+	mu.Unlock()
+	if ok, _ := c.Execute("id", "display_an"); !ok {
+		t.Fatal("display_an")
+	}
+	if _, aus := c.Display(); aus {
+		t.Fatal("noch aus")
+	}
+	c.Run = func(context.Context, Action) error { return errors.New("kein CEC-Partner") }
+	if ok, msg := c.Execute("id", "display_aus"); ok || !strings.Contains(msg, "reagiert nicht") {
+		t.Fatalf("Fehler: %v %q", ok, msg)
+	}
+}

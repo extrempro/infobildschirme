@@ -1,10 +1,28 @@
 <script lang="ts">
+  import { page } from '$app/state';
+  import { onMount } from 'svelte';
+  import { BEFEHL_TEXT } from '#lib/befehle.ts';
+  import { toast } from '#lib/toast.svelte.ts';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import { datumZeit } from '#lib/format.ts';
   import { dauerText } from '#lib/verlauf.ts';
-  import type { PageData } from './$types';
+  import type { ActionData, PageData } from './$types';
 
-  let { data }: { data: PageData } = $props();
+  let { data, form }: { data: PageData; form: ActionData } = $props();
+
+  onMount(() => {
+    const n = page.url.searchParams.get('gesendet');
+    if (n) toast.show(`Befehl an ${n} Player gesendet.`);
+  });
+
+  const AUSWAHL_TEXT = $derived(
+    Object.fromEntries([
+      ['alle', 'alle Player'],
+      ['hinweise', 'Player mit Hinweisen'],
+      ...data.gruppen.map((g) => [`gruppe:${g.id}`, `Gruppe „${g.name}“`]),
+    ]) as Record<string, string>,
+  );
+  const SAMMEL = ['neu_laden', 'identifizieren', 'testbild', 'neu_starten'] as const;
   const k = $derived(data.kennzahlen);
 
   const SYNC = { aktuell: 'aktuell', laedt: 'lädt neuen Stand', unbekannt: '–' } as const;
@@ -115,6 +133,59 @@
   </div>
 {/if}
 
+<section class="karte sammel" aria-labelledby="sammel-titel">
+  <h2 id="sammel-titel">Sammelaktion</h2>
+  {#if form && 'fehler' in form && form.fehler}
+    <div class="sg-notice sg-notice--error" role="alert"><span>{form.fehler}</span></div>
+  {/if}
+  {#if data.sammel}
+    <div class="sg-notice sg-notice--warn" role="status">
+      <span>
+        <strong>„{BEFEHL_TEXT[data.sammel.aktion]}“ an {data.sammel.anzahl} Player senden</strong>
+        ({AUSWAHL_TEXT[data.sammel.auswahl] ?? data.sammel.auswahl}){#if data.sammel.anzahl > 0}:
+          {data.sammel.namen.join(', ')}{#if data.sammel.anzahl > data.sammel.namen.length}
+            und {data.sammel.anzahl - data.sammel.namen.length} weitere{/if}{/if}.
+        {#if data.sammel.anzahl === 0}Kein Player mit aktivem Gerät in dieser Auswahl.{/if}
+      </span>
+    </div>
+    <form method="POST" action="?/sammel" class="knoepfe">
+      <input type="hidden" name="auswahl" value={data.sammel.auswahl} />
+      <input type="hidden" name="aktion" value={data.sammel.aktion} />
+      <a class="sg-btn sg-btn--secondary" href="/bildschirme/flotte">Abbrechen</a>
+      {#if data.sammel.anzahl > 0}
+        <button
+          class={`sg-btn ${data.sammel.aktion === 'neu_starten' ? 'sg-btn--danger' : 'sg-btn--primary'}`}
+        >
+          An {data.sammel.anzahl} Player senden
+        </button>
+      {/if}
+    </form>
+  {:else}
+    <form method="GET" class="formular-zeile">
+      <div class="sg-field">
+        <label class="sg-field__label" for="sammel-auswahl">Player</label>
+        <select class="sg-field__input" id="sammel-auswahl" name="sammel">
+          <option value="alle">Alle Player</option>
+          <option value="hinweise">Nur mit Hinweisen</option>
+          {#each data.gruppen as g (g.id)}
+            <option value={`gruppe:${g.id}`}>Gruppe „{g.name}“</option>
+          {/each}
+        </select>
+      </div>
+      <div class="sg-field">
+        <label class="sg-field__label" for="sammel-aktion">Aktion</label>
+        <select class="sg-field__input" id="sammel-aktion" name="aktion">
+          {#each SAMMEL as a (a)}
+            <option value={a}>{BEFEHL_TEXT[a]}</option>
+          {/each}
+        </select>
+      </div>
+      <button class="sg-btn sg-btn--secondary">Weiter</button>
+    </form>
+    <p class="sg-meta">Vor dem Senden siehst du, wie viele Player den Befehl bekommen.</p>
+  {/if}
+</section>
+
 <style>
   .kennzahlen {
     list-style: none;
@@ -126,6 +197,17 @@
   }
   .kennzahlen .sg-stat {
     min-width: 0;
+  }
+  .sammel {
+    margin-top: var(--space-4);
+  }
+  .sammel .sg-notice {
+    margin-bottom: var(--space-3);
+  }
+  .knoepfe {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
   .filter {
     display: flex;

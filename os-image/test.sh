@@ -194,6 +194,10 @@ enthaelt "$bild" "User=kiosk"
 enthaelt "$bild" "RuntimeDirectory=infobildschirme-bild"
 enthaelt "$bild" "PrivateNetwork=yes"
 enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "SupplementaryGroups=systemd-journal"
+# CEC-Anmeldung mit dem Gerät aus agent.env, nicht fest /dev/cec0
+fehlt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "/dev/cec0"
+# shellcheck disable=SC2016 # gesucht wird der Text mit $$ (systemd gibt $ an die Shell)
+enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" 'cec-ctl -d "$$d" --playback'
 enthaelt "$quelle/mkosi.conf" "    grim"
 enthaelt "$quelle/dateien/etc/infobildschirme/agent.env" "INFOBILDSCHIRME_UPDATE_SOFORT=0"
 

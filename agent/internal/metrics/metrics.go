@@ -20,7 +20,9 @@ type Values struct {
 	LaufzeitS             *int64   `json:"laufzeit_s,omitempty"`
 	ManifestVersion       string   `json:"manifest_version,omitempty"`
 	// Netz and Wiedergabe are filled by the caller (diagnosis, spec 6.4).
-	Netz       any `json:"netz,omitempty"`
+	Netz any `json:"netz,omitempty"`
+	// Display: whether it can be switched (HDMI-CEC) and is switched off by the IT.
+	Display    any `json:"display,omitempty"`
 	Wiedergabe any `json:"wiedergabe,omitempty"`
 }
 

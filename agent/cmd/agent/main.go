@@ -233,6 +233,8 @@ func run(ctx context.Context, cfg *config.Config) error {
 			v := reader.Read()
 			v.ManifestVersion = sy.ActiveVersion()
 			v.Netz = sys.Netz()
+			steuerbar, aus := ctl.Display()
+			v.Display = map[string]bool{"steuerbar": steuerbar, "aus": aus}
 			// The UI reports every 15 s; older reports say nothing about now.
 			if w := ctl.Wiedergabe(time.Minute); w != nil {
 				v.Wiedergabe = w
