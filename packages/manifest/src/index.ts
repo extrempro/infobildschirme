@@ -145,6 +145,15 @@ export const abschaltzeitSchema = z.strictObject({
   wochenende: z.boolean(),
 });
 
+/** Active emergency for the screen (spec 10); only for players from 0.20.0. */
+export const notfallSchema = z.strictObject({
+  id,
+  text: z.string().min(1).max(300),
+  /** Since when (ISO 8601). */
+  seit: z.iso.datetime({ offset: true }),
+});
+export type ManifestNotfall = z.infer<typeof notfallSchema>;
+
 /**
  * Signed envelope as delivered to the player. `inhalt` is the manifest as JSON text; the
  * signature covers exactly these bytes (UTF-8), and `version` is the first 32 hex digits
@@ -187,6 +196,8 @@ export const manifestSchema = z
       zonen: z.tuple([z.strictObject({ id: z.literal('haupt') })]),
     }),
     abschaltzeit: abschaltzeitSchema.nullable(),
+    /** Active emergency; only present while one applies to this screen. */
+    notfall: notfallSchema.optional(),
     zeitplan: z.array(standardEintragSchema).max(500),
     playlists: z.array(playlistSchema).max(200),
     dateien: z.array(dateiSchema).max(5000),
@@ -301,6 +312,7 @@ function sortiert(wert: unknown): unknown {
 export function planAus(m: Manifest): Plan {
   return {
     zeitzone: m.bildschirm.zeitzone,
+    notfall: m.notfall ? { id: m.notfall.id, text: m.notfall.text } : null,
     abschaltzeit: m.abschaltzeit,
     eintraege: m.zeitplan,
   };

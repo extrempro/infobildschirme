@@ -311,3 +311,28 @@ func TestDisplayVonHand(t *testing.T) {
 		t.Fatalf("Fehler: %v %q", ok, msg)
 	}
 }
+
+func TestNotfallSchaltetDisplayEin(t *testing.T) {
+	c := New(Enabled{CECDevice: "/dev/cec0"}, func(string, ...any) {})
+	var mu sync.Mutex
+	var aufrufe []Action
+	c.Run = func(_ context.Context, a Action) error {
+		mu.Lock()
+		defer mu.Unlock()
+		aufrufe = append(aufrufe, a)
+		return nil
+	}
+	if ok, _ := c.Execute("id", "display_aus"); !ok {
+		t.Fatal("display_aus")
+	}
+	c.LifeSign(Wiedergabe{Zustand: "notfall"})
+	time.Sleep(20 * time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(aufrufe) != 2 || aufrufe[1] != DisplayOn {
+		t.Fatalf("Aufrufe: %v", aufrufe)
+	}
+	if _, aus := c.Display(); aus {
+		t.Fatal("nach Notfall noch von Hand aus")
+	}
+}

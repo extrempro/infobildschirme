@@ -234,6 +234,40 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
   );
   await page.goto(bildschirmUrl);
 
+  // 7c. Emergency for the group: the player shows it within seconds, after the end the
+  // playlist again.
+  await page.goto('/notfall');
+  await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
+  await page.getByLabel('Eine Gruppe').check();
+  await page
+    .getByRole('combobox', { name: 'Gruppe' })
+    .selectOption({ label: `${gruppe} (Öffentlich)` });
+  await page.getByLabel('Eigener Text', { exact: true }).check();
+  await page.getByLabel('Text der Meldung').fill('Probealarm – bitte Ruhe bewahren.');
+  await page.getByRole('button', { name: 'Weiter zur Prüfung' }).click();
+  await page.getByRole('button', { name: 'Notfall jetzt auslösen' }).click();
+  await expect(async () => {
+    await player.clock.runFor(2_000);
+    await expect(player.getByTestId('notfall')).toHaveText('Probealarm – bitte Ruhe bewahren.', {
+      timeout: 1_000,
+    });
+  }).toPass({ timeout: 30_000 });
+  await page
+    .getByRole('region', { name: 'Aktive Notfälle' })
+    .getByRole('listitem')
+    .filter({ hasText: gruppe })
+    .getByRole('button', { name: 'Notfall beenden' })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Notfall beenden?' })
+    .getByRole('button', { name: 'Beenden' })
+    .click();
+  await expect(async () => {
+    await player.clock.runFor(2_000);
+    await expect(player.getByTestId('notfall')).toHaveCount(0, { timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
+  await page.goto(bildschirmUrl);
+
   // 8. Locked: the gateway drops the player; it keeps playing its last state.
   await page.getByRole('button', { name: 'Gerät sperren' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Sperren' }).click();

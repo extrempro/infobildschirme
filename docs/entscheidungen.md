@@ -2,6 +2,16 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Etappe 2 abschließen: Umfang und Notfall
+
+- **Umfang und Reihenfolge (abgestimmt):** Notfall, weitere Eintragsarten (Sonder, Spielplan, Verlängerung der Abschaltzeit), Ausnahmen, Prüfung und Wochenansicht mit Ebenen und Zeitreise, Playlist-Assistent, zuletzt Layouts und Zonen.
+- **Keine automatischen Feiertage** (abgestimmt): Ausnahmen werden als Schließtage von Hand eingetragen (z. B. Heiligabend, Spielpause, Betriebsferien). Lässt sich später ergänzen.
+- **Fußleiste ohne Laufband** (abgestimmt): Die Spec nannte ein Laufband, die Gestaltungsregeln verbieten Bewegung außer dem Folienwechsel; die Regel gilt.
+- **Notfall – Freitext für alle mit der Rolle** (abgestimmt, gegen die Empfehlung „Freitext nur IT“): Vorlagen der IT stehen zuerst zur Wahl; Freitext höchstens 300 Zeichen, Vorschau im Bildschirm-Format und Prüfschritt mit den betroffenen Bildschirmen vor der Bestätigung, voller Text im Protokoll.
+- **Notfall über das Manifest** statt einer eigenen Nachricht im Gateway: Der Player rechnet ohnehin aus dem Manifest, was gilt (Stufe 1 der Auflösung, auch offline nach einem Neustart), und das Manifest ist signiert. Der Weg (Trigger → Worker → Manifest → Gateway meldet die Version → Agent lädt) dauert wenige Sekunden. Nur für Player ab 0.20.0 (`AB_VERSION`); ältere würden das Manifest ablehnen und den letzten Stand weiterspielen – die Prüfung vor dem Auslösen nennt ihre Zahl.
+- Ein Notfall schaltet das Display ein: Lebenszeichen „notfall“, hebt auch „Display aus“ der IT auf.
+- Notfälle sind nicht löschbar (Nachweis); die Anwendung darf nur die Spalten des Beendens ändern. Ziel innerhalb eines Bereichs: der ganze Bereich, ein Standort (dessen Bildschirme des Bereichs) oder eine Gruppe; gelten mehrere, zeigt der Player den neuesten.
+
 ## 2026-12 – Flotte & Diagnose
 
 - Umsetzung in Schritten (abgestimmt): (1) Flotte und Diagnose aus vorhandenen Daten mit Verlauf, (2) Netz- und Wiedergabe-Messwerte vom Agent, (3) Screenshot und Logs, (4) Display aus/an, Testbild, Sammelaktion.

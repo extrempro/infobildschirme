@@ -75,6 +75,23 @@ describe('manifestPruefen', () => {
     expect(() => manifestPruefen(m)).not.toThrow();
   });
 
+  it('accepts an emergency and rejects an empty or too long text', () => {
+    const notfall = {
+      id: '00000000-0000-4000-8000-0000000000f1',
+      text: 'Bitte verlassen Sie das Gebäude.',
+      seit: '2027-01-13T10:00:00.000Z',
+    };
+    expect(manifestPruefen({ ...beispiel(), notfall }).notfall).toEqual(notfall);
+    expect(planAus(manifestPruefen({ ...beispiel(), notfall })).notfall).toEqual({
+      id: notfall.id,
+      text: notfall.text,
+    });
+    expect(() => manifestPruefen({ ...beispiel(), notfall: { ...notfall, text: '' } })).toThrow();
+    expect(() =>
+      manifestPruefen({ ...beispiel(), notfall: { ...notfall, text: 'x'.repeat(301) } }),
+    ).toThrow();
+  });
+
   it('rejects unknown fields', () => {
     expect(() => manifestPruefen({ ...beispiel(), extra: true })).toThrow();
   });

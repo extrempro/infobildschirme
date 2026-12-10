@@ -8,6 +8,7 @@
   import Testbild from './komponenten/Testbild.svelte';
   import Info from './komponenten/Info.svelte';
   import Koppeln from './komponenten/Koppeln.svelte';
+  import Notfall from './komponenten/Notfall.svelte';
   import Rueckfall from './komponenten/Rueckfall.svelte';
   import Wiedergabe from './komponenten/Wiedergabe.svelte';
   import {
@@ -40,7 +41,15 @@
     anzeige.art === 'playlist' && jetzt.getTime() >= leerBis ? anzeige.playlist : null,
   );
   const zustand: Lebenszeichen = $derived(
-    koppeln ? 'koppeln' : anzeige.art === 'aus' ? 'aus' : playlist ? 'playlist' : 'rueckfall',
+    koppeln
+      ? 'koppeln'
+      : anzeige.art === 'notfall'
+        ? 'notfall'
+        : anzeige.art === 'aus'
+          ? 'aus'
+          : playlist
+            ? 'playlist'
+            : 'rueckfall',
   );
   const testbild = $derived(
     !!status?.testbild_bis && new Date(status.testbild_bis).getTime() > jetzt.getTime(),
@@ -122,6 +131,9 @@
 
 {#if koppeln}
   <Koppeln code={status?.code} />
+{:else if anzeige.art === 'notfall'}
+  <!-- Emergency (spec 10): above everything, no change, no logo. -->
+  <Notfall text={anzeige.text} />
 {:else if anzeige.art === 'aus'}
   <!-- Shutdown time: nothing; the agent switches the display off. -->
   <div class="aus" data-testid="aus"></div>

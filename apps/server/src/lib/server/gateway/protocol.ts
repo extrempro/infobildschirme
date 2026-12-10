@@ -93,7 +93,7 @@ const messwerteSchema = z
     display: z.object({ steuerbar: z.boolean(), aus: z.boolean() }).strict().optional(),
     wiedergabe: z
       .object({
-        zustand: z.enum(['playlist', 'rueckfall', 'aus', 'koppeln']),
+        zustand: z.enum(['playlist', 'rueckfall', 'aus', 'koppeln', 'notfall']),
         playlist_id: z.uuid().optional(),
         playlist: z.string().max(80).optional(),
         folie: z.number().int().min(0).max(500).optional(),

@@ -194,7 +194,7 @@ var playlistIDRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9
 // in range. It goes to the server with the heartbeat.
 func validWiedergabe(w control.Wiedergabe) bool {
 	switch w.Zustand {
-	case "playlist", "rueckfall", "aus", "koppeln":
+	case "playlist", "rueckfall", "aus", "koppeln", "notfall":
 	default:
 		return false
 	}

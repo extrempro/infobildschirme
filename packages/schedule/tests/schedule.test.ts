@@ -159,6 +159,26 @@ describe('aufloesen – step 4 shutdown time', () => {
   });
 });
 
+describe('aufloesen – step 1 emergency', () => {
+  it('shows the emergency above everything, also in the shutdown time', () => {
+    const notfall = { id: 'n1', text: 'Bitte verlassen Sie das Gebäude.' };
+    expect(aufloesen(plan({ notfall }), at('2027-01-13T10:00:00Z'))).toEqual({
+      art: 'notfall',
+      notfall_id: 'n1',
+      text: 'Bitte verlassen Sie das Gebäude.',
+    });
+    const nachts = plan({
+      notfall,
+      abschaltzeit: { aus_ab: '20:00', an_um: '06:00', wochenende: true },
+    });
+    expect(aufloesen(nachts, at('2027-01-13T23:00:00Z')).art).toBe('notfall');
+  });
+
+  it('without emergency the schedule applies', () => {
+    expect(aufloesen(plan({ notfall: null }), at('2027-01-13T10:00:00Z')).art).toBe('playlist');
+  });
+});
+
 describe('daylight saving time', () => {
   // 2027-03-28: 02:00 → 03:00 (CET → CEST). 2027-10-31: 03:00 → 02:00.
   it('keeps local times on the day clocks go forward', () => {

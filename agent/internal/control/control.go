@@ -333,6 +333,10 @@ func (c *Control) LifeSign(w Wiedergabe) {
 	c.mu.Lock()
 	c.lastUI = c.Now()
 	c.wiedergabe = w
+	if zustand == "notfall" {
+		// An emergency must be seen: it switches the display on, also after "display_aus".
+		c.manualOff = false
+	}
 	if c.manualOff {
 		// Switched off by the IT: stays off, whatever the UI shows.
 		c.mu.Unlock()

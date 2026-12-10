@@ -150,7 +150,7 @@ Umsetzung in `agent/` (Go, nur Standardbibliothek). Auf `127.0.0.1:8173` bedient
 | `GET /api/manifest` | Inhalt des aktiven, geprüften Manifests |
 | `GET /medien/<sha256>` | Datei aus dem aktiven Manifest (mit `Range`) |
 | `GET /logo` | eigenes Logo vom Gerät, falls vorhanden |
-| `POST /api/lebenszeichen` | `{"zustand":"playlist"\|"rueckfall"\|"aus"\|"koppeln","playlist_id":"…","playlist":"…","folie":2,"folien":5}` alle 15 Sekunden und bei jedem Wechsel des Zustands: Watchdog, Display aus/an und (ab 0.17.0) Wiedergabe für die Diagnose; geprüft: Zustand fest, Playlist-ID als UUID, Name höchstens 80 Zeichen ohne Steuerzeichen, Folie ≤ Folien ≤ 500 |
+| `POST /api/lebenszeichen` | `{"zustand":"playlist"\|"rueckfall"\|"aus"\|"koppeln"\|"notfall","playlist_id":"…","playlist":"…","folie":2,"folien":5}` alle 15 Sekunden und bei jedem Wechsel des Zustands: Watchdog, Display aus/an und (ab 0.17.0) Wiedergabe für die Diagnose; geprüft: Zustand fest, Playlist-ID als UUID, Name höchstens 80 Zeichen ohne Steuerzeichen, Folie ≤ Folien ≤ 500 |
 
 Verhalten: Nach HTTP 403 oder Schließen mit 4003 verbindet der Agent nicht neu und spielt den letzten Stand weiter. Meldet sich die Oberfläche 90 Sekunden nicht, startet der Agent den Kiosk neu. In der Abschaltzeit (`zustand: "aus"`) schaltet er das Display aus, danach wieder an.
 

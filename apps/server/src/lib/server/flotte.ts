@@ -227,6 +227,7 @@ const ZUSTAND_TEXT: Record<string, string> = {
   rueckfall: 'Rückfall (Logo, Uhr, Datum)',
   aus: 'Abschaltzeit',
   koppeln: 'wartet auf die Kopplung',
+  notfall: 'Notfall-Meldung',
 };
 
 /** What the UI shows, as reported with its last life sign (null = no report). */

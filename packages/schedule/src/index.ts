@@ -45,14 +45,23 @@ export interface StandardEintrag {
 
 export type Eintrag = StandardEintrag;
 
+/** Active emergency for the screen (spec 10): shown above everything. */
+export interface Notfall {
+  id: string;
+  text: string;
+}
+
 export interface Plan {
   /** IANA time zone, e.g. Europe/Berlin. */
   zeitzone: string;
+  /** Active emergency; null or missing = none. */
+  notfall?: Notfall | null;
   abschaltzeit: Abschaltzeit | null;
   eintraege: Eintrag[];
 }
 
 export type Ergebnis =
+  | { art: 'notfall'; notfall_id: string; text: string }
   | { art: 'playlist'; playlist_id: string; eintrag_id: string }
   | { art: 'aus'; grund: 'abschaltzeit' }
   | { art: 'rueckfall'; grund: 'keine_playlist' };
@@ -60,7 +69,9 @@ export type Ergebnis =
 /** What should play at a given moment (spec 9.2). */
 export function aufloesen(plan: Plan, zeitpunkt: Date): Ergebnis {
   const jetzt = ortszeit(zeitpunkt, plan.zeitzone);
-  // 1. Emergency, 2. special entry, 3. exception: stage 2.
+  // 1. Emergency: above everything, also in the shutdown time.
+  if (plan.notfall) return { art: 'notfall', notfall_id: plan.notfall.id, text: plan.notfall.text };
+  // 2. special entry, 3. exception: stage 2.
   // 4. Shutdown time.
   if (plan.abschaltzeit && inAbschaltzeit(plan.abschaltzeit, jetzt)) {
     return { art: 'aus', grund: 'abschaltzeit' };

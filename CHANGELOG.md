@@ -8,6 +8,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.20.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Notfall** (Spec 10): Knopf „Notfall“ in der Kopfzeile für die IT und die Rolle „Notfall auslösen“. Ziel: ganzer Bereich, Standort oder Gruppe; Text aus den Vorlagen oder frei (höchstens 300 Zeichen). Vor dem Auslösen Vorschau im Bildschirm-Format und Prüfung mit den betroffenen Bildschirmen (nicht verbunden, zu alte Version). Die Player zeigen die Meldung vollflächig in der Notfall-Farbe – über allem, auch in der Abschaltzeit, und schalten das Display ein. Aktive Notfälle stehen als Band auf jeder Seite der Verwaltung; „Notfall beenden“ mit Rückfrage. Auslösen und Beenden mit Text, Ziel, Zahl der Bildschirme und Dauer im Protokoll.
+- **Verwaltung › Notfall-Texte:** Vorlagen für die Meldung, gepflegt von der IT.
+
+### Hinweis zum Update
+
+- Erst den Server, dann die Player: Den Notfall zeigen Player ab 0.20.0. Texte und Ablauf vor dem Pilot mit Brandschutz und Sicherheitsbeauftragten abstimmen; die Einblendung ergänzt die Alarmierung und ersetzt sie nie.
+
 ## [0.19.3] – 2026-12-10
 
 ### Behoben
