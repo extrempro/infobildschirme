@@ -20,15 +20,26 @@ export interface TerminAnzeige {
   uhrzeit: string;
   /** Note and ticket state, e.g. „Premiere · Restkarten“ */
   hinweis: string | null;
+  /** Venue, only when the dates shown are in several venues. */
+  ort: string | null;
 }
 
 export interface FokusDaten {
   titel: string;
   untertitel: string | null;
   spielstaette: string | null;
-  leitung: string | null;
+  /** Leading team as blocks „Rolle“ / „Namen“. */
+  leitung: { rolle: string; namen: string }[];
+  /** Cast as one line „Mit …“ (from 0.28.0, when the slide shows it). */
+  besetzung: string | null;
   termine: TerminAnzeige[];
   bild: { url: string; nachweis: string | null; alt: string } | null;
+  /** Accent colour of the production; null = token screen-accent. */
+  farbe: string | null;
+  /** Brand line beside the logo (section of the production, else the general one). */
+  kopf: { links: string; rechts: string } | null;
+  /** Web address at the foot. */
+  fuss: string | null;
 }
 
 export interface HeuteZeile {
@@ -80,6 +91,30 @@ function kommende(m: Manifest, jetzt: Date): SpielplanTermin[] {
     .sort((a, b) => a.beginn.localeCompare(b.beginn) || a.id.localeCompare(b.id));
 }
 
+/** Stable pick from the colours for a production: same on every screen and every round. */
+export function farbeFuer(farben: readonly string[], produktion: string): string | null {
+  if (farben.length === 0) return null;
+  // FNV-1a over the id: cheap and spreads similar ids.
+  let h = 0x811c9dc5;
+  for (let i = 0; i < produktion.length; i++) {
+    h ^= produktion.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return farben[h % farben.length]!;
+}
+
+/** Brand line for a section: its own, else the general one, else none. */
+export function kopfFuer(
+  kopf: readonly { sparte: string | null; links: string; rechts: string }[],
+  sparte: string | null,
+): { links: string; rechts: string } | null {
+  const s = sparte?.toLowerCase() ?? null;
+  const k =
+    (s ? kopf.find((x) => x.sparte?.toLowerCase() === s) : undefined) ??
+    kopf.find((x) => x.sparte === null);
+  return k ? { links: k.links, rechts: k.rechts } : null;
+}
+
 /** Data of a "Fokus" slide; null = skip (production gone, or no dates and set to skip). */
 export function fokusDaten(m: Manifest, f: FokusFolie, jetzt: Date): FokusDaten | null {
   const p = m.spielplan?.produktionen.find((x) => x.id === f.produktion);
@@ -91,15 +126,15 @@ export function fokusDaten(m: Manifest, f: FokusFolie, jetzt: Date): FokusDaten 
   const orte = [
     ...new Set((termine.length > 0 ? termine : alle.slice(0, 1)).map((t) => t.spielstaette)),
   ];
+  const d = m.darstellung;
+  const einOrt = orte.length === 1;
   return {
     titel: f.titel ?? p.titel,
     untertitel: f.untertitel ?? p.untertitel,
-    // One venue for all dates shown: in the head; several: none (it would mislead).
-    spielstaette: orte.length === 1 ? (orte[0] ?? null) : null,
-    leitung:
-      p.leitung.length > 0
-        ? p.leitung.map((l) => `${l.rolle} ${l.namen.join(', ')}`).join(' · ')
-        : null,
+    // One venue for all dates shown: in the head; several: at each date.
+    spielstaette: einOrt ? (orte[0] ?? null) : null,
+    leitung: p.leitung.map((l) => ({ rolle: l.rolle, namen: l.namen.join(', ') })),
+    besetzung: f.besetzung === false ? null : (p.besetzung ?? null),
     termine: termine.map((t) => {
       const z = teile(new Date(t.beginn), zone);
       return {
@@ -108,8 +143,12 @@ export function fokusDaten(m: Manifest, f: FokusFolie, jetzt: Date): FokusDaten 
         datum: z.datum,
         uhrzeit: z.uhrzeit,
         hinweis: hinweis(t),
+        ort: einOrt ? null : t.spielstaette,
       };
     }),
+    farbe: d ? farbeFuer(d.farben, p.id) : null,
+    kopf: d ? kopfFuer(d.kopf, p.sparte ?? null) : null,
+    fuss: d?.fuss ?? null,
     bild:
       f.bild && p.bild
         ? {

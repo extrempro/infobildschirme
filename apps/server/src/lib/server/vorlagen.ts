@@ -3,6 +3,9 @@
 // manifest slide by the manifest builder.
 import { z } from 'zod';
 
+/** „Alle“ kommenden Termine: so viele passen, dann „+N“ (manifest TERMINE_MAX). */
+export const TERMINE_ALLE = 60;
+
 export const VORLAGEN = {
   fokus: 'Produktion im Fokus',
   heute: 'Heute im Spielplan',
@@ -22,9 +25,9 @@ export const fokusSchema = z.object({
   termine: z.coerce
     .number()
     .int()
-    .min(0, 'Wähle, wie viele Termine erscheinen.')
-    .max(5, 'Höchstens 5 Termine.'),
+    .refine((n) => (n >= 0 && n <= 5) || n === TERMINE_ALLE, 'Wähle 0 bis 5 Termine oder „alle“.'),
   bild: z.boolean(),
+  besetzung: z.boolean(),
   leer: z.enum(['ueberspringen', 'zeigen'], 'Wähle, was ohne Termine geschieht.'),
   titel: optionalText(120, 'Der eigene Titel'),
   untertitel: optionalText(120, 'Der eigene Untertitel'),
@@ -48,6 +51,7 @@ export function ausFormular(art: VorlageArt, form: FormData): VorlageEinstellung
       produktion: wert('produktion'),
       termine: wert('termine'),
       bild: form.get('bild') === 'ja',
+      besetzung: form.get('besetzung') === 'ja',
       leer: wert('leer'),
       titel: wert('titel'),
       untertitel: wert('untertitel'),
@@ -66,8 +70,10 @@ export function formularWerte(art: VorlageArt, e: Record<string, unknown> = {}) 
   return art === 'fokus'
     ? {
         produktion: text(e.produktion),
-        termine: typeof e.termine === 'number' ? e.termine : 3,
+        // New slides show all dates (decision 12/2026); older ones keep their number.
+        termine: typeof e.termine === 'number' ? e.termine : TERMINE_ALLE,
         bild: e.bild !== false,
+        besetzung: e.besetzung !== false,
         leer: e.leer === 'zeigen' ? 'zeigen' : 'ueberspringen',
         titel: text(e.titel),
         untertitel: text(e.untertitel),
@@ -75,8 +81,9 @@ export function formularWerte(art: VorlageArt, e: Record<string, unknown> = {}) 
       }
     : {
         produktion: '',
-        termine: 3,
+        termine: TERMINE_ALLE,
         bild: true,
+        besetzung: true,
         leer: e.leer === 'ueberspringen' ? 'ueberspringen' : 'hinweis',
         titel: '',
         untertitel: '',

@@ -127,14 +127,16 @@ test.describe('Vorlagen', () => {
       .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(groesse).toBeCloseTo(112 * (Math.min(...Object.values(page.viewportSize()!)) / 1080), 0);
     await expect(f).toContainText('Oper in drei Akten');
-    await expect(f).toContainText('Musikalische Leitung [Name] · Inszenierung [Name]');
+    await expect(f.locator('dl.leitung dt')).toHaveText(['Musikalische Leitung', 'Inszenierung']);
     await expect(f).toContainText('Großes Haus');
     // past performance (12.1.) hidden, at most three
-    const zeilen = f.locator('tbody tr');
+    const zeilen = f.locator('[data-termin]');
     await expect(zeilen).toHaveCount(3);
-    await expect(zeilen.nth(0)).toHaveText(/Mi\s*13\.1\.\s*19:30\s*Premiere · Restkarten/);
+    await expect(zeilen.nth(0)).toHaveText(/Premiere · Restkarten\s*Mi\s*13\.1\.\s*19:30/);
     await expect(zeilen.nth(1)).toHaveText(/Sa\s*16\.1\.\s*19:00/);
-    await expect(zeilen.nth(2)).toHaveText(/So\s*17\.1\.\s*16:00\s*Ausverkauft/);
+    await expect(zeilen.nth(2)).toHaveText(/Ausverkauft\s*So\s*17\.1\.\s*16:00/);
+    // without a look from the server: no head words, no foot, token colour
+    await expect(f.getByTestId('fuss')).toHaveCount(0);
     const bild = f.locator('img.bild');
     await expect(bild).toHaveAttribute('alt', 'Szene auf der Bühne');
     await expect(bild).toHaveJSProperty('complete', true);
@@ -165,8 +167,64 @@ test.describe('Vorlagen', () => {
     const passt = await titel.evaluate((el) => el.scrollWidth <= el.clientWidth);
     expect(passt).toBe(true);
     const viewport = page.viewportSize()!;
-    const unten = (await f.locator('tbody tr').last().boundingBox())!;
+    const unten = (await f.locator('[data-termin]').last().boundingBox())!;
     expect(unten.y + unten.height).toBeLessThanOrEqual(viewport.height);
+  });
+
+  test('Fokus mit Darstellung: Kopf, Farbe, Besetzung, Fuß und „+ N“ bei vielen Terminen', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    z.status.logo = true;
+    const viele = Array.from({ length: 30 }, (_, i) =>
+      termin(
+        `3${String(i).padStart(2, '0')}`,
+        X,
+        new Date(um('19:00').getTime() + (i + 1) * 86_400_000).toISOString(),
+        {
+          hinweis: i === 0 ? 'Premiere' : null,
+        },
+      ),
+    );
+    const m = manifest(ausrichtung, [fokus({ termine: 60, besetzung: true })], { termine: viele });
+    m.spielplan!.produktionen[0]!.sparte = 'Sparte A';
+    m.spielplan!.produktionen[0]!.besetzung = `Mit ${Array.from({ length: 40 }, (_, i) => `[Name ${i}]`).join(', ')}`;
+    m.darstellung = {
+      farben: ['#8a3b12'],
+      kopf: [
+        { sparte: null, links: 'Haus', rechts: 'Allgemein' },
+        { sparte: 'Sparte A', links: 'Haus', rechts: 'Sparte A' },
+      ],
+      fuss: 'www.example.com',
+      schriften: { titel: null, text: null },
+    };
+    await starten(page, z, m);
+    const f = page.getByTestId('vorlage-fokus');
+    await expect(f.getByTestId('kopf')).toHaveText(/Haus\s*Sparte A/);
+    await expect(f.locator('img.logo')).toBeVisible();
+    await expect(f.getByTestId('fuss')).toHaveText('www.example.com');
+    const farbe = await f
+      .getByRole('heading', { level: 1 })
+      .evaluate((el) => getComputedStyle(el).color);
+    expect(farbe).toBe('rgb(138, 59, 18)');
+    // cast: at most 4 lines
+    const besetzung = f.getByTestId('besetzung');
+    const zeilen = await besetzung.evaluate(
+      (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+    );
+    expect(Math.round(zeilen)).toBeLessThanOrEqual(4);
+    // dates: as many as fit, the rest as „+ N“, all inside the screen
+    const mehr = f.getByTestId('mehr');
+    await expect(mehr).toBeVisible();
+    const gezeigt = await f.locator('[data-termin]').count();
+    expect(gezeigt).toBeGreaterThan(3);
+    await expect(mehr).toContainText(`+\u202f${30 - gezeigt}`);
+    const viewport = page.viewportSize()!;
+    const box = (await mehr.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/fokus-${ausrichtung}.png` });
   });
 
   test('Fokus ohne Bild und mit eigenem Titel', async ({ page }) => {

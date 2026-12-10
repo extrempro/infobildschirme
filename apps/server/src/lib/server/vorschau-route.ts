@@ -84,13 +84,17 @@ export async function vorschauGet(
     const sha = pfad.slice('medien/'.length);
     const root = medienPfad();
     if (!SHA.test(sha) || !root) error(404, 'Nicht gefunden.');
-    // Only files of contents the person sees: variants of their media, images of the API.
+    // Only files of contents the person sees: variants of their media, images of the API,
+    // fonts of the look.
     const datei = await mitInhaltsKontext(a, async (c) => {
       const r = await c.query<{ sha256: string; mime: string; groesse: string }>(
         `SELECT d.sha256, d.mime, d.groesse::text AS groesse FROM dateien d
           WHERE d.sha256 = $1
             AND (EXISTS (SELECT 1 FROM medien_varianten v WHERE v.sha256 = d.sha256)
-                 OR EXISTS (SELECT 1 FROM spielplan_bilder b WHERE d.sha256 IN (b.quer, b.hoch)))`,
+                 OR EXISTS (SELECT 1 FROM spielplan_bilder b WHERE d.sha256 IN (b.quer, b.hoch))
+                 OR EXISTS (SELECT 1 FROM einstellungen e WHERE e.schluessel = 'darstellung'
+                             AND d.sha256 IN (e.wert -> 'schriften' ->> 'titel',
+                                              e.wert -> 'schriften' ->> 'text')))`,
         [sha],
       );
       return r.rows[0] ?? null;

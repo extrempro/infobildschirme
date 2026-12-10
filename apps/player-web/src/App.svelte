@@ -2,6 +2,7 @@
   // Player UI (spec 3.3): asks the agent on localhost for status and manifest and works
   // out every second what to show. When the agent does not answer, the last state
   // keeps playing.
+  import { schriftenSetzen } from './lib/schriften.ts';
   import type { Manifest } from '@infobildschirme/manifest';
   import { onMount } from 'svelte';
   import Identifizieren from './komponenten/Identifizieren.svelte';
@@ -75,6 +76,8 @@
     if (s.manifest_version !== geladeneVersion) {
       try {
         const m = await manifestHolen();
+        // Fonts first, so the first slide does not change its type afterwards.
+        await schriftenSetzen(m);
         manifest = m;
         geladeneVersion = s.manifest_version;
         leerBis = 0;

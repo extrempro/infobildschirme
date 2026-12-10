@@ -74,16 +74,30 @@
 
     <div class="sg-field">
       <label class="sg-field__label" for="termine">Anzahl der Termine</label>
-      <select class="sg-field__input schmal" id="termine" name="termine" value={String(w.termine)}>
+      <select
+        class="sg-field__input schmal"
+        id="termine"
+        name="termine"
+        value={String(w.termine)}
+        aria-describedby="termine-hinweis"
+      >
+        <option value="60">alle kommenden</option>
         {#each [0, 1, 2, 3, 4, 5] as n (n)}
           <option value={String(n)}>{n === 0 ? 'keine' : n}</option>
         {/each}
       </select>
+      <span class="sg-field__hint" id="termine-hinweis">
+        Bei „alle“ zeigt der Bildschirm so viele, wie passen, und dann „+ Anzahl“.
+      </span>
     </div>
 
     <label class="haken">
       <input type="checkbox" name="bild" value="ja" checked={w.bild} />
       Bild der Produktion zeigen
+    </label>
+    <label class="haken">
+      <input type="checkbox" name="besetzung" value="ja" checked={w.besetzung} />
+      Besetzung zeigen (höchstens 4 Zeilen)
     </label>
 
     <fieldset class="auswahl">

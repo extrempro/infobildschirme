@@ -2,6 +2,16 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Neue Fokus-Vorlage und Darstellung
+
+- **Vorlage** nach den gedruckten Tafeln des Hauses (abgestimmt): Aufbau wie dort, Größen aus den Bildschirm-Tokens (Titel 112/92/72 px, Untertitel 44, Text 34, Termine 40, Hinweise 30).
+- **Farbe** (abgestimmt: zufällig): je Produktion fest aus den Farben der IT (Prüfsumme der Produkt-ID), damit sie auf allen Bildschirmen und in jedem Durchlauf gleich ist. Die Farben sind eine Ausnahme von „nur Token-Farben“: Sie gehören dem Haus und dürfen nicht ins öffentliche Repo; ohne eigene gilt `screen-accent`. Der Server nimmt nur Farben mit Kontrast ≥ 4,5 : 1 auf Weiß an.
+- **Schriften** (abgestimmt: Upload in der Verwaltung): WOFF2 bis 900 KB (Formulargrenze 1 MB), am Inhalt geprüft, wie Medien als Datei verteilt (`font/woff2`, Agent ab 0.28.0), auf dem Player per FontFace-API geladen (die CSP erlaubt keine Inline-Stile). Lizenzen prüft die IT; im Repo liegen keine Schriftdateien.
+- **Kopf, Web-Adresse:** Texte der IT, damit keine Namen ins Repo kommen. Das Logo bleibt im Image (`lokal/`).
+- **Nachweis** neben dem Bild, nicht darauf, **Besetzung** höchstens 4 Zeilen (abgestimmt).
+- **Alle Termine** (abgestimmt): für Produktionen auf Fokus-Folien alle kommenden, höchstens 60; der Player zeigt, was passt, und „+ N“. Das Fenster für alles andere bleibt 30 Tage.
+- **Reihe und Störer** (abgestimmt: aus der API): offen, bis das Feld der API feststeht.
+
 ## 2026-12 – Warnung bei übersprungenen Vorlagen-Folien
 
 - Anlass: Eine Gruppe ohne passende Anzeigegruppe zeigte statt der Fokus-Folien nur den Rückfall, ohne Hinweis in der Verwaltung.

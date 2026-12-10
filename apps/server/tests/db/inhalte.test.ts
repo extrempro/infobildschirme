@@ -332,6 +332,7 @@ describe('Vorlagen-Folien', () => {
       produktion: x,
       termine: 2,
       bild: true,
+      besetzung: true,
       leer: 'ueberspringen' as const,
       titel: null,
       untertitel: null,

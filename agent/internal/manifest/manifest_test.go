@@ -35,6 +35,11 @@ func TestVerify(t *testing.T) {
 		t.Fatalf("Inhalt: %+v", c)
 	}
 
+	// Fonts of the look (from 0.28.0) are files like media.
+	if _, err := Verify(envelope(signer, strings.Replace(content(""), "image/webp", "font/woff2", 1)), ca.RootPool(), now); err != nil {
+		t.Fatalf("Schrift abgelehnt: %v", err)
+	}
+
 	cases := map[string]func(e *Envelope) (*Envelope, *x509.CertPool, time.Time){
 		"veränderter Inhalt": func(e *Envelope) (*Envelope, *x509.CertPool, time.Time) {
 			e.Inhalt = strings.Replace(e.Inhalt, "Foyer", "Fremd", 1)

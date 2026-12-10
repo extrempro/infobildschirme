@@ -201,6 +201,13 @@ describe('Vorlagen im Manifest', () => {
           id: PROD,
           titel: 'Produktion X',
           untertitel: 'Oper',
+          sparte: 'Sparte A',
+          besetzung: [
+            { rolle: 'Partie 1', namen: ['[Name 1]', '[Name 2]'] },
+            { rolle: 'Partie 2', namen: ['[Name 3]'] },
+            { rolle: 'Chor', namen: ['[Ensemble]'] },
+            { rolle: 'Partie 3', namen: ['[Name 3]'] },
+          ],
           leitung: [
             { rolle: 'Inszenierung', namen: ['[Name]'] },
             { rolle: 'Bühne', namen: [] },
@@ -218,6 +225,8 @@ describe('Vorlagen im Manifest', () => {
           id: ANDERE,
           titel: 'Produktion Y',
           untertitel: null,
+          sparte: null,
+          besetzung: [],
           leitung: [],
           bild_quer: bild('f'),
           bild_hoch: bild('f'),
@@ -314,6 +323,51 @@ describe('Vorlagen im Manifest', () => {
     expect(manifestFuer(b.bildschirme[0]!, b).spielplan).toBeUndefined();
   });
 
+  it('neue Fokus-Vorlage (ab 0.28.0): Darstellung, Sparte, Besetzung, Schriften', () => {
+    const b = mitVorlagen();
+    const schrift = { sha256: SHA('9'), groesse: 1234, mime: 'font/woff2' as const };
+    b.darstellung = {
+      farben: ['#123456'],
+      kopf: [{ sparte: null, links: 'Wort A', rechts: 'Wort B' }],
+      fuss: 'www.example.com',
+      schriften: { titel: schrift, text: null },
+    };
+    b.bildschirme[0]!.player_version = 'infobildschirme-agent/0.28.0';
+    const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+    expect(m.darstellung).toEqual({
+      farben: ['#123456'],
+      kopf: [{ sparte: null, links: 'Wort A', rechts: 'Wort B' }],
+      fuss: 'www.example.com',
+      schriften: { titel: SHA('9'), text: null },
+    });
+    expect(m.dateien).toContainEqual(schrift);
+    const x = m.spielplan!.produktionen.find((p) => p.id === PROD)!;
+    expect(x.sparte).toBe('Sparte A');
+    expect(x.besetzung).toBe('Mit [Name 1] / [Name 2], [Name 3], [Ensemble]');
+    expect(m.playlists[0]!.folien[3]).toMatchObject({ termine: 3, besetzung: true });
+  });
+
+  it('ältere Player: keine Darstellung, höchstens 5 Termine, ohne Besetzung', () => {
+    const b = mitVorlagen();
+    b.vorlagen[0]!.einstellungen.termine = 60;
+    b.darstellung = { farben: [], kopf: [], fuss: null, schriften: { titel: null, text: null } };
+    b.bildschirme[0]!.player_version = 'infobildschirme-agent/0.27.0';
+    const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+    expect(m.darstellung).toBeUndefined();
+    const f = m.playlists[0]!.folien[3]!;
+    expect(f).toMatchObject({ termine: 5 });
+    expect('besetzung' in f).toBe(false);
+    const x = m.spielplan!.produktionen.find((p) => p.id === PROD)!;
+    expect('sparte' in x || 'besetzung' in x).toBe(false);
+  });
+
+  it('ohne eigene Farben die Farbe aus den Tokens', () => {
+    const b = mitVorlagen();
+    b.bildschirme[0]!.player_version = 'infobildschirme-agent/0.28.0';
+    const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+    expect(m.darstellung!.farben).toEqual(['#2f5bd3']);
+  });
+
   it('eine Produktion, die nicht mehr in der API ist, fehlt im Schnappschuss', () => {
     const b = mitVorlagen();
     b.spielplan!.produktionen = b.spielplan!.produktionen.filter((p) => p.id !== PROD);
@@ -352,7 +406,8 @@ describe('Manifest je Player-Version', () => {
       notfall: boolean,
       eintragsarten: boolean,
       ausnahmen = eintragsarten,
-    ) => ({ vorlagen, drehung, update, notfall, eintragsarten, ausnahmen });
+      darstellung = ausnahmen,
+    ) => ({ vorlagen, drehung, update, notfall, eintragsarten, ausnahmen, darstellung });
     expect(k(null)).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.6.0')).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.7.1')).toEqual(f(true, false, false, false, false));
@@ -361,7 +416,8 @@ describe('Manifest je Player-Version', () => {
     expect(k('infobildschirme-agent/0.12.0')).toEqual(f(true, true, true, false, false));
     expect(k('infobildschirme-agent/0.20.0')).toEqual(f(true, true, true, true, false));
     expect(k('infobildschirme-agent/0.21.0')).toEqual(f(true, true, true, true, true, false));
-    expect(k('infobildschirme-agent/0.22.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/0.27.0')).toEqual(f(true, true, true, true, true, true, false));
+    expect(k('infobildschirme-agent/0.28.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/1.0.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/dev')).toEqual(f(true, true, true, true, true));
   });

@@ -6,7 +6,9 @@ import {
   kanonisch,
   manifestPruefen,
   MANIFEST_SCHEMA,
+  TERMINE_MAX,
   type Datei,
+  type Darstellung as ManifestDarstellung,
   type Folie,
   type Manifest,
   type Playlist,
@@ -16,6 +18,7 @@ import {
 import type { Wochentag } from '@infobildschirme/schedule';
 import type { Pool } from 'pg';
 import { kuerzel } from '../bildschirme.ts';
+import { darstellungLaden, STANDARD_FARBE } from '../darstellung.ts';
 import type { Signierer } from './signatur.ts';
 import { freigabenLaden, zielFuer, type Freigabe } from '../update/verteilen.ts';
 
@@ -97,7 +100,9 @@ interface ProduktionZeile {
   id: string;
   titel: string;
   untertitel: string | null;
+  sparte: string | null;
   leitung: { rolle?: unknown; namen?: unknown }[];
+  besetzung: { rolle?: unknown; namen?: unknown }[];
   bild_quer: Datei | null;
   bild_hoch: Datei | null;
   bildnachweis: string | null;
@@ -147,6 +152,15 @@ export interface Bestand {
   vorstellungen?: VorstellungZeile[];
   /** Exceptions from yesterday for the next days (spec 6.7, 9.1); missing = none. */
   ausnahmen?: AusnahmeZeile[];
+  /** Look of the templates (Verwaltung › Darstellung); missing = defaults. */
+  darstellung?: DarstellungBestand;
+}
+
+export interface DarstellungBestand {
+  farben: string[];
+  kopf: ManifestDarstellung['kopf'];
+  fuss: string | null;
+  schriften: { titel: Datei | null; text: Datei | null };
 }
 
 export interface AusnahmeZeile {
@@ -231,7 +245,18 @@ export async function bestandLaden(
     playlists: playlists.rows,
     folien: folien.rows,
     vorlagen: vorlagen.rows,
-    spielplan: vorlagen.rows.length > 0 ? await spielplanLaden(pool) : null,
+    spielplan:
+      vorlagen.rows.length > 0
+        ? await spielplanLaden(
+            pool,
+            vorlagen.rows.flatMap((v) =>
+              v.vorlage === 'fokus' && typeof v.einstellungen.produktion === 'string'
+                ? [v.einstellungen.produktion]
+                : [],
+            ),
+          )
+        : null,
+    darstellung: vorlagen.rows.length > 0 ? await darstellungBestand(pool) : undefined,
     updates: [],
     notfaelle: (
       await pool.query<NotfallZeile>(
@@ -279,7 +304,30 @@ async function vorstellungenLaden(pool: Pool): Promise<VorstellungZeile[]> {
   return r.rows;
 }
 
-async function spielplanLaden(pool: Pool): Promise<SpielplanBestand> {
+async function darstellungBestand(pool: Pool): Promise<DarstellungBestand> {
+  const d = await darstellungLaden(pool);
+  const shas = [d.schriften.titel, d.schriften.text].filter((x): x is string => !!x);
+  const r = await pool.query<{ sha256: string; groesse: string }>(
+    `SELECT sha256, groesse::text AS groesse FROM dateien WHERE sha256 = ANY ($1::text[]) AND mime = 'font/woff2'`,
+    [shas],
+  );
+  const datei = (sha: string | null): Datei | null => {
+    const z = r.rows.find((x) => x.sha256 === sha);
+    return z ? { sha256: z.sha256, groesse: Number(z.groesse), mime: 'font/woff2' } : null;
+  };
+  return {
+    farben: d.farben.length > 0 ? d.farben : [STANDARD_FARBE],
+    kopf: d.kopf,
+    fuss: d.fuss,
+    schriften: { titel: datei(d.schriften.titel), text: datei(d.schriften.text) },
+  };
+}
+
+/**
+ * Performances of the snapshot window (from today, SPIELPLAN_TAGE days) and, for productions
+ * on a "Fokus" slide, all upcoming ones (at most TERMINE_MAX each, decision 12/2026).
+ */
+async function spielplanLaden(pool: Pool, fokus: string[] = []): Promise<SpielplanBestand> {
   const stand = await pool.query<{ zeit: Date | null }>(
     `SELECT max(zeit) AS zeit FROM api_abrufe
       WHERE ergebnis = 'ok' AND coalesce(neu, 0) + coalesce(geaendert, 0) + coalesce(entfernt, 0) > 0`,
@@ -289,13 +337,16 @@ async function spielplanLaden(pool: Pool): Promise<SpielplanBestand> {
             to_char(t.beginn AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS beginn,
             to_char(t.ende AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ende,
             t.spielstaette, t.kartenstatus, t.hinweis, t.terminart, t.anzeigegruppen
-       FROM spielplan_termine t JOIN spielplan_produktionen p ON p.id = t.produktion_id
+       FROM (SELECT t.*, row_number() OVER (PARTITION BY t.produktion_id ORDER BY t.beginn, t.auff_nr) AS nr
+               FROM spielplan_termine t
+              WHERE t.beginn >= (date_trunc('day', now() AT TIME ZONE '${ZEITZONE}') AT TIME ZONE '${ZEITZONE}')) t
+       JOIN spielplan_produktionen p ON p.id = t.produktion_id
       WHERE p.aktiv
-        AND t.beginn >= (date_trunc('day', now() AT TIME ZONE '${ZEITZONE}') AT TIME ZONE '${ZEITZONE}')
-        AND t.beginn < (date_trunc('day', now() AT TIME ZONE '${ZEITZONE}') AT TIME ZONE '${ZEITZONE}')
-                       + make_interval(days => $1)
+        AND (t.beginn < (date_trunc('day', now() AT TIME ZONE '${ZEITZONE}') AT TIME ZONE '${ZEITZONE}')
+                        + make_interval(days => $1)
+             OR (t.produktion_id::text = ANY ($2::text[]) AND t.nr <= $3))
       ORDER BY t.beginn, t.auff_nr`,
-    [SPIELPLAN_TAGE],
+    [SPIELPLAN_TAGE, fokus, TERMINE_MAX],
   );
   const produktionen = await pool.query<
     Omit<ProduktionZeile, 'bild_quer' | 'bild_hoch'> & {
@@ -305,7 +356,7 @@ async function spielplanLaden(pool: Pool): Promise<SpielplanBestand> {
       hoch_groesse: string | null;
     }
   >(
-    `SELECT p.id, p.titel, p.untertitel, p.leitung, p.bildnachweis, p.bild_alt,
+    `SELECT p.id, p.titel, p.untertitel, p.sparte, p.leitung, p.besetzung, p.bildnachweis, p.bild_alt,
             b.quer, dq.groesse::text AS quer_groesse, b.hoch, dh.groesse::text AS hoch_groesse
        FROM spielplan_produktionen p
        LEFT JOIN spielplan_bilder b ON b.produktion_id = p.id AND b.status = 'ok'
@@ -323,7 +374,9 @@ async function spielplanLaden(pool: Pool): Promise<SpielplanBestand> {
       id: p.id,
       titel: p.titel,
       untertitel: p.untertitel,
+      sparte: p.sparte,
       leitung: p.leitung,
+      besetzung: p.besetzung,
       bildnachweis: p.bildnachweis,
       bild_alt: p.bild_alt,
       bild_quer: datei(p.quer, p.quer_groesse),
@@ -362,6 +415,21 @@ function leitung(roh: ProduktionZeile['leitung']): Spielplan['produktionen'][num
     .slice(0, 4);
 }
 
+/** Cast as one line: names of a role with „ / “, roles with „, “ (as on the printed boards). */
+export function besetzungText(roh: ProduktionZeile['besetzung']): string | null {
+  const teile: string[] = [];
+  for (const r of roh) {
+    const namen = Array.isArray(r.namen)
+      ? r.namen.filter((n): n is string => typeof n === 'string' && n.trim() !== '')
+      : [];
+    const teil = namen.map((n) => n.trim()).join(' / ');
+    if (teil && !teile.includes(teil)) teile.push(teil);
+  }
+  if (teile.length === 0) return null;
+  const text = `Mit ${teile.join(', ')}`;
+  return text.length > 3000 ? `${text.slice(0, 2998).trimEnd()} …` : text;
+}
+
 /** Settings of a template slide as stored; invalid ones are skipped (logged by the caller). */
 function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
   const e = v.einstellungen;
@@ -375,7 +443,11 @@ function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
       vorlage: 'fokus',
       dauer_ms,
       produktion: e.produktion,
-      termine: typeof e.termine === 'number' ? e.termine : 3,
+      termine:
+        typeof e.termine === 'number'
+          ? Math.min(Math.max(Math.trunc(e.termine), 0), TERMINE_MAX)
+          : 3,
+      besetzung: e.besetzung !== false,
       bild: e.bild !== false,
       leer: e.leer === 'zeigen' ? 'zeigen' : 'ueberspringen',
       titel: text(e.titel),
@@ -418,6 +490,8 @@ export const AB_VERSION = {
   eintragsarten: [0, 21, 0],
   /** Exceptions (closing days, spec 9.1) */
   ausnahmen: [0, 22, 0],
+  /** New "Fokus" layout: look (colours, head, foot, fonts), cast, section, all dates */
+  darstellung: [0, 28, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -500,14 +574,23 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
         .filter((v) => kann.vorlagen && v.playlist_id === p.id)
         .flatMap((v) => {
           const f = vorlageFolie(v);
-          return f ? [[v.position, f]] : [];
+          if (!f) return [];
+          // Older players know at most 5 dates and no cast.
+          if (f.vorlage === 'fokus' && !kann.darstellung) {
+            const alt: VorlageFolie = { ...f, termine: Math.min(f.termine, 5) };
+            delete alt.besetzung;
+            return [[v.position, alt]];
+          }
+          return [[v.position, f]];
         });
       const folien = passt
         ? [...medien, ...vorlagen].sort((x, y) => x[0] - y[0]).map(([, f]) => f)
         : [];
       return { id: p.id, name: p.name, folien };
     });
-  const spielplan = spielplanFuer(b, playlists, bestand.spielplan, dateien);
+  const spielplan = spielplanFuer(b, playlists, bestand.spielplan, dateien, kann.darstellung);
+  const darstellung =
+    spielplan && kann.darstellung ? darstellungFuer(bestand.darstellung, dateien) : null;
   // Image update (spec 6.6): the highest version released for the screen's ring. The
   // player decides whether it is newer than its own.
   const update = kann.update ? (zielFuer(bestand.updates, b.update_ring)?.umschlag ?? null) : null;
@@ -547,6 +630,7 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
     playlists,
     dateien: [...dateien.values()].sort((x, y) => (x.sha256 < y.sha256 ? -1 : 1)),
     ...(spielplan ? { spielplan } : {}),
+    ...(darstellung ? { darstellung } : {}),
     ...(update ? { update } : {}),
     ...(notfall
       ? {
@@ -642,11 +726,29 @@ export function vorstellungenFuer(
  * groups (none without a selection, spec 8.1), the productions they and the "Fokus" slides
  * need, images only where a "Fokus" slide shows them. Null without template slides.
  */
+function darstellungFuer(
+  d: DarstellungBestand | undefined,
+  dateien: Map<string, Datei>,
+): ManifestDarstellung {
+  const schrift = (x: Datei | null | undefined) => {
+    if (!x) return null;
+    dateien.set(x.sha256, x);
+    return x.sha256;
+  };
+  return {
+    farben: d && d.farben.length > 0 ? d.farben : [STANDARD_FARBE],
+    kopf: d?.kopf ?? [],
+    fuss: d?.fuss ?? null,
+    schriften: { titel: schrift(d?.schriften.titel), text: schrift(d?.schriften.text) },
+  };
+}
+
 function spielplanFuer(
   b: BildschirmZeile,
   playlists: Playlist[],
   sp: SpielplanBestand | null,
   dateien: Map<string, Datei>,
+  neu = false,
 ): Spielplan | null {
   const vorlagen = playlists.flatMap((p) => p.folien).filter((f) => f.art === 'vorlage');
   if (vorlagen.length === 0) return null;
@@ -669,6 +771,7 @@ function spielplanFuer(
         id: p.id,
         titel: p.titel,
         untertitel: p.untertitel,
+        ...(neu ? { sparte: p.sparte, besetzung: besetzungText(p.besetzung) } : {}),
         leitung: leitung(p.leitung),
         bild: zeigen ? { datei: bild.sha256, nachweis: p.bildnachweis, alt: p.bild_alt } : null,
       };
