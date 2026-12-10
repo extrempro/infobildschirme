@@ -268,6 +268,7 @@ Folienarten haben feste Farben (Design-Bausteine: KindTag).
 - Die Redaktion wählt Vorlage, Produktion und Optionen (Anzahl Termine, Bild an/aus, Spielstätte, was bei leeren Terminen geschieht) und kann einzelne Felder überschreiben.
 - Jede Vorlage hat E2E-Tests für Grenzfälle: längster Titel, kein Bild, keine Termine, Hochformat.
 - **Umgesetzt (Etappe 2b):** „Produktion im Fokus“ (Produktion, Anzahl Termine 0–5, Bild an/aus, ohne Termine überspringen oder zeigen, eigener Titel/Untertitel) und „Heute im Spielplan“ (Spielstätte oder alle, ohne Vorstellungen Hinweis oder überspringen). Einzelheiten und Abweichungen: Entscheidungen 12/2026.
+- **Umgesetzt (0.27.0, Warnung):** Eine Fokus-Folie bekommt nur Termine der Anzeigegruppen der Gruppe in den nächsten 30 Tagen; ohne solche wird sie übersprungen (oder erscheint ohne Termine). Die Prüfung der Gruppe, der Schritt „Prüfen“ des Assistenten und die Seite der Playlist nennen das je Gruppe, ebenso Gruppen ohne Anzeigegruppen, in denen Vorlagen-Folien laufen.
 
 ### 7.5 Kampagnen (Bereich Öffentlich)
 Assistent in fünf Schritten:

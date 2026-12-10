@@ -19,6 +19,7 @@ import {
 import type { PoolClient } from 'pg';
 import { kalenderText, tageText, zeitText } from '../inhalte-text.ts';
 import { EINTRAG_SPALTEN, heuteBerlin, type EintragZeile } from './inhalte.ts';
+import { vorlagenHinweise, vorlagenZeilen, type VorlagenHinweis } from './vorlagen-pruefung.ts';
 
 export const ZEITZONE = 'Europe/Berlin';
 /** How far the week view and the check look ahead (decision 12/2026). */
@@ -65,6 +66,8 @@ export interface GruppenPlan {
   playlists: Map<string, PlaylistInfo>;
   ausnahmen: Map<string, AusnahmeInfo>;
   bildschirme: BildschirmInfo[];
+  /** Template slides that are skipped or empty in this group. */
+  vorlagen: VorlagenHinweis[];
 }
 
 /** Loads the plan of a group for [von, bis] (local dates); null if the group is not visible. */
@@ -123,6 +126,7 @@ export async function gruppenPlan(
             [k.anzeigegruppen, von, bis, OHNE_ENDE_STUNDEN],
           )
         ).rows;
+  const playlistIds = [...new Set(eintraege.map((e) => e.playlist_id))];
   const playlists = (
     await c.query<PlaylistInfo>(
       `SELECT p.id, p.name, p.ausrichtung,
@@ -136,7 +140,7 @@ export async function gruppenPlan(
                   AND NOT EXISTS (SELECT 1 FROM medien_varianten v
                                    WHERE v.medium_id = f.medium_id AND v.art = 'quer')) AS ohne_quer
          FROM playlists p WHERE p.id = ANY ($1::uuid[])`,
-      [[...new Set(eintraege.map((e) => e.playlist_id))]],
+      [playlistIds],
     )
   ).rows;
   const bildschirme = (
@@ -182,6 +186,7 @@ export async function gruppenPlan(
       ausnahmen.map((a) => [a.id, { id: a.id, name: a.name, wirkung: a.wirkung }]),
     ),
     bildschirme,
+    vorlagen: vorlagenHinweise(await vorlagenZeilen(c, playlistIds, gruppeId)),
   };
 }
 
@@ -336,7 +341,7 @@ export function woche(gp: GruppenPlan, montag: string): WochenTag[] {
 // ---------------------------------------------------------------- Check
 
 export interface Hinweis {
-  art: 'keine' | 'luecke' | 'playlist' | 'spielplan' | 'nie';
+  art: 'keine' | 'luecke' | 'playlist' | 'vorlage' | 'spielplan' | 'nie';
   schwere: 'warnung' | 'info';
   text: string;
 }
@@ -427,6 +432,9 @@ export function pruefen(gp: GruppenPlan, tage: Tag[]): Hinweis[] {
       }
     }
   }
+
+  // Template slides skipped or empty in this group.
+  for (const v of gp.vorlagen) h.push({ art: 'vorlage', schwere: v.schwere, text: v.text });
 
   // Entries from the performance schedule without performances.
   const ohneVorstellung = new Set<string>();

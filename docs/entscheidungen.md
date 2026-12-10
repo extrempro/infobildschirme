@@ -2,6 +2,14 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Warnung bei übersprungenen Vorlagen-Folien
+
+- Anlass: Eine Gruppe ohne passende Anzeigegruppe zeigte statt der Fokus-Folien nur den Rückfall, ohne Hinweis in der Verwaltung.
+- **Je Gruppe gerechnet**, mit derselben Regel wie der Manifestbau (Anzeigegruppen der Gruppe, Termine bis Ende des 30-Tage-Fensters, Produktion aktiv); nur aktuelle Zeitplan-Einträge zählen.
+- **Warnung**, wenn die Folie übersprungen wird; **Hinweis**, wenn sie ohne Termine erscheint („zeigen“). Gruppen ohne Anzeigegruppen: ein Hinweis je Gruppe und Playlist statt je Folie.
+- „Heute im Spielplan“ nur bei Gruppen ohne Anzeigegruppen – ein Tag ohne Vorstellung ist normal.
+- Hat die Produktion gar keine kommenden Termine, bleibt es beim bisherigen Hinweis an der Folie (keine doppelte Meldung).
+
 ## 2026-12 – Update jetzt einspielen
 
 - **Knopf** in der Diagnose (Reiter Wiedergabe) und **Sammelaktion** in der Flotte, nur IT, mit Bestätigung, weil der Bildschirm einige Minuten aus ist (abgestimmt).
