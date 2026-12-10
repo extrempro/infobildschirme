@@ -17,6 +17,8 @@ export interface BeispielTermin {
   subtitle?: string;
   short_notice?: string;
   musical_direction?: string;
+  tagline?: string;
+  festivals?: { festival_id: string | number; title: string; description: string }[];
 }
 
 export function beispielTermin(t: BeispielTermin = {}) {
@@ -37,10 +39,10 @@ export function beispielTermin(t: BeispielTermin = {}) {
     status: t.status ?? 'Tickets',
     status_id: t.status_id === undefined ? null : t.status_id,
     location: t.location ?? 'Spielstätte A',
-    festivals: [],
+    festivals: t.festivals ?? [],
     show_in_display_groups: t.show_in_display_groups ?? ['Anzeigegruppe 1'],
     musical_direction: t.musical_direction ?? '',
-    tagline: '',
+    tagline: t.tagline ?? '',
   };
 }
 

@@ -92,6 +92,34 @@ describe('auslesen', () => {
     expect(p.termine[0]!.ende?.toISOString()).toBe('2027-01-23T21:00:00.000Z');
   });
 
+  it('Reihe aus dem ersten Festival mit Titel, Werbezeile als Text', () => {
+    const e = auslesen(
+      beispielAntwort([
+        beispielProduktion({
+          termine: [
+            beispielTermin({
+              tagline: '<b>Zusatztermin</b>',
+              festivals: [
+                { festival_id: 1, title: ' ', description: '' },
+                { festival_id: 2, title: 'Reihe &amp; Co', description: '' },
+              ],
+            }),
+            beispielTermin({ auff_nr: '1002' }),
+          ],
+        }),
+      ]),
+    );
+    expect(e.produktionen[0]!.termine.map((t) => [t.reihe, t.werbezeile])).toEqual([
+      ['Reihe & Co', 'Zusatztermin'],
+      [null, null],
+    ]);
+    // a broken list of series does not drop the performance
+    const kaputt = beispielTermin() as Record<string, unknown>;
+    kaputt.festivals = 'kaputt';
+    const k = auslesen(beispielAntwort([beispielProduktion({ termine: [kaputt as never] })]));
+    expect(k.produktionen[0]!.termine[0]!.reihe).toBeNull();
+  });
+
   it('eigene Besetzung geht vor der im Team', () => {
     const e = auslesen(beispielAntwort([beispielProduktion({ cast: [{ Bass: ['[Name F]'] }] })]));
     expect(e.produktionen[0]!.besetzung).toEqual([{ rolle: 'Bass', namen: ['[Name F]'] }]);

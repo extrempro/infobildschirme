@@ -4,7 +4,8 @@
   // the text (title, subtitle, leading team, cast) and a column with venue and dates, the web
   // address at the foot. Portrait: image on top, dates in two columns below the text.
   // Never text on the image; the title steps down (112 → 92 → 72 px) instead of being cut;
-  // dates: as many as fit, then „+ N“.
+  // dates: as many as fit, then „+ N“. Series above the title, „Störer“ as a badge at the top
+  // of the dates column (in the text when there is no column).
   import { tick } from 'svelte';
   import { titelStufe, type FokusDaten } from '../../lib/vorlagen.ts';
 
@@ -107,6 +108,12 @@
     {/if}
     <div class="mitte">
       <div class="text">
+        {#if daten.reihe}
+          <p class="reihe" data-testid="reihe">{daten.reihe}</p>
+        {/if}
+        {#if daten.stoerer && !(termine.length > 0 || daten.spielstaette)}
+          <p class="stoerer" data-testid="stoerer">{daten.stoerer}</p>
+        {/if}
         <h1 class="titel" bind:this={titelEl} style:font-size="calc({titelPx} * var(--px))">
           {daten.titel}
         </h1>
@@ -129,6 +136,9 @@
       </div>
       {#if termine.length > 0 || daten.spielstaette}
         <div class="spalte">
+          {#if daten.stoerer}
+            <p class="stoerer" data-testid="stoerer">{daten.stoerer}</p>
+          {/if}
           {#if daten.spielstaette}
             <p class="ort">{daten.spielstaette}</p>
           {/if}
@@ -300,6 +310,29 @@
     overflow-wrap: break-word;
     hyphens: auto;
   }
+  .reihe {
+    margin-bottom: calc(-12 * var(--px));
+    font-size: calc(34 * var(--px));
+    font-weight: 600;
+    line-height: 1.2;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  /* „Störer“: white on the production's colour (contrast ≥ 4.5 : 1 is checked for the colours). */
+  .stoerer {
+    align-self: flex-start;
+    max-width: calc(420 * var(--px));
+    padding: calc(8 * var(--px)) calc(16 * var(--px));
+    background: var(--farbe);
+    color: var(--screen-ground);
+    font-size: calc(30 * var(--px));
+    font-weight: 600;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+  .hoch .stoerer {
+    max-width: none;
+  }
   .untertitel {
     margin-top: calc(-12 * var(--px));
     font-weight: var(--type-screen-subtitle-weight);
@@ -323,6 +356,11 @@
     -webkit-line-clamp: 4;
     line-clamp: 4;
     overflow: hidden;
+  }
+  /* Portrait: the line is twice as wide, 2 lines hold about as much and leave room for dates. */
+  .hoch .besetzung {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   .spalte {

@@ -2,6 +2,14 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Reihe und Störer
+
+- **Felder** (abgestimmt): Reihe aus der Liste der Reihen/Festivals am Termin (erste mit Titel), Störer aus der Werbezeile am Termin, sonst aus dem Hinweis. Die Felder kamen aus einer Suche nach typischen Störer-Texten in der Antwort der API.
+- **Je Produktion vom nächsten Termin:** Die Tafel zeigt eine Produktion, die Werte hängen am Termin; der nächste kommende Termin mit Wert ist der, um den es beim Publikum gerade geht.
+- **Keine Dopplung:** Wird der Hinweis zum Störer, entfällt er am Termin (der Player vergleicht den Text).
+- **Störer nicht auf dem Bild** (Bildschirm-Regel „nie Text auf Bildern“), sondern oben in der Terminspalte, in der Farbe der Produktion; die Farben haben mindestens 4,5 : 1 zu Weiß.
+- **Hochformat:** Besetzung auf 2 Zeilen begrenzt, sonst schnitt der Textblock die vierte Zeile mitten durch und es blieb kaum Platz für Termine.
+
 ## 2026-12 – Großansicht und Wand
 
 - **Vorschau aus dem gespeicherten Manifest:** zeigt genau das, was der Bildschirm bekommen hat (auch den Notfall), statt es neu zu berechnen; sichtbar mit dem Bildschirm (RLS), Dateien nur, wenn sie in diesem Manifest stehen. So reicht das Recht „Bildschirme“, ohne Zugriff auf alle Inhalte.
@@ -42,7 +50,7 @@ Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben
 - **Kopf, Web-Adresse:** Texte der IT, damit keine Namen ins Repo kommen. Das Logo bleibt im Image (`lokal/`).
 - **Nachweis** neben dem Bild, nicht darauf, **Besetzung** höchstens 4 Zeilen (abgestimmt).
 - **Alle Termine** (abgestimmt): für Produktionen auf Fokus-Folien alle kommenden, höchstens 60; der Player zeigt, was passt, und „+ N“. Das Fenster für alles andere bleibt 30 Tage.
-- **Reihe und Störer** (abgestimmt: aus der API): offen, bis das Feld der API feststeht.
+- **Reihe und Störer** (abgestimmt: aus der API): umgesetzt in 0.33.0, siehe „Reihe und Störer“.
 
 ## 2026-12 – Warnung bei übersprungenen Vorlagen-Folien
 

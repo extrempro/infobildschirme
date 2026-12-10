@@ -94,6 +94,8 @@ export async function abdeckung(c: PoolClient): Promise<Abdeckung[]> {
             (SELECT count(*) FROM t WHERE ende IS NOT NULL)::int AS ende,
             (SELECT count(*) FROM t WHERE terminart IS NOT NULL)::int AS terminart,
             (SELECT count(*) FROM t WHERE kartenstatus IS NOT NULL)::int AS kartenstatus,
+            (SELECT count(*) FROM t WHERE reihe IS NOT NULL)::int AS reihe,
+            (SELECT count(*) FROM t WHERE werbezeile IS NOT NULL)::int AS werbezeile,
             (SELECT count(*) FROM t WHERE cardinality(anzeigegruppen) > 0)::int AS anzeigegruppen`,
   );
   const r = rows[0]!;
@@ -157,6 +159,20 @@ export async function abdeckung(c: PoolClient): Promise<Abdeckung[]> {
       pflicht: false,
       genutzt: 'Heute, Einblendung',
       vorhanden: r.kartenstatus ?? 0,
+      von: t,
+    },
+    {
+      feld: 'Termine: Reihe',
+      pflicht: false,
+      genutzt: 'Fokus (über dem Titel)',
+      vorhanden: r.reihe ?? 0,
+      von: t,
+    },
+    {
+      feld: 'Termine: Werbezeile',
+      pflicht: false,
+      genutzt: 'Fokus (Störer; sonst der Hinweis)',
+      vorhanden: r.werbezeile ?? 0,
       von: t,
     },
     {

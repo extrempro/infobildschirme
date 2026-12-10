@@ -40,6 +40,10 @@ export interface FokusDaten {
   kopf: { links: string; rechts: string } | null;
   /** Web address at the foot. */
   fuss: string | null;
+  /** Series above the title (from 0.33.0). */
+  reihe: string | null;
+  /** „Störer“: promotional line as a badge in the dates column (from 0.33.0). */
+  stoerer: string | null;
 }
 
 export interface HeuteZeile {
@@ -80,8 +84,11 @@ function teile(d: Date, zeitzone: string) {
   };
 }
 
-function hinweis(t: SpielplanTermin): string | null {
-  const teileListe = [t.hinweis, t.kartenstatus].filter((x): x is string => !!x);
+/** Note and ticket state; a note that is already the „Störer“ is left out (no doubles). */
+function hinweis(t: SpielplanTermin, stoerer: string | null = null): string | null {
+  const teileListe = [t.hinweis === stoerer ? null : t.hinweis, t.kartenstatus].filter(
+    (x): x is string => !!x,
+  );
   return teileListe.length > 0 ? teileListe.join(' · ') : null;
 }
 
@@ -128,6 +135,7 @@ export function fokusDaten(m: Manifest, f: FokusFolie, jetzt: Date): FokusDaten 
   ];
   const d = m.darstellung;
   const einOrt = orte.length === 1;
+  const stoerer = p.stoerer ?? null;
   return {
     titel: f.titel ?? p.titel,
     untertitel: f.untertitel ?? p.untertitel,
@@ -142,13 +150,15 @@ export function fokusDaten(m: Manifest, f: FokusFolie, jetzt: Date): FokusDaten 
         wochentag: z.wochentag,
         datum: z.datum,
         uhrzeit: z.uhrzeit,
-        hinweis: hinweis(t),
+        hinweis: hinweis(t, stoerer),
         ort: einOrt ? null : t.spielstaette,
       };
     }),
     farbe: d ? farbeFuer(d.farben, p.id) : null,
     kopf: d ? kopfFuer(d.kopf, p.sparte ?? null) : null,
     fuss: d?.fuss ?? null,
+    reihe: p.reihe ?? null,
+    stoerer,
     bild:
       f.bild && p.bild
         ? {

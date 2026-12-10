@@ -107,6 +107,9 @@ interface ProduktionZeile {
   bild_hoch: Datei | null;
   bildnachweis: string | null;
   bild_alt: string | null;
+  /** Series and „Störer“ of the next performance that has one (spec 7.4). */
+  reihe: string | null;
+  stoerer: string | null;
 }
 
 interface TerminZeile {
@@ -327,7 +330,7 @@ async function darstellungBestand(pool: Pool): Promise<DarstellungBestand> {
  * Performances of the snapshot window (from today, SPIELPLAN_TAGE days) and, for productions
  * on a "Fokus" slide, all upcoming ones (at most TERMINE_MAX each, decision 12/2026).
  */
-async function spielplanLaden(pool: Pool, fokus: string[] = []): Promise<SpielplanBestand> {
+export async function spielplanLaden(pool: Pool, fokus: string[] = []): Promise<SpielplanBestand> {
   const stand = await pool.query<{ zeit: Date | null }>(
     `SELECT max(zeit) AS zeit FROM api_abrufe
       WHERE ergebnis = 'ok' AND coalesce(neu, 0) + coalesce(geaendert, 0) + coalesce(entfernt, 0) > 0`,
@@ -357,7 +360,17 @@ async function spielplanLaden(pool: Pool, fokus: string[] = []): Promise<Spielpl
     }
   >(
     `SELECT p.id, p.titel, p.untertitel, p.sparte, p.leitung, p.besetzung, p.bildnachweis, p.bild_alt,
-            b.quer, dq.groesse::text AS quer_groesse, b.hoch, dh.groesse::text AS hoch_groesse
+            b.quer, dq.groesse::text AS quer_groesse, b.hoch, dh.groesse::text AS hoch_groesse,
+            (SELECT t.reihe FROM spielplan_termine t
+              WHERE t.produktion_id = p.id AND t.beginn >= now() AND t.reihe IS NOT NULL
+              ORDER BY t.beginn, t.auff_nr LIMIT 1) AS reihe,
+            coalesce(
+              (SELECT t.werbezeile FROM spielplan_termine t
+                WHERE t.produktion_id = p.id AND t.beginn >= now() AND t.werbezeile IS NOT NULL
+                ORDER BY t.beginn, t.auff_nr LIMIT 1),
+              (SELECT t.hinweis FROM spielplan_termine t
+                WHERE t.produktion_id = p.id AND t.beginn >= now() AND t.hinweis IS NOT NULL
+                ORDER BY t.beginn, t.auff_nr LIMIT 1)) AS stoerer
        FROM spielplan_produktionen p
        LEFT JOIN spielplan_bilder b ON b.produktion_id = p.id AND b.status = 'ok'
        LEFT JOIN dateien dq ON dq.sha256 = b.quer
@@ -379,6 +392,8 @@ async function spielplanLaden(pool: Pool, fokus: string[] = []): Promise<Spielpl
       besetzung: p.besetzung,
       bildnachweis: p.bildnachweis,
       bild_alt: p.bild_alt,
+      reihe: p.reihe,
+      stoerer: p.stoerer,
       bild_quer: datei(p.quer, p.quer_groesse),
       bild_hoch: datei(p.hoch, p.hoch_groesse),
     })),
@@ -492,6 +507,8 @@ export const AB_VERSION = {
   ausnahmen: [0, 22, 0],
   /** New "Fokus" layout: look (colours, head, foot, fonts), cast, section, all dates */
   darstellung: [0, 28, 0],
+  /** Series and „Störer“ on "Fokus" slides (spec 7.4) */
+  reihe: [0, 33, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -588,7 +605,14 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
         : [];
       return { id: p.id, name: p.name, folien };
     });
-  const spielplan = spielplanFuer(b, playlists, bestand.spielplan, dateien, kann.darstellung);
+  const spielplan = spielplanFuer(
+    b,
+    playlists,
+    bestand.spielplan,
+    dateien,
+    kann.darstellung,
+    kann.reihe,
+  );
   const darstellung =
     spielplan && kann.darstellung ? darstellungFuer(bestand.darstellung, dateien) : null;
   // Image update (spec 6.6): the highest version released for the screen's ring. The
@@ -749,6 +773,7 @@ function spielplanFuer(
   sp: SpielplanBestand | null,
   dateien: Map<string, Datei>,
   neu = false,
+  mitReihe = false,
 ): Spielplan | null {
   const vorlagen = playlists.flatMap((p) => p.folien).filter((f) => f.art === 'vorlage');
   if (vorlagen.length === 0) return null;
@@ -772,6 +797,7 @@ function spielplanFuer(
         titel: p.titel,
         untertitel: p.untertitel,
         ...(neu ? { sparte: p.sparte, besetzung: besetzungText(p.besetzung) } : {}),
+        ...(mitReihe ? { reihe: p.reihe, stoerer: p.stoerer } : {}),
         leitung: leitung(p.leitung),
         bild: zeigen ? { datei: bild.sha256, nachweis: p.bildnachweis, alt: p.bild_alt } : null,
       };

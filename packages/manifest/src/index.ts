@@ -105,6 +105,11 @@ export const spielplanSchema = z.strictObject({
         sparte: text(60).nullable().optional(),
         /** Cast as one line „Mit …“ (from 0.28.0). */
         besetzung: text(3000).nullable().optional(),
+        /** Series of the next performance that has one (from 0.33.0): line above the title. */
+        reihe: text(200).nullable().optional(),
+        /** „Störer“ (from 0.33.0): promotional line of the next performance with one, else
+         *  its note; the player then leaves that note out at the date. */
+        stoerer: text(300).nullable().optional(),
         /** Image cut for this screen's orientation. */
         bild: z
           .strictObject({

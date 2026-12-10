@@ -26,6 +26,10 @@ export interface Termin {
   spielstaette: string | null;
   hinweis: string | null;
   musikalischeLeitung: string | null;
+  /** First series or festival of the performance. */
+  reihe: string | null;
+  /** Promotional line of the performance (shown as „Störer“). */
+  werbezeile: string | null;
   anzeigegruppen: string[];
 }
 
@@ -78,6 +82,8 @@ const terminSchema = z.object({
   location: text,
   show_in_display_groups: z.array(z.string()).catch([]),
   musical_direction: text,
+  tagline: text,
+  festivals: z.array(z.object({ title: text })).catch([]),
 });
 
 const produktionSchema = z.object({
@@ -240,6 +246,8 @@ function termin(roh: unknown): Termin | null {
     spielstaette: oderNull(d.location, 200),
     hinweis: oderNull(d.short_notice, 300),
     musikalischeLeitung: oderNull(d.musical_direction, 300),
+    reihe: d.festivals.map((f) => oderNull(f.title, 200)).find((x) => x !== null) ?? null,
+    werbezeile: oderNull(d.tagline, 300),
     anzeigegruppen: [...new Set(d.show_in_display_groups.map((g) => klartext(g).slice(0, 120)))]
       .filter((g) => g !== '')
       .sort(),

@@ -103,7 +103,14 @@ describe('fokusDaten', () => {
       { rolle: 'Inszenierung', namen: '[Name], [Name]' },
     ]);
     // without a look from the server (older manifest): defaults
-    expect([d.farbe, d.kopf, d.fuss, d.besetzung]).toEqual([null, null, null, null]);
+    expect([d.farbe, d.kopf, d.fuss, d.besetzung, d.reihe, d.stoerer]).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
     expect(d.termine).toEqual([
       {
         id: '101',
@@ -148,6 +155,14 @@ describe('fokusDaten', () => {
     expect(fokusDaten(m, fokus({ besetzung: false }), um('2027-01-13T12:00:00Z'))!.besetzung).toBe(
       null,
     );
+  });
+
+  it('Reihe und Störer; ein Hinweis, der schon Störer ist, fehlt am Termin', () => {
+    const m = manifest();
+    Object.assign(m.spielplan!.produktionen[0]!, { reihe: 'Reihe A', stoerer: 'Premiere' });
+    const d = fokusDaten(m, fokus(), um('2027-01-13T12:00:00Z'))!;
+    expect([d.reihe, d.stoerer]).toEqual(['Reihe A', 'Premiere']);
+    expect(d.termine[0]!.hinweis).toBe('Restkarten');
   });
 
   it('farbeFuer und kopfFuer', () => {
