@@ -1,0 +1,21 @@
+#!/bin/sh
+# Nimmt die Anzeige des Kiosks als JPEG auf (infobildschirme-screenshot.service, als Kiosk-
+# Benutzer). Das Bild landet erst vollständig unter seinem Namen (umbenennen statt schreiben).
+set -eu
+laufzeit="${INFOBILDSCHIRME_LAUFZEIT:-/run/user/$(id -u)}"
+ziel="${INFOBILDSCHIRME_BILD_DIR:-/run/infobildschirme-bild}"
+anzeige=""
+for s in "$laufzeit"/wayland-[0-9]*; do
+  case "$s" in *.lock) continue ;; esac
+  if [ -S "$s" ]; then
+    anzeige="${s##*/}"
+    break
+  fi
+done
+if [ -z "$anzeige" ]; then
+  echo "Keine laufende Anzeige (Wayland) gefunden" >&2
+  exit 1
+fi
+XDG_RUNTIME_DIR="$laufzeit" WAYLAND_DISPLAY="$anzeige" grim -t jpeg -q 80 "$ziel/.neu.jpg"
+chmod 0644 "$ziel/.neu.jpg"
+mv -f "$ziel/.neu.jpg" "$ziel/screenshot.jpg"

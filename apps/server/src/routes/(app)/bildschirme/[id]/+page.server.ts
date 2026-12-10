@@ -15,7 +15,7 @@ import {
   setMontage,
 } from '#lib/server/bildschirme.ts';
 import { MONTAGE_WERTE, montageVon } from '#lib/montage.ts';
-import { BEFEHLE } from '#lib/server/gateway/protocol.ts';
+import { STEUER_BEFEHLE } from '#lib/server/gateway/protocol.ts';
 import { handelnd, mitKontext, requireRight, type Angemeldet } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -102,7 +102,7 @@ export const actions: Actions = {
     const a = requireRight(event.locals, 'bildschirme');
     const b = await laden(a, event.params.id);
     if (!darfSteuern(a.zugriff, b)) error(403, 'Dafür fehlt dir die Berechtigung.');
-    const art = z.enum(BEFEHLE).safeParse((await event.request.formData()).get('befehl'));
+    const art = z.enum(STEUER_BEFEHLE).safeParse((await event.request.formData()).get('befehl'));
     if (!art.success) return fail(400, { fehler: 'Unbekannter Befehl.' });
     if (!b.player_id) return fail(400, { fehler: 'Dieser Bildschirm hat kein aktives Gerät.' });
     await mitKontext(a, (c) => sendBefehl(c, b, art.data, handelnd(a), clientIp(event)));

@@ -186,7 +186,15 @@ enthaelt "$quelle/container/bauen.sh" "--frisch) frisch=1; continue"
 enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "/var/lib/infobildschirme-update"
 regeln="$quelle/dateien/etc/polkit-1/rules.d/50-infobildschirme.rules"
 enthaelt "$regeln" 'action.lookup("unit") === "infobildschirme-update.service"'
-[ "$(grep -c 'action.lookup("verb") === "start"' "$regeln")" = 1 ] || fehler "polkit: start nur für den Update-Dienst"
+[ "$(grep -c 'action.lookup("verb") === "start"' "$regeln")" = 2 ] || fehler "polkit: start nur für Update- und Screenshot-Dienst"
+enthaelt "$regeln" 'action.lookup("unit") === "infobildschirme-screenshot.service"'
+# Diagnose (Spec 6.3): Bildschirmfoto als Kiosk-Benutzer, Logs über die Journal-Gruppe.
+bild="$quelle/dateien/etc/systemd/system/infobildschirme-screenshot.service"
+enthaelt "$bild" "User=kiosk"
+enthaelt "$bild" "RuntimeDirectory=infobildschirme-bild"
+enthaelt "$bild" "PrivateNetwork=yes"
+enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "SupplementaryGroups=systemd-journal"
+enthaelt "$quelle/mkosi.conf" "    grim"
 enthaelt "$quelle/dateien/etc/infobildschirme/agent.env" "INFOBILDSCHIRME_UPDATE_SOFORT=0"
 
 # 2. Mit lokalen Einstellungen und VPN-Client.
@@ -617,5 +625,28 @@ starten
 echo 45 > "$kiosk/anzeige/drehung"
 starten
 test ! -e "$kiosk/aufrufe" || fehler "ungültige Drehung angewandt"
+
+# Bildschirmfoto: findet die Anzeige, schreibt erst unter Zwischennamen, ohne Anzeige Fehler.
+schuss="$tmp/schuss"
+mkdir -p "$schuss/bin" "$schuss/lauf" "$schuss/bild"
+cat > "$schuss/bin/grim" <<'STUB'
+#!/bin/sh
+echo "$WAYLAND_DISPLAY $*" > "$SCHUSS_AUFRUF"
+for a in "$@"; do ziel="$a"; done
+printf 'jpeg' > "$ziel"
+STUB
+chmod +x "$schuss/bin/grim"
+aufnehmen() {
+  PATH="$schuss/bin:$PATH" SCHUSS_AUFRUF="$schuss/aufruf" INFOBILDSCHIRME_LAUFZEIT="$schuss/lauf" \
+    INFOBILDSCHIRME_BILD_DIR="$schuss/bild" sh "$quelle/dateien/usr/local/bin/infobildschirme-screenshot"
+}
+if aufnehmen 2> /dev/null; then fehler "Bildschirmfoto ohne Anzeige"; fi
+: > "$schuss/lauf/wayland-0.lock"
+python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$schuss/lauf/wayland-0"
+aufnehmen
+[ "$(cat "$schuss/aufruf")" = "wayland-0 -t jpeg -q 80 $schuss/bild/.neu.jpg" ] || fehler "grim: $(cat "$schuss/aufruf")"
+[ "$(cat "$schuss/bild/screenshot.jpg")" = jpeg ] || fehler "Bildschirmfoto fehlt"
+test ! -e "$schuss/bild/.neu.jpg" || fehler "Zwischendatei bleibt liegen"
+[ "$(stat -c %a "$schuss/bild/screenshot.jpg")" = 644 ] || fehler "Bildschirmfoto nicht lesbar für den Agent"
 
 echo "os-image/test.sh: alles in Ordnung"

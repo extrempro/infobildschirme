@@ -81,7 +81,7 @@ type Client struct {
 	// Metrics returns the measurements for a heartbeat.
 	Metrics func() metrics.Values
 	// Execute carries out a command and returns the result for the acknowledgement.
-	Execute func(befehl string) (ok bool, meldung string)
+	Execute func(id, befehl string) (ok bool, meldung string)
 	// OnManifest is called with the current manifest version announced by the gateway.
 	OnManifest func(version string)
 	// OnConnected reports the connection state (for logs and the status).
@@ -224,14 +224,16 @@ func (c *Client) session(ctx context.Context) error {
 		}
 		switch msg.Typ {
 		case "command":
-			ok, meldung := c.Execute(msg.Befehl)
-			ack := map[string]any{"v": 1, "typ": "ack", "id": msg.ID, "ok": ok}
-			if meldung != "" {
-				ack["meldung"] = meldung
-			}
-			if err := c.send(conn, ack); err != nil {
-				return err
-			}
+			// Outside the read loop: a screenshot or log upload takes seconds, pings must
+			// still be answered. Writes are serialised by the connection.
+			go func(id, befehl string) {
+				ok, meldung := c.Execute(id, befehl)
+				ack := map[string]any{"v": 1, "typ": "ack", "id": id, "ok": ok}
+				if meldung != "" {
+					ack["meldung"] = meldung
+				}
+				_ = c.send(conn, ack)
+			}(msg.ID, msg.Befehl)
 		case "manifest":
 			if c.OnManifest != nil {
 				c.OnManifest(msg.Version)

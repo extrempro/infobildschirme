@@ -114,6 +114,21 @@ test.describe('Flotte & Diagnose', () => {
       ereignisse.getByRole('row').filter({ hasText: '„Identifizieren“ gesendet' }),
     ).toBeVisible();
 
+    // Screenshot and logs: buttons, empty states, requests are logged.
+    await expect(page.getByRole('region', { name: 'Screenshot' })).toContainText(
+      'Noch kein Screenshot.',
+    );
+    await expect(page.getByText('Noch keine Logs angefordert.')).toBeVisible();
+    await page.getByRole('button', { name: 'Logs der letzten Stunde anfordern' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
+    await page.getByRole('button', { name: 'Neuen Screenshot anfordern' }).click();
+    await page.reload();
+    await expect(ereignisse.getByRole('row').filter({ hasText: '„Logs“ gesendet' })).toBeVisible();
+    await expect(
+      ereignisse.getByRole('row').filter({ hasText: '„Screenshot“ gesendet' }),
+    ).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+
     // Detail page links to the diagnosis.
     await page.getByRole('link', { name: 'Zum Bildschirm' }).click();
     await expect(page.getByRole('link', { name: 'Diagnose öffnen' })).toBeVisible();

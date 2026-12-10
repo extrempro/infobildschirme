@@ -38,6 +38,8 @@
     neu_laden: 'Seite neu laden',
     neu_starten: 'Player neu starten',
     identifizieren: 'Identifizieren',
+    screenshot: 'Screenshot',
+    logs: 'Logs',
   } as const;
   const ERGEBNIS_TEXT = {
     offen: 'Wartet',

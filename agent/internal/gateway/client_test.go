@@ -108,7 +108,7 @@ func newClient(t *testing.T, ca *testca.CA, g *testGateway) *Client {
 	return &Client{
 		URL: g.url(), TLS: cfg, Version: "infobildschirme-agent/test", Image: "debian-13-test",
 		Metrics: func() metrics.Values { return metrics.Values{TemperaturC: &temp, ManifestVersion: "abc"} },
-		Execute: func(b string) (bool, string) {
+		Execute: func(_, b string) (bool, string) {
 			if b == "identifizieren" {
 				return true, ""
 			}

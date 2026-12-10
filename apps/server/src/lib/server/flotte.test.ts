@@ -3,6 +3,8 @@ import {
   ereignis,
   flotteZeile,
   kennzahlen,
+  logFilter,
+  logText,
   netzAus,
   syncStand,
   wiedergabeAus,
@@ -188,5 +190,23 @@ describe('Netz und Wiedergabe aus dem Heartbeat', () => {
         wiedergabe: { zustand: 'playlist', playlist: 'Foyer', folie: 2, folien: 5 },
       }),
     ).toEqual({ zustand: 'spielt eine Playlist', playlist: 'Foyer', folie: 2, folien: 5 });
+  });
+});
+
+describe('Logs', () => {
+  const zeilen = [
+    { t: '2027-01-13T09:00:00Z', p: 6, q: 'infobildschirme-agent.service', m: 'verbunden' },
+    { t: '2027-01-13T09:00:01Z', p: 4, q: 'kernel', m: 'firmware: failed to load' },
+    { t: '2027-01-13T09:00:02Z', p: 3, q: 'iwd', m: 'Fehler' },
+  ];
+  it('filtert nach Warnungen und Fehlern', () => {
+    expect(logFilter(zeilen, 'alle')).toHaveLength(3);
+    expect(logFilter(zeilen, 'warnungen').map((z) => z.q)).toEqual(['kernel', 'iwd']);
+    expect(logFilter(zeilen, 'fehler').map((z) => z.q)).toEqual(['iwd']);
+  });
+  it('schreibt Text mit deutscher Zeit und Stufe', () => {
+    expect(logText(zeilen).split('\n')[1]).toBe(
+      '13.01.2027, 10:00:01  Warnung   kernel  firmware: failed to load',
+    );
   });
 });

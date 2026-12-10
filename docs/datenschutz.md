@@ -32,8 +32,8 @@
 | Manifeste je Bildschirm (Namen von Bildschirm, Playlists, keine Personendaten) | `manifeste` | Worker | Abspielen auf dem Player | jeweils der aktuelle Stand | in Betrieb |
 | Daten auf dem Player: Geräteschlüssel, Zertifikat, Manifest, Medien, technische Logs (journald) | Datenpartition des Players | Kopplung, Synchronisation | Abspielen ohne Netz | Medien bis 7 Tage nach der letzten Verwendung; keine Personendaten außer Abgebildeten in Medien. Datenträger-Verschlüsselung **[OFFEN]** (Pilot) | Phase 5 |
 | Verlauf der Messwerte je Bildschirm (Temperatur, Speicher, Signal, Laufzeit, Latenz; ohne Personendaten); letzter Stand von Netz (Geräte-IP, Router, VPN-Zustand) und Wiedergabe (Playlist, Folie) | `player_messwerte` | Player (Heartbeat) | Fehlersuche (Diagnose) | 14 Tage (`messwerte.bereinigen`, stündlich) | in Betrieb |
-| Screenshots der Bildschirme | `screenshots` | Player | Fehlersuche | 30 Tage | Etappe 3 |
-| Technische Logs (ohne Personendaten) | – | Player, Server | Betrieb | 14 Tage | Phase 3 |
+| Screenshots der Bildschirme (was öffentlich angezeigt wird; nur auf Anforderung der IT) | `screenshots` | Player | Fehlersuche | 30 Tage (`diagnose.bereinigen`, täglich) | in Betrieb ab 0.18.0 – Nutzung erst nach Vereinbarung mit dem Betriebsrat |
+| Technische Logs (ohne Personendaten): Logs der Player auf Anforderung der IT (eigene Dienste, VPN, Netz, Kernel-Warnungen der letzten Stunde) | `player_logs`; Server: Monitoring | Player, Server | Fehlersuche, Betrieb | 14 Tage (`diagnose.bereinigen`) | Player-Logs in Betrieb ab 0.18.0 – Nutzung erst nach Vereinbarung mit dem Betriebsrat |
 | Kürzel von Personen in Plänen (Bereich C) | `plaene` | Upload | Anzeige in Räumen für Beschäftigte | bis Ablauf der Gültigkeit **[OFFEN]** | Etappe 4 |
 
 ## 3. Technische und organisatorische Maßnahmen

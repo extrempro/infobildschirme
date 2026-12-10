@@ -63,7 +63,7 @@ Das Gerätezertifikat gilt 1 Jahr, `CN` und der URI-Name `urn:infobildschirme:pl
 
 | Typ | Inhalt |
 |---|---|
-| `command` | `{"v":1,"typ":"command","id":"<uuid>","befehl":"neu_laden" \| "neu_starten" \| "identifizieren"}` |
+| `command` | `{"v":1,"typ":"command","id":"<uuid>","befehl":"neu_laden" \| "neu_starten" \| "identifizieren" \| "screenshot" \| "logs"}` (`screenshot` und `logs` ab 0.18.0: Der Agent lädt erst hoch, dann kommt das `ack`) |
 | `manifest` | `{"v":1,"typ":"manifest","version":"<32 Hex-Zeichen>"}` – direkt nach `hello` (aktueller Stand) und bei jeder neuen Version. Weicht die Version vom geladenen Manifest ab: Manifest holen (Abschnitt 3) |
 
 ### Schließen
@@ -163,5 +163,7 @@ Verhalten: Nach HTTP 403 oder Schließen mit 4003 verbindet der Agent nicht neu 
 | Offline | keine Meldung seit mehr als 5 Minuten |
 | Noch nie verbunden | gekoppelt, aber noch keine Meldung |
 | Gesperrt | Zertifikat widerrufen |
+
+**Hochladen zu einem Befehl (ab 0.18.0, HTTPS mit mTLS):** `POST /v1/screenshot` (JPEG, höchstens 5 MB) und `POST /v1/logs` (JSON `{"zeilen":[{"t":"<RFC 3339>","p":0–7,"q":"<Dienst oder kernel>","m":"<Meldung, höchstens 400 Zeichen>"}]}`, höchstens 3.000 Zeilen, 2 MB), jeweils mit Kopf `X-Befehl: <Befehls-ID>`. Angenommen nur für einen gesendeten Befehl genau dieser Art an den Bildschirm des Players, jünger als 10 Minuten, einmal: `204`; sonst `409`, ungültig `400`, kein JPEG `415`, zu groß `413`. Logs: Journal der letzten Stunde der eigenen Dienste und der VPN-Dienste, vom Kernel nur Warnungen und schlimmer.
 
 Befehle ohne Ergebnis nach 60 Sekunden gelten in der Anzeige als „Nicht zugestellt“.

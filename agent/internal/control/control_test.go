@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,30 +61,30 @@ func TestStatusAndCommands(t *testing.T) {
 		t.Fatal("Code nach der Kopplung noch sichtbar")
 	}
 
-	if ok, _ := c.Execute("neu_laden"); !ok || c.Status().NeuLaden != 1 {
+	if ok, _ := c.Execute("id", "neu_laden"); !ok || c.Status().NeuLaden != 1 {
 		t.Fatal("neu_laden")
 	}
-	if ok, _ := c.Execute("identifizieren"); !ok || c.Status().IdentifizierenBis == nil {
+	if ok, _ := c.Execute("id", "identifizieren"); !ok || c.Status().IdentifizierenBis == nil {
 		t.Fatal("identifizieren")
 	}
 	now = now.Add(IdentifyFor + time.Second)
 	if c.Status().IdentifizierenBis != nil {
 		t.Fatal("Identifizieren endet nicht")
 	}
-	if ok, _ := c.Execute("neu_starten"); !ok {
+	if ok, _ := c.Execute("id", "neu_starten"); !ok {
 		t.Fatal("neu_starten")
 	}
 	if calls := rec.wait(t, 1); len(calls) != 1 || calls[0] != "reboot" {
 		t.Fatalf("Aufrufe: %v", calls)
 	}
-	if ok, msg := c.Execute("formatieren"); ok || msg == "" {
+	if ok, msg := c.Execute("id", "formatieren"); ok || msg == "" {
 		t.Fatal("unbekannter Befehl angenommen")
 	}
 }
 
 func TestRebootNotConfigured(t *testing.T) {
 	c := New(Enabled{}, t.Logf)
-	if ok, msg := c.Execute("neu_starten"); ok || !strings.Contains(msg, "nicht eingerichtet") {
+	if ok, msg := c.Execute("id", "neu_starten"); ok || !strings.Contains(msg, "nicht eingerichtet") {
 		t.Fatalf("ok=%v %q", ok, msg)
 	}
 }
@@ -238,5 +239,21 @@ func TestWiedergabeNurFrisch(t *testing.T) {
 	jetzt = jetzt.Add(2 * time.Minute)
 	if c.Wiedergabe(time.Minute) != nil {
 		t.Fatal("veraltete Meldung")
+	}
+}
+
+func TestDiagnoseBefehle(t *testing.T) {
+	c := New(Enabled{}, func(string, ...any) {})
+	if ok, msg := c.Execute("id", "screenshot"); ok || !strings.Contains(msg, "nicht eingerichtet") {
+		t.Fatalf("ohne Screenshot: %v %q", ok, msg)
+	}
+	var bekommen string
+	c.Screenshot = func(_ context.Context, id string) error { bekommen = id; return nil }
+	c.Logs = func(context.Context, string) error { return errors.New("Logs nicht lesbar (journalctl)") }
+	if ok, _ := c.Execute("b-1", "screenshot"); !ok || bekommen != "b-1" {
+		t.Fatalf("Screenshot: %v %q", ok, bekommen)
+	}
+	if ok, msg := c.Execute("b-2", "logs"); ok || msg != "Logs nicht lesbar (journalctl)" {
+		t.Fatalf("Logs: %v %q", ok, msg)
 	}
 }

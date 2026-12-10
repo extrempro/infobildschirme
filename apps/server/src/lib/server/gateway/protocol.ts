@@ -16,8 +16,31 @@ export const UPDATE_ZUSTAENDE = [
   'zurueckgesetzt',
 ] as const;
 
-export const BEFEHLE = ['neu_laden', 'neu_starten', 'identifizieren'] as const;
+export const BEFEHLE = [
+  'neu_laden',
+  'neu_starten',
+  'identifizieren',
+  'screenshot',
+  'logs',
+] as const;
 export type Befehl = (typeof BEFEHLE)[number];
+/** Commands at the screen page (control right); screenshot and logs only in the diagnosis (IT). */
+export const STEUER_BEFEHLE = ['neu_laden', 'neu_starten', 'identifizieren'] as const;
+
+/** Upload of the player for a diagnosis command (spec 6.3): JSON of the log lines. */
+export const logsSchema = z.strictObject({
+  zeilen: z
+    .array(
+      z.strictObject({
+        t: z.iso.datetime(),
+        p: z.number().int().min(0).max(7),
+        q: z.string().max(80),
+        m: z.string().max(400),
+      }),
+    )
+    .max(3000),
+});
+export type LogZeile = z.infer<typeof logsSchema>['zeilen'][number];
 
 const messwerteSchema = z
   .object({

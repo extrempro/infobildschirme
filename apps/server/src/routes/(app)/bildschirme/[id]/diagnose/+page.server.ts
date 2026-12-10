@@ -2,7 +2,16 @@ import { error, fail } from '@sveltejs/kit';
 import { z } from 'zod';
 import { TEMPERATUR_GRENZE_C, SIGNAL_GRENZE_DBM } from '#lib/server/bildschirm-status.ts';
 import { getBildschirm, listBefehle, sendBefehl } from '#lib/server/bildschirme.ts';
-import { diagnoseKopf, ereignisse, messwertVerlauf } from '#lib/server/flotte.ts';
+import {
+  diagnoseKopf,
+  ereignisse,
+  letzteLogs,
+  letzterScreenshot,
+  logFilter,
+  messwertVerlauf,
+  PRIORITAET_TEXT,
+  type LogFilter,
+} from '#lib/server/flotte.ts';
 import { BEFEHLE } from '#lib/server/gateway/protocol.ts';
 import { handelnd, mitKontext, requireRight, type Angemeldet } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
@@ -27,19 +36,24 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   const a = requireRight(locals, 'verwaltung');
   const b = await laden(a, params.id);
   const now = Date.now();
-  const { kopf, verlauf, log, befehle, image } = await mitKontext(a, async (c) => ({
-    kopf: await diagnoseKopf(c, b.id, now),
-    verlauf: await messwertVerlauf(c, b.id, STUNDEN),
-    log: await ereignisse(c, b.id),
-    befehle: await listBefehle(c, b.id, 5),
-    image: b.player_id
-      ? ((
-          await c.query<{ image: string | null }>('SELECT image FROM player WHERE id = $1', [
-            b.player_id,
-          ])
-        ).rows[0]?.image ?? null)
-      : null,
-  }));
+  const { kopf, verlauf, log, befehle, image, screenshot, logs } = await mitKontext(
+    a,
+    async (c) => ({
+      screenshot: await letzterScreenshot(c, b.id),
+      logs: await letzteLogs(c, b.id),
+      kopf: await diagnoseKopf(c, b.id, now),
+      verlauf: await messwertVerlauf(c, b.id, STUNDEN),
+      log: await ereignisse(c, b.id),
+      befehle: await listBefehle(c, b.id, 8),
+      image: b.player_id
+        ? ((
+            await c.query<{ image: string | null }>('SELECT image FROM player WHERE id = $1', [
+              b.player_id,
+            ])
+          ).rows[0]?.image ?? null)
+        : null,
+    }),
+  );
   if (!kopf) error(404, 'Diesen Bildschirm gibt es nicht.');
   const reiterWert = url.searchParams.get('reiter');
   const reiter = (REITER as readonly string[]).includes(reiterWert ?? '')
@@ -62,6 +76,9 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     wer: null,
     fehler: true,
   }));
+  const filterWert = url.searchParams.get('log');
+  const filter: LogFilter =
+    filterWert === 'warnungen' || filterWert === 'fehler' ? filterWert : 'alle';
   const alle = [...log, ...pausen].sort((x, y) => y.zeit.getTime() - x.zeit.getTime());
 
   return {
@@ -103,7 +120,27 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       signalGrenze: SIGNAL_GRENZE_DBM,
     },
     ereignisse: alle.slice(0, 50),
-    befehle,
+    // Without a result after 60 s the gateway did not pick the command up (as on the detail page).
+    befehle: befehle.map((x) =>
+      (x.status === 'offen' || x.status === 'gesendet') &&
+      Date.now() - x.erstellt_am.getTime() > 120_000
+        ? { ...x, status: 'nicht_zugestellt' as const, meldung: 'Keine Rückmeldung vom Player' }
+        : x,
+    ),
+    screenshot,
+    logs: logs
+      ? {
+          id: logs.id,
+          zeit: logs.zeit,
+          anzahl: logs.zeilen.length,
+          filter,
+          // Newest first, at most 500 on the page; the download has everything.
+          zeilen: logFilter(logs.zeilen, filter)
+            .reverse()
+            .slice(0, 500)
+            .map((z) => ({ ...z, stufe: PRIORITAET_TEXT[z.p] ?? String(z.p) })),
+        }
+      : null,
   };
 };
 

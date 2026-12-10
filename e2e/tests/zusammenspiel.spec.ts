@@ -223,6 +223,15 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
   }).toPass({ timeout: 45_000 });
   await page.goto(`${bildschirmUrl}/diagnose?reiter=netzwerk`);
   await expect(page.getByText(/^\d+ ms$/)).toBeVisible();
+  // Screenshot and logs reach the agent and come back with a result (on the test machine
+  // without the screenshot service usually as an error with a reason).
+  await page.getByRole('button', { name: 'Neuen Screenshot anfordern' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
+  const fern = page.getByRole('region', { name: 'Fernaktionen' });
+  await expect(fern.getByRole('listitem').filter({ hasText: 'Screenshot' }).first()).toContainText(
+    /Ausgeführt|Fehler/,
+    { timeout: 30_000 },
+  );
   await page.goto(bildschirmUrl);
 
   // 8. Locked: the gateway drops the player; it keeps playing its last state.
