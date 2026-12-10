@@ -178,6 +178,10 @@
   {@render children()}
 </main>
 
+<footer class="fuss">
+  <p class="sg-meta">Infobildschirme {data.version}</p>
+</footer>
+
 <style>
   .skip {
     position: absolute;
@@ -308,6 +312,14 @@
   main:focus {
     outline: none;
   }
+  .fuss {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 var(--space-5) var(--space-6);
+  }
+  .fuss p {
+    margin: 0;
+  }
 
   /* Narrow screens: the bar becomes a menu button, it never scrolls sideways. */
   @media (max-width: 760px) {
@@ -328,7 +340,8 @@
     }
     .kopf,
     .unter,
-    main {
+    main,
+    .fuss {
       padding-left: var(--space-3);
       padding-right: var(--space-3);
     }

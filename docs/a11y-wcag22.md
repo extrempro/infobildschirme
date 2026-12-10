@@ -15,7 +15,7 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 | Zweiter Faktor | ✅ `lokal.spec.ts` | ❌ | Passkey und Code |
 | Einladung: Passwort festlegen | ✅ `lokal.spec.ts` | ❌ | |
 | Einladung: zweiten Faktor einrichten | ✅ `lokal.spec.ts` | ❌ | QR-Code mit Schlüssel als Text |
-| Übersicht | ✅ `uebersicht.spec.ts` | ❌ | Warnung zu Zertifikaten (nur Verwaltung) als benannte Region mit Überschrift, Zustand im Text, nicht nur über Farbe |
+| Übersicht | ✅ `uebersicht.spec.ts` | ❌ | Fußzeile mit Version als `footer` (contentinfo) auf allen Seiten nach der Anmeldung; Warnung zu Zertifikaten (nur Verwaltung) als benannte Region mit Überschrift, Zustand im Text, nicht nur über Farbe |
 | Verwaltung › Benutzer, Benutzer-Detail | ✅ `lokal.spec.ts` | ❌ | |
 | Verwaltung › Einladungen | ✅ `lokal.spec.ts` | ❌ | Einmal angezeigter Link |
 | Verwaltung › SSO-Gruppen | ✅ `lokal.spec.ts` | ❌ | |

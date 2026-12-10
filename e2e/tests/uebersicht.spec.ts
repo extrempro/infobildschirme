@@ -7,6 +7,8 @@ test.describe('Übersicht', () => {
     await page.goto('/');
     await expect(page).toHaveURL(/\/anmelden$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    // No version for strangers
+    await expect(page.getByText(/Infobildschirme \d+\.\d+\.\d+/)).toHaveCount(0);
   });
 
   test('zeigt nach der Anmeldung Überschrift, Hinweis und Navigation; keine schweren Verstöße', async ({
@@ -16,6 +18,8 @@ test.describe('Übersicht', () => {
     await expect(page).toHaveTitle('Übersicht – Infobildschirme');
     await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Noch keine Bildschirme' })).toBeVisible();
+    // Version of the app in the footer, only after login
+    await expect(page.getByRole('contentinfo')).toHaveText(/^Infobildschirme \d+\.\d+\.\d+$/);
     await expectNoSeriousA11yViolations(page);
   });
 

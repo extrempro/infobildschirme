@@ -8,6 +8,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.19.2] – 2026-12-10
+
+### Hinzugefügt
+
+- Versionsnummer der App in der Fußzeile der Verwaltung („Infobildschirme 0.19.2“), nur nach der Anmeldung. Sie kommt beim Bau aus `package.json` und steckt nur im Server-Teil, nicht in den öffentlich abrufbaren Skripten.
+
 ## [0.19.1] – 2026-12-10
 
 ### Behoben
