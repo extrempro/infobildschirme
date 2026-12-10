@@ -9,6 +9,9 @@ import {
 } from '../src/index.ts';
 
 const SHA_A = 'a'.repeat(64);
+/** The fixed entry of the example (the schedule holds several kinds). */
+const fest = (m: Manifest) =>
+  m.zeitplan[0] as Extract<Manifest['zeitplan'][number], { modus: 'fest' }>;
 const SHA_B = 'b'.repeat(64);
 const PLAYLIST = '00000000-0000-4000-8000-000000000101';
 
@@ -181,10 +184,10 @@ describe('manifestPruefen', () => {
 
   it('rejects invalid times, days and checksums', () => {
     const zeit = beispiel();
-    zeit.zeitplan[0]!.von = '7:00';
+    fest(zeit).von = '7:00';
     expect(() => manifestPruefen(zeit)).toThrow();
     const tage = beispiel();
-    tage.zeitplan[0]!.tage = [1, 1];
+    fest(tage).tage = [1, 1];
     expect(() => manifestPruefen(tage)).toThrow();
     const sha = beispiel();
     sha.dateien[0]!.sha256 = 'A'.repeat(64);
@@ -204,10 +207,10 @@ describe('manifestPruefen', () => {
 
   it('allows 24:00 only as the end', () => {
     const ende = beispiel();
-    ende.zeitplan[0]!.bis = '24:00';
+    fest(ende).bis = '24:00';
     expect(() => manifestPruefen(ende)).not.toThrow();
     const start = beispiel();
-    start.zeitplan[0]!.von = '24:00';
+    fest(start).von = '24:00';
     expect(() => manifestPruefen(start)).toThrow();
   });
 });
