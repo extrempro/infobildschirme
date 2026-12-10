@@ -48,10 +48,16 @@ async function lauf(): Promise<string> {
   const r = await owner.query<{ id: string }>(
     "INSERT INTO sicherungen (art) VALUES ('kommando') RETURNING id",
   );
-  expect(await sicherungAusfuehren(owner, k, r.rows[0]!.id, () => undefined)).toBe('ok');
-  const o = await owner.query<{ ordner: string }>('SELECT ordner FROM sicherungen WHERE id = $1', [
-    r.rows[0]!.id,
-  ]);
+  const status = await sicherungAusfuehren(owner, k, r.rows[0]!.id, () => undefined);
+  const o = await owner.query<{ ordner: string; meldung: string | null }>(
+    'SELECT ordner, meldung FROM sicherungen WHERE id = $1',
+    [r.rows[0]!.id],
+  );
+  // the message says why, e.g. a tool that is missing or too old
+  expect({ status, meldung: status === 'ok' ? null : o.rows[0]!.meldung }).toEqual({
+    status: 'ok',
+    meldung: null,
+  });
   return o.rows[0]!.ordner;
 }
 
