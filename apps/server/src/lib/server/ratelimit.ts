@@ -73,5 +73,9 @@ export const erneuerungLimit = new RateLimiter(
 /** Fetching the certificate (agents poll every few seconds). */
 export const abholLimit = new RateLimiter(limitFromEnv('RATE_LIMIT_ABHOLEN_IP', 1200), WINDOW_MS);
 
+/** Code entry per person (spec 6.1), each for pairing and for swapping: codes cannot be tried out. */
+export const codeLimit = new RateLimiter(limitFromEnv('RATE_LIMIT_KOPPLUNGSCODE', 20), WINDOW_MS);
+export const tauschLimit = new RateLimiter(limitFromEnv('RATE_LIMIT_KOPPLUNGSCODE', 20), WINDOW_MS);
+
 /** Media uploads per person (spec 7.1). */
 export const uploadLimit = new RateLimiter(limitFromEnv('RATE_LIMIT_UPLOAD', 120), WINDOW_MS);

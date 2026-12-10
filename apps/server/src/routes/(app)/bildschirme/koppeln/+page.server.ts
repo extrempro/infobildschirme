@@ -10,13 +10,10 @@ import {
   KopplungsFehler,
   normaliseCode,
 } from '#lib/server/kopplung.ts';
-import { RateLimiter } from '#lib/server/ratelimit.ts';
+import { codeLimit } from '#lib/server/ratelimit.ts';
 import { clientIp } from '#lib/server/request.ts';
 import { settings } from '#lib/server/settings.ts';
 import type { Actions, PageServerLoad } from './$types';
-
-/** Code entry per person: limited, so codes cannot be tried out (spec 6.1). */
-const codeLimit = new RateLimiter(20, 15 * 60_000);
 
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'verwaltung');

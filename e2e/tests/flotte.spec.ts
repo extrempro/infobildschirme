@@ -123,7 +123,12 @@ test.describe('Flotte & Diagnose', () => {
     await expect(page.getByText('Noch keine Logs angefordert.')).toBeVisible();
     await page.getByRole('button', { name: 'Logs der letzten Stunde anfordern' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
+    // wait for the answer, otherwise the reload may cancel the request
+    const gesendet = page.waitForResponse(
+      (r) => r.request().method() === 'POST' && r.url().includes('/diagnose'),
+    );
     await page.getByRole('button', { name: 'Neuen Screenshot anfordern' }).click();
+    await gesendet;
     await page.reload();
     await expect(ereignisse.getByRole('row').filter({ hasText: '„Logs“ gesendet' })).toBeVisible();
     await expect(

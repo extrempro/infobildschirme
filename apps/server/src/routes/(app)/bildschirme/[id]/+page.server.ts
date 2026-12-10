@@ -26,15 +26,13 @@ import {
   zertifikatStand,
 } from '#lib/server/geraet.ts';
 import { KopplungsFehler } from '#lib/server/kopplung.ts';
-import { RateLimiter } from '#lib/server/ratelimit.ts';
+import { tauschLimit } from '#lib/server/ratelimit.ts';
 import { settings, type CaSettings } from '#lib/server/settings.ts';
 import { handelnd, mitKontext, requireRight, type Angemeldet } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const uuid = z.uuid();
-/** Code entry for swapping per person: limited, so codes cannot be tried out (spec 6.1). */
-const tauschLimit = new RateLimiter(20, 15 * 60_000);
 const FRISCH_TEXT =
   'Dafür brauchst du eine frische Anmeldung (höchstens 15 Minuten alt). Melde dich neu an und bestätige dann.';
 

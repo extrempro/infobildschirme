@@ -147,6 +147,8 @@ const child = spawn(process.execPath, ['build'], {
     // All test logins come from one address; the per-address limit is tested in unit tests.
     RATE_LIMIT_ANMELDUNG_IP: '100000',
     RATE_LIMIT_KOPPLUNG_IP: '100000',
+    // One IT account pairs in every project; the limiter itself is tested in unit tests.
+    RATE_LIMIT_KOPPLUNGSCODE: '100000',
   },
 });
 

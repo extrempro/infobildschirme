@@ -2,6 +2,12 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Großansicht und Wand
+
+- **Vorschau aus dem gespeicherten Manifest:** zeigt genau das, was der Bildschirm bekommen hat (auch den Notfall), statt es neu zu berechnen; sichtbar mit dem Bildschirm (RLS), Dateien nur, wenn sie in diesem Manifest stehen. So reicht das Recht „Bildschirme“, ohne Zugriff auf alle Inhalte.
+- **Wand als Text, nicht als Mini-Vorschau:** Eine eingebettete Oberfläche je Kachel wäre bei vielen Bildschirmen zu schwer für den Browser; Screenshots gibt es nur für die IT und nur auf Anforderung. Die Kachel zeigt daher den zuletzt gemeldeten Inhalt; das Bild gibt es in der Großansicht.
+- **Skalierung per Skript:** Die Oberfläche läuft in der Auflösung des Bildschirms und wird auf den Rahmen verkleinert; der Faktor wird über CSSOM gesetzt, weil die CSP keine Inline-Stile erlaubt.
+
 ## 2026-12 – Protokoll-Seite
 
 - **Nur IT:** Die Spec nennt in 12.1 eine „Bereichsverwaltung“, die Rollen in 4.2 kennen sie nicht. Die Seite hängt daher am Recht Verwaltung; RLS trennt trotzdem nach Bereich, falls später eine solche Rolle kommt.
