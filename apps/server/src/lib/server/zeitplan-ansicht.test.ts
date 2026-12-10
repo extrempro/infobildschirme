@@ -175,3 +175,10 @@ describe('Zeitreise', () => {
     expect(nacht.spuren.find((s) => s.ebene === 'abschaltzeit')!.text).toBe('Aus');
   });
 });
+
+describe('Vorschau', () => {
+  it('findet die gebaute Player-Oberfläche nur, wenn index.html da ist', async () => {
+    const { playerWebPfad } = await import('./vorschau.ts');
+    expect(playerWebPfad({ PLAYER_WEB_PFAD: '/gibt/es/nicht' })).toBeNull();
+  });
+});

@@ -77,7 +77,7 @@
     {/if}
     {#if logo && !logoDefekt}
       <div class="fuss">
-        <img class="logo" src="/logo" alt="" onerror={() => (logoDefekt = true)} />
+        <img class="logo" src="logo" alt="" onerror={() => (logoDefekt = true)} />
       </div>
     {/if}
   </div>

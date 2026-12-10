@@ -5,6 +5,8 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [svelte()],
+  // Relative paths: on the player at /, in the preview below /vorschau/player/….
+  base: './',
   build: {
     target: 'chrome120',
     assetsInlineLimit: 0,

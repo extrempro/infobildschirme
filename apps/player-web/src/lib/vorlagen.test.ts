@@ -102,7 +102,7 @@ describe('fokusDaten', () => {
       { id: '102', wochentag: 'Sa', datum: '16.1.', uhrzeit: '19:00', hinweis: null },
       { id: '103', wochentag: 'So', datum: '17.1.', uhrzeit: '16:00', hinweis: 'Ausverkauft' },
     ]);
-    expect(d.bild).toEqual({ url: `/medien/${SHA}`, nachweis: 'Foto: [Name]', alt: 'Szene' });
+    expect(d.bild).toEqual({ url: `medien/${SHA}`, nachweis: 'Foto: [Name]', alt: 'Szene' });
   });
 
   it('blendet Vergangenes aus und begrenzt die Anzahl', () => {

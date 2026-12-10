@@ -145,6 +145,15 @@
         value={data.reise.uhrzeit}
       />
     </div>
+    <fieldset class="formate">
+      <legend class="sg-field__label">Format</legend>
+      {#each ['quer', 'hoch'] as const as f (f)}
+        <label class="haken">
+          <input type="radio" name="format" value={f} checked={data.reise.format === f} />
+          {f === 'quer' ? 'Querformat' : 'Hochformat'}
+        </label>
+      {/each}
+    </fieldset>
     <button class="sg-btn sg-btn--primary">Anzeigen</button>
   </form>
   {#if data.reise.fehler}
@@ -159,6 +168,21 @@
       <span class={`chip ebene-${r.ebene}`}>{r.ebeneText}</span>
     </p>
   </div>
+  {#if data.vorschau}
+    <div class={`vorschau vorschau--${data.reise.format}`}>
+      {#key `${data.reise.zeitpunkt}|${data.reise.format}`}
+        <iframe
+          title={`Vorschau der Player-Oberfläche am ${kalenderText(r.datum)} um ${r.uhrzeit} Uhr`}
+          src={`/vorschau/player/${data.gruppe.id}/${data.reise.format}/index.html?zeit=${encodeURIComponent(data.reise.zeitpunkt)}`}
+          tabindex="-1"
+        ></iframe>
+      {/key}
+    </div>
+    <p class="sg-meta">
+      Die echte Player-Oberfläche mit den Inhalten dieser Gruppe; sie läuft ab dem gewählten
+      Zeitpunkt weiter. Ohne Ton, ohne Notfall.
+    </p>
+  {/if}
   <table class="ebenen-tabelle">
     <caption class="vh">Was jede Ebene zu diesem Zeitpunkt sagt</caption>
     <thead>
@@ -334,6 +358,67 @@
     border-radius: var(--radius-pill);
     font-size: var(--type-chip-size);
     line-height: var(--type-chip-line);
+  }
+  .formate {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .haken {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--size-touch);
+  }
+  .haken input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent);
+  }
+  /* The UI renders at the screen's size and is scaled down (1920 × 1080 or 1080 × 1920). */
+  .vorschau {
+    position: relative;
+    overflow: hidden;
+    background: var(--preview-ground);
+    border-radius: var(--radius-md);
+    margin-bottom: var(--space-2);
+  }
+  .vorschau iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border: 0;
+    transform-origin: 0 0;
+  }
+  .vorschau--quer {
+    width: 480px;
+    height: 270px;
+  }
+  .vorschau--quer iframe {
+    width: 1920px;
+    height: 1080px;
+    transform: scale(0.25);
+  }
+  .vorschau--hoch {
+    width: 216px;
+    height: 384px;
+  }
+  .vorschau--hoch iframe {
+    width: 1080px;
+    height: 1920px;
+    transform: scale(0.2);
+  }
+  @media (max-width: 560px) {
+    .vorschau--quer {
+      width: 288px;
+      height: 162px;
+    }
+    .vorschau--quer iframe {
+      transform: scale(0.15);
+    }
   }
   .ebenen-tabelle {
     width: 100%;

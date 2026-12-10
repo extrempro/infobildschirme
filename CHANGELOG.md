@@ -8,6 +8,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.24.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Vorschau in der Zeitreise:** Unter dem Ergebnis läuft die echte Player-Oberfläche mit den Inhalten der Gruppe, ab dem gewählten Zeitpunkt, quer oder hoch.
+
+### Geändert
+
+- Die Player-Oberfläche nutzt relative Pfade, damit sie auch in der Verwaltung läuft. Auf den Playern ändert sich nichts.
+- Das Server-Image enthält die gebaute Player-Oberfläche (`PLAYER_WEB_PFAD`).
+
 ## [0.23.1] – 2026-12-10
 
 ### Behoben

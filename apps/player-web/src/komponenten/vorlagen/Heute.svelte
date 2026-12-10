@@ -4,6 +4,7 @@
   // fit: pages („Seite 1 von 2“) share the display time of the slide, never scrolling.
   import { onMount } from 'svelte';
   import { seiten, type HeuteDaten } from '../../lib/vorlagen.ts';
+  import { jetzt as uhrJetzt } from '../../lib/uhr.ts';
   import { uhrzeit } from '../../lib/wiedergabe.ts';
 
   let {
@@ -13,7 +14,7 @@
     dauer_ms,
   }: { daten: HeuteDaten; hoch: boolean; zeitzone: string; dauer_ms: number } = $props();
 
-  let jetzt = $state(new Date());
+  let jetzt = $state(uhrJetzt());
 
   /** Rows per page at 1920 × 1080 and 1080 × 1920. */
   const JE_SEITE = { quer: 8, hoch: 16 };
@@ -23,7 +24,7 @@
   const aktuell = $derived(liste[Math.min(seite, liste.length - 1)] ?? []);
 
   onMount(() => {
-    const uhr = setInterval(() => (jetzt = new Date()), 1000);
+    const uhr = setInterval(() => (jetzt = uhrJetzt()), 1000);
     const n = liste.length;
     const takt =
       n > 1

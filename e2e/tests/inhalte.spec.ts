@@ -138,6 +138,23 @@ test.describe('Inhalte und Zeitpläne', () => {
     await expect(bereich.getByLabel('Aus ab')).toHaveValue('23:00');
     await expectNoSeriousA11yViolations(page);
 
+    // Time travel with the player UI: the images of the playlist play in the frame.
+    await bereich.getByRole('link', { name: `Woche, Prüfung und Zeitreise für ${gruppe}` }).click();
+    const reise = page.getByRole('region', { name: 'Zeitreise' });
+    await reise.getByLabel('Uhrzeit').fill('12:00');
+    await reise.getByLabel('Querformat').check();
+    await reise.getByRole('button', { name: 'Anzeigen' }).click();
+    const rahmen = page.frameLocator('iframe[title^="Vorschau der Player-Oberfläche"]');
+    await expect(rahmen.getByTestId('wiedergabe')).toBeVisible();
+    await expect
+      .poll(() =>
+        rahmen
+          .locator('img')
+          .first()
+          .evaluate((i) => (i as HTMLImageElement).naturalWidth),
+      )
+      .toBe(1920);
+
     // The playlist shows its assignment.
     await page.goto('/inhalte/playlists');
     await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('1 Eintrag');
@@ -311,6 +328,19 @@ test.describe('Inhalte und Zeitpläne', () => {
     await reise.getByLabel('Uhrzeit').fill('23:00');
     await reise.getByRole('button', { name: 'Anzeigen' }).click();
     await expect(reise.getByRole('status')).toContainText('23:00 Uhr: Rückfall');
+    // The real player UI in the frame, from the chosen moment
+    const rahmen = page.frameLocator('iframe[title^="Vorschau der Player-Oberfläche"]');
+    await expect(rahmen.getByTestId('rueckfall')).toBeVisible();
+    await expect(rahmen.getByTestId('rueckfall')).toContainText('23:0');
+    await reise.getByLabel('Hochformat').check();
+    await reise.getByRole('button', { name: 'Anzeigen' }).click();
+    await expect(page.locator('.vorschau--hoch iframe')).toBeVisible();
+    await expect(rahmen.getByTestId('rueckfall')).toBeVisible();
+    // Groups that are not visible: nothing
+    const fremd = await page.request.get(
+      '/vorschau/player/00000000-0000-4000-8000-000000000999/quer/api/manifest',
+    );
+    expect(fremd.status()).toBe(404);
     await expectNoSeriousA11yViolations(page);
   });
 

@@ -18,6 +18,7 @@
     type Lebenszeichen,
     type Status,
   } from './lib/api.ts';
+  import { jetzt as uhrJetzt } from './lib/uhr.ts';
   import { anzeigeFuer, playlistSchluessel } from './lib/wiedergabe.ts';
 
   const STATUS_MS = 2000;
@@ -28,7 +29,7 @@
 
   let status = $state<Status | null>(null);
   let manifest = $state<Manifest | null>(null);
-  let jetzt = $state(new Date());
+  let jetzt = $state(uhrJetzt());
   let leerBis = $state(0);
   let versuch = $state(0);
 
@@ -113,7 +114,7 @@
     // The start screen (index.html) stays until the agent has answered once – or not:
     // then the fallback shows instead of an endless "Anzeige startet".
     void abfragen().finally(() => document.getElementById('start')?.remove());
-    const uhr = setInterval(() => (jetzt = new Date()), 1000);
+    const uhr = setInterval(() => (jetzt = uhrJetzt()), 1000);
     const abfrage = setInterval(() => void abfragen(), STATUS_MS);
     const leben = setInterval(melden, LEBENSZEICHEN_MS);
     return () => {
@@ -124,7 +125,7 @@
   });
 
   function leer() {
-    leerBis = Date.now() + LEER_MS;
+    leerBis = uhrJetzt().getTime() + LEER_MS;
     versuch += 1;
   }
 </script>

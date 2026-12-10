@@ -15,7 +15,7 @@ export interface Status {
 const TIMEOUT_MS = 5000;
 
 export async function statusHolen(): Promise<Status> {
-  const r = await fetch('/api/status', {
+  const r = await fetch('api/status', {
     cache: 'no-store',
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -25,7 +25,7 @@ export async function statusHolen(): Promise<Status> {
 
 /** Active manifest, checked against the schema; null when the agent has none. */
 export async function manifestHolen(): Promise<Manifest | null> {
-  const r = await fetch('/api/manifest', {
+  const r = await fetch('api/manifest', {
     cache: 'no-store',
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -49,7 +49,7 @@ export async function lebenszeichen(
   zustand: Lebenszeichen,
   stand?: WiedergabeStand | null,
 ): Promise<void> {
-  await fetch('/api/lebenszeichen', {
+  await fetch('api/lebenszeichen', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ zustand, ...(stand ?? {}) }),
@@ -94,7 +94,7 @@ export interface Schritt {
 }
 
 export async function diagnoseHolen(): Promise<Diagnose> {
-  const r = await fetch('/api/diagnose', {
+  const r = await fetch('api/diagnose', {
     cache: 'no-store',
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -104,7 +104,7 @@ export async function diagnoseHolen(): Promise<Diagnose> {
 
 /** Runs the active tests (DNS, VPN server, admin server) and answers like diagnoseHolen. */
 export async function diagnosePruefen(): Promise<Diagnose> {
-  const r = await fetch('/api/diagnose/pruefen', {
+  const r = await fetch('api/diagnose/pruefen', {
     method: 'POST',
     cache: 'no-store',
     signal: AbortSignal.timeout(20_000),
