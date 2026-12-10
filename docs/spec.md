@@ -145,7 +145,7 @@ Nach dem Baustein „Anmeldung“ der Design-Bausteine: links dunkle Fläche mit
 **Erstkopplung**
 1. Ein neuer Player ohne Zertifikat zeigt am Display einen **Kopplungscode** (6 Zeichen aus `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, ohne verwechselbare Zeichen) und erzeugt im TPM ein Schlüsselpaar (EC P-256).
 2. Der Agent meldet sich am Kopplungs-Endpunkt (TLS nur serverseitig) mit Code, Zertifikatsanfrage (CSR) und der **Gerätekennung des TPM** (Hash des Endorsement-Schlüssels).
-3. Die Verwaltung gibt den Code ein und legt Name, Standort, Gruppe, Montage (Ausrichtung und Drehung) und ggf. Mandant fest. Die Montage lässt sich am Bildschirm später ändern (IT); vor der Kopplung zeigt der Player ungedreht.
+3. Die Verwaltung gibt den Code ein und legt Name, Standort, Gruppe, Montage (Ausrichtung und Drehung) und ggf. Mandant fest. Montage und Gruppe lassen sich am Bildschirm später ändern (IT; eine Gruppe eines anderen Bereichs nimmt den Bildschirm in diesen Bereich mit, Protokoll „Gruppe geändert“); vor der Kopplung zeigt der Player ungedreht. Die Seite Zeitpläne nennt je Gruppe ihre Bildschirme.
 4. Der Server signiert die CSR mit der Zwischen-CA (Gültigkeit **1 Jahr**), speichert die Gerätekennung am Bildschirm und der Agent verbindet sich danach per mTLS. Der Agent holt Zertifikat, Wurzel-Zertifikat und Gateway-Adresse mit einem Abhol-Token ab, das er bei der Anfrage erhalten hat; das Zertifikat wird nur einmal ausgegeben.
 
 **Automatische Erneuerung**

@@ -1,7 +1,12 @@
 // Mounting of a display (migration 0009): orientation and rotation belong together, a
 // change is logged and reaches the manifest.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { getBildschirm, retireBildschirm, setMontage } from '../../src/lib/server/bildschirme.ts';
+import {
+  getBildschirm,
+  retireBildschirm,
+  setGruppe,
+  setMontage,
+} from '../../src/lib/server/bildschirme.ts';
 import { withContext } from '../../src/lib/server/db/context.ts';
 import { bestandLaden, manifestFuer } from '../../src/lib/server/manifest/bauen.ts';
 import { createTestDb, type TestDb } from './setup.ts';
@@ -67,6 +72,39 @@ describe('Montage', () => {
       ausrichtung: 'hoch',
       drehung: 270,
     });
+  });
+
+  it('Gruppe wechseln: auch in einen anderen Bereich, mit Protokoll und neuem Manifest', async () => {
+    const ctx = { bereiche: [b.bereich_id], voll: true, standorte: [] };
+    const intern = (
+      await db.owner.query<{ id: string }>("SELECT id FROM bereiche WHERE kuerzel = 'intern'")
+    ).rows[0]!.id;
+    const ziel = (
+      await db.owner.query<{ id: string }>(
+        "INSERT INTO gruppen (bereich_id, name) VALUES ($1, 'Kantine') RETURNING id",
+        [intern],
+      )
+    ).rows[0]!.id;
+    const vorher = (await withContext(db.appPool, ctx, (c) => getBildschirm(c, b.id)))!;
+    const voll = { bereiche: [b.bereich_id, intern], voll: true, standorte: [] };
+    const name = await withContext(db.appPool, voll, (c) => setGruppe(c, vorher, ziel, it_, null));
+    expect(name).toBe('Kantine');
+    const r = await db.owner.query('SELECT gruppe_id, bereich_id FROM bildschirme WHERE id = $1', [
+      b.id,
+    ]);
+    expect(r.rows[0]).toEqual({ gruppe_id: ziel, bereich_id: intern });
+    const a = await db.owner.query(
+      "SELECT details FROM audit_log WHERE aktion = 'gruppe_geaendert'",
+    );
+    expect(a.rows[0]!.details).toMatchObject({ vorher: vorher.gruppe, nachher: 'Kantine' });
+    await expect(
+      withContext(db.appPool, voll, (c) =>
+        setGruppe(c, vorher, '00000000-0000-4000-8000-0000000000aa', it_, null),
+      ),
+    ).rejects.toThrow('Diese Gruppe gibt es nicht');
+    // back, so the next test finds the screen in its area
+    const jetzt = (await withContext(db.appPool, voll, (c) => getBildschirm(c, b.id)))!;
+    await withContext(db.appPool, voll, (c) => setGruppe(c, jetzt, vorher.gruppe_id, it_, null));
   });
 
   it('Ausmustern sperrt das Gerät, blendet den Bildschirm aus und protokolliert', async () => {

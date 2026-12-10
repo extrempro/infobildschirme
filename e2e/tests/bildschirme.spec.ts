@@ -85,6 +85,29 @@ test.describe('Bildschirme koppeln und steuern', () => {
     await expect(montage.getByLabel('Hochformat, um 270° gedreht')).toBeChecked();
     await expect(page.getByText('Hochformat, um 270° gedreht').first()).toBeVisible();
 
+    // Group: the IT moves the screen; the schedule page lists it under the new group.
+    const detail = page.url();
+    const zweite = `${gruppe} B`;
+    await page.goto('/bildschirme/gruppen');
+    await page.getByLabel('Name', { exact: true }).fill(zweite);
+    await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
+    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await expect(page.getByRole('row', { name: new RegExp(zweite) })).toBeVisible();
+    await page.goto(detail);
+    const bereichGruppe = page.getByRole('region', { name: 'Gruppe', exact: true });
+    const wert = await bereichGruppe.locator('option', { hasText: zweite }).getAttribute('value');
+    await bereichGruppe.getByLabel('Gruppe des Bildschirms').selectOption(wert!);
+    await bereichGruppe.getByRole('button', { name: 'Speichern' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: `die Zeitpläne von „${zweite}“` }),
+    ).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await page.goto('/zeitplaene');
+    await expect(page.getByRole('region', { name: zweite, exact: true })).toContainText(
+      `1 Bildschirm: ${name} (S-`,
+    );
+    await page.goto(detail);
+
     // The player fetches its certificate exactly once.
     const abgeholt = (await (
       await request.post('/api/player/v1/kopplung/abholen', { data: { abholToken } })
@@ -115,7 +138,6 @@ test.describe('Bildschirme koppeln und steuern', () => {
     await expect(page.getByRole('button', { name: 'Identifizieren' })).toHaveCount(0);
 
     // Retire: gone from the list, detail page 404
-    const detail = page.url();
     await page.getByRole('button', { name: 'Bildschirm ausmustern' }).click();
     await expect(page.getByRole('dialog', { name: 'Bildschirm ausmustern?' })).toBeVisible();
     await expectNoSeriousA11yViolations(page);

@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.15.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Gruppe eines Bildschirms ändern** (nur Verwaltung): auf der Detailseite; die Gruppe bestimmt die Zeitpläne. Eine Gruppe eines anderen Bereichs nimmt den Bildschirm mit; der Wechsel steht im Protokoll.
+- **Zeitpläne** nennen je Gruppe ihre Bildschirme mit Kürzel.
+
 ## [0.14.0] – 2026-12-09
 
 ### Hinzugefügt

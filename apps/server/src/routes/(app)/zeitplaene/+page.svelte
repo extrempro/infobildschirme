@@ -66,9 +66,9 @@
   <section class="karte" aria-labelledby={`gruppe-${g.id}`}>
     <h2 id={`gruppe-${g.id}`}>{g.name}</h2>
     <p class="sg-meta unter-titel">
-      {data.mehrereBereiche ? `${g.bereich} · ` : ''}{g.bildschirme === 1
-        ? '1 Bildschirm'
-        : `${g.bildschirme} Bildschirme`}
+      {data.mehrereBereiche ? `${g.bereich} · ` : ''}{g.bildschirme === 0
+        ? 'Noch kein Bildschirm in dieser Gruppe'
+        : `${g.bildschirme === 1 ? '1 Bildschirm' : `${g.bildschirme} Bildschirme`}: ${g.bildschirmNamen.join(', ')}`}
     </p>
 
     {#if warnung && warnung.gruppe === g.id}

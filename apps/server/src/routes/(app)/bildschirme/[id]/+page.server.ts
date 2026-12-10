@@ -6,9 +6,11 @@ import {
   BildschirmFehler,
   getBildschirm,
   kuerzel,
+  listGruppenMitAnzahl,
   listBefehle,
   lockPlayer,
   retireBildschirm,
+  setGruppe,
   sendBefehl,
   setMontage,
 } from '#lib/server/bildschirme.ts';
@@ -33,6 +35,9 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const a = requireRight(locals, 'bildschirme');
   const b = await laden(a, params.id);
   const befehle = await mitKontext(a, (c) => listBefehle(c, b.id));
+  const verwaltung = darf(a.zugriff, 'verwaltung');
+  const gruppen = verwaltung ? await mitKontext(a, (c) => listGruppenMitAnzahl(c)) : [];
+  const mehrereBereiche = new Set(gruppen.map((g) => g.bereich_id)).size > 1;
   const s = bildschirmStatus({
     letzterHeartbeat: b.letzter_heartbeat,
     messwerte: b.messwerte,
@@ -45,6 +50,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       kuerzel: kuerzel(b.nummer),
       name: b.name,
       gruppe: b.gruppe,
+      gruppeId: b.gruppe_id,
       standort: b.standort,
       ausrichtung: b.ausrichtung,
       montage: montageVon(b.ausrichtung, b.drehung),
@@ -80,6 +86,13 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     darfSperren: darf(a.zugriff, 'verwaltung') && !!b.player_id,
     darfMontage: darf(a.zugriff, 'verwaltung'),
     darfAusmustern: darf(a.zugriff, 'verwaltung'),
+    // Groups to move the screen to (only the IT); with the area if there are several.
+    gruppen: gruppen.map((g) => ({
+      id: g.id,
+      name: mehrereBereiche
+        ? `${g.name} (${a.zugriff.bereiche.find((x) => x.id === g.bereich_id)?.name ?? ''})`
+        : g.name,
+    })),
   };
 };
 
@@ -107,6 +120,23 @@ export const actions: Actions = {
       throw err;
     }
     return { toast: 'Gespeichert. Das Gerät dreht die Anzeige mit dem nächsten Manifest.' };
+  },
+
+  gruppe: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const b = await laden(a, event.params.id);
+    const g = uuid.safeParse((await event.request.formData()).get('gruppe'));
+    if (!g.success) return fail(400, { fehler: 'Wähle eine Gruppe.' });
+    let name: string;
+    try {
+      name = await mitKontext(a, (c) => setGruppe(c, b, g.data, handelnd(a), clientIp(event)));
+    } catch (err) {
+      if (err instanceof BildschirmFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    return {
+      toast: `Gespeichert. Der Bildschirm zeigt mit dem nächsten Manifest die Zeitpläne von „${name}“.`,
+    };
   },
 
   sperren: async (event) => {
