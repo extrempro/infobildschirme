@@ -90,7 +90,7 @@ export function computeAccess(
   };
 }
 
-export type Recht = 'verwaltung' | 'angemeldet' | 'bildschirme' | 'inhalte';
+export type Recht = 'verwaltung' | 'angemeldet' | 'bildschirme' | 'inhalte' | 'notfall';
 
 /** Roles that edit contents of an area (spec 4.2). */
 export const REDAKTIONS_ROLLEN = ['redaktion', 'lokale_redaktion'] as const;
@@ -109,6 +109,15 @@ export function inhaltsBereiche(zugriff: Zugriff): string[] {
   return zugriff.kontext.bereiche.filter((b) => eigene.has(b));
 }
 
+/** Areas in which the person may trigger an emergency (IT: all; else role „Notfall“). */
+export function notfallBereiche(zugriff: Zugriff): string[] {
+  if (zugriff.voll) return zugriff.bereiche.map((b) => b.id);
+  const eigene = new Set(
+    zugriff.rollen.filter((r) => r.rolle === 'notfall' && r.bereich_id).map((r) => r.bereich_id),
+  );
+  return zugriff.bereiche.filter((b) => eigene.has(b.id)).map((b) => b.id);
+}
+
 /** Database context for contents: only the areas from inhaltsBereiche, no locations. */
 export function inhaltsKontext(zugriff: Zugriff): DbContext {
   return { bereiche: inhaltsBereiche(zugriff), voll: zugriff.voll, standorte: [] };
@@ -125,6 +134,9 @@ export function darf(zugriff: Zugriff | null | undefined, recht: Recht): boolean
     case 'bildschirme':
       // See screens: every role with an area or a location.
       return zugriff.voll || zugriff.bereiche.length > 0 || zugriff.standorte.length > 0;
+    case 'notfall':
+      // Trigger and end emergencies (spec 10): the IT and the role „Notfall auslösen“.
+      return zugriff.voll || zugriff.rollen.some((r) => r.rolle === 'notfall');
     case 'inhalte':
       // Any editorial role; the area is checked per action (inhaltsBereiche).
       return (

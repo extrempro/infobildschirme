@@ -3,7 +3,10 @@ import { planAus, type Manifest, type Playlist } from '@infobildschirme/manifest
 import { aufloesen } from '@infobildschirme/schedule';
 
 export type Anzeige =
-  { art: 'aus' } | { art: 'rueckfall' } | { art: 'playlist'; playlist: Playlist };
+  | { art: 'notfall'; text: string }
+  | { art: 'aus' }
+  | { art: 'rueckfall' }
+  | { art: 'playlist'; playlist: Playlist };
 
 /**
  * Shutdown time → off; a scheduled playlist with slides → that playlist; otherwise the
@@ -12,6 +15,7 @@ export type Anzeige =
 export function anzeigeFuer(manifest: Manifest | null, jetzt: Date): Anzeige {
   if (!manifest) return { art: 'rueckfall' };
   const ergebnis = aufloesen(planAus(manifest), jetzt);
+  if (ergebnis.art === 'notfall') return { art: 'notfall', text: ergebnis.text };
   if (ergebnis.art === 'aus') return { art: 'aus' };
   if (ergebnis.art === 'playlist') {
     const playlist = manifest.playlists.find((p) => p.id === ergebnis.playlist_id);

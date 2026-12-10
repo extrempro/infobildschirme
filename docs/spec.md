@@ -354,6 +354,7 @@ Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, d
 - Knopf „Notfall“ in der Kopfzeile für berechtigte Rollen. Wahl von Bereich, Ziel (alle Bildschirme des Bereichs, Standort, Gruppe) und Text (vordefinierte Texte, z. B. „Bitte verlassen Sie das Gebäude …“).
 - Bestätigung, dann sofort über das Gateway; Darstellung vollflächig (Design-Bausteine: `screen-emergency`), kein Wechsel, kein Logo.
 - Bleibt, bis jemand „Notfall beenden“ wählt. Auslösen und Beenden mit Text, Ziel und Dauer im Protokoll.
+- Umsetzung (12/2026): Vorlagen-Texte pflegt die IT (Verwaltung › Notfall-Texte); wer die Rolle „Notfall auslösen“ hat, kann zusätzlich frei schreiben (höchstens 300 Zeichen, Vorschau im Bildschirm-Format vor der Bestätigung). Vor dem Auslösen nennt die Prüfung die betroffenen Bildschirme und wie viele gerade nicht verbunden sind oder eine Player-Version vor 0.20.0 haben (die zeigen den Notfall nicht). Aktive Notfälle stehen als Band auf jeder Seite der Verwaltung für alle, die den Bereich sehen. Auf dem Player schaltet ein Notfall das Display ein, auch in der Abschaltzeit und nach „Display aus“. Weg zum Player: Manifest (Worker, gebündelt) – in der Regel wenige Sekunden.
 - Die Einblendung **ergänzt** die Alarmierung und ersetzt sie nie. Abstimmung mit Brandschutz und Sicherheitsbeauftragten vor dem Pilot.
 
 ## 11. Übersicht (Startseite)
@@ -477,7 +478,8 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | `manifeste` | bildschirm_id, Version, Inhalt, Signatur, Zertifikat (aktueller Stand je Bildschirm) |
 | `screenshots` | bildschirm_id, befehl_id, Zeit, JPEG (in der Datenbank; Löschung nach 30 Tagen) |
 | `player_logs` | bildschirm_id, befehl_id, Zeit, Zeilen (Zeit, Stufe, Quelle, Meldung; Löschung nach 14 Tagen) |
-| `notfaelle` | Bereich, Ziel, Text, von, bis |
+| `notfaelle` | Bereich, Ziel (Bereich, Standort, Gruppe), Text, ausgelöst von/am, beendet von/am (nicht löschbar) |
+| `notfall_texte` | Titel, Text, Reihenfolge (Vorlagen, pflegt die IT) |
 | `audit_log` | Zeit, Person, Bereich, Modul, Aktion, Objekt, Ergebnis, Details, IP gekürzt |
 | `sicherungen` | Zeit, Art, Größen, Kopie außer Haus, Status, Prüfsummen |
 | `einstellungen` | Aufbewahrung, Sicherung, Kopie außer Haus, Restore-Test, CA-Prüfung |
@@ -486,7 +488,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | Etappe | Inhalt | Ergebnis |
 |---|---|---|
 | 1 ✅ (12/2026) | Grundgerüst (Monorepo, CI, Design-Tokens), Anmeldung (SSO und lokal mit zweitem Faktor), Bereiche und Rollen mit RLS, Bildschirme koppeln, Player-Image mit Agent, eine Playlist aus Bildern und Videos offline abspielen, Protokoll-Grundlage; nachgezogen: automatische Erneuerung von Gateway- und Manifest-Zertifikat | Ein gekoppelter Player spielt eine Playlist, auch ohne Netz |
-| 2 (2a ✅, 2b ✅) | Spielplan-API mit Feldzuordnung und Plausibilitätsprüfung (2a), Vorlagen „Fokus“ und „Heute“ (2b), Layouts und Zonen, Zeitpläne mit Ebenen, Abschaltzeit, Ausnahmen, Prüfung, Notfall | **Pilot im Foyer** |
+| 2 (2a ✅, 2b ✅, Notfall ✅) | Spielplan-API mit Feldzuordnung und Plausibilitätsprüfung (2a), Vorlagen „Fokus“ und „Heute“ (2b), Layouts und Zonen, Zeitpläne mit Ebenen, Abschaltzeit, Ausnahmen, Prüfung, Notfall | **Pilot im Foyer** |
 | 3 | Kampagnen, automatische Erneuerung der Gerätezertifikate, Neu koppeln und Gerät tauschen, Großansicht mit Screenshot, Wandansicht, Flotte & Diagnose, Updates in Ringen (A/B-Images vorgezogen, siehe 6.6), Datensicherung, Protokoll-Seite vollständig | Betrieb durch die IT möglich |
 | 4 | Bereich Intern (Intranet, Mandanten), Bereich C (Excel- und PDF-Import), weitere Vorlagen | alle Bereiche |
 | 5 | Rollout in Ringen auf alle Bildschirme, ISO 9241-11-Messung, Version 1.0 | Version 1.0 |

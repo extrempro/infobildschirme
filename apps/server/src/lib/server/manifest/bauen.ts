@@ -23,6 +23,8 @@ export const ZEITZONE = 'Europe/Berlin';
 
 interface BildschirmZeile {
   id: string;
+  bereich_id: string;
+  standort_id: string;
   nummer: number;
   name: string;
   ausrichtung: 'quer' | 'hoch';
@@ -107,6 +109,16 @@ export interface SpielplanBestand {
   termine: TerminZeile[];
 }
 
+export interface NotfallZeile {
+  id: string;
+  bereich_id: string;
+  ziel_art: 'bereich' | 'standort' | 'gruppe';
+  standort_id: string | null;
+  gruppe_id: string | null;
+  text: string;
+  ausgeloest_am: Date;
+}
+
 export interface Bestand {
   bildschirme: BildschirmZeile[];
   eintraege: EintragZeile[];
@@ -116,6 +128,8 @@ export interface Bestand {
   spielplan: SpielplanBestand | null;
   /** Released image updates (spec 6.6); empty without. */
   updates: Freigabe[];
+  /** Active emergencies (spec 10); missing = none. */
+  notfaelle?: NotfallZeile[];
 }
 
 /** Days of performances in the snapshot (spec 6.7). */
@@ -123,7 +137,7 @@ export const SPIELPLAN_TAGE = 30;
 
 export async function bestandLaden(pool: Pool): Promise<Bestand> {
   const bildschirme = await pool.query<BildschirmZeile>(
-    `SELECT b.id, b.nummer, b.name, b.ausrichtung, b.drehung, b.aufloesung, b.gruppe_id,
+    `SELECT b.id, b.bereich_id, b.standort_id, b.nummer, b.name, b.ausrichtung, b.drehung, b.aufloesung, b.gruppe_id,
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(g.abschalt_bis, 'HH24:MI') AS abschalt_bis,
             g.abschalt_wochenende, g.anzeigegruppen, p.version AS player_version, b.update_ring
@@ -171,6 +185,12 @@ export async function bestandLaden(pool: Pool): Promise<Bestand> {
     vorlagen: vorlagen.rows,
     spielplan: vorlagen.rows.length > 0 ? await spielplanLaden(pool) : null,
     updates: [],
+    notfaelle: (
+      await pool.query<NotfallZeile>(
+        `SELECT id, bereich_id, ziel_art, standort_id, gruppe_id, text, ausgeloest_am
+           FROM notfaelle WHERE beendet_am IS NULL ORDER BY ausgeloest_am DESC, id`,
+      )
+    ).rows,
   };
 }
 
@@ -307,6 +327,8 @@ export const AB_VERSION = {
   drehung: [0, 8, 0],
   /** Image updates over the gateway */
   update: [0, 12, 0],
+  /** Emergency display (spec 10) */
+  notfall: [0, 20, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -330,6 +352,24 @@ export function faehigkeiten(version: string | null): Faehigkeiten {
   return Object.fromEntries(
     Object.entries(AB_VERSION).map(([k, ab]) => [k, mindestens(ab)]),
   ) as Faehigkeiten;
+}
+
+/** The newest active emergency that targets the screen (area, location or group). */
+export function notfallFuer(
+  b: Pick<BildschirmZeile, 'bereich_id' | 'standort_id' | 'gruppe_id'>,
+  notfaelle: readonly NotfallZeile[],
+): NotfallZeile | null {
+  return (
+    [...notfaelle]
+      .sort((x, y) => y.ausgeloest_am.getTime() - x.ausgeloest_am.getTime())
+      .find(
+        (n) =>
+          n.bereich_id === b.bereich_id &&
+          (n.ziel_art === 'bereich' ||
+            (n.ziel_art === 'standort' && n.standort_id === b.standort_id) ||
+            (n.ziel_art === 'gruppe' && n.gruppe_id === b.gruppe_id)),
+      ) ?? null
+  );
 }
 
 /** Manifest of one screen from the loaded data. Slides without a fitting variant are skipped. */
@@ -377,6 +417,7 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
   // Image update (spec 6.6): the highest version released for the screen's ring. The
   // player decides whether it is newer than its own.
   const update = kann.update ? (zielFuer(bestand.updates, b.update_ring)?.umschlag ?? null) : null;
+  const notfall = kann.notfall ? notfallFuer(b, bestand.notfaelle ?? []) : null;
   return {
     schema: MANIFEST_SCHEMA,
     bildschirm: {
@@ -412,6 +453,15 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
     dateien: [...dateien.values()].sort((x, y) => (x.sha256 < y.sha256 ? -1 : 1)),
     ...(spielplan ? { spielplan } : {}),
     ...(update ? { update } : {}),
+    ...(notfall
+      ? {
+          notfall: {
+            id: notfall.id,
+            text: notfall.text,
+            seit: notfall.ausgeloest_am.toISOString(),
+          },
+        }
+      : {}),
   };
 }
 

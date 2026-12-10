@@ -178,6 +178,9 @@ func TestLifeSign(t *testing.T) {
 	if code := post(t, url, "application/json", `{"zustand":"playlist"}`, "Sec-Fetch-Site", "cross-site"); code != http.StatusForbidden {
 		t.Fatalf("fremde Seite: %d", code)
 	}
+	if code := post(t, url, "application/json", `{"zustand":"notfall"}`); code != http.StatusNoContent {
+		t.Fatalf("Notfall: %d", code)
+	}
 	gut := `{"zustand":"playlist","playlist_id":"00000000-0000-4000-8000-000000000001","playlist":"Foyer","folie":2,"folien":3}`
 	if code := post(t, url, "application/json", gut); code != http.StatusNoContent {
 		t.Fatalf("mit Wiedergabe: %d", code)

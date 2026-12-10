@@ -232,6 +232,36 @@ test.describe('Player-Oberfläche', () => {
     await expect(hinweis).toHaveCount(0);
   });
 
+  test('Notfall überdeckt alles, auch die Abschaltzeit, und endet mit dem Manifest', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    await starten(page, um('23:30'));
+    await expect(page.getByTestId('aus')).toBeVisible();
+    const ohne = z.manifest!;
+    z.manifest = {
+      ...ohne,
+      notfall: {
+        id: '00000000-0000-4000-8000-0000000000f1',
+        text: 'Bitte verlassen Sie das Gebäude über die gekennzeichneten Ausgänge.',
+        seit: um('23:30').toISOString(),
+      },
+    };
+    z.status.manifest_version = 'v2';
+    await page.clock.runFor(2_500);
+    const notfall = page.getByTestId('notfall');
+    await expect(notfall).toHaveText(
+      'Bitte verlassen Sie das Gebäude über die gekennzeichneten Ausgänge.',
+    );
+    await expect.poll(() => z.lebenszeichen.at(-1)).toBe('notfall');
+    await expectNoSeriousA11yViolations(page);
+    z.manifest = ohne;
+    z.status.manifest_version = 'v3';
+    await page.clock.runFor(2_500);
+    await expect(notfall).toHaveCount(0);
+    await expect(page.getByTestId('aus')).toBeVisible();
+  });
+
   test('Testbild zeigt Kürzel und Pixel und endet von selbst', async ({ page }) => {
     const z = await agent(page, ausrichtung);
     await starten(page, um('10:00'));

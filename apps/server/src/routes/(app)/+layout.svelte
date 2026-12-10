@@ -75,6 +75,15 @@
   </div>
 
   <div class="rechts">
+    {#if data.darfNotfall}
+      <a
+        class="sg-btn sg-btn--danger notfall-knopf"
+        href="/notfall"
+        aria-current={pathname === '/notfall' ? 'page' : undefined}
+      >
+        Notfall
+      </a>
+    {/if}
     {#if data.bereiche.length > 1}
       <Disclosure id="menue-bereich" buttonClass="sg-pill">
         {#snippet button()}<span class="vh">Bereich: </span>{bereichName}{/snippet}
@@ -172,6 +181,14 @@
       {/each}
     </ul>
   </nav>
+{/if}
+
+{#if data.notfaelle.length > 0}
+  <div class="notfall-band" role="status">
+    <strong>Notfall aktiv:</strong>
+    {data.notfaelle.map((n) => `„${n.text}“`).join(' · ')}
+    {#if data.darfNotfall && pathname !== '/notfall'}<a href="/notfall">Zum Notfall</a>{/if}
+  </div>
 {/if}
 
 <main id="inhalt" tabindex="-1">
@@ -311,6 +328,21 @@
   }
   main:focus {
     outline: none;
+  }
+  .notfall-knopf {
+    text-decoration: none;
+  }
+  .notfall-band {
+    background: var(--danger-soft);
+    color: var(--danger-ink);
+    padding: var(--space-3) var(--space-5);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .notfall-band a {
+    color: inherit;
+    font-weight: 600;
+    margin-left: var(--space-2);
   }
   .fuss {
     max-width: 1200px;

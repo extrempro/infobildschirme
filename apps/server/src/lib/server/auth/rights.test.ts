@@ -5,6 +5,7 @@ import {
   darfSteuern,
   inhaltsBereiche,
   inhaltsKontext,
+  notfallBereiche,
   rolleText,
   type Bereich,
   type RollenZuweisung,
@@ -121,5 +122,19 @@ describe('Inhalte', () => {
     const z = computeAccess([r('verwaltung')], ALLE, null);
     expect(darf(z, 'inhalte')).toBe(true);
     expect(inhaltsBereiche(z)).toEqual([A.id, B.id, C.id]);
+  });
+});
+
+describe('Notfall', () => {
+  it('IT und Rolle Notfall dürfen; nur in ihren Bereichen', () => {
+    const it_ = computeAccess([r('verwaltung')], ALLE, null);
+    expect(darf(it_, 'notfall')).toBe(true);
+    expect(notfallBereiche(it_)).toEqual([A.id, B.id, C.id]);
+    const n = computeAccess([r('notfall', A.id), r('redaktion', B.id)], ALLE, null);
+    expect(darf(n, 'notfall')).toBe(true);
+    expect(notfallBereiche(n)).toEqual([A.id]);
+    const red = computeAccess([r('redaktion', A.id)], ALLE, null);
+    expect(darf(red, 'notfall')).toBe(false);
+    expect(notfallBereiche(red)).toEqual([]);
   });
 });

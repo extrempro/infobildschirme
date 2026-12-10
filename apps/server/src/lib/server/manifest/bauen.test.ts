@@ -2,6 +2,7 @@ import { manifestPruefen } from '@infobildschirme/manifest';
 import { describe, expect, it } from 'vitest';
 import {
   faehigkeiten,
+  notfallFuer,
   kartenstatus,
   manifestFuer,
   manifestVersion,
@@ -17,6 +18,8 @@ function bestand(): Bestand {
     bildschirme: [
       {
         id: ID(1),
+        bereich_id: ID(90),
+        standort_id: ID(80),
         nummer: 3,
         name: 'Foyer',
         ausrichtung: 'quer',
@@ -32,6 +35,8 @@ function bestand(): Bestand {
       },
       {
         id: ID(2),
+        bereich_id: ID(90),
+        standort_id: ID(81),
         nummer: 4,
         name: 'Stele',
         ausrichtung: 'hoch',
@@ -331,38 +336,87 @@ describe('Kartenstatus und Hinweis', () => {
 describe('Manifest je Player-Version', () => {
   it('liest die Fähigkeiten aus der gemeldeten Version', () => {
     const k = (v: string | null) => faehigkeiten(v);
-    expect(k(null)).toEqual({ vorlagen: false, drehung: false, update: false });
+    expect(k(null)).toEqual({ vorlagen: false, drehung: false, update: false, notfall: false });
     expect(k('infobildschirme-agent/0.6.0')).toEqual({
       vorlagen: false,
       drehung: false,
       update: false,
+      notfall: false,
     });
     expect(k('infobildschirme-agent/0.7.1')).toEqual({
       vorlagen: true,
       drehung: false,
       update: false,
+      notfall: false,
     });
     expect(k('infobildschirme-agent/0.8.0')).toEqual({
       vorlagen: true,
       drehung: true,
       update: false,
+      notfall: false,
     });
     expect(k('infobildschirme-agent/0.11.1')).toEqual({
       vorlagen: true,
       drehung: true,
       update: false,
+      notfall: false,
     });
     expect(k('infobildschirme-agent/0.12.0')).toEqual({
       vorlagen: true,
       drehung: true,
       update: true,
+      notfall: false,
+    });
+    expect(k('infobildschirme-agent/0.20.0')).toEqual({
+      vorlagen: true,
+      drehung: true,
+      update: true,
+      notfall: true,
     });
     expect(k('infobildschirme-agent/1.0.0')).toEqual({
       vorlagen: true,
       drehung: true,
       update: true,
+      notfall: true,
     });
-    expect(k('infobildschirme-agent/dev')).toEqual({ vorlagen: true, drehung: true, update: true });
+    expect(k('infobildschirme-agent/dev')).toEqual({
+      vorlagen: true,
+      drehung: true,
+      update: true,
+      notfall: true,
+    });
+  });
+
+  it('Notfall: der neueste passende, nur für Player, die ihn kennen', () => {
+    const b = bestand();
+    const n = (id: number, ziel: 'bereich' | 'standort' | 'gruppe', min: number, extra = {}) => ({
+      id: ID(id),
+      bereich_id: ID(90),
+      ziel_art: ziel,
+      standort_id: null,
+      gruppe_id: null,
+      text: `Notfall ${id}`,
+      ausgeloest_am: new Date(Date.UTC(2027, 0, 13, 10, min)),
+      ...extra,
+    });
+    b.notfaelle = [
+      n(60, 'standort', 0, { standort_id: ID(81) }),
+      n(61, 'gruppe', 5, { gruppe_id: ID(10) }),
+      n(62, 'bereich', 1, { bereich_id: ID(91) }),
+    ];
+    const [foyer, stele] = b.bildschirme as [(typeof b.bildschirme)[0], (typeof b.bildschirme)[0]];
+    expect(notfallFuer(foyer, b.notfaelle)?.id).toBe(ID(61));
+    b.notfaelle = b.notfaelle.filter((x) => x.id !== ID(61));
+    expect(notfallFuer(foyer, b.notfaelle)).toBeNull();
+    expect(notfallFuer(stele, b.notfaelle)?.id).toBe(ID(60));
+    const m = manifestPruefen(manifestFuer(stele, b));
+    expect(m.notfall).toEqual({
+      id: ID(60),
+      text: 'Notfall 60',
+      seit: '2027-01-13T10:00:00.000Z',
+    });
+    stele.player_version = 'infobildschirme-agent/0.19.3';
+    expect(manifestFuer(stele, b).notfall).toBeUndefined();
   });
 
   it('nennt das Update des Rings, nur für Player, die Updates kennen', () => {

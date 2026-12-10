@@ -34,7 +34,7 @@ export async function manifestHolen(): Promise<Manifest | null> {
   return manifestPruefen(await r.json());
 }
 
-export type Lebenszeichen = 'playlist' | 'rueckfall' | 'aus' | 'koppeln';
+export type Lebenszeichen = 'playlist' | 'rueckfall' | 'aus' | 'koppeln' | 'notfall';
 
 /** Tells the agent that the UI is alive and what it shows (watchdog, display on/off). */
 export interface WiedergabeStand {
