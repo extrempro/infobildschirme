@@ -526,6 +526,36 @@ for falsch in 'BEHALTEN="etc/netbird"' 'BEHALTEN="lib/../etc"' 'BEHALTEN="lib/a;
   if sh "$tmp/repo/os-image/build.sh" --installer 1.2.5 > /dev/null 2>&1; then fehler "BEHALTEN angenommen: $falsch"; fi
 done
 rm -f "$lokal/bau.conf"
+
+# Gerätedaten gehören nie ins Image: Liste beim Bau, Abbruch bei Daten aus lokal/, Leeren im Image.
+printf 'BEHALTEN="lib/netbird"\n' > "$lokal/bau.conf"
+sh "$tmp/repo/os-image/build.sh" 1.2.6 > /dev/null
+[ "$(cat "$extra/usr/lib/infobildschirme/geraetedaten")" = "lib/netbird" ] || fehler "Liste der Gerätedaten falsch"
+mkdir -p "$lokal/var/lib/netbird"
+echo schluessel > "$lokal/var/lib/netbird/config.json"
+if sh "$tmp/repo/os-image/build.sh" 1.2.6 > /dev/null 2>&1; then fehler "VPN-Daten aus lokal/ angenommen"; fi
+rm -rf "$lokal/var/lib/netbird" "$lokal/bau.conf"
+enthaelt "$quelle/mkosi.postinst.chroot" "/usr/lib/infobildschirme/geraetedaten-leeren"
+[ "$(grep -v '^$' "$quelle/mkosi.postinst.chroot" | tail -1)" = "/usr/lib/infobildschirme/geraetedaten-leeren" ] \
+  || fehler "Gerätedaten nicht als Letztes geleert"
+gw="$tmp/geraetedaten"
+mkdir -p "$gw/usr/lib/infobildschirme" "$gw/var/lib/netbird/profil" "$gw/var/lib/infobildschirme" "$gw/var/lib/anderes"
+printf 'lib/netbird\n' > "$gw/usr/lib/infobildschirme/geraetedaten"
+echo schluessel > "$gw/var/lib/netbird/config.json"
+echo x > "$gw/var/lib/netbird/profil/.versteckt"
+echo kopplung > "$gw/var/lib/infobildschirme/kopplung.json"
+echo bleibt > "$gw/var/lib/anderes/datei"
+sh "$quelle/dateien/usr/lib/infobildschirme/geraetedaten-leeren" "$gw" > /dev/null
+[ -d "$gw/var/lib/netbird" ] && [ -z "$(ls -A "$gw/var/lib/netbird")" ] || fehler "VPN-Daten nicht geleert"
+[ -z "$(ls -A "$gw/var/lib/infobildschirme")" ] || fehler "Kopplung nicht geleert"
+[ "$(cat "$gw/var/lib/anderes/datei")" = bleibt ] || fehler "fremde Daten geleert"
+sh "$quelle/dateien/usr/lib/infobildschirme/geraetedaten-leeren" "$gw" > /dev/null || fehler "zweiter Lauf scheitert"
+rm -rf "$gw/var/lib/netbird" && ln -s /etc "$gw/var/lib/netbird"
+if sh "$quelle/dateien/usr/lib/infobildschirme/geraetedaten-leeren" "$gw" > /dev/null 2>&1; then fehler "Verweis als Gerätedaten angenommen"; fi
+rm "$gw/var/lib/netbird"
+printf 'lib/../etc\n' > "$gw/usr/lib/infobildschirme/geraetedaten"
+if sh "$quelle/dateien/usr/lib/infobildschirme/geraetedaten-leeren" "$gw" > /dev/null 2>&1; then fehler "ungültiger Pfad angenommen"; fi
+test -d "$gw/usr" || fehler "Wurzel angefasst"
 enthaelt "$quelle/dateien/usr/lib/tmpfiles.d/infobildschirme.conf" "Z /var/lib/infobildschirme - infobildschirme-agent"
 
 # Gesundheitsprüfung nach Updates: nur mit gezählten Startversuchen, sonst sofort fertig.
