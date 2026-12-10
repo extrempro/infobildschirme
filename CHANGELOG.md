@@ -8,6 +8,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.15.3] – 2026-12-10
+
+### Behoben
+
+- **Player-Image: WLAN-Sticks mit MediaTek-Chip und Stromsparen der Intel-Grafik.** Debian 13 hat die Firmware dafür aus `firmware-misc-nonfree` in eigene Pakete verschoben; `firmware-mediatek` (z. B. `mt7610u.bin` für Sticks mit `mt76x0u`) und `firmware-intel-graphics` (DMC der i915-Grafik) sind jetzt im Image. Kommt per A/B-Update, ohne neu zu flashen.
+
 ## [0.15.2] – 2026-12-10
 
 ### Geändert
