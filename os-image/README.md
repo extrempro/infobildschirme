@@ -174,10 +174,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.33.1 --installer
+os-image/build-im-container.sh 0.34.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.33.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.34.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -207,7 +207,7 @@ cli stand                                              # Ring, Version und Rück
 cli freigeben 0.12.1 zurueck                           # Freigabe zurückziehen
 ```
 
-Der Player lädt und spielt nachts zwischen 1 und 3 Uhr ein (vor dem nächtlichen Neustart). Für das Staging-Gerät in `lokal/etc/infobildschirme/agent.env` `INFOBILDSCHIRME_UPDATE_SOFORT=1` setzen: dann sofort. Ab Agent 0.33.1 geht es auch einzeln aus der Verwaltung: Diagnose › Wiedergabe › „Update … jetzt einspielen“ oder Flotte › Sammelaktion „Update jetzt einspielen“. Die Verwaltung bzw. `cli stand` zeigt je Bildschirm `wartet`, `laedt`, `bereit`, `einspielen`, `aktuell`, `fehler` (mit Meldung) oder `zurueckgesetzt`. Eine Version, die fehlschlug oder zurückgesetzt wurde, versucht der Player nicht noch einmal – Fehler beheben und eine neue Version bauen.
+Der Player lädt und spielt nachts zwischen 1 und 3 Uhr ein (vor dem nächtlichen Neustart). Für das Staging-Gerät in `lokal/etc/infobildschirme/agent.env` `INFOBILDSCHIRME_UPDATE_SOFORT=1` setzen: dann sofort. Ab Agent 0.34.0 geht es auch einzeln aus der Verwaltung: Diagnose › Wiedergabe › „Update … jetzt einspielen“ oder Flotte › Sammelaktion „Update jetzt einspielen“. Die Verwaltung bzw. `cli stand` zeigt je Bildschirm `wartet`, `laedt`, `bereit`, `einspielen`, `aktuell`, `fehler` (mit Meldung) oder `zurueckgesetzt`. Eine Version, die fehlschlug oder zurückgesetzt wurde, versucht der Player nicht noch einmal – Fehler beheben und eine neue Version bauen.
 
 ### Image-Update von Hand (Geräte mit A/B-Aufteilung, ab 0.11.0)
 

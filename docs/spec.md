@@ -232,6 +232,8 @@ Der Player berechnet daraus selbst, was gerade gilt (Abschnitt 9.2).
 | Vorlage | Formular oder Datenquelle | Abschnitt 7.4 |
 | PDF | Upload | je Seite eine Folie (in Bilder umgewandelt) |
 
+- **Hochladen (0.34.0):** Mehrere Dateien auf einmal, per Auswahl oder Hineinziehen (das Dateifeld bleibt sichtbar und per Tastatur bedienbar). Je Datei eine Zeile mit Name (aus dem Dateinamen vorbelegt), Art, Größe, Fehlern und Hinweisen, vor dem Hochladen: falsche Art, zu groß, leer; bei Bildern „zu klein für Quer-/Hochformat“ und „schmaler Ausschnitt, Fokuspunkt prüfen“; bei Videos, dass sie nur im eigenen Format laufen. Hochgeladen wird nacheinander mit Fortschritt je Datei; eine fehlerhafte Datei bleibt mit Meldung stehen, die anderen laufen weiter. Abbrechen stoppt den laufenden Upload und die übrigen. Solange etwas hochlädt, fragt der Browser vor dem Verlassen der Seite.
+
 Folienarten haben feste Farben (Design-Bausteine: KindTag).
 
 ### 7.2 Playlists

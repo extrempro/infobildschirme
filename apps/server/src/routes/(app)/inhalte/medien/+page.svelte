@@ -10,6 +10,13 @@
     dauerText,
     nameAusDatei,
   } from '#lib/inhalte-text.ts';
+  import {
+    ANNAHME,
+    VIDEO_HINWEIS,
+    bildHinweise,
+    dateiFehler,
+    groesseText,
+  } from '#lib/hochladen.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import type { PageData } from './$types';
 
@@ -19,95 +26,165 @@
     if (page.url.searchParams.has('geloescht')) toast.show('Medium gelöscht.');
   });
 
-  let datei: File | null = $state(null);
-  let name = $state('');
+  interface Eintrag {
+    id: number;
+    datei: File;
+    name: string;
+    status: 'wartet' | 'laeuft' | 'fertig' | 'fehler';
+    fortschritt: number;
+    fehler: string | null;
+    hinweise: string[];
+    leer: boolean;
+  }
+
+  let liste: Eintrag[] = $state([]);
   let bereich = $state('');
-  let fortschritt: number | null = $state(null);
-  let fehler: string | null = $state(null);
-  let feld: 'datei' | 'name' | null = $state(null);
+  let zieht = $state(false);
+  let laeuft = $state(false);
+  let fehlerAllgemein: string | null = $state(null);
   let anfrage: XMLHttpRequest | null = null;
+  let naechsteId = 1;
+  let eingabe: HTMLInputElement | undefined = $state();
 
   $effect(() => {
     if (!bereich && data.bereiche[0]) bereich = data.bereiche[0].id;
   });
 
-  function gewaehlt(e: Event) {
-    const f = (e.currentTarget as HTMLInputElement).files?.[0] ?? null;
-    datei = f;
-    if (f && !name) name = nameAusDatei(f.name);
-    fehler = null;
-    feld = null;
+  const offen = $derived(liste.filter((e) => e.status === 'wartet'));
+
+  async function hinzufuegen(dateien: Iterable<File>) {
+    fehlerAllgemein = null;
+    for (const datei of dateien) {
+      const e: Eintrag = {
+        id: naechsteId++,
+        datei,
+        name: nameAusDatei(datei.name),
+        status: 'wartet',
+        fortschritt: 0,
+        fehler: dateiFehler(datei, data.grenzen),
+        hinweise: datei.type.startsWith('video/') ? [VIDEO_HINWEIS] : [],
+        leer: false,
+      };
+      if (e.fehler) e.status = 'fehler';
+      liste.push(e);
+      if (!e.fehler && datei.type.startsWith('image/')) void bildPruefen(e.id, datei);
+    }
+    if (eingabe) eingabe.value = '';
   }
 
-  function hochladen(e: SubmitEvent) {
-    e.preventDefault();
-    fehler = null;
-    feld = null;
-    if (!datei) {
-      fehler = 'Wähle eine Datei aus.';
-      feld = 'datei';
-      return;
+  /** Size of the image as displayed (EXIF orientation applied by the browser). */
+  async function bildPruefen(id: number, datei: File) {
+    try {
+      const bild = await createImageBitmap(datei);
+      const hinweise = bildHinweise(bild.width, bild.height);
+      bild.close();
+      const e = liste.find((x) => x.id === id);
+      if (e) e.hinweise = hinweise;
+    } catch {
+      // not readable here; the server says what is wrong
     }
-    if (!name.trim()) {
-      fehler = 'Gib einen Namen ein.';
-      feld = 'name';
-      return;
-    }
-    // Quick check in the browser; the server checks the content itself.
-    const typ = datei.type;
-    const video = typ.startsWith('video/');
-    if (typ && !video && !typ.startsWith('image/')) {
-      fehler = 'Nur Bilder (JPEG, PNG, WebP) und Videos (MP4, MOV, WebM) sind möglich.';
-      feld = 'datei';
-      return;
-    }
-    const grenzeMb = video ? data.grenzen.videoMb : data.grenzen.bildMb;
-    if (typ && datei.size > grenzeMb * 1024 * 1024) {
-      fehler = `Die Datei ist größer als ${grenzeMb.toLocaleString('de-DE')} MB.`;
-      feld = 'datei';
-      return;
-    }
-    const xhr = new XMLHttpRequest();
-    anfrage = xhr;
-    const query = new URLSearchParams({ bereich, name: name.trim() });
-    xhr.open('POST', `/inhalte/medien/hochladen?${query}`);
-    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-    xhr.upload.onprogress = (ev) => {
-      if (ev.lengthComputable) fortschritt = Math.round((ev.loaded / ev.total) * 100);
-    };
-    xhr.onload = async () => {
-      fortschritt = null;
-      anfrage = null;
-      if (xhr.status === 201) {
-        datei = null;
-        name = '';
-        (document.getElementById('datei') as HTMLInputElement | null)?.form?.reset();
-        toast.show('Hochgeladen. Die Datei wird jetzt umgerechnet.');
-        await invalidateAll();
-      } else {
-        let meldung = 'Hochladen fehlgeschlagen. Versuche es noch einmal.';
-        try {
-          meldung = (JSON.parse(xhr.responseText) as { fehler?: string }).fehler ?? meldung;
-        } catch {
-          if (xhr.status === 413) meldung = 'Die Datei ist zu groß.';
+  }
+
+  function entfernen(id: number) {
+    liste = liste.filter((e) => e.id !== id);
+  }
+
+  function gewaehlt(ev: Event) {
+    const f = (ev.currentTarget as HTMLInputElement).files;
+    if (f) void hinzufuegen([...f]);
+  }
+
+  function fallen(ev: DragEvent) {
+    ev.preventDefault();
+    zieht = false;
+    if (laeuft) return;
+    const f = ev.dataTransfer?.files;
+    if (f && f.length > 0) void hinzufuegen([...f]);
+  }
+
+  function senden(e: Eintrag): Promise<void> {
+    return new Promise((fertig) => {
+      const xhr = new XMLHttpRequest();
+      anfrage = xhr;
+      const query = new URLSearchParams({ bereich, name: e.name.trim() });
+      xhr.open('POST', `/inhalte/medien/hochladen?${query}`);
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) e.fortschritt = Math.round((ev.loaded / ev.total) * 100);
+      };
+      xhr.onload = () => {
+        if (xhr.status === 201) {
+          e.status = 'fertig';
+        } else {
+          let meldung = 'Hochladen fehlgeschlagen. Versuche es noch einmal.';
+          try {
+            meldung = (JSON.parse(xhr.responseText) as { fehler?: string }).fehler ?? meldung;
+          } catch {
+            if (xhr.status === 413) meldung = 'Die Datei ist zu groß.';
+          }
+          e.status = 'fehler';
+          e.fehler = meldung;
         }
-        fehler = meldung;
-        feld = 'datei';
-      }
-    };
-    xhr.onerror = () => {
-      fortschritt = null;
-      anfrage = null;
-      fehler = 'Keine Verbindung zum Server. Versuche es noch einmal.';
-    };
-    fortschritt = 0;
-    xhr.send(datei);
+        fertig();
+      };
+      xhr.onerror = () => {
+        e.status = 'fehler';
+        e.fehler = 'Keine Verbindung zum Server. Versuche es noch einmal.';
+        fertig();
+      };
+      xhr.onabort = () => {
+        e.status = 'wartet';
+        e.fortschritt = 0;
+        fertig();
+      };
+      e.status = 'laeuft';
+      e.fortschritt = 0;
+      xhr.send(e.datei);
+    });
+  }
+
+  async function hochladen(ev: SubmitEvent) {
+    ev.preventDefault();
+    fehlerAllgemein = null;
+    if (offen.length === 0) {
+      fehlerAllgemein = 'Wähle mindestens eine Datei aus.';
+      eingabe?.focus();
+      return;
+    }
+    for (const e of offen) e.leer = !e.name.trim();
+    const ohneName = offen.find((e) => e.leer);
+    if (ohneName) {
+      document.getElementById(`name-${ohneName.id}`)?.focus();
+      return;
+    }
+    laeuft = true;
+    let gut = 0;
+    for (const e of liste.filter((x) => x.status === 'wartet')) {
+      if (!laeuft) break;
+      await senden(e);
+      if (e.status === 'fertig') gut += 1;
+    }
+    laeuft = false;
+    anfrage = null;
+    liste = liste.filter((e) => e.status !== 'fertig');
+    if (gut > 0) {
+      toast.show(
+        gut === 1
+          ? 'Hochgeladen. Die Datei wird jetzt umgerechnet.'
+          : `${gut} Dateien hochgeladen. Sie werden jetzt umgerechnet.`,
+      );
+      await invalidateAll();
+    }
   }
 
   function abbrechen() {
+    laeuft = false;
     anfrage?.abort();
-    anfrage = null;
-    fortschritt = null;
+  }
+
+  // Leaving the page would cancel the upload: ask first.
+  function verlassen(ev: BeforeUnloadEvent) {
+    if (laeuft) ev.preventDefault();
   }
 
   // While media are being converted, refresh the list every few seconds.
@@ -126,6 +203,8 @@
   });
   onDestroy(() => anfrage?.abort());
 </script>
+
+<svelte:window onbeforeunload={verlassen} />
 
 <svelte:head>
   <title>Medien – Inhalte – Infobildschirme</title>
@@ -148,66 +227,123 @@
 {:else}
   <section class="karte" aria-labelledby="hochladen-titel">
     <h2 id="hochladen-titel">Hochladen</h2>
-    <form class="formular-zeile" onsubmit={hochladen} novalidate>
-      <div class="sg-field" class:sg-field--error={feld === 'datei'}>
-        <label class="sg-field__label" for="datei">Datei</label>
-        <input
-          class="sg-field__input"
-          id="datei"
-          type="file"
-          accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
-          onchange={gewaehlt}
-          aria-invalid={feld === 'datei' ? 'true' : undefined}
-          aria-describedby={feld === 'datei' ? 'datei-hinweis datei-fehler' : 'datei-hinweis'}
-          disabled={fortschritt !== null}
-        />
-        <span class="sg-field__hint" id="datei-hinweis">
-          JPEG, PNG oder WebP bis {data.grenzen.bildMb} MB; MP4, MOV oder WebM bis
-          {data.grenzen.videoMb.toLocaleString('de-DE')} MB.
-        </span>
-        {#if feld === 'datei' && fehler}
-          <span class="sg-field__hint" id="datei-fehler">{fehler}</span>
-        {/if}
-      </div>
-      <div class="sg-field" class:sg-field--error={feld === 'name'}>
-        <label class="sg-field__label" for="name">Name</label>
-        <input
-          class="sg-field__input"
-          id="name"
-          maxlength="120"
-          bind:value={name}
-          aria-invalid={feld === 'name' ? 'true' : undefined}
-          aria-describedby={feld === 'name' ? 'name-fehler' : undefined}
-          disabled={fortschritt !== null}
-        />
-        {#if feld === 'name' && fehler}
-          <span class="sg-field__hint" id="name-fehler">{fehler}</span>
-        {/if}
-      </div>
-      {#if data.bereiche.length > 1}
+    <form onsubmit={hochladen} novalidate>
+      <div
+        class="ablage"
+        class:zieht
+        role="group"
+        aria-labelledby="ablage-text"
+        ondragenter={(ev) => {
+          ev.preventDefault();
+          if (!laeuft) zieht = true;
+        }}
+        ondragover={(ev) => ev.preventDefault()}
+        ondragleave={(ev) => {
+          if (!(ev.currentTarget as HTMLElement).contains(ev.relatedTarget as Node | null))
+            zieht = false;
+        }}
+        ondrop={fallen}
+      >
+        <p id="ablage-text">Dateien hierher ziehen oder auswählen.</p>
         <div class="sg-field">
-          <label class="sg-field__label" for="bereich">Bereich</label>
-          <select class="sg-field__input" id="bereich" bind:value={bereich}>
-            {#each data.bereiche as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
-          </select>
+          <label class="sg-field__label" for="datei">Dateien auswählen</label>
+          <input
+            class="sg-field__input"
+            id="datei"
+            type="file"
+            multiple
+            accept={ANNAHME}
+            bind:this={eingabe}
+            onchange={gewaehlt}
+            aria-describedby="datei-hinweis"
+            disabled={laeuft}
+          />
+          <span class="sg-field__hint" id="datei-hinweis">
+            JPEG, PNG oder WebP bis {data.grenzen.bildMb} MB; MP4, MOV oder WebM bis
+            {data.grenzen.videoMb.toLocaleString('de-DE')} MB. Mehrere auf einmal möglich.
+          </span>
         </div>
-      {/if}
-      {#if fortschritt === null}
-        <button class="sg-btn sg-btn--primary">Hochladen</button>
-      {:else}
-        <button type="button" class="sg-btn sg-btn--secondary" onclick={abbrechen}>
-          Abbrechen
-        </button>
-      {/if}
-    </form>
-    {#if fortschritt !== null}
-      <div class="fortschritt">
-        <label for="fortschritt">Hochladen: {fortschritt} %</label>
-        <progress id="fortschritt" max="100" value={fortschritt}>{fortschritt} %</progress>
       </div>
-    {/if}
-    {#if fehler && !feld}
-      <div class="sg-notice sg-notice--error oben" role="alert"><span>{fehler}</span></div>
+
+      {#if liste.length > 0}
+        <ul class="warteschlange" aria-label="Ausgewählte Dateien">
+          {#each liste as e (e.id)}
+            <li class:fehlerhaft={e.status === 'fehler'}>
+              <div class="sg-field" class:sg-field--error={e.leer}>
+                <label class="sg-field__label" for={`name-${e.id}`}>
+                  Name für „{e.datei.name}“
+                </label>
+                <input
+                  class="sg-field__input"
+                  id={`name-${e.id}`}
+                  maxlength="120"
+                  bind:value={e.name}
+                  oninput={() => (e.leer = false)}
+                  aria-invalid={e.leer ? 'true' : undefined}
+                  aria-describedby={`info-${e.id}`}
+                  disabled={e.status !== 'wartet' || laeuft}
+                />
+              </div>
+              <div class="info" id={`info-${e.id}`}>
+                <span class="sg-meta">
+                  {e.datei.type.startsWith('video/') ? 'Video' : 'Bild'} · {groesseText(
+                    e.datei.size,
+                  )}
+                </span>
+                {#if e.leer}<span class="fehlertext">Fehlt: Gib einen Namen ein.</span>{/if}
+                {#if e.fehler}<span class="fehlertext">Fehler: {e.fehler}</span>{/if}
+                {#each e.hinweise as h, i (i)}<span class="hinweis">Hinweis: {h}</span>{/each}
+              </div>
+              <div class="zustand">
+                {#if e.status === 'laeuft'}
+                  <label class="vh" for={`fortschritt-${e.id}`}>Fortschritt {e.datei.name}</label>
+                  <progress id={`fortschritt-${e.id}`} max="100" value={e.fortschritt}>
+                    {e.fortschritt} %
+                  </progress>
+                  <span>{e.fortschritt} %</span>
+                {:else if e.status === 'fertig'}
+                  <span>Hochgeladen</span>
+                {:else if !laeuft}
+                  <button
+                    type="button"
+                    class="sg-btn sg-btn--secondary"
+                    onclick={() => entfernen(e.id)}
+                    aria-label={`„${e.datei.name}“ entfernen`}
+                  >
+                    Entfernen
+                  </button>
+                {/if}
+              </div>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+
+      <div class="formular-zeile unten">
+        {#if data.bereiche.length > 1}
+          <div class="sg-field">
+            <label class="sg-field__label" for="bereich">Bereich</label>
+            <select class="sg-field__input" id="bereich" bind:value={bereich} disabled={laeuft}>
+              {#each data.bereiche as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
+            </select>
+          </div>
+        {/if}
+        {#if laeuft}
+          <button type="button" class="sg-btn sg-btn--secondary" onclick={abbrechen}>
+            Abbrechen
+          </button>
+        {:else}
+          <button class="sg-btn sg-btn--primary">
+            Hochladen{offen.length > 1 ? ` (${offen.length})` : ''}
+          </button>
+        {/if}
+      </div>
+    </form>
+    <div role="status" class="vh">
+      {laeuft ? `Lädt hoch: ${liste.find((x) => x.status === 'laeuft')?.datei.name ?? ''}` : ''}
+    </div>
+    {#if fehlerAllgemein}
+      <div class="sg-notice sg-notice--error oben" role="alert"><span>{fehlerAllgemein}</span></div>
     {/if}
   </section>
 {/if}
@@ -277,15 +413,61 @@
   .oben {
     margin-top: var(--space-3);
   }
-  .fortschritt {
+  .ablage {
+    padding: var(--space-4);
+    border: 2px dashed var(--line-control);
+    border-radius: var(--radius-md);
+  }
+  .ablage.zieht {
+    border-color: var(--accent);
+    background: var(--surface-subtle);
+  }
+  .ablage p {
+    margin: 0 0 var(--space-2);
+  }
+  .warteschlange {
+    list-style: none;
+    margin: var(--space-3) 0 0;
+    padding: 0;
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
     gap: var(--space-3);
+  }
+  .warteschlange li {
+    display: grid;
+    grid-template-columns: minmax(12rem, 2fr) minmax(12rem, 3fr) auto;
+    gap: var(--space-2) var(--space-4);
+    align-items: start;
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--line);
+  }
+  @media (max-width: 760px) {
+    .warteschlange li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .info {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding-top: var(--space-5);
+    overflow-wrap: anywhere;
+  }
+  .fehlertext {
+    color: var(--danger-ink);
+    font-weight: 600;
+  }
+  .zustand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-top: var(--space-5);
+  }
+  .unten {
     margin-top: var(--space-3);
   }
   progress {
-    flex: 1 1 200px;
+    width: 8rem;
     height: var(--space-2);
     accent-color: var(--accent);
   }
