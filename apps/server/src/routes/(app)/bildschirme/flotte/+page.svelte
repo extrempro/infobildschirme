@@ -100,9 +100,10 @@
             <td data-label="Messwerte">
               <span class="block">{zahl(p.temperatur, '°C')} · {zahl(p.speicher, '%')} belegt</span>
               <span class="sg-meta block">
-                Signal {p.signal === null ? '–' : `${p.signal} dBm`} · Laufzeit {dauerText(
-                  p.laufzeitS,
-                )}
+                {#if p.verbindung}{p.verbindung}{#if p.signal !== null}
+                    ({p.signal} dBm){/if} ·
+                {/if}Latenz {p.latenzMs === null ? '–' : `${Math.round(p.latenzMs)} ms`} · Laufzeit
+                {dauerText(p.laufzeitS)}
               </span>
             </td>
             <td data-label="Inhalte">{SYNC[p.sync]}</td>

@@ -19,6 +19,9 @@ type Values struct {
 	SignalDBm             *float64 `json:"signal_dbm,omitempty"`
 	LaufzeitS             *int64   `json:"laufzeit_s,omitempty"`
 	ManifestVersion       string   `json:"manifest_version,omitempty"`
+	// Netz and Wiedergabe are filled by the caller (diagnosis, spec 6.4).
+	Netz       any `json:"netz,omitempty"`
+	Wiedergabe any `json:"wiedergabe,omitempty"`
 }
 
 // Reader knows where to look; the roots can be replaced in tests.

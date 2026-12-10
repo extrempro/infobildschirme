@@ -43,6 +43,9 @@ export interface FlotteZeile {
   temperatur: number | null;
   speicher: number | null;
   signal: number | null;
+  latenzMs: number | null;
+  /** „Kabel“, „WLAN“ or null (agent before 0.17.0 or no route). */
+  verbindung: string | null;
   sync: Sync;
   letzteMeldung: Date | null;
   hinweise: string[];
@@ -73,6 +76,10 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
   if (s.status === 'offline') hinweise.push('Keine Meldung seit mehr als 5 Minuten');
   if (s.status === 'nie_verbunden') hinweise.push('Noch nie verbunden');
   if (s.status === 'gesperrt') hinweise.push('Gerät gesperrt');
+  const netz = netzAus(r.messwerte);
+  if (s.status === 'online' || s.status === 'warnung') {
+    if (netz.vpnFehler) hinweise.push(`VPN ${netz.vpn}`);
+  }
   if (r.update_zustand === 'fehler' && r.update_version) {
     hinweise.push(`Update ${r.update_version} fehlgeschlagen`);
   }
@@ -101,6 +108,8 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     temperatur: zahl(m.temperatur_c),
     speicher: zahl(m.speicher_belegt_prozent),
     signal: zahl(m.signal_dbm),
+    latenzMs: zahl(m.latenz_ms),
+    verbindung: netzAus(m).art,
     sync: syncStand(r.manifest_version, m.manifest_version),
     letzteMeldung: r.letzter_heartbeat,
     hinweise,
@@ -142,6 +151,77 @@ export function kennzahlen(zeilen: readonly FlotteZeile[]): Kennzahlen {
   };
 }
 
+// ---------- Network and playback from the heartbeat (agent from 0.17.0) ----------
+
+const VPN_TEXT: Record<string, string> = {
+  verbunden: 'verbunden',
+  getrennt: 'nicht verbunden',
+  anmeldung: 'Anmeldung läuft',
+  anmeldung_fehler: 'Anmeldung fehlgeschlagen',
+  dienst_aus: 'Dienst läuft nicht',
+  unbekannt: 'unbekannt',
+};
+
+export interface NetzStand {
+  art: 'Kabel' | 'WLAN' | null;
+  schnittstelle: string | null;
+  adresse: string | null;
+  router: string | null;
+  geschwindigkeit: string | null;
+  ssid: string | null;
+  vpn: string | null;
+  vpnFehler: boolean;
+  vpnAdresse: string | null;
+}
+
+const textOderNull = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+
+/** Network summary from the readings; all null for agents that do not send it. */
+export function netzAus(m: Record<string, unknown> | null | undefined): NetzStand {
+  const n = (m?.netz && typeof m.netz === 'object' ? m.netz : {}) as Record<string, unknown>;
+  const vpn = textOderNull(n.vpn);
+  return {
+    art: n.art === 'kabel' ? 'Kabel' : n.art === 'wlan' ? 'WLAN' : null,
+    schnittstelle: textOderNull(n.schnittstelle),
+    adresse: textOderNull(n.adresse),
+    router: textOderNull(n.router),
+    geschwindigkeit: textOderNull(n.geschwindigkeit),
+    ssid: textOderNull(n.ssid),
+    vpn: vpn ? (VPN_TEXT[vpn] ?? vpn) : null,
+    vpnFehler: !!vpn && vpn !== 'verbunden',
+    vpnAdresse: textOderNull(n.vpn_adresse),
+  };
+}
+
+export interface WiedergabeStand {
+  zustand: string | null;
+  playlist: string | null;
+  folie: number | null;
+  folien: number | null;
+}
+
+const ZUSTAND_TEXT: Record<string, string> = {
+  playlist: 'spielt eine Playlist',
+  rueckfall: 'Rückfall (Logo, Uhr, Datum)',
+  aus: 'Abschaltzeit',
+  koppeln: 'wartet auf die Kopplung',
+};
+
+/** What the UI shows, as reported with its last life sign (null = no report). */
+export function wiedergabeAus(m: Record<string, unknown> | null | undefined): WiedergabeStand {
+  const w = (m?.wiedergabe && typeof m.wiedergabe === 'object' ? m.wiedergabe : {}) as Record<
+    string,
+    unknown
+  >;
+  const z = textOderNull(w.zustand);
+  return {
+    zustand: z ? (ZUSTAND_TEXT[z] ?? z) : null,
+    playlist: textOderNull(w.playlist),
+    folie: zahl(w.folie),
+    folien: zahl(w.folien),
+  };
+}
+
 // ---------- Diagnose of one player ----------
 
 export interface MesswertZeile {
@@ -149,6 +229,7 @@ export interface MesswertZeile {
   temperatur_c: number | null;
   speicher_belegt_prozent: number | null;
   signal_dbm: number | null;
+  latenz_ms: number | null;
 }
 
 /** Samples of the last `stunden` hours, oldest first. */
@@ -158,7 +239,7 @@ export async function messwertVerlauf(
   stunden = 24,
 ): Promise<MesswertZeile[]> {
   const { rows } = await c.query<MesswertZeile>(
-    `SELECT zeit, temperatur_c, speicher_belegt_prozent, signal_dbm FROM player_messwerte
+    `SELECT zeit, temperatur_c, speicher_belegt_prozent, signal_dbm, latenz_ms FROM player_messwerte
       WHERE bildschirm_id = $1 AND zeit > now() - make_interval(hours => $2)
       ORDER BY zeit`,
     [bildschirmId, stunden],
@@ -259,6 +340,8 @@ export interface DiagnoseKopf {
   updateZustand: string | null;
   manifestVersion: string | null;
   playerManifest: string | null;
+  netz: NetzStand;
+  wiedergabe: WiedergabeStand;
 }
 
 export async function diagnoseKopf(
@@ -276,5 +359,7 @@ export async function diagnoseKopf(
     updateZustand: r.update_zustand,
     manifestVersion: r.manifest_version,
     playerManifest: typeof pm === 'string' && pm ? pm : null,
+    netz: netzAus(r.messwerte),
+    wiedergabe: wiedergabeAus(r.messwerte),
   };
 }

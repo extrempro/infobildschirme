@@ -212,10 +212,17 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
   await expect(page.getByRole('figure', { name: /Speicher belegt · 24 Std\./ })).toContainText(
     'Zuletzt',
   );
+  // A life sign of the UI (every 15 s) carries playlist and slide to the next heartbeat.
+  await player.clock.runFor(15_000);
   await expect(async () => {
     await page.goto(`${bildschirmUrl}/diagnose?reiter=wiedergabe`);
     await expect(page.getByText('aktuell', { exact: true })).toBeVisible({ timeout: 1_000 });
+    await expect(page.locator('dd').filter({ hasText: playlist })).toContainText('Folie', {
+      timeout: 1_000,
+    });
   }).toPass({ timeout: 45_000 });
+  await page.goto(`${bildschirmUrl}/diagnose?reiter=netzwerk`);
+  await expect(page.getByText(/^\d+ ms$/)).toBeVisible();
   await page.goto(bildschirmUrl);
 
   // 8. Locked: the gateway drops the player; it keeps playing its last state.

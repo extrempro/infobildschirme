@@ -93,6 +93,8 @@ export interface AgentZustand {
   /** false: media files answer 404 (deleted, damaged). */
   medien: boolean;
   lebenszeichen: string[];
+  /** Last body of a life sign (state plus playlist and slide). */
+  letzteMeldung?: Record<string, unknown>;
   statusAbfragen: number;
   /** Answer of /api/diagnose (info panel). */
   diagnose: Record<string, unknown>;
@@ -185,7 +187,9 @@ export async function agent(
   );
   await page.route('**/api/lebenszeichen', (route) => {
     if (!z.erreichbar) return route.abort('connectionrefused');
-    z.lebenszeichen.push((route.request().postDataJSON() as { zustand: string }).zustand);
+    const body = route.request().postDataJSON() as { zustand: string };
+    z.lebenszeichen.push(body.zustand);
+    z.letzteMeldung = body;
     return route.fulfill({ status: 204 });
   });
   await page.route('**/medien/*', (route) => {

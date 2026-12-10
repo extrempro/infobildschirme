@@ -55,7 +55,7 @@ Das Gerätezertifikat gilt 1 Jahr, `CN` und der URI-Name `urn:infobildschirme:pl
 | Typ | Inhalt | Wann |
 |---|---|---|
 | `hello` | `{"v":1,"typ":"hello","version":"0.1.0","image":"<Image-Kennung>"}` | direkt nach dem Verbinden |
-| `heartbeat` | `{"v":1,"typ":"heartbeat","messwerte":{"temperatur_c":48,"speicher_belegt_prozent":20,"signal_dbm":-55,"laufzeit_s":3600,"manifest_version":"…"}}` (alle Felder optional, keine weiteren erlaubt) | alle 30 Sekunden |
+| `heartbeat` | `{"v":1,"typ":"heartbeat","messwerte":{"temperatur_c":48,"speicher_belegt_prozent":20,"signal_dbm":-55,"laufzeit_s":3600,"manifest_version":"…","netz":{"art":"kabel","schnittstelle":"enp2s0","adresse":"10.0.0.23/24","router":"10.0.0.1","geschwindigkeit":"1 Gbit/s","vpn":"verbunden","vpn_adresse":"100.64.0.5/16"},"wiedergabe":{"zustand":"playlist","playlist_id":"…","playlist":"Foyer","folie":2,"folien":5}}}` (alle Felder optional, keine weiteren erlaubt; `netz` und `wiedergabe` ab Agent 0.17.0, Server muss mindestens 0.17.0 sein). `latenz_ms` sendet der Player nicht: Das Gateway misst die Latenz selbst (Ping/Pong) und ergänzt sie | alle 30 Sekunden |
 | `ack` | `{"v":1,"typ":"ack","id":"<Befehls-ID>","ok":true,"meldung":"…"}` | nach jedem Befehl |
 | `update_stand` | `{"v":1,"typ":"update_stand","version":"0.13.0","zustand":"laedt","meldung":"…"}` – `zustand`: `wartet`, `laedt`, `bereit`, `einspielen`, `aktuell`, `fehler`, `zurueckgesetzt`; `meldung` optional (höchstens 300 Zeichen) | ab Agent 0.12.0, wenn das Manifest ein Update nennt: nach dem Verbinden und mit dem nächsten Heartbeat nach jeder Änderung |
 
@@ -150,7 +150,7 @@ Umsetzung in `agent/` (Go, nur Standardbibliothek). Auf `127.0.0.1:8173` bedient
 | `GET /api/manifest` | Inhalt des aktiven, geprüften Manifests |
 | `GET /medien/<sha256>` | Datei aus dem aktiven Manifest (mit `Range`) |
 | `GET /logo` | eigenes Logo vom Gerät, falls vorhanden |
-| `POST /api/lebenszeichen` | `{"zustand":"playlist"\|"rueckfall"\|"aus"\|"koppeln"}` alle 15 Sekunden: Watchdog und Display aus/an |
+| `POST /api/lebenszeichen` | `{"zustand":"playlist"\|"rueckfall"\|"aus"\|"koppeln","playlist_id":"…","playlist":"…","folie":2,"folien":5}` alle 15 Sekunden und bei jedem Wechsel des Zustands: Watchdog, Display aus/an und (ab 0.17.0) Wiedergabe für die Diagnose; geprüft: Zustand fest, Playlist-ID als UUID, Name höchstens 80 Zeichen ohne Steuerzeichen, Folie ≤ Folien ≤ 500 |
 
 Verhalten: Nach HTTP 403 oder Schließen mit 4003 verbindet der Agent nicht neu und spielt den letzten Stand weiter. Meldet sich die Oberfläche 90 Sekunden nicht, startet der Agent den Kiosk neu. In der Abschaltzeit (`zustand: "aus"`) schaltet er das Display aus, danach wieder an.
 

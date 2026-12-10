@@ -15,7 +15,15 @@
     manifest,
     logo = false,
     onleer,
-  }: { playlist: Playlist; manifest: Manifest; logo?: boolean; onleer: () => void } = $props();
+    onfolie,
+  }: {
+    playlist: Playlist;
+    manifest: Manifest;
+    logo?: boolean;
+    onleer: () => void;
+    /** Position of the slide now shown (from 0), for the life sign (diagnosis). */
+    onfolie?: (index: number) => void;
+  } = $props();
 
   /** Templates follow the clock (dates that have passed disappear). */
   const UHR_MS = 15_000;
@@ -50,6 +58,9 @@
   let aufraeumen: ReturnType<typeof setTimeout> | undefined;
 
   const aktuell = $derived(sichtbar[sichtbar.length - 1]);
+  $effect(() => {
+    if (aktuell) onfolie?.(aktuell.index);
+  });
   const einzeln = $derived(playlist.folien.length === 1);
 
   function planen() {

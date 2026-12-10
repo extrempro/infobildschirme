@@ -8,6 +8,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.17.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Diagnose › Netzwerk:** Verbindung (Kabel mit Geschwindigkeit oder WLAN mit Name), Schnittstelle, IP-Adresse, Router, VPN-Zustand und Latenz zum Gateway mit Verlauf über 24 Stunden. Die Latenz misst das Gateway selbst.
+- **Diagnose › Wiedergabe:** was der Bildschirm gerade zeigt (Playlist, Rückfall, Abschaltzeit), Playlist und Folie x von n.
+- Flotte: Verbindung und Latenz je Player, auch im Excel-Export; ein nicht verbundenes VPN ist ein Hinweis.
+
+### Hinweis zum Update
+
+- **Erst den Server, dann die Player** auf 0.17.0 bringen: Ein älterer Server weist die neuen Felder im Heartbeat ab. Player vor 0.17.0 laufen mit dem neuen Server weiter, nur ohne Netz und Wiedergabe in der Diagnose.
+
 ## [0.16.0] – 2026-12-10
 
 ### Hinzugefügt

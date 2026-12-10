@@ -172,6 +172,8 @@ beforeAll(async () => {
     listen: { connectionString: db.gatewayUrl },
     port: 0,
     host: '127.0.0.1',
+    // Frequent pings: the latency is known before the first heartbeat of a test.
+    pingMs: 200,
     log: () => undefined,
   });
 });
@@ -214,6 +216,34 @@ describe('Gateway mit mTLS', () => {
       ])
     ).rows[0];
     expect(v).toEqual({ version: '0.1.0', image: 'debian-13-test' });
+
+    // Network and playback (agent 0.17.0); the latency is measured by the gateway.
+    await new Promise((r) => setTimeout(r, 500));
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        typ: 'heartbeat',
+        messwerte: {
+          temperatur_c: 49,
+          netz: { art: 'kabel', schnittstelle: 'enp2s0', adresse: '10.0.0.23/24' },
+          wiedergabe: { zustand: 'playlist', playlist: 'Foyer', folie: 1, folien: 2 },
+        },
+      }),
+    );
+    const m = await warten(
+      async () =>
+        (
+          await db.owner.query<{ messwerte: Record<string, unknown> }>(
+            'SELECT messwerte FROM bildschirme WHERE id = $1',
+            [p.bildschirmId],
+          )
+        ).rows[0]!.messwerte,
+      (r) => r.temperatur_c === 49,
+    );
+    expect(m.netz).toEqual({ art: 'kabel', schnittstelle: 'enp2s0', adresse: '10.0.0.23/24' });
+    expect(m.wiedergabe).toMatchObject({ playlist: 'Foyer', folie: 1 });
+    expect(typeof m.latenz_ms).toBe('number');
+    expect(m.latenz_ms as number).toBeGreaterThanOrEqual(0);
     ws.close();
   });
 

@@ -125,6 +125,15 @@ describe('Messwert-Verlauf', () => {
   });
 });
 
+describe('Latenz im Verlauf (Migration 0016)', () => {
+  it('speichert die vom Gateway gemessene Latenz mit der Stichprobe', async () => {
+    await db.owner.query('DELETE FROM player_messwerte WHERE bildschirm_id = $1', [bildschirm]);
+    await heartbeat({ temperatur_c: 50, latenz_ms: 23, netz: { art: 'kabel' } });
+    const r = await als([oeffentlich], (c) => messwertVerlauf(c, bildschirm));
+    expect(r.at(-1)).toMatchObject({ temperatur_c: 50, latenz_ms: 23 });
+  });
+});
+
 describe('Flotte und Ereignisse', () => {
   it('listet den Player mit Messwerten, Version und Ring', async () => {
     const zeilen = await als([oeffentlich, intern], (c) => listFlotte(c), true);
@@ -135,7 +144,9 @@ describe('Flotte und Ereignisse', () => {
       status: 'online',
       version: '0.16.0',
       ring: 2,
-      temperatur: 53,
+      temperatur: 50,
+      latenzMs: 23,
+      verbindung: 'Kabel',
       sync: 'unbekannt',
     });
     expect(await als([intern], (c) => listFlotte(c))).toEqual([]);

@@ -70,8 +70,21 @@
     }
   }
 
+  /** Slide shown now (from 0); reported with the life sign for the diagnosis. */
+  let folieIndex = $state(0);
+  const stand = $derived(
+    zustand === 'playlist' && playlist
+      ? {
+          playlist_id: playlist.id,
+          playlist: playlist.name,
+          folie: Math.min(folieIndex + 1, playlist.folien.length),
+          folien: playlist.folien.length,
+        }
+      : null,
+  );
+
   function melden() {
-    void lebenszeichen(zustand).catch(() => undefined);
+    void lebenszeichen(zustand, stand).catch(() => undefined);
   }
 
   // Tell the agent at once when the state changes (display off at the shutdown time).
@@ -110,7 +123,13 @@
   <div class="aus" data-testid="aus"></div>
 {:else if playlist}
   {#key `${playlistSchluessel(playlist)}#${versuch}`}
-    <Wiedergabe {playlist} manifest={manifest!} logo={status?.logo ?? false} onleer={leer} />
+    <Wiedergabe
+      {playlist}
+      manifest={manifest!}
+      logo={status?.logo ?? false}
+      onleer={leer}
+      onfolie={(i) => (folieIndex = i)}
+    />
   {/key}
 {:else}
   <Rueckfall

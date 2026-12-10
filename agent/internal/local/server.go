@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/extrempro/infobildschirme/agent/internal/control"
 	"github.com/extrempro/infobildschirme/agent/internal/syncer"
@@ -172,21 +174,41 @@ func (s *Server) lifeSign(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Nur von der Oberfläche", http.StatusForbidden)
 		return
 	}
-	var body struct {
-		Zustand string `json:"zustand"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil {
+	var body control.Wiedergabe
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&body); err != nil {
 		http.Error(w, "Ungültig", http.StatusBadRequest)
 		return
 	}
-	switch body.Zustand {
-	case "playlist", "rueckfall", "aus", "koppeln":
-	default:
+	if !validWiedergabe(body) {
 		http.Error(w, "Unbekannter Zustand", http.StatusBadRequest)
 		return
 	}
-	s.Control.LifeSign(body.Zustand)
+	s.Control.LifeSign(body)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+var playlistIDRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// validWiedergabe checks the report of the UI: known state, playlist as UUID and name
+// (from the signed manifest, at most 80 characters, no control characters), slide numbers
+// in range. It goes to the server with the heartbeat.
+func validWiedergabe(w control.Wiedergabe) bool {
+	switch w.Zustand {
+	case "playlist", "rueckfall", "aus", "koppeln":
+	default:
+		return false
+	}
+	if w.PlaylistID != "" && !playlistIDRe.MatchString(w.PlaylistID) {
+		return false
+	}
+	if utf8.RuneCountInString(w.Playlist) > 80 || !utf8.ValidString(w.Playlist) ||
+		strings.IndexFunc(w.Playlist, unicode.IsControl) >= 0 {
+		return false
+	}
+	if w.Folien < 0 || w.Folien > 500 || w.Folie < 0 || w.Folie > w.Folien {
+		return false
+	}
+	return true
 }
 
 func (s *Server) hasLogo() bool {

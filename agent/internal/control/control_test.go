@@ -90,11 +90,11 @@ func TestRebootNotConfigured(t *testing.T) {
 
 func TestDisplayFollowsShutdownTime(t *testing.T) {
 	c, rec := newControl(t)
-	c.LifeSign("playlist")
-	c.LifeSign("rueckfall") // still on: no second call
-	c.LifeSign("aus")
-	c.LifeSign("aus")
-	c.LifeSign("playlist")
+	c.LifeSign(Wiedergabe{Zustand: "playlist"})
+	c.LifeSign(Wiedergabe{Zustand: "rueckfall"}) // still on: no second call
+	c.LifeSign(Wiedergabe{Zustand: "aus"})
+	c.LifeSign(Wiedergabe{Zustand: "aus"})
+	c.LifeSign(Wiedergabe{Zustand: "playlist"})
 	calls := rec.wait(t, 3)
 	time.Sleep(10 * time.Millisecond)
 	if got := strings.Join(rec.wait(t, 3), ","); len(calls) != 3 || !strings.Contains(got, "display aus") || strings.Count(got, "display an") != 2 {
@@ -107,7 +107,7 @@ func TestWatchdogRestartsSilentKiosk(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	// The UI reports during the grace time and then falls silent.
-	c.LifeSign("playlist")
+	c.LifeSign(Wiedergabe{Zustand: "playlist"})
 	go c.Watchdog(ctx, 5*time.Millisecond, 40*time.Millisecond, 20*time.Millisecond)
 	calls := rec.wait(t, 2)
 	found := false
@@ -124,7 +124,7 @@ func TestWatchdogKeepsQuietWhileUIReports(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	go c.Watchdog(ctx, 5*time.Millisecond, 60*time.Millisecond, 0)
 	for i := 0; i < 20; i++ {
-		c.LifeSign("playlist")
+		c.LifeSign(Wiedergabe{Zustand: "playlist"})
 		time.Sleep(5 * time.Millisecond)
 	}
 	cancel()
@@ -215,11 +215,28 @@ func TestMarkHealthy(t *testing.T) {
 	if _, err := os.Stat(path); err == nil {
 		t.Fatal("zu früh gesund")
 	}
-	c.LifeSign("playlist")
+	c.LifeSign(Wiedergabe{Zustand: "playlist"})
 	ready.Store(true)
 	<-done
 	info, err := os.Stat(path)
 	if err != nil || info.Mode().Perm() != 0o644 {
 		t.Fatalf("Meldung: %v %v", info, err)
+	}
+}
+
+func TestWiedergabeNurFrisch(t *testing.T) {
+	jetzt := time.Date(2027, 1, 13, 10, 0, 0, 0, time.UTC)
+	c := New(Enabled{}, func(string, ...any) {})
+	c.Now = func() time.Time { return jetzt }
+	if c.Wiedergabe(time.Minute) != nil {
+		t.Fatal("ohne Meldung erwartet nil")
+	}
+	c.LifeSign(Wiedergabe{Zustand: "playlist", Playlist: "Foyer", Folie: 1, Folien: 2})
+	if w := c.Wiedergabe(time.Minute); w == nil || w.Playlist != "Foyer" || w.Folie != 1 {
+		t.Fatalf("%+v", w)
+	}
+	jetzt = jetzt.Add(2 * time.Minute)
+	if c.Wiedergabe(time.Minute) != nil {
+		t.Fatal("veraltete Meldung")
 	}
 }

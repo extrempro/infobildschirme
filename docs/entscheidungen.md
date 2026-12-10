@@ -11,6 +11,7 @@ Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben
 - **Reiter als Links** (`?reiter=…` mit `aria-current`) statt ARIA-Tabs: funktioniert ohne Skript, ist verlinkbar und braucht kein eigenes Tastaturmuster.
 - **Excel-Export ohne SheetJS:** Die Spec nennt SheetJS (Bezug von `cdn.sheetjs.com`) für den Excel-**Import** im Worker. Für den Export reicht ein kleiner eigener Schreiber (`xlsx.ts`, ein Blatt, Kopfzeile fett, Zip mit `node:zlib`) ohne neue Abhängigkeit. Texte stehen als Inline-Text in den Zellen und werden nie zu Formeln (kein Formel-Einschleusen über Bildschirmnamen). Der Export steht im Protokoll.
 - **Inhalte aktuell:** Vergleich der Manifest-Version auf dem Server mit der, die der Agent im Heartbeat meldet.
+- **Schritt 2 (Netz und Wiedergabe):** Der Agent schickt mit dem Heartbeat eine Netz-Zusammenfassung (Schnittstelle der Standardroute, Art Kabel/WLAN, Adresse, Router, Geschwindigkeit, SSID aus dem Image, Zustand des VPN-Clients – nie Schlüssel oder Fehlertexte) und den letzten Stand der Oberfläche (Playlist, Folie x von n; nur wenn jünger als eine Minute). Die **Latenz misst das Gateway** per Ping/Pong selbst, statt sie vom Player anzunehmen. Im Verlauf steht nur die Latenz; Netz und Wiedergabe nur als letzter Stand. VPN nicht verbunden wird zum Hinweis in der Flotte. Reihenfolge beim Ausrollen: erst der Server (das Schema ist streng und würde unbekannte Felder älterer Server abweisen), dann die Player.
 
 ## 2026-12 – Updates über das Netz: A/B-Images (Entwurf, abgestimmt)
 
