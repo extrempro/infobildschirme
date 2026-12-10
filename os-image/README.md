@@ -172,10 +172,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.19.0 --installer
+os-image/build-im-container.sh 0.19.1 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.19.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.19.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -185,7 +185,7 @@ Am Gerät startet ein Assistent statt einer Anmeldung:
    - **2) Neu einrichten:** wie ein neues Gerät.
 
    Geschrieben wird erst, wenn `JA` eingetippt wird. Ist das Ziel kleiner als das Image, bricht er ab.
-3. Schreiben, danach Prüfsumme vom Datenträger gelesen (nicht aus dem Zwischenspeicher) gegen die beim Bau berechnete. Bei „Gerät behalten“ legt er danach die Identität in die neue Datenpartition und löscht den Anmeldeschlüssel des neuen Images – das Gerät meldet sich nicht noch einmal im VPN an und muss nicht neu gekoppelt werden. Medien und Manifest lädt der Player beim Start neu; die Eigentümer der übernommenen Dateien setzt `systemd-tmpfiles` beim Start. Danach liest er die neue Datenpartition noch einmal vom Datenträger und prüft, ob Kopplung und alle übernommenen Pfade dort liegen; nur dann meldet er „Kopplung und VPN übernommen“, sonst „ACHTUNG: Kopplung und VPN wurden NICHT übernommen“ mit dem fehlenden Pfad.
+3. Schreiben, danach Prüfsumme vom Datenträger gelesen (nicht aus dem Zwischenspeicher) gegen die beim Bau berechnete. Bei „Gerät behalten“ legt er danach die Identität in die neue Datenpartition und löscht den Anmeldeschlüssel des neuen Images – das Gerät meldet sich nicht noch einmal im VPN an und muss nicht neu gekoppelt werden. Medien und Manifest lädt der Player beim Start neu; die Eigentümer der übernommenen Dateien setzt `systemd-tmpfiles` beim Start. Danach liest er die neue Datenpartition noch einmal vom Datenträger und prüft, ob Kopplung und alle übernommenen Pfade dort liegen; nur dann meldet er „Kopplung und VPN übernommen“, sonst „ACHTUNG: Kopplung und VPN wurden NICHT übernommen“ mit dem Schritt und dem Grund (Partition nicht gefunden, Einhängen, Kopieren oder fehlender Pfad).
 4. „Fertig … geschrieben und geprüft“: Stick abziehen, Enter schaltet aus. Bei jedem Fehler steht da, dass bzw. ob etwas geschrieben wurde.
 
 Der Stick wird nie verändert und lässt sich für beliebig viele Geräte nutzen. Er enthält dasselbe wie das Player-Image – **auch den VPN-Anmeldeschlüssel und ggf. den WLAN-Schlüssel**: wie das Image behandeln und nach dem Ausrollen löschen. Mit „Neu einrichten“ meldet sich ein Gerät beim ersten Start neu an und muss gekoppelt werden; mit „Gerät behalten“ nicht. Fällt zwischen Schreiben und Übernahme der Strom aus, ist die Identität verloren (dann neu koppeln und im VPN neu anmelden).

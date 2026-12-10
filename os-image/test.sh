@@ -459,6 +459,7 @@ printf 'lib/netbird\n' > "$bh/daten/behalten"
 # mount/umount/partx-Platzhalter: eine „Partition“ ist das Verzeichnis <gerät>.d
 cat > "$bh/bin/mount" << STUB
 #!/bin/sh
+if [ "\$2" = rw ] && [ -f "$bh/mount-fehler" ]; then echo "mount: wrong fs type, bad superblock" >&2; exit 32; fi
 rmdir "\$4" 2> /dev/null || rm -f "\$4"
 # Fehlerfall: Das Schreiben landet woanders als das spätere Lesen.
 if [ "\$2" = rw ] && [ -f "$bh/falsch" ]; then mkdir -p "\$3.falsch.d"; ln -s "\$3.falsch.d" "\$4"; exit 0; fi
@@ -473,6 +474,7 @@ cat > "$bh/bin/partx" << STUB
 rm -rf "$sb/geraete/pci/mmc0/mmcblk0/mmcblk0p3"
 mkdir -p "$sb/geraete/pci/mmc0/mmcblk0/mmcblk0p4"
 echo "PARTNAME=infobildschirme-var" > "$sb/geraete/pci/mmc0/mmcblk0/mmcblk0p4/uevent"
+[ -f "$bh/ohne-geraet" ] || : > "$tmp/dev/mmcblk0p4"
 STUB
 chmod +x "$bh/bin/"*
 behalten_vorbereiten() {
@@ -481,6 +483,7 @@ behalten_vorbereiten() {
   mkdir -p "$sb/geraete/pci/mmc0/mmcblk0/mmcblk0p3"
   echo "PARTNAME=infobildschirme-var" > "$sb/geraete/pci/mmc0/mmcblk0/mmcblk0p3/uevent"
   head -c 65536 /dev/zero > "$tmp/dev/mmcblk0"
+  : > "$tmp/dev/mmcblk0p3"
   alt="$tmp/dev/mmcblk0p3.d"
   mkdir -p "$alt/lib/infobildschirme/schluessel" "$alt/lib/infobildschirme/dateien" \
     "$alt/lib/infobildschirme-anzeige" "$alt/lib/netbird"
@@ -525,6 +528,19 @@ enthaelt "$tmp/bildschirm" "NICHT übernommen"
 enthaelt "$tmp/bildschirm" "kopplung.json"
 fehlt "$tmp/bildschirm" "Kopplung und VPN übernommen"
 test ! -e "$bh/arbeit/sicher" || fehler "Sicherung nach Fehler nicht gelöscht"
+# Gerät der neuen Partition erscheint nicht: Grund in der Meldung
+behalten_vorbereiten
+touch "$bh/ohne-geraet"
+if printf '1\nJA\n\n' | assistent_bh; then fehler "fehlendes Gerät als Erfolg gemeldet"; fi
+rm -f "$bh/ohne-geraet"
+enthaelt "$tmp/bildschirm" "NICHT übernommen (Gerät"
+# Einhängen scheitert: Fehlermeldung von mount in der Meldung
+behalten_vorbereiten
+touch "$bh/mount-fehler"
+if printf '1\nJA\n\n' | assistent_bh; then fehler "gescheitertes Einhängen als Erfolg gemeldet"; fi
+rm -f "$bh/mount-fehler"
+enthaelt "$tmp/bildschirm" "NICHT übernommen (Einhängen von"
+enthaelt "$tmp/bildschirm" "wrong fs type"
 # 2: neu einrichten – nichts übernommen
 behalten_vorbereiten
 printf '2\nJA\n\n' | assistent_bh || fehler "Neu einrichten gescheitert: $(cat "$tmp/bildschirm")"
