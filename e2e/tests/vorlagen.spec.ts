@@ -11,9 +11,9 @@ test.describe('Vorlagen in Playlists', () => {
     test.setTimeout(90_000);
     await ssoLogin(page, 'redaktion');
     const name = `Vorlagen ${rand()}`;
-    await page.goto('/inhalte/playlists');
+    await page.goto('/inhalte/playlists/neu');
     await page.getByLabel('Name', { exact: true }).fill(name);
-    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await page.getByRole('button', { name: 'Weiter: Folien' }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
     // Fokus: without a production the form says what is missing.

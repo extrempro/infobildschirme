@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { istUhrzeit } from '@infobildschirme/schedule';
+import { istUhrzeit, type Wochentag } from '@infobildschirme/schedule';
 import { z } from 'zod';
 import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import {
@@ -15,6 +15,7 @@ import {
   type NeuerEintrag,
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
+import { tageAusFormular } from '#lib/tage.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -71,11 +72,11 @@ const eintragSchema = z.discriminatedUnion(
   { error: 'Wähle, wann der Eintrag läuft.' },
 );
 
-function neuerEintrag(d: z.infer<typeof eintragSchema>): NeuerEintrag {
+function neuerEintrag(d: z.infer<typeof eintragSchema>, tage: Wochentag[]): NeuerEintrag {
   const ids = { gruppeId: d.gruppe, playlistId: d.playlist };
-  if (d.art === 'spielplan') return { ...ids, art: 'spielplan' };
+  if (d.art === 'spielplan') return { ...ids, art: 'spielplan', tage };
   if (d.art === 'sonder') return { ...ids, art: 'sonder', datum: d.datum, von: d.von, bis: d.bis };
-  return { ...ids, art: 'fest', von: d.von, bis: d.bis };
+  return { ...ids, art: 'fest', tage, von: d.von, bis: d.bis };
 }
 
 const ausnahmeSchema = z
@@ -163,9 +164,12 @@ export const actions: Actions = {
 
   eintrag: async (event) => {
     const a = requireRight(event.locals, 'inhalte');
-    const raw = Object.fromEntries(await event.request.formData());
+    const formular = await event.request.formData();
+    const raw = Object.fromEntries(formular);
     const gruppe = String(raw.gruppe ?? '');
     const werte = {
+      tage_wahl: String(raw.tage_wahl ?? 'taeglich'),
+      tage: formular.getAll('tag').map(Number),
       art: String(raw.art ?? 'fest'),
       playlist: String(raw.playlist ?? ''),
       von: String(raw.von ?? ''),
@@ -176,9 +180,13 @@ export const actions: Actions = {
     const parsed = eintragSchema.safeParse({ art: 'fest', ...raw });
     if (!parsed.success)
       return fail(400, { form: 'eintrag', gruppe, werte, ...issue(parsed.error) });
+    const tage = tageAusFormular(formular);
+    if ('fehler' in tage) {
+      return fail(400, { form: 'eintrag', gruppe, werte, feld: 'tage', fehler: tage.fehler });
+    }
     try {
       const r = await mitInhaltsKontext(a, (c) =>
-        createEintrag(c, neuerEintrag(parsed.data), handelnd(a), clientIp(event)),
+        createEintrag(c, neuerEintrag(parsed.data, tage), handelnd(a), clientIp(event)),
       );
       return { toast: 'Eintrag angelegt.', gruppe, warnung: r.warnung };
     } catch (err) {

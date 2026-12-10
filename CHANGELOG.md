@@ -8,6 +8,19 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.25.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Playlist-Assistent** (Spec 7.2): „Playlist anlegen“ führt durch Grunddaten (leer oder Kopie einer Playlist), Folien, Zuweisen und Prüfen.
+  - **Zuweisen:** mehrere Gruppen auf einmal, jede Eintragsart, Tage wählbar, oder ohne Zuweisung als Entwurf.
+  - **Prüfen:** Zusammenfassung, Hinweise und die echte Player-Oberfläche quer und hoch.
+- **Zeitpläne:** Einträge gelten jetzt wahlweise täglich, Mo–Fr, Sa–So oder an einzelnen Tagen.
+
+### Behoben
+
+- Die Seite einer Playlist zeigt Sonder- und Spielplan-Einträge im Zeitplan richtig; vorher brach sie bei diesen Einträgen ab.
+
 ## [0.24.1] – 2026-12-10
 
 ### Behoben

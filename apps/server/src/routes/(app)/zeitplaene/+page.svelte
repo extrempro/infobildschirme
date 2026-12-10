@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
+  import TageWahl from '#lib/components/TageWahl.svelte';
   import {
     AUSNAHME_WIRKUNG_TEXT,
     EINTRAG_ART_TEXT,
@@ -33,7 +34,15 @@
       ? { gruppe: String(form.gruppe), text: String(form.warnung) }
       : null,
   );
-  type Werte = { art: string; playlist: string; von: string; bis: string; datum: string };
+  type Werte = {
+    art: string;
+    playlist: string;
+    von: string;
+    bis: string;
+    datum: string;
+    tage_wahl: string;
+    tage: number[];
+  };
   const werte = $derived(form && 'werte' in form && form.werte ? (form.werte as Werte) : null);
 
   type Art = 'fest' | 'spielplan' | 'sonder';
@@ -46,9 +55,9 @@
   });
   const art = (gruppe: string): Art => artWahl[gruppe] ?? 'fest';
   const HINWEIS: Record<Art, string> = {
-    fest: 'Täglich. Ein Ende vor dem Beginn läuft über Mitternacht, 00:00 ist Mitternacht.',
+    fest: 'An den gewählten Tagen. Ein Ende vor dem Beginn läuft über Mitternacht, 00:00 ist Mitternacht.',
     spielplan:
-      'An jedem Tag mit Vorstellung der Anzeigegruppen dieser Gruppe: ab Einlass bis zum Vorstellungsende. Ohne Vorstellung gilt der übrige Zeitplan.',
+      'An den gewählten Tagen mit Vorstellung der Anzeigegruppen dieser Gruppe: ab Einlass bis zum Vorstellungsende. Ohne Vorstellung gilt der übrige Zeitplan.',
     sonder:
       'Nur an diesem Datum, auch in der Abschaltzeit. Geht vor allen anderen Einträgen. 00:00 als Ende ist Mitternacht.',
   };
@@ -383,6 +392,13 @@
               aria-describedby={fehler ? `eintrag-fehler-${g.id}` : `eintrag-hinweis-${g.id}`}
             />
           </div>
+        {/if}
+        {#if gewaehlt !== 'sonder'}
+          <TageWahl
+            id={`eintrag-${g.id}`}
+            wert={(f?.gruppe === g.id ? werte?.tage_wahl : null) ?? 'taeglich'}
+            tage={(f?.gruppe === g.id ? werte?.tage : null) ?? []}
+          />
         {/if}
         {#if gewaehlt !== 'spielplan'}
           <div class="sg-field" class:sg-field--error={fehlerBei(g.id, 'eintrag', 'von')}>

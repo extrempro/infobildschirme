@@ -82,6 +82,21 @@ export const AUSNAHME_WIRKUNG_TEXT: Record<'wochenplan' | 'rueckfall' | 'aus', s
   wochenplan: 'Wochenplan gilt',
 };
 
+/** One schedule entry in words: „täglich 07:00–22:00 Uhr“, „Sa, 24.12.2027 14:00–24:00 Uhr“. */
+export function eintragText(e: {
+  art: 'fest' | 'spielplan' | 'sonder';
+  tage: readonly number[] | null;
+  von: string | null;
+  bis: string | null;
+  datum: string | null;
+}): string {
+  if (e.art === 'sonder' && e.datum && e.von && e.bis) {
+    return `Sonder ${kalenderText(e.datum)} ${zeitText(e.von, e.bis)}`;
+  }
+  if (e.art === 'spielplan') return `${tageText(e.tage ?? [])} aus dem Spielplan`;
+  return `${tageText(e.tage ?? [])} ${e.von && e.bis ? zeitText(e.von, e.bis) : ''}`.trim();
+}
+
 /** File name without extension as the default name of a medium. */
 export function nameAusDatei(datei: string): string {
   const ohne = datei

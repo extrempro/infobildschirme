@@ -10,9 +10,9 @@
     AUSRICHTUNG_TEXT,
     MEDIEN_STATUS,
     dauerText,
-    tageText,
-    zeitText,
+    eintragText,
   } from '#lib/inhalte-text.ts';
+  import Assistent from '#lib/components/Assistent.svelte';
   import { toast } from '#lib/toast.svelte.ts';
   import type { ActionData, PageData } from './$types';
 
@@ -62,6 +62,9 @@
 
 <p class="zurueck"><a href="/inhalte/playlists">Alle Playlists</a></p>
 <h1>{p.name}</h1>
+{#if p.eintraege.length === 0}
+  <Assistent schritt={2} playlistId={p.id} />
+{/if}
 <p class="einleitung">
   {p.kuerzel} · {AUSRICHTUNG_TEXT[p.ausrichtung]} · {p.folien.length === 1
     ? '1 Folie'
@@ -263,11 +266,18 @@
   {:else}
     <ul class="liste">
       {#each p.eintraege as e (e.id)}
-        <li>{e.gruppe}: {tageText(e.tage)} {zeitText(e.von, e.bis)}</li>
+        <li>{e.gruppe}: {eintragText(e)}</li>
       {/each}
     </ul>
   {/if}
-  <a class="sg-btn sg-btn--secondary" href={`/zeitplaene?playlist=${p.id}`}>Im Zeitplan zuweisen</a>
+  <div class="knoepfe">
+    <a class="sg-btn sg-btn--primary" href={`/inhalte/playlists/${p.id}/zuweisen`}>
+      {p.eintraege.length === 0 ? 'Weiter: Zuweisen' : 'Weiteren Gruppen zuweisen'}
+    </a>
+    <a class="sg-btn sg-btn--secondary" href={`/zeitplaene?playlist=${p.id}`}>
+      Im Zeitplan zuweisen
+    </a>
+  </div>
 </section>
 
 <section class="karte" aria-labelledby="einstellungen-titel">

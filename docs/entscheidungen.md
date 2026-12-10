@@ -2,6 +2,15 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Playlist-Assistent
+
+- **Ersetzt** das bisherige Anlegen (abgestimmt). Schritt 1 legt die Playlist gleich an; die Schritte 2–4 arbeiten auf ihr. So geht nichts verloren, wenn man abbricht – die Playlist bleibt als Entwurf in der Liste.
+- **Folien** auf der vorhandenen Seite der Playlist statt einer zweiten Oberfläche dafür; die Schritte erscheinen dort, solange die Playlist ein Entwurf ist.
+- **Folienquellen** (abgestimmt): Medien und Vorlagen. Kampagnen und „Dynamisch“ gibt es noch nicht.
+- **Zuweisen** (abgestimmt): mehrere Gruppen, alle Eintragsarten, Tage wählbar, Entwurf. Für mehrere Gruppen alles oder nichts in einer Transaktion, damit kein halber Plan entsteht.
+- **Kopie** kopiert die Folien (neue Zeilen), damit Dauer und Vorlagen-Einstellungen der Kopie unabhängig vom Original sind.
+- **Vorschau** (abgestimmt): die echte Player-Oberfläche wie in der Zeitreise, unter `/vorschau/playlist/<Playlist>/<Format>/`; das Manifest spielt nur diese Playlist ganztägig. Vorlagen bekommen die Vorstellungen der Anzeigegruppen aller Gruppen des Bereichs.
+
 ## 2026-12 – Vorschau der Player-Oberfläche in der Zeitreise
 
 - **Dieselbe Oberfläche** wie auf den Playern (`apps/player-web`), keine Nachbildung: Der Server liefert sie unter `/vorschau/player/<Gruppe>/<Format>/` aus und beantwortet dort die lokale Schnittstelle des Agents (Status, Manifest, Lebenszeichen, Medien). Die Oberfläche nutzt dafür nur noch relative Pfade; auf dem Player ändert sich nichts.

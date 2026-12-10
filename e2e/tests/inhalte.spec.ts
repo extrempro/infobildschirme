@@ -66,10 +66,10 @@ test.describe('Inhalte und Zeitpläne', () => {
 
     // Playlist
     const name = `Foyer ${rand()}`;
-    await page.goto('/inhalte/playlists');
+    await page.goto('/inhalte/playlists/neu');
     await expectNoSeriousA11yViolations(page);
     await page.getByLabel('Name', { exact: true }).fill(name);
-    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await page.getByRole('button', { name: 'Weiter: Folien' }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'Playlist angelegt.' })).toBeVisible();
 
@@ -177,9 +177,9 @@ test.describe('Inhalte und Zeitpläne', () => {
     const gruppe = await gruppeAnlegen(page, info.project.name);
     await ssoLogin(page, 'redaktion');
     const name = `Abend ${rand()}`;
-    await page.goto('/inhalte/playlists');
+    await page.goto('/inhalte/playlists/neu');
     await page.getByLabel('Name', { exact: true }).fill(name);
-    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await page.getByRole('button', { name: 'Weiter: Folien' }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await page.getByRole('link', { name: 'Im Zeitplan zuweisen' }).click();
     const bereich = page.getByRole('region', { name: gruppe });
@@ -289,9 +289,9 @@ test.describe('Inhalte und Zeitpläne', () => {
     const gruppe = await gruppeAnlegen(page, info.project.name);
     await ssoLogin(page, 'redaktion');
     const name = `Leer ${rand()}`;
-    await page.goto('/inhalte/playlists');
+    await page.goto('/inhalte/playlists/neu');
     await page.getByLabel('Name', { exact: true }).fill(name);
-    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await page.getByRole('button', { name: 'Weiter: Folien' }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await page.getByRole('link', { name: 'Im Zeitplan zuweisen' }).click();
     const karte = page.getByRole('region', { name: gruppe });
@@ -342,6 +342,76 @@ test.describe('Inhalte und Zeitpläne', () => {
     );
     expect(fremd.status()).toBe(404);
     await expectNoSeriousA11yViolations(page);
+  });
+
+  test('Playlist-Assistent: Grunddaten, Folien, mehreren Gruppen zuweisen, prüfen', async ({
+    page,
+  }, info) => {
+    const g1 = await gruppeAnlegen(page, info.project.name);
+    const g2 = await gruppeAnlegen(page, info.project.name);
+    await ssoLogin(page, 'redaktion');
+    await page.goto('/inhalte/playlists');
+    await page.getByRole('link', { name: 'Playlist anlegen' }).click();
+    const schritte = page.getByRole('navigation', { name: 'Schritte des Assistenten' });
+    await expect(schritte.locator('[aria-current="step"]')).toContainText('Grunddaten');
+    await expectNoSeriousA11yViolations(page);
+    const name = `Assistent ${rand()}`;
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByLabel('Querformat').check();
+    await page.getByRole('button', { name: 'Weiter: Folien' }).click();
+
+    // Step 2: the playlist page, guided
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(schritte.locator('[aria-current="step"]')).toContainText('Folien');
+    await page.getByRole('link', { name: 'Weiter: Zuweisen' }).click();
+
+    // Step 3: two groups, Mon–Fri
+    await expect(schritte.locator('[aria-current="step"]')).toContainText('Zuweisen');
+    await page.getByRole('button', { name: 'Zuweisen und weiter' }).click();
+    await expect(page.getByRole('alert')).toContainText('Wähle mindestens eine Gruppe.');
+    await page.getByRole('checkbox', { name: new RegExp(g1) }).check();
+    await page.getByRole('checkbox', { name: new RegExp(g2) }).check();
+    await page.getByLabel('Mo–Fr').check();
+    await page.getByLabel('Von').fill('08:00');
+    await page.getByLabel('Bis').fill('18:00');
+    await expectNoSeriousA11yViolations(page);
+    await page.getByRole('button', { name: 'Zuweisen und weiter' }).click();
+
+    // Step 4: summary, hints, preview
+    await expect(
+      page.getByRole('status').filter({ hasText: '2 Gruppen zugewiesen.' }),
+    ).toBeVisible();
+    await expect(schritte.locator('[aria-current="step"]')).toContainText('Prüfen');
+    const zusammenfassung = page.getByRole('region', { name: 'Zusammenfassung' });
+    await expect(zusammenfassung).toContainText(`${g1}: Mo–Fr 08:00–18:00 Uhr`);
+    await expect(zusammenfassung).toContainText(`${g2}: Mo–Fr 08:00–18:00 Uhr`);
+    await expect(page.getByRole('region', { name: 'Hinweise' })).toContainText('keine Folien');
+    await expect(page.locator('iframe[title^="Vorschau Querformat"]')).toBeVisible();
+    await expect(page.locator('iframe[title^="Vorschau Hochformat"]')).toHaveCount(0);
+    await expect(
+      page.frameLocator('iframe[title^="Vorschau Querformat"]').getByTestId('rueckfall'),
+    ).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+
+    // Assigning the same again: nothing saved, the message names the group
+    await schritte.getByRole('link', { name: /Zuweisen/ }).click();
+    await page.getByRole('checkbox', { name: new RegExp(g1) }).check();
+    await page.getByLabel('Mo–Fr').check();
+    await page.getByLabel('Von').fill('09:00');
+    await page.getByLabel('Bis').fill('10:00');
+    await page.getByRole('button', { name: 'Zuweisen und weiter' }).click();
+    await expect(page.getByRole('alert')).toContainText(`Gruppe „${g1}“: Überschneidet sich`);
+
+    // A copy starts with the slides of the original
+    await page.goto('/inhalte/playlists/neu');
+    await page.getByLabel('Name', { exact: true }).fill(`${name} Kopie`);
+    const quelle = await page
+      .getByLabel('Beginnen mit')
+      .locator('option', { hasText: `Kopie von ${name} (` })
+      .getAttribute('value');
+    await page.getByLabel('Beginnen mit').selectOption(quelle!);
+    await page.getByRole('button', { name: 'Weiter: Folien' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: `${name} Kopie` })).toBeVisible();
   });
 
   test('Upload lehnt Dateien ab, die kein Bild und kein Video sind', async ({ page }) => {
