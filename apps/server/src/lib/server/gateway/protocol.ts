@@ -22,10 +22,13 @@ export const BEFEHLE = [
   'identifizieren',
   'screenshot',
   'logs',
+  'testbild',
+  'display_aus',
+  'display_an',
 ] as const;
 export type Befehl = (typeof BEFEHLE)[number];
 /** Commands at the screen page (control right); screenshot and logs only in the diagnosis (IT). */
-export const STEUER_BEFEHLE = ['neu_laden', 'neu_starten', 'identifizieren'] as const;
+export const STEUER_BEFEHLE = ['neu_laden', 'neu_starten', 'identifizieren', 'testbild'] as const;
 
 /** Upload of the player for a diagnosis command (spec 6.3): JSON of the log lines. */
 export const logsSchema = z.strictObject({
@@ -87,6 +90,7 @@ const messwerteSchema = z
       })
       .strict()
       .optional(),
+    display: z.object({ steuerbar: z.boolean(), aus: z.boolean() }).strict().optional(),
     wiedergabe: z
       .object({
         zustand: z.enum(['playlist', 'rueckfall', 'aus', 'koppeln']),

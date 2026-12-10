@@ -4,6 +4,7 @@
   import StatusChip from '#lib/components/StatusChip.svelte';
   import Verlauf from '#lib/components/Verlauf.svelte';
   import { datum, datumZeit } from '#lib/format.ts';
+  import { BEFEHL_TEXT } from '#lib/befehle.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import { dauerText } from '#lib/verlauf.ts';
   import type { ActionData, PageData } from './$types';
@@ -36,13 +37,6 @@
     ['wiedergabe', 'Wiedergabe'],
     ['ereignisse', 'Ereignisse'],
   ] as const;
-  const BEFEHL_TEXT = {
-    neu_laden: 'Seite neu laden',
-    neu_starten: 'Player neu starten',
-    identifizieren: 'Identifizieren',
-    screenshot: 'Screenshot',
-    logs: 'Logs',
-  } as const;
   const uhr = new Intl.DateTimeFormat('de-DE', {
     hour: '2-digit',
     minute: '2-digit',
@@ -364,8 +358,23 @@
           <button class="sg-btn sg-btn--secondary" name="befehl" value="identifizieren">
             Identifizieren
           </button>
+          <button class="sg-btn sg-btn--secondary" name="befehl" value="testbild">Testbild</button>
+          {#if z.display.steuerbar}
+            {#if z.display.aus}
+              <button class="sg-btn sg-btn--secondary" name="befehl" value="display_an">
+                Display an
+              </button>
+            {:else}
+              <button class="sg-btn sg-btn--secondary" name="befehl" value="display_aus">
+                Display aus
+              </button>
+            {/if}
+          {/if}
         </form>
-        <p class="sg-meta">Jede Aktion steht mit Person und Zeit im Protokoll.</p>
+        <p class="sg-meta">
+          Jede Aktion steht mit Person und Zeit im Protokoll.{#if !z.display.steuerbar}
+            Display aus/an gibt es nur mit HDMI-CEC am Gerät.{/if}
+        </p>
       {:else}
         <p class="sg-meta">Kein aktives Gerät.</p>
       {/if}

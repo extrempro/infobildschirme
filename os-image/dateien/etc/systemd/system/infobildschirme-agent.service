@@ -13,7 +13,9 @@ EnvironmentFile=-/etc/infobildschirme/image.env
 EnvironmentFile=-/etc/infobildschirme/vpn.env
 # WLAN-Name für das Infofeld (schreibt build.sh, nur mit WLAN)
 EnvironmentFile=-/etc/infobildschirme/wlan.env
-ExecStartPre=+/bin/sh -c 'cec-ctl -d /dev/cec0 --playback >/dev/null 2>&1 || true'
+# Mit HDMI-CEC meldet sich der Player am Display an; das Gerät steht in agent.env ($$ geht an
+# die Shell, leer = kein CEC).
+ExecStartPre=+/bin/sh -c 'd="$${INFOBILDSCHIRME_CEC_DEVICE:-}"; [ -z "$$d" ] || cec-ctl -d "$$d" --playback >/dev/null 2>&1 || true'
 ExecStart=/usr/local/bin/infobildschirme-agent
 Restart=always
 RestartSec=5

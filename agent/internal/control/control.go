@@ -80,7 +80,12 @@ type Status struct {
 	NeuLaden int `json:"neu_laden"`
 	// IdentifizierenBis is set while the screen should show its name.
 	IdentifizierenBis *time.Time `json:"identifizieren_bis,omitempty"`
+	// TestbildBis is set while the screen should show the test pattern.
+	TestbildBis *time.Time `json:"testbild_bis,omitempty"`
 }
+
+// TestbildFor is how long the test pattern stays (command "testbild").
+const TestbildFor = 60 * time.Second
 
 // Control is safe for concurrent use.
 type Control struct {
@@ -104,9 +109,13 @@ type Control struct {
 	code          string
 	reload        int
 	identifyUntil time.Time
-	lastUI        time.Time
-	displayOn     *bool
-	wiedergabe    Wiedergabe
+	testbildUntil time.Time
+	// manualOff: the IT switched the display off; the UI's life signs do not switch it on
+	// again until "display_an" (or a restart of the agent).
+	manualOff  bool
+	lastUI     time.Time
+	displayOn  *bool
+	wiedergabe Wiedergabe
 }
 
 // Wiedergabe is what the player UI reports with its life sign (diagnosis, spec 6.4):
@@ -237,6 +246,10 @@ func (c *Control) Status() Status {
 		t := c.identifyUntil
 		s.IdentifizierenBis = &t
 	}
+	if c.Now().Before(c.testbildUntil) {
+		t := c.testbildUntil
+		s.TestbildBis = &t
+	}
 	return s
 }
 
@@ -259,6 +272,32 @@ func (c *Control) Execute(id, befehl string) (ok bool, meldung string) {
 			return false, err.Error()
 		}
 		return true, ""
+	case "testbild":
+		c.mu.Lock()
+		c.testbildUntil = c.Now().Add(TestbildFor)
+		c.mu.Unlock()
+		return true, ""
+	case "display_aus", "display_an":
+		if c.On.CECDevice == "" {
+			return false, "Display-Steuerung (HDMI-CEC) ist auf diesem Gerät nicht eingerichtet"
+		}
+		on := befehl == "display_an"
+		action := DisplayOff
+		if on {
+			action = DisplayOn
+		}
+		if err := c.Run(context.Background(), action); err != nil {
+			c.Log("Display %s: %v", map[bool]string{true: "an", false: "aus"}[on], err)
+			return false, "Das Display reagiert nicht (HDMI-CEC)"
+		}
+		c.mu.Lock()
+		c.manualOff = !on
+		c.displayOn = &on
+		c.mu.Unlock()
+		if on {
+			return true, ""
+		}
+		return true, "Display aus bis „Display an“ oder Neustart"
 	case "neu_laden":
 		c.mu.Lock()
 		c.reload++
@@ -294,6 +333,11 @@ func (c *Control) LifeSign(w Wiedergabe) {
 	c.mu.Lock()
 	c.lastUI = c.Now()
 	c.wiedergabe = w
+	if c.manualOff {
+		// Switched off by the IT: stays off, whatever the UI shows.
+		c.mu.Unlock()
+		return
+	}
 	changed := c.displayOn == nil || *c.displayOn != on
 	c.displayOn = &on
 	c.mu.Unlock()
@@ -324,6 +368,14 @@ func (c *Control) Wiedergabe(maxAge time.Duration) *Wiedergabe {
 	}
 	w := c.wiedergabe
 	return &w
+}
+
+// Display reports whether the display can be switched (CEC configured) and whether the IT
+// switched it off; for the diagnosis in the admin UI.
+func (c *Control) Display() (steuerbar, ausGeschaltet bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.On.CECDevice != "", c.manualOff
 }
 
 // Watchdog restarts the kiosk when the UI sent no life sign for `timeout`. After a

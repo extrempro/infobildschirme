@@ -6,6 +6,7 @@
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import { datum, datumZeit } from '#lib/format.ts';
+  import { BEFEHL_TEXT } from '#lib/befehle.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import type { ActionData, PageData } from './$types';
 
@@ -34,13 +35,6 @@
     return () => clearInterval(t);
   });
 
-  const BEFEHL_TEXT = {
-    neu_laden: 'Seite neu laden',
-    neu_starten: 'Player neu starten',
-    identifizieren: 'Identifizieren',
-    screenshot: 'Screenshot',
-    logs: 'Logs',
-  } as const;
   const ERGEBNIS_TEXT = {
     offen: 'Wartet',
     gesendet: 'Gesendet',
@@ -192,6 +186,7 @@
       <button class="sg-btn sg-btn--secondary" name="befehl" value="identifizieren">
         Identifizieren
       </button>
+      <button class="sg-btn sg-btn--secondary" name="befehl" value="testbild">Testbild</button>
     </form>
   </section>
 {/if}
