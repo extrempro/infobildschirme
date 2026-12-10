@@ -2,7 +2,7 @@ name: Container-Image
 
 # Baut das Image für Server, Worker und Gateway (deploy/Dockerfile) und lädt es in die
 # Container-Registry von GitHub (ghcr.io/<owner>/<repo>):
-#   Tag v1.2.3  → :1.2.3 und :1.2
+#   Tag v1.2.3  → :1.2.3, :1.2 und :latest (latest nur für die höchste Version)
 #   main        → :main und :sha-<commit>
 #   Pull Request → nur bauen (prüft den Bau), nichts hochladen
 #   von Hand    → Image zu einem vorhandenen Versions-Tag nachbauen
@@ -71,6 +71,16 @@ jobs:
           fi
           if [ -n "$version" ]; then
             tags="$image:$version $image:${version%.*}"
+            # latest only for the highest released version: a fix for an older line
+            # or rebuilding an old tag must not move latest backwards.
+            hoechste="$(git ls-remote --tags --refs origin 'v*.*.*' \
+              | sed -n 's#.*refs/tags/v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$#\1#p' \
+              | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
+            if [ "$version" = "$hoechste" ]; then
+              tags="$tags $image:latest"
+            else
+              echo "Nicht die höchste Version (${hoechste:-keine}): kein latest"
+            fi
           elif [ "$REF" = refs/heads/main ]; then
             tags="$image:main $image:sha-${commit:0:12}"
           else

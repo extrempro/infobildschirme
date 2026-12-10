@@ -111,7 +111,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | Variable | Bedeutung | Vorgabe |
 |---|---|---|
 | `PUBLIC_URL` | Öffentliche Adresse der Verwaltung (wird zu `ORIGIN`) | `http://localhost` |
-| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.26.0` | lokal bauen |
+| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.26.0` oder `:latest` (siehe Tags) | lokal bauen |
 | `BIND`, `PORT` | Adresse und Port, an die der Server auf dem Host gebunden wird | `127.0.0.1` / `80` |
 | `OIDC_ISSUER` | Aussteller des Identity Providers (https); leer = nur lokale Konten | – |
 | `OIDC_CLIENT_ID` | Client-ID der App beim Identity Provider | – |
@@ -177,11 +177,22 @@ Der Workflow `.github/workflows/image.yml` baut das Image und legt es in der Con
 
 Den Versions-Tag legt `.github/workflows/release.yml` selbst an: Steht nach einem Merge in `main` eine neue Version in `package.json`, entstehen Tag `v<Version>`, ein GitHub-Release mit dem Abschnitt aus `CHANGELOG.md` und das Image dazu. Neue Versionen stehen also unter **Releases** im Repository.
 
-Für den Betrieb immer eine Version eintragen, nicht `main`. Im Image stecken keine Geheimnisse. Ein Image zu einem vorhandenen Tag lässt sich unter **Actions → Container-Image → Run workflow** nachbauen.
+Tags in der Registry:
+
+| Tag | Inhalt | Für |
+|---|---|---|
+| `0.26.0` | genau diese Version | Produktion (empfohlen) |
+| `0.26` | neuester Patch dieser Version | Produktion mit Patches |
+| `latest` | neueste veröffentlichte Version | Test/Staging: beim Aktualisieren bleibt die `.env` gleich |
+| `main` | neuester Stand von `main`, unveröffentlicht | Entwicklung |
+
+`latest` aktualisiert nicht von selbst; erst `docker compose pull` (bzw. „Pull“/„Redeploy“ in der Container-Verwaltung) holt die neue Version, und beim Start laufen deren Migrationen. Für die Produktion deshalb besser eine feste Version: Mit `latest` spielt jeder Pull – auch ein versehentlicher oder der beim Neuaufsetzen eines Hosts – eine neue Version ein, und zurück geht es nur mit fester Version und meist mit Sicherung. Welche Version läuft, zeigt die Verwaltung unten in der Seitenleiste.
+
+Für den Betrieb nie `main` eintragen. Im Image stecken keine Geheimnisse. Ein Image zu einem vorhandenen Tag lässt sich unter **Actions → Container-Image → Run workflow** nachbauen.
 
 ## Aktualisieren
 
-`IMAGE` in `deploy/.env` auf die neue Version setzen (siehe `CHANGELOG.md`), dann:
+`IMAGE` in `deploy/.env` auf die neue Version setzen (siehe `CHANGELOG.md`; bei `latest` entfällt das), dann:
 
 ```sh
 docker compose pull
