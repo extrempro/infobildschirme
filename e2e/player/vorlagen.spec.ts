@@ -171,7 +171,7 @@ test.describe('Vorlagen', () => {
     expect(unten.y + unten.height).toBeLessThanOrEqual(viewport.height);
   });
 
-  test('Fokus mit Darstellung: Kopf, Farbe, Besetzung, Fuß und „+ N“ bei vielen Terminen', async ({
+  test('Fokus mit Darstellung: Kopf, Farbe, Reihe, Störer, Besetzung, Fuß und „+ N“', async ({
     page,
   }) => {
     const z = await agent(page, ausrichtung);
@@ -188,6 +188,8 @@ test.describe('Vorlagen', () => {
     );
     const m = manifest(ausrichtung, [fokus({ termine: 60, besetzung: true })], { termine: viele });
     m.spielplan!.produktionen[0]!.sparte = 'Sparte A';
+    m.spielplan!.produktionen[0]!.reihe = 'Reihe A';
+    m.spielplan!.produktionen[0]!.stoerer = 'Premiere';
     m.spielplan!.produktionen[0]!.besetzung = `Mit ${Array.from({ length: 40 }, (_, i) => `[Name ${i}]`).join(', ')}`;
     m.darstellung = {
       farben: ['#8a3b12'],
@@ -207,6 +209,16 @@ test.describe('Vorlagen', () => {
       .getByRole('heading', { level: 1 })
       .evaluate((el) => getComputedStyle(el).color);
     expect(farbe).toBe('rgb(138, 59, 18)');
+    // series above the title, „Störer“ white on the colour; its note is not repeated at the date
+    await expect(f.getByTestId('reihe')).toHaveText('Reihe A');
+    const stoerer = f.getByTestId('stoerer');
+    await expect(stoerer).toHaveText('Premiere');
+    expect(await stoerer.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+      'rgb(138, 59, 18)',
+    );
+    await expect(f.locator('[data-termin]').first()).not.toContainText('Premiere');
+    const sb = (await stoerer.boundingBox())!;
+    expect(sb.x + sb.width).toBeLessThanOrEqual(page.viewportSize()!.width);
     // cast: at most 4 lines
     const besetzung = f.getByTestId('besetzung');
     const zeilen = await besetzung.evaluate(

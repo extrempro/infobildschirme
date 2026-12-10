@@ -32,6 +32,8 @@ function terminZeile(t: Termin, produktionId: string) {
     spielstaette: t.spielstaette,
     hinweis: t.hinweis,
     musikalische_leitung: t.musikalischeLeitung,
+    reihe: t.reihe,
+    werbezeile: t.werbezeile,
     anzeigegruppen: t.anzeigegruppen,
   };
 }
@@ -55,6 +57,8 @@ function vergleich(z: Omit<TerminZeile, 'beginn' | 'ende'> & { beginn: unknown; 
     z.spielstaette,
     z.hinweis,
     z.musikalische_leitung,
+    z.reihe ?? null,
+    z.werbezeile ?? null,
     [...(z.anzeigegruppen ?? [])].sort(),
   ]);
 }
@@ -134,14 +138,16 @@ export async function uebernehmen(
   await c.query(
     `INSERT INTO spielplan_termine
        (auff_nr, produktion_id, beginn, ende, untertitel, terminart_id, terminart, sparte,
-        kartenstatus, kartenstatus_id, spielstaette, hinweis, musikalische_leitung, anzeigegruppen)
+        kartenstatus, kartenstatus_id, spielstaette, hinweis, musikalische_leitung, reihe,
+        werbezeile, anzeigegruppen)
      SELECT auff_nr, produktion_id, beginn, ende, untertitel, terminart_id, terminart, sparte,
-            kartenstatus, kartenstatus_id, spielstaette, hinweis, musikalische_leitung,
-            COALESCE(anzeigegruppen, '{}')
+            kartenstatus, kartenstatus_id, spielstaette, hinweis, musikalische_leitung, reihe,
+            werbezeile, COALESCE(anzeigegruppen, '{}')
        FROM jsonb_to_recordset($1::jsonb) AS x(
          auff_nr text, produktion_id uuid, beginn timestamptz, ende timestamptz, untertitel text,
          terminart_id text, terminart text, sparte text, kartenstatus text, kartenstatus_id integer,
-         spielstaette text, hinweis text, musikalische_leitung text, anzeigegruppen text[])
+         spielstaette text, hinweis text, musikalische_leitung text, reihe text, werbezeile text,
+         anzeigegruppen text[])
      ON CONFLICT (auff_nr) DO UPDATE SET
        produktion_id = EXCLUDED.produktion_id, beginn = EXCLUDED.beginn, ende = EXCLUDED.ende,
        untertitel = EXCLUDED.untertitel, terminart_id = EXCLUDED.terminart_id,
@@ -149,6 +155,7 @@ export async function uebernehmen(
        kartenstatus = EXCLUDED.kartenstatus, kartenstatus_id = EXCLUDED.kartenstatus_id,
        spielstaette = EXCLUDED.spielstaette, hinweis = EXCLUDED.hinweis,
        musikalische_leitung = EXCLUDED.musikalische_leitung,
+       reihe = EXCLUDED.reihe, werbezeile = EXCLUDED.werbezeile,
        anzeigegruppen = EXCLUDED.anzeigegruppen`,
     [JSON.stringify(neueTermine)],
   );

@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.33.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Reihe und Störer auf der Fokus-Tafel:** Die Reihe steht über dem Titel, der Störer als farbiges Feld über den Terminen. Beides kommt aus dem Spielplan (vom nächsten Termin mit Angabe); ist der Störer ein Hinweis, steht er am Termin nicht noch einmal. Die Seite Datenquelle zeigt, wie oft die Felder gefüllt sind.
+
+### Geändert
+
+- Hochformat: Die Besetzung auf der Fokus-Tafel hat höchstens 2 Zeilen, damit sie nicht abgeschnitten wird und Platz für Termine bleibt.
+
 ## [0.32.0] – 2026-12-10
 
 ### Hinzugefügt

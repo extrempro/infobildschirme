@@ -26,6 +26,7 @@ import {
 } from '../../src/lib/server/spielplan/einstellung.ts';
 import type { Holer } from '../../src/lib/server/spielplan/holen.ts';
 import { spielplanAktualisieren } from '../../src/lib/server/spielplan/speichern.ts';
+import { spielplanLaden } from '../../src/lib/server/manifest/bauen.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
 let db: TestDb;
@@ -292,6 +293,41 @@ describe('Adresse in der Verwaltung', () => {
       ),
     ).rejects.toThrow(EinstellungFehler);
     expect(await spielplanEintrag(db.jobsPool)).toBeNull();
+  });
+});
+
+describe('Reihe und Störer (Spec 7.4)', () => {
+  it('werden gespeichert, als Änderung gezählt und je Produktion vom nächsten Termin genommen', async () => {
+    const holen = (t: ReturnType<typeof termine>) =>
+      spielplanAktualisieren(db.jobsPool, URL, {
+        holen: liefert(beispielAntwort([beispielProduktion({ termine: t })])),
+      });
+    await holen(termine(12, 300));
+    const mit = termine(12, 300);
+    // first performance: only a note; second: series and promotional line
+    mit[0] = beispielTermin({ ...mit[0], auff_nr: '300', short_notice: 'Hinweis A' });
+    mit[1] = beispielTermin({
+      ...mit[1],
+      auff_nr: '301',
+      tagline: 'Werbezeile A',
+      festivals: [{ festival_id: 1, title: 'Reihe A', description: '' }],
+    });
+    expect(await holen(mit)).toMatchObject({ ergebnis: 'ok', geaendert: 2 });
+    const t = await db.owner.query(
+      "SELECT auff_nr, reihe, werbezeile FROM spielplan_termine WHERE auff_nr IN ('300', '301') ORDER BY auff_nr",
+    );
+    expect(t.rows).toEqual([
+      { auff_nr: '300', reihe: null, werbezeile: null },
+      { auff_nr: '301', reihe: 'Reihe A', werbezeile: 'Werbezeile A' },
+    ]);
+    const p = (await spielplanLaden(db.jobsPool)).produktionen[0]!;
+    // the promotional line goes before an earlier note
+    expect([p.reihe, p.stoerer]).toEqual(['Reihe A', 'Werbezeile A']);
+
+    // without a promotional line the note becomes the „Störer“
+    mit[1] = beispielTermin({ ...mit[1], tagline: '' });
+    await holen(mit);
+    expect((await spielplanLaden(db.jobsPool)).produktionen[0]!.stoerer).toBe('Hinweis A');
   });
 });
 
