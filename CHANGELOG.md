@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.15.2] – 2026-12-10
+
+### Geändert
+
+- Datenbank: Die nie benutzte Spalte `bildschirme.ring` entfällt (Migration 0014); der Update-Ring steht nur noch in `update_ring`.
+
 ## [0.15.1] – 2026-12-10
 
 ### Behoben

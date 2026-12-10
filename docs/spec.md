@@ -454,7 +454,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 |---|---|
 | `bereiche`, `mandanten`, `standorte` | Name, Kürzel |
 | `gruppen` | bereich_id, Name, layout_id, Abschaltzeit (von, bis, Wochenende, verlängern), Anzeigegruppen der Spielplan-API |
-| `bildschirme` | bereich_id, gruppe_id, standort_id, mandant_id, Name, Ausrichtung, Drehung, Auflösung, Status, letzter Heartbeat, Ring |
+| `bildschirme` | bereich_id, gruppe_id, standort_id, mandant_id, Name, Ausrichtung, Drehung, Auflösung, Status, letzter Heartbeat, Update-Ring (`update_ring`) |
 | `player` | bildschirm_id, Gerätekennung (TPM), Zertifikat (Fingerabdruck, gültig bis, erneuert am), Version, Image, gesperrt |
 | `kopplungen` | Art (neu, erneut, Tausch), Code (gehasht), CSR, Gerätekennung, Netz der Anfrage, läuft ab, Versuche, Status |
 | `dateien` | sha256, MIME, Größe, Breite, Höhe, Dauer (Ablage nach Inhalt, ohne Bereich) |
