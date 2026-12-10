@@ -176,6 +176,18 @@ export const vorstellungSchema = z.strictObject({
   ende: z.iso.datetime({ offset: true }),
 });
 
+/** Exception on whole days (from 0.22.0): closing day entered by hand. */
+export const ausnahmeSchema = z
+  .strictObject({
+    id,
+    von: datum,
+    bis: datum,
+    wirkung: z.enum(['wochenplan', 'rueckfall', 'aus']),
+    /** Only for this screen's group (beats one for the whole area). */
+    gruppe: z.boolean(),
+  })
+  .refine((a) => a.von <= a.bis, 'Ausnahme endet vor dem Beginn');
+
 export const abschaltzeitSchema = z.strictObject({
   aus_ab: uhrzeit,
   an_um: uhrzeit,
@@ -242,6 +254,8 @@ export const manifestSchema = z
     vorstellungen: z.array(vorstellungSchema).max(500).optional(),
     /** Admission in minutes before the start (from 0.21.0). */
     einlass_minuten: z.int().min(0).max(240).optional(),
+    /** Exceptions of the area and the group (from 0.22.0). */
+    ausnahmen: z.array(ausnahmeSchema).max(200).optional(),
     playlists: z.array(playlistSchema).max(200),
     dateien: z.array(dateiSchema).max(5000),
     /** Only present when a template slide needs it (older players know no templates). */
@@ -360,5 +374,6 @@ export function planAus(m: Manifest): Plan {
     eintraege: m.zeitplan,
     vorstellungen: m.vorstellungen ?? [],
     ...(m.einlass_minuten !== undefined ? { einlass_minuten: m.einlass_minuten } : {}),
+    ausnahmen: m.ausnahmen ?? [],
   };
 }

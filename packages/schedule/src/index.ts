@@ -92,6 +92,20 @@ export interface Notfall {
   text: string;
 }
 
+/**
+ * Exception on whole local days (spec 9.1, decision 12/2026): closing days entered by hand.
+ * „wochenplan“ = the weekly plan applies (e.g. for one group despite a closure of the area).
+ */
+export interface Ausnahme {
+  id: string;
+  /** Local dates YYYY-MM-DD, both inclusive. */
+  von: string;
+  bis: string;
+  wirkung: 'wochenplan' | 'rueckfall' | 'aus';
+  /** Only for this screen's group (beats one for the whole area). */
+  gruppe: boolean;
+}
+
 export interface Plan {
   /** IANA time zone, e.g. Europe/Berlin. */
   zeitzone: string;
@@ -103,13 +117,15 @@ export interface Plan {
   vorstellungen?: Vorstellung[];
   /** Admission in minutes before the start; missing = EINLASS_MINUTEN. */
   einlass_minuten?: number;
+  /** Exceptions (closing days); missing = none. */
+  ausnahmen?: Ausnahme[];
 }
 
 export type Ergebnis =
   | { art: 'notfall'; notfall_id: string; text: string }
   | { art: 'playlist'; playlist_id: string; eintrag_id: string }
-  | { art: 'aus'; grund: 'abschaltzeit' }
-  | { art: 'rueckfall'; grund: 'keine_playlist' };
+  | { art: 'aus'; grund: 'abschaltzeit' | 'ausnahme'; ausnahme_id?: string }
+  | { art: 'rueckfall'; grund: 'keine_playlist' | 'ausnahme'; ausnahme_id?: string };
 
 /** What should play at a given moment (spec 9.2). */
 export function aufloesen(plan: Plan, zeitpunkt: Date): Ergebnis {
@@ -119,7 +135,13 @@ export function aufloesen(plan: Plan, zeitpunkt: Date): Ergebnis {
   // 2. Special entry on the date, also in the shutdown time.
   const sonder = aktiverSonder(plan.eintraege, jetzt);
   if (sonder) return { art: 'playlist', playlist_id: sonder.playlist_id, eintrag_id: sonder.id };
-  // 3. exception: next package.
+  // 3. Exception on the date: off or fallback only; „Wochenplan gilt“ goes on.
+  const ausnahme = aktiveAusnahme(plan.ausnahmen ?? [], jetzt.datum);
+  if (ausnahme?.wirkung === 'aus')
+    return { art: 'aus', grund: 'ausnahme', ausnahme_id: ausnahme.id };
+  if (ausnahme?.wirkung === 'rueckfall') {
+    return { art: 'rueckfall', grund: 'ausnahme', ausnahme_id: ausnahme.id };
+  }
   // 4. Shutdown time – extended during performances (from admission until 30 minutes after).
   const t = zeitpunkt.getTime();
   const einlass = (plan.einlass_minuten ?? EINLASS_MINUTEN) * 60_000;
@@ -316,4 +338,21 @@ export function sonderUeberschneiden(
     minuten(a.von) < minuten(b.bis, true) &&
     minuten(b.von) < minuten(a.bis, true)
   );
+}
+
+/**
+ * Exception that applies on a local date: one for the group beats one for the whole area;
+ * at the same level „aus“ beats „rueckfall“ beats „wochenplan“, then the smaller ID.
+ */
+export function aktiveAusnahme(ausnahmen: readonly Ausnahme[], datum: string): Ausnahme | null {
+  const rang = { aus: 0, rueckfall: 1, wochenplan: 2 } as const;
+  const gilt = ausnahmen
+    .filter((a) => a.von <= datum && datum <= a.bis)
+    .sort(
+      (a, b) =>
+        Number(b.gruppe) - Number(a.gruppe) ||
+        rang[a.wirkung] - rang[b.wirkung] ||
+        (a.id < b.id ? -1 : 1),
+    );
+  return gilt[0] ?? null;
 }

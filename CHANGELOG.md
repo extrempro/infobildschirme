@@ -8,6 +8,20 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.22.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Ausnahmen** (Spec 9.1): Schließtage wie Heiligabend, Spielpause oder Betriebsferien, oben auf der Seite Zeitpläne. Du gibst Name, Zeitraum (ganze Tage) und Wirkung an: „Displays aus“, „Nur Rückfall“ oder „Wochenplan gilt“. Eine Ausnahme gilt für alle Gruppen eines Bereichs oder für eine Gruppe; die der Gruppe geht vor. Sonder-Einträge und Notfälle gelten trotzdem.
+
+### Geändert
+
+- Der Worker baut die Manifeste jede Nacht neu, damit Ausnahmen und Vorstellungen rechtzeitig auf die Player kommen.
+
+### Hinweis zum Update
+
+- Erst den Server, dann die Player: Ausnahmen kennen Player ab 0.22.0; ältere spielen an diesen Tagen den normalen Zeitplan.
+
 ## [0.21.0] – 2026-12-10
 
 ### Hinzugefügt

@@ -56,6 +56,8 @@ const ZEITPLAENE: [QueueName, string][] = [
   ['anmeldung.aufraeumen', '27 * * * *'],
   ['dateien.aufraeumen', '40 3 * * *'],
   ['zertifikate.pruefen', '50 3 * * *'],
+  // After midnight: exceptions and performances move into the window of the manifests.
+  ['manifest.bauen', '5 0 * * *'],
 ];
 
 /** Seconds in which changes are collected before manifests are built. */

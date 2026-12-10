@@ -1,12 +1,14 @@
 import { manifestPruefen } from '@infobildschirme/manifest';
 import { describe, expect, it } from 'vitest';
 import {
+  ausnahmenFuer,
   faehigkeiten,
   notfallFuer,
   kartenstatus,
   manifestFuer,
   manifestVersion,
   terminHinweis,
+  type AusnahmeZeile,
   type Bestand,
 } from './bauen.ts';
 
@@ -349,7 +351,8 @@ describe('Manifest je Player-Version', () => {
       update: boolean,
       notfall: boolean,
       eintragsarten: boolean,
-    ) => ({ vorlagen, drehung, update, notfall, eintragsarten });
+      ausnahmen = eintragsarten,
+    ) => ({ vorlagen, drehung, update, notfall, eintragsarten, ausnahmen });
     expect(k(null)).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.6.0')).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.7.1')).toEqual(f(true, false, false, false, false));
@@ -357,9 +360,41 @@ describe('Manifest je Player-Version', () => {
     expect(k('infobildschirme-agent/0.11.1')).toEqual(f(true, true, false, false, false));
     expect(k('infobildschirme-agent/0.12.0')).toEqual(f(true, true, true, false, false));
     expect(k('infobildschirme-agent/0.20.0')).toEqual(f(true, true, true, true, false));
-    expect(k('infobildschirme-agent/0.21.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/0.21.0')).toEqual(f(true, true, true, true, true, false));
+    expect(k('infobildschirme-agent/0.22.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/1.0.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/dev')).toEqual(f(true, true, true, true, true));
+  });
+
+  it('Ausnahmen: des Bereichs und der eigenen Gruppe, nur für Player ab 0.22.0', () => {
+    const b = bestand();
+    const a = (id: number, teil: Partial<AusnahmeZeile> = {}): AusnahmeZeile => ({
+      id: ID(id),
+      bereich_id: ID(90),
+      gruppe_id: null,
+      von: '2027-12-24',
+      bis: '2027-12-26',
+      wirkung: 'aus',
+      ...teil,
+    });
+    b.ausnahmen = [
+      a(70),
+      a(71, { gruppe_id: ID(10), wirkung: 'wochenplan' }),
+      a(72, { gruppe_id: ID(11) }),
+      a(73, { bereich_id: ID(91) }),
+    ];
+    const s = b.bildschirme[0]!;
+    expect(ausnahmenFuer(s, b.ausnahmen).map((x) => [x.id, x.gruppe])).toEqual([
+      [ID(70), false],
+      [ID(71), true],
+    ]);
+    const m = manifestPruefen(manifestFuer(s, b));
+    expect(m.ausnahmen?.map((x) => x.wirkung)).toEqual(['aus', 'wochenplan']);
+    s.player_version = 'infobildschirme-agent/0.21.0';
+    expect(manifestFuer(s, b).ausnahmen).toBeUndefined();
+    s.player_version = 'infobildschirme-agent/dev';
+    b.ausnahmen = [];
+    expect(manifestFuer(s, b)).not.toHaveProperty('ausnahmen');
   });
 
   it('Eintragsarten: Sonder, aus dem Spielplan, Verlängerung – nur für Player ab 0.21.0', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  aktiveAusnahme,
   aufloesen,
   istDatum,
   istUhrzeit,
@@ -10,6 +11,7 @@ import {
   ueberschneiden,
   type SonderEintrag,
   type SpielplanEintrag,
+  type Ausnahme,
   type Plan,
   type StandardEintrag,
 } from '../src/index.ts';
@@ -213,6 +215,77 @@ describe('aufloesen – step 2 special entry', () => {
     expect(sonderUeberschneiden(sonder(), sonder({ von: '23:00' }))).toBe(true);
     expect(sonderUeberschneiden(sonder({ bis: '19:00' }), sonder({ von: '19:00' }))).toBe(false);
     expect(sonderUeberschneiden(sonder(), sonder({ datum: '2027-01-14' }))).toBe(false);
+  });
+});
+
+describe('aufloesen – step 3 exceptions', () => {
+  const ausnahme = (teil: Partial<Ausnahme> = {}): Ausnahme => ({
+    id: 'a1',
+    von: '2027-01-12',
+    bis: '2027-01-13',
+    wirkung: 'aus',
+    gruppe: false,
+    ...teil,
+  });
+
+  it('switches off or shows the fallback on whole local days', () => {
+    const aus = plan({ ausnahmen: [ausnahme()] });
+    expect(aufloesen(aus, at('2027-01-13T10:00:00Z'))).toEqual({
+      art: 'aus',
+      grund: 'ausnahme',
+      ausnahme_id: 'a1',
+    });
+    // 00:30 local on the 14th: over
+    expect(aufloesen(aus, at('2027-01-13T23:30:00Z'))).toEqual({
+      art: 'rueckfall',
+      grund: 'keine_playlist',
+    });
+    expect(aufloesen(aus, at('2027-01-14T10:00:00Z'))).toMatchObject({ playlist_id: 'p1' });
+    // the day before: not yet
+    expect(aufloesen(aus, at('2027-01-11T10:00:00Z'))).toMatchObject({ playlist_id: 'p1' });
+    const rueckfall = plan({ ausnahmen: [ausnahme({ wirkung: 'rueckfall' })] });
+    expect(aufloesen(rueckfall, at('2027-01-13T10:00:00Z'))).toEqual({
+      art: 'rueckfall',
+      grund: 'ausnahme',
+      ausnahme_id: 'a1',
+    });
+  });
+
+  it('special entries and emergencies go before; the weekly plan goes on', () => {
+    const p = plan({
+      ausnahmen: [ausnahme()],
+      eintraege: [
+        eintrag(),
+        {
+          id: 's1',
+          art: 'sonder',
+          playlist_id: 'gala',
+          datum: '2027-01-13',
+          von: '18:00',
+          bis: '20:00',
+        },
+      ],
+    });
+    expect(aufloesen(p, at('2027-01-13T17:30:00Z'))).toMatchObject({ playlist_id: 'gala' });
+    expect(
+      aufloesen({ ...p, notfall: { id: 'n', text: 'x' } }, at('2027-01-13T10:00:00Z')).art,
+    ).toBe('notfall');
+    const wochenplan = plan({ ausnahmen: [ausnahme({ wirkung: 'wochenplan' })] });
+    expect(aufloesen(wochenplan, at('2027-01-13T10:00:00Z'))).toMatchObject({ playlist_id: 'p1' });
+  });
+
+  it('one for the group beats one for the area; at the same level the stronger wins', () => {
+    const bereich = ausnahme({ id: 'b' });
+    const gruppe = ausnahme({ id: 'g', wirkung: 'wochenplan', gruppe: true });
+    expect(aktiveAusnahme([bereich, gruppe], '2027-01-13')?.id).toBe('g');
+    expect(
+      aufloesen(plan({ ausnahmen: [bereich, gruppe] }), at('2027-01-13T10:00:00Z')),
+    ).toMatchObject({
+      playlist_id: 'p1',
+    });
+    const r = ausnahme({ id: 'r', wirkung: 'rueckfall' });
+    expect(aktiveAusnahme([r, bereich], '2027-01-13')?.id).toBe('b');
+    expect(aktiveAusnahme([r, bereich], '2027-01-14')).toBeNull();
   });
 });
 

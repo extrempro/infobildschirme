@@ -2,6 +2,15 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Ausnahmen (Schließtage)
+
+- **Geltung** (abgestimmt): je Bereich, optional für eine Gruppe. Die Ausnahme der Gruppe geht der des Bereichs vor; auf derselben Ebene gilt die stärkere Wirkung (aus vor Rückfall vor Wochenplan).
+- **Zeitraum** (abgestimmt): erster und letzter Tag, ganze Tage in `Europe/Berlin`; **keine Wiederholung** (abgestimmt) – auch Heiligabend wird jedes Jahr neu eingetragen, weil sich Spielpausen ohnehin jährlich ändern.
+- **Wirkungen** (abgestimmt): „Displays aus“, „Nur Rückfall“, „Wochenplan gilt“. Ohne automatische Feiertage ist „Wochenplan gilt“ vor allem für eine Gruppe sinnvoll, die trotz Schließung des Bereichs normal läuft; für den ganzen Bereich bleibt es ein Vermerk.
+- **Rechte** (abgestimmt): Redaktion des Bereichs wie bei Zeitplänen (Recht „Inhalte“).
+- Überschneidungen für dasselbe Ziel werden abgewiesen (eine Sperre je Bereich verhindert gleichzeitiges Doppel-Anlegen). Ausnahmen werden gelöscht statt beendet; das Protokoll hält fest, was galt.
+- Im Manifest von gestern bis in 60 Tagen (Spec 6.7). Damit das Fenster weiterwandert, baut der Worker die Manifeste jede Nacht um 0:05 neu (geänderte Inhalte ergeben nur dann eine neue Version).
+
 ## 2026-12 – Eintragsarten: Sonder, aus dem Spielplan, verlängerte Abschaltzeit
 
 - **Einlass** (abgestimmt): Die API liefert keinen; Vorlauf je Bereich, Vorgabe 60 Minuten, einstellbar 0–240 von der IT unter Datenquelle (dort, wo auch die Anzeigegruppen stehen).
