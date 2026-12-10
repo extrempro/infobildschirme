@@ -16,7 +16,7 @@ cp -a "$quelle/dateien" "$quelle/build.sh" "$quelle/logo-png.mjs" "$quelle/insta
 # update-paket.sh als Platzhalter (merkt sich den Aufruf); geprüft wird es unten für sich.
 printf '#!/bin/sh\necho "$*" > "%s/update-aufruf"\n' "$tmp" > "$tmp/repo/os-image/update-paket.sh"
 # uki-pruefen.sh als Platzhalter (das Platzhalter-Image hat keine Startpartition); geprüft unten.
-printf '#!/bin/sh\necho "$*" > "%s/uki-aufruf"\n' "$tmp" > "$tmp/repo/os-image/uki-pruefen.sh"
+printf '#!/bin/sh\necho "$*" >> "%s/uki-aufruf"\n' "$tmp" > "$tmp/repo/os-image/uki-pruefen.sh"
 echo '<!doctype html>' > "$tmp/repo/apps/player-web/dist/index.html"
 cat > "$tmp/bin/go" <<'STUB'
 #!/bin/sh
@@ -86,8 +86,9 @@ for falsch in '1.2.3;reboot' '-x' 'sehr-lange-version'; do
   if sh "$tmp/repo/os-image/build.sh" "$falsch" > /dev/null 2>&1; then fehler "Version angenommen: $falsch"; fi
 done
 sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null
-[ "$(cat "$tmp/uki-aufruf")" = "infobildschirme-player_1.2.3.raw" ] || fehler "uki-pruefen.sh nicht aufgerufen"
+grep -qx "infobildschirme-player_1.2.3.raw" "$tmp/uki-aufruf" || fehler "uki-pruefen.sh nicht aufgerufen"
 enthaelt "$quelle/mkosi.conf" "    systemd-boot-efi"
+enthaelt "$quelle/installer/mkosi.conf" "    systemd-boot-efi"
 enthaelt "$quelle/container/bauen.sh" "_fehlerhaft.raw"
 if grep -q '^\(Format\|CopyFiles\)=' "$extra"/usr/lib/repart.d/*.conf; then fehler "repart.d darf nichts formatieren oder kopieren"; fi
 test ! -e "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" || fehler "VPN-Preset ohne VPN"
@@ -376,6 +377,7 @@ test ! -e "$tmp/mkosi-installer" || fehler "Installations-Stick ohne --installer
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 --gibtsnicht > /dev/null 2>&1; then fehler "unbekannte Option angenommen"; fi
 rm -rf "$tmp/repo/os-image/lokal"
 sh "$tmp/repo/os-image/build.sh" --installer 1.2.4 > /dev/null
+grep -qx "infobildschirme-installer_1.2.4.raw" "$tmp/uki-aufruf" || fehler "Stick: uki-pruefen.sh nicht aufgerufen"
 enthaelt "$tmp/mkosi-installer" "--image-version 1.2.4"
 test -f "$tmp/repo/os-image/infobildschirme-installer_1.2.4.raw" || fehler "Installations-Stick nicht mit Version abgelegt"
 test -f "$tmp/repo/os-image/infobildschirme-player_1.2.4.raw" || fehler "Player-Image fehlt neben dem Stick"

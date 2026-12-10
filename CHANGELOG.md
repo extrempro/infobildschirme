@@ -8,6 +8,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.24.1] – 2026-12-10
+
+### Behoben
+
+- **Installations-Stick ohne Kernel-Paket:** Der Fix aus 0.23.1 fehlte im Stick, dort war weiter nur die signierte Variante von systemd-boot ohne UEFI-Stub drin – der Stick 0.23.1 startet deshalb nicht. `systemd-boot-efi` ist jetzt auch im Stick, und die Prüfung auf genau ein Kernel-Paket läuft auch für den Stick.
+
 ## [0.24.0] – 2026-12-10
 
 ### Hinzugefügt
