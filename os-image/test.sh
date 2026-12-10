@@ -174,6 +174,8 @@ fehlt "$us" "[Install]"
 enthaelt "$quelle/dateien/usr/lib/tmpfiles.d/infobildschirme.conf" "d /var/lib/infobildschirme-update 0700 infobildschirme-agent"
 enthaelt "$quelle/mkosi.conf" "    zstd"
 enthaelt "$quelle/mkosi.conf" "    fdisk"
+enthaelt "$quelle/mkosi.conf" "    firmware-intel-graphics"
+enthaelt "$quelle/mkosi.conf" "    firmware-mediatek"
 enthaelt "$quelle/container/Dockerfile" "mtools"
 # Zwischenspeicher im Container: inkrementell, höchstens 7 Tage alt, --frisch verwirft ihn.
 enthaelt "$quelle/container/bauen.sh" "--incremental=yes"
