@@ -53,6 +53,11 @@ jobs:
       # ffmpeg/ffprobe für den Integrationstest des Workers (Videos umrechnen)
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pnpm install --frozen-lockfile
+      # Datensicherung (Spec 12.2): pg_dump in der Version des Servers
+      - run: |
+          sudo apt-get install -y --no-install-recommends postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-19
       - run: pnpm test:db
       - run: pnpm --filter @infobildschirme/server test:integration
 

@@ -2,6 +2,16 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Datensicherung
+
+- **Inkrementell mit Vollsicherung:** Jeder Lauf sichert die ganze Datenbank, aber nur neue Dateien; voll, sobald die behaltenen Läufe keine Vollsicherung mehr enthalten. Die Aufbewahrung löscht nie die Vollsicherung und die Läufe danach, auf denen ein behaltener Lauf aufbaut – sonst ließe er sich nicht zurückspielen.
+- **Worker mit Eigentümer-Verbindung:** `pg_dump` muss alles lesen (an RLS vorbei); die Läufe schreibt nur der Worker, die Anwendung liest und fordert „Jetzt sichern“ an (Zeile mit Status „angefordert“, der Worker prüft jede Minute). Höchstens eine offene Anforderung oder ein laufender Lauf (eindeutiger Index).
+- **GnuPG statt eigener Verschlüsselung:** Zurückspielen geht notfalls auch ohne die App (`gpg --decrypt`, `pg_restore`, `tar`). Passphrase über einen Dateideskriptor, nie auf der Befehlszeile; Datenbank-Passwort über `PGPASSWORD`.
+- **Object Storage ohne SDK:** S3-kompatibel (die meisten Hoster), Signatur V4 selbst (geprüft gegen das Beispiel der AWS-Dokumentation), nur PUT und DELETE; keine neue Abhängigkeit. Grenze 5 GB je Datei (kein Multipart) – eine größere Vollsicherung der Dateien kommt nicht außer Haus und wird gemeldet.
+- **Ohne S3** läuft die Sicherung lokal (abgestimmt: lokal immer, außer Haus zusätzlich), mit roter Warnung.
+- **Nach dem Zurückspielen** steht der Lauf, aus dem die Datenbank stammt, als fertig da (der Dump entstand, während er lief); andere offene Läufe als fehlgeschlagen.
+- **`/metrics`** mit Bearer-Token statt offen, weil der Endpunkt am Reverse Proxy hängt.
+
 ## 2026-12 – Gerätezertifikate erneuern, neu koppeln, Gerät tauschen
 
 - **Erneuern über den Server, nicht über das Gateway:** Nur der Server hat den Schlüssel der Zwischen-CA (das Gateway soll ohne ihn auskommen). Der Agent beweist den Besitz des aktuellen Schlüssels mit einer Signatur über Zweck, Zeit (±5 Minuten) und die neue CSR; der Server prüft Zertifikat, Fingerabdruck, Gerätekennung und Sperren in der Datenbank (Funktionen mit `SECURITY DEFINER`, Protokoll dort).

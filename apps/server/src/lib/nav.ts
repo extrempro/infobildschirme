@@ -50,6 +50,7 @@ export function buildNav(rechte: NavRechte): NavItem[] {
         { href: '/verwaltung/updates', label: 'Updates' },
         { href: '/verwaltung/notfall-texte', label: 'Notfall-Texte' },
         { href: '/verwaltung/darstellung', label: 'Darstellung' },
+        { href: '/verwaltung/datensicherung', label: 'Datensicherung' },
       ],
     });
   }

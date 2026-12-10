@@ -11,6 +11,9 @@ import {
 } from './lib/server/ca/erneuerung.ts';
 import type { Signierer } from './lib/server/manifest/signatur.ts';
 import { adressePruefen } from './lib/server/spielplan/holen.ts';
+import type { SicherungsKonfig } from './lib/server/sicherung/lauf.ts';
+import type { S3Ziel } from './lib/server/sicherung/s3.ts';
+import pg from 'pg';
 
 const onlyMigrate = process.argv.includes('--nur-migrieren');
 
@@ -27,6 +30,47 @@ function spielplanAdresse(): string | null {
   const p = adressePruefen(url, spielplanLoopback);
   if (!p.ok) throw new Error(`SPIELPLAN_URL: ${p.fehler}`);
   return p.url;
+}
+
+function sicherungKonfig(
+  ownerUrl: string,
+  medien: string | null,
+): { pool: pg.Pool; konfig: SicherungsKonfig } | null {
+  const pfad = readSetting('SICHERUNG_PFAD');
+  const schluessel = readSetting('BACKUP_KEY');
+  if (!pfad || !schluessel) return null;
+  const endpoint = readSetting('BACKUP_S3_ENDPOINT');
+  const s3: S3Ziel | null = endpoint
+    ? {
+        endpoint: new URL(endpoint),
+        bucket: requireSetting('BACKUP_S3_BUCKET'),
+        region: readSetting('BACKUP_S3_REGION') ?? 'us-east-1',
+        zugriff: requireSetting('BACKUP_S3_ACCESS_KEY'),
+        geheim: requireSetting('BACKUP_S3_SECRET_KEY'),
+        praefix: readSetting('BACKUP_S3_PRAEFIX') ?? '',
+        virtuell: readSetting('BACKUP_S3_ADRESSIERUNG') === 'virtuell',
+      }
+    : null;
+  if (s3 && s3.endpoint.protocol !== 'https:') {
+    throw new Error('BACKUP_S3_ENDPOINT muss https verwenden');
+  }
+  const pool = new pg.Pool({
+    connectionString: ownerUrl,
+    max: 2,
+    application_name: 'infobildschirme-sicherung',
+  });
+  pool.on('error', (err) => console.error(`Sicherung: Datenbankverbindung: ${err.message}`));
+  return {
+    pool,
+    konfig: {
+      pfad,
+      medien,
+      datenbankUrl: ownerUrl,
+      schluessel,
+      s3,
+      revision: readSetting('REVISION') ?? null,
+    },
+  };
 }
 
 async function main(): Promise<void> {
@@ -69,7 +113,22 @@ async function main(): Promise<void> {
     console.warn('Zwischen-CA oder ZERTIFIKATE_PFAD fehlt – keine Zertifikate, keine Manifeste');
   }
 
+  // Backup (spec 12.2): with the owner connection (pg_dump reads past RLS).
+  const sicherung = sicherungKonfig(ownerUrl, medienRoot);
+  if (!sicherung) console.warn('SICHERUNG_PFAD oder BACKUP_KEY fehlt – keine Datensicherung');
+  else if (!sicherung.konfig.s3) console.warn('Keine Kopie außer Haus eingerichtet (BACKUP_S3_*)');
+  // For the admin page: whether the worker backs up and copies off-site.
+  const stand = new pg.Pool({ connectionString: ownerUrl, max: 1 });
+  await stand
+    .query(
+      `INSERT INTO einstellungen (schluessel, wert) VALUES ('sicherung.worker', $1)
+       ON CONFLICT (schluessel) DO UPDATE SET wert = EXCLUDED.wert, geaendert_am = now()`,
+      [JSON.stringify({ eingerichtet: !!sicherung, ausser_haus: !!sicherung?.konfig.s3 })],
+    )
+    .finally(() => stand.end());
+
   const dienst = await dienstStarten({
+    sicherung,
     jobsUrl: databaseUrl('JOBS_DATABASE'),
     medienRoot,
     signierer,

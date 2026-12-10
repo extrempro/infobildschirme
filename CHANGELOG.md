@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.30.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Datensicherung:** Der Worker sichert täglich (Vorgabe 03:15) Datenbank und neue Dateien, verschlüsselt, mit Prüfsummen; regelmäßig eine Vollsicherung. Optional Kopie außer Haus in einen S3-kompatiblen Object Storage, sonst rote Warnung. Aufbewahrung als Anzahl Läufe (Vorgabe 14).
+- **Verwaltung › Datensicherung:** Läufe, „Jetzt sichern“, Uhrzeit und Aufbewahrung, Restore-Test und Prüfung der CA-Ablage mit Datum, Anleitung zum Zurückspielen.
+- **Zurückspielen per Kommando** (`sicherung-cli`) bei angehaltener App.
+- **Messwerte für das Monitoring** unter `/metrics` (mit Token): Bildschirme, Geräte mit Handlungsbedarf, Spielplan-Abruf, Sicherung.
+
 ## [0.29.0] – 2026-12-10
 
 ### Hinzugefügt

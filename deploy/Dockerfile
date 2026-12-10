@@ -28,9 +28,13 @@ RUN pnpm --filter @infobildschirme/player-web build \
  && cp -r apps/server/build-dienste /out/build-dienste
 
 FROM node:24-bookworm-slim AS runtime
-# ffmpeg für den Worker (Videos prüfen und umrechnen, Spec 7.1)
+# ffmpeg für den Worker (Videos prüfen und umrechnen, Spec 7.1); für die Datensicherung
+# (Spec 12.2) pg_dump/pg_restore in der Version des Servers (Paketquelle von PostgreSQL), gpg, tar
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg \
+ && apt-get install -y --no-install-recommends ffmpeg gnupg tar ca-certificates curl postgresql-common \
+ && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+ && apt-get install -y --no-install-recommends postgresql-client-19 \
+ && apt-get purge -y curl && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/*
 # BODY_SIZE_LIMIT: Uploads streamen mit eigenen Grenzen; alle anderen Anfragen begrenzt der
 # Server selbst auf 1 MiB.
@@ -46,9 +50,9 @@ COPY --from=build --chown=root:root /out/build-dienste ./build-dienste
 COPY --from=build --chown=root:root /out/migrations ./migrations
 COPY --from=build --chown=root:root /repo/apps/player-web/dist ./player-web
 # Mountpunkte für Medien und Zertifikate; ein neues Volume übernimmt den Eigentümer.
-RUN mkdir -p /data/medien /data/zertifikate \
- && chown node:node /data/medien /data/zertifikate \
- && chmod 700 /data/zertifikate
+RUN mkdir -p /data/medien /data/zertifikate /data/sicherung \
+ && chown node:node /data/medien /data/zertifikate /data/sicherung \
+ && chmod 700 /data/zertifikate /data/sicherung
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

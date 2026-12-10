@@ -11,6 +11,12 @@ for name in db_owner_password db_app_password db_gateway_password db_worker_pass
     echo "secrets/$name erzeugt"
   fi
 done
+# Passphrase der Datensicherung (GnuPG, AES-256): ohne sie lassen sich Sicherungen nicht
+# zurückspielen – getrennt vom Server im Passwort-Tresor aufbewahren.
+if [ ! -s secrets/backup_key ]; then
+  openssl rand -base64 48 | tr -d '\n' > secrets/backup_key
+  echo "secrets/backup_key erzeugt"
+fi
 # App-Schlüssel: genau 32 Byte, base64 (verschlüsselt z. B. TOTP-Geheimnisse in der Datenbank)
 if [ ! -s secrets/settings_key ]; then
   openssl rand -base64 32 | tr -d '\n' > secrets/settings_key
@@ -19,7 +25,7 @@ fi
 # Von Hand zu füllen (leer = Funktion aus): Client-Secret des Identity Providers und
 # Schlüssel der Zwischen-CA (siehe README, „Eigene CA und Zertifikate“). Gateway- und
 # Manifest-Zertifikat erzeugt der Worker selbst.
-for name in oidc_client_secret ca_intermediate_key; do
+for name in oidc_client_secret ca_intermediate_key backup_s3_access_key backup_s3_secret_key; do
   [ -e "secrets/$name" ] || : > "secrets/$name"
 done
 mkdir -p ca

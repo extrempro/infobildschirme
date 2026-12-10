@@ -2,7 +2,7 @@
 
 Server, Worker, Gateway und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
 
-> **Stand:** Version 0.29.0 (Etappe 1) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Zeitplänen und Hintergrundaufträgen. Sicherung folgt mit Etappe 3. Player: `os-image/README.md`.
+> **Stand:** Version 0.30.0 (Etappe 1) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Zeitplänen und Hintergrundaufträgen. Datensicherung im Worker (ab 0.30.0). Player: `os-image/README.md`.
 
 ## Überblick
 
@@ -54,7 +54,7 @@ Mindestens anpassen:
 
 ```sh
 PUBLIC_URL=https://signage.example.com
-IMAGE=ghcr.io/extrempro/infobildschirme:0.29.0
+IMAGE=ghcr.io/extrempro/infobildschirme:0.30.0
 GATEWAY_URL=wss://gateway.signage.example.com:8443/v1/verbinden
 OIDC_ISSUER=…               # siehe „Anmeldung einrichten“
 OIDC_CLIENT_ID=…
@@ -102,6 +102,8 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | `settings_key` | App-Schlüssel (32 Byte, base64), verschlüsselt z. B. TOTP-Geheimnisse. Verlust = alle Authenticator-Apps neu einrichten | Skript | server |
 | `oidc_client_secret` | Client-Secret der App beim Identity Provider | von Hand | server |
 | `ca_intermediate_key` | Schlüssel der Zwischen-CA; signiert Geräte-, Gateway- und Manifest-Zertifikate. Leer = Koppeln aus, keine Manifeste | von Hand | server, worker |
+| `backup_key` | Passphrase der Datensicherung (GnuPG, AES-256). **Ohne sie lässt sich keine Sicherung zurückspielen** – getrennt vom Server im Passwort-Tresor. Leer = keine Sicherung | Skript | worker |
+| `backup_s3_access_key`, `backup_s3_secret_key` | Zugang zum Object Storage für die Kopie außer Haus | von Hand | worker |
 
 - `deploy/secrets/` und `deploy/ca/` stehen in `.gitignore`.
 - Die Datenbank-Passwörter werden nur beim **ersten** Start der Datenbank gesetzt. Zum Wechseln: `ALTER ROLE <rolle> PASSWORD '…'` als Eigentümer, dann das Secret ändern und den Dienst neu starten.
@@ -111,7 +113,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | Variable | Bedeutung | Vorgabe |
 |---|---|---|
 | `PUBLIC_URL` | Öffentliche Adresse der Verwaltung (wird zu `ORIGIN`) | `http://localhost` |
-| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.29.0` oder `:latest` (siehe Tags) | lokal bauen |
+| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.30.0` oder `:latest` (siehe Tags) | lokal bauen |
 | `BIND`, `PORT` | Adresse und Port, an die der Server auf dem Host gebunden wird | `127.0.0.1` / `80` |
 | `OIDC_ISSUER` | Aussteller des Identity Providers (https); leer = nur lokale Konten | – |
 | `OIDC_CLIENT_ID` | Client-ID der App beim Identity Provider | – |
@@ -124,6 +126,10 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | `MEDIEN_MAX_BILD_MB`, `MEDIEN_MAX_VIDEO_MB` | Größte Datei beim Upload | `50` / `2048` |
 | `RATE_LIMIT_UPLOAD` | Uploads je Person und 15 Minuten | `120` |
 | `UPDATE_MAX_MB` | Größte Update-Datei für die Player (Verwaltung › Updates), MB | `4096` |
+| `BACKUP_S3_ENDPOINT` | Object Storage (S3-kompatibel, https) für die Kopie außer Haus, z. B. `https://s3.example.com` (ohne Bucket); leer = nur lokal | leer |
+| `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_PRAEFIX` | Bucket, Region (Vorgabe `us-east-1`; bei vielen Hostern der Standort aus der Adresse des Endpunkts) und Präfix der Schlüssel | – |
+| `BACKUP_S3_ADRESSIERUNG` | `virtuell` = `<bucket>.<endpoint>/<datei>` (so beschreiben es manche Hoster), sonst Pfad-Stil `<endpoint>/<bucket>/<datei>` | Pfad-Stil |
+| `METRICS_TOKEN` | Token für `/metrics` (Prometheus, `Authorization: Bearer …`); leer = aus | leer |
 
 ## Anmeldung einrichten
 
@@ -139,7 +145,7 @@ Einmalig, **auf einem vertrauenswürdigen Rechner** (nicht auf dem Server). Das 
 ```sh
 mkdir ca-einrichtung && chmod 700 ca-einrichtung
 ca() { docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/ca-einrichtung:/ca" \
-  ghcr.io/extrempro/infobildschirme:0.29.0 node build-dienste/ca-cli.js "$@"; }
+  ghcr.io/extrempro/infobildschirme:0.30.0 node build-dienste/ca-cli.js "$@"; }
 
 # 1. Wurzel-CA (10 Jahre). Den Schlüssel danach verschlüsselt und offline im Passwort-Tresor ablegen und hier löschen.
 ca wurzel /ca
@@ -172,7 +178,7 @@ Der Workflow `.github/workflows/image.yml` baut das Image und legt es in der Con
 
 | Stand im Repository | Image |
 |---|---|
-| Versions-Tag, z. B. `v0.29.0` | `ghcr.io/extrempro/infobildschirme:0.29.0` und `:0.5` |
+| Versions-Tag, z. B. `v0.30.0` | `ghcr.io/extrempro/infobildschirme:0.30.0` und `:0.5` |
 | Merge in `main` | `ghcr.io/extrempro/infobildschirme:main` und `:sha-<commit>` |
 
 Den Versions-Tag legt `.github/workflows/release.yml` selbst an: Steht nach einem Merge in `main` eine neue Version in `package.json`, entstehen Tag `v<Version>`, ein GitHub-Release mit dem Abschnitt aus `CHANGELOG.md` und das Image dazu. Neue Versionen stehen also unter **Releases** im Repository.
@@ -181,7 +187,7 @@ Tags in der Registry:
 
 | Tag | Inhalt | Für |
 |---|---|---|
-| `0.29.0` | genau diese Version | Produktion (empfohlen) |
+| `0.30.0` | genau diese Version | Produktion (empfohlen) |
 | `0.26` | neuester Patch dieser Version | Produktion mit Patches |
 | `latest` | neueste veröffentlichte Version | Test/Staging: beim Aktualisieren bleibt die `.env` gleich |
 | `main` | neuester Stand von `main`, unveröffentlicht | Entwicklung |
@@ -236,7 +242,31 @@ Für Gateway und Manifest ist der Wechsel für die Player unsichtbar, weil sie n
 
 ## Sicherung und Wiederherstellung
 
-Folgt mit Etappe 3 (Spec 12.2): täglicher Lauf im Worker, verschlüsselt, Kopie außer Haus, Zurückspielen per Kommando bei angehaltener App. Bis dahin von Hand sichern: die Datenbank **und** das Volume `medien`, dazu `deploy/secrets/`, `deploy/ca/` und `deploy/.env`. Das Volume `zertifikate` nicht – es entsteht neu.
+Der Worker sichert täglich (Vorgabe 03:15, einstellbar unter Verwaltung › Datensicherung) in das Volume `sicherung`:
+
+- `datenbank.dump.gpg`: `pg_dump` (Custom-Format), mit `backup_key` verschlüsselt (GnuPG, AES-256)
+- `dateien.tar.gpg`: neue Dateien seit dem letzten Lauf; eine **Vollsicherung** aller Dateien, sobald die behaltenen Läufe keine mehr enthalten
+- `info.json`: Version, Lauf, Prüfsummen und welche Läufe zum Zurückspielen nötig sind
+
+Aufbewahrung als Anzahl Läufe (Vorgabe 14); ältere gehen, aber nie eine Vollsicherung, auf der behaltene Läufe aufbauen. Mit `BACKUP_S3_*` kopiert der Worker jeden Lauf zusätzlich in den Object Storage (einzelne Dateien bis 5 GB) und löscht dort mit. **Ohne Kopie außer Haus** zeigt die Seite eine rote Warnung – die Sicherung läuft dann nur lokal. Ein fehlgeschlagener Lauf steht im Protokoll und unter `/metrics`.
+
+Nicht in der Sicherung und getrennt im Passwort-Tresor aufzubewahren: `deploy/secrets/` (vor allem `backup_key`), `deploy/ca/`, `deploy/.env` und der Schlüssel der Wurzel-CA (offline). Das Volume `zertifikate` nicht – es entsteht neu.
+
+### Zurückspielen
+
+Nur bei angehaltener App (der Befehl bricht sonst ab):
+
+```sh
+docker compose stop server gateway
+docker compose exec worker node build-dienste/sicherung-cli.js liste
+docker compose exec worker node build-dienste/sicherung-cli.js pruefen <lauf>
+docker compose exec worker node build-dienste/sicherung-cli.js wiederherstellen <lauf>
+docker compose start server gateway
+```
+
+`wiederherstellen` prüft alle Prüfsummen, ersetzt die Datenbank in einer Transaktion (`pg_restore --clean --single-transaction`) und entpackt die Dateien der Vollsicherung und der Läufe danach. Auf einem neuen Server: Compose-Dateien, Secrets und `.env` zurück, Volume `sicherung` (oder die Kopie aus dem Object Storage) einspielen, `docker compose up -d db worker`, dann wie oben. Einmal im Quartal auf der Staging-Instanz üben und unter Verwaltung › Datensicherung eintragen.
+
+`sicherung-cli.js jetzt` sichert sofort (ohne Kopie außer Haus).
 
 ## Lokal ausprobieren (ohne Registry)
 
