@@ -8,6 +8,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.
 
+## [0.18.1] – 2026-12-10
+
+### Behoben
+
+- **Installations-Stick „Gerät behalten“ meldete Erfolg, obwohl nichts übernommen war:** Nach dem Kopieren liest der Stick die neue Datenpartition jetzt noch einmal vom Datenträger und prüft Kopplung und alle übernommenen Pfade. Fehlt etwas, sagt er deutlich „Kopplung und VPN wurden NICHT übernommen“ mit dem fehlenden Pfad.
+- **Bau mit VPN-Client ohne `BEHALTEN` bricht ab:** Sonst kamen die Daten des VPN-Clients aus dem Bau ins Image, und der Stick übernahm sie nicht (neue, nicht angemeldete Identität). In `os-image/lokal/bau.conf` z. B. `BEHALTEN="lib/<client>"` eintragen.
+
 ## [0.18.0] – 2026-12-10
 
 ### Hinzugefügt

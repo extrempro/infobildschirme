@@ -194,6 +194,13 @@ for pfad in $BEHALTEN; do
     *..* | *[!A-Za-z0-9._/-]* | */) echo "Fehler: BEHALTEN: $pfad enthält ungültige Zeichen." >&2; exit 1 ;;
   esac
 done
+# Mit VPN-Client muss BEHALTEN dessen Daten nennen: Sonst landen sie aus dem Bau im Image
+# (geteilte Identität), und „Gerät behalten“ übernimmt sie nicht (neue, nicht angemeldete
+# Identität nach dem Stick).
+if [ -n "$VPN_PAKETE" ] && [ -z "$BEHALTEN" ]; then
+  echo "Fehler: VPN_PAKETE ist gesetzt, aber BEHALTEN leer. Trag die Daten des VPN-Clients ein, z. B. BEHALTEN=\"lib/<client>\" (Pfad unter /var)." >&2
+  exit 1
+fi
 # Diese Pfade gehören zu genau einem Gerät: Der Bau leert sie im Image
 # (/usr/lib/infobildschirme/geraetedaten-leeren in mkosi.postinst.chroot).
 mkdir -p "$staging/usr/lib/infobildschirme"
