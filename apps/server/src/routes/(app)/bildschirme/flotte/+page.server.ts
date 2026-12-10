@@ -34,7 +34,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   // Bulk action, step 2: confirm with the number of players (spec 6.3).
   const auswahl = auswahlSchema.safeParse(url.searchParams.get('sammel'));
   const aktion = z.enum(SAMMEL_BEFEHLE).safeParse(url.searchParams.get('aktion'));
-  const ziele = auswahl.success && aktion.success ? sammelZiele(alle, auswahl.data) : null;
+  const ziele =
+    auswahl.success && aktion.success ? sammelZiele(alle, auswahl.data, aktion.data) : null;
   return {
     kennzahlen: kennzahlen(alle),
     nurHinweise,
@@ -62,7 +63,7 @@ export const actions: Actions = {
     if (!p.success) return fail(400, { fehler: 'Wähle Player und Aktion.' });
     const ip = clientIp(event);
     const anzahl = await mitKontext(a, async (c) => {
-      const ziele = sammelZiele(await listFlotte(c), p.data.auswahl);
+      const ziele = sammelZiele(await listFlotte(c), p.data.auswahl, p.data.aktion);
       for (const ziel of ziele) {
         await sendBefehl(
           c,

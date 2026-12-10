@@ -63,7 +63,7 @@ Das Gerätezertifikat gilt 1 Jahr, `CN` und der URI-Name `urn:infobildschirme:pl
 
 | Typ | Inhalt |
 |---|---|
-| `command` | `{"v":1,"typ":"command","id":"<uuid>","befehl":"neu_laden" \| "neu_starten" \| "identifizieren" \| "screenshot" \| "logs" \| "testbild" \| "display_aus" \| "display_an"}` (`testbild`, `display_aus`/`display_an` ab 0.19.0; `screenshot` und `logs` ab 0.18.0: Der Agent lädt erst hoch, dann kommt das `ack`) |
+| `command` | `{"v":1,"typ":"command","id":"<uuid>","befehl":"neu_laden" \| "neu_starten" \| "identifizieren" \| "screenshot" \| "logs" \| "testbild" \| "display_aus" \| "display_an" \| "update_jetzt"}` (`update_jetzt` ab 0.26.0: lädt und spielt das freigegebene Update sofort ein statt im Nacht-Fenster, `ack` mit Grund, wenn nicht möglich; `testbild`, `display_aus`/`display_an` ab 0.19.0; `screenshot` und `logs` ab 0.18.0: Der Agent lädt erst hoch, dann kommt das `ack`) |
 | `manifest` | `{"v":1,"typ":"manifest","version":"<32 Hex-Zeichen>"}` – direkt nach `hello` (aktueller Stand) und bei jeder neuen Version. Weicht die Version vom geladenen Manifest ab: Manifest holen (Abschnitt 3) |
 
 ### Schließen

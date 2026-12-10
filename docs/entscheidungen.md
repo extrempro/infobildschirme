@@ -2,6 +2,15 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Update jetzt einspielen
+
+- **Knopf** in der Diagnose (Reiter Wiedergabe) und **Sammelaktion** in der Flotte, nur IT, mit Bestätigung, weil der Bildschirm einige Minuten aus ist (abgestimmt).
+- **Befehl `update_jetzt`** an den Agent: Er öffnet das Wartungsfenster für genau die freigegebene Version zwei Stunden lang und stößt die Prüfung sofort an; Laden, Prüfen, Einspielen, Gesundheitsprüfung und Zurücksetzen bleiben unverändert.
+- **Keine Ringe überspringen** (abgestimmt): Der Knopf erscheint nur, wenn der Agent für seinen Ring eine neuere Version meldet, die auf das Fenster wartet (`wartet`/`bereit`). Wer ein Gerät früher will, setzt es auf Ring 0.
+- **Keine gescheiterten Versionen** erneut: Der Agent lehnt sie mit Grund ab (wie im Fenster).
+- Nur Agents ab 0.26.0 kennen den Befehl; ältere bekommen den Knopf nicht und holen das Update nachts.
+- **Update-Pakete löschen** (abgestimmt): nur, wenn die Version nicht freigegeben ist und kein Player sie ausführt, lädt, bereithält oder einspielt; mit Bestätigung und Protokoll. Dateien, die ein anderes Update noch nennt (gleicher Kernel), bleiben im Speicher. Fehlgeschlagene Prüfungen lassen sich aus der Liste entfernen. Freigegebene Versionen erst zurückziehen – so löscht niemand versehentlich, was gerade verteilt wird.
+
 ## 2026-12 – Playlist-Assistent
 
 - **Ersetzt** das bisherige Anlegen (abgestimmt). Schritt 1 legt die Playlist gleich an; die Schritte 2–4 arbeiten auf ihr. So geht nichts verloren, wenn man abbricht – die Playlist bleibt als Entwurf in der Liste.

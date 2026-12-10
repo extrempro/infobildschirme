@@ -91,7 +91,24 @@ test.describe('Verwaltung › Updates', () => {
       page.getByRole('status').filter({ hasText: `${version} freigegeben bis Ring 0` }),
     ).toBeVisible();
     await expect(u).toContainText('bis Ring 0 (Staging)');
+    // Released: cannot be deleted.
+    await expect(u.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
     await expectNoSeriousA11yViolations(page);
+
+    // Withdrawn and on no screen: can be deleted.
+    await u.getByRole('button', { name: 'Freigabe ändern' }).click();
+    await dialog.getByLabel('Freigeben für').selectOption({ label: 'nicht freigeben' });
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(u).toContainText('nicht freigegeben');
+    await u.getByRole('button', { name: 'Löschen' }).click();
+    const loeschen = page.getByRole('dialog', { name: `Update ${version} löschen?` });
+    await expect(loeschen).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await loeschen.getByRole('button', { name: 'Löschen' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: `Update ${version} gelöscht.` }),
+    ).toBeVisible();
+    await expect(u).toHaveCount(0);
   });
 
   test('ein kaputtes Paket wird bei der Prüfung abgelehnt', async ({ page }, info) => {
@@ -112,5 +129,13 @@ test.describe('Verwaltung › Updates', () => {
       .filter({ hasText: datei });
     await expect(zeile).toContainText('Fehler', { timeout: 30_000 });
     await expect(zeile).toContainText('kein gültiges tar-Archiv');
+    // A failed check can be removed from the list.
+    await zeile.getByRole('button', { name: 'Löschen' }).click();
+    await page
+      .getByRole('dialog', { name: 'Eintrag löschen?' })
+      .getByRole('button', { name: 'Löschen' })
+      .click();
+    await expect(page.getByRole('status').filter({ hasText: 'Eintrag gelöscht.' })).toBeVisible();
+    await expect(zeile).toHaveCount(0);
   });
 });

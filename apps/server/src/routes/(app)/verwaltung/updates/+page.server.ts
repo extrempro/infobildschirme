@@ -4,8 +4,11 @@ import { handelnd, mitKontext, requireRight } from '#lib/server/guard.ts';
 import { medienPfad } from '#lib/server/medien/ablage.ts';
 import { limitFromEnv } from '#lib/server/ratelimit.ts';
 import { clientIp } from '#lib/server/request.ts';
+import { entfernen } from '#lib/server/medien/ablage.ts';
 import {
   freigabeSetzen,
+  pruefungLoeschen,
+  updateLoeschen,
   updateRingSetzen,
   UpdateFehler,
   updatesSeite,
@@ -50,6 +53,41 @@ export const actions: Actions = {
           ? `Freigabe von ${p.data.version} zurückgezogen.`
           : `${p.data.version} freigegeben bis Ring ${p.data.ring}. Die Player laden es im Nacht-Fenster.`,
     };
+  },
+
+  loeschen: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const version = z
+      .string()
+      .regex(/^[A-Za-z0-9._][A-Za-z0-9._-]{0,12}$/)
+      .safeParse((await event.request.formData()).get('version'));
+    if (!version.success) return fail(400, { fehler: 'Dieses Update gibt es nicht.' });
+    let frei: string[];
+    try {
+      frei = await mitKontext(a, (c) =>
+        updateLoeschen(c, version.data, handelnd(a), clientIp(event)),
+      );
+    } catch (err) {
+      if (err instanceof UpdateFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    // After the commit: files no update needs any more.
+    const root = medienPfad();
+    if (root) for (const sha of frei) await entfernen(root, sha).catch(() => undefined);
+    return { toast: `Update ${version.data} gelöscht.` };
+  },
+
+  pruefung_loeschen: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const id = z.uuid().safeParse((await event.request.formData()).get('pruefung'));
+    if (!id.success) return fail(400, { fehler: 'Diese Prüfung gibt es nicht.' });
+    try {
+      await mitKontext(a, (c) => pruefungLoeschen(c, id.data, handelnd(a), clientIp(event)));
+    } catch (err) {
+      if (err instanceof UpdateFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    return { toast: 'Eintrag gelöscht.' };
   },
 
   ring: async (event) => {

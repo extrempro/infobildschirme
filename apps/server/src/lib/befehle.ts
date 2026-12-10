@@ -8,4 +8,5 @@ export const BEFEHL_TEXT = {
   testbild: 'Testbild',
   display_aus: 'Display aus',
   display_an: 'Display an',
+  update_jetzt: 'Update jetzt einspielen',
 } as const;

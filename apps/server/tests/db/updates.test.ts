@@ -202,7 +202,8 @@ describe('Image-Updates', () => {
     await expect(db.appPool.query("UPDATE image_updates SET umschlag = '{}'")).rejects.toThrow(
       /permission/,
     );
-    await expect(db.appPool.query('DELETE FROM image_updates')).rejects.toThrow(/permission/);
+    // The app may delete (0.26.0, only via updateLoeschen); the worker may not.
+    await expect(db.jobsPool.query('DELETE FROM image_updates')).rejects.toThrow(/permission/);
     await expect(db.jobsPool.query('UPDATE image_updates SET ring = 0')).rejects.toThrow(
       /permission/,
     );

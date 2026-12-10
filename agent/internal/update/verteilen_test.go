@@ -197,3 +197,53 @@ func TestCompareVersions(t *testing.T) {
 		}
 	}
 }
+
+func TestUpdaterJetzt(t *testing.T) {
+	ut := newUpdater(t, "0.10.1")
+	ctx := context.Background()
+	// Real time: the test certificates are valid around now.
+	jetzt := time.Now()
+	ut.u.Now = func() time.Time { return jetzt }
+	ut.u.Window = func(time.Time) bool { return false }
+	ut.u.Check(ctx, ut.env)
+	ut.want(t, Wartet, "Nacht-Fenster")
+	// The IT asks for it: loaded and installed at once.
+	if ok, msg := ut.u.Jetzt(ut.env); !ok || !strings.Contains(msg, "0.11.0") {
+		t.Fatalf("Jetzt: %v %q", ok, msg)
+	}
+	ut.u.Check(ctx, ut.env)
+	if ut.starts != 1 {
+		t.Fatal("nicht sofort eingespielt")
+	}
+}
+
+func TestUpdaterJetztFrist(t *testing.T) {
+	ut := newUpdater(t, "0.10.1")
+	ctx := context.Background()
+	// Real time: the test certificates are valid around now.
+	jetzt := time.Now()
+	ut.u.Now = func() time.Time { return jetzt }
+	ut.u.Window = func(time.Time) bool { return false }
+	if ok, _ := ut.u.Jetzt(ut.env); !ok {
+		t.Fatal("abgelehnt")
+	}
+	jetzt = jetzt.Add(JetztFrist)
+	ut.u.Check(ctx, ut.env)
+	ut.want(t, Wartet, "Nacht-Fenster")
+}
+
+func TestUpdaterJetztAbgelehnt(t *testing.T) {
+	ut := newUpdater(t, "0.10.1")
+	if ok, msg := ut.u.Jetzt(nil); ok || !strings.Contains(msg, "kein Update freigegeben") {
+		t.Fatalf("ohne Freigabe: %v %q", ok, msg)
+	}
+	aktuell := newUpdater(t, "0.11.0")
+	if ok, msg := aktuell.u.Jetzt(aktuell.env); ok || !strings.Contains(msg, "läuft bereits") {
+		t.Fatalf("gleiche Version: %v %q", ok, msg)
+	}
+	ut.startErr = errors.New("exit 1")
+	ut.u.Check(context.Background(), ut.env)
+	if ok, msg := ut.u.Jetzt(ut.env); ok || !strings.Contains(msg, "schon gescheitert") {
+		t.Fatalf("nach Fehler: %v %q", ok, msg)
+	}
+}

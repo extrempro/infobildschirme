@@ -39,7 +39,12 @@ export interface UpdateZeile {
   /** Warning per ring the update could be released to next (empty = none). */
   warnungen: Partial<Record<Ring, string>>;
   staende: Record<string, number>;
+  /** May be deleted: not released, on no screen running, loading or installing. */
+  loeschbar: boolean;
 }
+
+/** States in which a screen still needs the files of an update. */
+const IN_GEBRAUCH = ['aktuell', 'laedt', 'bereit', 'einspielen'];
 
 export interface BildschirmStand {
   id: string;
@@ -153,7 +158,8 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
                 : null;
           if (z) staende[z] = (staende[z] ?? 0) + 1;
         }
-        return { ...u, warnungen, staende };
+        const loeschbar = u.ring === null && !IN_GEBRAUCH.some((z) => staende[z]);
+        return { ...u, warnungen, staende, loeschbar };
       }),
     bildschirme,
   };
@@ -233,6 +239,96 @@ export async function updateRingSetzen(
     objekt: bildschirmId,
     ergebnis: 'ok',
     details: { bildschirm: b.name, vorher: b.alt, nachher: ring },
+    ip,
+  });
+}
+
+/**
+ * Deletes an update that is not released and that no screen runs, loads or installs
+ * (decision 12/2026), with its uploads; returns the checksums of files no other update
+ * needs, for the caller to remove from the media store after the commit.
+ */
+export async function updateLoeschen(
+  c: PoolClient,
+  version: string,
+  von: Handelnd,
+  ip: string | null,
+): Promise<string[]> {
+  const u = await c.query<{ ring: Ring | null; inhalt: string }>(
+    `SELECT ring, umschlag ->> 'inhalt' AS inhalt FROM image_updates WHERE version = $1 FOR UPDATE`,
+    [version],
+  );
+  const zeile = u.rows[0];
+  if (!zeile) throw new UpdateFehler('Dieses Update gibt es nicht mehr.');
+  if (zeile.ring !== null) {
+    throw new UpdateFehler(
+      'Ein freigegebenes Update lässt sich nicht löschen. Ziehe die Freigabe zuerst zurück.',
+    );
+  }
+  const genutzt = await c.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM player p
+       LEFT JOIN player_update_stand s ON s.player_id = p.id
+      WHERE p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
+        AND (p.version = 'infobildschirme-agent/' || $1
+             OR (s.version = $1 AND s.zustand = ANY ($2::text[])))`,
+    [version, IN_GEBRAUCH],
+  );
+  if (genutzt.rows[0]!.n > 0) {
+    throw new UpdateFehler(
+      'Dieses Update läuft auf einem Bildschirm oder wird gerade geladen oder eingespielt.',
+    );
+  }
+  let dateien: string[] = [];
+  try {
+    const i = JSON.parse(zeile.inhalt) as {
+      system?: { sha256?: string };
+      kernel?: { sha256?: string };
+    };
+    dateien = [i.system?.sha256, i.kernel?.sha256].filter(
+      (x): x is string => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x),
+    );
+  } catch {
+    // Without readable content only the record goes.
+  }
+  await c.query('DELETE FROM image_updates WHERE version = $1', [version]);
+  await c.query('DELETE FROM update_pruefungen WHERE version = $1', [version]);
+  // Files another update still needs (same kernel, say) stay.
+  const andere = await c.query<{ inhalt: string }>(
+    `SELECT umschlag ->> 'inhalt' AS inhalt FROM image_updates`,
+  );
+  const behalten = andere.rows.map((x) => x.inhalt).join('\n');
+  const frei = dateien.filter((d) => !behalten.includes(d));
+  await writeAudit(c, {
+    benutzer: von,
+    modul: 'updates',
+    aktion: 'geloescht',
+    objekt: version,
+    ergebnis: 'ok',
+    details: { dateien: frei.length },
+    ip,
+  });
+  return frei;
+}
+
+/** Deletes the record of a failed check (the uploaded file is gone already). */
+export async function pruefungLoeschen(
+  c: PoolClient,
+  id: string,
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const r = await c.query<{ dateiname: string }>(
+    "DELETE FROM update_pruefungen WHERE id = $1 AND status = 'fehler' RETURNING dateiname",
+    [id],
+  );
+  const p = r.rows[0];
+  if (!p) throw new UpdateFehler('Nur fehlgeschlagene Prüfungen lassen sich löschen.');
+  await writeAudit(c, {
+    benutzer: von,
+    modul: 'updates',
+    aktion: 'pruefung_geloescht',
+    objekt: p.dateiname,
+    ergebnis: 'ok',
     ip,
   });
 }

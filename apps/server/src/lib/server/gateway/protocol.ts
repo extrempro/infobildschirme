@@ -25,6 +25,7 @@ export const BEFEHLE = [
   'testbild',
   'display_aus',
   'display_an',
+  'update_jetzt',
 ] as const;
 export type Befehl = (typeof BEFEHLE)[number];
 /** Commands at the screen page (control right); screenshot and logs only in the diagnosis (IT). */

@@ -38,6 +38,11 @@ export interface FlotteZeile {
   bereichId: string;
   /** Has an active device (commands can be sent). */
   aktiv: boolean;
+  /**
+   * Released update the IT can install at once (command „update_jetzt“, agent from 0.26.0):
+   * newer than the running version, waiting for the night window; null otherwise.
+   */
+  updateJetzt: string | null;
   /** Display: switchable by HDMI-CEC, switched off by the IT (agent from 0.19.0). */
   display: { steuerbar: boolean; aus: boolean };
   kuerzel: string;
@@ -117,6 +122,7 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     bereichId: r.bereich_id,
     aktiv: r.aktiv,
     display,
+    updateJetzt: updateJetzt(r.aktiv, agentVersion(r.version), r.update_version, r.update_zustand),
     kuerzel: kuerzel(r.nummer),
     name: r.name,
     gruppe: r.gruppe,
@@ -484,12 +490,60 @@ export function logText(zeilen: readonly LogZeile[]): string {
 // ---------- Bulk action in the fleet (step 4) ----------
 
 /** Commands for several players at once (spec 6.3); no screenshot/logs, no display. */
-export const SAMMEL_BEFEHLE = ['neu_laden', 'identifizieren', 'testbild', 'neu_starten'] as const;
+export const SAMMEL_BEFEHLE = [
+  'neu_laden',
+  'identifizieren',
+  'testbild',
+  'neu_starten',
+  'update_jetzt',
+] as const;
 export type SammelBefehl = (typeof SAMMEL_BEFEHLE)[number];
 
-/** Selection: all, only with hints, or a group („gruppe:<uuid>“). */
-export function sammelZiele(zeilen: readonly FlotteZeile[], auswahl: string): FlotteZeile[] {
-  const aktiv = zeilen.filter((z) => z.aktiv);
+/** Agents that know the command „update_jetzt“. */
+export const UPDATE_JETZT_AB = [0, 26, 0] as const;
+
+function versionTeile(v: string): number[] | null {
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+/** a > b for versions „1.2.3“; false if one is not a release version. */
+export function versionNeuer(a: string, b: string): boolean {
+  const x = versionTeile(a);
+  const y = versionTeile(b);
+  if (!x || !y) return false;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i]! > y[i]!;
+  return false;
+}
+
+/**
+ * Version the IT can install at once: released for the ring (the agent reports it),
+ * waiting for the night window or ready, newer than the running one, agent knows the command.
+ */
+export function updateJetzt(
+  aktiv: boolean,
+  version: string | null,
+  updateVersion: string | null,
+  updateZustand: string | null,
+): string | null {
+  if (!aktiv || !version || !updateVersion) return null;
+  if (updateZustand !== 'wartet' && updateZustand !== 'bereit') return null;
+  if (!versionNeuer(updateVersion, version)) return null;
+  const ab = UPDATE_JETZT_AB.join('.');
+  if (version !== ab && !versionNeuer(version, ab)) return null;
+  return updateVersion;
+}
+
+/**
+ * Selection: all, only with hints, or a group („gruppe:<uuid>“). „Update jetzt“ only goes to
+ * players with an update to install.
+ */
+export function sammelZiele(
+  zeilen: readonly FlotteZeile[],
+  auswahl: string,
+  aktion?: SammelBefehl,
+): FlotteZeile[] {
+  const aktiv = zeilen.filter((z) => z.aktiv && (aktion !== 'update_jetzt' || !!z.updateJetzt));
   if (auswahl === 'alle') return aktiv;
   if (auswahl === 'hinweise') return aktiv.filter((z) => z.hinweise.length > 0);
   const m = /^gruppe:([0-9a-f-]{36})$/.exec(auswahl);
