@@ -58,6 +58,18 @@ datenpartition() {
   done
 }
 
+# Dasselbe aus der Partitionstabelle auf dem Datenträger: Nach „partx -u“ fehlt in /sys der
+# Partitionsname (der Kernel legt die Partitionen dann ohne ihn an). Gerätename mit „p“, wenn
+# der Datenträger auf eine Ziffer endet (mmcblk0p4, nvme0n1p4), sonst ohne (sda4).
+datenpartition_gpt() {
+  nr="$(partx -g -o NR,NAME "$dev/$1" 2> /dev/null | awk -v n="$DATEN_NAME" '$2 == n { print $1; exit }')"
+  [ -n "$nr" ] || return 0
+  case "$1" in
+    *[0-9]) printf '%sp%s\n' "$1" "$nr" ;;
+    *) printf '%s%s\n' "$1" "$nr" ;;
+  esac
+}
+
 # Pfade unter /var, die „Gerät behalten“ übernimmt (fest plus aus BEHALTEN beim Bau)
 behalten_pfade() {
   printf '%s\n' lib/infobildschirme lib/infobildschirme-anzeige
@@ -202,13 +214,16 @@ if [ "$behalten" = ja ]; then
   printf '\nÜbernehme Kopplung und VPN ...\n'
   # Neue Partitionstabelle einlesen, auf die neue Datenpartition und ihr Gerät warten (udev
   # legt /dev/<partition> nach dem Einlesen neu an).
-  partx -u "$dev/$ziel" 2> /dev/null || partx -a "$dev/$ziel" 2> /dev/null ||
-    blockdev --rereadpt "$dev/$ziel" 2> /dev/null || true
+  # Vollständig neu einlesen (mit Partitionsnamen); nur wenn das nicht geht, partx.
+  blockdev --rereadpt "$dev/$ziel" 2> /dev/null || partx -u "$dev/$ziel" 2> /dev/null ||
+    partx -a "$dev/$ziel" 2> /dev/null || true
   udevadm settle --timeout=10 2> /dev/null || true
   neu_teil=""
   i=0
   while :; do
-    neu_teil="$(datenpartition "$ziel")"
+    # Maßgeblich ist die Tabelle, die gerade geschrieben wurde; /sys nur als Rückfall.
+    neu_teil="$(datenpartition_gpt "$ziel")"
+    [ -n "$neu_teil" ] || neu_teil="$(datenpartition "$ziel")"
     [ -n "$neu_teil" ] && [ -e "$dev/$neu_teil" ] && break
     [ "$i" -lt $((warten * 2)) ] || break
     sleep 0.5
