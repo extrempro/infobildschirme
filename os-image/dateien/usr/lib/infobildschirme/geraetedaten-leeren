@@ -1,0 +1,38 @@
+#!/bin/sh
+# Leert beim Bau die Daten, die zu genau einem Gerät gehören (Kopplung, Anzeige, VPN-Client
+# aus BEHALTEN): Sie dürfen nie im Image liegen. Sonst teilen sich alle Geräte aus diesem
+# Image eine Identität – z. B. legt ein VPN-Paket beim Installieren schon seinen Schlüssel an,
+# und jedes Gerät meldet sich dann mit demselben an.
+# Aufruf: geraetedaten-leeren [Wurzel]   (mkosi.postinst.chroot; Tests mit eigener Wurzel)
+set -eu
+wurzel="${1:-}"
+liste="$wurzel/usr/lib/infobildschirme/geraetedaten"
+
+pfade() {
+  printf '%s\n' lib/infobildschirme lib/infobildschirme-anzeige
+  [ -f "$liste" ] && cat "$liste"
+  return 0
+}
+
+pfade | while IFS= read -r pfad; do
+  case "$pfad" in
+    '') continue ;;
+    *..* | *[!A-Za-z0-9._/-]* | */) echo "Fehler: Gerätedaten: ungültiger Pfad $pfad." >&2; exit 1 ;;
+    lib/?*) ;;
+    *) echo "Fehler: Gerätedaten: $pfad liegt nicht unter lib/." >&2; exit 1 ;;
+  esac
+  ziel="$wurzel/var/$pfad"
+  [ -e "$ziel" ] || [ -L "$ziel" ] || continue
+  if [ -L "$ziel" ] || [ ! -d "$ziel" ]; then
+    echo "Fehler: Gerätedaten: /var/$pfad ist kein Ordner." >&2
+    exit 1
+  fi
+  if [ -n "$(find "$ziel" -mindepth 1 -print -quit)" ]; then
+    find "$ziel" -mindepth 1 -delete
+    echo "Gerätedaten aus dem Image entfernt: /var/$pfad"
+  fi
+  if [ -n "$(find "$ziel" -mindepth 1 -print -quit)" ]; then
+    echo "Fehler: Gerätedaten: /var/$pfad ließ sich nicht leeren." >&2
+    exit 1
+  fi
+done

@@ -48,7 +48,7 @@ Der Player kann selbst Teil eures VPN sein: Dann erreicht ihn die IT per SSH von
 
 | Datei in `os-image/lokal/` | Inhalt |
 |---|---|
-| `bau.conf` | `VPN_PAKETE` (Paketnamen), `VPN_DIENSTE` (systemd-Dienste, die beim Start laufen sollen), `VPN_SCHNITTSTELLE` (Netzwerk-Schnittstelle des Clients; SSH nur darüber), `VPN_UDP_PORT` (optional: eingehender UDP-Port für direkte Verbindungen), `VPN_SERVER` (optional: Adresse des VPN-Servers, z. B. `https://vpn.example.com`; die Geräte-Info prüft damit DNS und Erreichbarkeit von außerhalb des VPN), `BEHALTEN` (Daten des Clients unter `/var`, z. B. `lib/vpn-client`; der Installations-Stick übernimmt sie bei „Gerät behalten“, siehe dort) |
+| `bau.conf` | `VPN_PAKETE` (Paketnamen), `VPN_DIENSTE` (systemd-Dienste, die beim Start laufen sollen), `VPN_SCHNITTSTELLE` (Netzwerk-Schnittstelle des Clients; SSH nur darüber), `VPN_UDP_PORT` (optional: eingehender UDP-Port für direkte Verbindungen), `VPN_SERVER` (optional: Adresse des VPN-Servers, z. B. `https://vpn.example.com`; die Geräte-Info prüft damit DNS und Erreichbarkeit von außerhalb des VPN), `BEHALTEN` (Daten des Clients unter `/var`, z. B. `lib/vpn-client`; der Installations-Stick übernimmt sie bei „Gerät behalten“, siehe dort. Der Bau **leert diese Pfade im Image** – samt Kopplung und Anzeige –, damit kein Gerät die Identität eines anderen bekommt, z. B. wenn das Paket des Clients beim Installieren schon einen Schlüssel anlegt; liegen sie in `lokal/var/`, bricht der Bau ab) |
 | `etc/infobildschirme/vpn-fehler.conf` | optional: eigene Muster für den Grund einer gescheiterten Anmeldung (Vorgabe im Image: allgemeine Fehlerwörter). Je Zeile erweiterter regulärer Ausdruck, TAB, Meldung; die erste passende Zeile gewinnt |
 | `etc/apt/sources.list.d/vpn.sources` | Paketquelle des Clients mit `Signed-By: /usr/share/keyrings/vpn.gpg` |
 | `usr/share/keyrings/vpn.gpg` | öffentlicher Schlüssel der Paketquelle (binär, `gpg --dearmor`). Fingerabdruck mit der Angabe des Herstellers vergleichen |
@@ -170,10 +170,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.15.0 --installer
+os-image/build-im-container.sh 0.15.1 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.15.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.15.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 

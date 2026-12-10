@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.15.1] – 2026-12-10
+
+### Behoben
+
+- **Alle Player aus einem Image hatten dieselbe VPN-Identität:** Das Paket des VPN-Clients legte beim Bau schon seinen Schlüssel an, der ins Image kam; das zuletzt verbundene Gerät warf das vorige aus dem VPN. Der Bau leert jetzt die Gerätedaten (Pfade aus `BEHALTEN`, Kopplung, Anzeige) im Image und bricht ab, wenn sie in `lokal/var/` liegen. **Bereits ausgerollte Player einmal neu beim VPN anmelden** (Anleitung), „Gerät behalten“ würde die geteilte Identität sonst übernehmen.
+
 ## [0.15.0] – 2026-12-10
 
 ### Hinzugefügt

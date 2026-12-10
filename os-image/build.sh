@@ -194,6 +194,17 @@ for pfad in $BEHALTEN; do
     *..* | *[!A-Za-z0-9._/-]* | */) echo "Fehler: BEHALTEN: $pfad enthält ungültige Zeichen." >&2; exit 1 ;;
   esac
 done
+# Diese Pfade gehören zu genau einem Gerät: Der Bau leert sie im Image
+# (/usr/lib/infobildschirme/geraetedaten-leeren in mkosi.postinst.chroot).
+mkdir -p "$staging/usr/lib/infobildschirme"
+: > "$staging/usr/lib/infobildschirme/geraetedaten"
+for pfad in $BEHALTEN; do printf '%s\n' "$pfad" >> "$staging/usr/lib/infobildschirme/geraetedaten"; done
+for pfad in lib/infobildschirme lib/infobildschirme-anzeige $BEHALTEN; do
+  if [ -e "$staging/var/$pfad" ]; then
+    echo "Fehler: os-image/lokal/var/$pfad gehört zu einem einzelnen Gerät und darf nicht ins Image." >&2
+    exit 1
+  fi
+done
 # Anmeldeskript und Schlüssel: nur root darf sie lesen (Datenpartition, Dienst läuft als root).
 if [ -d "$staging/var/lib/infobildschirme-vpn" ]; then
   chmod 0700 "$staging/var/lib/infobildschirme-vpn"

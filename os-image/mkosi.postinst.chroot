@@ -28,3 +28,7 @@ if ! apt-mark showhold | grep -q '^linux-image-'; then
   echo "Fehler: Kernel-Pakete nicht gesperrt." >&2
   exit 1
 fi
+
+# Gerätedaten (Kopplung, Anzeige, VPN-Client aus BEHALTEN) gehören nie ins Image – sonst haben
+# alle Geräte dieselbe Identität. Zuletzt, nach Paketen und eigenen Dateien.
+/usr/lib/infobildschirme/geraetedaten-leeren
