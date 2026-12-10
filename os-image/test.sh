@@ -215,7 +215,12 @@ VPN_SCHNITTSTELLE="vpn0"
 VPN_UDP_PORT="51820"
 VPN_SERVER="https://vpn.example.com"
 CONF
+# Mit VPN-Client ohne BEHALTEN bricht der Bau ab (Identität im Image, Stick übernähme nichts).
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2> "$tmp/fehler"; then fehler "VPN ohne BEHALTEN angenommen"; fi
+enthaelt "$tmp/fehler" "BEHALTEN leer"
+echo 'BEHALTEN="lib/vpn-client"' >> "$lokal/bau.conf"
 sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null
+enthaelt "$extra/usr/lib/infobildschirme/geraetedaten" "lib/vpn-client"
 enthaelt "$extra/etc/infobildschirme/agent.env" "https://signage.example.com"
 test -f "$extra/usr/share/plymouth/themes/infobildschirme/logo.png" || fehler "logo.png für das Startbild fehlt"
 test ! -e "$extra/bau.conf" || fehler "bau.conf darf nicht ins Image"
@@ -448,10 +453,12 @@ cp "$tmp/daten/player.sha256" "$tmp/daten/player.groesse" "$tmp/daten/version" "
 zstd -q -o "$bh/daten/player.raw.zst" "$tmp/bild.raw"
 printf 'lib/netbird\n' > "$bh/daten/behalten"
 # mount/umount/partx-Platzhalter: eine „Partition“ ist das Verzeichnis <gerät>.d
-cat > "$bh/bin/mount" << 'STUB'
+cat > "$bh/bin/mount" << STUB
 #!/bin/sh
-rmdir "$4" 2> /dev/null || rm -f "$4"
-ln -s "$3.d" "$4"
+rmdir "\$4" 2> /dev/null || rm -f "\$4"
+# Fehlerfall: Das Schreiben landet woanders als das spätere Lesen.
+if [ "\$2" = rw ] && [ -f "$bh/falsch" ]; then mkdir -p "\$3.falsch.d"; ln -s "\$3.falsch.d" "\$4"; exit 0; fi
+ln -s "\$3.d" "\$4"
 STUB
 # shellcheck disable=SC2016 # $1 soll erst im Platzhalter-Programm ausgewertet werden
 printf '#!/bin/sh\nrm -f "$1"\n' > "$bh/bin/umount"
@@ -505,6 +512,15 @@ test ! -e "$neu/lib/infobildschirme-vpn" || fehler "Anmeldeschlüssel des neuen 
 test ! -e "$neu/lib/infobildschirme/dateien" || fehler "Medien mitkopiert"
 test ! -e "$neu/lib/infobildschirme/manifest.json" || fehler "Manifest mitkopiert (Medien würden fehlen)"
 test ! -e "$bh/arbeit/sicher" || fehler "Sicherung im Arbeitsspeicher nicht gelöscht"
+# Kopie kommt nicht auf der neuen Datenpartition an: klare Meldung statt „übernommen“
+behalten_vorbereiten
+touch "$bh/falsch"
+if printf '1\nJA\n\n' | assistent_bh; then fehler "fehlende Kopie als Erfolg gemeldet"; fi
+rm -f "$bh/falsch"
+enthaelt "$tmp/bildschirm" "NICHT übernommen"
+enthaelt "$tmp/bildschirm" "kopplung.json"
+fehlt "$tmp/bildschirm" "Kopplung und VPN übernommen"
+test ! -e "$bh/arbeit/sicher" || fehler "Sicherung nach Fehler nicht gelöscht"
 # 2: neu einrichten – nichts übernommen
 behalten_vorbereiten
 printf '2\nJA\n\n' | assistent_bh || fehler "Neu einrichten gescheitert: $(cat "$tmp/bildschirm")"

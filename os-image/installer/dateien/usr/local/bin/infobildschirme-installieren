@@ -220,6 +220,26 @@ Der Player startet neu eingerichtet: in der Verwaltung neu koppeln, im VPN neu a
   fi
   sync
   umount "$arbeit/neu" || true
+  # Nachprüfen auf dem Datenträger (nicht aus dem Zwischenspeicher): Kopplung, Schlüssel und
+  # alle Pfade müssen auf der neuen Datenpartition liegen.
+  echo 3 > "$cache" 2> /dev/null || true
+  fehlt=""
+  if mount -o ro "$dev/$neu_teil" "$arbeit/neu"; then
+    [ -f "$arbeit/neu/lib/infobildschirme/kopplung.json" ] || fehlt="lib/infobildschirme/kopplung.json"
+    for pfad in $(behalten_pfade); do
+      [ -e "$arbeit/sicher/$pfad" ] || continue
+      [ -e "$arbeit/neu/$pfad" ] || fehlt="$fehlt $pfad"
+    done
+    umount "$arbeit/neu" || true
+  else
+    fehlt="Datenpartition"
+  fi
+  if [ -n "$fehlt" ]; then
+    rm -rf "$arbeit/sicher"
+    ende 1 "ACHTUNG: Kopplung und VPN wurden NICHT übernommen (fehlt nach dem Kopieren:$fehlt).
+Das Image ist geschrieben. Der Player startet neu eingerichtet: in der Verwaltung neu koppeln,
+im VPN neu anmelden. Bitte diese Meldung der IT melden."
+  fi
   rm -rf "$arbeit/sicher"
   ende 0 "Fertig: Player-Image $version geschrieben und geprüft, Kopplung und VPN übernommen.
 Stick abziehen. Beim nächsten Einschalten verbindet sich der Player wie bisher und lädt seine Inhalte."
