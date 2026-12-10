@@ -76,6 +76,47 @@ type Updater struct {
 	run   sync.Mutex
 	mu    sync.Mutex
 	stand *Stand
+	// jetzt: the IT asked to install this version at once (command „update_jetzt“) until
+	// jetztBis; afterwards the night window applies again.
+	jetzt    string
+	jetztBis time.Time
+}
+
+// JetztFrist is how long a request „update now“ opens the window.
+const JetztFrist = 2 * time.Hour
+
+// Jetzt lets the released update env install at once instead of in the night window
+// (command „update_jetzt“, decision 12/2026). It refuses what Check would not install
+// anyway, so the IT gets the reason right away.
+func (u *Updater) Jetzt(env *manifest.Envelope) (bool, string) {
+	if env == nil {
+		return false, "Für dieses Gerät ist kein Update freigegeben"
+	}
+	if u.Roots == nil {
+		return false, "Image ohne Wurzel-Zertifikat für Updates"
+	}
+	in, err := Parse(env, u.Roots, u.now())
+	if err != nil {
+		return false, err.Error()
+	}
+	v := in.Version
+	if v == u.Running || CompareVersions(v, u.Running) < 0 {
+		return false, "Version " + u.Running + " läuft bereits"
+	}
+	if st := u.readState(); st.Version == v && (st.Zustand == Fehler || st.Zustand == Zurueckgesetzt) {
+		return false, "Version " + v + " ist schon gescheitert; dafür braucht es eine neue Version"
+	}
+	u.mu.Lock()
+	u.jetzt, u.jetztBis = v, u.now().Add(JetztFrist)
+	u.mu.Unlock()
+	u.logf("Update %s: soll sofort eingespielt werden", v)
+	return true, "Update " + v + " wird geladen und eingespielt; danach startet das Gerät neu"
+}
+
+func (u *Updater) jetztFuer(v string, t time.Time) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.jetzt == v && t.Before(u.jetztBis)
 }
 
 func (u *Updater) now() time.Time {
@@ -232,7 +273,7 @@ func (u *Updater) Check(ctx context.Context, env *manifest.Envelope) {
 		return
 	}
 	now := u.now()
-	open := u.Window == nil || u.Window(now)
+	open := u.Window == nil || u.Window(now) || u.jetztFuer(v, now)
 
 	if !u.present(env, in) {
 		if !open {

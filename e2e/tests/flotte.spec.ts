@@ -96,6 +96,8 @@ test.describe('Flotte & Diagnose', () => {
 
     await bereiche.getByRole('link', { name: 'Wiedergabe' }).click();
     await expect(page.getByText('Manifest auf dem Player')).toBeVisible();
+    // „Update jetzt“ only with a released, waiting update (not reported here).
+    await expect(page.getByRole('button', { name: /jetzt einspielen/ })).toHaveCount(0);
     await expectNoSeriousA11yViolations(page);
 
     await bereiche.getByRole('link', { name: 'Ereignisse' }).click();
@@ -138,6 +140,16 @@ test.describe('Flotte & Diagnose', () => {
     // Bulk action: choose group and action, confirm with the number, send.
     await page.goto('/bildschirme/flotte');
     const sammel = page.getByRole('region', { name: 'Sammelaktion' });
+    // „Update jetzt“ only reaches players with an update waiting: none here.
+    await sammel.getByLabel('Player').selectOption({ label: `Gruppe „${gruppe}“` });
+    await sammel.getByLabel('Aktion').selectOption({ label: 'Update jetzt einspielen' });
+    await sammel.getByRole('button', { name: 'Weiter' }).click();
+    await expect(sammel).toContainText('an 0 Player senden');
+    await expect(sammel).toContainText(
+      'Kein Player in dieser Auswahl hat ein freigegebenes Update',
+    );
+    await expect(sammel.getByRole('button', { name: /senden/ })).toHaveCount(0);
+    await sammel.getByRole('link', { name: 'Abbrechen' }).click();
     await sammel.getByLabel('Player').selectOption({ label: `Gruppe „${gruppe}“` });
     await sammel.getByLabel('Aktion').selectOption({ label: 'Identifizieren' });
     await sammel.getByRole('button', { name: 'Weiter' }).click();

@@ -336,3 +336,15 @@ func TestNotfallSchaltetDisplayEin(t *testing.T) {
 		t.Fatal("nach Notfall noch von Hand aus")
 	}
 }
+
+func TestUpdateJetzt(t *testing.T) {
+	c := New(Enabled{}, func(string, ...any) {})
+	if ok, msg := c.Execute("id", "update_jetzt"); ok || !strings.Contains(msg, "nicht eingerichtet") {
+		t.Fatalf("ohne Updater: %v %q", ok, msg)
+	}
+	aufrufe := 0
+	c.UpdateJetzt = func() (bool, string) { aufrufe++; return true, "Update 1.2.3 wird geladen" }
+	if ok, msg := c.Execute("id", "update_jetzt"); !ok || msg != "Update 1.2.3 wird geladen" || aufrufe != 1 {
+		t.Fatalf("mit Updater: %v %q %d", ok, msg, aufrufe)
+	}
+}

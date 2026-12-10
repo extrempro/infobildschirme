@@ -8,6 +8,8 @@ import {
   netzAus,
   sammelZiele,
   syncStand,
+  updateJetzt,
+  versionNeuer,
   wiedergabeAus,
   type FlotteRoh,
 } from './flotte.ts';
@@ -237,5 +239,33 @@ describe('Display und Sammelaktion', () => {
     ).toEqual([a.id]);
     expect(sammelZiele([a, b], 'gruppe:x')).toEqual([]);
     expect(sammelZiele([a, b], 'unsinn')).toEqual([]);
+  });
+
+  it('Update jetzt: nur neuere, wartende Version, Agent ab 0.26.0', () => {
+    expect(versionNeuer('0.26.1', '0.26.0')).toBe(true);
+    expect(versionNeuer('1.0.0', '0.99.9')).toBe(true);
+    expect(versionNeuer('0.26.0', '0.26.0')).toBe(false);
+    expect(versionNeuer('dev', '0.26.0')).toBe(false);
+    expect(updateJetzt(true, '0.26.0', '0.27.0', 'wartet')).toBe('0.27.0');
+    expect(updateJetzt(true, '0.26.0', '0.27.0', 'bereit')).toBe('0.27.0');
+    expect(updateJetzt(true, '0.26.0', '0.27.0', 'laedt')).toBeNull();
+    expect(updateJetzt(true, '0.26.0', '0.27.0', 'fehler')).toBeNull();
+    expect(updateJetzt(true, '0.26.0', '0.26.0', 'wartet')).toBeNull();
+    // An older agent does not know the command.
+    expect(updateJetzt(true, '0.25.0', '0.26.0', 'wartet')).toBeNull();
+    expect(updateJetzt(false, '0.26.0', '0.27.0', 'wartet')).toBeNull();
+
+    const mit = flotteZeile(
+      roh({
+        version: 'infobildschirme-agent/0.26.0',
+        update_version: '0.27.0',
+        update_zustand: 'wartet',
+      } as never),
+      now,
+    );
+    const ohne = flotteZeile(roh({ id: 'b' }), now);
+    expect(mit.updateJetzt).toBe('0.27.0');
+    expect(sammelZiele([mit, ohne], 'alle', 'update_jetzt').map((z) => z.id)).toEqual([mit.id]);
+    expect(sammelZiele([mit, ohne], 'alle', 'neu_laden')).toHaveLength(2);
   });
 });

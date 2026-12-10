@@ -103,6 +103,9 @@ type Control struct {
 	// nil = not available on this device.
 	Screenshot func(ctx context.Context, id string) error
 	Logs       func(ctx context.Context, id string) error
+	// UpdateJetzt asks for the released image update at once (command „update_jetzt“);
+	// nil = not available on this device.
+	UpdateJetzt func() (bool, string)
 
 	mu            sync.Mutex
 	zustand       string
@@ -298,6 +301,11 @@ func (c *Control) Execute(id, befehl string) (ok bool, meldung string) {
 			return true, ""
 		}
 		return true, "Display aus bis „Display an“ oder Neustart"
+	case "update_jetzt":
+		if c.UpdateJetzt == nil {
+			return false, "Image-Updates sind auf diesem Gerät nicht eingerichtet"
+		}
+		return c.UpdateJetzt()
 	case "neu_laden":
 		c.mu.Lock()
 		c.reload++

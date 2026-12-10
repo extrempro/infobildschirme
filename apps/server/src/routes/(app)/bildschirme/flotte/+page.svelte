@@ -22,7 +22,13 @@
       ...data.gruppen.map((g) => [`gruppe:${g.id}`, `Gruppe „${g.name}“`]),
     ]) as Record<string, string>,
   );
-  const SAMMEL = ['neu_laden', 'identifizieren', 'testbild', 'neu_starten'] as const;
+  const SAMMEL = [
+    'neu_laden',
+    'identifizieren',
+    'testbild',
+    'neu_starten',
+    'update_jetzt',
+  ] as const;
   const k = $derived(data.kennzahlen);
 
   const SYNC = { aktuell: 'aktuell', laedt: 'lädt neuen Stand', unbekannt: '–' } as const;
@@ -145,7 +151,13 @@
         ({AUSWAHL_TEXT[data.sammel.auswahl] ?? data.sammel.auswahl}){#if data.sammel.anzahl > 0}:
           {data.sammel.namen.join(', ')}{#if data.sammel.anzahl > data.sammel.namen.length}
             und {data.sammel.anzahl - data.sammel.namen.length} weitere{/if}{/if}.
-        {#if data.sammel.anzahl === 0}Kein Player mit aktivem Gerät in dieser Auswahl.{/if}
+        {#if data.sammel.anzahl === 0}{data.sammel.aktion === 'update_jetzt'
+            ? 'Kein Player in dieser Auswahl hat ein freigegebenes Update, das auf das Nacht-Fenster wartet.'
+            : 'Kein Player mit aktivem Gerät in dieser Auswahl.'}{/if}
+        {#if data.sammel.aktion === 'update_jetzt' && data.sammel.anzahl > 0}
+          Die Player laden das Update jetzt, spielen es ein und starten neu – die Bildschirme sind
+          dabei einige Minuten aus.
+        {/if}
       </span>
     </div>
     <form method="POST" action="?/sammel" class="knoepfe">
@@ -154,7 +166,7 @@
       <a class="sg-btn sg-btn--secondary" href="/bildschirme/flotte">Abbrechen</a>
       {#if data.sammel.anzahl > 0}
         <button
-          class={`sg-btn ${data.sammel.aktion === 'neu_starten' ? 'sg-btn--danger' : 'sg-btn--primary'}`}
+          class={`sg-btn ${data.sammel.aktion === 'neu_starten' || data.sammel.aktion === 'update_jetzt' ? 'sg-btn--danger' : 'sg-btn--primary'}`}
         >
           An {data.sammel.anzahl} Player senden
         </button>

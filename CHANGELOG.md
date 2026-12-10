@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.26.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Update jetzt einspielen:** In der Diagnose (Reiter Wiedergabe) und als Sammelaktion in der Flotte kann die IT ein freigegebenes Update, das auf das nächtliche Fenster wartet, sofort einspielen lassen – mit Bestätigung. Ringe werden nicht übersprungen, gescheiterte Versionen nicht wiederholt. Braucht Player ab 0.26.0.
+- **Update-Pakete löschen:** In Verwaltung › Updates lassen sich Versionen löschen, die nicht freigegeben sind und auf keinem Bildschirm laufen oder geladen werden, und fehlgeschlagene Prüfungen aus der Liste entfernen.
+
 ### Geändert
 
 - Bau im Container: Pakete und der Stand von Player und Stick nach der Paketinstallation werden zwischengespeichert (mkosi `Incremental`), weitere Baus gehen schneller. Nach spätestens 7 Tagen oder mit `--frisch` wird neu aufgebaut, damit Pakete und Kernel nicht veralten.

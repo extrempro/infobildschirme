@@ -215,6 +215,17 @@
                 {#if p.erstellt_von_name}<span class="sg-meta block">
                     {p.erstellt_von_name}
                   </span>{/if}
+                {#if p.status === 'fehler'}
+                  <Bestaetigen
+                    knopf="Löschen"
+                    titel="Eintrag löschen?"
+                    text={`Die fehlgeschlagene Prüfung von „${p.dateiname}“ verschwindet aus der Liste; im Protokoll bleibt sie.`}
+                    bestaetigen="Löschen"
+                    action="?/pruefung_loeschen"
+                  >
+                    <input type="hidden" name="pruefung" value={p.id} />
+                  </Bestaetigen>
+                {/if}
               </td>
             </tr>
           {/each}
@@ -257,6 +268,17 @@
               </td>
               <td data-label="Bildschirme">{standText(u.staende)}</td>
               <td>
+                {#if u.loeschbar}
+                  <Bestaetigen
+                    knopf="Löschen"
+                    titel={`Update ${u.version} löschen?`}
+                    text="Das Update und seine Dateien werden gelöscht. Es ist nicht freigegeben und läuft auf keinem Bildschirm. Das lässt sich nicht rückgängig machen; zum Wiederherstellen das Paket neu hochladen."
+                    bestaetigen="Löschen"
+                    action="?/loeschen"
+                  >
+                    <input type="hidden" name="version" value={u.version} />
+                  </Bestaetigen>
+                {/if}
                 <Bestaetigen
                   knopf="Freigabe ändern"
                   titel={`Freigabe von ${u.version} ändern?`}

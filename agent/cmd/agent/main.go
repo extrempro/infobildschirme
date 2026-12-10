@@ -170,6 +170,20 @@ func run(ctx context.Context, cfg *config.Config) error {
 	upd := newUpdater(cfg, sy)
 	upd.Init()
 	updTrigger := make(chan struct{}, 1)
+	ctl.UpdateJetzt = func() (bool, string) {
+		var env *manifest.Envelope
+		if _, c := sy.Active(); c != nil {
+			env = c.Update
+		}
+		ok, meldung := upd.Jetzt(env)
+		if ok {
+			select {
+			case updTrigger <- struct{}{}:
+			default:
+			}
+		}
+		return ok, meldung
+	}
 	go func() {
 		tick := time.NewTicker(10 * time.Minute)
 		defer tick.Stop()
