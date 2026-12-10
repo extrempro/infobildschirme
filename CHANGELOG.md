@@ -10,6 +10,7 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - **Großansicht** eines Bildschirms: Vorschau mit dem aktuellen Manifest (wechselt von selbst) und für die IT der letzte Screenshot mit „Neuen Screenshot anfordern“. Daneben, was gerade läuft, was als Nächstes kommt, und Hinweise; Blättern zum vorigen und nächsten Bildschirm.
 - **Wand:** Die Seite Bildschirme zeigt die Bildschirme wahlweise als Kacheln im richtigen Format mit Status und gemeldetem Inhalt.
+- Die Grenze für Code-Eingaben beim Koppeln und Gerätetausch lässt sich mit `RATE_LIMIT_KOPPLUNGSCODE` einstellen (Vorgabe weiter 20 je Person und 15 Minuten).
 
 ## [0.31.0] – 2026-12-10
 

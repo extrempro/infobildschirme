@@ -124,6 +124,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | `GATEWAY_URL` | Adresse, mit der sich die Player verbinden; ihr Hostname kommt ins Gateway-Zertifikat | `wss://localhost:8443/v1/verbinden` |
 | `GATEWAY_BIND`, `GATEWAY_PORT` | Adresse und Port des Gateways auf dem Host | `0.0.0.0` / `8443` |
 | `MEDIEN_MAX_BILD_MB`, `MEDIEN_MAX_VIDEO_MB` | Größte Datei beim Upload | `50` / `2048` |
+| `RATE_LIMIT_KOPPLUNGSCODE` | Code-Eingaben je Person und 15 Minuten, je für Koppeln und für Gerät tauschen | `20` |
 | `RATE_LIMIT_UPLOAD` | Uploads je Person und 15 Minuten | `120` |
 | `UPDATE_MAX_MB` | Größte Update-Datei für die Player (Verwaltung › Updates), MB | `4096` |
 | `BACKUP_S3_ENDPOINT` | Object Storage (S3-kompatibel, https) für die Kopie außer Haus, z. B. `https://s3.example.com` (ohne Bucket); leer = nur lokal | leer |
