@@ -198,7 +198,7 @@ export async function sicherungAusfuehren(
     // Database
     const v = verbindung(k.datenbankUrl);
     const dump = prozess(
-      k.pgDump ?? 'pg_dump',
+      k.pgDump ?? pgWerkzeug('pg_dump'),
       ['--format=custom', '--compress=6', '--dbname', v.url],
       {
         ...(v.passwort ? { PGPASSWORD: v.passwort } : {}),
