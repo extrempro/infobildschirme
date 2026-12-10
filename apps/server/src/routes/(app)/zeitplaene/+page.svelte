@@ -254,6 +254,11 @@
   {@const afehler = fehlerBei(g.id, 'abschaltzeit')}
   <section class="karte" aria-labelledby={`gruppe-${g.id}`}>
     <h2 id={`gruppe-${g.id}`}>{g.name}</h2>
+    <p class="woche-link">
+      <a href={`/zeitplaene/${g.id}`}>
+        Woche, Prüfung und Zeitreise<span class="vh"> für {g.name}</span>
+      </a>
+    </p>
     <p class="sg-meta unter-titel">
       {data.mehrereBereiche ? `${g.bereich} · ` : ''}{g.bildschirme === 0
         ? 'Noch kein Bildschirm in dieser Gruppe'
@@ -474,6 +479,9 @@
 <style>
   .abstand {
     margin-bottom: var(--space-4);
+  }
+  .woche-link {
+    margin: calc(-1 * var(--space-2)) 0 var(--space-2);
   }
   .unter-titel {
     margin: calc(-1 * var(--space-2)) 0 var(--space-3);

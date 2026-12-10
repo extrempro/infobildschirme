@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withContext, type DbContext } from '../../src/lib/server/db/context.ts';
 import { createAusnahme, deleteAusnahme, listAusnahmen } from '../../src/lib/server/inhalte.ts';
 import { bestandLaden, manifestFuer } from '../../src/lib/server/manifest/bauen.ts';
+import { gruppenPlan } from '../../src/lib/server/zeitplan-ansicht.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
 const red = { id: '00000000-0000-4000-8000-000000000002', anzeigename: '[Name Redaktion]' };
@@ -135,6 +136,20 @@ describe('Ausnahmen', () => {
       [tag(5), 'wochenplan', true],
       [tag(10), 'aus', false],
     ]);
+  });
+
+  it('Plan der Gruppe für Woche und Prüfung: nur sichtbar im eigenen Bereich', async () => {
+    const gp = await inA((c) => gruppenPlan(c, gruppeA, tag(0), tag(60)));
+    expect(gp?.gruppe.name).toBe('Foyer');
+    expect(gp?.plan.ausnahmen?.map((a) => [a.von, a.wirkung, a.gruppe])).toEqual([
+      [tag(5), 'wochenplan', true],
+      [tag(10), 'aus', false],
+    ]);
+    expect(gp?.bildschirme.map((b) => b.name)).toEqual(['Ausnahmen']);
+    const fremd = await withContext(db.appPool, ctx([bereichB]), (c) =>
+      gruppenPlan(c, gruppeA, tag(0), tag(60)),
+    );
+    expect(fremd).toBeNull();
   });
 
   it('die Datenbank lässt kein Ende vor dem Beginn und keine fremde Wirkung zu', async () => {
