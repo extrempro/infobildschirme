@@ -2,6 +2,15 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Gerätezertifikate erneuern, neu koppeln, Gerät tauschen
+
+- **Erneuern über den Server, nicht über das Gateway:** Nur der Server hat den Schlüssel der Zwischen-CA (das Gateway soll ohne ihn auskommen). Der Agent beweist den Besitz des aktuellen Schlüssels mit einer Signatur über Zweck, Zeit (±5 Minuten) und die neue CSR; der Server prüft Zertifikat, Fingerabdruck, Gerätekennung und Sperren in der Datenbank (Funktionen mit `SECURITY DEFINER`, Protokoll dort).
+- **Übergang:** Das bisherige Zertifikat bleibt bis zu seinem Ablauf gültig (`alt_fingerabdruck`); der Agent prüft das Gateway mit dem neuen Zertifikat und schaltet erst dann um (neuer Schlüssel erst nach dem Speichern übernommen, ein Abbruch dazwischen wird beim Start abgeschlossen).
+- **Gerätekennung fest:** Ohne TPM ist sie der Hash des ersten Schlüssels und liegt in `device.id`; ältere Geräte schreiben sie beim ersten Start. So bleibt sie bei neuem Schlüssel gleich.
+- **Neu koppeln:** Lehnt das Gateway ab (`403`) oder ist das Zertifikat abgelaufen, fragt der Agent wie beim Koppeln an und spielt weiter. Gesperrte Geräte bekommen keinen Code (`403`, stündlich neu), damit sie nicht alle 15 Minuten eine Anfrage ins Protokoll schreiben; ausgemusterte Bildschirme zählen nicht als Sperre.
+- **Gerät tauschen:** auch bei gesperrtem Bildschirm; das bisherige Gerät wird als „getauscht“ auf die Sperrliste gesetzt (beide Fingerabdrücke). Gleiche Hardware → „Neu koppeln“, ein Gerät eines anderen aktiven Bildschirms → abgelehnt.
+- **Monitoring:** Einen Messwerte-Endpunkt gibt es noch nicht; die Warnung erscheint bis dahin unter „Braucht Aufmerksamkeit“.
+
 ## 2026-12 – Neue Fokus-Vorlage und Darstellung
 
 - **Vorlage** nach den gedruckten Tafeln des Hauses (abgestimmt): Aufbau wie dort, Größen aus den Bildschirm-Tokens (Titel 112/92/72 px, Untertitel 44, Text 34, Termine 40, Hinweise 30).

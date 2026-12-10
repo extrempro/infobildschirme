@@ -8,6 +8,7 @@
   import Identifizieren from './komponenten/Identifizieren.svelte';
   import Testbild from './komponenten/Testbild.svelte';
   import Info from './komponenten/Info.svelte';
+  import NeuKoppeln from './komponenten/NeuKoppeln.svelte';
   import Koppeln from './komponenten/Koppeln.svelte';
   import Notfall from './komponenten/Notfall.svelte';
   import Rueckfall from './komponenten/Rueckfall.svelte';
@@ -157,6 +158,10 @@
     zeitzone={manifest?.bildschirm.zeitzone ?? ZEITZONE}
     logo={status?.logo ?? false}
   />
+{/if}
+
+{#if status?.zustand === 'neu_koppeln' && status.code}
+  <NeuKoppeln code={status.code} />
 {/if}
 
 {#if identifizieren}

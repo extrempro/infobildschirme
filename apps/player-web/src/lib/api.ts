@@ -2,7 +2,7 @@
 import { manifestPruefen, type Manifest } from '@infobildschirme/manifest';
 
 export interface Status {
-  zustand: 'koppeln' | 'bereit' | 'gesperrt';
+  zustand: 'koppeln' | 'bereit' | 'neu_koppeln' | 'gesperrt';
   code?: string;
   neu_laden: number;
   identifizieren_bis?: string;

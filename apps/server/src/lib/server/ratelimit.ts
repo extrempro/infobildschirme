@@ -65,6 +65,11 @@ export const kopplungGeraetLimit = new RateLimiter(
   limitFromEnv('RATE_LIMIT_KOPPLUNG_GERAET', 10),
   WINDOW_MS,
 );
+/** Renewal of device certificates (spec 6.1): rare, many players may share an address. */
+export const erneuerungLimit = new RateLimiter(
+  limitFromEnv('RATE_LIMIT_ERNEUERUNG_IP', 30),
+  WINDOW_MS,
+);
 /** Fetching the certificate (agents poll every few seconds). */
 export const abholLimit = new RateLimiter(limitFromEnv('RATE_LIMIT_ABHOLEN_IP', 1200), WINDOW_MS);
 

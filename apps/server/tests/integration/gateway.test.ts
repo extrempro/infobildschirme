@@ -1,6 +1,6 @@
 // Acceptance of phase 3: a simulated player pairs, connects via mTLS, sends heartbeats,
 // receives a command and acknowledges it; a locked player is rejected.
-import { X509Certificate, randomBytes } from 'node:crypto';
+import { X509Certificate, randomBytes, sign } from 'node:crypto';
 import { connect as tlsConnect } from 'node:tls';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { request } from 'node:https';
@@ -26,7 +26,14 @@ import {
   requestPairing,
 } from '../../src/lib/server/kopplung.ts';
 import { createTestDb, type TestDb } from '../db/setup.ts';
-import { simPlayer, type SimPlayer as BasisPlayer } from '../support/sim-player.ts';
+import { simPlayer, zufallsCode, type SimPlayer as BasisPlayer } from '../support/sim-player.ts';
+import {
+  erneuerungsText,
+  geraetTauschen,
+  neuKoppeln,
+  wartetAufNeuKoppeln,
+  zertifikatErneuern,
+} from '../../src/lib/server/geraet.ts';
 
 const key = randomBytes(32);
 const admin = { id: '00000000-0000-4000-8000-000000000001', anzeigename: '[Name IT]' };
@@ -623,5 +630,172 @@ describe('Gateway mit mTLS', () => {
         key,
       ),
     ).rejects.toMatchObject({ code: 'code_vergeben' });
+  });
+});
+
+describe('Lebenszyklus des Geräts (Spec 6.1)', () => {
+  /** Signature of the agent with its current key over the renewal request. */
+  function signieren(keyPem: string, zeit: string, csr: string): string {
+    return sign('sha256', Buffer.from(erneuerungsText(zeit, csr)), {
+      key: keyPem,
+      dsaEncoding: 'der',
+    }).toString('base64');
+  }
+  const blatt = (kette: string) => kette.slice(0, kette.indexOf('-----END CERTIFICATE-----') + 26);
+
+  it('Erneuerung: neuer Schlüssel, altes Zertifikat gilt weiter; Fälschungen abgelehnt', async () => {
+    const alt: SimPlayer = await simPlayer();
+    await koppeln(alt, zufallsCode(), 'Erneuerung');
+    const neu = await simPlayer();
+    const ca = await loadCa(zwischen);
+    const zeit = new Date().toISOString();
+    const anfrage = {
+      zertifikat: blatt(alt.zertifikat!),
+      csr: neu.csrPem,
+      geraetekennung: alt.kennung,
+      zeit,
+      signatur: signieren(alt.keyPem, zeit, neu.csrPem),
+      ip: '10.0.0.20',
+    };
+    // forged: signed with the new key, wrong device ID, old time, same key
+    await expect(
+      zertifikatErneuern(db.appPool, ca, zwischen.certPem, {
+        ...anfrage,
+        signatur: signieren(neu.keyPem, zeit, neu.csrPem),
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      zertifikatErneuern(db.appPool, ca, zwischen.certPem, {
+        ...anfrage,
+        geraetekennung: 'f'.repeat(64),
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+    const frueher = new Date(Date.now() - 10 * 60_000).toISOString();
+    await expect(
+      zertifikatErneuern(db.appPool, ca, zwischen.certPem, {
+        ...anfrage,
+        zeit: frueher,
+        signatur: signieren(alt.keyPem, frueher, neu.csrPem),
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      zertifikatErneuern(db.appPool, ca, zwischen.certPem, {
+        ...anfrage,
+        csr: alt.csrPem,
+        signatur: signieren(alt.keyPem, zeit, alt.csrPem),
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    const r = await zertifikatErneuern(db.appPool, ca, zwischen.certPem, anfrage);
+    expect(r.gueltigBis.getTime()).toBeGreaterThan(Date.now() + 300 * 86_400_000);
+    const ws = await verbinden({ keyPem: neu.keyPem, zertifikat: r.zertifikat });
+    ws.close();
+    // the old certificate stays valid until it expires
+    const altWs = await verbinden(alt);
+    altWs.close();
+    // the old one cannot renew again
+    await expect(
+      zertifikatErneuern(db.appPool, ca, zwischen.certPem, anfrage),
+    ).rejects.toMatchObject({ status: 403 });
+    const log = await db.owner.query<{ details: { zertifikat_seriennummer: string } }>(
+      "SELECT details FROM audit_log WHERE aktion = 'zertifikat_erneuert' AND objekt = $1",
+      [alt.bildschirmId],
+    );
+    expect(log.rows).toHaveLength(1);
+    expect(log.rows[0]!.details.zertifikat_seriennummer).toMatch(/^[0-9a-f]+$/);
+  });
+
+  it('Neu koppeln: gleiches Gerät fragt neu an, IT bestätigt, altes Zertifikat ungültig', async () => {
+    const p: SimPlayer = await simPlayer();
+    await koppeln(p, zufallsCode(), 'Neu koppeln');
+    const neu = await simPlayer();
+    const { abholToken } = await requestPairing(
+      db.appPool,
+      { code: zufallsCode(), csr: neu.csrPem, geraetekennung: p.kennung, ip: '10.0.0.21' },
+      key,
+    );
+    const ca = await loadCa(zwischen);
+    const wartend = await withContext(db.appPool, voll, (c) =>
+      wartetAufNeuKoppeln(c, p.bildschirmId!),
+    );
+    expect(wartend?.geraetekennung).toBe(p.kennung);
+    await withContext(db.appPool, voll, (c) =>
+      neuKoppeln(c, p.bildschirmId!, wartend!.id, ca, zwischen.certPem, admin, null),
+    );
+    const abgeholt = await pickup(db.appPool, abholToken);
+    expect(abgeholt?.status).toBe('bestaetigt');
+    await expect(verbinden(p)).rejects.toThrow('HTTP 403');
+    const ws = await verbinden({
+      keyPem: neu.keyPem,
+      zertifikat: abgeholt?.status === 'bestaetigt' ? abgeholt.zertifikat : undefined,
+    });
+    ws.close();
+    const aktiv = await db.owner.query(
+      'SELECT 1 FROM player WHERE bildschirm_id = $1 AND gesperrt_am IS NULL AND ersetzt_am IS NULL',
+      [p.bildschirmId],
+    );
+    expect(aktiv.rowCount).toBe(1);
+  });
+
+  it('Gerät tauschen: anderes Gerät mit Code; gleiche Hardware und gesperrte Geräte abgelehnt', async () => {
+    const alt: SimPlayer = await simPlayer();
+    await koppeln(alt, zufallsCode(), 'Tausch');
+    const ca = await loadCa(zwischen);
+    // the old device itself: „Neu koppeln“ instead
+    const gleichCode = zufallsCode();
+    await requestPairing(
+      db.appPool,
+      { code: gleichCode, csr: alt.csrPem, geraetekennung: alt.kennung, ip: null },
+      key,
+    );
+    await expect(
+      withContext(db.appPool, voll, (c) =>
+        geraetTauschen(c, alt.bildschirmId!, gleichCode, key, ca, zwischen.certPem, admin, null),
+      ),
+    ).rejects.toThrow(/Neu koppeln/);
+
+    const neu = await simPlayer();
+    const code = zufallsCode();
+    const { abholToken } = await requestPairing(
+      db.appPool,
+      { code, csr: neu.csrPem, geraetekennung: neu.kennung, ip: null },
+      key,
+    );
+    await withContext(db.appPool, voll, (c) =>
+      geraetTauschen(c, alt.bildschirmId!, code, key, ca, zwischen.certPem, admin, null),
+    );
+    const abgeholt = await pickup(db.appPool, abholToken);
+    expect(abgeholt?.status).toBe('bestaetigt');
+    await expect(verbinden(alt)).rejects.toThrow('HTTP 403');
+    const ws = await verbinden({
+      keyPem: neu.keyPem,
+      zertifikat: abgeholt?.status === 'bestaetigt' ? abgeholt.zertifikat : undefined,
+    });
+    ws.close();
+    const log = await db.owner.query<{ details: { alte_kennung: string; neue_kennung: string } }>(
+      "SELECT details FROM audit_log WHERE aktion = 'geraet_getauscht' AND objekt = $1",
+      [alt.bildschirmId],
+    );
+    expect(log.rows[0]!.details).toMatchObject({
+      alte_kennung: alt.kennung.slice(0, 12),
+      neue_kennung: neu.kennung.slice(0, 12),
+    });
+
+    // a locked device gets no code until the lock is lifted
+    await withContext(db.appPool, voll, (c) =>
+      lockPlayer(
+        c,
+        { id: alt.bildschirmId!, bereich_id: voll.bereiche[0]!, name: 'Tausch' },
+        admin,
+        null,
+      ),
+    );
+    await expect(
+      requestPairing(
+        db.appPool,
+        { code: zufallsCode(), csr: neu.csrPem, geraetekennung: neu.kennung, ip: null },
+        key,
+      ),
+    ).rejects.toMatchObject({ code: 'gesperrt' });
   });
 });

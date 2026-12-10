@@ -26,6 +26,90 @@ async function stammdaten(page: Page, project: string) {
 }
 
 test.describe('Bildschirme koppeln und steuern', () => {
+  test('Neu koppeln (gleiche Hardware) und Gerät tauschen (anderes Gerät)', async ({
+    page,
+    request,
+  }, info) => {
+    await ssoLogin(page, 'it');
+    const { standort, gruppe } = await stammdaten(page, info.project.name);
+    const anfragen = async (csr: string, kennung: string, code = zufallsCode()) => {
+      const r = await request.post('/api/player/v1/kopplung', {
+        data: { code, csr, geraetekennung: kennung },
+      });
+      expect(r.status()).toBe(201);
+      return { code, token: ((await r.json()) as { abholToken: string }).abholToken };
+    };
+    const abholen = async (abholToken: string) =>
+      (
+        (await (
+          await request.post('/api/player/v1/kopplung/abholen', { data: { abholToken } })
+        ).json()) as { status: string }
+      ).status;
+
+    // first pairing
+    const player = await simPlayer();
+    const erste = await anfragen(player.csrPem, player.kennung);
+    await page.goto('/bildschirme/koppeln');
+    await page.getByLabel('Code vom Display').fill(erste.code);
+    await page.getByRole('button', { name: 'Gerät suchen' }).click();
+    const name = `Kasse ${rand()}`;
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByLabel('Querformat', { exact: true }).check();
+    await page.getByRole('combobox', { name: 'Standort' }).selectOption({ label: standort });
+    await page
+      .getByRole('combobox', { name: 'Gruppe' })
+      .selectOption({ label: `${gruppe} (Öffentlich)` });
+    await page.getByRole('button', { name: 'Koppeln' }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    const detail = page.url();
+    const bereich = page.getByRole('region', { name: 'Neu koppeln und Gerät tauschen' });
+    await expect(bereich.getByTestId('kopplung-noetig')).toHaveCount(0);
+
+    // the same device asks again (e.g. certificate expired)
+    const wieder = await simPlayer();
+    const zweite = await anfragen(wieder.csrPem, player.kennung);
+    await page.reload();
+    await expect(bereich.getByTestId('kopplung-noetig')).toContainText(
+      'gleiche Hardware wie bisher',
+    );
+    await expect(page.getByText('Warnung:').locator('..')).toContainText('Kopplung nötig');
+    await page.goto('/');
+    await expect(page.getByRole('region', { name: 'Braucht Aufmerksamkeit' })).toContainText(
+      `${name} (S-`,
+    );
+    await page.goto(detail);
+    await expectNoSeriousA11yViolations(page);
+    await bereich.getByRole('button', { name: 'Neu koppeln' }).click();
+    await page
+      .getByRole('dialog', { name: `${name} neu koppeln?` })
+      .getByRole('button', { name: 'Neu koppeln' })
+      .click();
+    await expect(page.getByRole('status').filter({ hasText: 'Neu gekoppelt.' })).toBeVisible();
+    expect(await abholen(zweite.token)).toBe('bestaetigt');
+    await expect(bereich.getByTestId('kopplung-noetig')).toHaveCount(0);
+
+    // swap: wrong code, then the code of another device
+    await bereich.getByLabel('Code vom neuen Gerät').fill('ZZZZZZ');
+    await bereich.getByRole('button', { name: 'Gerät tauschen' }).click();
+    await expect(bereich.getByRole('alert')).toContainText('Zu diesem Code wartet kein Gerät');
+    await expect(bereich.getByLabel('Code vom neuen Gerät')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    const anderes = await simPlayer();
+    const dritte = await anfragen(anderes.csrPem, anderes.kennung);
+    await bereich.getByLabel('Code vom neuen Gerät').fill(dritte.code);
+    await bereich.getByRole('button', { name: 'Gerät tauschen' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Gerät getauscht.' })).toBeVisible();
+    expect(await abholen(dritte.token)).toBe('bestaetigt');
+    await expect(
+      page
+        .getByRole('region', { name: 'Gerät und Zertifikat' })
+        .getByText(`${anderes.kennung.slice(0, 12)}…`),
+    ).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+  });
+
   test('Gerät fragt an, IT koppelt per Code, Gerät holt sein Zertifikat ab', async ({
     page,
     request,

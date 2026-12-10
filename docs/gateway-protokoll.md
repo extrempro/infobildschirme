@@ -44,6 +44,34 @@ Der Agent fragt alle 5 Sekunden nach, bis die IT bestätigt hat:
 
 Das Gerätezertifikat gilt 1 Jahr, `CN` und der URI-Name `urn:infobildschirme:player:<id>` tragen die Player-ID.
 
+Ein **gesperrtes Gerät** bekommt auf die Anfrage `403 {"code": "gesperrt"}` und keinen Code; der Agent fragt stündlich wieder (ab 0.29.0).
+
+### Erneuern (ab 0.29.0)
+
+Ab 30 Tagen vor Ablauf erzeugt der Agent einen neuen Schlüssel und fragt:
+
+`POST https://signage.example.com/api/player/v1/zertifikat` mit
+
+```json
+{ "zertifikat": "<aktuelles Gerätezertifikat, PEM>", "csr": "<CSR des neuen Schlüssels>",
+  "geraetekennung": "<64 hex>", "zeit": "2027-06-01T10:00:00Z", "signatur": "<base64>" }
+```
+
+`signatur` ist ECDSA/SHA-256 (DER) mit dem **aktuellen** Schlüssel über `infobildschirme-erneuerung\n<zeit>\n<csr>`. Der Server prüft: Zertifikat von der eigenen Zwischen-CA mit `clientAuth`, aktueller und gültiger Fingerabdruck eines aktiven Players (keine Nachfrist), gespeicherte Gerätekennung, Signatur, Zeit höchstens 5 Minuten daneben, neuer Schlüssel.
+
+| Antwort | Bedeutung |
+|---|---|
+| `200 {"zertifikat": "<neu + Zwischen-CA>", "gueltigBis": "…"}` | Gateway mit dem neuen Zertifikat prüfen, dann umschalten (Agent startet neu) |
+| `400` | Anfrage ungültig (Zeit, CSR, gleicher Schlüssel) – später erneut |
+| `403` | Abgelaufen, gesperrt, ersetzt oder unbekannt – neu koppeln |
+| `429` | Ratenbegrenzung |
+
+Das bisherige Zertifikat bleibt bis zu seinem Ablauf gültig.
+
+### Neu koppeln (ab 0.29.0)
+
+Lehnt das Gateway das Zertifikat ab (`403`) oder ist es abgelaufen, fragt der Agent wie beim Koppeln an (gleiche Gerätekennung), spielt weiter und meldet `zustand: "neu_koppeln"` mit Code an die Oberfläche (klein im Sicherheitsrand). Die IT bestätigt „Neu koppeln“ am Bildschirm; der Agent holt das Zertifikat ab und startet neu.
+
 ## 2. Verbindung zum Gateway (WebSocket, mTLS)
 
 - Adresse aus `gateway`, TLS 1.3, Client-Zertifikat = Gerätezertifikat mit Kette, Vertrauensanker = **nur** das Wurzel-Zertifikat aus der Abholung (nicht die System-CAs).

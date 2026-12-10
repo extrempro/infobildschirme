@@ -154,6 +154,7 @@ Nach dem Baustein „Anmeldung“ der Design-Bausteine: links dunkle Fläche mit
 3. Der Agent prüft die Verbindung mit dem neuen Zertifikat und schaltet erst dann um; das alte bleibt bis zu seinem Ablauf gültig.
 4. Jede Erneuerung steht im Protokoll. Ist ein Zertifikat 14 Tage vor Ablauf noch nicht erneuert, erscheint der Bildschirm unter „Braucht Aufmerksamkeit“ und das Monitoring meldet es.
 - **Keine Nachfrist:** Ein abgelaufenes Zertifikat wird nicht mehr zur Erneuerung angenommen. Der Player muss neu gekoppelt werden.
+- **Umgesetzt (0.29.0):** Erneuerung, Neu koppeln und Gerät tauschen wie hier beschrieben. Abweichungen (Entscheidung 12/2026): Der Agent erneuert über den Server (Besitznachweis mit Signatur des aktuellen Schlüssels) statt über die mTLS-Verbindung, weil nur der Server die Zwischen-CA hat; die Gerätekennung bleibt mit neuem Schlüssel gleich (`device.id`, mit TPM der Endorsement-Schlüssel). Frische Anmeldung = Sitzung höchstens 15 Minuten alt, sonst „Neu anmelden“ mit Rückkehr zur Seite. „Braucht Aufmerksamkeit“ auf der Übersicht (IT). Die Meldung ans Monitoring folgt mit dem Messwerte-Endpunkt (3.2).
 
 **Neu koppeln (gleiches Gerät, aus der Ferne)**
 1. Lehnt das Gateway das Zertifikat ab (abgelaufen, nach CA-Wechsel), wechselt der Agent in den Kopplungsmodus. Der Player **spielt dabei den letzten Stand weiter** und zeigt den Kopplungscode klein innerhalb des Sicherheitsrands.

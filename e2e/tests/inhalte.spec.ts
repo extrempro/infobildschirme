@@ -151,7 +151,9 @@ test.describe('Inhalte und Zeitpläne', () => {
         rahmen
           .locator('img')
           .first()
-          .evaluate((i) => (i as HTMLImageElement).naturalWidth),
+          .evaluate((i) => (i as HTMLImageElement).naturalWidth)
+          // the slide may change (and the element go) between two polls
+          .catch(() => 0),
       )
       .toBe(1920);
 

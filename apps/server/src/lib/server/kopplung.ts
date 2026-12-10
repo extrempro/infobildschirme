@@ -18,7 +18,12 @@ const KENNUNG_RE = /^[0-9a-f]{64}$/;
 
 export class KopplungsFehler extends Error {
   readonly code:
-    'code_ungueltig' | 'code_vergeben' | 'kennung_ungueltig' | 'csr' | 'nicht_gefunden';
+    | 'code_ungueltig'
+    | 'code_vergeben'
+    | 'kennung_ungueltig'
+    | 'csr'
+    | 'nicht_gefunden'
+    | 'gesperrt';
   constructor(code: KopplungsFehler['code'], message: string) {
     super(message);
     this.code = code;
@@ -70,6 +75,12 @@ export async function requestPairing(
       KOPPLUNG_MS / 1000,
     ]);
   } catch (err) {
+    if ((err as { code?: string }).code === '42501') {
+      throw new KopplungsFehler(
+        'gesperrt',
+        'Dieses Gerät ist gesperrt. Die IT muss die Sperre aufheben oder das Gerät tauschen.',
+      );
+    }
     if ((err as { code?: string }).code === '23505') {
       throw new KopplungsFehler(
         'code_vergeben',

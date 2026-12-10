@@ -71,3 +71,46 @@ func TestCSR(t *testing.T) {
 		t.Fatal("CSR nicht EC P-256")
 	}
 }
+
+func TestPendingKeepsDeviceID(t *testing.T) {
+	dir := t.TempDir()
+	a, err := OpenFile(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := NewPending(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Interrupted renewal: the same pending key comes back.
+	p2, err := NewPending(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.key.Equal(p2.key) {
+		t.Fatal("wartender Schlüssel nicht wieder geladen")
+	}
+	if err := p.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	b, err := OpenFile(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.DeviceID() != a.DeviceID() {
+		t.Fatal("Gerätekennung hat sich mit dem neuen Schlüssel geändert")
+	}
+	if !b.Signer().(*ecdsa.PrivateKey).Equal(p.key) {
+		t.Fatal("neuer Schlüssel nicht übernommen")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "device.key.neu.pem")); !os.IsNotExist(err) {
+		t.Fatal("wartender Schlüssel nicht aufgeräumt")
+	}
+	q, err := NewPending(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := q.Discard(); err != nil {
+		t.Fatal(err)
+	}
+}

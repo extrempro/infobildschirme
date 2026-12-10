@@ -5,6 +5,8 @@ package main
 
 import (
 	"context"
+	"crypto"
+	"crypto/x509"
 	"errors"
 	"flag"
 	"fmt"
@@ -20,6 +22,7 @@ import (
 	"github.com/extrempro/infobildschirme/agent/internal/config"
 	"github.com/extrempro/infobildschirme/agent/internal/control"
 	"github.com/extrempro/infobildschirme/agent/internal/diagnose"
+	"github.com/extrempro/infobildschirme/agent/internal/erneuerung"
 	"github.com/extrempro/infobildschirme/agent/internal/fern"
 	"github.com/extrempro/infobildschirme/agent/internal/gateway"
 	"github.com/extrempro/infobildschirme/agent/internal/keystore"
@@ -50,8 +53,41 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
-	if err := run(ctx, cfg); err != nil && !errors.Is(err, context.Canceled) {
+	err = run(ctx, cfg)
+	if errors.Is(err, errNeustart) {
+		// systemd starts the agent again (Restart=always) with the new certificate.
+		log.Printf("Agent startet neu")
+		return
+	}
+	if err != nil && !errors.Is(err, context.Canceled) {
 		log.Fatalf("Agent: %v", err)
+	}
+}
+
+// errNeustart: new certificate (renewed or paired again); start over with it.
+var errNeustart = errors.New("Neustart mit neuem Zertifikat")
+
+// gatewayTest tries the gateway with a new certificate before the agent switches to it.
+func gatewayTest(base string, roots *x509.CertPool) func(context.Context, string, crypto.Signer) error {
+	return func(ctx context.Context, chain string, key crypto.Signer) error {
+		tlsCfg, err := gateway.TLSConfig(chain, key, roots)
+		if err != nil {
+			return err
+		}
+		c := &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{TLSClientConfig: tlsCfg}}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/v1/manifest", nil)
+		if err != nil {
+			return err
+		}
+		res, err := c.Do(req)
+		if err != nil {
+			return err
+		}
+		res.Body.Close()
+		if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
+			return fmt.Errorf("Gateway antwortet mit %d", res.StatusCode)
+		}
+		return nil
 	}
 }
 
@@ -123,19 +159,61 @@ func run(ctx context.Context, cfg *config.Config) error {
 	if err != nil {
 		return fmt.Errorf("Kopplung: %w", err)
 	}
-	if p == nil {
-		log.Printf("Gerät ist nicht gekoppelt – Code erscheint am Display")
+	// A renewal interrupted after saving the new certificate: take its key now.
+	if ok, err := erneuerung.Reconcile(dir.Keys(), p); err != nil {
+		log.Printf("Erneuerung abschließen: %v", err)
+	} else if ok {
+		if keys, err = keystore.OpenFile(dir.Keys()); err != nil {
+			return fmt.Errorf("Schlüssel: %w", err)
+		}
+		log.Printf("Erneuertes Gerätezertifikat übernommen")
+	}
+	// koppeln pairs (again). When pairing again, a locked device shows „gesperrt“ (the server
+	// gives it no code) and switches to „neu_koppeln“ as soon as it gets one.
+	koppeln := func(wieder bool) (*store.Pairing, error) {
+		onCode, onError := ctl.SetCode, diag.SetError
+		if wieder {
+			onCode = func(code string) {
+				if code != "" {
+					ctl.SetZustand("neu_koppeln")
+				}
+				ctl.SetCode(code)
+			}
+			onError = func(err error) {
+				if errors.Is(err, pairing.ErrLocked) {
+					ctl.SetZustand("gesperrt")
+				}
+				diag.SetError(err)
+			}
+		}
 		pc := &pairing.Client{
 			BaseURL: cfg.ServerURL, HTTP: &http.Client{Timeout: 30 * time.Second}, Keys: keys,
-			OnCode: ctl.SetCode, OnError: diag.SetError, Log: log.Printf,
+			OnCode: onCode, OnError: onError, Log: log.Printf,
 		}
-		if p, err = pc.Run(ctx); err != nil {
+		np, err := pc.Run(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := dir.SavePairing(np); err != nil {
+			return nil, fmt.Errorf("Kopplung speichern: %w", err)
+		}
+		return np, nil
+	}
+	if p == nil {
+		log.Printf("Gerät ist nicht gekoppelt – Code erscheint am Display")
+		if p, err = koppeln(false); err != nil {
 			return err
 		}
-		if err := dir.SavePairing(p); err != nil {
-			return fmt.Errorf("Kopplung speichern: %w", err)
-		}
 		log.Printf("Gerät gekoppelt")
+	} else if leaf, err := erneuerung.Leaf(p.Zertifikat); err == nil && time.Now().After(leaf.NotAfter) {
+		// Expired: no grace period (spec 6.1). The last content keeps playing, the code
+		// shows small until the IT confirms „Neu koppeln“.
+		log.Printf("Gerätezertifikat abgelaufen – neu koppeln, Code erscheint klein am Display")
+		ctl.SetZustand("neu_koppeln")
+		if p, err = koppeln(true); err != nil {
+			return err
+		}
+		log.Printf("Gerät neu gekoppelt")
 	}
 	ctl.SetZustand("bereit")
 	diag.SetPaired(p.Gateway)
@@ -276,14 +354,72 @@ func run(ctx context.Context, cfg *config.Config) error {
 		},
 		Log: log.Printf,
 	}
-	err = gw.Run(ctx)
+	// Renewal of the device certificate (spec 6.1): a minute after the start, then daily
+	// (after an error every 6 hours). The agent switches only after the gateway accepts the
+	// new certificate; then it starts over.
+	neu := make(chan struct{})
+	go func() {
+		wait := time.Minute
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(wait):
+			}
+			wait = 24 * time.Hour
+			due, bis, err := erneuerung.Due(p.Zertifikat, time.Now())
+			if err != nil || !due || time.Now().After(bis) {
+				continue
+			}
+			r := &erneuerung.Renewer{ServerURL: cfg.ServerURL, HTTP: &http.Client{Timeout: 30 * time.Second},
+				KeyDir: dir.Keys(), Keys: keys, Roots: roots, Test: gatewayTest(base, roots)}
+			np, pending, err := r.Renew(ctx, p)
+			if err != nil {
+				log.Printf("Erneuerung des Gerätezertifikats: %v", err)
+				if !errors.Is(err, erneuerung.ErrRefused) {
+					wait = 6 * time.Hour
+				}
+				continue
+			}
+			if err := dir.SavePairing(np); err != nil {
+				log.Printf("Erneuertes Zertifikat speichern: %v", err)
+				wait = 6 * time.Hour
+				continue
+			}
+			if err := pending.Commit(); err != nil {
+				log.Printf("Neuen Schlüssel übernehmen: %v", err) // Reconcile finishes at the start
+			}
+			if leaf, err := erneuerung.Leaf(np.Zertifikat); err == nil {
+				log.Printf("Gerätezertifikat erneuert (gültig bis %s)", leaf.NotAfter.Format("2.1.2006"))
+			}
+			close(neu)
+			return
+		}
+	}()
+
+	gwCtx, gwStop := context.WithCancel(ctx)
+	defer gwStop()
+	ergebnis := make(chan error, 1)
+	go func() { ergebnis <- gw.Run(gwCtx) }()
+	select {
+	case <-neu:
+		gwStop()
+		<-ergebnis
+		return errNeustart
+	case err = <-ergebnis:
+	}
 	if errors.Is(err, gateway.ErrLocked) {
-		// Revoked: no reconnect; the last content keeps playing (spec 6.1).
-		log.Printf("Gerät ist gesperrt – spielt den letzten Stand weiter")
-		ctl.SetZustand("gesperrt")
-		diag.SetError(diagnose.Message("Gerät ist in der Verwaltung gesperrt oder ersetzt"))
-		<-ctx.Done()
-		return nil
+		// Refused (expired, after a CA change, locked or replaced): the last content keeps
+		// playing; the device asks to pair again and shows the code small (spec 6.1). A locked
+		// device gets no code from the server.
+		log.Printf("Gateway lehnt das Zertifikat ab – spielt den letzten Stand weiter und fragt neu an")
+		ctl.SetZustand("neu_koppeln")
+		diag.SetError(diagnose.Message("Gateway lehnt das Gerätezertifikat ab – Kopplung nötig"))
+		if _, err := koppeln(true); err != nil {
+			return err
+		}
+		log.Printf("Gerät neu gekoppelt")
+		return errNeustart
 	}
 	return err
 }

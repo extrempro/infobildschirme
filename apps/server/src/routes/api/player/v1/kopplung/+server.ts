@@ -35,7 +35,7 @@ export const POST: RequestHandler = async (event) => {
     if (err instanceof KopplungsFehler) {
       return json(
         { fehler: err.message, code: err.code },
-        { status: err.code === 'code_vergeben' ? 409 : 400 },
+        { status: err.code === 'code_vergeben' ? 409 : err.code === 'gesperrt' ? 403 : 400 },
       );
     }
     throw err;
