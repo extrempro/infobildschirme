@@ -38,6 +38,8 @@ export interface GatewayOptions {
   anfragenProMinute?: number;
   /** Without a message for this long the connection is closed (heartbeat every 30 s). */
   timeoutMs?: number;
+  /** Ping interval (keeps NAT mappings, measures the latency); default min(15 s, timeout/2). */
+  pingMs?: number;
   log?: (msg: string) => void;
 }
 
@@ -54,6 +56,9 @@ interface Verbindung {
   playerId: string;
   zuletzt: number;
   ungueltig: number;
+  /** Time of the last ping and the round trip of the last pong (latency, diagnosis). */
+  pingAm?: number;
+  latenzMs?: number;
 }
 
 function reject(socket: import('node:stream').Duplex, status: number, text: string) {
@@ -260,9 +265,12 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
             if (m && ws.readyState === WebSocket.OPEN) ws.send(manifestNachricht(m.version));
           }
         } else if (n.typ === 'heartbeat') {
+          // The latency is measured here (ping/pong), never taken from the player.
+          const messwerte =
+            v.latenzMs === undefined ? n.messwerte : { ...n.messwerte, latenz_ms: v.latenzMs };
           const r = await opts.pool.query('SELECT gateway_heartbeat($1, $2) AS ok', [
             playerId,
-            JSON.stringify(n.messwerte),
+            JSON.stringify(messwerte),
           ]);
           if (!r.rows[0]?.ok) ws.close(SCHLIESSEN.gesperrt, 'Gesperrt');
         } else if (n.typ === 'update_stand') {
@@ -287,6 +295,9 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
         );
       }
     });
+    ws.on('pong', () => {
+      if (v.pingAm !== undefined) v.latenzMs = Math.min(Date.now() - v.pingAm, 60_000);
+    });
     ws.on('close', () => {
       if (verbindungen.get(playerId) === v) verbindungen.delete(playerId);
     });
@@ -300,10 +311,13 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
       for (const v of verbindungen.values()) {
         if (jetzt - v.zuletzt > timeoutMs)
           v.ws.close(SCHLIESSEN.zeitueberschreitung, 'Zeitüberschreitung');
-        else if (v.ws.readyState === WebSocket.OPEN) v.ws.ping();
+        else if (v.ws.readyState === WebSocket.OPEN) {
+          v.pingAm = jetzt;
+          v.ws.ping();
+        }
       }
     },
-    Math.min(15_000, timeoutMs / 2),
+    opts.pingMs ?? Math.min(15_000, timeoutMs / 2),
   );
   takt.unref();
 

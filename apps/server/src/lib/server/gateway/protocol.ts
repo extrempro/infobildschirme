@@ -26,6 +26,54 @@ const messwerteSchema = z
     signal_dbm: z.number().min(-120).max(0).optional(),
     laufzeit_s: z.number().int().min(0).optional(),
     manifest_version: z.string().max(64).optional(),
+    // Network summary and what the UI plays (diagnosis, spec 6.4; agent from 0.17.0).
+    netz: z
+      .object({
+        art: z.enum(['kabel', 'wlan']).optional(),
+        schnittstelle: z
+          .string()
+          .regex(/^[A-Za-z0-9._-]{1,15}$/)
+          .optional(),
+        adresse: z
+          .string()
+          .regex(/^[0-9a-fA-F.:]{2,45}\/\d{1,3}$/)
+          .optional(),
+        router: z
+          .string()
+          .regex(/^[0-9a-fA-F.:]{2,45}$/)
+          .optional(),
+        geschwindigkeit: z
+          .string()
+          .regex(/^\d{1,6} [MG]bit\/s$/)
+          .optional(),
+        ssid: z.string().max(32).optional(),
+        vpn: z
+          .enum([
+            'unbekannt',
+            'dienst_aus',
+            'anmeldung_fehler',
+            'anmeldung',
+            'getrennt',
+            'verbunden',
+          ])
+          .optional(),
+        vpn_adresse: z
+          .string()
+          .regex(/^[0-9a-fA-F.:/]{2,49}$/)
+          .optional(),
+      })
+      .strict()
+      .optional(),
+    wiedergabe: z
+      .object({
+        zustand: z.enum(['playlist', 'rueckfall', 'aus', 'koppeln']),
+        playlist_id: z.uuid().optional(),
+        playlist: z.string().max(80).optional(),
+        folie: z.number().int().min(0).max(500).optional(),
+        folien: z.number().int().min(0).max(500).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type Messwerte = z.infer<typeof messwerteSchema>;

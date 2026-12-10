@@ -259,9 +259,18 @@ func (sys System) ListInterfaces() []Interface {
 
 // DefaultRoute returns the IPv4 default gateway from /proc/net/route ("" = none).
 func (sys System) DefaultRoute() string {
+	ip, iface := sys.defaultRoute()
+	if ip == "" {
+		return ""
+	}
+	return ip + " (" + iface + ")"
+}
+
+// defaultRoute returns gateway address and interface of the IPv4 default route.
+func (sys System) defaultRoute() (string, string) {
 	f, err := os.Open(sys.RouteFile)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	defer f.Close()
 	sc := bufio.NewScanner(f)
@@ -276,9 +285,55 @@ func (sys System) DefaultRoute() string {
 			continue
 		}
 		// little endian
-		return net.IPv4(raw[3], raw[2], raw[1], raw[0]).String() + " (" + fields[0] + ")"
+		return net.IPv4(raw[3], raw[2], raw[1], raw[0]).String(), fields[0]
 	}
-	return ""
+	return "", ""
+}
+
+// Netz is the network summary of the heartbeat (diagnosis in the admin UI, spec 6.4):
+// the interface of the default route, its address and kind, and the VPN state. Never
+// keys or error texts.
+type Netz struct {
+	// Art: "kabel" or "wlan"; empty without a default route.
+	Art             string `json:"art,omitempty"`
+	Schnittstelle   string `json:"schnittstelle,omitempty"`
+	Adresse         string `json:"adresse,omitempty"`
+	Router          string `json:"router,omitempty"`
+	Geschwindigkeit string `json:"geschwindigkeit,omitempty"`
+	SSID            string `json:"ssid,omitempty"`
+	// VPN is the state of the VPN client (VPNStatus.State); empty without a client.
+	VPN        string `json:"vpn,omitempty"`
+	VPNAdresse string `json:"vpn_adresse,omitempty"`
+}
+
+// Netz reads the network summary.
+func (sys System) Netz() Netz {
+	var n Netz
+	ifaces := sys.ListInterfaces()
+	router, name := sys.defaultRoute()
+	if name != "" {
+		n.Router, n.Schnittstelle = router, name
+		n.Art = "kabel"
+		for _, w := range sys.wireless(ifaces) {
+			if w.Name == name {
+				n.Art = "wlan"
+				n.SSID = sys.WLAN.SSID
+			}
+		}
+		if n.Art == "kabel" {
+			n.Geschwindigkeit = sys.speed(name)
+		}
+		for _, i := range ifaces {
+			if i.Name == name && len(i.Addresses) > 0 {
+				n.Adresse = i.Addresses[0]
+			}
+		}
+	}
+	if v := sys.VPN(ifaces); v != nil {
+		n.VPN = v.State
+		n.VPNAdresse = v.Address
+	}
+	return n
 }
 
 // WLANConfig is the WLAN of the image (only the name, never the key).

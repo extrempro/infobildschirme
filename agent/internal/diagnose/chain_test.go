@@ -438,3 +438,37 @@ func TestSignalOhneDatei(t *testing.T) {
 		t.Fatal("ohne Datei kein Signal")
 	}
 }
+
+func TestNetzKabelMitVPN(t *testing.T) {
+	sys := chainSystem(t)
+	n := sys.Netz()
+	if n.Art != "kabel" || n.Schnittstelle != "enp2s0" || n.Adresse != "10.0.0.23/24" ||
+		n.Router != "10.0.0.1" || n.Geschwindigkeit != "1 Gbit/s" || n.SSID != "" {
+		t.Fatalf("%+v", n)
+	}
+	if n.VPN == "" {
+		t.Fatalf("VPN fehlt: %+v", n)
+	}
+}
+
+func TestNetzWLANOhneVPN(t *testing.T) {
+	sys := chainSystem(t)
+	sys.VPNConf = VPNConfig{}
+	sys.WLAN = WLANConfig{SSID: "Test A"}
+	if err := os.WriteFile(sys.RouteFile, []byte("Iface\tDestination\tGateway\nwlan0\t00000000\t0100000A\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	n := sys.Netz()
+	if n.Art != "wlan" || n.SSID != "Test A" || n.Geschwindigkeit != "" || n.Adresse != "" || n.VPN != "" {
+		t.Fatalf("%+v", n)
+	}
+}
+
+func TestNetzOhneRoute(t *testing.T) {
+	sys := chainSystem(t)
+	sys.VPNConf = VPNConfig{}
+	sys.RouteFile = filepath.Join(t.TempDir(), "fehlt")
+	if n := sys.Netz(); n != (Netz{}) {
+		t.Fatalf("%+v", n)
+	}
+}

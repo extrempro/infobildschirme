@@ -107,6 +107,10 @@ test.describe('Player-Oberfläche', () => {
     await page.clock.runFor(3_000);
     await expect(oben(page)).toHaveAttribute('data-folie', FOLIE.a);
     await expect.poll(() => z.lebenszeichen.at(-1)).toBe('playlist');
+    // With the life sign the UI reports playlist and slide (diagnosis in the admin UI).
+    await expect
+      .poll(() => z.letzteMeldung)
+      .toMatchObject({ zustand: 'playlist', folie: 1, playlist: expect.any(String) });
   });
 
   test('Rückfall mit Logo, Uhr und Datum, wenn es kein Manifest gibt', async ({ page }) => {

@@ -36,11 +36,22 @@ export async function manifestHolen(): Promise<Manifest | null> {
 export type Lebenszeichen = 'playlist' | 'rueckfall' | 'aus' | 'koppeln';
 
 /** Tells the agent that the UI is alive and what it shows (watchdog, display on/off). */
-export async function lebenszeichen(zustand: Lebenszeichen): Promise<void> {
+export interface WiedergabeStand {
+  playlist_id: string;
+  playlist: string;
+  /** Position of the slide shown, from 1. */
+  folie: number;
+  folien: number;
+}
+
+export async function lebenszeichen(
+  zustand: Lebenszeichen,
+  stand?: WiedergabeStand | null,
+): Promise<void> {
   await fetch('/api/lebenszeichen', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ zustand }),
+    body: JSON.stringify({ zustand, ...(stand ?? {}) }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 }

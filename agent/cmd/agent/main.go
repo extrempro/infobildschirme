@@ -225,6 +225,11 @@ func run(ctx context.Context, cfg *config.Config) error {
 		Metrics: func() metrics.Values {
 			v := reader.Read()
 			v.ManifestVersion = sy.ActiveVersion()
+			v.Netz = sys.Netz()
+			// The UI reports every 15 s; older reports say nothing about now.
+			if w := ctl.Wiedergabe(time.Minute); w != nil {
+				v.Wiedergabe = w
+			}
 			return v
 		},
 		Execute: ctl.Execute,

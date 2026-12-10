@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ereignis, flotteZeile, kennzahlen, syncStand, type FlotteRoh } from './flotte.ts';
+import {
+  ereignis,
+  flotteZeile,
+  kennzahlen,
+  netzAus,
+  syncStand,
+  wiedergabeAus,
+  type FlotteRoh,
+} from './flotte.ts';
 
 const now = Date.UTC(2027, 0, 13, 10, 0);
 
@@ -136,5 +144,49 @@ describe('ereignis', () => {
       art: 'Protokoll',
       text: 'etwas neues',
     });
+  });
+});
+
+describe('Netz und Wiedergabe aus dem Heartbeat', () => {
+  it('liest das Netz, VPN-Probleme werden zum Hinweis', () => {
+    const m = {
+      latenz_ms: 23,
+      netz: {
+        art: 'kabel',
+        schnittstelle: 'enp2s0',
+        adresse: '10.0.0.23/24',
+        router: '10.0.0.1',
+        geschwindigkeit: '1 Gbit/s',
+        vpn: 'getrennt',
+      },
+    };
+    expect(netzAus(m)).toMatchObject({
+      art: 'Kabel',
+      adresse: '10.0.0.23/24',
+      vpn: 'nicht verbunden',
+      vpnFehler: true,
+    });
+    const z = flotteZeile(roh({ messwerte: m }), now);
+    expect(z).toMatchObject({ latenzMs: 23, verbindung: 'Kabel' });
+    expect(z.hinweise).toEqual(['VPN nicht verbunden']);
+  });
+
+  it('ältere Agents ohne Netz und Wiedergabe', () => {
+    expect(netzAus({})).toMatchObject({ art: null, vpn: null, vpnFehler: false });
+    expect(netzAus(null).adresse).toBeNull();
+    expect(wiedergabeAus({ wiedergabe: 'x' })).toEqual({
+      zustand: null,
+      playlist: null,
+      folie: null,
+      folien: null,
+    });
+  });
+
+  it('liest die Wiedergabe', () => {
+    expect(
+      wiedergabeAus({
+        wiedergabe: { zustand: 'playlist', playlist: 'Foyer', folie: 2, folien: 5 },
+      }),
+    ).toEqual({ zustand: 'spielt eine Playlist', playlist: 'Foyer', folie: 2, folien: 5 });
   });
 });

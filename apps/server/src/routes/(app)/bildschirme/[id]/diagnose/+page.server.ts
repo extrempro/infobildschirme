@@ -80,12 +80,14 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
         : null,
       kennung: b.geraetekennung ? `${b.geraetekennung.slice(0, 12)}…` : null,
       gekoppeltAm: b.gekoppelt_am,
+      ...kopf.netz,
     },
     wiedergabe: {
       manifestServer: kopf.manifestVersion,
       manifestPlayer: kopf.playerManifest,
       updateVersion: kopf.updateVersion,
       updateZustand: kopf.updateZustand,
+      ...kopf.wiedergabe,
     },
     verlauf: {
       von,
@@ -95,6 +97,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
         temperatur: v.temperatur_c,
         speicher: v.speicher_belegt_prozent,
         signal: v.signal_dbm,
+        latenz: v.latenz_ms,
       })),
       temperaturGrenze: TEMPERATUR_GRENZE_C,
       signalGrenze: SIGNAL_GRENZE_DBM,

@@ -63,7 +63,7 @@
     n === null ? '–' : `${Math.round(n).toLocaleString('de-DE')} ${einheit}`;
   const kurz = (v: string | null) => (v ? `${v.slice(0, 8)}…` : '–');
   const v = $derived(data.verlauf);
-  const punkte = (feld: 'temperatur' | 'speicher' | 'signal') =>
+  const punkte = (feld: 'temperatur' | 'speicher' | 'signal' | 'latenz') =>
     v.punkte.map((p) => ({ zeit: new Date(p.zeit), wert: p[feld] }));
 </script>
 
@@ -154,7 +154,31 @@
         bis={new Date(v.bis)}
       />
     {:else if data.reiter === 'netzwerk'}
+      {@const n = data.netz}
       <dl class="daten">
+        <dt>Verbindung</dt>
+        <dd>
+          {#if n.art}
+            {n.art}{#if n.geschwindigkeit}
+              · {n.geschwindigkeit}{/if}{#if n.ssid}
+              · „{n.ssid}“{/if}
+          {:else}–{/if}
+        </dd>
+        <dt>Schnittstelle</dt>
+        <dd>{n.schnittstelle ?? '–'}</dd>
+        <dt>IP-Adresse</dt>
+        <dd>{n.adresse ?? '–'}</dd>
+        <dt>Router</dt>
+        <dd>{n.router ?? '–'}</dd>
+        <dt>VPN</dt>
+        <dd>
+          {#if n.vpn}
+            {#if n.vpnFehler}<strong>Achtung:</strong>{/if}
+            {n.vpn}{#if n.vpnAdresse}<span class="sg-meta block">{n.vpnAdresse}</span>{/if}
+          {:else}–{/if}
+        </dd>
+        <dt>Latenz zum Gateway</dt>
+        <dd>{z.latenzMs === null ? '–' : `${Math.round(z.latenzMs)} ms`}</dd>
         <dt>Signal (WLAN)</dt>
         <dd>
           {z.signal === null ? 'kein WLAN' : `${z.signal} dBm`}
@@ -169,6 +193,17 @@
         <dt>Gekoppelt am</dt>
         <dd>{datumZeit(data.netz.gekoppeltAm)}</dd>
       </dl>
+      {#if !n.art}
+        <p class="sg-meta">Netz, VPN und Wiedergabe meldet der Player ab Version 0.17.0.</p>
+      {/if}
+      <Verlauf
+        id="latenz"
+        titel="Latenz"
+        einheit="ms"
+        punkte={punkte('latenz')}
+        von={new Date(v.von)}
+        bis={new Date(v.bis)}
+      />
       {#if z.signal !== null || punkte('signal').some((p) => p.wert !== null)}
         <Verlauf
           id="signal"
@@ -182,7 +217,16 @@
         />
       {/if}
     {:else if data.reiter === 'wiedergabe'}
+      {@const w = data.wiedergabe}
       <dl class="daten">
+        <dt>Anzeige</dt>
+        <dd>{w.zustand ?? '–'}</dd>
+        <dt>Playlist</dt>
+        <dd>
+          {w.playlist ?? '–'}{#if w.folie && w.folien}<span class="sg-meta block">
+              Folie {w.folie} von {w.folien}
+            </span>{/if}
+        </dd>
         <dt>Inhalte</dt>
         <dd>{SYNC[z.sync]}</dd>
         <dt>Manifest auf dem Server</dt>

@@ -102,6 +102,18 @@ type Control struct {
 	identifyUntil time.Time
 	lastUI        time.Time
 	displayOn     *bool
+	wiedergabe    Wiedergabe
+}
+
+// Wiedergabe is what the player UI reports with its life sign (diagnosis, spec 6.4):
+// state, playlist and slide. Checked by the local server.
+type Wiedergabe struct {
+	Zustand    string `json:"zustand"`
+	PlaylistID string `json:"playlist_id,omitempty"`
+	Playlist   string `json:"playlist,omitempty"`
+	// Folie is the position of the shown slide (from 1), Folien the number of slides.
+	Folie  int `json:"folie,omitempty"`
+	Folien int `json:"folien,omitempty"`
 }
 
 // New returns a Control in the state "koppeln".
@@ -256,10 +268,12 @@ func (c *Control) Execute(befehl string) (ok bool, meldung string) {
 // LifeSign records that the player UI is alive and what it shows ("playlist",
 // "rueckfall", "aus", "koppeln"). In the shutdown time ("aus") the display is switched
 // off, otherwise on; the command only runs when the state changes.
-func (c *Control) LifeSign(zustand string) {
+func (c *Control) LifeSign(w Wiedergabe) {
+	zustand := w.Zustand
 	on := zustand != "aus"
 	c.mu.Lock()
 	c.lastUI = c.Now()
+	c.wiedergabe = w
 	changed := c.displayOn == nil || *c.displayOn != on
 	c.displayOn = &on
 	c.mu.Unlock()
@@ -278,6 +292,18 @@ func (c *Control) LifeSign(zustand string) {
 			c.Log("Display %s: %v", map[bool]string{true: "an", false: "aus"}[on], err)
 		}
 	}()
+}
+
+// Wiedergabe returns the last report of the UI; nil when it is older than `maxAge` (the
+// UI reports every 15 s) or there was none.
+func (c *Control) Wiedergabe(maxAge time.Duration) *Wiedergabe {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.lastUI.IsZero() || c.Now().Sub(c.lastUI) > maxAge {
+		return nil
+	}
+	w := c.wiedergabe
+	return &w
 }
 
 // Watchdog restarts the kiosk when the UI sent no life sign for `timeout`. After a
