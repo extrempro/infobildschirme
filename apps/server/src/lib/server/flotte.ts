@@ -1,0 +1,280 @@
+// Flotte & Diagnose (spec 6.4): technical state of all players for the IT. Reads only what
+// heartbeat, commands, updates and the log already hold; nothing here changes data.
+import type { PoolClient } from 'pg';
+import { bildschirmStatus, STATUS_TEXT, type Status } from './bildschirm-status.ts';
+import { kuerzel } from './bildschirme.ts';
+import { agentVersion } from './update/seite.ts';
+
+/** Hint when the device certificate expires this soon (renewal starts 30 days before). */
+export const ZERTIFIKAT_WARNUNG_TAGE = 14;
+
+export interface FlotteRoh {
+  id: string;
+  nummer: number;
+  name: string;
+  gruppe: string | null;
+  standort: string;
+  bereich: string;
+  letzter_heartbeat: Date | null;
+  messwerte: Record<string, unknown>;
+  update_ring: number;
+  version: string | null;
+  zertifikat_gueltig_bis: Date | null;
+  update_version: string | null;
+  update_zustand: string | null;
+  manifest_version: string | null;
+  gesperrt: boolean;
+}
+
+export type Sync = 'aktuell' | 'laedt' | 'unbekannt';
+
+export interface FlotteZeile {
+  id: string;
+  kuerzel: string;
+  name: string;
+  gruppe: string | null;
+  standort: string;
+  bereich: string;
+  status: Status;
+  statusText: string;
+  version: string | null;
+  ring: number;
+  laufzeitS: number | null;
+  temperatur: number | null;
+  speicher: number | null;
+  signal: number | null;
+  sync: Sync;
+  letzteMeldung: Date | null;
+  hinweise: string[];
+}
+
+const zahl = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? v : null;
+
+/** Manifest on the player compared with the one on the server. */
+export function syncStand(serverVersion: string | null, playerVersion: unknown): Sync {
+  if (!serverVersion || typeof playerVersion !== 'string' || !playerVersion) return 'unbekannt';
+  return serverVersion === playerVersion ? 'aktuell' : 'laedt';
+}
+
+export const SYNC_TEXT: Record<Sync, string> = {
+  aktuell: 'aktuell',
+  laedt: 'lädt neuen Stand',
+  unbekannt: '–',
+};
+
+/** One row of the fleet with status and all hints (status never only by colour). */
+export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
+  const s = bildschirmStatus(
+    { letzterHeartbeat: r.letzter_heartbeat, messwerte: r.messwerte, gesperrt: r.gesperrt },
+    now,
+  );
+  const hinweise = [...s.gruende];
+  if (s.status === 'offline') hinweise.push('Keine Meldung seit mehr als 5 Minuten');
+  if (s.status === 'nie_verbunden') hinweise.push('Noch nie verbunden');
+  if (s.status === 'gesperrt') hinweise.push('Gerät gesperrt');
+  if (r.update_zustand === 'fehler' && r.update_version) {
+    hinweise.push(`Update ${r.update_version} fehlgeschlagen`);
+  }
+  if (r.update_zustand === 'zurueckgesetzt' && r.update_version) {
+    hinweise.push(`Update ${r.update_version} zurückgesetzt`);
+  }
+  if (
+    r.zertifikat_gueltig_bis &&
+    r.zertifikat_gueltig_bis.getTime() - now < ZERTIFIKAT_WARNUNG_TAGE * 864e5
+  ) {
+    hinweise.push('Gerätezertifikat läuft bald ab');
+  }
+  const m = r.messwerte ?? {};
+  return {
+    id: r.id,
+    kuerzel: kuerzel(r.nummer),
+    name: r.name,
+    gruppe: r.gruppe,
+    standort: r.standort,
+    bereich: r.bereich,
+    status: s.status,
+    statusText: STATUS_TEXT[s.status],
+    version: agentVersion(r.version),
+    ring: r.update_ring,
+    laufzeitS: zahl(m.laufzeit_s),
+    temperatur: zahl(m.temperatur_c),
+    speicher: zahl(m.speicher_belegt_prozent),
+    signal: zahl(m.signal_dbm),
+    sync: syncStand(r.manifest_version, m.manifest_version),
+    letzteMeldung: r.letzter_heartbeat,
+    hinweise,
+  };
+}
+
+const SELECT_FLOTTE = `
+  SELECT b.id, b.nummer, b.name, g.name AS gruppe, s.name AS standort, br.name AS bereich,
+         b.letzter_heartbeat, b.messwerte, b.update_ring, p.version, p.zertifikat_gueltig_bis,
+         us.version AS update_version, us.zustand AS update_zustand, m.version AS manifest_version,
+         (p.id IS NULL AND EXISTS (SELECT 1 FROM player x WHERE x.bildschirm_id = b.id AND x.gesperrt_am IS NOT NULL)) AS gesperrt
+    FROM bildschirme b
+    JOIN standorte s ON s.id = b.standort_id
+    JOIN bereiche br ON br.id = b.bereich_id
+    LEFT JOIN gruppen g ON g.id = b.gruppe_id
+    LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
+    LEFT JOIN player_update_stand us ON us.player_id = p.id
+    LEFT JOIN manifeste m ON m.bildschirm_id = b.id
+   WHERE b.ausgemustert_am IS NULL`;
+
+export async function listFlotte(c: PoolClient, now = Date.now()): Promise<FlotteZeile[]> {
+  const { rows } = await c.query<FlotteRoh>(`${SELECT_FLOTTE} ORDER BY b.nummer`);
+  return rows.map((r) => flotteZeile(r, now));
+}
+
+export interface Kennzahlen {
+  gesamt: number;
+  online: number;
+  mitHinweisen: number;
+  offline: number;
+}
+
+export function kennzahlen(zeilen: readonly FlotteZeile[]): Kennzahlen {
+  return {
+    gesamt: zeilen.length,
+    online: zeilen.filter((z) => z.status === 'online' || z.status === 'warnung').length,
+    mitHinweisen: zeilen.filter((z) => z.hinweise.length > 0).length,
+    offline: zeilen.filter((z) => z.status === 'offline' || z.status === 'nie_verbunden').length,
+  };
+}
+
+// ---------- Diagnose of one player ----------
+
+export interface MesswertZeile {
+  zeit: Date;
+  temperatur_c: number | null;
+  speicher_belegt_prozent: number | null;
+  signal_dbm: number | null;
+}
+
+/** Samples of the last `stunden` hours, oldest first. */
+export async function messwertVerlauf(
+  c: PoolClient,
+  bildschirmId: string,
+  stunden = 24,
+): Promise<MesswertZeile[]> {
+  const { rows } = await c.query<MesswertZeile>(
+    `SELECT zeit, temperatur_c, speicher_belegt_prozent, signal_dbm FROM player_messwerte
+      WHERE bildschirm_id = $1 AND zeit > now() - make_interval(hours => $2)
+      ORDER BY zeit`,
+    [bildschirmId, stunden],
+  );
+  return rows;
+}
+
+export interface EreignisRoh {
+  zeit: Date;
+  anzeigename: string | null;
+  modul: string;
+  aktion: string;
+  ergebnis: 'ok' | 'fehler' | 'abgelehnt';
+  details: Record<string, unknown> | null;
+}
+
+export interface Ereignis {
+  zeit: Date;
+  /** Short label (kind), e.g. „Befehl“, „Update“. */
+  art: string;
+  text: string;
+  wer: string | null;
+  fehler: boolean;
+}
+
+const BEFEHL_TEXT: Record<string, string> = {
+  neu_laden: 'Seite neu laden',
+  neu_starten: 'Player neu starten',
+  identifizieren: 'Identifizieren',
+};
+const BEFEHL_STATUS: Record<string, string> = {
+  ok: 'ausgeführt',
+  fehler: 'fehlgeschlagen',
+  nicht_zugestellt: 'nicht zugestellt',
+};
+
+function text(v: unknown): string {
+  return typeof v === 'string' ? v : '';
+}
+
+/** Readable entry for the diagnosis from a log entry about the screen. */
+export function ereignis(r: EreignisRoh): Ereignis {
+  const d = r.details ?? {};
+  const fehler = r.ergebnis !== 'ok';
+  const basis = { zeit: r.zeit, wer: r.anzeigename, fehler };
+  const befehl = BEFEHL_TEXT[text(d.art)] ?? text(d.art);
+  switch (r.aktion) {
+    case 'befehl_gesendet':
+      return { ...basis, art: 'Befehl', text: `„${befehl}“ gesendet` };
+    case 'befehl_ergebnis': {
+      const meldung = text(d.meldung);
+      return {
+        ...basis,
+        art: 'Befehl',
+        text: `„${befehl}“ ${BEFEHL_STATUS[text(d.status)] ?? text(d.status)}${meldung ? `: ${meldung}` : ''}`,
+      };
+    }
+    case 'gekoppelt':
+      return { ...basis, art: 'Gerät', text: 'Gekoppelt' };
+    case 'gesperrt':
+      return { ...basis, art: 'Gerät', text: 'Gerät gesperrt' };
+    case 'ausgemustert':
+      return { ...basis, art: 'Gerät', text: 'Bildschirm ausgemustert' };
+    case 'gruppe_geaendert':
+      return { ...basis, art: 'Einstellung', text: 'Gruppe geändert' };
+    case 'montage_geaendert':
+      return { ...basis, art: 'Einstellung', text: 'Montage geändert' };
+    case 'ring_gesetzt':
+      return {
+        ...basis,
+        art: 'Update',
+        text: `Update-Ring von ${String(d.vorher ?? '–')} auf ${String(d.nachher ?? '–')} gesetzt`,
+      };
+    default:
+      return { ...basis, art: 'Protokoll', text: r.aktion.replaceAll('_', ' ') };
+  }
+}
+
+/** Log entries about the screen of the last `tage` days, newest first. */
+export async function ereignisse(
+  c: PoolClient,
+  bildschirmId: string,
+  tage = 14,
+  limit = 50,
+): Promise<Ereignis[]> {
+  const { rows } = await c.query<EreignisRoh>(
+    `SELECT zeit, anzeigename, modul, aktion, ergebnis, details FROM audit_log
+      WHERE objekt = $1 AND zeit > now() - make_interval(days => $2)
+      ORDER BY zeit DESC LIMIT $3`,
+    [bildschirmId, tage, limit],
+  );
+  return rows.map(ereignis);
+}
+
+export interface DiagnoseKopf {
+  zeile: FlotteZeile;
+  updateVersion: string | null;
+  updateZustand: string | null;
+  manifestVersion: string | null;
+  playerManifest: string | null;
+}
+
+export async function diagnoseKopf(
+  c: PoolClient,
+  id: string,
+  now = Date.now(),
+): Promise<DiagnoseKopf | null> {
+  const { rows } = await c.query<FlotteRoh>(`${SELECT_FLOTTE} AND b.id = $1`, [id]);
+  const r = rows[0];
+  if (!r) return null;
+  const pm = r.messwerte?.manifest_version;
+  return {
+    zeile: flotteZeile(r, now),
+    updateVersion: r.update_version,
+    updateZustand: r.update_zustand,
+    manifestVersion: r.manifest_version,
+    playerManifest: typeof pm === 'string' && pm ? pm : null,
+  };
+}

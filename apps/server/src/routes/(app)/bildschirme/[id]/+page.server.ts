@@ -86,6 +86,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     darfSperren: darf(a.zugriff, 'verwaltung') && !!b.player_id,
     darfMontage: darf(a.zugriff, 'verwaltung'),
     darfAusmustern: darf(a.zugriff, 'verwaltung'),
+    darfDiagnose: darf(a.zugriff, 'verwaltung'),
     // Groups to move the screen to (only the IT); with the area if there are several.
     gruppen: gruppen.map((g) => ({
       id: g.id,

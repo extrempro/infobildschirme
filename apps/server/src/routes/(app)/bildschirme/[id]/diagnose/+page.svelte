@@ -1,0 +1,341 @@
+<script lang="ts">
+  import { enhance } from '$app/forms';
+  import { invalidateAll } from '$app/navigation';
+  import StatusChip from '#lib/components/StatusChip.svelte';
+  import Verlauf from '#lib/components/Verlauf.svelte';
+  import { datum, datumZeit } from '#lib/format.ts';
+  import { toast } from '#lib/toast.svelte.ts';
+  import { dauerText } from '#lib/verlauf.ts';
+  import type { ActionData, PageData } from './$types';
+
+  let { data, form }: { data: PageData; form: ActionData } = $props();
+  const z = $derived(data.zeile);
+
+  $effect(() => {
+    if (form && 'toast' in form && form.toast) toast.show(form.toast);
+  });
+
+  // While a command waits for its result, refresh briefly (at most 20 s).
+  const wartet = $derived(
+    data.befehle.some((x) => x.status === 'offen' || x.status === 'gesendet'),
+  );
+  $effect(() => {
+    if (!wartet) return;
+    let n = 0;
+    const t = setInterval(() => {
+      n += 1;
+      if (n > 10) clearInterval(t);
+      void invalidateAll();
+    }, 2000);
+    return () => clearInterval(t);
+  });
+
+  const REITER = [
+    ['system', 'System'],
+    ['netzwerk', 'Netzwerk'],
+    ['wiedergabe', 'Wiedergabe'],
+    ['ereignisse', 'Ereignisse'],
+  ] as const;
+  const BEFEHL_TEXT = {
+    neu_laden: 'Seite neu laden',
+    neu_starten: 'Player neu starten',
+    identifizieren: 'Identifizieren',
+  } as const;
+  const ERGEBNIS_TEXT = {
+    offen: 'Wartet',
+    gesendet: 'Gesendet',
+    ok: 'Ausgeführt',
+    fehler: 'Fehler',
+    nicht_zugestellt: 'Nicht zugestellt',
+  } as const;
+  const UPDATE_TEXT: Record<string, string> = {
+    wartet: 'wartet auf das Nacht-Fenster',
+    laedt: 'lädt',
+    bereit: 'bereit zum Einspielen',
+    einspielen: 'spielt ein',
+    aktuell: 'eingespielt',
+    fehler: 'fehlgeschlagen',
+    zurueckgesetzt: 'zurückgesetzt',
+  };
+  const SYNC = { aktuell: 'aktuell', laedt: 'lädt neuen Stand', unbekannt: '–' } as const;
+
+  const zahl = (n: number | null, einheit: string) =>
+    n === null ? '–' : `${Math.round(n).toLocaleString('de-DE')} ${einheit}`;
+  const kurz = (v: string | null) => (v ? `${v.slice(0, 8)}…` : '–');
+  const v = $derived(data.verlauf);
+  const punkte = (feld: 'temperatur' | 'speicher' | 'signal') =>
+    v.punkte.map((p) => ({ zeit: new Date(p.zeit), wert: p[feld] }));
+</script>
+
+<svelte:head>
+  <title>Diagnose {z.name} – Bildschirme – Infobildschirme</title>
+</svelte:head>
+
+<p><a href="/bildschirme/flotte">Zur Flotte</a></p>
+<div class="kopfzeile">
+  <h1>{z.name}</h1>
+  <StatusChip status={z.status} text={z.statusText} />
+</div>
+<p class="einleitung">
+  {z.kuerzel} · {z.bereich} · {z.gruppe ?? 'ohne Gruppe'} · {z.standort} ·
+  <a href={`/bildschirme/${z.id}`}>Zum Bildschirm</a>
+</p>
+
+{#if form && 'fehler' in form && form.fehler}
+  <div class="sg-notice sg-notice--error abstand" role="alert"><span>{form.fehler}</span></div>
+{/if}
+{#if z.hinweise.length}
+  <div class="sg-notice sg-notice--warn abstand">
+    <span><strong>Hinweise:</strong> {z.hinweise.join(', ')}</span>
+  </div>
+{/if}
+{#if z.status === 'offline' && data.darfSteuern}
+  <div class="sg-notice sg-notice--info abstand">
+    <span>
+      Der Player ist offline. Befehle werden nur zugestellt, solange er verbunden ist – sonst stehen
+      sie als „Nicht zugestellt“ in der Liste.
+    </span>
+  </div>
+{/if}
+
+<div class="raster">
+  <section class="karte haupt" aria-labelledby="diagnose-titel">
+    <h2 id="diagnose-titel" class="vh">Diagnose</h2>
+    <nav class="reiter" aria-label="Diagnose-Bereich">
+      {#each REITER as [wert, text] (wert)}
+        <a
+          class="sg-pill"
+          href={`?reiter=${wert}`}
+          aria-current={data.reiter === wert ? 'page' : undefined}
+        >
+          {text}
+        </a>
+      {/each}
+    </nav>
+
+    {#if data.reiter === 'system'}
+      <dl class="daten">
+        <dt>Player-Version</dt>
+        <dd>{z.version ?? '–'}</dd>
+        <dt>Image</dt>
+        <dd>{data.system.image ?? '–'}</dd>
+        <dt>Laufzeit</dt>
+        <dd>{dauerText(z.laufzeitS)}</dd>
+        <dt>Temperatur</dt>
+        <dd>
+          {zahl(z.temperatur, '°C')}
+          <span class="sg-meta">Warnung über {v.temperaturGrenze} °C</span>
+        </dd>
+        <dt>Speicher belegt</dt>
+        <dd>{zahl(z.speicher, '%')} <span class="sg-meta">Warnung über 90 %</span></dd>
+        <dt>Auflösung</dt>
+        <dd>{data.system.aufloesung}</dd>
+        <dt>Montage</dt>
+        <dd>{data.system.montage}</dd>
+        <dt>Letzte Meldung</dt>
+        <dd>{datumZeit(z.letzteMeldung)}</dd>
+      </dl>
+      <Verlauf
+        id="temperatur"
+        titel="Temperatur"
+        einheit="°C"
+        punkte={punkte('temperatur')}
+        von={new Date(v.von)}
+        bis={new Date(v.bis)}
+        schwelle={v.temperaturGrenze}
+        schwelleText={`Warnung ab ${v.temperaturGrenze} °C`}
+      />
+      <Verlauf
+        id="speicher"
+        titel="Speicher belegt"
+        einheit="%"
+        punkte={punkte('speicher')}
+        von={new Date(v.von)}
+        bis={new Date(v.bis)}
+      />
+    {:else if data.reiter === 'netzwerk'}
+      <dl class="daten">
+        <dt>Signal (WLAN)</dt>
+        <dd>
+          {z.signal === null ? 'kein WLAN' : `${z.signal} dBm`}
+          <span class="sg-meta">schwach unter {v.signalGrenze} dBm</span>
+        </dd>
+        <dt>Zertifikat gültig bis</dt>
+        <dd>{datum(data.netz.gueltigBis)}</dd>
+        <dt>Erneuerung ab</dt>
+        <dd>{datum(data.netz.erneuerungAb)} <span class="sg-meta">automatisch</span></dd>
+        <dt>Gerätekennung</dt>
+        <dd><code>{data.netz.kennung ?? '–'}</code></dd>
+        <dt>Gekoppelt am</dt>
+        <dd>{datumZeit(data.netz.gekoppeltAm)}</dd>
+      </dl>
+      {#if z.signal !== null || punkte('signal').some((p) => p.wert !== null)}
+        <Verlauf
+          id="signal"
+          titel="Signal"
+          einheit="dBm"
+          punkte={punkte('signal')}
+          von={new Date(v.von)}
+          bis={new Date(v.bis)}
+          schwelle={v.signalGrenze}
+          schwelleText={`schwach unter ${v.signalGrenze} dBm`}
+        />
+      {/if}
+    {:else if data.reiter === 'wiedergabe'}
+      <dl class="daten">
+        <dt>Inhalte</dt>
+        <dd>{SYNC[z.sync]}</dd>
+        <dt>Manifest auf dem Server</dt>
+        <dd><code>{kurz(data.wiedergabe.manifestServer)}</code></dd>
+        <dt>Manifest auf dem Player</dt>
+        <dd><code>{kurz(data.wiedergabe.manifestPlayer)}</code></dd>
+        <dt>Update-Ring</dt>
+        <dd>{z.ring}</dd>
+        <dt>Update</dt>
+        <dd>
+          {#if data.wiedergabe.updateVersion}
+            {data.wiedergabe.updateVersion}: {UPDATE_TEXT[data.wiedergabe.updateZustand ?? ''] ??
+              data.wiedergabe.updateZustand}
+          {:else}keine Rückmeldung{/if}
+        </dd>
+      </dl>
+    {:else}
+      {#if data.ereignisse.length === 0}
+        <p class="sg-meta">Keine Ereignisse in den letzten 14 Tagen.</p>
+      {:else}
+        <table>
+          <caption class="vh">Ereignisse der letzten 14 Tage, neueste zuerst</caption>
+          <thead>
+            <tr>
+              <th scope="col">Zeit</th>
+              <th scope="col">Art</th>
+              <th scope="col">Ereignis</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each data.ereignisse as e, i (i)}
+              <tr>
+                <td>{datumZeit(e.zeit)}</td>
+                <td>{e.art}</td>
+                <td>
+                  {#if e.fehler}<strong>Fehler:</strong>{/if}
+                  {e.text}
+                  {#if e.wer}<span class="sg-meta block">{e.wer}</span>{/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+      <p class="sg-meta">
+        Aus dem Protokoll und dem Verlauf der Meldungen. Logs des Players folgen mit einem späteren
+        Schritt.
+      </p>
+    {/if}
+  </section>
+
+  <section class="karte" aria-labelledby="fern-titel">
+    <h2 id="fern-titel">Fernaktionen</h2>
+    {#if data.darfSteuern}
+      <form method="POST" action={`?reiter=${data.reiter}&/befehl`} class="knoepfe" use:enhance>
+        <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_laden">
+          Seite neu laden
+        </button>
+        <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_starten">
+          Player neu starten
+        </button>
+        <button class="sg-btn sg-btn--secondary" name="befehl" value="identifizieren">
+          Identifizieren
+        </button>
+      </form>
+      <p class="sg-meta">Jede Aktion steht mit Person und Zeit im Protokoll.</p>
+    {:else}
+      <p class="sg-meta">Kein aktives Gerät.</p>
+    {/if}
+    {#if data.befehle.length}
+      <h3>Letzte Befehle</h3>
+      <ul class="befehle">
+        {#each data.befehle as x (x.id)}
+          <li>
+            <strong>{BEFEHL_TEXT[x.art]}</strong> · {ERGEBNIS_TEXT[x.status]}
+            <span class="sg-meta block">
+              {datumZeit(x.erstellt_am)}{#if x.meldung}
+                · {x.meldung}{/if}
+            </span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+</div>
+
+<style>
+  .abstand {
+    margin-bottom: var(--space-4);
+  }
+  .raster {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .raster {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .reiter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+  }
+  .reiter a {
+    text-decoration: none;
+  }
+  .reiter a[aria-current='page'] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--ink-inverse);
+  }
+  .daten {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+  }
+  .daten dt {
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+  .daten dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 480px) {
+    .daten {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+    .daten dd {
+      margin-bottom: var(--space-2);
+    }
+  }
+  .knoepfe {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .befehle {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  h3 {
+    margin: var(--space-4) 0 var(--space-2);
+    font-size: var(--type-label-size);
+  }
+</style>

@@ -24,13 +24,14 @@ describe('Navigation', () => {
     const red = buildNav({ verwaltung: false, bildschirme: true, inhalte: false })[1]!;
     expect(red.sub?.map((s) => s.label)).toEqual(['Liste']);
     const it = buildNav({ verwaltung: true, bildschirme: true, inhalte: true })[1]!;
-    expect(it.sub?.map((s) => s.label)).toEqual(['Liste', 'Gruppen', 'Koppeln']);
+    expect(it.sub?.map((s) => s.label)).toEqual(['Liste', 'Gruppen', 'Koppeln', 'Flotte']);
   });
 
   it('markiert den passendsten Unterbereich', () => {
     const sub = buildNav({ verwaltung: true, bildschirme: true, inhalte: true })[1]!.sub!;
     expect(currentSub(sub, '/bildschirme/gruppen')?.label).toBe('Gruppen');
     expect(currentSub(sub, '/bildschirme/1234')?.label).toBe('Liste');
+    expect(currentSub(sub, '/bildschirme/flotte')?.label).toBe('Flotte');
   });
 
   it('hat höchstens fünf Hauptbereiche', () => {

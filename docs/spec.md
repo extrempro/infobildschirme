@@ -188,7 +188,7 @@ Seite neu laden, Player neu starten, Display aus/an, Testbild, Identifizieren (N
 - **Bildschirme:** Liste mit Filter nach Gruppe und Umschalter **Liste | Wand**. Wand: Kacheln im richtigen Format mit Status und aktuellem Inhalt.
 - **Detail:** Status, Vorschau, Fakten (Auflösung, Ausrichtung, Verbindung, Signal, Temperatur, Speicher, letzte Meldung, Mandant), Befehle, „Diagnose öffnen“, **„Großansicht“**.
 - **Großansicht:** bildschirmfüllend im richtigen Format; Umschalter **Vorschau** (Soll: Player-Oberfläche im Browser mit dem Manifest des Bildschirms, wechselt automatisch) und **Screenshot** (Ist: Standbild vom Player mit Uhrzeit, „Neuen Screenshot anfordern“). Seitenleiste: was läuft (Ebene, Playlist, Folie x von n), als Nächstes, Hinweise (übersprungene Folien ohne Hochformat, Temperatur, offline). Blättern zum vorigen/nächsten Bildschirm.
-- **Flotte & Diagnose (IT):** Übersicht aller Player mit Version, Ring, Messwerten; Diagnose je Player mit Reitern System, Netzwerk, Wiedergabe, Ereignisse & Logs; Verläufe als Diagramme.
+- **Flotte & Diagnose (IT):** Übersicht aller Player mit Version, Ring, Messwerten; Diagnose je Player mit Reitern System, Netzwerk, Wiedergabe, Ereignisse & Logs; Verläufe als Diagramme. Kennzahlen (Player, online, mit Hinweisen, offline), Filter „Nur mit Hinweisen“, Export als Excel. Verlauf aus einer Stichprobe des Heartbeats alle 5 Minuten, 24 Stunden angezeigt, 14 Tage gespeichert; Pausen ohne Meldung erscheinen als Ereignis (Entscheidung 12/2026).
 - **Layouts & Zonen:** Layout je Gruppe (Abschnitt 7.3).
 
 ### 6.5 Synchronisation
@@ -423,6 +423,7 @@ Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, d
 | `status.pruefen` (offline erkennen, Alarm) | jede Minute |
 | `kampagnen.beenden` | stündlich |
 | `protokoll.bereinigen` | stündlich |
+| `messwerte.bereinigen` (Verlauf der Messwerte nach 14 Tagen) | stündlich |
 | `screenshots.loeschen` (nach 30 Tagen) | täglich |
 | `sicherung.lauf` | täglich zur eingestellten Uhrzeit |
 | `zertifikate.pruefen` (Gateway- und Manifest-Zertifikat 30 Tage vor Ablauf erneuern, Abschnitt 3.2; Gerätezertifikate überwachen, Warnung 14 Tage vorher – deren Erneuerung stößt der Agent an) | täglich und beim Start des Workers |
@@ -472,6 +473,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | `benutzer`, `rollen_zuweisungen`, `einladungen`, `passkeys`, `totp`, `sitzungen` | Konten und Anmeldung |
 | `sso_gruppen`, `anmeldevorgaenge` | Zuordnung Gruppe → Rolle; laufende Anmeldeschritte (SSO, zweiter Faktor, Einladung) |
 | `befehle` | bildschirm_id, Art, Ergebnis, Zeit |
+| `player_messwerte` | bildschirm_id, Zeit, Temperatur, Speicher, Signal, Laufzeit (Stichprobe alle 5 Min., Löschung nach 14 Tagen) |
 | `manifeste` | bildschirm_id, Version, Inhalt, Signatur, Zertifikat (aktueller Stand je Bildschirm) |
 | `screenshots` | bildschirm_id, datei, Zeit (Löschung nach 30 Tagen) |
 | `notfaelle` | Bereich, Ziel, Text, von, bis |

@@ -2,6 +2,16 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Flotte & Diagnose
+
+- Umsetzung in Schritten (abgestimmt): (1) Flotte und Diagnose aus vorhandenen Daten mit Verlauf, (2) Netz- und Wiedergabe-Messwerte vom Agent, (3) Screenshot und Logs, (4) Display aus/an, Testbild, Sammelaktion.
+- **Nur die IT** (Recht „verwaltung“), wie in der Spec; Seite unter Bildschirme › Flotte, Diagnose unter `/bildschirme/<id>/diagnose` (höchstens fünf Hauptbereiche).
+- **Verlauf:** Der Heartbeat (alle 30 s) überschreibt nur den letzten Stand. Für die Diagramme speichert `gateway_heartbeat` höchstens eine Stichprobe alle 5 Minuten in `player_messwerte` (288 je Tag und Player); Löschung nach 14 Tagen wie technische Logs (`messwerte.bereinigen`). Lücken über 12 Minuten unterbrechen die Linie und erscheinen als Ereignis „Keine Meldung vom Player“ – ein eigenes Online/Offline-Protokoll ist damit nicht nötig.
+- **Ereignisse** kommen aus dem Protokoll (Einträge mit dem Bildschirm als Objekt, 14 Tage, höchstens 50) und den Lücken im Verlauf; Logs des Players folgen mit Schritt 3.
+- **Reiter als Links** (`?reiter=…` mit `aria-current`) statt ARIA-Tabs: funktioniert ohne Skript, ist verlinkbar und braucht kein eigenes Tastaturmuster.
+- **Excel-Export ohne SheetJS:** Die Spec nennt SheetJS (Bezug von `cdn.sheetjs.com`) für den Excel-**Import** im Worker. Für den Export reicht ein kleiner eigener Schreiber (`xlsx.ts`, ein Blatt, Kopfzeile fett, Zip mit `node:zlib`) ohne neue Abhängigkeit. Texte stehen als Inline-Text in den Zellen und werden nie zu Formeln (kein Formel-Einschleusen über Bildschirmnamen). Der Export steht im Protokoll.
+- **Inhalte aktuell:** Vergleich der Manifest-Version auf dem Server mit der, die der Agent im Heartbeat meldet.
+
 ## 2026-12 – Updates über das Netz: A/B-Images (Entwurf, abgestimmt)
 
 - Anlass: Bisher hieß jede neue Version Neubespielen vor Ort; ein Server-Update brach Player, die noch nicht aktualisiert waren (Drehung im Manifest, alte Oberfläche lehnte es ab). Deshalb vorgezogen vor Etappe 2c.

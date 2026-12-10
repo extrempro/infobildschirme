@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import { ereignis, flotteZeile, kennzahlen, syncStand, type FlotteRoh } from './flotte.ts';
+
+const now = Date.UTC(2027, 0, 13, 10, 0);
+
+function roh(over: Partial<FlotteRoh> = {}): FlotteRoh {
+  return {
+    id: '00000000-0000-4000-8000-000000000001',
+    nummer: 3,
+    name: 'Foyer',
+    gruppe: 'Gruppe A',
+    standort: 'Standort A',
+    bereich: 'Öffentlich',
+    letzter_heartbeat: new Date(now - 30_000),
+    messwerte: {
+      temperatur_c: 48.5,
+      speicher_belegt_prozent: 31,
+      signal_dbm: -60,
+      laufzeit_s: 7200,
+      manifest_version: 'a'.repeat(32),
+    },
+    update_ring: 1,
+    version: 'infobildschirme-agent/0.16.0',
+    zertifikat_gueltig_bis: new Date(now + 200 * 864e5),
+    update_version: null,
+    update_zustand: null,
+    manifest_version: 'a'.repeat(32),
+    gesperrt: false,
+    ...over,
+  };
+}
+
+describe('flotteZeile', () => {
+  it('online ohne Hinweise mit Messwerten und aktuellem Stand', () => {
+    const z = flotteZeile(roh(), now);
+    expect(z).toMatchObject({
+      kuerzel: 'S-03',
+      status: 'online',
+      statusText: 'Online',
+      version: '0.16.0',
+      ring: 1,
+      laufzeitS: 7200,
+      temperatur: 48.5,
+      sync: 'aktuell',
+      hinweise: [],
+    });
+  });
+
+  it('sammelt Hinweise: Temperatur, Update-Fehler, Zertifikat', () => {
+    const z = flotteZeile(
+      roh({
+        messwerte: { temperatur_c: 75 },
+        update_version: '0.16.1',
+        update_zustand: 'fehler',
+        zertifikat_gueltig_bis: new Date(now + 3 * 864e5),
+      }),
+      now,
+    );
+    expect(z.status).toBe('warnung');
+    expect(z.hinweise).toEqual([
+      'Temperatur 75 °C',
+      'Update 0.16.1 fehlgeschlagen',
+      'Gerätezertifikat läuft bald ab',
+    ]);
+    expect(z.sync).toBe('unbekannt');
+  });
+
+  it('offline, nie verbunden und gesperrt sind Hinweise', () => {
+    expect(
+      flotteZeile(roh({ letzter_heartbeat: new Date(now - 10 * 60_000) }), now).hinweise,
+    ).toContain('Keine Meldung seit mehr als 5 Minuten');
+    expect(flotteZeile(roh({ letzter_heartbeat: null }), now).hinweise).toEqual([
+      'Noch nie verbunden',
+    ]);
+    expect(flotteZeile(roh({ gesperrt: true }), now).hinweise).toContain('Gerät gesperrt');
+    expect(
+      flotteZeile(roh({ update_version: '0.16.1', update_zustand: 'zurueckgesetzt' }), now)
+        .hinweise,
+    ).toEqual(['Update 0.16.1 zurückgesetzt']);
+  });
+});
+
+describe('syncStand', () => {
+  it('vergleicht Manifest auf Server und Player', () => {
+    expect(syncStand('a', 'a')).toBe('aktuell');
+    expect(syncStand('a', 'b')).toBe('laedt');
+    expect(syncStand(null, 'b')).toBe('unbekannt');
+    expect(syncStand('a', undefined)).toBe('unbekannt');
+  });
+});
+
+describe('kennzahlen', () => {
+  it('zählt online (inkl. Warnung), Hinweise und offline', () => {
+    const k = kennzahlen([
+      flotteZeile(roh(), now),
+      flotteZeile(roh({ messwerte: { temperatur_c: 80 } }), now),
+      flotteZeile(roh({ letzter_heartbeat: null }), now),
+    ]);
+    expect(k).toEqual({ gesamt: 3, online: 2, mitHinweisen: 2, offline: 1 });
+  });
+});
+
+describe('ereignis', () => {
+  const basis = {
+    zeit: new Date(now),
+    anzeigename: '[Name IT]',
+    modul: 'bildschirme',
+    ergebnis: 'ok' as const,
+  };
+
+  it('Befehle mit Art und Ergebnis', () => {
+    expect(
+      ereignis({ ...basis, aktion: 'befehl_gesendet', details: { art: 'identifizieren' } }),
+    ).toMatchObject({ art: 'Befehl', text: '„Identifizieren“ gesendet', wer: '[Name IT]' });
+    expect(
+      ereignis({
+        ...basis,
+        anzeigename: null,
+        ergebnis: 'fehler',
+        aktion: 'befehl_ergebnis',
+        details: { art: 'neu_starten', status: 'nicht_zugestellt' },
+      }),
+    ).toMatchObject({ text: '„Player neu starten“ nicht zugestellt', fehler: true, wer: null });
+  });
+
+  it('Update-Ring und Unbekanntes', () => {
+    expect(
+      ereignis({
+        ...basis,
+        modul: 'updates',
+        aktion: 'ring_gesetzt',
+        details: { vorher: 2, nachher: 0 },
+      }),
+    ).toMatchObject({ art: 'Update', text: 'Update-Ring von 2 auf 0 gesetzt' });
+    expect(ereignis({ ...basis, aktion: 'etwas_neues', details: null })).toMatchObject({
+      art: 'Protokoll',
+      text: 'etwas neues',
+    });
+  });
+});

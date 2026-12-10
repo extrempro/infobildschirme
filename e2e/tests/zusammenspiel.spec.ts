@@ -119,7 +119,7 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
     .selectOption({ label: `${gruppe} (Öffentlich)` });
   await page.getByRole('button', { name: 'Koppeln' }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-  const bildschirmUrl = page.url();
+  const bildschirmUrl = new URL(page.url()).pathname;
 
   // 3. The agent fetches its certificate and connects to the gateway (mTLS): online.
   await expect.poll(async () => (await status()).zustand, { timeout: 30_000 }).toBe('bereit');
@@ -204,6 +204,19 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
       timeout: 20_000,
     },
   );
+
+  // 7b. Diagnose: the heartbeat of the real agent arrives as a sample of the curve, and the
+  // player reports the current manifest (heartbeat every 30 s).
+  await page.goto(`${bildschirmUrl}/diagnose`);
+  await expect(page.locator('.sg-chip').first()).toHaveText(/Online|Warnung/);
+  await expect(page.getByRole('figure', { name: /Speicher belegt · 24 Std\./ })).toContainText(
+    'Zuletzt',
+  );
+  await expect(async () => {
+    await page.goto(`${bildschirmUrl}/diagnose?reiter=wiedergabe`);
+    await expect(page.getByText('aktuell', { exact: true })).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 45_000 });
+  await page.goto(bildschirmUrl);
 
   // 8. Locked: the gateway drops the player; it keeps playing its last state.
   await page.getByRole('button', { name: 'Gerät sperren' }).click();
