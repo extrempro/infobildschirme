@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.33.1] – 2026-12-10
+
+### Hinzugefügt
+
+- **Favicon** für die Verwaltung: Bildschirm-Symbol auf der Akzentfarbe (SVG, dazu PNG für ältere Browser und Apple-Geräte).
+
 ## [0.33.0] – 2026-12-10
 
 ### Hinzugefügt

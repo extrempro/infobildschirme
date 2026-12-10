@@ -73,4 +73,16 @@ test.describe('Übersicht', () => {
       expect(overflow, path).toBe(false);
     }
   });
+
+  test('Favicon ist eingebunden und ohne Anmeldung abrufbar', async ({ page, request }) => {
+    await page.goto('/anmelden');
+    await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute(
+      'href',
+      /favicon\.svg$/,
+    );
+    for (const pfad of ['/favicon.svg', '/favicon-32.png', '/apple-touch-icon.png']) {
+      const r = await request.get(pfad);
+      expect(r.status(), pfad).toBe(200);
+    }
+  });
 });
