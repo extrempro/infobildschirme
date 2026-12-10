@@ -1,7 +1,8 @@
 // The player UI inside the admin UI (previews of the time travel and of the playlist
-// assistant, spec 9.1, 7.2): static files of the built UI and the agent's local interface,
-// answered by the server. Only for people with the right „Inhalte“, only contents they see
-// (Row Level Security), never an emergency.
+// assistant, spec 9.1, 7.2, and of one screen in the large view, spec 6.4): static files of
+// the built UI and the agent's local interface, answered by the server. Contents previews:
+// only with the right „Inhalte“, only contents the person sees (Row Level Security), never an
+// emergency. Screen preview: the screen's current manifest, files only from it.
 import { error, json } from '@sveltejs/kit';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -10,7 +11,7 @@ import type { Manifest } from '@infobildschirme/manifest';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { PoolClient } from 'pg';
 import { dateiAntwort } from './datei-antwort.ts';
-import { mitInhaltsKontext, requireRight } from './guard.ts';
+import { mitInhaltsKontext, mitKontext, requireRight, type Angemeldet } from './guard.ts';
 import { dateiPfad, medienPfad } from './medien/ablage.ts';
 import { playerWebPfad, type Format } from './vorschau.ts';
 
@@ -41,14 +42,78 @@ export type VorschauQuelle = (
   format: Format,
 ) => Promise<Manifest | null>;
 
+interface DateiZeile {
+  sha256: string;
+  mime: string;
+  groesse: string;
+}
+
+/** Who may open a preview and which files it may load. */
+export interface VorschauZugang {
+  recht: 'inhalte' | 'bildschirme';
+  /** File for the preview of the object `id`; null if it does not belong to it. */
+  datei: (c: PoolClient, sha: string, id: string) => Promise<DateiZeile | null>;
+  /** Version of the manifest, so the UI reloads it on a change; missing = fixed. */
+  version?: (c: PoolClient, id: string) => Promise<string | null>;
+}
+
+/**
+ * Contents previews: variants of the person's media, images of the API, fonts of the look.
+ */
+export const INHALTE: VorschauZugang = {
+  recht: 'inhalte',
+  datei: async (c, sha) =>
+    (
+      await c.query<DateiZeile>(
+        `SELECT d.sha256, d.mime, d.groesse::text AS groesse FROM dateien d
+          WHERE d.sha256 = $1
+            AND (EXISTS (SELECT 1 FROM medien_varianten v WHERE v.sha256 = d.sha256)
+                 OR EXISTS (SELECT 1 FROM spielplan_bilder b WHERE d.sha256 IN (b.quer, b.hoch))
+                 OR EXISTS (SELECT 1 FROM einstellungen e WHERE e.schluessel = 'darstellung'
+                             AND d.sha256 IN (e.wert -> 'schriften' ->> 'titel',
+                                              e.wert -> 'schriften' ->> 'text')))`,
+        [sha],
+      )
+    ).rows[0] ?? null,
+};
+
+/** One screen: files listed in its current manifest (visible with the screen, RLS). */
+export const BILDSCHIRM: VorschauZugang = {
+  recht: 'bildschirme',
+  datei: async (c, sha, id) =>
+    (
+      await c.query<DateiZeile>(
+        `SELECT d.sha256, d.mime, d.groesse::text AS groesse FROM dateien d
+          WHERE d.sha256 = $1
+            AND EXISTS (SELECT 1 FROM manifeste m WHERE m.bildschirm_id = $2
+                          AND m.inhalt::jsonb -> 'dateien' @> jsonb_build_array(jsonb_build_object('sha256', $1::text)))`,
+        [sha, id],
+      )
+    ).rows[0] ?? null,
+  version: async (c, id) =>
+    (
+      await c.query<{ version: string }>('SELECT version FROM manifeste WHERE bildschirm_id = $1', [
+        id,
+      ])
+    ).rows[0]?.version ?? null,
+};
+
+function imKontext<T>(
+  zugang: VorschauZugang,
+  a: Angemeldet,
+  fn: (c: PoolClient) => Promise<T>,
+): Promise<T> {
+  return zugang.recht === 'inhalte' ? mitInhaltsKontext(a, fn) : mitKontext(a, fn);
+}
+
 interface Parameter {
   id: string;
   format: string;
   pfad: string;
 }
 
-function pruefen(locals: App.Locals, params: Parameter) {
-  const a = requireRight(locals, 'inhalte');
+function pruefen(locals: App.Locals, params: Parameter, zugang: VorschauZugang) {
+  const a = requireRight(locals, zugang.recht);
   if (!z.uuid().safeParse(params.id).success) error(404, 'Nicht gefunden.');
   if (params.format !== 'quer' && params.format !== 'hoch') error(404, 'Nicht gefunden.');
   return { a, format: params.format as Format };
@@ -59,16 +124,20 @@ export async function vorschauGet(
   { locals, request }: Pick<RequestEvent, 'locals' | 'request'>,
   params: Parameter,
   quelle: VorschauQuelle,
+  zugang: VorschauZugang = INHALTE,
 ): Promise<Response> {
-  const { a, format } = pruefen(locals, params);
+  const { a, format } = pruefen(locals, params, zugang);
   const pfad = params.pfad;
 
   if (pfad === 'api/status') {
+    const version = zugang.version
+      ? await imKontext(zugang, a, (c) => zugang.version!(c, params.id))
+      : null;
     return json(
       {
         zustand: 'bereit',
         neu_laden: 0,
-        manifest_version: 'vorschau',
+        manifest_version: version ?? 'vorschau',
         logo: false,
         agent: 'vorschau',
       },
@@ -76,7 +145,7 @@ export async function vorschauGet(
     );
   }
   if (pfad === 'api/manifest') {
-    const m = await mitInhaltsKontext(a, (c) => quelle(c, params.id, format));
+    const m = await imKontext(zugang, a, (c) => quelle(c, params.id, format));
     if (!m) error(404, 'Nicht gefunden.');
     return json(m, { headers: { ...KOPF, 'Cache-Control': 'no-store' } });
   }
@@ -84,21 +153,7 @@ export async function vorschauGet(
     const sha = pfad.slice('medien/'.length);
     const root = medienPfad();
     if (!SHA.test(sha) || !root) error(404, 'Nicht gefunden.');
-    // Only files of contents the person sees: variants of their media, images of the API,
-    // fonts of the look.
-    const datei = await mitInhaltsKontext(a, async (c) => {
-      const r = await c.query<{ sha256: string; mime: string; groesse: string }>(
-        `SELECT d.sha256, d.mime, d.groesse::text AS groesse FROM dateien d
-          WHERE d.sha256 = $1
-            AND (EXISTS (SELECT 1 FROM medien_varianten v WHERE v.sha256 = d.sha256)
-                 OR EXISTS (SELECT 1 FROM spielplan_bilder b WHERE d.sha256 IN (b.quer, b.hoch))
-                 OR EXISTS (SELECT 1 FROM einstellungen e WHERE e.schluessel = 'darstellung'
-                             AND d.sha256 IN (e.wert -> 'schriften' ->> 'titel',
-                                              e.wert -> 'schriften' ->> 'text')))`,
-        [sha],
-      );
-      return r.rows[0] ?? null;
-    });
+    const datei = await imKontext(zugang, a, (c) => zugang.datei(c, sha, params.id));
     if (!datei) error(404, 'Nicht gefunden.');
     return dateiAntwort(
       dateiPfad(root, datei.sha256),
@@ -135,8 +190,9 @@ export async function vorschauGet(
 export async function vorschauPost(
   { locals }: Pick<RequestEvent, 'locals'>,
   params: Parameter,
+  zugang: VorschauZugang = INHALTE,
 ): Promise<Response> {
-  pruefen(locals, params);
+  pruefen(locals, params, zugang);
   if (params.pfad !== 'api/lebenszeichen') error(404, 'Nicht gefunden.');
   return new Response(null, { status: 204, headers: KOPF });
 }

@@ -63,7 +63,8 @@
   <StatusChip status={b.status} text={b.statusText} />
 </div>
 <p class="einleitung">
-  {b.kuerzel} · {b.gruppe ?? 'ohne Gruppe'} · {b.standort}{#if data.darfDiagnose}
+  {b.kuerzel} · {b.gruppe ?? 'ohne Gruppe'} · {b.standort} ·
+  <a href={`/bildschirme/${b.id}/gross`}>Großansicht</a>{#if data.darfDiagnose}
     · <a href={`/bildschirme/${b.id}/diagnose`}>Diagnose öffnen</a>{/if}
 </p>
 

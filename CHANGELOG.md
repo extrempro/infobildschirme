@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.32.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Großansicht** eines Bildschirms: Vorschau mit dem aktuellen Manifest (wechselt von selbst) und für die IT der letzte Screenshot mit „Neuen Screenshot anfordern“. Daneben, was gerade läuft, was als Nächstes kommt, und Hinweise; Blättern zum vorigen und nächsten Bildschirm.
+- **Wand:** Die Seite Bildschirme zeigt die Bildschirme wahlweise als Kacheln im richtigen Format mit Status und gemeldetem Inhalt.
+
 ## [0.31.0] – 2026-12-10
 
 ### Hinzugefügt
