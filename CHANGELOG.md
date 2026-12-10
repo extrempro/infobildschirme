@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.27.0] – 2026-12-10
+
+### Hinzugefügt
+
+- **Warnung bei übersprungenen Vorlagen-Folien:** Die Prüfung einer Gruppe, der Schritt „Prüfen“ im Playlist-Assistenten und die Seite der Playlist melden, wenn eine Folie „Produktion im Fokus“ in einer Gruppe keine Termine bekommt (keine passende Anzeigegruppe in den nächsten 30 Tagen) und deshalb übersprungen wird – und wenn eine Gruppe mit Vorlagen-Folien gar keine Anzeigegruppe zeigt.
+
 ## [0.26.0] – 2026-12-10
 
 ### Hinzugefügt

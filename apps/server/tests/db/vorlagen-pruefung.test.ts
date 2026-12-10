@@ -1,0 +1,114 @@
+// Template slides per group (decision 12/2026): which groups get no dates for a "Fokus" slide.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { withContext, type DbContext } from '../../src/lib/server/db/context.ts';
+import { addVorlage, createEintraege, createPlaylist } from '../../src/lib/server/inhalte.ts';
+import { vorlagenHinweise, vorlagenZeilen } from '../../src/lib/server/vorlagen-pruefung.ts';
+import { gruppenPlan, pruefen } from '../../src/lib/server/zeitplan-ansicht.ts';
+import { createTestDb, type TestDb } from './setup.ts';
+
+const red = { id: '00000000-0000-4000-8000-000000000002', anzeigename: '[Name Redaktion]' };
+let db: TestDb;
+let bereich: string;
+let passend: string;
+let andere: string;
+let ohne: string;
+let playlist: string;
+const inB = <T>(fn: Parameters<typeof withContext<T>>[2]) =>
+  withContext(db.appPool, { bereiche: [bereich], voll: false, standorte: [] } as DbContext, fn);
+
+beforeAll(async () => {
+  db = await createTestDb();
+  bereich = (
+    await db.owner.query<{ id: string }>("SELECT id FROM bereiche WHERE kuerzel = 'intern'")
+  ).rows[0]!.id;
+  const g = await db.owner.query<{ id: string; name: string }>(
+    `INSERT INTO gruppen (bereich_id, name, anzeigegruppen) VALUES
+       ($1, 'Gruppe A', '{Anzeigegruppe 1}'), ($1, 'Gruppe B', '{Anzeigegruppe 2}'),
+       ($1, 'Gruppe C', '{}')
+     RETURNING id, name`,
+    [bereich],
+  );
+  const id = (n: string) => g.rows.find((r) => r.name === n)!.id;
+  passend = id('Gruppe A');
+  andere = id('Gruppe B');
+  ohne = id('Gruppe C');
+  const prod = await db.owner.query<{ id: string }>(
+    `INSERT INTO spielplan_produktionen (schluessel, titel) VALUES (md5('pruef-x'), 'Produktion X')
+     RETURNING id`,
+  );
+  // One date for display group 1 in the window, one for group 2 beyond it.
+  await db.owner.query(
+    `INSERT INTO spielplan_termine (auff_nr, produktion_id, beginn, spielstaette, anzeigegruppen)
+     VALUES ('p1', $1, now() + interval '2 days', 'Spielstätte A', '{Anzeigegruppe 1}'),
+            ('p2', $1, now() + interval '40 days', 'Spielstätte A', '{Anzeigegruppe 2}')`,
+    [prod.rows[0]!.id],
+  );
+  const p = await inB((c) =>
+    createPlaylist(c, { bereichId: bereich, name: 'Im Fokus', ausrichtung: 'beides' }, red, null),
+  );
+  playlist = p.id;
+  await inB((c) =>
+    addVorlage(
+      c,
+      playlist,
+      {
+        vorlage: 'fokus',
+        produktion: prod.rows[0]!.id,
+        termine: 3,
+        bild: false,
+        leer: 'ueberspringen',
+        titel: null,
+        untertitel: null,
+      },
+      red,
+      null,
+    ),
+  );
+  await inB((c) =>
+    createEintraege(
+      c,
+      [passend, andere, ohne],
+      {
+        playlistId: playlist,
+        art: 'fest',
+        tage: [1, 2, 3, 4, 5, 6, 7],
+        von: '08:00',
+        bis: '18:00',
+      },
+      red,
+      null,
+    ),
+  );
+});
+
+afterAll(async () => {
+  await db?.drop();
+});
+
+describe('Vorlagen-Folien je Gruppe', () => {
+  it('zählt nur Termine der Anzeigegruppen der Gruppe im Fenster', async () => {
+    const z = await inB((c) => vorlagenZeilen(c, [playlist]));
+    expect(z.map((x) => [x.gruppe, x.anzeigegruppen, x.termine])).toEqual([
+      ['Gruppe A', 1, 1],
+      ['Gruppe B', 1, 0],
+      ['Gruppe C', 0, 0],
+    ]);
+    const h = vorlagenHinweise(z);
+    expect(h.map((x) => [x.gruppe_id, x.folie_id === null])).toEqual([
+      [andere, false],
+      [ohne, true],
+    ]);
+  });
+
+  it('die Prüfung der Gruppe nennt die übersprungene Folie', async () => {
+    const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(
+      new Date(),
+    );
+    const gp = await inB((c) => gruppenPlan(c, andere, heute, heute));
+    const h = pruefen(gp!, []).filter((x) => x.art === 'vorlage');
+    expect(h).toHaveLength(1);
+    expect(h[0]!.text).toContain('wird in der Gruppe „Gruppe B“ übersprungen');
+    const ok = await inB((c) => gruppenPlan(c, passend, heute, heute));
+    expect(pruefen(ok!, []).filter((x) => x.art === 'vorlage')).toEqual([]);
+  });
+});

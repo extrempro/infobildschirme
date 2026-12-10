@@ -18,6 +18,7 @@ import {
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
 import { VORLAGEN } from '#lib/server/vorlagen.ts';
+import { vorlagenHinweise, vorlagenZeilen } from '#lib/server/vorlagen-pruefung.ts';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -56,9 +57,10 @@ function id(params: { id: string }): string {
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   const a = requireRight(locals, 'inhalte');
-  const { p, medien } = await mitInhaltsKontext(a, async (c) => ({
+  const { p, medien, gruppenHinweise } = await mitInhaltsKontext(a, async (c) => ({
     p: await getPlaylist(c, id(params)),
     medien: await listMedien(c),
+    gruppenHinweise: vorlagenHinweise(await vorlagenZeilen(c, [params.id])),
   }));
   if (!p) error(404, 'Diese Playlist gibt es nicht.');
   return {
@@ -83,10 +85,17 @@ export const load: PageServerLoad = async ({ locals, params }) => {
         querformat: f.querformat,
         hochformat: f.hochformat,
         vorlage: f.vorlage,
-        hinweise: vorlageHinweise(f),
+        hinweise: [
+          ...vorlageHinweise(f),
+          // Per group, unless the slide has no upcoming dates at all (said above).
+          ...(f.produktion_termine === 0
+            ? []
+            : gruppenHinweise.filter((h) => h.folie_id === f.id).map((h) => h.text)),
+        ],
       })),
       eintraege: p.eintraege,
     },
+    gruppenHinweise: gruppenHinweise.filter((h) => h.folie_id === null).map((h) => h.text),
     medien: medien
       .filter((m) => m.bereich_id === p.bereich_id && m.status !== 'fehler')
       .map((m) => ({ id: m.id, name: m.name, kuerzel: medienKuerzel(m.nummer), art: m.art })),

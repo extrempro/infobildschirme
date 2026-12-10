@@ -88,6 +88,9 @@
     </span>
   </div>
 {/if}
+{#each data.gruppenHinweise as h (h)}
+  <div class="sg-notice sg-notice--warn abstand"><span>{h}</span></div>
+{/each}
 <div role="status" class:vh={!inArbeit}>
   {#if inArbeit}
     <div class="sg-notice sg-notice--info abstand">

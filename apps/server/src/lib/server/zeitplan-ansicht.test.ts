@@ -55,6 +55,7 @@ function gp(eintraege: EintragZeile[], teil: Partial<GruppenPlan> = {}): Gruppen
     playlists: new Map([['p1', playlist()]]),
     ausnahmen: new Map(),
     bildschirme: [{ kuerzel: 'S-01', name: 'Stele', ausrichtung: 'hoch' }],
+    vorlagen: [],
     ...teil,
   };
   g.plan.eintraege = eintraege.map((e) =>
