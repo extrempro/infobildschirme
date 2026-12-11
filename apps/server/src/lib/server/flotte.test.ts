@@ -289,7 +289,7 @@ describe('versionHinweisText', () => {
       '3 Folien nicht gezeigt, 2 Zeitplan-Einträge ausgelassen: braucht Player ab 0.40.0',
     );
     expect(versionHinweisText({ ...h, vereinfacht: true })).toBe(
-      'Folien vereinfacht: vollständig ab Player 0.40.0',
+      'Anzeige vereinfacht: vollständig ab Player 0.40.0',
     );
     expect(versionHinweisText({ ...h, folien: 1, leer: true })).toBe(
       'Zeigt nur den Rückfall: Inhalte brauchen Player ab 0.40.0',

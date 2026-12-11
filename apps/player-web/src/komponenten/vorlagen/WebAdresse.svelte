@@ -32,8 +32,9 @@
     margin-left: auto;
   }
   .qr {
-    width: calc(120 * var(--px));
-    height: calc(120 * var(--px));
+    /* in the foot zone no taller than the bar (--qr-max) */
+    width: min(calc(120 * var(--px)), var(--qr-max, 100cqh));
+    height: min(calc(120 * var(--px)), var(--qr-max, 100cqh));
     flex-shrink: 0;
   }
   .fuss {

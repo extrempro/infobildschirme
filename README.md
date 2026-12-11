@@ -10,7 +10,7 @@ Eigene Anwendung für Infobildschirme: Ein Server (SvelteKit, PostgreSQL) verwal
 - **Entscheidungen:** [`docs/entscheidungen.md`](docs/entscheidungen.md)
 - **Nachweise:** [Barrierefreiheit](docs/a11y-wcag22.md) · [Gebrauchstauglichkeit](docs/usability-iso9241.md) · [Sicherheit](docs/security/asvs-l2.md) · [Datenschutz](docs/datenschutz.md)
 
-> **Stand:** Etappen 1 und 3 umgesetzt, Etappe 2 bis auf Layouts und Zonen (Version 0.46.0); die Player laufen mit dem aktuellen Image. Offen sind Layouts und Zonen, Etappe 4 (Bereiche Intern und C, weitere Vorlagen) und Etappe 5 (Rollout, Version 1.0) – siehe [Spec, Abschnitt 19](docs/spec.md#19-etappen). Bericht zu Etappe 1: [docs/etappe-1-bericht.md](docs/etappe-1-bericht.md).
+> **Stand:** Etappen 1 bis 3 umgesetzt (Version 0.47.0); die Player laufen mit dem aktuellen Image. Offen sind Etappe 4 (Bereiche Intern und C, weitere Vorlagen) und Etappe 5 (Rollout, Version 1.0) – siehe [Spec, Abschnitt 19](docs/spec.md#19-etappen). Bericht zu Etappe 1: [docs/etappe-1-bericht.md](docs/etappe-1-bericht.md).
 
 ## Aufbau
 

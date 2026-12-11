@@ -17,12 +17,15 @@
     playlist,
     manifest,
     logo = false,
+    ausrichtung,
     onleer,
     onfolie,
   }: {
     playlist: Playlist;
     manifest: Manifest;
     logo?: boolean;
+    /** Orientation of the zone the slides play in (spec 7.3); default: the screen's. */
+    ausrichtung?: 'quer' | 'hoch';
     onleer: () => void;
     /** Position of the slide now shown (from 0), for the life sign (diagnosis). */
     onfolie?: (index: number) => void;
@@ -31,7 +34,7 @@
   /** Templates follow the clock (dates that have passed disappear). */
   const UHR_MS = 15_000;
   let uhr = $state(jetzt());
-  const hoch = $derived(manifest.bildschirm.ausrichtung === 'hoch');
+  const hoch = $derived((ausrichtung ?? manifest.bildschirm.ausrichtung) === 'hoch');
   const zone = $derived(manifest.bildschirm.zeitzone);
 
   /** Next slide after `index` that can be shown now; null = none. */

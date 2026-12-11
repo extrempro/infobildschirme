@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.47.0] – 2026-12-11
+
+### Hinzugefügt
+
+- **Layouts und Zonen** (Abschluss von Etappe 2): unter Bildschirme › Layouts je Gruppe *Vollbild*, *Vollbild + Fußleiste*, *Haupt + Seitenleiste* oder *Medien + Infos*. Die Seitenleiste zeigt *Heute im Spielplan*, *Uhr und Datum* oder *die nächsten Tage*, die Fußleiste nach Wahl Uhr und Datum, die nächste Vorstellung heute, die Web-Adresse mit QR-Code und das Logo. Vorschau quer und hoch mit der echten Player-Oberfläche. Vorlagen und Medien passen sich der Hauptzone an. Braucht Player ab 0.47.0; ältere spielen weiter Vollbild und erscheinen mit Hinweis in der Flotte.
+
 ## [0.46.0] – 2026-12-11
 
 ### Geändert

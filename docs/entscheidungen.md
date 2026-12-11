@@ -2,6 +2,16 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Layouts und Zonen (Abschluss Etappe 2)
+
+- **Inhalte (abgestimmt):** Fußleiste mit Uhr und Datum, nächster Vorstellung heute, Web-Adresse mit QR-Code und Logo, frei kombinierbar; Seitenleiste im Bereich Öffentlich mit *Heute im Spielplan*, *Uhr und Datum* oder *Nächste Vorstellungen der Woche*. Intern und Bereich C folgen mit Etappe 4. Kein Laufband (Bewegungsregel).
+- **Layout fest je Gruppe** (abgestimmt, wie in der Spec), kein Wechsel je Zeitplan-Eintrag.
+- **Spalten an `gruppen` statt Tabelle `layouts`:** Es gibt vier feste Layouts ohne eigene Namen oder Zonen; eine Tabelle hätte nur Verweise und Umwege gebracht. Die Datenbank prüft die Werte (CHECK).
+- **Alles passt sich der Zone an** (abgestimmt): Jede Zone ist ein Größen-Container (`container-type: size`), `--px` rechnet mit `100cqmin` statt `100vmin`, der Sicherheitsrand der Vorlagen mit `cqw`/`cqh`. Außerhalb eines Containers entsprechen die Einheiten dem Bildschirm, ohne Layout ändert sich also nichts. Seiten- und Fußleiste behalten den Maßstab des Bildschirms (Mindestschrift nach Leseabstand), nur die Hauptzone skaliert.
+- **„Medien + Infos“ dreht die Hauptzone** (`hauptAusrichtung` im Manifest-Paket, gemeinsam für Server und Player): Eine halbe Querfläche ist fast quadratisch und hochkant besser genutzt, eine halbe Stele quer. Der Server wählt danach Medienfassung, Produktionsbild und passende Playlists.
+- **Adresse nur einmal:** Zeigt die Fußleiste die Web-Adresse, lassen Fokus und Monatsspielplan ihre eigene weg (Svelte-Kontext der Zonen).
+- **Notfall, Abschaltzeit und Rückfall bleiben bildschirmfüllend:** Der Rückfall soll nie halb leer wirken, der Notfall muss alles überdecken.
+
 ## 2026-12 – Monatsspielplan auffüllen, Seitenkreis, QR-Code, Fokus-Titel
 
 - **Auffüllen statt fester 7-Tage-Regel** (abgestimmt): Die feste Regel war ein grober Ersatz für „die Seite ist zu leer“ und half Mitte des Monats nicht. Der Player misst die Seiten ohnehin; er rechnet erst bis Monatsende und füllt nur die letzte Seite, wenn sie unter zwei Dritteln liegt – bis sie voll ist, weil eine zu 70 % gefüllte Seite genauso halb leer wirkt. Ganze Tage, damit ein Tag nie auf zwei Seiten steht.

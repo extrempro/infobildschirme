@@ -26,8 +26,9 @@ body {
 }
 
 :root {
-  /* 1 design pixel at 1080 px short edge */
-  --px: calc(100vmin / 1080);
+  /* 1 design pixel at 1080 px short edge – of the screen, or of the zone (size container,
+     spec 7.3): outside a container 100cqmin is the small viewport. */
+  --px: calc(100cqmin / 1080);
 }
 
 /* Start screen from index.html; App.svelte removes it after the first answer of the agent. */

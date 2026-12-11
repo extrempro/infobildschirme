@@ -6,9 +6,11 @@
   // Never text on the image; the title steps down (112 → 92 → 72 px) instead of being cut;
   // dates: as many as fit, then „+ N“. Series above the title, „Störer“ as a badge at the top
   // of the dates column (in the text when there is no column).
-  import { tick } from 'svelte';
+  import { getContext, tick } from 'svelte';
   import { titelStufe, titelText, type FokusDaten } from '../../lib/vorlagen.ts';
   import WebAdresse from './WebAdresse.svelte';
+  import { WEB_IM_FUSS } from '../../lib/zonen.ts';
+  const webImFuss = getContext<(() => boolean) | undefined>(WEB_IM_FUSS);
 
   let { daten, hoch, logo }: { daten: FokusDaten; hoch: boolean; logo: boolean } = $props();
 
@@ -209,7 +211,7 @@
         </div>
       {/if}
     </div>
-    {#if daten.fuss}
+    {#if daten.fuss && !webImFuss?.()}
       <WebAdresse adresse={daten.fuss} qr={daten.qr} />
     {/if}
   </div>
@@ -258,7 +260,7 @@
   .nachweis {
     position: absolute;
     left: 100%;
-    bottom: 5vh;
+    bottom: 5cqh;
     padding-left: calc(8 * var(--px));
     writing-mode: vertical-rl;
     transform: rotate(180deg);
@@ -269,7 +271,7 @@
   }
   .hoch .nachweis {
     left: auto;
-    right: 5vw;
+    right: 5cqw;
     bottom: auto;
     top: 100%;
     padding: calc(6 * var(--px)) 0 0;
@@ -281,14 +283,14 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    padding: calc(56 * var(--px)) 5vw 5vh calc(44 * var(--px));
+    padding: calc(56 * var(--px)) 5cqw 5cqh calc(44 * var(--px));
     gap: calc(40 * var(--px));
   }
   .hoch .inhalt {
-    padding: calc(56 * var(--px)) 5vw 5vh;
+    padding: calc(56 * var(--px)) 5cqw 5cqh;
   }
   .ohne-bild .inhalt {
-    padding-left: 5vw;
+    padding-left: 5cqw;
   }
 
   .kopf {

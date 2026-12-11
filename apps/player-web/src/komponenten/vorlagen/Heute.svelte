@@ -75,7 +75,7 @@
     inset: 0;
     display: flex;
     flex-direction: column;
-    padding: 5vh 5vw;
+    padding: 5cqh 5cqw;
     background: var(--screen-ground);
     color: var(--screen-ink);
   }
