@@ -2,6 +2,13 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Layout der Gruppe entfällt (0.53.0)
+
+- **Zonen gehören zur Folie, nicht zur Gruppe** (abgestimmt): Das Layout der Gruppe wirkte auf alle Folien. Vorlagen aus der API (Fokus, Monatsspielplan …) bringen aber eigenen Kopf, Fuß, Adresse und QR-Code mit; in einer Zone wurden sie nur kleiner, Teile standen doppelt (dafür gab es eine Ausnahme für die Adresse). Künftig gestaltet die Redaktion Zonen auf einer eigenen Folienart „Seite“ (eigene Sammlung, wie Medien in Playlists nutzbar); alles andere läuft im Vollbild.
+- **Jetzt schon entfernt** (Wunsch des Auftraggebers), nicht erst mit den Seiten: Bis dahin zeigen Gruppen mit Seiten- oder Fußleiste Vollbild.
+- **Manifest behält `layout: vollbild`:** Player 0.47.0 bis 0.52.0 verlangen das Feld; neuere ignorieren es. Andere Werte lehnt das Schema ab.
+- **Geplante Vorlage „Hinweis“ entfällt:** Ein Hinweis wird eine Seite mit Text. **Vorlage „Heute“** entfällt mit den Seiten (wird dann Baustein; bestehende Folien werden zu Seiten umgewandelt).
+
 ## 2026-12 – Übersicht (0.52.0)
 
 - **Zeitleiste statt Tabelle** (abgestimmt): Die Redaktion fragt eher „wann läuft heute was“ als „was läuft jetzt“. Die Leiste nutzt dieselbe Berechnung wie die Woche und der Player (`tagesVerlauf`), kann also nichts anderes zeigen. Fester Ausschnitt **6 bis 24 Uhr** (abgestimmt), damit Gruppen vergleichbar sind; an Tagen der Zeitumstellung wird auf die Wanduhr umgerechnet.

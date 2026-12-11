@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.53.0] – 2026-12-11
+
+### Entfernt
+
+- **Layouts und Zonen je Gruppe** (Bildschirme › Layouts): Alle Gruppen spielen im Vollbild. Zonen kommen als eigene Folienart „Seite“ zurück, die du wie ein Bild oder Video in Playlists einfügst.
+
 ## [0.52.0] – 2026-12-11
 
 ### Hinzugefügt

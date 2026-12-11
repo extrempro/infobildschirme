@@ -13,8 +13,6 @@
   import Notfall from './komponenten/Notfall.svelte';
   import Rueckfall from './komponenten/Rueckfall.svelte';
   import Wiedergabe from './komponenten/Wiedergabe.svelte';
-  import Zonen from './komponenten/Zonen.svelte';
-  import { hauptAusrichtung } from '@infobildschirme/manifest';
   import {
     lebenszeichen,
     manifestHolen,
@@ -146,26 +144,16 @@
   <!-- Shutdown time: nothing; the agent switches the display off. -->
   <div class="aus" data-testid="aus"></div>
 {:else if playlist}
-  {#snippet spielen()}
-    {#key `${playlistSchluessel(playlist)}#${versuch}`}
-      <Wiedergabe
-        {playlist}
-        manifest={manifest!}
-        {logo}
-        ausrichtung={hauptAusrichtung(manifest!.layout.art, manifest!.bildschirm.ausrichtung)}
-        onleer={leer}
-        onfolie={(i) => (folieIndex = i)}
-      />
-    {/key}
-  {/snippet}
-  {#if manifest!.layout.art === 'vollbild'}
-    {@render spielen()}
-  {:else}
-    <!-- Layout with zones (spec 7.3); emergency and shutdown time stay full screen. -->
-    <Zonen manifest={manifest!} layout={manifest!.layout} {jetzt} {logo}>
-      {@render spielen()}
-    </Zonen>
-  {/if}
+  {#key `${playlistSchluessel(playlist)}#${versuch}`}
+    <Wiedergabe
+      {playlist}
+      manifest={manifest!}
+      {logo}
+      ausrichtung={manifest!.bildschirm.ausrichtung}
+      onleer={leer}
+      onfolie={(i) => (folieIndex = i)}
+    />
+  {/key}
 {:else}
   <Rueckfall {jetzt} zeitzone={manifest?.bildschirm.zeitzone ?? ZEITZONE} {logo} />
 {/if}

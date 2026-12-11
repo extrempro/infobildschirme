@@ -45,14 +45,10 @@ export async function vorschauManifest(
     abschalt_wochenende: boolean;
     abschalt_verlaengern: boolean;
     anzeigegruppen: string[];
-    layout: BildschirmZeile['layout'];
-    layout_seite: BildschirmZeile['layout_seite'];
-    layout_fuss: string[];
   }>(
     `SELECT to_char(abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(abschalt_bis, 'HH24:MI') AS abschalt_bis,
-            abschalt_wochenende, abschalt_verlaengern, anzeigegruppen,
-            layout, layout_seite, layout_fuss
+            abschalt_wochenende, abschalt_verlaengern, anzeigegruppen
        FROM gruppen WHERE id = $1`,
     [gruppeId],
   );
