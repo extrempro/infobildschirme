@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.48.0] – 2026-12-11
+
+### Hinzugefügt
+
+- **Live-Vorschau** in der Seitenleiste der Bildschirm-Liste und in jeder Kachel der Wand: die echte Player-Oberfläche mit dem Manifest des Bildschirms, solange er meldet. Auf der Wand stehen Videos still (erstes Bild), und nur sichtbare Kacheln laufen.
+
 ## [0.47.0] – 2026-12-11
 
 ### Hinzugefügt

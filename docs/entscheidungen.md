@@ -2,6 +2,13 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Live-Vorschau in Liste und Wand
+
+- **Soll statt Ist** (abgestimmt): die Player-Oberfläche mit dem Manifest des Bildschirms, wie in der Großansicht; keine regelmäßigen Screenshots (Netz, Speicher, nur IT).
+- **Nur sichtbare Rahmen laufen** (`IntersectionObserver`, 200 px Vorlauf): Ein Rahmen entsteht, wenn die Kachel in den sichtbaren Bereich kommt, und verschwindet beim Wegscrollen.
+- **Wand mit stehenden Videos** (`?standbild` an der Vorschau): Videos laden nur die Metadaten und zeigen das erste Bild, die Folie wechselt nach ihrer Dauer. Zwanzig gleichzeitig dekodierte Videos würden Tablet und Browser spürbar ausbremsen.
+- **Kachel ohne verschachtelte Bedienelemente:** Der Rahmen liegt neben dem Link, der Link deckt die ganze Kachel über `::after` ab (iframe im Link wäre ungültig).
+
 ## 2026-12 – Layouts und Zonen (Abschluss Etappe 2)
 
 - **Inhalte (abgestimmt):** Fußleiste mit Uhr und Datum, nächster Vorstellung heute, Web-Adresse mit QR-Code und Logo, frei kombinierbar; Seitenleiste im Bereich Öffentlich mit *Heute im Spielplan*, *Uhr und Datum* oder *Nächste Vorstellungen der Woche*. Intern und Bereich C folgen mit Etappe 4. Kein Laufband (Bewegungsregel).

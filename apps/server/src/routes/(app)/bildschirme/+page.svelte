@@ -3,6 +3,7 @@
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
+  import LiveVorschau from '#lib/components/LiveVorschau.svelte';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import { datum, datumZeit } from '#lib/format.ts';
   import { toast } from '#lib/toast.svelte.ts';
@@ -32,6 +33,8 @@
   /** Label above the content in the dark frame. */
   const rahmen = (b: PageData['bildschirme'][number]) =>
     b.notfall ? 'Notfall' : b.meldet ? 'Jetzt' : 'Letzter Stand';
+  /** Live preview while the screen reports and has a manifest; else the dark frame. */
+  const live = (b: PageData['bildschirme'][number]) => data.vorschau && b.manifest && b.meldet;
 
   const zusammenfassung = $derived.by(() => {
     const n = data.bildschirme.length;
@@ -139,9 +142,18 @@
   <p class="sg-meta abstand">Alle Bildschirme auf einen Blick – Klick öffnet die Großansicht.</p>
   <ul class="wand" aria-label="Bildschirme als Wand">
     {#each data.bildschirme as b (b.id)}
-      <li>
-        <a class="kachel" href={gross(b.id)}>
-          <span class="kachel-flaeche">{@render anzeige(b, false)}</span>
+      <li class="kachel">
+        <span class="kachel-flaeche">
+          {#if live(b)}
+            <span class="kachel-live" class:hoch={b.ausrichtung === 'hoch'}>
+              <LiveVorschau id={b.id} ausrichtung={b.ausrichtung} name={b.name} standbild />
+              <span class="kachel-label">{rahmen(b)}</span>
+            </span>
+          {:else}
+            {@render anzeige(b, false)}
+          {/if}
+        </span>
+        <a class="kachel-link" href={gross(b.id)}>
           <span class="kachel-kopf">
             <strong>{b.name}</strong>
             <StatusChip status={b.status} text={b.statusText} />
@@ -205,7 +217,23 @@
         <StatusChip status={sel.status} text={sel.statusText} />
         <h2 id="sel-titel">{sel.name}</h2>
         <p class="sg-meta">{sel.kuerzel} · {sel.standort} · {sel.gruppe ?? 'ohne Gruppe'}</p>
-        <div class="vorschau">{@render anzeige(sel, true)}</div>
+        <div class="vorschau">
+          {#if live(sel)}
+            <div class="live-rahmen" class:hoch={sel.ausrichtung === 'hoch'}>
+              {#key sel.id}
+                <LiveVorschau id={sel.id} ausrichtung={sel.ausrichtung} name={sel.name} />
+              {/key}
+            </div>
+            <p class="live-text">
+              <span class="anzeige-label">{rahmen(sel)} · {format(sel.ausrichtung)}</span>
+              {sel.laeuft ?? 'Keine Meldung'}{#if sel.folie}<span class="sg-meta">
+                  · {sel.folie}
+                </span>{/if}
+            </p>
+          {:else}
+            {@render anzeige(sel, true)}
+          {/if}
+        </div>
         <dl class="fakten">
           <dt>Auflösung</dt>
           <dd>{sel.aufloesung}</dd>
@@ -459,19 +487,68 @@
     gap: var(--space-3);
   }
   .kachel {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    height: 100%;
     box-sizing: border-box;
     padding: var(--space-3);
     border-radius: var(--radius-xl);
     background: var(--surface-card);
     color: var(--ink);
+  }
+  /* The link covers the whole tile (the preview frame stays outside the link). */
+  .kachel-link {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    color: inherit;
     text-decoration: none;
   }
-  .kachel:hover .kachel-kopf strong {
+  .kachel-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-xl);
+  }
+  .kachel-link:hover strong {
     text-decoration: underline;
+  }
+  .kachel-live {
+    position: relative;
+    width: 100%;
+  }
+  .kachel-live.hoch {
+    width: auto;
+    height: 100%;
+    aspect-ratio: 9 / 16;
+  }
+  .kachel-label {
+    position: absolute;
+    left: var(--space-1);
+    top: var(--space-1);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-md);
+    background: var(--ink);
+    color: var(--ink-inverse);
+    font-size: var(--type-chip-size);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .live-rahmen {
+    width: 100%;
+  }
+  .live-rahmen.hoch {
+    width: 46%;
+    margin: 0 auto;
+  }
+  .live-text {
+    margin: var(--space-2) 0 0;
+  }
+  .live-text .anzeige-label {
+    display: block;
+    color: var(--ink-muted);
   }
   .kachel-flaeche {
     display: flex;
