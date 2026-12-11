@@ -24,7 +24,7 @@
     onseiten?: (n: number) => void;
   } = $props();
 
-  const spaltenZahl = $derived(hoch ? 2 : 3);
+  const spaltenZahl = $derived(hoch ? 1 : 3);
   let flaecheEl = $state<HTMLElement>();
   let messungEl = $state<HTMLElement>();
   let seiten = $state<MonatSpalte[][] | null>(null);
@@ -86,16 +86,16 @@
 
 {#snippet zeile(z: MonatDaten['zeilen'][number], mitTag: boolean)}
   <div class="tag" class:wochenende={z.wochenende}>{mitTag ? z.tagText : ''}</div>
+  <div class="zeit">{z.uhrzeit}</div>
   <div class="eintrag">
-    <p class="meta">
-      <span class="zeit">{z.uhrzeit}</span>
-      {#if z.sparte}<span class="sparte">{z.sparte}</span>{/if}
-      {#if z.preis}<span class="preis">{z.preis}</span>{/if}
-    </p>
     {#if z.oberzeile}<p class="oberzeile">{z.oberzeile}</p>{/if}
     <p class="titel">{z.titel}</p>
     {#if z.untertitel}<p class="untertitel">{z.untertitel}</p>{/if}
     {#if z.ort}<p class="ort">{z.ort}</p>{/if}
+  </div>
+  <div class="rechts">
+    {#if z.sparte}<span class="sparte">{z.sparte}</span>{/if}
+    {#if z.preis}<span class="preis">{z.preis}</span>{/if}
   </div>
 {/snippet}
 
@@ -127,7 +127,7 @@
         <div class="spalte" bind:this={messungEl}>
           <h2 class="monatskopf" data-mess-monat>{daten.zeilen[0]!.monatName}</h2>
           {#each daten.zeilen as z (z.id)}
-            <div class="zeile" data-mess-zeile>{@render zeile(z, true)}</div>
+            <div class="zeile tagbeginn" data-mess-zeile>{@render zeile(z, true)}</div>
           {/each}
         </div>
       </div>
@@ -139,7 +139,7 @@
                 {#if t.art === 'monat'}
                   <h2 class="monatskopf">{t.text}</h2>
                 {:else}
-                  <div class="zeile" data-termin={t.zeile.id}>
+                  <div class="zeile" class:tagbeginn={t.mitTag} data-termin={t.zeile.id}>
                     {@render zeile(t.zeile, t.mitTag)}
                   </div>
                 {/if}
@@ -168,10 +168,10 @@
             />
           </svg>
         {/key}
-        Seite {seite + 1} von {seiten!.length}
+        {seite + 1} / {seiten!.length}
       </p>
     {/if}
-    {#if daten.fuss && !webImFuss?.()}<WebAdresse adresse={daten.fuss} qr={daten.qr} />{/if}
+    {#if daten.fuss && !webImFuss?.()}<WebAdresse adresse={daten.fuss} qr={daten.qr} klein />{/if}
   </div>
 </div>
 
@@ -263,61 +263,103 @@
     border-top: calc(2 * var(--px)) solid var(--screen-ink);
     border-bottom: calc(2 * var(--px)) solid var(--screen-ink);
   }
+  /* One entry: landscape day | time + right info, entry below; portrait day | time | entry |
+     right info. A line only where a new day starts (calmer than one per entry). */
   .zeile {
     display: grid;
-    grid-template-columns: calc(104 * var(--px)) minmax(0, 1fr);
+    grid-template-columns: calc(96 * var(--px)) calc(96 * var(--px)) minmax(0, 1fr) auto;
+    grid-template-areas: 'tag zeit eintrag rechts';
     column-gap: calc(16 * var(--px));
-    padding-bottom: calc(14 * var(--px));
-    border-bottom: calc(1 * var(--px)) solid var(--screen-ink);
+    padding-top: calc(12 * var(--px));
     break-inside: avoid;
   }
+  .zeile.tagbeginn {
+    border-top: calc(1 * var(--px)) solid var(--line-control);
+  }
+  .monatskopf + .zeile {
+    border-top: 0;
+  }
+  .monat:not(.hoch) .zeile {
+    grid-template-columns: calc(96 * var(--px)) calc(96 * var(--px)) minmax(0, 1fr);
+    grid-template-areas: 'tag zeit rechts' 'tag eintrag eintrag';
+  }
+  .monat:not(.hoch) .rechts {
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: calc(20 * var(--px));
+  }
   .tag {
+    grid-area: tag;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  .zeit {
+    grid-area: zeit;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .eintrag {
+    grid-area: eintrag;
+    min-width: 0;
+  }
+  .rechts {
+    grid-area: rechts;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    white-space: nowrap;
+    font-size: calc(26 * var(--px));
+    color: var(--ink-secondary);
+    font-variant-numeric: tabular-nums;
   }
   .wochenende {
     font-weight: 700;
   }
-  .meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 calc(20 * var(--px));
-    font-variant-numeric: tabular-nums;
-  }
-  .preis {
-    margin-left: auto;
-  }
   .oberzeile {
-    font-weight: 700;
+    font-size: calc(24 * var(--px));
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--screen-accent);
   }
   .titel {
     font-family: var(--schrift-titel);
-    font-size: calc(36 * var(--px));
+    font-size: calc(34 * var(--px));
+    font-weight: 700;
     line-height: 1.15;
     text-transform: uppercase;
     overflow-wrap: break-word;
   }
-  .untertitel {
-    text-transform: uppercase;
+  .untertitel,
+  .ort {
+    font-size: calc(26 * var(--px));
+    color: var(--ink-secondary);
   }
   .leer {
     font-size: calc(40 * var(--px));
   }
+  /* Foot: one calm line – page left, address (small, grey) and QR code right. */
   .unten {
     display: flex;
     justify-content: space-between;
-    align-items: flex-end;
+    align-items: center;
     gap: calc(40 * var(--px));
     min-height: calc(36 * var(--px));
+    padding-top: calc(16 * var(--px));
+    border-top: calc(1 * var(--px)) solid var(--line-control);
   }
   .seite {
     display: flex;
     align-items: center;
-    gap: calc(16 * var(--px));
+    gap: calc(12 * var(--px));
+    font-size: calc(26 * var(--px));
+    color: var(--ink-secondary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .uhr {
-    width: calc(40 * var(--px));
-    height: calc(40 * var(--px));
+    width: calc(32 * var(--px));
+    height: calc(32 * var(--px));
     transform: rotate(-90deg);
   }
   .uhr circle {

@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.49.0] – 2026-12-11
+
+### Geändert
+
+- **Monatsspielplan ruhiger** (nach dem Mockup): im Hochformat eine Spalte mit festen Zeilen – Tag, Uhrzeit, Titel mit Untertitel und Spielstätte, rechts Sparte und Preis ohne Umbruch; Untertitel und Spielstätte klein in normaler Schreibweise, Hinweise klein in der Akzentfarbe, Linie nur zwischen Tagen. Fuß in einer Linie mit „4 / 7“, kleiner grauer Adresse und kleinem QR-Code.
+- **Web-Adresse** auf Fokus-Folien und in der Fußleiste der Layouts genauso klein und ruhig, ohne „https://“ und „www.“.
+
 ## [0.48.0] – 2026-12-11
 
 ### Hinzugefügt

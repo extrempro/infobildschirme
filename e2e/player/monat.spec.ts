@@ -84,7 +84,8 @@ test.describe('Monatsspielplan', () => {
     const m = page.getByTestId('vorlage-monat');
     await expect(m).toBeVisible();
     await expect(m.getByTestId('kopf')).toHaveText(/Haus\s*Sparte A\s*Sparte B/);
-    await expect(m.getByTestId('fuss')).toHaveText('www.example.com');
+    // small form: without „www.“
+    await expect(m.getByTestId('fuss')).toHaveText('example.com');
     const seite = m.getByTestId('monat-seite');
     await expect(seite.getByRole('heading', { level: 2, name: 'JANUAR 2027' })).toBeVisible();
     const erster = seite.locator('[data-termin="m0"]');
@@ -101,8 +102,8 @@ test.describe('Monatsspielplan', () => {
     await expect(m.locator('[data-termin="m36"]')).toHaveCount(0);
     // several pages: page 1 of n, every row inside the screen
     const zahl = m.getByTestId('monat-seitenzahl');
-    await expect(zahl).toHaveText(/^\s*Seite 1 von \d+$/);
-    const n = Number((await zahl.textContent())!.split(' ').pop());
+    await expect(zahl).toHaveText(/^\s*1 \/ \d+$/);
+    const n = Number((await zahl.textContent())!.trim().split(' ').pop());
     expect(n).toBeGreaterThan(1);
     // a circle beside the page number fills once per page
     await expect(m.getByTestId('monat-uhr')).toBeVisible();
@@ -112,11 +113,11 @@ test.describe('Monatsspielplan', () => {
       expect(b.y + b.height).toBeLessThanOrEqual(viewport.height);
       expect(b.x + b.width).toBeLessThanOrEqual(viewport.width + 0.5);
     }
-    await expect(seite.getByTestId('monat-spalte')).toHaveCount(ausrichtung === 'hoch' ? 2 : 3);
+    await expect(seite.getByTestId('monat-spalte')).toHaveCount(ausrichtung === 'hoch' ? 1 : 3);
     await expectNoSeriousA11yViolations(page);
     await page.screenshot({ path: `test-results/monat-${ausrichtung}.png` });
     await page.clock.runFor(10_500);
-    await expect(zahl).toHaveText(`Seite 2 von ${n}`);
+    await expect(zahl).toHaveText(`2 / ${n}`);
   });
 
   test('füllt eine fast leere Seite mit ganzen Tagen des Folgemonats; ohne Termine ein Hinweis', async ({
@@ -157,7 +158,8 @@ test.describe('Monatsspielplan', () => {
     mf.darstellung!.qr = true;
     await starten(page, z, mf);
     const m = page.getByTestId('vorlage-monat');
-    await expect(m.getByTestId('fuss')).toHaveText('www.example.com');
+    // small form: without „www.“
+    await expect(m.getByTestId('fuss')).toHaveText('example.com');
     const qr = m.getByTestId('qr');
     await expect(qr).toBeVisible();
     const b = (await qr.boundingBox())!;

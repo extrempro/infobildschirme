@@ -1,6 +1,6 @@
 import { encode } from 'uqr';
 import { describe, expect, it } from 'vitest';
-import { qrPfad, qrZiel, RUHEZONE } from './qr.ts';
+import { kurzeAdresse, qrPfad, qrZiel, RUHEZONE } from './qr.ts';
 
 describe('qrZiel', () => {
   it('ergänzt https, lässt eine vollständige Adresse', () => {
@@ -18,5 +18,13 @@ describe('qrPfad', () => {
     const dunkel = data.flat().filter(Boolean).length;
     expect(p.d.match(/M/g)).toHaveLength(dunkel);
     expect(p.d.startsWith(`M${RUHEZONE},${RUHEZONE}`)).toBe(true);
+  });
+});
+
+describe('kurzeAdresse', () => {
+  it('lässt Schema und www. weg', () => {
+    expect(kurzeAdresse('https://www.example.com/spielplan')).toBe('example.com/spielplan');
+    expect(kurzeAdresse(' www.example.com ')).toBe('example.com');
+    expect(kurzeAdresse('example.com')).toBe('example.com');
   });
 });

@@ -295,7 +295,7 @@ test.describe('Vorlagen', () => {
     const f = page.getByTestId('vorlage-fokus');
     await expect(f.getByTestId('kopf')).toHaveText(/Haus\s*Sparte A/);
     await expect(f.locator('img.logo')).toBeVisible();
-    await expect(f.getByTestId('fuss')).toHaveText('www.example.com');
+    await expect(f.getByTestId('fuss')).toHaveText('example.com');
     await expect(f.getByTestId('qr')).toHaveCount(0);
     const farbe = await f
       .getByRole('heading', { level: 1 })
