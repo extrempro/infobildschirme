@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dauerText, kurve, luecken } from './verlauf.ts';
+import { dauerText, kurve, luecken, stundenWerte } from './verlauf.ts';
 
 const t = (min: number) => new Date(Date.UTC(2027, 0, 13, 0, min));
 
@@ -79,5 +79,29 @@ describe('dauerText', () => {
     expect(dauerText(2 * 86400)).toBe('2 Tage 0 Std.');
     expect(dauerText(null)).toBe('–');
     expect(dauerText(-1)).toBe('–');
+  });
+});
+
+describe('stundenWerte', () => {
+  // 11.12.2026, 11:18 in Berlin (UTC+1).
+  const bis = new Date(Date.UTC(2026, 11, 11, 10, 18));
+  const um = (tag: number, std: number, min: number) => new Date(Date.UTC(2026, 11, tag, std, min));
+
+  it('trennt dieselbe Uhrzeit von gestern und heute', () => {
+    const w = stundenWerte(
+      [
+        { zeit: um(10, 10, 30), wert: 40 },
+        { zeit: um(10, 10, 40), wert: 50 },
+        { zeit: um(11, 10, 5), wert: 60 },
+      ],
+      bis,
+    );
+    expect(w.map((x) => x.ab)).toEqual(['11:00', '10.12. 11:00']);
+    expect(new Set(w.map((x) => x.stunde)).size).toBe(2);
+    expect(w[1]).toMatchObject({ mittel: 45, max: 50 });
+  });
+
+  it('lässt Stichproben ohne Wert weg', () => {
+    expect(stundenWerte([{ zeit: um(11, 9, 0), wert: null }], bis)).toEqual([]);
   });
 });
