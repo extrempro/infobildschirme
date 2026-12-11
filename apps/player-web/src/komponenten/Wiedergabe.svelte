@@ -7,7 +7,7 @@
   import { onMount } from 'svelte';
   import { kampagnenDaten } from '../lib/kampagnen.ts';
   import { fokusDaten, heuteDaten, monatDaten, zeigbar } from '../lib/vorlagen.ts';
-  import { jetzt } from '../lib/uhr.ts';
+  import { jetzt, standbild } from '../lib/uhr.ts';
   import { medienUrl } from '../lib/wiedergabe.ts';
   import Fokus from './vorlagen/Fokus.svelte';
   import Heute from './vorlagen/Heute.svelte';
@@ -87,7 +87,10 @@
     // A single image simply stays; a single video loops by itself. A single template is
     // checked again after its duration (it may have nothing left to show).
     if (einzeln && (folie.art === 'bild' || folie.art === 'video')) return;
-    timer = setTimeout(weiter, folie.dauer_ms + (istVideo(folie) ? VIDEO_RESERVE_MS : 0));
+    timer = setTimeout(
+      weiter,
+      folie.dauer_ms + (istVideo(folie) && !standbild ? VIDEO_RESERVE_MS : 0),
+    );
   }
 
   /** A „Monatsspielplan“ with n pages stays n times its display time. */
@@ -210,10 +213,11 @@
                   <video
                     src={k.url}
                     muted
-                    autoplay
+                    autoplay={!standbild}
                     playsinline
-                    preload="auto"
+                    preload={standbild ? 'metadata' : 'auto'}
                     disablepictureinpicture
+                    onloadeddata={() => standbild && geladen(s.nr)}
                     onplaying={() => geladen(s.nr)}
                     onended={() => beendet(s.nr)}
                     onerror={() => defekt(s.nr)}
@@ -252,11 +256,12 @@
           <video
             src={medienUrl(folie.datei)}
             muted
-            autoplay
+            autoplay={!standbild}
             playsinline
             loop={einzeln}
-            preload="auto"
+            preload={standbild ? 'metadata' : 'auto'}
             disablepictureinpicture
+            onloadeddata={() => standbild && geladen(s.nr)}
             onplaying={() => geladen(s.nr)}
             onended={() => beendet(s.nr)}
             onerror={() => defekt(s.nr)}

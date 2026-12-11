@@ -18,6 +18,7 @@ import { STEUER_BEFEHLE } from '#lib/server/gateway/protocol.ts';
 import { handelnd, mitKontext, requireRight } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
 import { agentVersion } from '#lib/server/update/seite.ts';
+import { playerWebPfad } from '#lib/server/vorschau.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** Automatic renewal starts 30 days before expiry (spec 6.1). */
@@ -39,6 +40,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   return mitKontext(a, async (c) => {
     const gruppen = await listGruppenMitAnzahl(c);
     const liste = await listBildschirme(c, gruppe);
+    // Live preview needs a manifest (RLS: only screens of the context).
+    const mitManifest = new Set(
+      (await c.query<{ id: string }>('SELECT bildschirm_id AS id FROM manifeste')).rows.map(
+        (r) => r.id,
+      ),
+    );
     const jetzt = Date.now();
     const bildschirme = liste.map((b) => {
       const st = bildschirmStatus(
@@ -82,6 +89,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
         letzteMeldung: b.letzter_heartbeat,
         version: agentVersion(b.version),
         aktiv: b.player_id !== null,
+        manifest: mitManifest.has(b.id),
         darfSteuern: b.player_id !== null && darfSteuern(a.zugriff, b),
         display: {
           steuerbar: verwaltung && b.player_id !== null && d.steuerbar === true,
@@ -101,6 +109,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     return {
       darfKoppeln: verwaltung,
       darfDiagnose: verwaltung,
+      vorschau: playerWebPfad() !== null,
       gruppe,
       ansicht,
       gewaehlt: bildschirme.some((b) => b.id === gewaehlt)

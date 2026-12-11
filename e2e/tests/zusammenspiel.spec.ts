@@ -236,6 +236,22 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
   );
   await page.goto(bildschirmUrl);
 
+  // 7b2. Live preview of the reporting screen: in the side panel (moving) and on the wall
+  // (videos still), only while on screen.
+  const bid = new URL(page.url()).pathname.split('/').pop()!;
+  await page.goto(`/bildschirme?sel=${bid}`);
+  const live = page
+    .getByTestId('seitenleiste')
+    .locator(`iframe[title="Live-Vorschau von ${name}"]`);
+  await expect(live).toHaveAttribute('src', `/vorschau/bildschirm/${bid}/quer/index.html`);
+  await expect(
+    page.frameLocator(`iframe[title="Live-Vorschau von ${name}"]`).getByTestId('wiedergabe'),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.goto('/bildschirme?ansicht=wand');
+  const kachel = page.getByRole('listitem').filter({ hasText: name });
+  await expect(kachel.locator('iframe')).toHaveAttribute('src', /\?standbild$/);
+  await expect(kachel.getByRole('link', { name: /Großansicht öffnen$/ })).toBeVisible();
+
   // 7c. Emergency for the group: the player shows it within seconds, after the end the
   // playlist again.
   await page.goto('/notfall');

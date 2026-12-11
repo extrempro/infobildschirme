@@ -13,6 +13,15 @@ const versatz = vorschau ? versatzAus(location.search) : 0;
 /** Whether the UI runs in the preview of the admin UI (no device, no agent). */
 export const istVorschau = vorschau;
 
+/**
+ * Preview with still videos (?standbild, wall of the admin UI): many frames at once must not
+ * all decode video. Videos show their first frame and change after their duration.
+ */
+export const standbild =
+  vorschau &&
+  typeof location !== 'undefined' &&
+  new URLSearchParams(location.search).has('standbild');
+
 export function jetzt(): Date {
   return new Date(Date.now() + versatz);
 }
