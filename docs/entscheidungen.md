@@ -2,6 +2,16 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Übersicht (0.52.0)
+
+- **Zeitleiste statt Tabelle** (abgestimmt): Die Redaktion fragt eher „wann läuft heute was“ als „was läuft jetzt“. Die Leiste nutzt dieselbe Berechnung wie die Woche und der Player (`tagesVerlauf`), kann also nichts anderes zeigen. Fester Ausschnitt **6 bis 24 Uhr** (abgestimmt), damit Gruppen vergleichbar sind; an Tagen der Zeitumstellung wird auf die Wanduhr umgerechnet.
+- **Player als Kästchen in der Zeile der Gruppe** statt als eigener Block (abgestimmt): Man sieht den Zusammenhang („Sonder läuft, aber ein Player ist offline“), ohne eine dritte Sicht neben Wand und Flotte. Nur für die IT.
+- **„Neu“ gilt 7 Tage oder bis zur ersten Fokus-Folie oder Kampagne** (abgestimmt). Ohne eigene Tabelle zum Ausblenden: Das Datum des ersten Abrufs gibt es schon.
+- **„Fokus-Folie anlegen“** führt zur Liste der Playlists mit „Hier anlegen“ je Zeile, weil eine Folie immer in einer Playlist steht; die Produktion ist dann vorgewählt.
+- **Block „System“** (abgestimmt, über die Spec hinaus): zeigt auch, dass alles läuft, nicht nur Warnungen.
+- **Positionen per Skript** (`use:lage`): Die CSP erlaubt keine Inline-Styles; Positionen der Zeitleiste setzt der Browser über das CSSOM.
+- **Bei größeren Erweiterungen** gehört ein Vorschlag dazu, was davon auf die Übersicht gehört (Wunsch des Auftraggebers; steht in `CLAUDE.md`).
+
 ## 2026-12 – Logo aus der Verwaltung (0.51.0)
 
 - **Hochladen statt Image** (abgestimmt): Ein neues Logo brauchte bisher ein neues Image und ein Update aller Player. Jetzt lädt die IT es unter Darstellung hoch, wie die Schriften; es liegt nicht im Repository.

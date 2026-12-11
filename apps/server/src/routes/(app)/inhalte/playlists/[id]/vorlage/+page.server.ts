@@ -42,6 +42,18 @@ function neueArt(url: URL): VorlageArt {
   return art;
 }
 
+function vorbelegt<T extends { produktion: string }>(
+  werte: T,
+  art: VorlageArt,
+  neu: boolean,
+  url: URL,
+  produktionen: { id: string }[],
+): T {
+  const p = url.searchParams.get('produktion');
+  if (!neu || art !== 'fokus' || !p || !produktionen.some((x) => x.id === p)) return werte;
+  return { ...werte, produktion: p };
+}
+
 export const load: PageServerLoad = async ({ locals, params, url }) => {
   const a = requireRight(locals, 'inhalte');
   const id = playlistId(params);
@@ -61,7 +73,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     folie,
     art,
     name: VORLAGEN[art],
-    werte: formularWerte(art, d.v?.einstellungen),
+    // From the overview („Neu in der API“): new focus slide with the production chosen.
+    werte: vorbelegt(formularWerte(art, d.v?.einstellungen), art, !d.v, url, d.produktionen),
     produktionen: d.produktionen,
     spielstaetten: d.spielstaetten,
     sparten: d.sparten,
