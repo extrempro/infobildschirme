@@ -32,6 +32,7 @@ function vorlageName(f: FolieZeile): string {
     const n = typeof e.anzahl === 'number' ? e.anzahl : 10;
     return `${VORLAGEN.auswahl}: bis zu ${n} · ${teile.length ? teile.join(', ') : 'alle'} · ${typeof e.tage === 'number' ? e.tage : 30} Tage`;
   }
+  if (f.vorlage === 'monat') return `${VORLAGEN.monat} (Dauer je Seite)`;
   if (f.vorlage === 'heute') {
     const ort = f.einstellungen.spielstaette;
     return typeof ort === 'string' && ort ? `${VORLAGEN.heute} · ${ort}` : VORLAGEN.heute;

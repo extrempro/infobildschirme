@@ -6,6 +6,7 @@ import type {
   Folie,
   HeuteFolie,
   Manifest,
+  MonatFolie,
   SpielplanTermin,
 } from '@infobildschirme/manifest';
 import { kampagnenDaten } from './kampagnen.ts';
@@ -203,11 +204,192 @@ export function heuteDaten(m: Manifest, f: HeuteFolie, jetzt: Date): HeuteDaten 
   return { datum, zeilen };
 }
 
+export interface MonatZeile {
+  id: string;
+  /** „2026-12“: rows of one month belong together */
+  monat: string;
+  /** „DEZEMBER 2026“ */
+  monatName: string;
+  /** „2026-12-10“ */
+  tag: string;
+  /** „Do 10“ */
+  tagText: string;
+  wochenende: boolean;
+  uhrzeit: string;
+  sparte: string | null;
+  oberzeile: string | null;
+  titel: string;
+  untertitel: string | null;
+  /** Venue and introduction: „Spielstätte A · Einführung 18:45“ */
+  ort: string | null;
+  /** „€ 7 – 122“, „€ 12“ */
+  preis: string | null;
+}
+
+export interface MonatDaten {
+  zeilen: MonatZeile[];
+  kopf: { links: string; rechts: string } | null;
+  fuss: string | null;
+}
+
+/** Days before the end of a month from which the next month is shown too. */
+export const MONAT_VORLAUF_TAGE = 7;
+
+/** Last day (YYYY-MM-DD) shown on a „Monatsspielplan“ on `heute` (YYYY-MM-DD). */
+export function monatEnde(heute: string): string {
+  const [j, m, t] = heute.split('-').map(Number) as [number, number, number];
+  const letzter = (jahr: number, monat: number) => new Date(Date.UTC(jahr, monat, 0)).getUTCDate();
+  let jahr = j;
+  let monat = m;
+  if (letzter(j, m) - t < MONAT_VORLAUF_TAGE) {
+    monat += 1;
+    if (monat > 12) {
+      monat = 1;
+      jahr += 1;
+    }
+  }
+  return `${jahr}-${String(monat).padStart(2, '0')}-${String(letzter(jahr, monat)).padStart(2, '0')}`;
+}
+
+/** „€ 7 – 122“, „€ 12“, „€ 19,50“ */
+export function preisText(p: { min: number; max: number } | null | undefined): string | null {
+  if (!p) return null;
+  const zahl = (n: number) =>
+    new Intl.NumberFormat('de-DE', {
+      minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+      maximumFractionDigits: 2,
+    }).format(n);
+  return p.min === p.max ? `€ ${zahl(p.min)}` : `€ ${zahl(p.min)} – ${zahl(p.max)}`;
+}
+
+const MONATE = [
+  'JANUAR',
+  'FEBRUAR',
+  'MÄRZ',
+  'APRIL',
+  'MAI',
+  'JUNI',
+  'JULI',
+  'AUGUST',
+  'SEPTEMBER',
+  'OKTOBER',
+  'NOVEMBER',
+  'DEZEMBER',
+];
+
+/**
+ * „Monatsspielplan“ (spec 7.4): the performances not yet begun from today to the end of the
+ * month (in its last week to the end of the next one); null = skip (nothing, set to skip).
+ */
+export function monatDaten(m: Manifest, f: MonatFolie, jetzt: Date): MonatDaten | null {
+  const zone = m.bildschirm.zeitzone;
+  // ISO date (zero-padded, sortable) in the zone of the screen
+  const iso = new Intl.DateTimeFormat('sv-SE', { timeZone: zone });
+  const heute = iso.format(jetzt);
+  const bis = monatEnde(heute);
+  const produktionen = new Map((m.spielplan?.produktionen ?? []).map((p) => [p.id, p]));
+  const zeilen = kommende(m, jetzt).flatMap((t): MonatZeile[] => {
+    const p = produktionen.get(t.produktion);
+    if (!p) return [];
+    const b = new Date(t.beginn);
+    const z = { ...teile(b, zone), tag: iso.format(b) };
+    if (z.tag > bis) return [];
+    const [jahr, monat] = z.tag.split('-');
+    const wt = new Intl.DateTimeFormat('de-DE', { timeZone: zone, weekday: 'short' })
+      .format(b)
+      .replace('.', '');
+    const einfuehrung = t.einfuehrung
+      ? `${t.einfuehrung.art} ${teile(new Date(t.einfuehrung.beginn), zone).uhrzeit}`
+      : null;
+    const ort = [t.spielstaette, einfuehrung].filter((x): x is string => !!x).join(' · ');
+    return [
+      {
+        id: t.id,
+        monat: `${jahr}-${monat}`,
+        monatName: `${MONATE[Number(monat) - 1]} ${jahr}`,
+        tag: z.tag,
+        tagText: `${wt} ${Number(z.tag.slice(8))}`,
+        wochenende: wt === 'Sa' || wt === 'So',
+        uhrzeit: z.uhrzeit,
+        sparte: t.sparte ?? null,
+        oberzeile: t.oberzeile ?? null,
+        titel: p.titel,
+        untertitel: p.untertitel,
+        ort: ort || null,
+        preis: preisText(t.preis),
+      },
+    ];
+  });
+  if (zeilen.length === 0 && f.leer === 'ueberspringen') return null;
+  const d = m.darstellung;
+  return { zeilen, kopf: d ? kopfFuer(d.kopf, null) : null, fuss: d?.fuss ?? null };
+}
+
+/** Rows per column: greedy, by measured heights; each page starts with its month heading. */
+export interface MonatSpalte {
+  /** Month heading at the top of the column (start of a month or of a page) */
+  teile: ({ art: 'monat'; text: string } | { art: 'zeile'; zeile: MonatZeile; mitTag: boolean })[];
+}
+
+/**
+ * Splits rows into pages of `spalten` columns of height `hoehe`; `zeile(i)` and `kopf` are the
+ * measured heights of row i and of a month heading. A row taller than a column gets one alone.
+ */
+export function monatSeiten(
+  zeilen: MonatZeile[],
+  spalten: number,
+  hoehe: number,
+  zeile: (i: number) => number,
+  kopf: number,
+): MonatSpalte[][] {
+  const seiten: MonatSpalte[][] = [];
+  let seite: MonatSpalte[] = [];
+  let spalte: MonatSpalte = { teile: [] };
+  let frei = hoehe;
+  let letzterMonat: string | null = null;
+  let letzterTag: string | null = null;
+  const neueSpalte = () => {
+    if (spalte.teile.length > 0) seite.push(spalte);
+    if (seite.length === spalten) {
+      seiten.push(seite);
+      seite = [];
+      letzterMonat = null;
+      letzterTag = null;
+    }
+    spalte = { teile: [] };
+    frei = hoehe;
+  };
+  zeilen.forEach((z, i) => {
+    const monatNeu = z.monat !== letzterMonat;
+    const noetig = zeile(i) + (monatNeu ? kopf : 0);
+    if (noetig > frei && spalte.teile.length > 0) {
+      neueSpalte();
+    }
+    const nachSeitenwechsel = letzterMonat === null;
+    if (z.monat !== letzterMonat) {
+      spalte.teile.push({ art: 'monat', text: z.monatName });
+      frei -= kopf;
+      letzterMonat = z.monat;
+    }
+    spalte.teile.push({
+      art: 'zeile',
+      zeile: z,
+      mitTag: z.tag !== letzterTag || nachSeitenwechsel,
+    });
+    letzterTag = z.tag;
+    frei -= zeile(i);
+  });
+  if (spalte.teile.length > 0) seite.push(spalte);
+  if (seite.length > 0) seiten.push(seite);
+  return seiten.length > 0 ? seiten : [[]];
+}
+
 /** Whether a slide has something to show now (media slides always). */
 export function zeigbar(m: Manifest | null, f: Folie, jetzt: Date): boolean {
   if (f.art !== 'vorlage' && f.art !== 'kampagne') return true;
   if (!m) return false;
   if (f.art === 'kampagne') return kampagnenDaten(m, f, jetzt) !== null;
+  if (f.vorlage === 'monat') return monatDaten(m, f, jetzt) !== null;
   return f.vorlage === 'fokus'
     ? fokusDaten(m, f, jetzt) !== null
     : heuteDaten(m, f, jetzt) !== null;

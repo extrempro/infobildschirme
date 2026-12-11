@@ -30,6 +30,12 @@ export interface Termin {
   reihe: string | null;
   /** Promotional line of the performance (shown as „Störer“). */
   werbezeile: string | null;
+  /** Ticket prices in euros; null = none given (free admission, no sale). */
+  preisMin: number | null;
+  preisMax: number | null;
+  /** Start of the first introduction and its kind. */
+  einfuehrung: Date | null;
+  einfuehrungArt: 'Einführung' | 'Familieneinführung' | null;
   anzeigegruppen: string[];
 }
 
@@ -84,7 +90,15 @@ const terminSchema = z.object({
   musical_direction: text,
   tagline: text,
   festivals: z.array(z.object({ title: text })).catch([]),
+  price: z.object({ min_price: zahlOderLeer, max_price: zahlOderLeer }).nullish().catch(null),
+  introductions: z.array(z.object({ start: text, description: text })).catch([]),
 });
+
+/** Price as given („7.00“ or 7); null for empty, zero or nonsense. */
+export function preis(wert: unknown): number | null {
+  const n = typeof wert === 'number' ? wert : typeof wert === 'string' ? Number(wert.trim()) : NaN;
+  return Number.isFinite(n) && n > 0 && n < 1_000_000 ? Math.round(n * 100) / 100 : null;
+}
 
 const produktionSchema = z.object({
   title: text,
@@ -248,10 +262,33 @@ function termin(roh: unknown): Termin | null {
     musikalischeLeitung: oderNull(d.musical_direction, 300),
     reihe: d.festivals.map((f) => oderNull(f.title, 200)).find((x) => x !== null) ?? null,
     werbezeile: oderNull(d.tagline, 300),
+    ...preise(d.price),
+    ...einfuehrungAus(d.introductions, beginn),
     anzeigegruppen: [...new Set(d.show_in_display_groups.map((g) => klartext(g).slice(0, 120)))]
       .filter((g) => g !== '')
       .sort(),
   };
+}
+
+function preise(p: { min_price?: unknown; max_price?: unknown } | null | undefined) {
+  let min = preis(p?.min_price);
+  let max = preis(p?.max_price);
+  if (min === null) min = max;
+  if (max === null) max = min;
+  if (min !== null && max !== null && max < min) [min, max] = [max, min];
+  return { preisMin: min, preisMax: max };
+}
+
+/** First introduction with a start before the performance (decision 12/2026). */
+function einfuehrungAus(liste: { start: string; description: string }[], beginn: Date) {
+  for (const e of liste) {
+    if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(e.start)) continue;
+    const zeit = berlinZuUtc(e.start);
+    if (!zeit || zeit >= beginn || beginn.getTime() - zeit.getTime() > 6 * 3_600_000) continue;
+    const art = /^\s*familien/i.test(klartext(e.description)) ? 'Familieneinführung' : 'Einführung';
+    return { einfuehrung: zeit, einfuehrungArt: art as 'Einführung' | 'Familieneinführung' };
+  }
+  return { einfuehrung: null, einfuehrungArt: null };
 }
 
 /** Reads the API answer; throws AufbauFehler when its basic structure is not there. */

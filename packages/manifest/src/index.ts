@@ -83,9 +83,24 @@ export const kampagneFolieSchema = z.strictObject({
   dauer_ms,
 });
 
+/**
+ * Spec 7.4: "Monatsspielplan" (from 0.40.0) – the performances from today to the end of the
+ * month (in its last week up to the end of the next one), in columns, paged. `dauer_ms` is
+ * the time per page; the slide stays as long as its pages need.
+ */
+export const monatFolieSchema = z.strictObject({
+  id,
+  art: z.literal('vorlage'),
+  vorlage: z.literal('monat'),
+  dauer_ms,
+  /** Nothing to show: skip the slide or show a note. */
+  leer: z.enum(['ueberspringen', 'hinweis']),
+});
+
 export const vorlageFolieSchema = z.discriminatedUnion('vorlage', [
   fokusFolieSchema,
   heuteFolieSchema,
+  monatFolieSchema,
 ]);
 export const folieSchema = z.union([medienFolieSchema, vorlageFolieSchema, kampagneFolieSchema]);
 
@@ -147,6 +162,24 @@ export const spielplanSchema = z.strictObject({
         kartenstatus: z.enum(['Ausverkauft', 'Restkarten']).nullable(),
         /** Short note of the API or the kind of performance (e.g. "Premiere"). */
         hinweis: text(300).nullable(),
+        /** From 0.40.0 (Monatsspielplan): section of the performance („Oper“). */
+        sparte: text(60).nullable().optional(),
+        /** Line above the title: series, else promotional line, else note. */
+        oberzeile: text(300).nullable().optional(),
+        /** Ticket prices in euros (min ≤ max); null = none. */
+        preis: z
+          .strictObject({ min: z.number().positive(), max: z.number().positive() })
+          .refine((p) => p.min <= p.max, 'Preis: min über max')
+          .nullable()
+          .optional(),
+        /** Introduction before the performance. */
+        einfuehrung: z
+          .strictObject({
+            beginn: z.iso.datetime({ offset: true }),
+            art: z.enum(['Einführung', 'Familieneinführung']),
+          })
+          .nullable()
+          .optional(),
       }),
     )
     .max(5000),
@@ -466,6 +499,7 @@ export type MedienFolie = z.infer<typeof medienFolieSchema>;
 export type VorlageFolie = z.infer<typeof vorlageFolieSchema>;
 export type FokusFolie = z.infer<typeof fokusFolieSchema>;
 export type HeuteFolie = z.infer<typeof heuteFolieSchema>;
+export type MonatFolie = z.infer<typeof monatFolieSchema>;
 export type KampagneFolie = z.infer<typeof kampagneFolieSchema>;
 export type ManifestKampagne = z.infer<typeof kampagneSchema>;
 export type Spielplan = z.infer<typeof spielplanSchema>;

@@ -6,11 +6,12 @@
   import type { Folie, Manifest, Playlist } from '@infobildschirme/manifest';
   import { onMount } from 'svelte';
   import { kampagnenDaten } from '../lib/kampagnen.ts';
-  import { fokusDaten, heuteDaten, zeigbar } from '../lib/vorlagen.ts';
+  import { fokusDaten, heuteDaten, monatDaten, zeigbar } from '../lib/vorlagen.ts';
   import { jetzt } from '../lib/uhr.ts';
   import { medienUrl } from '../lib/wiedergabe.ts';
   import Fokus from './vorlagen/Fokus.svelte';
   import Heute from './vorlagen/Heute.svelte';
+  import Monat from './vorlagen/Monat.svelte';
 
   let {
     playlist,
@@ -72,14 +73,26 @@
     return manifest.kampagnen?.find((k) => k.id === folie.kampagne)?.inhalt.art === 'video';
   }
 
+  /** Start of the slide now shown (for slides that need longer, „Monatsspielplan“). */
+  let seit = 0;
+
   function planen() {
     clearTimeout(timer);
+    seit = Date.now();
     const folie = aktuell && playlist.folien[aktuell.index];
     if (!folie) return;
     // A single image simply stays; a single video loops by itself. A single template is
     // checked again after its duration (it may have nothing left to show).
     if (einzeln && (folie.art === 'bild' || folie.art === 'video')) return;
     timer = setTimeout(weiter, folie.dauer_ms + (istVideo(folie) ? VIDEO_RESERVE_MS : 0));
+  }
+
+  /** A „Monatsspielplan“ with n pages stays n times its display time. */
+  function seitenGemeldet(nr: number, n: number) {
+    const folie = aktuell && playlist.folien[aktuell.index];
+    if (nr !== aktuell?.nr || !folie || n < 2) return;
+    clearTimeout(timer);
+    timer = setTimeout(weiter, Math.max(0, n * folie.dauer_ms - (Date.now() - seit)));
   }
 
   function weiter() {
@@ -124,6 +137,9 @@
   /** Data of a template slide at the moment `uhr`; null = nothing to show. */
   function daten(folie: Folie) {
     if (folie.art !== 'vorlage') return null;
+    if (folie.vorlage === 'monat') {
+      return { art: 'monat' as const, d: monatDaten(manifest, folie, uhr), dauer: folie.dauer_ms };
+    }
     return folie.vorlage === 'fokus'
       ? { art: 'fokus' as const, d: fokusDaten(manifest, folie, uhr) }
       : { art: 'heute' as const, d: heuteDaten(manifest, folie, uhr), dauer: folie.dauer_ms };
@@ -218,6 +234,14 @@
           {@const v = daten(folie)}
           {#if v?.art === 'fokus' && v.d}
             <Fokus daten={v.d} {hoch} {logo} />
+          {:else if v?.art === 'monat' && v.d}
+            <Monat
+              daten={v.d}
+              {hoch}
+              {logo}
+              dauer_ms={v.dauer}
+              onseiten={(n) => seitenGemeldet(s.nr, n)}
+            />
           {:else if v?.art === 'heute' && v.d}
             <Heute daten={v.d} {hoch} zeitzone={zone} dauer_ms={v.dauer} />
           {/if}

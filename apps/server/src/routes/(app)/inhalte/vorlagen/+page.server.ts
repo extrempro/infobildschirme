@@ -30,6 +30,7 @@ const BESCHREIBUNG: Record<VorlageArt, string> = {
   auswahl:
     'Die nächsten Produktionen je Bildschirm, automatisch nach Spielstätte, Sparte und Zeitraum.',
   heute: 'Die Vorstellungen von heute als Liste, für eine Spielstätte oder alle.',
+  monat: 'Alle Vorstellungen bis zum Monatsende in Spalten, mit Preisen; blättert seitenweise.',
 };
 
 const ja = (url: URL, n: string) =>
@@ -43,8 +44,8 @@ function zahl(text: string | null, erlaubt: (n: number) => boolean, vorgabe: num
 export const load: PageServerLoad = async ({ locals, url }) => {
   const a = requireRight(locals, 'inhalte');
   const q = url.searchParams;
-  const art: VorlageArt =
-    q.get('v') === 'auswahl' ? 'auswahl' : q.get('v') === 'heute' ? 'heute' : 'fokus';
+  const v = q.get('v');
+  const art: VorlageArt = v === 'auswahl' || v === 'heute' || v === 'monat' ? v : 'fokus';
   const format = q.get('f') === 'hoch' ? 'hoch' : 'quer';
   const termine = zahl(q.get('t'), (n) => (n >= 0 && n <= 5) || n === TERMINE_ALLE, TERMINE_ALLE);
   const bild = ja(url, 'b');
@@ -98,6 +99,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const blatt = liste[index] ?? null;
   let konfig: Konfig | null = null;
   if (art === 'heute') konfig = { v: 'heute', o: ort === '' ? null : ort };
+  else if (art === 'monat') konfig = { v: 'monat' };
   else if (blatt) konfig = { v: 'fokus', p: blatt.id, t: termine, b: bild, s: besetzung };
 
   /** Address of this page with other values (paging, auto-advance). */
@@ -150,7 +152,7 @@ export const actions: Actions = {
   uebernehmen: async (event) => {
     const a = requireRight(event.locals, 'inhalte');
     const form = await event.request.formData();
-    const art = z.enum(['fokus', 'auswahl', 'heute']).safeParse(form.get('art'));
+    const art = z.enum(['fokus', 'auswahl', 'heute', 'monat']).safeParse(form.get('art'));
     if (!art.success) error(400, 'Unbekannte Vorlage.');
     const playlist = z.uuid().safeParse(form.get('playlist'));
     if (!playlist.success) return fail(400, { fehler: 'Wähle eine Playlist.' });

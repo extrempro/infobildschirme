@@ -192,7 +192,7 @@
               {#each data.orte as o (o)}<option value={o}>{o}</option>{/each}
             </select>
           </div>
-        {:else}
+        {:else if data.art !== 'monat'}
           <div class="sg-field">
             <label class="sg-field__label" for="t">Termine</label>
             <select class="sg-field__input" id="t" name="t" value={String(data.werte.termine)}>
@@ -227,7 +227,13 @@
 
     <section class="karte" aria-labelledby="vorschau-titel">
       <h2 id="vorschau-titel">Vorschau</h2>
-      {#if data.art !== 'heute'}
+      {#if data.art === 'monat'}
+        <p class="sg-meta">
+          Die Termine der Ansicht bis zum Monatsende (in der letzten Woche bis zum Ende des nächsten
+          Monats); die Seiten wechseln von selbst.
+        </p>
+      {/if}
+      {#if data.art === 'fokus' || data.art === 'auswahl'}
         {#if data.liste.length === 0}
           <div class="sg-notice sg-notice--info" role="status">
             <span>
@@ -295,7 +301,7 @@
         </div>
       {/if}
 
-      {#if data.art !== 'heute' && data.blatt}
+      {#if (data.art === 'fokus' || data.art === 'auswahl') && data.blatt}
         <h3 class="unter">Hinweise</h3>
         <div role="status">
           <ul class="hinweise">
@@ -334,6 +340,8 @@
             {/if}
             {#if data.art === 'heute'}
               <input type="hidden" name="spielstaette" value={data.werte.ort} />
+              <input type="hidden" name="leer" value="hinweis" />
+            {:else if data.art === 'monat'}
               <input type="hidden" name="leer" value="hinweis" />
             {:else}
               <input type="hidden" name="termine" value={String(data.werte.termine)} />

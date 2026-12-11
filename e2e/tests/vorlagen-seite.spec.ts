@@ -71,6 +71,18 @@ test.describe('Vorlagen durchspielen', () => {
       page.frameLocator('iframe[title^="Vorschau"]').getByTestId('wiedergabe'),
     ).toBeVisible({ timeout: 15_000 });
     await expectNoSeriousA11yViolations(page);
+    // „Monatsspielplan“: the real slide, taken into the playlist
+    await nav.getByRole('link', { name: /Monatsspielplan/ }).click();
+    await expect(
+      page.frameLocator('iframe[title^="Vorschau"]').getByTestId('vorlage-monat'),
+    ).toBeVisible({ timeout: 15_000 });
+    await expectNoSeriousA11yViolations(page);
+    await page.getByRole('combobox', { name: 'Playlist' }).selectOption({ label: name });
+    await page.getByRole('button', { name: 'Übernehmen' }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Monatsspielplan/ })).toBeVisible();
+
+    await page.goto('/inhalte/vorlagen');
     await nav.getByRole('link', { name: /automatisch/ }).click();
     await expect(page.getByRole('spinbutton', { name: 'Höchstens Produktionen' })).toBeVisible();
     await expectNoSeriousA11yViolations(page);

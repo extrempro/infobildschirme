@@ -32,6 +32,10 @@
     Zeigt je Bildschirm die nächsten Produktionen als eigene Fokus-Folien – nach Spielstätte, Sparte
     und Zeitraum, sortiert nach der nächsten Vorstellung. Die Auswahl erneuert sich mit dem
     Spielplan von selbst.
+  {:else if data.art === 'monat'}
+    Alle Vorstellungen von heute bis zum Monatsende in Spalten – mit Sparte, Preis, Spielstätte und
+    Einführung; in der letzten Woche eines Monats bis zum Ende des nächsten. Passt nicht alles auf
+    eine Seite, blättert die Folie; die Dauer der Folie gilt je Seite.
   {:else}
     Die Vorstellungen des Tages als Liste. Was begonnen hat, fällt weg; bei vielen Vorstellungen
     blättert die Folie seitenweise.
@@ -248,6 +252,23 @@
         {/if}
       </div>
     {/if}
+  {:else if data.art === 'monat'}
+    <fieldset class="auswahl">
+      <legend class="sg-field__label">Wenn bis zum Monatsende keine Vorstellung kommt</legend>
+      <label class="haken">
+        <input type="radio" name="leer" value="hinweis" checked={w.leer === 'hinweis'} />
+        Hinweis „Keine Vorstellungen in diesem Zeitraum.“ zeigen
+      </label>
+      <label class="haken">
+        <input
+          type="radio"
+          name="leer"
+          value="ueberspringen"
+          checked={w.leer === 'ueberspringen'}
+        />
+        Folie überspringen
+      </label>
+    </fieldset>
   {:else}
     <div class="sg-field">
       <label class="sg-field__label" for="spielstaette">Spielstätte</label>

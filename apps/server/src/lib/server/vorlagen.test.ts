@@ -102,6 +102,16 @@ describe('ausFormular', () => {
   });
 });
 
+describe('Monatsspielplan', () => {
+  it('liest nur „ohne Vorstellungen“; Vorgabe Hinweis', () => {
+    const f = new FormData();
+    f.set('leer', 'ueberspringen');
+    expect(ausFormular('monat', f)).toEqual({ vorlage: 'monat', leer: 'ueberspringen' });
+    expect(() => ausFormular('monat', new FormData())).toThrow();
+    expect(formularWerte('monat').leer).toBe('hinweis');
+  });
+});
+
 describe('formularWerte', () => {
   it('füllt Vorgaben für eine neue Folie', () => {
     expect(formularWerte('fokus')).toMatchObject({

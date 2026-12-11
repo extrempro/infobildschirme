@@ -10,6 +10,7 @@ export const VORLAGEN = {
   fokus: 'Produktion im Fokus',
   auswahl: 'Produktionen im Fokus (automatisch)',
   heute: 'Heute im Spielplan',
+  monat: 'Monatsspielplan',
 } as const;
 
 /** Window of the automatic selection in days (the manifest's snapshot has 30). */
@@ -78,10 +79,20 @@ export const heuteSchema = z.object({
   leer: z.enum(['hinweis', 'ueberspringen'], 'Wähle, was ohne Vorstellungen geschieht.'),
 });
 
+/**
+ * „Monatsspielplan“ (spec 7.4): performances of the display groups to the end of the month.
+ * The display time of the slide counts per page.
+ */
+export const monatSchema = z.object({
+  vorlage: z.literal('monat'),
+  leer: z.enum(['hinweis', 'ueberspringen'], 'Wähle, was ohne Vorstellungen geschieht.'),
+});
+
 export const vorlageSchema = z.discriminatedUnion('vorlage', [
   fokusSchema,
   auswahlSchema,
   heuteSchema,
+  monatSchema,
 ]);
 export type VorlageEinstellungen = z.infer<typeof vorlageSchema>;
 
@@ -113,6 +124,9 @@ export function ausFormular(art: VorlageArt, form: FormData): VorlageEinstellung
       bild: form.get('bild') === 'ja',
       besetzung: form.get('besetzung') === 'ja',
     });
+  }
+  if (art === 'monat') {
+    return monatSchema.parse({ vorlage: 'monat', leer: wert('leer') });
   }
   return heuteSchema.parse({
     vorlage: 'heute',
@@ -159,6 +173,12 @@ export function formularWerte(art: VorlageArt, e: Record<string, unknown> = {}) 
       anzahl: typeof e.anzahl === 'number' ? e.anzahl : 10,
       tage: typeof e.tage === 'number' ? e.tage : 30,
       ausschliessen: texte(e.ausschliessen),
+    };
+  }
+  if (art === 'monat') {
+    return {
+      ...grund,
+      leer: e.leer === 'ueberspringen' ? 'ueberspringen' : 'hinweis',
     };
   }
   return {

@@ -125,6 +125,48 @@ describe('auslesen', () => {
     expect(e.produktionen[0]!.besetzung).toEqual([{ rolle: 'Bass', namen: ['[Name F]'] }]);
   });
 
+  it('liest Preise und die Einführung je Termin (Monatsspielplan)', () => {
+    const termin = (t: Parameters<typeof beispielTermin>[0]) =>
+      auslesen(beispielAntwort([beispielProduktion({ termine: [beispielTermin(t)] })]))
+        .produktionen[0]!.termine[0]!;
+    expect(termin({})).toMatchObject({ preisMin: 10, preisMax: 90, einfuehrung: null });
+    expect(termin({ price: { min_price: '12.00', max_price: '12.00' } })).toMatchObject({
+      preisMin: 12,
+      preisMax: 12,
+    });
+    expect(termin({ price: { min_price: '0.00', max_price: '' } })).toMatchObject({
+      preisMin: null,
+      preisMax: null,
+    });
+    expect(termin({ price: { min_price: '', max_price: '19.50' } })).toMatchObject({
+      preisMin: 19.5,
+      preisMax: 19.5,
+    });
+    expect(termin({ price: null })).toMatchObject({ preisMin: null, preisMax: null });
+    const e = termin({
+      start: '2027-01-23 19:00:00',
+      introductions: [{ start: '2027-01-23 18:15:00', description: 'Einführung im Foyer' }],
+    });
+    expect(e.einfuehrung).toEqual(berlinZuUtc('2027-01-23 18:15:00'));
+    expect(e.einfuehrungArt).toBe('Einführung');
+    expect(
+      termin({
+        start: '2027-01-23 14:00:00',
+        introductions: [
+          { start: '', description: 'x' },
+          { start: '2027-01-23 13:15:00', description: 'Familieneinführungen im Foyer' },
+        ],
+      }).einfuehrungArt,
+    ).toBe('Familieneinführung');
+    // after the start or days before: not an introduction to this performance
+    expect(
+      termin({
+        start: '2027-01-23 19:00:00',
+        introductions: [{ start: '2027-01-20 18:15:00', description: '' }],
+      }).einfuehrung,
+    ).toBeNull();
+  });
+
   it('nimmt Zahlen als Kennungen und Kartenstatus-Nummer', () => {
     const e = auslesen(
       beispielAntwort([

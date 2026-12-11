@@ -10,6 +10,8 @@ import {
   bestandLaden,
   darstellungBestand,
   manifestFuer,
+  MONAT_TAGE,
+  SPIELPLAN_TAGE,
   spielplanLaden,
   type BildschirmZeile,
   type EintragZeile,
@@ -30,6 +32,7 @@ export const konfigSchema = z.discriminatedUnion('v', [
     v: z.literal('heute'),
     o: z.string().min(1).max(200).nullable(),
   }),
+  z.strictObject({ v: z.literal('monat') }),
 ]);
 export type Konfig = z.infer<typeof konfigSchema>;
 
@@ -210,15 +213,22 @@ export async function vorlagenManifest(
       position: 0,
       id: zielId,
       vorlage: k.v,
-      // One slide stays on screen; the page pages through.
-      dauer_ms: 3_600_000,
+      // One slide stays on screen; the page pages through. The month turns its pages.
+      dauer_ms: k.v === 'monat' ? 12_000 : 3_600_000,
       einstellungen:
         k.v === 'fokus'
           ? { produktion: k.p, termine: k.t, bild: k.b, besetzung: k.s, leer: 'zeigen' }
-          : { spielstaette: k.o, leer: 'hinweis' },
+          : k.v === 'heute'
+            ? { spielstaette: k.o, leer: 'hinweis' }
+            : { leer: 'hinweis' },
     },
   ];
-  bestand.spielplan = await spielplanLaden(pool, k.v === 'fokus' ? [k.p] : []);
+  bestand.spielplan = await spielplanLaden(
+    pool,
+    k.v === 'fokus' ? [k.p] : [],
+    false,
+    k.v === 'monat' ? MONAT_TAGE : SPIELPLAN_TAGE,
+  );
   bestand.darstellung = await darstellungBestand(pool);
   const bildschirm: BildschirmZeile = {
     id: zielId,

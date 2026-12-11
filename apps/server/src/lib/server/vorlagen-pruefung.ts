@@ -10,7 +10,7 @@ export interface VorlagenZeile {
   playlist_id: string;
   playlist: string;
   folie_id: string;
-  vorlage: 'fokus' | 'heute' | 'auswahl';
+  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat';
   leer: string | null;
   /** Title of the production; null = no longer in the Spielplan (warned at the slide). */
   produktion: string | null;
@@ -93,6 +93,7 @@ export async function vorlagenZeilen(
 /** Name of a template slide in texts. */
 export function folienName(z: Pick<VorlagenZeile, 'vorlage' | 'produktion'>): string {
   if (z.vorlage === 'heute') return VORLAGEN.heute;
+  if (z.vorlage === 'monat') return VORLAGEN.monat;
   if (z.vorlage === 'auswahl') return VORLAGEN.auswahl;
   return `${VORLAGEN.fokus}: ${z.produktion ?? 'Produktion fehlt'}`;
 }

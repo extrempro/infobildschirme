@@ -34,6 +34,10 @@ function terminZeile(t: Termin, produktionId: string) {
     musikalische_leitung: t.musikalischeLeitung,
     reihe: t.reihe,
     werbezeile: t.werbezeile,
+    preis_min: t.preisMin,
+    preis_max: t.preisMax,
+    einfuehrung: t.einfuehrung?.toISOString() ?? null,
+    einfuehrung_art: t.einfuehrungArt,
     anzeigegruppen: t.anzeigegruppen,
   };
 }
@@ -41,7 +45,16 @@ function terminZeile(t: Termin, produktionId: string) {
 type TerminZeile = ReturnType<typeof terminZeile>;
 
 /** Comparable form of a stored or new performance (dates as milliseconds). */
-function vergleich(z: Omit<TerminZeile, 'beginn' | 'ende'> & { beginn: unknown; ende: unknown }) {
+function vergleich(
+  z: Omit<TerminZeile, 'beginn' | 'ende' | 'einfuehrung' | 'preis_min' | 'preis_max'> & {
+    beginn: unknown;
+    ende: unknown;
+    einfuehrung?: unknown;
+    preis_min?: unknown;
+    preis_max?: unknown;
+  },
+) {
+  const zahl = (v: unknown) => (v === null || v === undefined ? null : Number(v));
   const ms = (v: unknown) =>
     v === null || v === undefined ? null : new Date(v as string).getTime();
   return JSON.stringify([
@@ -59,6 +72,10 @@ function vergleich(z: Omit<TerminZeile, 'beginn' | 'ende'> & { beginn: unknown; 
     z.musikalische_leitung,
     z.reihe ?? null,
     z.werbezeile ?? null,
+    zahl(z.preis_min),
+    zahl(z.preis_max),
+    ms(z.einfuehrung),
+    z.einfuehrung_art ?? null,
     [...(z.anzeigegruppen ?? [])].sort(),
   ]);
 }
@@ -139,14 +156,16 @@ export async function uebernehmen(
     `INSERT INTO spielplan_termine
        (auff_nr, produktion_id, beginn, ende, untertitel, terminart_id, terminart, sparte,
         kartenstatus, kartenstatus_id, spielstaette, hinweis, musikalische_leitung, reihe,
-        werbezeile, anzeigegruppen)
+        werbezeile, preis_min, preis_max, einfuehrung, einfuehrung_art, anzeigegruppen)
      SELECT auff_nr, produktion_id, beginn, ende, untertitel, terminart_id, terminart, sparte,
             kartenstatus, kartenstatus_id, spielstaette, hinweis, musikalische_leitung, reihe,
-            werbezeile, COALESCE(anzeigegruppen, '{}')
+            werbezeile, preis_min, preis_max, einfuehrung, einfuehrung_art,
+            COALESCE(anzeigegruppen, '{}')
        FROM jsonb_to_recordset($1::jsonb) AS x(
          auff_nr text, produktion_id uuid, beginn timestamptz, ende timestamptz, untertitel text,
          terminart_id text, terminart text, sparte text, kartenstatus text, kartenstatus_id integer,
          spielstaette text, hinweis text, musikalische_leitung text, reihe text, werbezeile text,
+         preis_min numeric, preis_max numeric, einfuehrung timestamptz, einfuehrung_art text,
          anzeigegruppen text[])
      ON CONFLICT (auff_nr) DO UPDATE SET
        produktion_id = EXCLUDED.produktion_id, beginn = EXCLUDED.beginn, ende = EXCLUDED.ende,
@@ -156,6 +175,8 @@ export async function uebernehmen(
        spielstaette = EXCLUDED.spielstaette, hinweis = EXCLUDED.hinweis,
        musikalische_leitung = EXCLUDED.musikalische_leitung,
        reihe = EXCLUDED.reihe, werbezeile = EXCLUDED.werbezeile,
+       preis_min = EXCLUDED.preis_min, preis_max = EXCLUDED.preis_max,
+       einfuehrung = EXCLUDED.einfuehrung, einfuehrung_art = EXCLUDED.einfuehrung_art,
        anzeigegruppen = EXCLUDED.anzeigegruppen`,
     [JSON.stringify(neueTermine)],
   );
