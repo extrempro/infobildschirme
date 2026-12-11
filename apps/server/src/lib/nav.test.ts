@@ -17,7 +17,12 @@ describe('Navigation', () => {
   it('Inhalte und Zeitpläne für die Redaktion', () => {
     const nav = buildNav({ verwaltung: false, bildschirme: true, inhalte: true });
     expect(nav.map((i) => i.label)).toEqual(['Übersicht', 'Bildschirme', 'Inhalte', 'Zeitpläne']);
-    expect(nav[2]!.sub?.map((s) => s.label)).toEqual(['Medien', 'Playlists', 'Kampagnen']);
+    expect(nav[2]!.sub?.map((s) => s.label)).toEqual([
+      'Medien',
+      'Playlists',
+      'Vorlagen',
+      'Kampagnen',
+    ]);
   });
 
   it('Koppeln und Gruppen nur für die Verwaltung', () => {

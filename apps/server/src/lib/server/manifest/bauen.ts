@@ -407,7 +407,7 @@ async function vorstellungenLaden(pool: Pool): Promise<VorstellungZeile[]> {
   return r.rows;
 }
 
-async function darstellungBestand(pool: Pool): Promise<DarstellungBestand> {
+export async function darstellungBestand(pool: Pool): Promise<DarstellungBestand> {
   const d = await darstellungLaden(pool);
   const shas = [d.schriften.titel, d.schriften.text].filter((x): x is string => !!x);
   const r = await pool.query<{ sha256: string; groesse: string }>(

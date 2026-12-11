@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { afterNavigate } from '$app/navigation';
   import type { Snippet } from 'svelte';
 
   // Disclosure pattern (button + panel): aria-expanded/aria-controls, Esc closes and returns
-  // focus, a click outside closes. Used for the area switcher, account menu and narrow nav.
+  // focus, a click outside or a navigation closes. Used for the area switcher, account menu and narrow nav.
   let {
     id,
     button,
@@ -27,6 +28,9 @@
     open = false;
     if (returnFocus) trigger?.focus();
   }
+
+  // A link in the panel leads to another page: the panel closes (it would cover the page).
+  afterNavigate(() => close());
 
   function onKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape' && open) {
