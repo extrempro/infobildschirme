@@ -213,8 +213,12 @@ test.describe('Bildschirme koppeln und steuern', () => {
     await expect(page.getByRole('link', { name })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
-    // Lock
+    // Lock: from the side panel to all settings
     await page.getByRole('link', { name }).click();
+    await page
+      .getByTestId('seitenleiste')
+      .getByRole('link', { name: 'Alle Einstellungen ›' })
+      .click();
     await page.getByRole('button', { name: 'Gerät sperren' }).click();
     await expect(page.getByRole('dialog', { name: 'Gerät sperren?' })).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Sperren' }).click();

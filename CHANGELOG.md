@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.46.0] – 2026-12-11
+
+### Geändert
+
+- **Bildschirme › Liste** nach dem Entwurf: Spalten Gruppe, Format, Status, Läuft gerade, Temperatur und Verbindung; ein Klick auf einen Bildschirm zeigt rechts eine Seitenleiste mit dem Inhalt im Format, den wichtigsten Werten und den Knöpfen Großansicht, Seite neu laden, Player neu starten, Display aus/an und Diagnose. Alles Weitere unter „Alle Einstellungen ›“.
+- **Bildschirme › Wand** nach dem Entwurf: dunkle Fläche im Format mit „Jetzt“, „Letzter Stand“ oder „Notfall“ und dem Inhalt; ein Klick auf die Kachel öffnet die Großansicht.
+
 ## [0.45.0] – 2026-12-11
 
 ### Hinzugefügt
