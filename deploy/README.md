@@ -2,7 +2,7 @@
 
 Server, Worker, Gateway und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
 
-> **Stand:** Version 0.40.0 (Etappe 1) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Zeitplänen und Hintergrundaufträgen. Datensicherung im Worker (ab 0.30.0). Player: `os-image/README.md`.
+> **Stand:** Version 0.40.0 (Etappen 1 und 3, Etappe 2 ohne Layouts und Zonen) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Vorlagen, Kampagnen, Zeitplänen, Notfall, Updates und Hintergrundaufträgen. Datensicherung im Worker (ab 0.30.0). Player: `os-image/README.md`.
 
 ## Überblick
 
