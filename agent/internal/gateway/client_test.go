@@ -337,3 +337,45 @@ func TestBaseURLAndTLSConfig(t *testing.T) {
 		t.Fatal("kaputtes Zertifikat angenommen")
 	}
 }
+
+// Progress of a download goes out between heartbeats (UpdateTakt), not only every 30 s.
+func TestSendsUpdateStandBetweenHeartbeats(t *testing.T) {
+	ca := testca.New("Test")
+	g := newGateway(t, ca)
+	var mu sync.Mutex
+	bytes := 0
+	done := make(chan []map[string]any, 1)
+	g.script = func(s *ws.ServerConn, g *testGateway) {
+		var staende []map[string]any
+		for len(staende) < 3 {
+			m := g.read(s)
+			if m == nil {
+				return
+			}
+			if m["typ"] != "update_stand" {
+				continue
+			}
+			staende = append(staende, m)
+			mu.Lock()
+			bytes += 100
+			mu.Unlock()
+		}
+		_ = s.WriteClose(4003)
+		done <- staende
+	}
+	c := newClient(t, ca, g)
+	c.Heartbeat = time.Hour
+	c.UpdateTakt = 20 * time.Millisecond
+	c.UpdateStand = func() any {
+		mu.Lock()
+		defer mu.Unlock()
+		return map[string]any{"version": "0.41.0", "zustand": "laedt", "bytes": bytes, "gesamt": 1000}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_ = c.Run(ctx)
+	staende := <-done
+	if staende[2]["bytes"] != 200.0 || staende[2]["gesamt"] != 1000.0 {
+		t.Fatalf("Meldungen: %v", staende)
+	}
+}

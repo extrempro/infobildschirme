@@ -2,6 +2,13 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Updates live (Server-Sent Events)
+
+- **Server-Sent Events statt Abfrage** (abgestimmt): Eine LISTEN-Verbindung je Server-Prozess (`live.ts`) verteilt die Datenbank-Benachrichtigung `signage_updates_live` an die offenen Seiten. Die Benachrichtigung trägt keinen Inhalt; jede Seite liest mit ihren Rechten neu (RLS), höchstens alle 500 ms. Trigger an Update-Ständen, Prüfungen, Freigaben, Player-Versionen und Ringen.
+- **Sitzung:** Der Strom endet nach 10 Minuten, der Browser verbindet sich neu (`retry: 3000`) – dabei prüft der Server die Sitzung erneut. Alle 25 Sekunden ein Kommentar gegen Proxys, die ruhende Verbindungen schließen; `X-Accel-Buffering: no`.
+- **Fortschritt beim Laden:** Der Agent misst alle 2 Sekunden die Größe der fertigen und der `.part`-Dateien des Updates (unabhängig vom Herunterladen selbst) und schickt geänderte Stände alle 5 Sekunden, nicht nur mit dem Heartbeat (30 s). Geschwindigkeit und Restzeit rechnet die Seite aus zwei Meldungen (Zeit der Meldung am Server).
+- **Hochladen:** gleiche Ablagefläche wie bei den Medien, ein Paket auf einmal; die Version kommt aus dem Dateinamen nur als Hinweis (geprüft wird sie im Paket).
+
 ## 2026-12 – Monatsspielplan
 
 - **Zeitraum** ab heute bis Monatsende, ab 7 Tagen vor Monatsende bis zum Ende des nächsten Monats (abgestimmt). Dafür reicht der Spielplan-Schnappschuss bei einer Monats-Folie 40 statt 30 Tage.

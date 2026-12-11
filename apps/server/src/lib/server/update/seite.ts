@@ -56,6 +56,11 @@ export interface BildschirmStand {
   update_version: string | null;
   zustand: string | null;
   meldung: string | null;
+  /** Progress while loading (agent from 0.41.0); null = not reported. */
+  bytes: number | null;
+  gesamt: number | null;
+  /** When the state was last reported (ISO). */
+  seit: string | null;
 }
 
 export interface UpdatesSeite {
@@ -123,7 +128,9 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
   );
   const zeilen = await c.query<Omit<BildschirmStand, 'ziel'>>(
     `SELECT b.id, 'S-' || lpad(b.nummer::text, 2, '0') AS kuerzel, b.name, b.update_ring AS ring,
-            p.version AS player_version, s.version AS update_version, s.zustand, s.meldung
+            p.version AS player_version, s.version AS update_version, s.zustand, s.meldung,
+            s.bytes::float8 AS bytes, s.gesamt::float8 AS gesamt,
+            to_char(s.aktualisiert_am AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS seit
        FROM bildschirme b
        LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
        LEFT JOIN player_update_stand s ON s.player_id = p.id

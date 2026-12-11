@@ -125,6 +125,9 @@ export const eingehendSchema = z.discriminatedUnion('typ', [
     version: z.string().regex(/^[A-Za-z0-9._][A-Za-z0-9._-]{0,12}$/),
     zustand: z.enum(UPDATE_ZUSTAENDE),
     meldung: z.string().max(300).optional(),
+    /** Progress while loading (from agent 0.41.0): bytes on disk of `gesamt`. */
+    bytes: z.int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+    gesamt: z.int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   }),
   z.object({
     v: z.literal(PROTOKOLL_VERSION),

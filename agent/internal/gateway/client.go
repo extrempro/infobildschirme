@@ -93,7 +93,10 @@ type Client struct {
 	UpdateStand func() any
 	Log         func(format string, args ...any)
 
-	Heartbeat  time.Duration // 30 s
+	Heartbeat time.Duration // 30 s
+	// UpdateTakt is how often a changed update state (e.g. download progress) goes out
+	// between heartbeats; 5 s.
+	UpdateTakt time.Duration
 	ReadIdle   time.Duration // 90 s without any frame: reconnect
 	MinBackoff time.Duration // 1 s
 	MaxBackoff time.Duration // 5 min
@@ -188,6 +191,8 @@ func (c *Client) session(ctx context.Context) error {
 	go func() {
 		ticker := time.NewTicker(orDefault(c.Heartbeat, 30*time.Second))
 		defer ticker.Stop()
+		stand := time.NewTicker(orDefault(c.UpdateTakt, 5*time.Second))
+		defer stand.Stop()
 		for {
 			select {
 			case <-ctx.Done():
@@ -195,6 +200,11 @@ func (c *Client) session(ctx context.Context) error {
 				return
 			case <-ticker.C:
 				if err := c.heartbeat(conn, &last); err != nil {
+					_ = conn.Close(1000)
+					return
+				}
+			case <-stand.C:
+				if err := c.updateStand(conn, &last); err != nil {
 					_ = conn.Close(1000)
 					return
 				}
@@ -247,6 +257,12 @@ func (c *Client) heartbeat(conn *ws.Conn, last *string) error {
 	if err := c.send(conn, map[string]any{"v": 1, "typ": "heartbeat", "messwerte": c.Metrics()}); err != nil {
 		return err
 	}
+	return c.updateStand(conn, last)
+}
+
+// updateStand sends the update state when it changed since `last` (between heartbeats too,
+// so the admin UI follows a download almost live).
+func (c *Client) updateStand(conn *ws.Conn, last *string) error {
 	if c.UpdateStand == nil {
 		return nil
 	}

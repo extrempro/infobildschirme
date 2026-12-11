@@ -247,3 +247,29 @@ func TestUpdaterJetztAbgelehnt(t *testing.T) {
 		t.Fatalf("nach Fehler: %v %q", ok, msg)
 	}
 }
+
+func TestFortschrittMisstDateien(t *testing.T) {
+	alt := fortschrittTakt
+	fortschrittTakt = 10 * time.Millisecond
+	defer func() { fortschrittTakt = alt }()
+	dir := t.TempDir()
+	u := &Updater{Dir: dir}
+	in := &Inhalt{
+		System: System{Datei: Datei{Datei: "system.zst", Groesse: 300}},
+		Kernel: Datei{Datei: "kernel.efi", Groesse: 100},
+	}
+	// kernel finished, system half loaded
+	if err := os.WriteFile(filepath.Join(dir, "kernel.efi"), make([]byte, 100), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "system.zst.part"), make([]byte, 150), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stop := u.fortschritt("0.41.0", in)
+	time.Sleep(50 * time.Millisecond)
+	stop()
+	s := u.Stand()
+	if s == nil || s.Zustand != Laedt || s.Bytes != 250 || s.Gesamt != 400 {
+		t.Fatalf("Stand: %+v", s)
+	}
+}

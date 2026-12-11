@@ -40,7 +40,13 @@ type Stand struct {
 	Version string `json:"version"`
 	Zustand string `json:"zustand"`
 	Meldung string `json:"meldung,omitempty"`
+	// Bytes and Gesamt: progress while loading (from 0.41.0).
+	Bytes  int64 `json:"bytes,omitempty"`
+	Gesamt int64 `json:"gesamt,omitempty"`
 }
+
+// fortschrittTakt is how often the download progress is measured.
+var fortschrittTakt = 2 * time.Second
 
 // state survives the reboot into the new version (data partition).
 type state struct {
@@ -280,8 +286,11 @@ func (u *Updater) Check(ctx context.Context, env *manifest.Envelope) {
 			u.set(&Stand{Version: v, Zustand: Wartet, Meldung: "lädt im Nacht-Fenster"})
 			return
 		}
-		u.set(&Stand{Version: v, Zustand: Laedt})
-		if err := u.fetch(ctx, env, in); err != nil {
+		u.set(&Stand{Version: v, Zustand: Laedt, Gesamt: in.System.Groesse + in.Kernel.Groesse})
+		stop := u.fortschritt(v, in)
+		err := u.fetch(ctx, env, in)
+		stop()
+		if err != nil {
 			if ctx.Err() == nil {
 				u.set(&Stand{Version: v, Zustand: Fehler, Meldung: err.Error()})
 			}
@@ -308,6 +317,50 @@ func (u *Updater) Check(ctx context.Context, env *manifest.Envelope) {
 		u.set(&Stand{Version: v, Zustand: Fehler, Meldung: meldung})
 		u.cleanup()
 	}
+}
+
+// fortschritt measures the bytes on disk (finished files and the .part files) while the
+// download runs and puts them into the state; the returned function stops it.
+func (u *Updater) fortschritt(v string, in *Inhalt) func() {
+	gesamt := in.System.Groesse + in.Kernel.Groesse
+	messen := func() int64 {
+		var n int64
+		for _, d := range []Datei{in.System.Datei, in.Kernel} {
+			pfad := filepath.Join(u.Dir, d.Datei)
+			if info, err := os.Stat(pfad); err == nil {
+				n += info.Size()
+			} else if info, err := os.Stat(pfad + ".part"); err == nil {
+				n += info.Size()
+			}
+		}
+		return min(n, gesamt)
+	}
+	fertig := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		t := time.NewTicker(fortschrittTakt)
+		defer t.Stop()
+		for {
+			select {
+			case <-fertig:
+				return
+			case <-t.C:
+				u.setQuiet(&Stand{Version: v, Zustand: Laedt, Bytes: messen(), Gesamt: gesamt})
+			}
+		}
+	}()
+	return func() {
+		close(fertig)
+		<-done
+	}
+}
+
+// setQuiet changes the state without a log line (progress).
+func (u *Updater) setQuiet(s *Stand) {
+	u.mu.Lock()
+	u.stand = s
+	u.mu.Unlock()
 }
 
 func (u *Updater) fetch(ctx context.Context, env *manifest.Envelope, in *Inhalt) error {
