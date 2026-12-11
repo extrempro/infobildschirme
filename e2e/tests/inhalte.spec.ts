@@ -440,12 +440,12 @@ test.describe('Inhalte und Zeitpläne', () => {
     const b = `Mehrfach B ${Date.now()}`;
     await page.getByLabel('Name für „motiv-a.png“').fill(a);
     await page.getByLabel('Name für „motiv-b.png“').fill('');
-    await page.getByRole('button', { name: 'Hochladen (2)' }).click();
+    await page.getByRole('button', { name: '2 Dateien hochladen' }).click();
     // a missing name stops before anything is sent
     await expect(page.getByLabel('Name für „motiv-b.png“')).toBeFocused();
     await expect(liste).toContainText('Fehlt: Gib einen Namen ein.');
     await page.getByLabel('Name für „motiv-b.png“').fill(b);
-    await page.getByRole('button', { name: 'Hochladen (2)' }).click();
+    await page.getByRole('button', { name: '2 Dateien hochladen' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: '2 Dateien hochgeladen.' }),
     ).toBeVisible();

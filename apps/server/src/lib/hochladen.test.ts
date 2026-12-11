@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { bildHinweise, dateiFehler, groesseText, pruefsumme, videoHinweis } from './hochladen.ts';
+import {
+  bildHinweise,
+  dateiFehler,
+  groesseText,
+  pruefsumme,
+  videoHinweis,
+  formatVon,
+} from './hochladen.ts';
 
 const g = { bildMb: 50, videoMb: 2048 };
 
@@ -25,19 +32,23 @@ describe('bildHinweise', () => {
     expect(bildHinweise(2400, 2200)).toEqual([]);
   });
   it('Querbild groß genug: nur der schmale Ausschnitt', () => {
-    expect(bildHinweise(3840, 2160)).toEqual([expect.stringContaining('Querbild')]);
+    expect(bildHinweise(3840, 2160)).toEqual([
+      { kurz: 'Fokuspunkt prüfen', text: expect.stringContaining('Querbild') },
+    ]);
   });
   it('Querbild zu klein fürs Hochformat', () => {
     expect(bildHinweise(1920, 1080)).toEqual([
-      'Für das Hochformat zu klein: wirkt dort unscharf.',
-      expect.stringContaining('Querbild'),
+      { kurz: 'Hochformat unscharf', text: 'Für das Hochformat zu klein: wirkt dort unscharf.' },
+      { kurz: 'Fokuspunkt prüfen', text: expect.stringContaining('Querbild') },
     ]);
   });
   it('klein in beiden Formaten', () => {
-    expect(bildHinweise(800, 600)[0]).toContain('beiden Formaten');
+    expect(bildHinweise(800, 600)[0]!.text).toContain('beiden Formaten');
   });
   it('Hochbild', () => {
-    expect(bildHinweise(2160, 3840)).toEqual([expect.stringContaining('Hochbild')]);
+    expect(bildHinweise(2160, 3840)).toEqual([
+      { kurz: 'Fokuspunkt prüfen', text: expect.stringContaining('Hochbild') },
+    ]);
   });
 });
 
@@ -49,8 +60,13 @@ it('groesseText', () => {
 
 describe('videoHinweis und pruefsumme', () => {
   it('Format des Videos', () => {
-    expect(videoHinweis(1920, 1080)).toContain('Querformat-Video');
-    expect(videoHinweis(1080, 1920)).toContain('Hochformat-Video');
+    expect(videoHinweis(1920, 1080).kurz).toBe('Nur Querformat');
+    expect(videoHinweis(1080, 1920).kurz).toBe('Nur Hochformat');
+    expect([formatVon(1920, 1080), formatVon(1080, 1920), formatVon(1000, 1020)]).toEqual([
+      'quer',
+      'hoch',
+      null,
+    ]);
   });
   it('SHA-256 als Hex', async () => {
     expect(await pruefsumme(new TextEncoder().encode('abc').buffer)).toBe(

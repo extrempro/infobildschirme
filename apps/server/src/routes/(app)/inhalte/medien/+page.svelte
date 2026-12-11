@@ -19,6 +19,8 @@
     PRUEFSUMME_MAX,
     pruefsumme,
     videoHinweis,
+    formatVon,
+    type Hinweis,
   } from '#lib/hochladen.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import type { PageData } from './$types';
@@ -36,7 +38,8 @@
     status: 'wartet' | 'laeuft' | 'fertig' | 'fehler' | 'doppelt';
     fortschritt: number;
     fehler: string | null;
-    hinweise: string[];
+    hinweise: Hinweis[];
+    format: 'quer' | 'hoch' | null;
     leer: boolean;
     /** Object URL for the preview; released on removal. */
     vorschau: string | null;
@@ -59,6 +62,9 @@
   });
 
   const offen = $derived(liste.filter((e) => e.status === 'wartet'));
+  const doppelte = $derived(liste.filter((e) => e.status === 'doppelt').length);
+  const fehlerhafte = $derived(liste.filter((e) => e.status === 'fehler').length);
+  const knopf = $derived(offen.length > 1 ? `${offen.length} Dateien hochladen` : 'Hochladen');
 
   async function hinzufuegen(dateien: Iterable<File>) {
     fehlerAllgemein = null;
@@ -71,6 +77,7 @@
         fortschritt: 0,
         fehler: dateiFehler(datei, data.grenzen),
         hinweise: datei.type.startsWith('video/') ? [VIDEO_HINWEIS] : [],
+        format: null,
         leer: false,
         vorschau: null,
         sha: null,
@@ -122,7 +129,10 @@
   function videoGeladen(id: number, ev: Event) {
     const v = ev.currentTarget as HTMLVideoElement;
     const e = liste.find((x) => x.id === id);
-    if (e && v.videoWidth > 0) e.hinweise = [videoHinweis(v.videoWidth, v.videoHeight)];
+    if (e && v.videoWidth > 0) {
+      e.hinweise = [videoHinweis(v.videoWidth, v.videoHeight)];
+      e.format = formatVon(v.videoWidth, v.videoHeight);
+    }
   }
 
   function freigeben(e: Eintrag) {
@@ -134,9 +144,13 @@
     try {
       const bild = await createImageBitmap(datei);
       const hinweise = bildHinweise(bild.width, bild.height);
+      const format = formatVon(bild.width, bild.height);
       bild.close();
       const e = liste.find((x) => x.id === id);
-      if (e) e.hinweise = hinweise;
+      if (e) {
+        e.hinweise = hinweise;
+        e.format = format;
+      }
     } catch {
       // not readable here; the server says what is wrong
     }
@@ -314,31 +328,33 @@
         }}
         ondrop={fallen}
       >
-        <p id="ablage-text">Dateien hierher ziehen oder auswählen.</p>
-        <div class="sg-field">
-          <label class="sg-field__label" for="datei">Dateien auswählen</label>
-          <input
-            class="sg-field__input"
-            id="datei"
-            type="file"
-            multiple
-            accept={ANNAHME}
-            bind:this={eingabe}
-            onchange={gewaehlt}
-            aria-describedby="datei-hinweis"
-            disabled={laeuft}
-          />
-          <span class="sg-field__hint" id="datei-hinweis">
-            JPEG, PNG oder WebP bis {data.grenzen.bildMb} MB; MP4, MOV oder WebM bis
-            {data.grenzen.videoMb.toLocaleString('de-DE')} MB. Mehrere auf einmal möglich.
-          </span>
-        </div>
+        <svg class="ablage-symbol" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5" />
+          <path d="M12 12v9M9 15l3-3 3 3" />
+        </svg>
+        <p class="ablage-titel" id="ablage-text">Dateien hierher ziehen</p>
+        <p class="sg-meta" id="datei-hinweis">
+          JPEG, PNG oder WebP bis {data.grenzen.bildMb} MB, MP4, MOV oder WebM bis
+          {data.grenzen.videoMb.toLocaleString('de-DE')} MB – mehrere auf einmal
+        </p>
+        <input
+          class="vh datei-feld"
+          id="datei"
+          type="file"
+          multiple
+          accept={ANNAHME}
+          bind:this={eingabe}
+          onchange={gewaehlt}
+          aria-describedby="datei-hinweis"
+          disabled={laeuft}
+        />
+        <label class="sg-btn sg-btn--secondary datei-knopf" for="datei">Dateien auswählen</label>
       </div>
 
       {#if liste.length > 0}
         <ul class="warteschlange" aria-label="Ausgewählte Dateien">
           {#each liste as e (e.id)}
-            <li class:fehlerhaft={e.status === 'fehler'}>
+            <li class:fehlerhaft={e.status === 'fehler'} class:doppelt={e.status === 'doppelt'}>
               <div class="miniatur" aria-hidden="true">
                 {#if e.vorschau && e.datei.type.startsWith('video/')}
                   <video
@@ -349,57 +365,77 @@
                   ></video>
                 {:else if e.vorschau}
                   <img src={e.vorschau} alt="" />
+                {:else}
+                  <span class="miniatur-zeichen">!</span>
                 {/if}
+                {#if e.format}<span class="format">{e.format}</span>{/if}
               </div>
-              <div class="sg-field" class:sg-field--error={e.leer}>
-                <label class="sg-field__label" for={`name-${e.id}`}>
-                  Name für „{e.datei.name}“
-                </label>
-                <input
-                  class="sg-field__input"
-                  id={`name-${e.id}`}
-                  maxlength="120"
-                  bind:value={e.name}
-                  oninput={() => (e.leer = false)}
-                  aria-invalid={e.leer ? 'true' : undefined}
-                  aria-describedby={`info-${e.id}`}
-                  disabled={e.status !== 'wartet' || laeuft}
-                />
-              </div>
-              <div class="info" id={`info-${e.id}`}>
-                <span class="sg-meta">
-                  {e.datei.type.startsWith('video/') ? 'Video' : 'Bild'} · {groesseText(
-                    e.datei.size,
-                  )}
-                </span>
-                {#if e.leer}<span class="fehlertext">Fehlt: Gib einen Namen ein.</span>{/if}
-                {#if e.fehler}<span class="fehlertext">Fehler: {e.fehler}</span>{/if}
+              <div class="hauptteil">
+                {#if e.status === 'wartet' || e.status === 'laeuft' || e.status === 'fertig'}
+                  <div class="sg-field" class:sg-field--error={e.leer}>
+                    <label class="sg-field__label name-label" for={`name-${e.id}`}>
+                      Name für „{e.datei.name}“
+                    </label>
+                    <input
+                      class="sg-field__input"
+                      id={`name-${e.id}`}
+                      maxlength="120"
+                      bind:value={e.name}
+                      oninput={() => (e.leer = false)}
+                      aria-invalid={e.leer ? 'true' : undefined}
+                      aria-describedby={`info-${e.id}`}
+                      disabled={e.status !== 'wartet' || laeuft}
+                    />
+                  </div>
+                {:else}
+                  <p class="dateiname">{e.datei.name}</p>
+                {/if}
+                {#if e.status === 'laeuft'}
+                  <div class="fortschritt">
+                    <label class="vh" for={`fortschritt-${e.id}`}>Fortschritt {e.datei.name}</label>
+                    <progress id={`fortschritt-${e.id}`} max="100" value={e.fortschritt}>
+                      {e.fortschritt} %
+                    </progress>
+                    <span class="sg-meta">{e.fortschritt} %</span>
+                  </div>
+                {/if}
+                <div class="info" id={`info-${e.id}`}>
+                  <span class="sg-meta">
+                    {e.datei.type.startsWith('video/') ? 'Video' : 'Bild'} · {groesseText(
+                      e.datei.size,
+                    )}
+                  </span>
+                  {#each e.hinweise as h, i (i)}
+                    <span class="marke marke--hinweis" title={h.text}>
+                      <span aria-hidden="true">{h.kurz}</span><span class="vh">
+                        Hinweis: {h.text}
+                      </span>
+                    </span>
+                  {/each}
+                  {#if e.status === 'fertig'}<span class="marke marke--gut">Hochgeladen</span>{/if}
+                </div>
+                {#if e.leer}<p class="fehlertext">Fehlt: Gib einen Namen ein.</p>{/if}
+                {#if e.fehler}<p class="fehlertext">Fehler: {e.fehler}</p>{/if}
                 {#if e.status === 'doppelt' && e.vorhanden}
-                  <span class="fehlertext">
+                  <p class="doppelt-text">
                     Schon vorhanden als
                     <a href={`/inhalte/medien/${e.vorhanden.id}`}>„{e.vorhanden.name}“</a>. Wird
                     nicht noch einmal hochgeladen.
-                  </span>
+                  </p>
                 {/if}
-                {#each e.hinweise as h, i (i)}<span class="hinweis">Hinweis: {h}</span>{/each}
               </div>
-              <div class="zustand">
-                {#if e.status === 'laeuft'}
-                  <label class="vh" for={`fortschritt-${e.id}`}>Fortschritt {e.datei.name}</label>
-                  <progress id={`fortschritt-${e.id}`} max="100" value={e.fortschritt}>
-                    {e.fortschritt} %
-                  </progress>
-                  <span>{e.fortschritt} %</span>
-                {:else if e.status === 'fertig'}
-                  <span>Hochgeladen</span>
-                {:else if !laeuft}
+              <div class="aktion">
+                {#if e.status !== 'laeuft' && e.status !== 'fertig' && !laeuft}
                   <button
                     type="button"
-                    class="sg-btn sg-btn--secondary"
+                    class="symbol-knopf"
                     onclick={() => entfernen(e.id)}
                     aria-label={`„${e.datei.name}“ entfernen`}
+                    title="Entfernen"
                   >
-                    Entfernen
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
                   </button>
                 {/if}
               </div>
@@ -408,24 +444,31 @@
         </ul>
       {/if}
 
-      <div class="formular-zeile unten">
+      <div class="fusszeile">
         {#if data.bereiche.length > 1}
-          <div class="sg-field">
+          <div class="sg-field bereich">
             <label class="sg-field__label" for="bereich">Bereich</label>
             <select class="sg-field__input" id="bereich" bind:value={bereich} disabled={laeuft}>
               {#each data.bereiche as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
             </select>
           </div>
         {/if}
-        {#if laeuft}
-          <button type="button" class="sg-btn sg-btn--secondary" onclick={abbrechen}>
-            Abbrechen
-          </button>
-        {:else}
-          <button class="sg-btn sg-btn--primary">
-            Hochladen{offen.length > 1 ? ` (${offen.length})` : ''}
-          </button>
-        {/if}
+        <div class="absenden">
+          {#if liste.length > 0}
+            <p class="sg-meta">
+              {offen.length} bereit{#if doppelte}
+                · {doppelte} schon vorhanden{/if}{#if fehlerhafte}
+                · {fehlerhafte} mit Fehler{/if}
+            </p>
+          {/if}
+          {#if laeuft}
+            <button type="button" class="sg-btn sg-btn--secondary" onclick={abbrechen}>
+              Abbrechen
+            </button>
+          {:else}
+            <button class="sg-btn sg-btn--primary">{knopf}</button>
+          {/if}
+        </div>
       </div>
     </form>
     <div role="status" class="vh">
@@ -502,46 +545,77 @@
   .oben {
     margin-top: var(--space-3);
   }
+  /* Drop zone: the real file field stays (visually hidden, focusable); its label is the button. */
   .ablage {
-    padding: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-5) var(--space-4);
+    text-align: center;
     border: 2px dashed var(--line-control);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
+    background: var(--surface-subtle);
   }
   .ablage.zieht {
     border-color: var(--accent);
-    background: var(--surface-subtle);
+    background: var(--accent-soft);
   }
   .ablage p {
-    margin: 0 0 var(--space-2);
+    margin: 0;
+  }
+  .ablage-symbol {
+    width: 2rem;
+    height: 2rem;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ablage-titel {
+    font-weight: 600;
+  }
+  .datei-knopf {
+    margin-top: var(--space-2);
+    cursor: pointer;
+  }
+  .datei-feld:focus-visible + .datei-knopf {
+    outline: var(--size-focus) solid var(--accent);
+    outline-offset: 2px;
+  }
+  .datei-feld:disabled + .datei-knopf {
+    cursor: not-allowed;
   }
   .warteschlange {
     list-style: none;
-    margin: var(--space-3) 0 0;
+    margin: var(--space-4) 0 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
   }
   .warteschlange li {
     display: grid;
-    grid-template-columns: 4.5rem minmax(12rem, 2fr) minmax(12rem, 3fr) auto;
-    gap: var(--space-2) var(--space-4);
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    gap: var(--space-3);
     align-items: start;
-    padding-bottom: var(--space-3);
-    border-bottom: 1px solid var(--line);
+    padding: var(--space-3);
   }
-  @media (max-width: 760px) {
-    .warteschlange li {
-      grid-template-columns: minmax(0, 1fr);
-    }
+  .warteschlange li + li {
+    border-top: 1px solid var(--line);
   }
-  /* Preview of the chosen file: decorative, the name is in the label. */
+  .warteschlange li.fehlerhaft {
+    background: var(--danger-soft);
+  }
   .miniatur {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 4.5rem;
     aspect-ratio: 1;
-    margin-top: var(--space-5);
-    border-radius: var(--radius-sm);
-    background: var(--surface-subtle);
+    border-radius: var(--radius-md);
+    background: var(--kind-image-soft);
     overflow: hidden;
   }
   .miniatur img,
@@ -551,30 +625,124 @@
     height: 100%;
     object-fit: cover;
   }
-  .info {
+  .miniatur-zeichen {
+    color: var(--danger-ink);
+    font-weight: 600;
+  }
+  .format {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    padding: 0 5px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-card);
+    color: var(--ink-secondary);
+    font-size: var(--type-meta-size);
+  }
+  .hauptteil {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    padding-top: var(--space-5);
+    min-width: 0;
+  }
+  .hauptteil p {
+    margin: 0;
+  }
+  .hauptteil .sg-field {
+    max-width: 28rem;
+  }
+  .name-label {
+    color: var(--ink-secondary);
+    font-weight: 400;
     overflow-wrap: anywhere;
+  }
+  .dateiname {
+    padding-top: var(--space-1);
+    overflow-wrap: anywhere;
+  }
+  .info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+  }
+  .marke {
+    display: inline-flex;
+    padding: 1px var(--space-2);
+    border-radius: var(--radius-pill);
+    font-size: var(--type-meta-size);
+  }
+  .marke--hinweis {
+    background: var(--warning-soft);
+    color: var(--ink);
+  }
+  .marke--gut {
+    background: var(--success-soft);
+    color: var(--ink);
   }
   .fehlertext {
     color: var(--danger-ink);
     font-weight: 600;
   }
-  .zustand {
+  .doppelt-text {
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+  }
+  .fortschritt {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    padding-top: var(--space-5);
-  }
-  .unten {
-    margin-top: var(--space-3);
+    max-width: 28rem;
   }
   progress {
-    width: 8rem;
-    height: var(--space-2);
+    flex: 1;
     accent-color: var(--accent);
+  }
+  .aktion {
+    min-width: var(--size-touch);
+  }
+  .symbol-knopf {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--size-touch);
+    height: var(--size-touch);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--ink-secondary);
+    cursor: pointer;
+  }
+  .symbol-knopf:hover {
+    background: var(--surface-subtle);
+    color: var(--ink);
+  }
+  .symbol-knopf svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .fusszeile {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+  }
+  .absenden {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-left: auto;
+  }
+  .absenden p {
+    margin: 0;
   }
   .bild-zelle {
     width: 112px;

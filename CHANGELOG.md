@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.35.1] – 2026-12-11
+
+### Geändert
+
+- **Hochladen** aufgeräumt: große Ablagefläche mit Knopf „Dateien auswählen“, Dateien als kompakte Zeilen mit Vorschaubild und Format (quer/hoch), Hinweise als kurze Marken (voller Text beim Darauffahren), Entfernen als Symbolknopf, unten eine Zusammenfassung („2 bereit · 1 schon vorhanden“) und „N Dateien hochladen“.
+
 ## [0.35.0] – 2026-12-11
 
 ### Hinzugefügt
