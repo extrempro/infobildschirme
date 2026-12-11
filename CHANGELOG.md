@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.41.1] – 2026-12-11
+
+### Behoben
+
+- **Diagnose:** Die Seite brach mit „Etwas ist schiefgegangen“ ab, sobald ein Player in derselben Uhrzeit gestern und heute Messwerte gemeldet hatte. Die Stundentabelle unter den Kurven zeigt frühere Stunden jetzt mit Datum („10.12. 11:00“).
+
 ## [0.41.0] – 2026-12-11
 
 ### Hinzugefügt

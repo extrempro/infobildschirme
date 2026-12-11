@@ -1,7 +1,7 @@
 <script lang="ts">
   // Curve of one reading over the last hours (diagnosis, spec 6.4). Gaps (no heartbeat) break
   // the line. The figure has a text summary; the values per hour are in a table below.
-  import { kurve, type Stichprobe } from '#lib/verlauf.ts';
+  import { kurve, stundenWerte, type Stichprobe } from '#lib/verlauf.ts';
 
   let {
     id,
@@ -33,28 +33,8 @@
       : `Zuletzt ${f(k.letzter)} ${einheit}, niedrigster Wert ${f(k.min!)} ${einheit}, höchster ${f(k.max!)} ${einheit}.`,
   );
 
-  const stundeFmt = new Intl.DateTimeFormat('de-DE', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Europe/Berlin',
-  });
   /** Mean and maximum per hour, newest first (table view). */
-  const stunden = $derived.by(() => {
-    const gruppen: Record<number, number[]> = {};
-    for (const p of punkte) {
-      if (p.wert === null) continue;
-      const h = Math.floor(new Date(p.zeit).getTime() / 3600_000);
-      (gruppen[h] ??= []).push(p.wert);
-    }
-    return Object.entries(gruppen)
-      .map(([h, w]) => [Number(h), w] as const)
-      .sort((a, b) => b[0] - a[0])
-      .map(([h, w]) => ({
-        ab: stundeFmt.format(new Date(h * 3600_000)),
-        mittel: f(w.reduce((s, x) => s + x, 0) / w.length),
-        max: f(Math.max(...w)),
-      }));
-  });
+  const stunden = $derived(stundenWerte(punkte, bis));
 </script>
 
 <figure class="verlauf" aria-labelledby={`${id}-titel`}>
@@ -93,11 +73,11 @@
           </tr>
         </thead>
         <tbody>
-          {#each stunden as s (s.ab)}
+          {#each stunden as s (s.stunde)}
             <tr>
               <th scope="row">{s.ab}</th>
-              <td>{s.mittel} {einheit}</td>
-              <td>{s.max} {einheit}</td>
+              <td>{f(s.mittel)} {einheit}</td>
+              <td>{f(s.max)} {einheit}</td>
             </tr>
           {/each}
         </tbody>

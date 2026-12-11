@@ -115,3 +115,51 @@ export function dauerText(sekunden: number | null | undefined): string {
   if (std > 0) return `${std} Std. ${min % 60} Min.`;
   return `${min} Min.`;
 }
+
+export interface StundenWert {
+  /** Hours since the epoch (unique key). */
+  stunde: number;
+  /** „11:00“ for the day of `bis`, „10.12. 11:00“ for an earlier day (Europe/Berlin). */
+  ab: string;
+  mittel: number;
+  max: number;
+}
+
+const BERLIN_TAG = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' });
+const BERLIN_UHR = new Intl.DateTimeFormat('de-DE', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Europe/Berlin',
+});
+const BERLIN_DATUM = new Intl.DateTimeFormat('de-DE', {
+  day: 'numeric',
+  month: 'numeric',
+  timeZone: 'Europe/Berlin',
+});
+
+/**
+ * Mean and maximum per hour, newest first (table view of a curve). A 24-hour window holds the
+ * same clock hour twice, so the key is the hour itself and earlier days carry their date.
+ */
+export function stundenWerte(punkte: readonly Stichprobe[], bis: Date): StundenWert[] {
+  const gruppen: Record<number, number[]> = {};
+  for (const p of punkte) {
+    if (p.wert === null) continue;
+    const h = Math.floor(new Date(p.zeit).getTime() / 3600_000);
+    (gruppen[h] ??= []).push(p.wert);
+  }
+  const heute = BERLIN_TAG.format(bis);
+  return Object.entries(gruppen)
+    .map(([h, w]) => [Number(h), w] as const)
+    .sort((a, b) => b[0] - a[0])
+    .map(([h, w]) => {
+      const ab = new Date(h * 3600_000);
+      const uhr = BERLIN_UHR.format(ab);
+      return {
+        stunde: h,
+        ab: BERLIN_TAG.format(ab) === heute ? uhr : `${BERLIN_DATUM.format(ab)} ${uhr}`,
+        mittel: w.reduce((s, x) => s + x, 0) / w.length,
+        max: Math.max(...w),
+      };
+    });
+}
