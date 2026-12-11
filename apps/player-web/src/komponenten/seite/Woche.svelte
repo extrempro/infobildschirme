@@ -54,7 +54,7 @@
         <span class="tag">{z.tag}</span>
         <span class="zeit">{z.uhrzeit}</span>
         <span class="name">
-          {z.titel}{#if z.hinweis}{' '}<span class="notiz">·&nbsp;{z.hinweis}</span>{/if}
+          {z.titel}{#if z.hinweis}<span class="notiz">&nbsp;·&nbsp;{z.hinweis}</span>{/if}
         </span>
       </li>
     {/each}
