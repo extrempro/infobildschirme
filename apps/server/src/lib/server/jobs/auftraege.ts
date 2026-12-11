@@ -2,7 +2,14 @@
 // see migration 0004) and are called by pg-boss in the worker container.
 import type { Pool } from 'pg';
 import { entfernen, resteEntfernen } from '../medien/ablage.ts';
-import { bildUmrechnen, MedienFehler, videoUmrechnen, type Ergebnis } from '../medien/umrechnen.ts';
+import {
+  bildUmrechnen,
+  logoUmrechnen,
+  MedienFehler,
+  videoUmrechnen,
+  type Ergebnis,
+} from '../medien/umrechnen.ts';
+import { darstellungLaden } from '../darstellung.ts';
 import { manifesteBauen, type BauErgebnis } from '../manifest/bauen.ts';
 import type { Signierer } from '../manifest/signatur.ts';
 
@@ -112,6 +119,34 @@ export async function mediumArt(pool: Pool, id: string): Promise<'bild' | 'video
   return r.rows[0]?.art ?? null;
 }
 
+/**
+ * Converts a newly uploaded logo (Verwaltung › Darstellung) into the image for the screens.
+ * Runs before the manifests are built; the result changes the look, which queues another
+ * build. Returns whether there was a logo waiting.
+ */
+export async function logoPruefen(pool: Pool, root: string, log: Log): Promise<boolean> {
+  const logo = (await darstellungLaden(pool)).logo;
+  if (!logo || logo.datei || logo.fehler) return false;
+  let datei: string | null = null;
+  let fehler: string | null = null;
+  try {
+    const png = await logoUmrechnen(root, logo.original, logo.mime);
+    await pool.query(
+      `INSERT INTO dateien (sha256, mime, groesse, breite, hoehe)
+       VALUES ($1, 'image/webp', $2, $3, $4) ON CONFLICT (sha256) DO NOTHING`,
+      [png.sha256, png.groesse, png.breite, png.hoehe],
+    );
+    datei = png.sha256;
+  } catch (err) {
+    if (!(err instanceof MedienFehler)) {
+      log(`Logo: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    fehler = err instanceof MedienFehler ? err.message : FEHLER_ALLGEMEIN;
+  }
+  await pool.query('SELECT darstellung_logo_fertig($1, $2, $3)', [logo.original, datei, fehler]);
+  return true;
+}
+
 export async function manifesteAktualisieren(
   pool: Pool,
   signierer: Signierer | null,
@@ -181,7 +216,8 @@ export async function dateienAufraeumen(pool: Pool, root: string): Promise<numbe
         AND NOT EXISTS (SELECT 1 FROM spielplan_bilder b WHERE b.quer = d.sha256 OR b.hoch = d.sha256)
         AND NOT EXISTS (SELECT 1 FROM einstellungen e
                          WHERE e.schluessel = 'darstellung'
-                           AND d.sha256 IN (e.wert -> 'schriften' ->> 'titel', e.wert -> 'schriften' ->> 'text'))
+                           AND d.sha256 IN (e.wert -> 'schriften' ->> 'titel', e.wert -> 'schriften' ->> 'text',
+                                            e.wert -> 'logo' ->> 'datei'))
       RETURNING sha256`,
   );
   for (const { sha256 } of r.rows) {

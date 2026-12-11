@@ -2,6 +2,15 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Logo aus der Verwaltung (0.51.0)
+
+- **Hochladen statt Image** (abgestimmt): Ein neues Logo brauchte bisher ein neues Image und ein Update aller Player. Jetzt lädt die IT es unter Darstellung hoch, wie die Schriften; es liegt nicht im Repository.
+- **Umrechnen im Worker** (Regel: Medien nur über den Worker): Die Verwaltung prüft nur Kennung und Größe und legt das Original ab; der Worker rechnet beim nächsten Bau der Manifeste um. Der Worker darf die Einstellungen sonst nicht ändern; eine eigene Datenbankfunktion setzt nur das Ergebnis am Logo und nur, solange dasselbe Original wartet.
+- **Verlustfreies WebP statt PNG oder SVG für die Player:** WebP nehmen Manifest und Agent schon an (kein neuer Dateityp, keine Änderung am Agent); verlustfrei mit Transparenz bleibt das Logo scharf. 1.024 px an der langen Seite reichen für den Kopf der Vorlagen auch auf 4K.
+- **SVG** wird nur im Worker aus dem Speicher gezeichnet (ohne Pfad, also ohne Nachladen anderer Dateien); DOCTYPE und Entitäten lehnt schon die Verwaltung ab. Auf die Player kommt nie das SVG selbst.
+- **Vorrang:** Logo der Verwaltung vor dem des Geräts; ohne eins gilt das des Geräts, ohne beides das neutrale Zeichen. Damit auch Bildschirme ohne Vorlagen (Rückfall) das Logo bekommen, bringt das Manifest die Darstellung mit, sobald ein Logo gesetzt ist.
+- **Startbild** bleibt beim Logo aus dem Image: Es läuft vor dem Kiosk und ohne Manifest.
+
 ## 2026-12 – Besetzung nutzt den Platz (0.50.0)
 
 - **Querformat ohne feste Grenze** (abgestimmt): Die Besetzung steht als letztes in der Textspalte, neben ihr liegt die Terminspalte; mehr Zeilen nehmen also niemandem Platz weg. Die feste Grenze von 4 Zeilen kürzte auch dann, wenn darunter noch Raum war.

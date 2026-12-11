@@ -9,7 +9,10 @@ import {
   istWoff2,
   kopfAus,
   kontrastZuWeiss,
+  logoErkennen,
+  logoSetzen,
   MAX_KOPF,
+  MAX_LOGO_BYTES,
   MAX_SCHRIFT_BYTES,
   SCHRIFT_ARTEN,
   schriftSetzen,
@@ -22,7 +25,7 @@ import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Verwaltung › Darstellung (decision 12/2026): look of the template slides – colours, brand
-// line per section, web address, own fonts. Only the IT.
+// line per section, web address, own fonts, logo (converted by the worker). Only the IT.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'verwaltung');
   return mitKontext(a, async (c) => {
@@ -53,6 +56,17 @@ export const load: PageServerLoad = async ({ locals }) => {
       schriften: { titel: schrift(d.schriften.titel), text: schrift(d.schriften.text) },
       maxKopf: MAX_KOPF,
       maxSchriftKb: Math.floor(MAX_SCHRIFT_BYTES / 1024),
+      logo: d.logo
+        ? {
+            // the image changes with each upload: its hash keeps the browser from showing the old one
+            bild: d.logo.datei
+              ? `/verwaltung/darstellung/logo?v=${d.logo.datei.slice(0, 12)}`
+              : null,
+            fehler: d.logo.fehler,
+            inArbeit: !d.logo.datei && !d.logo.fehler,
+          }
+        : null,
+      maxLogoKb: Math.floor(MAX_LOGO_BYTES / 1024),
     };
   });
 };
@@ -114,5 +128,36 @@ export const actions: Actions = {
     if (!SCHRIFT_ARTEN.includes(art)) return fail(400, { fehler: 'Unbekannte Schrift.' });
     await mitKontext(a, (c) => schriftSetzen(c, art, null, handelnd(a), clientIp(event)));
     return { toast: 'Schrift entfernt. Die Bildschirme nehmen wieder die Standardschrift.' };
+  },
+  logo: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const datei = (await event.request.formData()).get('datei');
+    if (!(datei instanceof File) || datei.size === 0) {
+      return fail(400, { fehler: 'Wähle eine Logodatei (SVG, PNG oder WebP).', logoFeld: true });
+    }
+    if (datei.size > MAX_LOGO_BYTES) {
+      return fail(400, {
+        fehler: `Die Datei ist zu groß (höchstens ${Math.floor(MAX_LOGO_BYTES / 1024)} KB).`,
+        logoFeld: true,
+      });
+    }
+    const inhalt = Buffer.from(await datei.arrayBuffer());
+    const mime = logoErkennen(inhalt);
+    if (!mime) {
+      return fail(400, {
+        fehler: 'Das ist kein SVG, PNG oder WebP. Speichere das Logo in einem dieser Formate.',
+        logoFeld: true,
+      });
+    }
+    const root = medienPfad();
+    if (!root) return fail(503, { fehler: 'Der Medienspeicher ist nicht eingerichtet.' });
+    const sha256 = await speichern(root, inhalt);
+    await mitKontext(a, (c) => logoSetzen(c, { sha256, mime }, handelnd(a), clientIp(event)));
+    return { toast: 'Logo hochgeladen. Es wird jetzt für die Bildschirme umgerechnet.' };
+  },
+  logo_entfernen: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    await mitKontext(a, (c) => logoSetzen(c, null, handelnd(a), clientIp(event)));
+    return { toast: 'Logo entfernt. Die Bildschirme zeigen wieder das Logo des Geräts.' };
   },
 };

@@ -12,7 +12,7 @@
     zone,
     jetzt,
     logo,
-  }: { manifest: Manifest; zone: FussZone; jetzt: Date; logo: boolean } = $props();
+  }: { manifest: Manifest; zone: FussZone; jetzt: Date; logo: string | null } = $props();
 
   const tz = $derived(manifest.bildschirm.zeitzone);
   const minute = $derived(Math.floor(jetzt.getTime() / 60_000));
@@ -34,7 +34,7 @@
 </script>
 
 <footer class="fuss" class:hoch data-testid="zone-fuss">
-  {#if zone.logo && logo}<span class="logo"><Zeichen eigenes={logo} /></span>{/if}
+  {#if zone.logo && logo}<span class="logo"><Zeichen quelle={logo} /></span>{/if}
   {#if zone.uhr}
     <p class="uhr" data-testid="fuss-uhr">
       <time datetime={jetzt.toISOString()}>{uhrzeit(jetzt, tz)}</time>

@@ -2,11 +2,18 @@
 // of "Fokus" productions.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withContext, type DbContext } from '../../src/lib/server/db/context.ts';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   darstellungLaden,
+  logoSetzen,
   schriftSetzen,
   texteSpeichern,
 } from '../../src/lib/server/darstellung.ts';
+import { dateienAufraeumen, logoPruefen } from '../../src/lib/server/jobs/auftraege.ts';
+import { darstellungBestand } from '../../src/lib/server/manifest/bauen.ts';
+import { speichern } from '../../src/lib/server/medien/ablage.ts';
 import { addVorlage, createEintraege, createPlaylist } from '../../src/lib/server/inhalte.ts';
 import { bestandLaden } from '../../src/lib/server/manifest/bauen.ts';
 import { createTestDb, type TestDb } from './setup.ts';
@@ -50,6 +57,7 @@ describe('Darstellung', () => {
       fuss: 'www.example.com',
       qr: true,
       schriften: { titel: SCHRIFT, text: null },
+      logo: null,
     });
     const datei = await db.owner.query('SELECT mime, groesse FROM dateien WHERE sha256 = $1', [
       SCHRIFT,
@@ -156,5 +164,92 @@ describe('Darstellung', () => {
     } finally {
       hoerer.release();
     }
+  });
+});
+
+describe('Logo (ab 0.51.0)', () => {
+  let root: string;
+  const log = () => undefined;
+  beforeAll(async () => {
+    root = await mkdtemp(join(tmpdir(), 'logo-db-'));
+  });
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+  const svg = (farbe: string) =>
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="${farbe}"/></svg>`,
+    );
+
+  it('Verwaltung legt das Original ab, der Worker rechnet um und setzt nur das Ergebnis', async () => {
+    const original = await speichern(root, svg('#123456'));
+    await als((c) => logoSetzen(c, { sha256: original, mime: 'image/svg+xml' }, it_, null));
+    expect((await als((c) => darstellungLaden(c))).logo).toEqual({
+      original,
+      mime: 'image/svg+xml',
+      datei: null,
+      fehler: null,
+    });
+    // the worker may not change the settings itself
+    await expect(
+      db.jobsPool.query("UPDATE einstellungen SET wert = '{}' WHERE schluessel = 'darstellung'"),
+    ).rejects.toThrow();
+    expect(await logoPruefen(db.jobsPool, root, log)).toBe(true);
+    const logo = (await als((c) => darstellungLaden(c))).logo!;
+    expect(logo.fehler).toBeNull();
+    expect(logo.datei).toMatch(/^[0-9a-f]{64}$/);
+    const datei = await db.owner.query(
+      'SELECT mime, breite, hoehe FROM dateien WHERE sha256 = $1',
+      [logo.datei],
+    );
+    expect(datei.rows).toMatchObject([{ mime: 'image/webp', breite: 1024 }]);
+    expect(Math.abs((datei.rows[0] as { hoehe: number }).hoehe - 512)).toBeLessThanOrEqual(1);
+    // nothing left to do; the colours set before stay
+    expect(await logoPruefen(db.jobsPool, root, log)).toBe(false);
+    expect((await darstellungBestand(db.owner)).logo).toEqual({
+      sha256: logo.datei,
+      groesse: expect.any(Number) as number,
+      mime: 'image/webp',
+    });
+    // the clean-up keeps the logo
+    await db.owner.query(
+      "UPDATE dateien SET erstellt_am = now() - interval '2 days' WHERE sha256 = $1",
+      [logo.datei],
+    );
+    await dateienAufraeumen(db.jobsPool, root);
+    expect(
+      (await db.owner.query('SELECT 1 FROM dateien WHERE sha256 = $1', [logo.datei])).rowCount,
+    ).toBe(1);
+  });
+
+  it('ein neues Original während des Umrechnens: das alte Ergebnis wird verworfen', async () => {
+    const a = await speichern(root, svg('#654321'));
+    const b = await speichern(root, svg('#111111'));
+    await als((c) => logoSetzen(c, { sha256: b, mime: 'image/svg+xml' }, it_, null));
+    const r = await db.jobsPool.query<{ ok: boolean }>(
+      'SELECT darstellung_logo_fertig($1, $2, NULL) AS ok',
+      [a, 'f'.repeat(64)],
+    );
+    expect(r.rows[0]!.ok).toBe(false);
+    expect((await als((c) => darstellungLaden(c))).logo?.datei).toBeNull();
+    // unclear results are refused
+    await expect(
+      db.jobsPool.query('SELECT darstellung_logo_fertig($1, NULL, NULL)', [b]),
+    ).rejects.toThrow();
+  });
+
+  it('unlesbare Datei: Fehler am Logo; Entfernen mit Protokoll', async () => {
+    const kaputt = await speichern(root, Buffer.from('<svg><kaputt'));
+    await als((c) => logoSetzen(c, { sha256: kaputt, mime: 'image/svg+xml' }, it_, null));
+    expect(await logoPruefen(db.jobsPool, root, log)).toBe(true);
+    const logo = (await als((c) => darstellungLaden(c))).logo!;
+    expect(logo.datei).toBeNull();
+    expect(logo.fehler).toMatch(/SVG/);
+    await als((c) => logoSetzen(c, null, it_, null));
+    expect((await als((c) => darstellungLaden(c))).logo).toBeNull();
+    const aktionen = await db.owner.query<{ aktion: string }>(
+      "SELECT aktion FROM audit_log WHERE modul = 'darstellung' AND aktion LIKE 'logo%' ORDER BY id",
+    );
+    expect(aktionen.rows.map((x) => x.aktion)).toEqual(['logo', 'logo', 'logo', 'logo_entfernt']);
   });
 });

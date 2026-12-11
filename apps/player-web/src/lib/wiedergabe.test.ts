@@ -1,6 +1,13 @@
 import type { Manifest } from '@infobildschirme/manifest';
 import { describe, expect, it } from 'vitest';
-import { anzeigeFuer, codeGruppen, datumLang, playlistSchluessel, uhrzeit } from './wiedergabe.ts';
+import {
+  anzeigeFuer,
+  codeGruppen,
+  datumLang,
+  logoQuelle,
+  playlistSchluessel,
+  uhrzeit,
+} from './wiedergabe.ts';
 
 const P = '00000000-0000-4000-8000-000000000101';
 const SHA = 'a'.repeat(64);
@@ -80,5 +87,19 @@ describe('Hilfen', () => {
   it('Code in zwei Gruppen', () => {
     expect(codeGruppen('AB3K7M')).toBe('AB3 K7M');
     expect(codeGruppen('')).toBe('');
+  });
+});
+
+describe('logoQuelle', () => {
+  const sha = 'a'.repeat(64);
+  it('nimmt das Logo der Verwaltung vor dem des Geräts', () => {
+    expect(logoQuelle({ darstellung: { logo: sha } }, true)).toBe(`medien/${sha}`);
+    expect(logoQuelle({ darstellung: { logo: sha } }, false)).toBe(`medien/${sha}`);
+  });
+  it('sonst das Logo des Geräts, ohne beides keins', () => {
+    expect(logoQuelle({ darstellung: {} }, true)).toBe('logo');
+    expect(logoQuelle(null, true)).toBe('logo');
+    expect(logoQuelle(null, false)).toBeNull();
+    expect(logoQuelle({ darstellung: null }, false)).toBeNull();
   });
 });

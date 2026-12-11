@@ -383,6 +383,26 @@ test.describe('Vorlagen', () => {
     await page.screenshot({ path: `test-results/fokus-${ausrichtung}.png` });
   });
 
+  test('Fokus: Logo der Verwaltung vor dem des Geräts', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    z.status.logo = true;
+    const m = manifest(ausrichtung, [fokus({ termine: 3 })]);
+    const logo = m.dateien[0]!.sha256;
+    m.darstellung = {
+      farben: ['#8a3b12'],
+      kopf: [{ sparte: null, links: 'Haus', rechts: 'Allgemein' }],
+      fuss: null,
+      schriften: { titel: null, text: null },
+      logo,
+    };
+    await starten(page, z, m);
+    const bild = page.getByTestId('vorlage-fokus').locator('img.logo');
+    await expect(bild).toHaveAttribute('src', `medien/${logo}`);
+    await expect
+      .poll(() => bild.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+  });
+
   test('Fokus: QR-Code neben der Web-Adresse, im Bild', async ({ page }) => {
     const z = await agent(page, ausrichtung);
     const m = manifest(ausrichtung, [fokus({ termine: 5 })]);

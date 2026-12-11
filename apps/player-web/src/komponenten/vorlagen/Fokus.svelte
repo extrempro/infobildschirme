@@ -19,7 +19,7 @@
   import { WEB_IM_FUSS } from '../../lib/zonen.ts';
   const webImFuss = getContext<(() => boolean) | undefined>(WEB_IM_FUSS);
 
-  let { daten, hoch, logo }: { daten: FokusDaten; hoch: boolean; logo: boolean } = $props();
+  let { daten, hoch, logo }: { daten: FokusDaten; hoch: boolean; logo: string | null } = $props();
 
   let titelEl = $state<HTMLElement>();
   let listeEl = $state<HTMLElement>();
@@ -32,7 +32,8 @@
   let besetzungWeg = $state(0);
   let titelPx = $state(112);
   let sichtbar = $state(Number.POSITIVE_INFINITY);
-  let logoDefekt = $state(false);
+  /** URL of a logo that failed to load (a new one is tried again) */
+  let logoDefekt = $state<string | null>(null);
 
   /** Words of the head; „|“ separates items set apart (e.g. a list of sections). */
   const teile = (text: string) =>
@@ -164,15 +165,15 @@
     </div>
   {/if}
   <div class="inhalt">
-    {#if (logo && !logoDefekt) || daten.kopf}
+    {#if (logo && logoDefekt !== logo) || daten.kopf}
       <div class="kopf" data-testid="kopf">
         {#if daten.kopf}
           <span class="wort links">
             {#each teile(daten.kopf.links) as w, i (i)}<span>{w}</span>{/each}
           </span>
         {/if}
-        {#if logo && !logoDefekt}
-          <img class="logo" src="logo" alt="" onerror={() => (logoDefekt = true)} />
+        {#if logo && logoDefekt !== logo}
+          <img class="logo" src={logo} alt="" onerror={() => (logoDefekt = logo)} />
         {/if}
         {#if daten.kopf}
           <span class="wort rechts">

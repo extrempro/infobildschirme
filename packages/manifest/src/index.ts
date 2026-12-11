@@ -282,6 +282,8 @@ export const darstellungSchema = z.strictObject({
   /** QR code beside the web address on „Fokus“ and „Monatsspielplan“ (from 0.45.0). */
   qr: z.literal(true).optional(),
   schriften: z.strictObject({ titel: sha256.nullable(), text: sha256.nullable() }),
+  /** Logo from Verwaltung › Darstellung as lossless WebP (from 0.51.0); without it the device's logo. */
+  logo: sha256.optional(),
 });
 export type Darstellung = z.infer<typeof darstellungSchema>;
 
@@ -487,6 +489,14 @@ export const manifestSchema = z
       }),
     );
     if (m.darstellung) {
+      const logo = m.darstellung.logo;
+      if (logo && !m.dateien.some((d) => d.sha256 === logo && d.mime === 'image/webp')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['darstellung', 'logo'],
+          message: 'Logo fehlt in „dateien“',
+        });
+      }
       for (const art of ['titel', 'text'] as const) {
         const sha = m.darstellung.schriften[art];
         if (sha && !m.dateien.some((d) => d.sha256 === sha && d.mime === 'font/woff2')) {

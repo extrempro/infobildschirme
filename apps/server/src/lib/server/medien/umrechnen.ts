@@ -2,7 +2,7 @@
 // the focal point, videos without sound into H.264 in at most 1080p. Only the worker calls
 // this; ffmpeg runs without a shell and with fixed arguments.
 import { spawn } from 'node:child_process';
-import { rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp, { type Metadata, type Sharp } from 'sharp';
 import { arbeitsordner, dateiPfad, dateiUebernehmen, speichern } from './ablage.ts';
@@ -103,6 +103,44 @@ export async function bildUmrechnen(
     .resize(VORSCHAU_PX, VORSCHAU_PX, { fit: 'inside', withoutEnlargement: true });
   varianten.push(await webp(root, vorschau, 'vorschau'));
   return { original: { breite, hoehe, dauer_ms: null }, varianten };
+}
+
+/** Longer side of the logo image: sharp enough for the head of the templates on 4K screens. */
+export const LOGO_PX = 1024;
+
+/**
+ * The logo as a lossless WebP with transparency (the format the screens already take), at most LOGO_PX on the longer side. SVG is rendered
+ * from memory (no base path, so it cannot pull in other files) at a density that gives
+ * LOGO_PX; raster files are only scaled down.
+ */
+export async function logoUmrechnen(
+  root: string,
+  original: string,
+  mime: string,
+): Promise<{ sha256: string; groesse: number; breite: number; hoehe: number }> {
+  const svg = mime === 'image/svg+xml';
+  let eingabe: Buffer | string = dateiPfad(root, original);
+  let density: number | undefined;
+  try {
+    if (svg) {
+      eingabe = await readFile(eingabe);
+      const meta = await sharp(eingabe, { failOn: 'error' }).metadata();
+      if (!meta.width || !meta.height) throw new Error('ohne Größe');
+      density = Math.min(2400, Math.max(1, (72 * LOGO_PX) / Math.max(meta.width, meta.height)));
+    }
+    const { data, info } = await sharp(eingabe, { failOn: 'error', density })
+      .resize(LOGO_PX, LOGO_PX, { fit: 'inside', withoutEnlargement: !svg })
+      .webp({ lossless: true })
+      .toBuffer({ resolveWithObject: true });
+    const sha256 = await speichern(root, data);
+    return { sha256, groesse: data.length, breite: info.width, hoehe: info.height };
+  } catch {
+    throw new MedienFehler(
+      svg
+        ? 'Das SVG lässt sich nicht darstellen. Speichere es als einfaches SVG oder als PNG neu.'
+        : 'Das Logo lässt sich nicht lesen. Speichere es als PNG neu.',
+    );
+  }
 }
 
 function ausfuehren(befehl: string, args: string[], timeoutMs: number): Promise<string> {

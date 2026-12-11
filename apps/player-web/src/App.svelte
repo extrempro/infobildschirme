@@ -23,7 +23,7 @@
     type Status,
   } from './lib/api.ts';
   import { jetzt as uhrJetzt } from './lib/uhr.ts';
-  import { anzeigeFuer, playlistSchluessel } from './lib/wiedergabe.ts';
+  import { anzeigeFuer, logoQuelle, playlistSchluessel } from './lib/wiedergabe.ts';
 
   const STATUS_MS = 2000;
   const LEBENSZEICHEN_MS = 15_000;
@@ -42,6 +42,7 @@
 
   const anzeige = $derived(anzeigeFuer(manifest, jetzt));
   const koppeln = $derived(status?.zustand === 'koppeln');
+  const logo = $derived(logoQuelle(manifest, status?.logo ?? false));
   const playlist = $derived(
     anzeige.art === 'playlist' && jetzt.getTime() >= leerBis ? anzeige.playlist : null,
   );
@@ -150,7 +151,7 @@
       <Wiedergabe
         {playlist}
         manifest={manifest!}
-        logo={status?.logo ?? false}
+        {logo}
         ausrichtung={hauptAusrichtung(manifest!.layout.art, manifest!.bildschirm.ausrichtung)}
         onleer={leer}
         onfolie={(i) => (folieIndex = i)}
@@ -161,16 +162,12 @@
     {@render spielen()}
   {:else}
     <!-- Layout with zones (spec 7.3); emergency and shutdown time stay full screen. -->
-    <Zonen manifest={manifest!} layout={manifest!.layout} {jetzt} logo={status?.logo ?? false}>
+    <Zonen manifest={manifest!} layout={manifest!.layout} {jetzt} {logo}>
       {@render spielen()}
     </Zonen>
   {/if}
 {:else}
-  <Rueckfall
-    {jetzt}
-    zeitzone={manifest?.bildschirm.zeitzone ?? ZEITZONE}
-    logo={status?.logo ?? false}
-  />
+  <Rueckfall {jetzt} zeitzone={manifest?.bildschirm.zeitzone ?? ZEITZONE} {logo} />
 {/if}
 
 {#if status?.zustand === 'neu_koppeln' && status.code}

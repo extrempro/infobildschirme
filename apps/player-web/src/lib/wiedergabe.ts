@@ -65,3 +65,16 @@ export function datumLang(d: Date, zeitzone: string): string {
 export function codeGruppen(code: string): string {
   return code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
 }
+
+/**
+ * Where the logo comes from: the one from Verwaltung › Darstellung (manifest, from 0.51.0)
+ * first, otherwise the device's own file (`logo`, served by the agent); null without either.
+ */
+export function logoQuelle(
+  m: { darstellung?: { logo?: string } | null } | null | undefined,
+  geraet: boolean,
+): string | null {
+  const sha = m?.darstellung?.logo;
+  if (sha) return medienUrl(sha);
+  return geraet ? 'logo' : null;
+}

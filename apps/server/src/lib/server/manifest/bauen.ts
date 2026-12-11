@@ -222,6 +222,8 @@ export interface DarstellungBestand {
   fuss: string | null;
   qr?: boolean;
   schriften: { titel: Datei | null; text: Datei | null };
+  /** Converted logo (WebP) from Verwaltung › Darstellung */
+  logo?: Datei | null;
 }
 
 export interface AusnahmeZeile {
@@ -432,14 +434,18 @@ async function vorstellungenLaden(pool: Pool): Promise<VorstellungZeile[]> {
 
 export async function darstellungBestand(pool: Pool): Promise<DarstellungBestand> {
   const d = await darstellungLaden(pool);
-  const shas = [d.schriften.titel, d.schriften.text].filter((x): x is string => !!x);
-  const r = await pool.query<{ sha256: string; groesse: string }>(
-    `SELECT sha256, groesse::text AS groesse FROM dateien WHERE sha256 = ANY ($1::text[]) AND mime = 'font/woff2'`,
+  const shas = [d.schriften.titel, d.schriften.text, d.logo?.datei].filter((x): x is string => !!x);
+  const r = await pool.query<{ sha256: string; groesse: string; mime: string }>(
+    `SELECT sha256, groesse::text AS groesse, mime FROM dateien
+      WHERE sha256 = ANY ($1::text[]) AND mime IN ('font/woff2', 'image/webp')`,
     [shas],
   );
-  const datei = (sha: string | null): Datei | null => {
-    const z = r.rows.find((x) => x.sha256 === sha);
-    return z ? { sha256: z.sha256, groesse: Number(z.groesse), mime: 'font/woff2' } : null;
+  const datei = (
+    sha: string | null | undefined,
+    mime: Datei['mime'] = 'font/woff2',
+  ): Datei | null => {
+    const z = r.rows.find((x) => x.sha256 === sha && x.mime === mime);
+    return z ? { sha256: z.sha256, groesse: Number(z.groesse), mime } : null;
   };
   return {
     farben: d.farben.length > 0 ? d.farben : [STANDARD_FARBE],
@@ -447,6 +453,7 @@ export async function darstellungBestand(pool: Pool): Promise<DarstellungBestand
     fuss: d.fuss,
     qr: d.qr,
     schriften: { titel: datei(d.schriften.titel), text: datei(d.schriften.text) },
+    logo: datei(d.logo?.datei, 'image/webp'),
   };
 }
 
@@ -739,6 +746,8 @@ export const AB_VERSION = {
   qr: [0, 45, 0],
   /** Layouts with side and foot zone (spec 7.3) */
   layout: [0, 47, 0],
+  /** Logo from Verwaltung › Darstellung */
+  logo: [0, 51, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -979,8 +988,13 @@ export function manifestFuer(
     kampagnen.flatMap((k) => (k.manifest.inhalt.art === 'fokus' ? [k.manifest.inhalt.folie] : [])),
     kann.layout && zonenMitDaten(b),
   );
+  // The look comes with template slides or zones; with a logo from the Verwaltung for every
+  // player that can show it (also the fallback screen uses it).
+  const mitLogo = kann.logo && !!bestand.darstellung?.logo;
   const darstellung =
-    spielplan && kann.darstellung ? darstellungFuer(bestand.darstellung, dateien, kann.qr) : null;
+    kann.darstellung && (spielplan || mitLogo)
+      ? darstellungFuer(bestand.darstellung, dateien, kann.qr, kann.logo)
+      : null;
   // Image update (spec 6.6): the highest version released for the screen's ring. The
   // player decides whether it is newer than its own.
   const update = kann.update ? (zielFuer(bestand.updates, b.update_ring)?.umschlag ?? null) : null;
@@ -1224,6 +1238,7 @@ function darstellungFuer(
   d: DarstellungBestand | undefined,
   dateien: Map<string, Datei>,
   qr = false,
+  logo = false,
 ): ManifestDarstellung {
   const schrift = (x: Datei | null | undefined) => {
     if (!x) return null;
@@ -1237,6 +1252,8 @@ function darstellungFuer(
     // Older players reject unknown fields: the QR code only from 0.45.0.
     ...(qr && d?.qr && d.fuss ? { qr: true as const } : {}),
     schriften: { titel: schrift(d?.schriften.titel), text: schrift(d?.schriften.text) },
+    // Older players reject unknown fields: the logo only from 0.51.0.
+    ...(logo && d?.logo ? { logo: schrift(d.logo)! } : {}),
   };
 }
 

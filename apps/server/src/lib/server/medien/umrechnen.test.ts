@@ -1,5 +1,17 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { ausschnitt, BILDSCHIRM, hochFilter } from './umrechnen.ts';
+import { dateiPfad, speichern } from './ablage.ts';
+import {
+  ausschnitt,
+  BILDSCHIRM,
+  hochFilter,
+  LOGO_PX,
+  logoUmrechnen,
+  MedienFehler,
+} from './umrechnen.ts';
 
 describe('ausschnitt (Fokuspunkt)', () => {
   const quelle = { breite: 3000, hoehe: 2000 };
@@ -49,4 +61,70 @@ describe('hochFilter (Hochformat-Ausschnitt aus einem Video)', () => {
       expect(Number(m[4]) + 1920).toBeLessThanOrEqual(Number(m[2]));
     }
   });
+});
+
+describe('logoUmrechnen', () => {
+  async function mitAblage(fn: (root: string) => Promise<void>) {
+    const root = await mkdtemp(join(tmpdir(), 'logo-'));
+    try {
+      await fn(root);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+
+  it('rendert SVG verlustfrei als WebP mit LOGO_PX an der langen Seite', () =>
+    mitAblage(async (root) => {
+      const svg = Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="10"><rect width="40" height="10" fill="#123456"/></svg>',
+      );
+      const sha = await speichern(root, svg);
+      const e = await logoUmrechnen(root, sha, 'image/svg+xml');
+      expect([e.breite, e.hoehe]).toEqual([LOGO_PX, LOGO_PX / 4]);
+      expect((await sharp(dateiPfad(root, e.sha256)).metadata()).format).toBe('webp');
+    }));
+
+  it('verkleinert große Rasterbilder, vergrößert kleine nicht', () =>
+    mitAblage(async (root) => {
+      const bild = (w: number, h: number) =>
+        sharp({ create: { width: w, height: h, channels: 4, background: '#00000000' } })
+          .png()
+          .toBuffer();
+      const gross = await logoUmrechnen(
+        root,
+        await speichern(root, await bild(3000, 1000)),
+        'image/png',
+      );
+      expect([gross.breite, gross.hoehe]).toEqual([LOGO_PX, 341]);
+      const klein = await logoUmrechnen(
+        root,
+        await speichern(root, await bild(200, 100)),
+        'image/png',
+      );
+      expect([klein.breite, klein.hoehe]).toEqual([200, 100]);
+    }));
+
+  it('meldet unlesbare Dateien verständlich', () =>
+    mitAblage(async (root) => {
+      const sha = await speichern(root, Buffer.from('<svg><kaputt'));
+      await expect(logoUmrechnen(root, sha, 'image/svg+xml')).rejects.toBeInstanceOf(MedienFehler);
+    }));
+
+  it('lädt aus einem SVG keine anderen Dateien nach', () =>
+    mitAblage(async (root) => {
+      const rot = await sharp({
+        create: { width: 10, height: 10, channels: 3, background: '#ff0000' },
+      })
+        .png()
+        .toBuffer();
+      const fremd = await speichern(root, rot);
+      const svg = Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="10" height="10"><image width="10" height="10" xlink:href="${fremd}"/></svg>`,
+      );
+      // the other file is not drawn: the picture stays fully transparent
+      const e = await logoUmrechnen(root, await speichern(root, svg), 'image/svg+xml');
+      const { isOpaque, channels } = await sharp(dateiPfad(root, e.sha256)).stats();
+      expect(isOpaque).toBe(false);
+      expect(channels[3]!.max).toBe(0);
+    }));
 });

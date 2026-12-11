@@ -1,12 +1,19 @@
 <script lang="ts">
-  // Logo of the fallback screen: the file from the device (logo) when there is one,
-  // otherwise a neutral mark. A real logo never lives in the repository.
-  let { eigenes }: { eigenes: boolean } = $props();
-  let defekt = $state(false);
+  // Logo of the fallback screen and the foot zone: the one from the Verwaltung or the device
+  // (see logoQuelle) when there is one, otherwise a neutral mark. A real logo never lives in
+  // the repository.
+  let { quelle }: { quelle: string | null } = $props();
+  let defekt = $state<string | null>(null);
 </script>
 
-{#if eigenes && !defekt}
-  <img class="logo" src="logo" alt="" onerror={() => (defekt = true)} data-testid="logo-eigenes" />
+{#if quelle && defekt !== quelle}
+  <img
+    class="logo"
+    src={quelle}
+    alt=""
+    onerror={() => (defekt = quelle)}
+    data-testid="logo-eigenes"
+  />
 {:else}
   <svg class="logo" viewBox="0 0 120 120" aria-hidden="true" data-testid="logo-platzhalter">
     <rect class="rahmen" x="10" y="22" width="100" height="62" rx="8" />
