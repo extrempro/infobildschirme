@@ -31,13 +31,17 @@
     const el = titelEl;
     if (!el) return;
     void (async () => {
-      const zeilen = (px: number) => {
+      // Measured without breaks inside words: a word wider than the box makes it scroll.
+      const messen = (px: number) => {
         el.style.fontSize = `calc(${px} * var(--px))`;
+        el.classList.add('messen');
         const zeile = parseFloat(getComputedStyle(el).lineHeight) || 1;
-        return Math.round(el.getBoundingClientRect().height / zeile);
+        const woerter = el.scrollWidth <= el.clientWidth + 1;
+        el.classList.remove('messen');
+        return { zeilen: Math.round(el.getBoundingClientRect().height / zeile), woerter };
       };
       await tick();
-      titelPx = titelStufe(zeilen);
+      titelPx = titelStufe(messen);
       el.style.fontSize = `calc(${titelPx} * var(--px))`;
     })();
   });
@@ -307,8 +311,13 @@
     font-weight: var(--type-screen-title-weight);
     line-height: var(--type-screen-title-line);
     text-transform: uppercase;
+    /* Never hyphenate (design rule: step the title down instead); only a word that does not
+       fit even at the smallest step breaks, without a hyphen. */
     overflow-wrap: break-word;
-    hyphens: auto;
+    hyphens: manual;
+  }
+  .titel:global(.messen) {
+    overflow-wrap: normal;
   }
   .reihe {
     margin-bottom: calc(-12 * var(--px));

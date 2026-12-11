@@ -171,6 +171,26 @@ test.describe('Vorlagen', () => {
     expect(unten.y + unten.height).toBeLessThanOrEqual(viewport.height);
   });
 
+  test('Fokus: ein langes Wort wird nicht getrennt', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    const wort = 'Der Nussknacker';
+    await starten(page, z, manifest(ausrichtung, [fokus({ termine: 5 })], { titel: wort }));
+    const f = page.getByTestId('vorlage-fokus');
+    const titel = f.getByRole('heading', { level: 1 });
+    await expect(titel).toHaveText(wort);
+    // the long word sits on one line: no hyphen, no break inside it
+    const zeilen = await titel.evaluate((el) => {
+      const r = document.createRange();
+      const t = el.firstChild!;
+      const text = t.textContent ?? '';
+      const start = text.indexOf('Nussknacker');
+      r.setStart(t, start);
+      r.setEnd(t, text.length);
+      return { rechtecke: r.getClientRects().length, trennung: getComputedStyle(el).hyphens };
+    });
+    expect(zeilen).toEqual({ rechtecke: 1, trennung: 'manual' });
+  });
+
   test('Fokus mit Darstellung: Kopf, Farbe, Reihe, Störer, Besetzung, Fuß und „+ N“', async ({
     page,
   }) => {

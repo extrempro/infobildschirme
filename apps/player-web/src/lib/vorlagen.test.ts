@@ -276,8 +276,10 @@ describe('zeigbar, seiten, titelStufe', () => {
   });
 
   it('stuft den Titel ab statt zu kürzen', () => {
-    expect(titelStufe(() => 2)).toBe(112);
-    expect(titelStufe((px) => (px > 92 ? 4 : 3))).toBe(92);
-    expect(titelStufe(() => 5)).toBe(72);
+    expect(titelStufe(() => ({ zeilen: 2, woerter: true }))).toBe(112);
+    expect(titelStufe((px) => ({ zeilen: px > 92 ? 4 : 3, woerter: true }))).toBe(92);
+    expect(titelStufe(() => ({ zeilen: 5, woerter: true }))).toBe(72);
+    // a long word („Nussknacker“) must fit as a whole, even with few lines
+    expect(titelStufe((px) => ({ zeilen: 2, woerter: px <= 92 }))).toBe(92);
   });
 });

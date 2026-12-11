@@ -224,8 +224,15 @@ export function seiten<T>(zeilen: T[], je: number): T[][] {
 export const TITEL_STUFEN = [112, 92, 72] as const;
 export const TITEL_ZEILEN = 3;
 
-/** First step at which the title fits into three lines; `zeilen(px)` measures. */
-export function titelStufe(zeilen: (px: number) => number): number {
-  for (const px of TITEL_STUFEN) if (zeilen(px) <= TITEL_ZEILEN) return px;
+/**
+ * First step at which the title fits into three lines without breaking a word; `messen(px)`
+ * returns the lines and whether every word fits the width. Words are never hyphenated: at
+ * the last step a word that is still too long breaks without a hyphen.
+ */
+export function titelStufe(messen: (px: number) => { zeilen: number; woerter: boolean }): number {
+  for (const px of TITEL_STUFEN) {
+    const m = messen(px);
+    if (m.zeilen <= TITEL_ZEILEN && m.woerter) return px;
+  }
   return TITEL_STUFEN[2];
 }
