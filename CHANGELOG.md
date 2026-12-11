@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.35.0] – 2026-12-11
+
+### Hinzugefügt
+
+- **Hochladen:** Vorschaubild je Datei (bei Videos das erste Bild) und ein Hinweis, in welchem Format ein Video läuft.
+- **Dubletten:** Gibt es eine Datei im gewählten Bereich schon, zeigt der Dialog „Schon vorhanden als …“ mit Link und lädt sie nicht noch einmal hoch. Der Browser prüft Dateien bis 100 MB vorab, der Server immer.
+
+### Behoben
+
+- Doku: Zwei Versionsangaben in den Anleitungen waren beim Hochzählen der Version mitgeändert worden („Datensicherung ab 0.30.0“, „Update jetzt ab Agent 0.26.0“).
+
 ## [0.34.0] – 2026-12-10
 
 ### Geändert

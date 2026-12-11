@@ -7,7 +7,7 @@ import { inhaltsBereiche } from '#lib/server/auth/rights.ts';
 import { isSameOrigin } from '#lib/server/auth/login.ts';
 import { limitFromEnv, uploadLimit } from '#lib/server/ratelimit.ts';
 import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
-import { createMedium, InhaltFehler } from '#lib/server/inhalte.ts';
+import { createMedium, InhaltFehler, vorhandenesMedium } from '#lib/server/inhalte.ts';
 import { empfangen, medienPfad, uebernehmen, ZuGross } from '#lib/server/medien/ablage.ts';
 import { erkennen } from '#lib/server/medien/erkennen.ts';
 import { clientIp } from '#lib/server/request.ts';
@@ -70,8 +70,10 @@ export const POST: RequestHandler = async (event) => {
   }
   await uebernehmen(root, eingang.pfad, eingang.sha256);
   try {
-    const m = await mitInhaltsKontext(a, (c) =>
-      createMedium(
+    const m = await mitInhaltsKontext(a, async (c) => {
+      const da = await vorhandenesMedium(c, p.data.bereich, eingang.sha256);
+      if (da) return { da };
+      return createMedium(
         c,
         {
           bereichId: p.data.bereich,
@@ -81,8 +83,15 @@ export const POST: RequestHandler = async (event) => {
         },
         handelnd(a),
         clientIp(event),
-      ),
-    );
+      );
+    });
+    // The stored file stays: it belongs to the existing medium (content-addressed).
+    if ('da' in m) {
+      return json(
+        { fehler: `Schon vorhanden als „${m.da.name}“.`, vorhanden: m.da },
+        { status: 409 },
+      );
+    }
     return json({ id: m.id }, { status: 201 });
   } catch (err) {
     if (err instanceof InhaltFehler) return fehler(400, err.message);

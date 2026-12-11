@@ -16,6 +16,9 @@
     bildHinweise,
     dateiFehler,
     groesseText,
+    PRUEFSUMME_MAX,
+    pruefsumme,
+    videoHinweis,
   } from '#lib/hochladen.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import type { PageData } from './$types';
@@ -30,11 +33,16 @@
     id: number;
     datei: File;
     name: string;
-    status: 'wartet' | 'laeuft' | 'fertig' | 'fehler';
+    status: 'wartet' | 'laeuft' | 'fertig' | 'fehler' | 'doppelt';
     fortschritt: number;
     fehler: string | null;
     hinweise: string[];
     leer: boolean;
+    /** Object URL for the preview; released on removal. */
+    vorschau: string | null;
+    sha: string | null;
+    /** Medium of the area with the same file. */
+    vorhanden: { id: string; name: string } | null;
   }
 
   let liste: Eintrag[] = $state([]);
@@ -64,12 +72,61 @@
         fehler: dateiFehler(datei, data.grenzen),
         hinweise: datei.type.startsWith('video/') ? [VIDEO_HINWEIS] : [],
         leer: false,
+        vorschau: null,
+        sha: null,
+        vorhanden: null,
       };
       if (e.fehler) e.status = 'fehler';
+      else e.vorschau = URL.createObjectURL(datei);
       liste.push(e);
-      if (!e.fehler && datei.type.startsWith('image/')) void bildPruefen(e.id, datei);
+      if (e.fehler) continue;
+      if (datei.type.startsWith('image/')) void bildPruefen(e.id, datei);
+      if (datei.size <= PRUEFSUMME_MAX) void doppeltPruefen(e.id, datei);
     }
     if (eingabe) eingabe.value = '';
+  }
+
+  /** Already a medium of the area? Hash in the browser, ask the server (spec 7.1). */
+  async function doppeltPruefen(id: number, datei?: File) {
+    const e = liste.find((x) => x.id === id);
+    if (!e || !bereich) return;
+    try {
+      if (!e.sha && datei) e.sha = await pruefsumme(await datei.arrayBuffer());
+      if (!e.sha) return;
+      const q = new URLSearchParams({ bereich, sha256: e.sha });
+      const r = await fetch(`/inhalte/medien/vorhanden?${q}`);
+      if (!r.ok) return;
+      const { vorhanden } = (await r.json()) as { vorhanden: Eintrag['vorhanden'] };
+      const jetzt = liste.find((x) => x.id === id);
+      if (!jetzt || (jetzt.status !== 'wartet' && jetzt.status !== 'doppelt')) return;
+      jetzt.vorhanden = vorhanden;
+      jetzt.status = vorhanden ? 'doppelt' : 'wartet';
+    } catch {
+      // the server checks again when uploading
+    }
+  }
+
+  // Another area: duplicates are per area, check again.
+  let letzterBereich = '';
+  $effect(() => {
+    if (bereich === letzterBereich) return;
+    const vorher = letzterBereich;
+    letzterBereich = bereich;
+    if (!vorher) return;
+    for (const e of liste) {
+      if (e.sha && (e.status === 'wartet' || e.status === 'doppelt')) void doppeltPruefen(e.id);
+    }
+  });
+
+  /** First frame shows the video; its size tells the format. */
+  function videoGeladen(id: number, ev: Event) {
+    const v = ev.currentTarget as HTMLVideoElement;
+    const e = liste.find((x) => x.id === id);
+    if (e && v.videoWidth > 0) e.hinweise = [videoHinweis(v.videoWidth, v.videoHeight)];
+  }
+
+  function freigeben(e: Eintrag) {
+    if (e.vorschau) URL.revokeObjectURL(e.vorschau);
   }
 
   /** Size of the image as displayed (EXIF orientation applied by the browser). */
@@ -86,7 +143,9 @@
   }
 
   function entfernen(id: number) {
-    liste = liste.filter((e) => e.id !== id);
+    const e = liste.find((x) => x.id === id);
+    if (e) freigeben(e);
+    liste = liste.filter((x) => x.id !== id);
   }
 
   function gewaehlt(ev: Event) {
@@ -115,6 +174,16 @@
       xhr.onload = () => {
         if (xhr.status === 201) {
           e.status = 'fertig';
+        } else if (xhr.status === 409) {
+          try {
+            e.vorhanden = (
+              JSON.parse(xhr.responseText) as { vorhanden: Eintrag['vorhanden'] }
+            ).vorhanden;
+          } catch {
+            e.vorhanden = null;
+          }
+          e.status = e.vorhanden ? 'doppelt' : 'fehler';
+          if (!e.vorhanden) e.fehler = 'Diese Datei gibt es in diesem Bereich schon.';
         } else {
           let meldung = 'Hochladen fehlgeschlagen. Versuche es noch einmal.';
           try {
@@ -166,6 +235,7 @@
     }
     laeuft = false;
     anfrage = null;
+    for (const e of liste) if (e.status === 'fertig') freigeben(e);
     liste = liste.filter((e) => e.status !== 'fertig');
     if (gut > 0) {
       toast.show(
@@ -269,6 +339,18 @@
         <ul class="warteschlange" aria-label="Ausgewählte Dateien">
           {#each liste as e (e.id)}
             <li class:fehlerhaft={e.status === 'fehler'}>
+              <div class="miniatur" aria-hidden="true">
+                {#if e.vorschau && e.datei.type.startsWith('video/')}
+                  <video
+                    src={e.vorschau}
+                    muted
+                    preload="metadata"
+                    onloadedmetadata={(ev) => videoGeladen(e.id, ev)}
+                  ></video>
+                {:else if e.vorschau}
+                  <img src={e.vorschau} alt="" />
+                {/if}
+              </div>
               <div class="sg-field" class:sg-field--error={e.leer}>
                 <label class="sg-field__label" for={`name-${e.id}`}>
                   Name für „{e.datei.name}“
@@ -292,6 +374,13 @@
                 </span>
                 {#if e.leer}<span class="fehlertext">Fehlt: Gib einen Namen ein.</span>{/if}
                 {#if e.fehler}<span class="fehlertext">Fehler: {e.fehler}</span>{/if}
+                {#if e.status === 'doppelt' && e.vorhanden}
+                  <span class="fehlertext">
+                    Schon vorhanden als
+                    <a href={`/inhalte/medien/${e.vorhanden.id}`}>„{e.vorhanden.name}“</a>. Wird
+                    nicht noch einmal hochgeladen.
+                  </span>
+                {/if}
                 {#each e.hinweise as h, i (i)}<span class="hinweis">Hinweis: {h}</span>{/each}
               </div>
               <div class="zustand">
@@ -435,7 +524,7 @@
   }
   .warteschlange li {
     display: grid;
-    grid-template-columns: minmax(12rem, 2fr) minmax(12rem, 3fr) auto;
+    grid-template-columns: 4.5rem minmax(12rem, 2fr) minmax(12rem, 3fr) auto;
     gap: var(--space-2) var(--space-4);
     align-items: start;
     padding-bottom: var(--space-3);
@@ -445,6 +534,22 @@
     .warteschlange li {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+  /* Preview of the chosen file: decorative, the name is in the label. */
+  .miniatur {
+    width: 4.5rem;
+    aspect-ratio: 1;
+    margin-top: var(--space-5);
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+    overflow: hidden;
+  }
+  .miniatur img,
+  .miniatur video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .info {
     display: flex;

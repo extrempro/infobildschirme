@@ -8,10 +8,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ssoLogin } from './helpers.ts';
+import { einzelstueck, ssoLogin } from './helpers.ts';
 
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
-const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const AGENT_PORT = 4181;
 const AGENT = `http://127.0.0.1:${AGENT_PORT}`;
@@ -53,7 +52,7 @@ interface AgentStatus {
 
 async function hochladen(page: Page, datei: string, name: string): Promise<void> {
   await page.goto('/inhalte/medien');
-  await page.getByLabel('Dateien auswählen').setInputFiles(fixture(datei));
+  await page.getByLabel('Dateien auswählen').setInputFiles(einzelstueck(datei));
   await page.getByLabel(`Name für „${datei}“`).fill(name);
   await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
   await page.getByRole('button', { name: 'Hochladen' }).click();

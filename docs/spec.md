@@ -233,6 +233,7 @@ Der Player berechnet daraus selbst, was gerade gilt (Abschnitt 9.2).
 | PDF | Upload | je Seite eine Folie (in Bilder umgewandelt) |
 
 - **Hochladen (0.34.0):** Mehrere Dateien auf einmal, per Auswahl oder Hineinziehen (das Dateifeld bleibt sichtbar und per Tastatur bedienbar). Je Datei eine Zeile mit Name (aus dem Dateinamen vorbelegt), Art, Größe, Fehlern und Hinweisen, vor dem Hochladen: falsche Art, zu groß, leer; bei Bildern „zu klein für Quer-/Hochformat“ und „schmaler Ausschnitt, Fokuspunkt prüfen“; bei Videos, dass sie nur im eigenen Format laufen. Hochgeladen wird nacheinander mit Fortschritt je Datei; eine fehlerhafte Datei bleibt mit Meldung stehen, die anderen laufen weiter. Abbrechen stoppt den laufenden Upload und die übrigen. Solange etwas hochlädt, fragt der Browser vor dem Verlassen der Seite.
+- **Vorschau und Dubletten (0.35.0):** Je Datei ein kleines Vorschaubild (bei Videos das erste Bild); aus den Maßen des Videos der Hinweis, in welchem Format es läuft. Dateien bis 100 MB prüft der Browser vorab per SHA-256 gegen die Medien des gewählten Bereichs (bei Wechsel des Bereichs erneut); der Server prüft beim Hochladen immer. Gibt es die Datei im Bereich schon, steht „Schon vorhanden als ‚…‘“ mit Link zum Medium, und sie wird nicht noch einmal angelegt. In einem anderen Bereich ist dieselbe Datei keine Dublette.
 
 Folienarten haben feste Farben (Design-Bausteine: KindTag).
 
