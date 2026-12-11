@@ -1,6 +1,7 @@
 import { manifestPruefen } from '@infobildschirme/manifest';
 import { describe, expect, it } from 'vitest';
 import {
+  versionHinweis,
   auswahlFolien,
   ausnahmenFuer,
   faehigkeiten,
@@ -535,6 +536,57 @@ describe('Vorlagen im Manifest', () => {
     expect(alt.playlists[0]!.folien.some((f) => f.art === 'vorlage' && f.vorlage === 'monat')).toBe(
       false,
     );
+  });
+
+  describe('versionHinweis', () => {
+    const mitMonat = () => {
+      const b = mitVorlagen();
+      b.vorlagen = [
+        ...b.vorlagen,
+        {
+          playlist_id: ID(30),
+          position: 9,
+          id: ID(45),
+          vorlage: 'monat',
+          dauer_ms: 15_000,
+          einstellungen: { leer: 'ueberspringen' },
+        },
+      ];
+      return b;
+    };
+    const mit = (b: Bestand, version: string | null) => ({
+      ...b.bildschirme[0]!,
+      player_version: version,
+    });
+
+    it('nennt ausgelassene Folien und die nötige Version', () => {
+      const b = mitMonat();
+      expect(versionHinweis(mit(b, 'infobildschirme-agent/0.39.0'), b)).toEqual({
+        ab: '0.40.0',
+        folien: 1,
+        eintraege: 0,
+        vereinfacht: false,
+        leer: false,
+        playlists: { [ID(30)]: 1 },
+      });
+    });
+
+    it('meldet nichts bei aktuellem Player oder ohne gemeldete Version', () => {
+      const b = mitMonat();
+      expect(versionHinweis(mit(b, 'infobildschirme-agent/0.41.0'), b)).toBeNull();
+      expect(versionHinweis(mit(b, null), b)).toBeNull();
+    });
+
+    it('erkennt, wenn nur der Rückfall bleibt', () => {
+      const b = mitMonat();
+      b.folien = [];
+      b.vorlagen = b.vorlagen.filter((v) => v.vorlage === 'monat');
+      expect(versionHinweis(mit(b, 'infobildschirme-agent/0.39.0'), b)).toMatchObject({
+        ab: '0.40.0',
+        folien: 1,
+        leer: true,
+      });
+    });
   });
 
   it('reiht Vorlagen nach Position ein und baut den Schnappschuss je Bildschirm', () => {

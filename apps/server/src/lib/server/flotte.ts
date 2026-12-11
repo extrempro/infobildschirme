@@ -3,6 +3,7 @@
 import type { PoolClient } from 'pg';
 import { bildschirmStatus, STATUS_TEXT, type Status } from './bildschirm-status.ts';
 import { kuerzel } from './bildschirme.ts';
+import type { VersionHinweis } from './manifest/bauen.ts';
 import { agentVersion } from './update/seite.ts';
 import { BEFEHL_TEXT as BEFEHLE_TEXT } from '../befehle.ts';
 
@@ -27,6 +28,7 @@ export interface FlotteRoh {
   update_version: string | null;
   update_zustand: string | null;
   manifest_version: string | null;
+  version_hinweis: unknown;
   gesperrt: boolean;
 }
 
@@ -81,6 +83,26 @@ export const SYNC_TEXT: Record<Sync, string> = {
   unbekannt: '–',
 };
 
+const anzahl = (n: number, eins: string, viele: string) =>
+  `${n.toLocaleString('de-DE')} ${n === 1 ? eins : viele}`;
+
+/** Hint for a player that is too old for parts of its content (spec 6.6); null if none. */
+export function versionHinweisText(h: unknown): string | null {
+  if (!h || typeof h !== 'object') return null;
+  const v = h as Partial<VersionHinweis>;
+  if (typeof v.ab !== 'string') return null;
+  if (v.leer) return `Zeigt nur den Rückfall: Inhalte brauchen Player ab ${v.ab}`;
+  const teile: string[] = [];
+  if (typeof v.folien === 'number' && v.folien > 0) {
+    teile.push(`${anzahl(v.folien, 'Folie', 'Folien')} nicht gezeigt`);
+  }
+  if (typeof v.eintraege === 'number' && v.eintraege > 0) {
+    teile.push(`${anzahl(v.eintraege, 'Zeitplan-Eintrag', 'Zeitplan-Einträge')} ausgelassen`);
+  }
+  if (teile.length === 0) return `Folien vereinfacht: vollständig ab Player ${v.ab}`;
+  return `${teile.join(', ')}: braucht Player ab ${v.ab}`;
+}
+
 /** One row of the fleet with status and all hints (status never only by colour). */
 export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
   const s = bildschirmStatus(
@@ -116,6 +138,8 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
   if (display.aus && (s.status === 'online' || s.status === 'warnung')) {
     hinweise.push('Display von der IT ausgeschaltet');
   }
+  const vh = versionHinweisText(r.version_hinweis);
+  if (vh) hinweise.push(vh);
   return {
     id: r.id,
     gruppeId: r.gruppe_id,
@@ -148,6 +172,7 @@ const SELECT_FLOTTE = `
   SELECT b.id, b.gruppe_id, b.bereich_id, (p.id IS NOT NULL) AS aktiv, b.nummer, b.name, g.name AS gruppe, s.name AS standort, br.name AS bereich,
          b.letzter_heartbeat, b.messwerte, b.update_ring, p.version, p.zertifikat_gueltig_bis,
          us.version AS update_version, us.zustand AS update_zustand, m.version AS manifest_version,
+         m.version_hinweis,
          (p.id IS NULL AND EXISTS (SELECT 1 FROM player x WHERE x.bildschirm_id = b.id AND x.gesperrt_am IS NOT NULL)) AS gesperrt
     FROM bildschirme b
     JOIN standorte s ON s.id = b.standort_id
@@ -548,4 +573,26 @@ export function sammelZiele(
   if (auswahl === 'hinweise') return aktiv.filter((z) => z.hinweise.length > 0);
   const m = /^gruppe:([0-9a-f-]{36})$/.exec(auswahl);
   return m ? aktiv.filter((z) => z.gruppeId === m[1]) : [];
+}
+
+/**
+ * Screens whose player is too old for slides of the playlist (spec 6.6): one line each, e.g.
+ * „S-03 Foyer zeigt 1 Folie dieser Playlist nicht: braucht Player ab 0.40.0“.
+ */
+export async function playlistVersionHinweise(
+  c: PoolClient,
+  playlistId: string,
+): Promise<string[]> {
+  const { rows } = await c.query<{ nummer: number; name: string; ab: string; fehlt: number }>(
+    `SELECT b.nummer, b.name, m.version_hinweis->>'ab' AS ab,
+            (m.version_hinweis->'playlists'->>$1::text)::int AS fehlt
+       FROM manifeste m JOIN bildschirme b ON b.id = m.bildschirm_id
+      WHERE b.ausgemustert_am IS NULL AND m.version_hinweis->'playlists' ? $1::text
+      ORDER BY b.nummer`,
+    [playlistId],
+  );
+  return rows.map(
+    (r) =>
+      `${kuerzel(r.nummer)} ${r.name} zeigt ${anzahl(r.fehlt, 'Folie', 'Folien')} dieser Playlist nicht: braucht Player ab ${r.ab}`,
+  );
 }

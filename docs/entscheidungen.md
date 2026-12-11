@@ -2,6 +2,12 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Hinweis für ältere Player
+
+- **Vergleich statt Liste je Folienart:** Der Worker baut das Manifest eines Bildschirms zusätzlich mit allen Fähigkeiten und vergleicht Playlists und Zeitplan. Die nötige Version ist die erste Stufe aus `AB_VERSION`, mit der beide gleich sind. So deckt der Hinweis jede künftige Fähigkeit ab, ohne dass man ihn pflegen muss.
+- **Gespeichert am Manifest** (`manifeste.version_hinweis`), nicht bei jedem Seitenaufruf gerechnet: Flotte und Playlist-Seite lesen nur eine Spalte. Die Änderung löst keine Benachrichtigung an das Gateway aus (der Trigger reagiert nur auf eine neue Manifest-Version).
+- **Ohne gemeldete Version kein Hinweis:** Ein Player, der sich noch nie gemeldet hat, bekommt ohnehin das kleinste Manifest; „Noch nie verbunden“ sagt dort mehr.
+
 ## 2026-12 – Updates live (Server-Sent Events)
 
 - **Server-Sent Events statt Abfrage** (abgestimmt): Eine LISTEN-Verbindung je Server-Prozess (`live.ts`) verteilt die Datenbank-Benachrichtigung `signage_updates_live` an die offenen Seiten. Die Benachrichtigung trägt keinen Inhalt; jede Seite liest mit ihren Rechten neu (RLS), höchstens alle 500 ms. Trigger an Update-Ständen, Prüfungen, Freigaben, Player-Versionen und Ringen.

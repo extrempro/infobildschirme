@@ -91,6 +91,19 @@
 {#each data.gruppenHinweise as h (h)}
   <div class="sg-notice sg-notice--warn abstand"><span>{h}</span></div>
 {/each}
+{#if data.versionHinweise.length}
+  <div class="sg-notice sg-notice--warn abstand">
+    <span>
+      <strong>Ältere Player:</strong>
+      {#if data.versionHinweise.length === 1}{data.versionHinweise[0]}.{:else}
+        <ul>
+          {#each data.versionHinweise as h (h)}<li>{h}</li>{/each}
+        </ul>
+      {/if}
+      Das Update kommt im Nacht-Fenster; sofort geht es in der Diagnose des Bildschirms.
+    </span>
+  </div>
+{/if}
 <div role="status" class:vh={!inArbeit}>
   {#if inArbeit}
     <div class="sg-notice sg-notice--info abstand">
@@ -273,7 +286,7 @@
   {#if p.eintraege.length === 0}
     <p class="sg-meta">Noch keiner Gruppe zugewiesen (Entwurf).</p>
   {:else}
-    <ul class="liste">
+    <ul>
       {#each p.eintraege as e (e.id)}
         <li>{e.gruppe}: {eintragText(e)}</li>
       {/each}
