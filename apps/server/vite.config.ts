@@ -12,7 +12,9 @@ export default defineConfig({
           'default-src': ['self'],
           'script-src': ['self'],
           'style-src': ['self'],
-          'img-src': ['self', 'data:'],
+          // blob: only for the preview of chosen files before the upload (spec 7.1)
+          'img-src': ['self', 'data:', 'blob:'],
+          'media-src': ['self', 'blob:'],
           'font-src': ['self'],
           'connect-src': ['self'],
           'object-src': ['none'],

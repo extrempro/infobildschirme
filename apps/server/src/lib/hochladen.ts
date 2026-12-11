@@ -53,6 +53,23 @@ export function bildHinweise(breite: number, hoehe: number): string[] {
 export const VIDEO_HINWEIS =
   'Videos laufen nur in ihrem eigenen Format (quer oder hoch), auf den anderen Bildschirmen werden sie übersprungen.';
 
+/** Hint for a video of this size: it only plays on screens of its own format. */
+export function videoHinweis(breite: number, hoehe: number): string {
+  if (breite >= hoehe) {
+    return 'Querformat-Video: läuft nur auf Bildschirmen im Querformat, im Hochformat wird es übersprungen.';
+  }
+  return 'Hochformat-Video: läuft nur auf Bildschirmen im Hochformat, im Querformat wird es übersprungen.';
+}
+
+/** Files up to this size are hashed in the browser to find duplicates before the upload. */
+export const PRUEFSUMME_MAX = 100 * 1024 * 1024;
+
+/** SHA-256 of the bytes as hex. */
+export async function pruefsumme(daten: ArrayBuffer): Promise<string> {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', daten));
+  return [...h].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** „2,4 MB“, „830 KB“ */
 export function groesseText(bytes: number): string {
   if (bytes < 1024 * 1024)

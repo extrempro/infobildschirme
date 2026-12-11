@@ -134,6 +134,23 @@ export function namePruefen(name: string, max: number): string {
   return n;
 }
 
+/**
+ * Medium of the area with the same original file (spec 7.1: no duplicates). Only media the
+ * person sees (RLS); the same file in another area is not a duplicate there.
+ */
+export async function vorhandenesMedium(
+  c: PoolClient,
+  bereichId: string,
+  sha256: string,
+): Promise<{ id: string; name: string } | null> {
+  const r = await c.query<{ id: string; name: string }>(
+    `SELECT id, name FROM medien WHERE bereich_id = $1 AND original = $2
+      ORDER BY erstellt_am LIMIT 1`,
+    [bereichId, sha256],
+  );
+  return r.rows[0] ?? null;
+}
+
 export async function createMedium(
   c: PoolClient,
   e: {
