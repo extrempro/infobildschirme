@@ -122,5 +122,10 @@ describe('logoErkennen', () => {
     ).toBeNull();
     expect(logoErkennen(Buffer.from('<html><svg></svg></html>'))).toBeNull();
     expect(logoErkennen(Buffer.from('kurz'))).toBeNull();
+    expect(logoErkennen(Buffer.from('<!-- offen <svg></svg>'))).toBeNull();
+    // many comments are handled quickly (no catastrophic backtracking)
+    const start = Date.now();
+    expect(logoErkennen(Buffer.from(`<!--${'--><!--'.repeat(50_000)}x`))).toBeNull();
+    expect(Date.now() - start).toBeLessThan(1000);
   });
 });

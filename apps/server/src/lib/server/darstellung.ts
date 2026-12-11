@@ -199,8 +199,19 @@ export function logoErkennen(inhalt: Buffer): LogoMime | null {
   }
   const text = inhalt.toString('utf8').replace(/^\uFEFF/, '');
   if (/<!DOCTYPE|<!ENTITY/i.test(text)) return null;
-  if (/^\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(text)) return 'image/svg+xml';
-  return null;
+  // Skip the XML declaration and comments step by step (no nested quantifiers: no ReDoS).
+  let rest = text.trimStart();
+  if (rest.startsWith('<?xml')) {
+    const ende = rest.indexOf('?>');
+    if (ende < 0) return null;
+    rest = rest.slice(ende + 2).trimStart();
+  }
+  while (rest.startsWith('<!--')) {
+    const ende = rest.indexOf('-->', 4);
+    if (ende < 0) return null;
+    rest = rest.slice(ende + 3).trimStart();
+  }
+  return /^<svg[\s>]/i.test(rest) ? 'image/svg+xml' : null;
 }
 
 async function speichernIntern(
