@@ -19,6 +19,7 @@ import {
   setAbschaltzeit,
   setDauer,
   updateVorlage,
+  vorhandenesMedium,
 } from '../../src/lib/server/inhalte.ts';
 import { bestandLaden, manifestFuer } from '../../src/lib/server/manifest/bauen.ts';
 import { manifestPruefen } from '@infobildschirme/manifest';
@@ -128,6 +129,24 @@ describe('Inhalte je Bereich (RLS)', () => {
         ),
       ),
     ).rejects.toThrow(/anderen Bereich/);
+  });
+});
+
+describe('Dubletten (Spec 7.1)', () => {
+  it('findet dieselbe Datei nur im eigenen, sichtbaren Bereich', async () => {
+    const m = await medium(bereichA, 'Dublette A');
+    const datei = sha.toString(16).padStart(64, '0');
+    expect(await inA((c) => vorhandenesMedium(c, bereichA, datei))).toEqual({
+      id: m.id,
+      name: 'Dublette A',
+    });
+    // another area: no duplicate there, and not visible from there
+    expect(
+      await withContext(db.appPool, ctx([bereichB]), (c) => vorhandenesMedium(c, bereichB, datei)),
+    ).toBeNull();
+    expect(
+      await withContext(db.appPool, ctx([bereichB]), (c) => vorhandenesMedium(c, bereichA, datei)),
+    ).toBeNull();
   });
 });
 

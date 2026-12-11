@@ -1,3 +1,6 @@
+import { fileURLToPath } from 'node:url';
+import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
 export type MockPerson = 'it' | 'redaktion' | 'ohne';
@@ -49,4 +52,17 @@ export async function invite(
 export async function openNav(page: Page): Promise<void> {
   const menu = page.getByRole('button', { name: 'Menü' });
   if (await menu.isVisible()) await menu.click();
+}
+
+/**
+ * A fixture image with a few random bytes after its end: the same picture, but another file.
+ * Uploads of the same file are refused as duplicates (spec 7.1), and tests run in parallel.
+ */
+export function einzelstueck(datei: string): { name: string; mimeType: string; buffer: Buffer } {
+  const pfad = fileURLToPath(new URL(`../fixtures/${datei}`, import.meta.url));
+  return {
+    name: datei,
+    mimeType: 'image/png',
+    buffer: Buffer.concat([readFileSync(pfad), randomBytes(16)]),
+  };
 }

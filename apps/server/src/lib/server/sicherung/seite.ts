@@ -64,6 +64,16 @@ export async function workerStand(
     : null;
 }
 
+/**
+ * A date of a check: a real day, not after today in Europe/Berlin. Compared as local dates;
+ * before, the day itself counted as the future until noon UTC.
+ */
+export function datumErlaubt(d: string, jetzt: Date): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d))) return false;
+  const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(jetzt);
+  return d <= heute;
+}
+
 export async function einstellungSpeichern(
   c: PoolClient,
   teil: Partial<SicherungsEinstellung>,
@@ -84,10 +94,7 @@ export async function einstellungSpeichern(
     );
   }
   for (const d of [neu.restoreTestAm, neu.caAblageAm]) {
-    if (
-      d !== null &&
-      (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Date.parse(`${d}T12:00:00Z`) > Date.now())
-    ) {
+    if (d !== null && !datumErlaubt(d, new Date())) {
       throw new SicherungsFehler('Das Datum darf nicht in der Zukunft liegen.');
     }
   }

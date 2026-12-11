@@ -1,10 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fileURLToPath } from 'node:url';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
-import { logout, openNav, ssoLogin } from './helpers.ts';
+import { logout, openNav, einzelstueck, ssoLogin } from './helpers.ts';
 
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
-const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
 
 /** IT creates a group in area „Öffentlich“ and logs out again. */
 async function gruppeAnlegen(page: Page, project: string): Promise<string> {
@@ -20,7 +18,7 @@ async function gruppeAnlegen(page: Page, project: string): Promise<string> {
 }
 
 async function hochladen(page: Page, datei: string, name: string): Promise<void> {
-  await page.getByLabel('Dateien auswählen').setInputFiles(fixture(datei));
+  await page.getByLabel('Dateien auswählen').setInputFiles(einzelstueck(datei));
   // The name is prefilled from the file name and can be changed.
   const feld = page.getByLabel(`Name für „${datei}“`);
   await expect(feld).toHaveValue(datei.replace('.png', ''));
@@ -420,14 +418,22 @@ test.describe('Inhalte und Zeitpläne', () => {
   test('mehrere Dateien auf einmal, mit Hinweisen vor dem Hochladen', async ({ page }) => {
     await ssoLogin(page, 'redaktion');
     await page.goto('/inhalte/medien');
-    await page
-      .getByLabel('Dateien auswählen')
-      .setInputFiles([fixture('motiv-a.png'), fixture('motiv-b.png')]);
+    const motivA = einzelstueck('motiv-a.png');
+    await page.getByLabel('Dateien auswählen').setInputFiles([motivA, einzelstueck('motiv-b.png')]);
     const liste = page.getByRole('list', { name: 'Ausgewählte Dateien' });
     await expect(liste.getByRole('listitem')).toHaveCount(2);
     // 1920 × 1080: too small for portrait and a narrow cut there
     await expect(liste.getByRole('listitem').first()).toContainText('Für das Hochformat zu klein');
     await expect(liste.getByRole('listitem').first()).toContainText('Querbild');
+    // preview of the chosen file (CSP allows blob: for it)
+    await expect
+      .poll(() =>
+        liste
+          .locator('.miniatur img')
+          .first()
+          .evaluate((i: HTMLImageElement) => i.naturalWidth),
+      )
+      .toBe(1920);
     await expectNoSeriousA11yViolations(page);
     await page.screenshot({ path: test.info().outputPath('upload.png'), fullPage: true });
     const a = `Mehrfach A ${Date.now()}`;
@@ -446,6 +452,15 @@ test.describe('Inhalte und Zeitpläne', () => {
     await expect(liste).toHaveCount(0);
     await expect(page.getByRole('row', { name: new RegExp(a) })).toBeVisible();
     await expect(page.getByRole('row', { name: new RegExp(b) })).toBeVisible();
+
+    // The same file again: recognised before the upload, with a link to the medium
+    await page.getByLabel('Dateien auswählen').setInputFiles(motivA);
+    const zeile = liste.getByRole('listitem');
+    await expect(zeile).toContainText('Schon vorhanden als');
+    await expect(zeile.getByRole('link', { name: `„${a}“` })).toBeVisible();
+    await page.getByRole('button', { name: 'Hochladen' }).click();
+    await expect(page.getByRole('alert')).toContainText('Wähle mindestens eine Datei aus.');
+    await expectNoSeriousA11yViolations(page);
   });
 
   test('Upload lehnt Dateien ab, die kein Bild und kein Video sind', async ({ page }) => {

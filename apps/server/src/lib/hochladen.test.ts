@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bildHinweise, dateiFehler, groesseText } from './hochladen.ts';
+import { bildHinweise, dateiFehler, groesseText, pruefsumme, videoHinweis } from './hochladen.ts';
 
 const g = { bildMb: 50, videoMb: 2048 };
 
@@ -45,4 +45,16 @@ it('groesseText', () => {
   expect(groesseText(500)).toBe('1 KB');
   expect(groesseText(830 * 1024)).toBe('830 KB');
   expect(groesseText(2.44 * 1024 * 1024)).toBe('2,4 MB');
+});
+
+describe('videoHinweis und pruefsumme', () => {
+  it('Format des Videos', () => {
+    expect(videoHinweis(1920, 1080)).toContain('Querformat-Video');
+    expect(videoHinweis(1080, 1920)).toContain('Hochformat-Video');
+  });
+  it('SHA-256 als Hex', async () => {
+    expect(await pruefsumme(new TextEncoder().encode('abc').buffer)).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+  });
 });
