@@ -81,8 +81,34 @@ test.describe('Großansicht und Wand', () => {
     ).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
-    // Wall: tiles in the screen's format, link to the large view
+    // List: selecting a row shows the side panel; a command from there
     await page.goto('/bildschirme');
+    const zeile = page.getByRole('row').filter({ hasText: name });
+    await expect(zeile).toContainText('Hoch');
+    await zeile.getByRole('link', { name }).click();
+    await expect(page).toHaveURL(/sel=/);
+    await expect(zeile.getByRole('link', { name })).toHaveAttribute('aria-current', 'true');
+    const leiste2 = page.getByTestId('seitenleiste');
+    await expect(leiste2.getByRole('heading', { level: 2, name })).toBeVisible();
+    await expect(leiste2).toContainText('Letzter Stand · Hochformat');
+    await expect(leiste2).toContainText('Gerät und Zertifikat');
+    await expect(leiste2.getByRole('link', { name: 'Diagnose öffnen' })).toBeVisible();
+    await expect(leiste2.getByRole('link', { name: 'Alle Einstellungen ›' })).toHaveAttribute(
+      'href',
+      /\/bildschirme\/[0-9a-f-]+$/,
+    );
+    await expectNoSeriousA11yViolations(page);
+    await leiste2.getByRole('button', { name: 'Seite neu laden' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: `Befehl an ${name} gesendet.` }),
+    ).toBeVisible();
+    await leiste2.getByRole('button', { name: 'Player neu starten' }).click();
+    const dialog = page.getByRole('dialog', { name: `${name} neu starten?` });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(dialog).toBeHidden();
+
+    // Wall: tiles in the screen's format, the whole tile opens the large view
     await page
       .getByRole('navigation', { name: 'Darstellung' })
       .getByRole('link', { name: 'Wand' })
@@ -91,9 +117,10 @@ test.describe('Großansicht und Wand', () => {
     const wand = page.getByRole('list', { name: 'Bildschirme als Wand' });
     const kachel = wand.getByRole('listitem').filter({ hasText: name });
     await expect(kachel).toContainText('Noch nie verbunden');
-    await expect(kachel).toContainText('Inhalt unbekannt');
+    await expect(kachel).toContainText('Letzter Stand');
+    await expect(kachel).toContainText('Hochformat');
     await expectNoSeriousA11yViolations(page);
-    await kachel.getByRole('link', { name }).click();
+    await kachel.getByRole('link', { name: /Großansicht öffnen$/ }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: `Großansicht: ${name}` }),
     ).toBeVisible();

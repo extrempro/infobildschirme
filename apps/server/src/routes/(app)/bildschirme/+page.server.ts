@@ -1,57 +1,137 @@
+import { error, fail } from '@sveltejs/kit';
 import { z } from 'zod';
-import { bildschirmStatus, STATUS_TEXT } from '#lib/server/bildschirm-status.ts';
-import { kuerzel, listBildschirme, listGruppenMitAnzahl } from '#lib/server/bildschirme.ts';
-import { darf } from '#lib/server/auth/rights.ts';
-import { wiedergabeAus } from '#lib/server/flotte.ts';
-import { mitKontext, requireRight } from '#lib/server/guard.ts';
-import type { PageServerLoad } from './$types';
+import {
+  bildschirmStatus,
+  STATUS_TEXT,
+  TEMPERATUR_GRENZE_C,
+} from '#lib/server/bildschirm-status.ts';
+import {
+  getBildschirm,
+  kuerzel,
+  listBildschirme,
+  listGruppenMitAnzahl,
+  sendBefehl,
+} from '#lib/server/bildschirme.ts';
+import { darf, darfSteuern } from '#lib/server/auth/rights.ts';
+import { netzAus, wiedergabeAus } from '#lib/server/flotte.ts';
+import { STEUER_BEFEHLE } from '#lib/server/gateway/protocol.ts';
+import { handelnd, mitKontext, requireRight } from '#lib/server/guard.ts';
+import { clientIp } from '#lib/server/request.ts';
+import { agentVersion } from '#lib/server/update/seite.ts';
+import type { Actions, PageServerLoad } from './$types';
 
+/** Automatic renewal starts 30 days before expiry (spec 6.1). */
+const ERNEUERUNG_TAGE = 30;
+const uuid = z.uuid();
+
+const zahl = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? v : null;
+
+// List with side panel and wall (design „Bildschirme“): all screens of the context.
 export const load: PageServerLoad = async ({ locals, url }) => {
   const a = requireRight(locals, 'bildschirme');
   const g = url.searchParams.get('gruppe');
-  const gruppe = g && z.uuid().safeParse(g).success ? g : null;
+  const gruppe = g && uuid.safeParse(g).success ? g : null;
   const ansicht = url.searchParams.get('ansicht') === 'wand' ? 'wand' : 'liste';
+  const s = url.searchParams.get('sel');
+  const gewaehlt = s && uuid.safeParse(s).success ? s : null;
+  const verwaltung = darf(a.zugriff, 'verwaltung');
   return mitKontext(a, async (c) => {
     const gruppen = await listGruppenMitAnzahl(c);
     const liste = await listBildschirme(c, gruppe);
     const jetzt = Date.now();
+    const bildschirme = liste.map((b) => {
+      const st = bildschirmStatus(
+        { letzterHeartbeat: b.letzter_heartbeat, messwerte: b.messwerte, gesperrt: b.gesperrt },
+        jetzt,
+      );
+      const m = (b.messwerte ?? {}) as Record<string, unknown>;
+      const w = wiedergabeAus(m);
+      const netz = netzAus(m);
+      const signal = zahl(m.signal_dbm);
+      const temperatur = zahl(m.temperatur_c);
+      const d = (m.display && typeof m.display === 'object' ? m.display : {}) as Record<
+        string,
+        unknown
+      >;
+      const meldet = st.status === 'online' || st.status === 'warnung';
+      return {
+        id: b.id,
+        kuerzel: kuerzel(b.nummer),
+        name: b.name,
+        gruppe: b.gruppe,
+        standort: b.standort,
+        ausrichtung: b.ausrichtung,
+        aufloesung: b.aufloesung.replace('x', ' × '),
+        status: st.status,
+        statusText: STATUS_TEXT[st.status],
+        gruende: st.gruende,
+        // What the UI reported last; offline it is the last state („Letzter Stand“).
+        laeuft: w.playlist ?? w.zustand,
+        folie:
+          w.playlist && w.folie !== null && w.folien ? `Folie ${w.folie} von ${w.folien}` : null,
+        notfall: meldet && w.zustand === 'Notfall-Meldung',
+        meldet,
+        temperatur,
+        heiss: temperatur !== null && temperatur > TEMPERATUR_GRENZE_C,
+        verbindung:
+          netz.art === 'WLAN' && signal !== null
+            ? `WLAN · ${signal.toLocaleString('de-DE')} dBm`
+            : netz.art,
+        speicher: zahl(m.speicher_belegt_prozent),
+        letzteMeldung: b.letzter_heartbeat,
+        version: agentVersion(b.version),
+        aktiv: b.player_id !== null,
+        darfSteuern: b.player_id !== null && darfSteuern(a.zugriff, b),
+        display: {
+          steuerbar: verwaltung && b.player_id !== null && d.steuerbar === true,
+          aus: d.aus === true,
+        },
+        zertifikat: b.player_id
+          ? {
+              gueltigBis: b.zertifikat_gueltig_bis,
+              erneuerungAb: b.zertifikat_gueltig_bis
+                ? new Date(b.zertifikat_gueltig_bis.getTime() - ERNEUERUNG_TAGE * 864e5)
+                : null,
+              gekoppeltAm: b.gekoppelt_am,
+            }
+          : null,
+      };
+    });
     return {
-      darfKoppeln: darf(a.zugriff, 'verwaltung'),
+      darfKoppeln: verwaltung,
+      darfDiagnose: verwaltung,
       gruppe,
       ansicht,
+      gewaehlt: bildschirme.some((b) => b.id === gewaehlt)
+        ? gewaehlt
+        : (bildschirme[0]?.id ?? null),
       gruppen: gruppen
         .filter((x) => x.bildschirme > 0)
         .map((x) => ({ id: x.id, name: x.name, anzahl: x.bildschirme })),
-      bildschirme: liste.map((b) => {
-        const s = bildschirmStatus(
-          { letzterHeartbeat: b.letzter_heartbeat, messwerte: b.messwerte, gesperrt: b.gesperrt },
-          jetzt,
-        );
-        const w = wiedergabeAus(b.messwerte as Record<string, unknown>);
-        const laeuft = s.status === 'online' || s.status === 'warnung';
-        return {
-          id: b.id,
-          kuerzel: kuerzel(b.nummer),
-          name: b.name,
-          gruppe: b.gruppe,
-          standort: b.standort,
-          ausrichtung: b.ausrichtung,
-          letzteMeldung: b.letzter_heartbeat,
-          status: s.status,
-          statusText: STATUS_TEXT[s.status],
-          gruende: s.gruende,
-          // What the UI reported last (wall view); only while the screen reports.
-          inhalt: laeuft
-            ? {
-                text: w.playlist ?? w.zustand,
-                folie:
-                  w.playlist && w.folie !== null && w.folien
-                    ? `Folie ${w.folie} von ${w.folien}`
-                    : null,
-              }
-            : null,
-        };
-      }),
+      bildschirme,
     };
   });
+};
+
+export const actions: Actions = {
+  // Commands from the side panel: reload and restart with the control right (as on the screen
+  // page), display off/on only for the IT (as in the diagnosis).
+  befehl: async (event) => {
+    const a = requireRight(event.locals, 'bildschirme');
+    const f = await event.request.formData();
+    const id = uuid.safeParse(f.get('bildschirm'));
+    if (!id.success) error(404, 'Diesen Bildschirm gibt es nicht.');
+    const b = await mitKontext(a, (c) => getBildschirm(c, id.data));
+    if (!b) error(404, 'Diesen Bildschirm gibt es nicht.');
+    const art = z.enum([...STEUER_BEFEHLE, 'display_aus', 'display_an']).safeParse(f.get('befehl'));
+    if (!art.success) return fail(400, { fehler: 'Unbekannter Befehl.' });
+    const display = art.data === 'display_aus' || art.data === 'display_an';
+    if (display ? !darf(a.zugriff, 'verwaltung') : !darfSteuern(a.zugriff, b)) {
+      error(403, 'Dafür fehlt dir die Berechtigung.');
+    }
+    if (!b.player_id) return fail(400, { fehler: 'Dieser Bildschirm hat kein aktives Gerät.' });
+    await mitKontext(a, (c) => sendBefehl(c, b, art.data, handelnd(a), clientIp(event)));
+    return { toast: `Befehl an ${b.name} gesendet.` };
+  },
 };
