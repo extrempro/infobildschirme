@@ -212,7 +212,7 @@
       {/if}
     </div>
     {#if daten.fuss && !webImFuss?.()}
-      <WebAdresse adresse={daten.fuss} qr={daten.qr} />
+      <WebAdresse adresse={daten.fuss} qr={daten.qr} klein />
     {/if}
   </div>
 </div>

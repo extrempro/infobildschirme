@@ -95,7 +95,7 @@ test.describe('Layouts und Zonen', () => {
     await expect(fuss.getByTestId('fuss-uhr')).toContainText('19:00');
     await expect(fuss.getByTestId('fuss-vorstellung')).toContainText('Heute 19:30');
     await expect(fuss.getByTestId('fuss-vorstellung')).toContainText('Produktion X');
-    await expect(fuss.getByTestId('fuss')).toHaveText('www.example.com');
+    await expect(fuss.getByTestId('fuss')).toHaveText('example.com');
     await expect(fuss.getByTestId('qr')).toBeVisible();
     const f = await imBild(page, 'zone-fuss');
     const qr = (await fuss.getByTestId('qr').boundingBox())!;

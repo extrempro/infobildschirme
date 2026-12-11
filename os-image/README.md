@@ -116,7 +116,7 @@ Kabel und WLAN dürfen gleichzeitig verbunden sein; Verkehr geht dann übers Kab
 
 ### Logo
 
-Das Logo erscheint auf dem Startbild und auf der Rückfall-Anzeige (wenn gerade nichts anderes läuft), mittig über Uhrzeit und Datum auf **weißem Hintergrund**, etwa ein Fünftel der kürzeren Bildschirmseite hoch (bei 1080p rund 200 px) und höchstens 60 % breit, proportional eingepasst. Ohne Logo zeigt der Player ein neutrales Zeichen.
+Das Logo erscheint auf dem Startbild, auf der Rückfall-Anzeige (wenn gerade nichts anderes läuft), im Kopf der Vorlagen „Produktion im Fokus“ und „Monatsspielplan“ und in der Fußleiste der Layouts; auf der Rückfall-Anzeige mittig über Uhrzeit und Datum auf **weißem Hintergrund**, etwa ein Fünftel der kürzeren Bildschirmseite hoch (bei 1080p rund 200 px) und höchstens 60 % breit, proportional eingepasst. Ohne Logo zeigt der Player ein neutrales Zeichen.
 
 | Anforderung | Warum |
 |---|---|
@@ -174,10 +174,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.48.0 --installer
+os-image/build-im-container.sh 0.49.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.48.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.49.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 

@@ -2,6 +2,12 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Ruhigerer Monatsspielplan
+
+- **Hochformat einspaltig** (abgestimmt nach Mockup, statt der früher abgestimmten zwei Spalten): Bei 1080 px Breite blieben je Spalte rund 470 px, fast jede Angabe brach um und jeder Termin war anders hoch. Mehr Seiten, dafür feste Zeilen; das Auffüllen (0.45.0) verhindert halb leere Seiten.
+- **Spielstätte je Termin** (abgestimmt): bleibt bei jedem Termin stehen, klein und grau, statt einmal oben „wenn nicht anders angegeben“.
+- **Adresse klein und einheitlich:** ohne Schema und „www.“, normale Schreibweise, grau, einzeilig, QR-Code etwa zwei Zeilen hoch – auf Monatsplan, Fokus-Folien und in der Fußleiste der Layouts gleich.
+
 ## 2026-12 – Live-Vorschau in Liste und Wand
 
 - **Soll statt Ist** (abgestimmt): die Player-Oberfläche mit dem Manifest des Bildschirms, wie in der Großansicht; keine regelmäßigen Screenshots (Netz, Speicher, nur IT).

@@ -22,3 +22,11 @@ export function qrPfad(adresse: string): { groesse: number; d: string } {
   }
   return { groesse: size + 2 * RUHEZONE, d };
 }
+
+/** Address as shown small: without „https://“ and „www.“ (the code keeps the full one). */
+export function kurzeAdresse(adresse: string): string {
+  return adresse
+    .trim()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+    .replace(/^www\./i, '');
+}

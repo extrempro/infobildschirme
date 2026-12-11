@@ -1,13 +1,15 @@
 <script lang="ts">
   // Web address at the foot of „Fokus“ and „Monatsspielplan“, optionally with a QR code
   // (from 0.45.0). Dark modules on white with quiet zone, so it scans on any ground.
-  import { qrPfad } from '../../lib/qr.ts';
+  import { kurzeAdresse, qrPfad } from '../../lib/qr.ts';
 
-  let { adresse, qr }: { adresse: string; qr: boolean } = $props();
+  let { adresse, qr, klein = false }: { adresse: string; qr: boolean; klein?: boolean } = $props();
   const code = $derived(qr ? qrPfad(adresse) : null);
+  /** Small form (foot of the „Monatsspielplan“): without „https://“ and „www.“. */
+  const text = $derived(klein ? kurzeAdresse(adresse) : adresse);
 </script>
 
-<div class="web">
+<div class="web" class:klein>
   {#if code}
     <svg
       class="qr"
@@ -20,7 +22,7 @@
       <path d={code.d} fill="#000" />
     </svg>
   {/if}
-  <p class="fuss" data-testid="fuss">{adresse}</p>
+  <p class="fuss" data-testid="fuss">{text}</p>
 </div>
 
 <style>
@@ -42,5 +44,22 @@
     font-size: calc(30 * var(--px));
     line-height: 1.2;
     text-transform: uppercase;
+  }
+  /* Small: one line, normal case, grey; the code about two lines high, right of it. */
+  .klein {
+    flex-direction: row;
+    gap: calc(16 * var(--px));
+  }
+  .klein .fuss {
+    order: 1;
+    font-size: calc(26 * var(--px));
+    text-transform: none;
+    white-space: nowrap;
+    color: var(--ink-secondary);
+  }
+  .klein .qr {
+    order: 2;
+    width: min(calc(72 * var(--px)), var(--qr-max, 100cqh));
+    height: min(calc(72 * var(--px)), var(--qr-max, 100cqh));
   }
 </style>

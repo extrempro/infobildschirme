@@ -49,7 +49,7 @@
         </span>{/if}
     </p>
   {/if}
-  {#if web}<WebAdresse adresse={web} qr={manifest.darstellung?.qr === true} />{/if}
+  {#if web}<WebAdresse adresse={web} qr={manifest.darstellung?.qr === true} klein />{/if}
 </footer>
 
 <style>
