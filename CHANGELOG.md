@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.42.0] – 2026-12-11
+
+### Hinzugefügt
+
+- **Hinweis für ältere Player:** Bekommt ein Bildschirm Folien oder Zeitplan-Einträge nicht, weil sein Player zu alt ist, steht das in Flotte und Diagnose unter „Hinweise“ – mit der nötigen Version, z. B. „1 Folie nicht gezeigt: braucht Player ab 0.40.0“ oder „Zeigt nur den Rückfall“. Die Playlist-Seite nennt die betroffenen Bildschirme.
+
 ## [0.41.1] – 2026-12-11
 
 ### Behoben

@@ -747,6 +747,72 @@ export function faehigkeiten(version: string | null): Faehigkeiten {
   ) as Faehigkeiten;
 }
 
+/** What an older player leaves out compared with a current one (spec 6.6). */
+export interface VersionHinweis {
+  /** Lowest player version that shows everything, e.g. „0.40.0“. */
+  ab: string;
+  /** Slides not shown (templates, campaigns). */
+  folien: number;
+  /** Schedule entries left out (entries „aus dem Spielplan“, special entries). */
+  eintraege: number;
+  /** Slides shown, but simplified (e.g. „Fokus“ without cast). */
+  vereinfacht: boolean;
+  /** With the player's version nothing is left to play: only the fallback. */
+  leer: boolean;
+  /** Slides not shown per playlist id. */
+  playlists: Record<string, number>;
+}
+
+const ALLE_FAEHIGKEITEN = faehigkeiten('dev');
+const STUFEN = [...new Set(Object.values(AB_VERSION).map((v) => v.join('.')))].sort((x, y) => {
+  const a = x.split('.').map(Number);
+  const b = y.split('.').map(Number);
+  return a[0]! - b[0]! || a[1]! - b[1]! || a[2]! - b[2]!;
+});
+
+/** Playlists and schedule: the parts a player version can shorten. */
+function wiedergabeTeil(m: Manifest): string {
+  return kanonisch({ zeitplan: m.zeitplan, playlists: m.playlists });
+}
+
+function folienZahl(m: Manifest): number {
+  return m.playlists.reduce((s, p) => s + p.folien.length, 0);
+}
+
+/**
+ * Compares the screen's manifest with the one a current player would get. Null if nothing is
+ * missing or the player has not reported its version yet.
+ */
+export function versionHinweis(
+  b: BildschirmZeile,
+  bestand: Bestand,
+  ist: Manifest = manifestFuer(b, bestand),
+): VersionHinweis | null {
+  if (b.player_version === null) return null;
+  const voll = manifestFuer(b, bestand, ALLE_FAEHIGKEITEN);
+  const ziel = wiedergabeTeil(voll);
+  if (wiedergabeTeil(ist) === ziel) return null;
+  const ab =
+    STUFEN.find((v) => wiedergabeTeil(manifestFuer(b, bestand, faehigkeiten(v))) === ziel) ??
+    STUFEN[STUFEN.length - 1]!;
+  const istZahl = Object.fromEntries(ist.playlists.map((p) => [p.id, p.folien.length]));
+  const playlists: Record<string, number> = {};
+  for (const p of voll.playlists) {
+    const fehlt = p.folien.length - (istZahl[p.id] ?? 0);
+    if (fehlt > 0) playlists[p.id] = fehlt;
+  }
+  const folien = Math.max(folienZahl(voll) - folienZahl(ist), 0);
+  const eintraege = Math.max(voll.zeitplan.length - ist.zeitplan.length, 0);
+  return {
+    ab,
+    folien,
+    eintraege,
+    vereinfacht: folien === 0 && eintraege === 0,
+    leer: folienZahl(ist) === 0 && folienZahl(voll) > 0,
+    playlists,
+  };
+}
+
 /** The newest active emergency that targets the screen (area, location or group). */
 export function notfallFuer(
   b: Pick<BildschirmZeile, 'bereich_id' | 'standort_id' | 'gruppe_id'>,
@@ -766,8 +832,11 @@ export function notfallFuer(
 }
 
 /** Manifest of one screen from the loaded data. Slides without a fitting variant are skipped. */
-export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
-  const kann = faehigkeiten(b.player_version);
+export function manifestFuer(
+  b: BildschirmZeile,
+  bestand: Bestand,
+  kann: Faehigkeiten = faehigkeiten(b.player_version),
+): Manifest {
   // Older players know only fixed entries: the others are left out.
   const eintraege = bestand.eintraege.filter(
     (e) =>
@@ -1225,6 +1294,13 @@ export async function manifesteBauen(pool: Pool, signierer: Signierer): Promise<
       [b.id, version, inhalt, signierer.signieren(inhalt), signierer.zertifikat],
     );
     neu += r.rowCount ?? 0;
+    // What an older player leaves out (only stored, no new manifest for the player).
+    const hinweis = versionHinweis(b, bestand, manifest);
+    await pool.query(
+      `UPDATE manifeste SET version_hinweis = $2
+        WHERE bildschirm_id = $1 AND version_hinweis IS DISTINCT FROM $2::jsonb`,
+      [b.id, hinweis === null ? null : JSON.stringify(hinweis)],
+    );
   }
   return { bildschirme: bestand.bildschirme.length, neu };
 }
