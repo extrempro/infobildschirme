@@ -1,11 +1,21 @@
 <script lang="ts">
+  // Image updates (spec 6.6): upload with progress, check, release by ring, and the state of
+  // every screen – live over Server-Sent Events (decision 12/2026).
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import { datumZeit } from '#lib/format.ts';
   import { toast } from '#lib/toast.svelte.ts';
+  import {
+    fortschrittText,
+    groesseText,
+    prozent,
+    rate,
+    schritte,
+    versionAusName,
+  } from '#lib/update-live.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -35,47 +45,121 @@
     2: 'Ring 2 (alle)',
   };
   const zahl = new Intl.NumberFormat('de-DE');
-  const mb = (bytes: string | number) => `${zahl.format(Math.round(Number(bytes) / 1048576))} MB`;
+
+  // Live state: the page data, replaced by every event of the server.
+  type Stand = Pick<PageData, 'pruefungen' | 'updates' | 'bildschirme'>;
+  let live = $state<Stand | null>(null);
+  const d = $derived(live ?? data);
+  let verbindung = $state<'verbindet' | 'live' | 'getrennt'>('verbindet');
+  /** Last progress per screen, for the speed (not shown, so not reactive). */
+  const vorher: Record<string, { bytes: number; zeit: number }> = {};
+  let raten = $state<Record<string, number | null>>({});
+
+  function uebernehmen(neu: Stand) {
+    const r: Record<string, number | null> = {};
+    for (const b of neu.bildschirme) {
+      if (b.zustand !== 'laedt' || b.bytes === null || !b.seit) {
+        delete vorher[b.id];
+        continue;
+      }
+      const jetzt = { bytes: b.bytes, zeit: Date.parse(b.seit) };
+      const alt = vorher[b.id];
+      if (alt && alt.zeit === jetzt.zeit) {
+        r[b.id] = raten[b.id] ?? null;
+        continue;
+      }
+      r[b.id] = rate(alt, jetzt) ?? raten[b.id] ?? null;
+      vorher[b.id] = jetzt;
+    }
+    raten = r;
+    live = neu;
+  }
+
+  let quelle: EventSource | null = null;
+  onMount(() => {
+    quelle = new EventSource('/verwaltung/updates/ereignisse');
+    quelle.onopen = () => (verbindung = 'live');
+    quelle.onerror = () => (verbindung = 'getrennt');
+    quelle.addEventListener('stand', (e) => {
+      verbindung = 'live';
+      uebernehmen(JSON.parse((e as MessageEvent<string>).data) as Stand);
+    });
+    return () => quelle?.close();
+  });
+  // Actions (release, ring) reload the page data: the live state follows the next event.
+  $effect(() => {
+    void data;
+    live = null;
+  });
 
   // Upload (raw body, like media); the worker checks afterwards.
-  let datei: File | null = $state(null);
-  let fortschritt: number | null = $state(null);
-  let fehler: string | null = $state(null);
+  let datei = $state<File | null>(null);
+  let fortschritt = $state<{ bytes: number; gesamt: number; rate: number | null } | null>(null);
+  let fehler = $state<string | null>(null);
+  let zieht = $state(false);
+  /** Checksum of the package just uploaded: its check is shown as steps. */
+  let hochgeladen = $state<string | null>(null);
+  let eingabe = $state<HTMLInputElement>();
   let anfrage: XMLHttpRequest | null = null;
 
-  function gewaehlt(e: Event) {
-    datei = (e.currentTarget as HTMLInputElement).files?.[0] ?? null;
+  const version = $derived(datei ? versionAusName(datei.name) : null);
+  const vorhanden = $derived(version ? d.updates.some((u) => u.version === version) : false);
+  const juengste = $derived(d.updates.find((u) => u.ring !== null)?.version ?? null);
+
+  function waehlen(f: File | null) {
+    datei = f;
     fehler = null;
+    hochgeladen = null;
+    if (f && !f.name.toLowerCase().endsWith('.tar')) {
+      fehler = 'Das Paket heißt infobildschirme-update_<Version>.tar.';
+    } else if (f && f.size > data.grenzeMb * 1048576) {
+      fehler = `Das Paket ist größer als ${zahl.format(data.grenzeMb)} MB.`;
+    }
+  }
+  function fallen(ev: DragEvent) {
+    ev.preventDefault();
+    zieht = false;
+    if (fortschritt) return;
+    const f = ev.dataTransfer?.files;
+    if (f && f.length > 1) {
+      fehler = 'Lade ein Paket nach dem anderen hoch.';
+      return;
+    }
+    waehlen(f?.[0] ?? null);
   }
 
   function hochladen(e: SubmitEvent) {
     e.preventDefault();
-    fehler = null;
     if (!datei) {
       fehler = 'Wähle das Paket aus dem Bau aus.';
       return;
     }
-    if (!datei.name.toLowerCase().endsWith('.tar')) {
-      fehler = 'Das Paket heißt infobildschirme-update_<Version>.tar.';
-      return;
-    }
-    if (datei.size > data.grenzeMb * 1048576) {
-      fehler = `Das Paket ist größer als ${zahl.format(data.grenzeMb)} MB.`;
-      return;
-    }
+    if (fehler) return;
+    const f = datei;
     const xhr = new XMLHttpRequest();
     anfrage = xhr;
-    xhr.open('POST', `/verwaltung/updates/hochladen?${new URLSearchParams({ name: datei.name })}`);
+    let letzte = { bytes: 0, zeit: performance.now() };
+    xhr.open('POST', `/verwaltung/updates/hochladen?${new URLSearchParams({ name: f.name })}`);
     xhr.setRequestHeader('Content-Type', 'application/octet-stream');
     xhr.upload.onprogress = (ev) => {
-      if (ev.lengthComputable) fortschritt = Math.round((ev.loaded / ev.total) * 100);
+      if (!ev.lengthComputable) return;
+      const jetzt = { bytes: ev.loaded, zeit: performance.now() };
+      const r =
+        jetzt.zeit - letzte.zeit >= 1000 ? rate(letzte, jetzt) : (fortschritt?.rate ?? null);
+      if (jetzt.zeit - letzte.zeit >= 1000) letzte = jetzt;
+      fortschritt = { bytes: ev.loaded, gesamt: ev.total, rate: r };
     };
     xhr.onload = async () => {
       fortschritt = null;
       anfrage = null;
       if (xhr.status === 202) {
+        try {
+          hochgeladen = (JSON.parse(xhr.responseText) as { sha256?: string }).sha256 ?? null;
+        } catch {
+          hochgeladen = null;
+        }
         datei = null;
-        (document.getElementById('paket') as HTMLInputElement | null)?.form?.reset();
+        if (eingabe) eingabe.value = '';
         toast.show('Hochgeladen. Das Paket wird jetzt geprüft.');
         await invalidateAll();
       } else {
@@ -93,10 +177,9 @@
       anfrage = null;
       fehler = 'Keine Verbindung zum Server. Versuche es noch einmal.';
     };
-    fortschritt = 0;
-    xhr.send(datei);
+    fortschritt = { bytes: 0, gesamt: f.size, rate: null };
+    xhr.send(f);
   }
-
   function abbrechen() {
     anfrage?.abort();
     anfrage = null;
@@ -104,21 +187,10 @@
   }
   onDestroy(() => anfrage?.abort());
 
-  // While packages are being checked or players are busy, refresh every few seconds.
-  const inArbeit = $derived(
-    data.pruefungen.some((p) => p.status === 'pruefen') ||
-      data.bildschirme.some((b) => b.zustand === 'laedt' || b.zustand === 'einspielen'),
+  /** The check of the package just uploaded, as steps. */
+  const pruefung = $derived(
+    hochgeladen ? (d.pruefungen.find((p) => p.sha256 === hochgeladen) ?? null) : null,
   );
-  let takt: ReturnType<typeof setInterval> | undefined;
-  $effect(() => {
-    clearInterval(takt);
-    if (inArbeit) {
-      takt = setInterval(() => {
-        if (document.visibilityState === 'visible') void invalidateAll();
-      }, 5000);
-    }
-    return () => clearInterval(takt);
-  });
 
   function standText(s: Record<string, number>): string {
     const teile = Object.entries(s).map(([z, n]) => `${STAND[z]?.text ?? z}: ${n}`);
@@ -148,42 +220,115 @@
       <span>Die Medienablage ist nicht eingerichtet (<code>MEDIEN_PFAD</code>).</span>
     </div>
   {:else}
-    <form class="formular-zeile" onsubmit={hochladen} novalidate>
-      <div class="sg-field" class:sg-field--error={!!fehler}>
-        <label class="sg-field__label" for="paket">Paket</label>
+    <form onsubmit={hochladen} novalidate>
+      <div
+        class="ablage"
+        class:zieht
+        role="group"
+        aria-labelledby="ablage-text"
+        ondragenter={(ev) => {
+          ev.preventDefault();
+          if (!fortschritt) zieht = true;
+        }}
+        ondragover={(ev) => ev.preventDefault()}
+        ondragleave={(ev) => {
+          if (!(ev.currentTarget as HTMLElement).contains(ev.relatedTarget as Node | null))
+            zieht = false;
+        }}
+        ondrop={fallen}
+      >
+        <svg class="ablage-symbol" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5" />
+          <path d="M12 12v9M9 15l3-3 3 3" />
+        </svg>
+        <p class="ablage-titel" id="ablage-text">Paket hierher ziehen</p>
+        <p class="sg-meta" id="paket-hinweis">
+          <code>infobildschirme-update_&lt;Version&gt;.tar</code> aus
+          <code>build.sh --update</code>, bis {zahl.format(data.grenzeMb)} MB
+        </p>
         <input
-          class="sg-field__input"
+          class="vh datei-feld"
           id="paket"
           type="file"
           accept=".tar,application/x-tar"
-          onchange={gewaehlt}
+          bind:this={eingabe}
+          onchange={(e) => waehlen((e.currentTarget as HTMLInputElement).files?.[0] ?? null)}
           aria-invalid={fehler ? 'true' : undefined}
           aria-describedby={fehler ? 'paket-hinweis paket-fehler' : 'paket-hinweis'}
           disabled={fortschritt !== null}
         />
-        <span class="sg-field__hint" id="paket-hinweis">
-          <code>infobildschirme-update_&lt;Version&gt;.tar</code> aus
-          <code>build.sh --update</code>, bis {zahl.format(data.grenzeMb)} MB.
-        </span>
-        {#if fehler}<span class="sg-field__hint" id="paket-fehler">{fehler}</span>{/if}
+        <label class="sg-btn sg-btn--secondary datei-knopf" for="paket">Datei auswählen</label>
       </div>
-      {#if fortschritt === null}
-        <button class="sg-btn sg-btn--primary">Hochladen</button>
-      {:else}
-        <button type="button" class="sg-btn sg-btn--secondary" onclick={abbrechen}>
-          Abbrechen
-        </button>
+
+      {#if fehler}
+        <div class="sg-notice sg-notice--error oben" role="alert" id="paket-fehler">
+          <span>{fehler}</span>
+        </div>
+      {/if}
+
+      {#if datei}
+        <div class="paket" data-testid="paket">
+          <svg class="paket-symbol" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10" />
+          </svg>
+          <div class="paket-text">
+            <p class="paket-name">{datei.name}</p>
+            <p class="sg-meta">
+              {groesseText(datei.size)}
+              {#if version}· Version {version}{:else}· Version im Namen nicht erkannt{/if}
+            </p>
+            {#if vorhanden}
+              <p class="warnung">Version {version} ist schon hochgeladen.</p>
+            {:else if version && juengste && version.localeCompare( juengste, undefined, { numeric: true } ) < 0}
+              <p class="warnung">Älter als die freigegebene Version {juengste}.</p>
+            {/if}
+          </div>
+          {#if fortschritt === null}
+            <button class="sg-btn sg-btn--primary">Hochladen</button>
+          {:else}
+            <button type="button" class="sg-btn sg-btn--secondary" onclick={abbrechen}>
+              Abbrechen
+            </button>
+          {/if}
+        </div>
       {/if}
     </form>
-    {#if fortschritt !== null}
-      <div class="fortschritt">
-        <label for="fortschritt">Hochladen: {fortschritt} %</label>
-        <progress id="fortschritt" max="100" value={fortschritt}>{fortschritt} %</progress>
+
+    {#if fortschritt}
+      <div class="fortschritt" data-testid="hochladen-fortschritt">
+        <label for="fortschritt">
+          Hochladen: {prozent(fortschritt.bytes, fortschritt.gesamt)} %
+          <span class="sg-meta">
+            · {fortschrittText(fortschritt.bytes, fortschritt.gesamt, fortschritt.rate)}
+          </span>
+        </label>
+        <progress id="fortschritt" max={fortschritt.gesamt} value={fortschritt.bytes}></progress>
       </div>
+    {/if}
+
+    {#if pruefung}
+      {@const ok = pruefung.status === 'ok'}
+      {@const fehlgeschlagen = pruefung.status === 'fehler'}
+      <ol
+        class="schritte oben"
+        aria-label={`Prüfung von ${pruefung.dateiname}`}
+        data-testid="pruefung-schritte"
+      >
+        <li class="erledigt">Hochgeladen</li>
+        <li class={ok ? 'erledigt' : fehlgeschlagen ? 'fehler' : 'aktiv'}>
+          Prüfsumme und Signatur{fehlgeschlagen ? ': Fehler' : ''}
+        </li>
+        <li class={ok ? 'erledigt' : 'offen'}>
+          {ok ? `Bereit zur Freigabe (Version ${pruefung.version})` : 'Bereit zur Freigabe'}
+        </li>
+      </ol>
+      {#if fehlgeschlagen && pruefung.meldung}
+        <p class="sg-meta">{pruefung.meldung}</p>
+      {/if}
     {/if}
   {/if}
 
-  {#if data.pruefungen.length > 0}
+  {#if d.pruefungen.length > 0}
     <h3>Zuletzt hochgeladen</h3>
     <p class="hinweis">Die Prüfsumme mit der Ausgabe des Baus vergleichen.</p>
     <div class="tabelle-rahmen">
@@ -198,11 +343,11 @@
           </tr>
         </thead>
         <tbody>
-          {#each data.pruefungen as p (p.id)}
+          {#each d.pruefungen as p (p.id)}
             <tr>
               <th scope="row">
                 {p.dateiname}
-                <span class="sg-meta block">{mb(p.groesse)}</span>
+                <span class="sg-meta block">{groesseText(Number(p.groesse))}</span>
               </th>
               <td data-label="Prüfsumme"><code class="umbruch">{p.sha256}</code></td>
               <td data-label="Prüfung">
@@ -235,11 +380,18 @@
   {/if}
 </section>
 
-<div class="vh" role="status">{inArbeit ? 'Updates werden geprüft oder eingespielt.' : ''}</div>
+<p class="live" role="status" data-testid="live">
+  <span class={`punkt ${verbindung}`} aria-hidden="true"></span>
+  {verbindung === 'live'
+    ? 'Live: Änderungen erscheinen sofort.'
+    : verbindung === 'verbindet'
+      ? 'Verbindung wird aufgebaut …'
+      : 'Verbindung unterbrochen – wird neu aufgebaut.'}
+</p>
 
 <section class="karte" aria-labelledby="updates-titel">
   <h2 id="updates-titel">Versionen und Freigabe</h2>
-  {#if data.updates.length === 0}
+  {#if d.updates.length === 0}
     <div class="sg-notice sg-notice--info"><span>Noch keine Updates.</span></div>
   {:else}
     <div class="tabelle-rahmen">
@@ -254,7 +406,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each data.updates as u (u.version)}
+          {#each d.updates as u (u.version)}
             <tr>
               <th scope="row">
                 {u.version}
@@ -312,7 +464,7 @@
 
 <section class="karte" aria-labelledby="bildschirme-titel">
   <h2 id="bildschirme-titel">Stand je Bildschirm</h2>
-  {#if data.bildschirme.length === 0}
+  {#if d.bildschirme.length === 0}
     <div class="sg-notice sg-notice--info"><span>Noch keine Bildschirme.</span></div>
   {:else}
     <div class="tabelle-rahmen">
@@ -328,7 +480,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each data.bildschirme as b (b.id)}
+          {#each d.bildschirme as b (b.id)}
             <tr>
               <th scope="row">
                 <a href={`/bildschirme/${b.id}`}>{b.name}</a>
@@ -348,13 +500,34 @@
               </td>
               <td data-label="Läuft">{b.player_version ?? '–'}</td>
               <td data-label="Ziel">{b.ziel ?? '–'}</td>
-              <td data-label="Stand">
+              <td data-label="Stand" data-testid={`stand-${b.kuerzel}`}>
                 {#if b.zustand && b.update_version}
                   <StatusChip
                     status={STAND[b.zustand]?.status ?? 'nie_verbunden'}
                     text={`${STAND[b.zustand]?.text ?? b.zustand} (${b.update_version})`}
                   />
+                  {#if b.zustand !== 'aktuell'}
+                    <ol class="schritte klein" aria-label={`Weg des Updates auf ${b.name}`}>
+                      {#each schritte(b.zustand) as s (s.text)}
+                        <li class={s.stand} aria-current={s.stand === 'aktiv' ? 'step' : undefined}>
+                          {s.text}
+                        </li>
+                      {/each}
+                    </ol>
+                  {/if}
+                  {#if b.zustand === 'laedt' && b.bytes !== null && b.gesamt}
+                    <div class="fortschritt klein">
+                      <label for={`laden-${b.id}`}>
+                        {prozent(b.bytes, b.gesamt)} %
+                        <span class="sg-meta">
+                          · {fortschrittText(b.bytes, b.gesamt, raten[b.id] ?? null)}
+                        </span>
+                      </label>
+                      <progress id={`laden-${b.id}`} max={b.gesamt} value={b.bytes}></progress>
+                    </div>
+                  {/if}
                   {#if b.meldung}<span class="sg-meta block">{b.meldung}</span>{/if}
+                  {#if b.seit}<span class="sg-meta block">gemeldet {datumZeit(b.seit)}</span>{/if}
                 {:else}–{/if}
               </td>
             </tr>
@@ -368,6 +541,144 @@
 <style>
   .abstand {
     margin-bottom: var(--space-4);
+  }
+  .oben {
+    margin-top: var(--space-3);
+  }
+  /* Drop zone as for media: the real file field stays (visually hidden, focusable). */
+  .ablage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-5) var(--space-4);
+    text-align: center;
+    border: 2px dashed var(--line-control);
+    border-radius: var(--radius-lg);
+    background: var(--surface-subtle);
+  }
+  .ablage.zieht {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .ablage p {
+    margin: 0;
+  }
+  .ablage-symbol,
+  .paket-symbol {
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ablage-titel {
+    font-weight: 600;
+  }
+  .datei-knopf {
+    margin-top: var(--space-2);
+    cursor: pointer;
+  }
+  .datei-feld:focus-visible + .datei-knopf {
+    outline: var(--size-focus) solid var(--accent);
+    outline-offset: 2px;
+  }
+  .datei-feld:disabled + .datei-knopf {
+    cursor: not-allowed;
+  }
+  .paket {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+  }
+  .paket-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+  .paket-text p {
+    margin: 0;
+  }
+  .paket-name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .warnung {
+    color: var(--warning);
+    font-weight: 600;
+  }
+  .live {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-3);
+    color: var(--ink-secondary);
+  }
+  .punkt {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--line-field);
+  }
+  .punkt.live {
+    background: var(--success);
+  }
+  .punkt.getrennt {
+    background: var(--warning);
+  }
+  /* Steps of a process: text says the state, the mark only repeats it. */
+  .schritte {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    padding: 0;
+  }
+  .schritte.klein {
+    margin-top: var(--space-2);
+    font-size: var(--type-meta-size);
+    line-height: var(--type-meta-line);
+  }
+  .schritte li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--ink-muted);
+  }
+  .schritte li::before {
+    content: '○';
+  }
+  .schritte .erledigt {
+    color: var(--success);
+  }
+  .schritte .erledigt::before {
+    content: '✓';
+  }
+  .schritte .aktiv {
+    color: var(--accent-strong);
+    font-weight: 600;
+  }
+  .schritte .aktiv::before {
+    content: '●';
+  }
+  .schritte .fehler {
+    color: var(--danger-ink);
+    font-weight: 600;
+  }
+  .schritte .fehler::before {
+    content: '✕';
+  }
+  .fortschritt.klein {
+    margin-top: var(--space-2);
+    font-size: var(--type-meta-size);
   }
   .fortschritt {
     display: flex;

@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.41.0] – 2026-12-11
+
+### Hinzugefügt
+
+- **Updates live:** Die Seite Verwaltung › Updates aktualisiert sich von selbst, sobald sich etwas ändert. Je Bildschirm siehst du den Weg des Updates (Wartet → Lädt → Bereit → Spielt ein → Aktuell) und beim Laden einen Balken mit Prozent, Geschwindigkeit und Restzeit. Den Fortschritt melden Player ab 0.41.0.
+
+### Geändert
+
+- **Hochladen eines Update-Pakets** im neuen Design: Ablagefläche zum Hineinziehen, Version aus dem Dateinamen, Hinweis bei schon vorhandener oder älterer Version, Fortschritt mit MB, Geschwindigkeit und Restzeit, danach die Prüfung als Schritte.
+
 ## [0.40.0] – 2026-12-11
 
 ### Hinzugefügt

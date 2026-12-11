@@ -435,6 +435,51 @@ describe('Gateway mit mTLS', () => {
       (r) => r?.zustand === 'fehler',
     );
     expect(stand?.meldung).toBe('Signatur stimmt nicht');
+    // Progress while loading (agent from 0.41.0); bytes over the total are not stored.
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        typ: 'update_stand',
+        version: '0.12.0',
+        zustand: 'laedt',
+        bytes: 400,
+        gesamt: 1000,
+      }),
+    );
+    const laden = await warten(
+      async () =>
+        (
+          await db.owner.query<{ zustand: string; bytes: string; gesamt: string }>(
+            `SELECT s.zustand, s.bytes::text, s.gesamt::text FROM player_update_stand s
+               JOIN player pl ON pl.id = s.player_id WHERE pl.bildschirm_id = $1`,
+            [p.bildschirmId],
+          )
+        ).rows[0],
+      (r) => r?.zustand === 'laedt',
+    );
+    expect(laden).toEqual({ zustand: 'laedt', bytes: '400', gesamt: '1000' });
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        typ: 'update_stand',
+        version: '0.12.0',
+        zustand: 'laedt',
+        bytes: 2000,
+        gesamt: 1000,
+      }),
+    );
+    const zuviel = await warten(
+      async () =>
+        (
+          await db.owner.query<{ bytes: string | null }>(
+            `SELECT s.bytes::text FROM player_update_stand s
+               JOIN player pl ON pl.id = s.player_id WHERE pl.bildschirm_id = $1`,
+            [p.bildschirmId],
+          )
+        ).rows[0],
+      (r) => r?.bytes === null,
+    );
+    expect(zuviel?.bytes).toBeNull();
     // Unknown state or version with a path: ignored (counts as invalid message).
     ws.send(JSON.stringify({ v: 1, typ: 'update_stand', version: '../x', zustand: 'aktuell' }));
     ws.close();

@@ -52,18 +52,25 @@ test.describe('Verwaltung › Updates', () => {
     await expectNoSeriousA11yViolations(page);
 
     // Wrong file: error at the field
-    await page.getByLabel('Paket').setInputFiles({
+    await page.getByLabel('Datei auswählen').setInputFiles({
       name: 'bild.png',
       mimeType: 'image/png',
       buffer: Buffer.from('x'),
     });
     await page.getByRole('button', { name: 'Hochladen' }).click();
     await expect(page.locator('#paket-fehler')).toContainText('infobildschirme-update_');
-    await expect(page.getByLabel('Paket')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel('Datei auswählen')).toHaveAttribute('aria-invalid', 'true');
 
-    await page.getByLabel('Paket').setInputFiles(p.pfad);
+    await expect(page.getByTestId('live')).toHaveText(/Live/);
+    await page.getByLabel('Datei auswählen').setInputFiles(p.pfad);
+    await expect(page.getByTestId('paket')).toContainText(`Version ${version}`);
     await page.getByRole('button', { name: 'Hochladen' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Hochgeladen.' })).toBeVisible();
+    // The check follows live (Server-Sent Events), without reloading the page.
+    await expect(page.getByTestId('pruefung-schritte')).toContainText(
+      `Bereit zur Freigabe (Version ${version})`,
+      { timeout: 30_000 },
+    );
 
     const hochgeladen = page.getByRole('table', {
       name: 'Hochgeladene Pakete mit Prüfsumme und Ergebnis der Prüfung',
@@ -116,7 +123,7 @@ test.describe('Verwaltung › Updates', () => {
     await page.goto('/verwaltung/updates');
     // Own name per run: rows of earlier runs must not be mistaken for this one.
     const datei = `kaputt-${info.project.name}-${Date.now().toString(36)}.tar`;
-    await page.getByLabel('Paket').setInputFiles({
+    await page.getByLabel('Datei auswählen').setInputFiles({
       name: datei,
       mimeType: 'application/x-tar',
       buffer: Buffer.alloc(4096, 1),

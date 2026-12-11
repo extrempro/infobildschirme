@@ -354,12 +354,10 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
           ]);
           if (!r.rows[0]?.ok) ws.close(SCHLIESSEN.gesperrt, 'Gesperrt');
         } else if (n.typ === 'update_stand') {
-          const r = await opts.pool.query('SELECT gateway_update_stand($1, $2, $3, $4) AS ok', [
-            playerId,
-            n.version,
-            n.zustand,
-            n.meldung ?? null,
-          ]);
+          const r = await opts.pool.query(
+            'SELECT gateway_update_stand($1, $2, $3, $4, $5, $6) AS ok',
+            [playerId, n.version, n.zustand, n.meldung ?? null, n.bytes ?? null, n.gesamt ?? null],
+          );
           if (!r.rows[0]?.ok) ws.close(SCHLIESSEN.gesperrt, 'Gesperrt');
         } else {
           await opts.pool.query('SELECT gateway_befehl_ergebnis($1, $2, $3, $4)', [
