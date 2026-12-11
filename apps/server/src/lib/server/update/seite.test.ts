@@ -13,6 +13,7 @@ const b = (kuerzel: string, ring: 0 | 1 | 2, zustand: string | null): Bildschirm
   bytes: null,
   gesamt: null,
   seit: null,
+  jetzt: null,
   update_version: zustand ? '0.13.0' : null,
   zustand,
   meldung: null,
