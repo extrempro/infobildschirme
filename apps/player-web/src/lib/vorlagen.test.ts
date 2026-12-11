@@ -7,6 +7,7 @@ import {
   kopfFuer,
   seiten,
   titelStufe,
+  titelText,
   monatEnde,
   monatSeiten,
   preisText,
@@ -284,15 +285,20 @@ describe('zeigbar, seiten, titelStufe', () => {
     expect(titelStufe(() => ({ zeilen: 5, woerter: true }))).toBe(72);
     // a long word („Nussknacker“) must fit as a whole, even with few lines
     expect(titelStufe((px) => ({ zeilen: 2, woerter: px <= 92 }))).toBe(92);
+    // a word too wide even at 72 px: further down, never cut below 56 px
+    expect(titelStufe((px) => ({ zeilen: 3, woerter: px <= 64 }))).toBe(64);
+    expect(titelStufe(() => ({ zeilen: 3, woerter: false }))).toBe(56);
+    // too many lines, but every word fits: stays at 72
+    expect(titelStufe(() => ({ zeilen: 5, woerter: true }))).toBe(72);
   });
 });
 
 describe('Monatsspielplan', () => {
-  it('monatEnde: bis Monatsende, in der letzten Woche bis Ende des nächsten Monats', () => {
+  it('monatEnde: Monatsende, auch des Folgemonats', () => {
     expect(monatEnde('2027-01-13')).toBe('2027-01-31');
-    expect(monatEnde('2027-01-24')).toBe('2027-01-31');
-    expect(monatEnde('2027-01-25')).toBe('2027-02-28');
-    expect(monatEnde('2027-12-28')).toBe('2028-01-31');
+    expect(monatEnde('2027-01-25')).toBe('2027-01-31');
+    expect(monatEnde('2027-01-25', 1)).toBe('2027-02-28');
+    expect(monatEnde('2027-12-28', 1)).toBe('2028-01-31');
     expect(monatEnde('2028-02-10')).toBe('2028-02-29');
   });
   it('preisText', () => {
@@ -336,5 +342,66 @@ describe('Monatsspielplan', () => {
     // a new page starts with its month heading and the day again
     expect(s[1]!.map(art)).toEqual([['FEBRUAR 2027', 'e+']]);
     expect(monatSeiten([], 3, 100, () => 40, 20)).toEqual([[]]);
+  });
+  it('monatSeiten: füllt eine Seite unter zwei Dritteln mit ganzen Tagen des Folgemonats', () => {
+    const z = (id: string, tag: string) => ({
+      id,
+      monat: tag.slice(0, 7),
+      monatName: tag.startsWith('2027-01') ? 'JANUAR 2027' : 'FEBRUAR 2027',
+      tag,
+      tagText: tag,
+      wochenende: false,
+      uhrzeit: '19:00',
+      sparte: null,
+      oberzeile: null,
+      titel: 'X',
+      untertitel: null,
+      ort: null,
+      preis: null,
+    });
+    const art = (sp: { teile: { art: string; text?: string; zeile?: { id: string } }[] }) =>
+      sp.teile.map((t) => (t.art === 'monat' ? t.text : t.zeile!.id));
+    // 2 columns of 100, rows 40, heading 20: capacity 200, January alone fills 100 (< 2/3)
+    const zeilen = [
+      z('a', '2027-01-30'),
+      z('b', '2027-01-31'),
+      z('c', '2027-02-01'),
+      z('d', '2027-02-02'),
+      z('e', '2027-02-02'),
+      z('f', '2027-02-03'),
+    ];
+    const s = monatSeiten(zeilen, 2, 100, () => 40, 20, '2027-01-31');
+    expect(s).toHaveLength(1);
+    // c fits in column 1? no (20+40+40 = 100, full) → column 2: heading + c + d; e (same day as
+    // d) would spill to a new page, so the whole day 2.2. stays off
+    expect(s[0]!.map(art)).toEqual([
+      ['JANUAR 2027', 'a', 'b'],
+      ['FEBRUAR 2027', 'c'],
+    ]);
+    // a page at least two thirds full stays as it is
+    const voll = [
+      z('a', '2027-01-29'),
+      z('b', '2027-01-30'),
+      z('g', '2027-01-30'),
+      ...zeilen.slice(1),
+    ];
+    const t = monatSeiten(voll, 2, 100, () => 40, 20, '2027-01-31');
+    expect(t.flat().flatMap(art)).not.toContain('c');
+    // no rows in the month any more: the next month fills the page
+    const nur = monatSeiten(zeilen.slice(2), 2, 100, () => 40, 20, '2027-01-31');
+    expect(nur[0]!.map(art)).toEqual([
+      ['FEBRUAR 2027', 'c', 'd'],
+      ['e', 'f'],
+    ]);
+  });
+});
+
+describe('titelText', () => {
+  it('hält eine Zahl am Anfang beim nächsten Wort', () => {
+    expect(titelText('6. Philharmonisches Konzert')).toBe('6.\u00a0Philharmonisches Konzert');
+    expect(titelText('Sinfoniekonzert 3 Mahler')).toBe('Sinfoniekonzert 3\u00a0Mahler');
+    expect(titelText('Kammerkonzert der Orchesterakademie')).toBe(
+      'Kammerkonzert der Orchesterakademie',
+    );
   });
 });

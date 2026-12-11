@@ -212,6 +212,7 @@ export interface DarstellungBestand {
   farben: string[];
   kopf: ManifestDarstellung['kopf'];
   fuss: string | null;
+  qr?: boolean;
   schriften: { titel: Datei | null; text: Datei | null };
 }
 
@@ -237,7 +238,7 @@ const MAX_VORSTELLUNGEN = 500;
 /** Days of performances in the snapshot (spec 6.7). */
 export const SPIELPLAN_TAGE = 30;
 /** With a „Monatsspielplan“: to the end of the next month in the last week of a month. */
-export const MONAT_TAGE = 40;
+export const MONAT_TAGE = 62;
 
 /**
  * Loads everything the manifests need. `nur.eintraege` replaces the schedule (preview of one
@@ -433,6 +434,7 @@ export async function darstellungBestand(pool: Pool): Promise<DarstellungBestand
     farben: d.farben.length > 0 ? d.farben : [STANDARD_FARBE],
     kopf: d.kopf,
     fuss: d.fuss,
+    qr: d.qr,
     schriften: { titel: datei(d.schriften.titel), text: datei(d.schriften.text) },
   };
 }
@@ -722,6 +724,8 @@ export const AB_VERSION = {
   kampagnen: [0, 38, 0],
   /** „Monatsspielplan“ with section, price and introduction per performance (spec 7.4) */
   monat: [0, 40, 0],
+  /** QR code beside the web address (spec 7.4) */
+  qr: [0, 45, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -915,7 +919,7 @@ export function manifestFuer(
     kampagnen.flatMap((k) => (k.manifest.inhalt.art === 'fokus' ? [k.manifest.inhalt.folie] : [])),
   );
   const darstellung =
-    spielplan && kann.darstellung ? darstellungFuer(bestand.darstellung, dateien) : null;
+    spielplan && kann.darstellung ? darstellungFuer(bestand.darstellung, dateien, kann.qr) : null;
   // Image update (spec 6.6): the highest version released for the screen's ring. The
   // player decides whether it is newer than its own.
   const update = kann.update ? (zielFuer(bestand.updates, b.update_ring)?.umschlag ?? null) : null;
@@ -1158,6 +1162,7 @@ export function vorstellungenFuer(
 function darstellungFuer(
   d: DarstellungBestand | undefined,
   dateien: Map<string, Datei>,
+  qr = false,
 ): ManifestDarstellung {
   const schrift = (x: Datei | null | undefined) => {
     if (!x) return null;
@@ -1168,6 +1173,8 @@ function darstellungFuer(
     farben: d && d.farben.length > 0 ? d.farben : [STANDARD_FARBE],
     kopf: d?.kopf ?? [],
     fuss: d?.fuss ?? null,
+    // Older players reject unknown fields: the QR code only from 0.45.0.
+    ...(qr && d?.qr && d.fuss ? { qr: true as const } : {}),
     schriften: { titel: schrift(d?.schriften.titel), text: schrift(d?.schriften.text) },
   };
 }

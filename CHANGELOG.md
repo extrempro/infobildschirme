@@ -4,6 +4,21 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.45.0] – 2026-12-11
+
+### Hinzugefügt
+
+- **QR-Code zur Web-Adresse** auf „Produktion im Fokus“ und „Monatsspielplan“, einschaltbar unter Verwaltung › Darstellung (braucht eine Web-Adresse). Der Player erzeugt ihn selbst, auch ohne Netz. Braucht Player ab 0.45.0.
+- **Monatsspielplan:** Ein kleiner Kreis neben „Seite 1 von 3“ füllt sich, bis die Seite wechselt.
+
+### Geändert
+
+- **Monatsspielplan füllt auf:** Ist die (letzte) Seite weniger als zu zwei Dritteln gefüllt, kommen ganze Tage des Folgemonats dazu, bis sie voll ist – statt der festen Regel „in der letzten Woche bis Ende des nächsten Monats“.
+
+### Behoben
+
+- **Fokus-Titel:** Eine Zahl am Anfang steht nicht mehr allein in der ersten Zeile („6. Philharmonisches …“). Ein sehr langes Wort wird kleiner gesetzt statt mitten im Wort umbrochen; gemessen wird erst mit den eigenen Schriften.
+
 ## [0.44.0] – 2026-12-11
 
 ### Geändert

@@ -5,6 +5,7 @@ import {
   DarstellungFehler,
   farbenAus,
   fussAus,
+  qrAus,
   istWoff2,
   kopfAus,
   kontrastZuWeiss,
@@ -47,6 +48,7 @@ export const load: PageServerLoad = async ({ locals }) => {
       standardFarbe: STANDARD_FARBE,
       kopf: d.kopf,
       fuss: d.fuss,
+      qr: d.qr,
       sparten: sparten.rows.map((r) => r.sparte),
       schriften: { titel: schrift(d.schriften.titel), text: schrift(d.schriften.text) },
       maxKopf: MAX_KOPF,
@@ -60,10 +62,12 @@ export const actions: Actions = {
     const a = requireRight(event.locals, 'verwaltung');
     const f = await event.request.formData();
     try {
+      const fuss = fussAus(f);
       const teil = {
         farben: farbenAus(String(f.get('farben') ?? '')),
         kopf: kopfAus(f),
-        fuss: fussAus(f),
+        fuss,
+        qr: qrAus(f, fuss),
       };
       await mitKontext(a, (c) => texteSpeichern(c, teil, handelnd(a), clientIp(event)));
     } catch (err) {

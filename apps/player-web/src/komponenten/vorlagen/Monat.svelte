@@ -6,6 +6,7 @@
   // slide's display time counts per page; `onseiten` tells the playback how many there are.
   import { tick, untrack } from 'svelte';
   import { monatSeiten, type MonatDaten, type MonatSpalte } from '../../lib/vorlagen.ts';
+  import WebAdresse from './WebAdresse.svelte';
 
   let {
     daten,
@@ -62,6 +63,7 @@
         flaeche.clientHeight,
         (i) => (zeilen[i]?.offsetHeight ?? 0) + abstand,
         (kopf?.offsetHeight ?? 0) + abstand,
+        untrack(() => daten.bis),
       );
       seiten = ergebnis;
       seite = 0;
@@ -149,9 +151,25 @@
 
   <div class="unten">
     {#if (seiten?.length ?? 0) > 1}
-      <p class="seite" data-testid="monat-seitenzahl">Seite {seite + 1} von {seiten!.length}</p>
+      <p class="seite" data-testid="monat-seitenzahl">
+        <!-- Fills once per page (decision 12/2026: the only motion besides the change) -->
+        {#key seite}
+          <svg class="uhr" viewBox="0 0 40 40" aria-hidden="true" data-testid="monat-uhr">
+            <circle class="spur" cx="20" cy="20" r="16" />
+            <circle
+              class="lauf"
+              cx="20"
+              cy="20"
+              r="16"
+              pathLength="100"
+              style:animation-duration={`${dauer_ms}ms`}
+            />
+          </svg>
+        {/key}
+        Seite {seite + 1} von {seiten!.length}
+      </p>
     {/if}
-    {#if daten.fuss}<p class="fuss" data-testid="fuss">{daten.fuss}</p>{/if}
+    {#if daten.fuss}<WebAdresse adresse={daten.fuss} qr={daten.qr} />{/if}
   </div>
 </div>
 
@@ -286,12 +304,38 @@
   .unten {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: flex-end;
     gap: calc(40 * var(--px));
     min-height: calc(36 * var(--px));
   }
-  .fuss {
-    margin-left: auto;
-    text-transform: uppercase;
+  .seite {
+    display: flex;
+    align-items: center;
+    gap: calc(16 * var(--px));
+  }
+  .uhr {
+    width: calc(40 * var(--px));
+    height: calc(40 * var(--px));
+    transform: rotate(-90deg);
+  }
+  .uhr circle {
+    fill: none;
+    stroke-width: 6;
+  }
+  .spur {
+    stroke: var(--surface-subtle);
+  }
+  .lauf {
+    stroke: var(--screen-accent);
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    animation-name: fuellen;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+  }
+  @keyframes fuellen {
+    to {
+      stroke-dashoffset: 0;
+    }
   }
 </style>

@@ -3,6 +3,7 @@ import {
   DarstellungFehler,
   farbenAus,
   fussAus,
+  qrAus,
   istWoff2,
   kontrastZuWeiss,
   kopfAus,
@@ -68,6 +69,9 @@ describe('Darstellung', () => {
     ).toThrow(/nur einmal/);
     expect(fussAus(formular({ fuss: ' www.example.com ' }))).toBe('www.example.com');
     expect(fussAus(formular({}))).toBeNull();
+    expect(qrAus(formular({ qr: 'ja' }), 'www.example.com')).toBe(true);
+    expect(qrAus(formular({}), 'www.example.com')).toBe(false);
+    expect(() => qrAus(formular({ qr: 'ja' }), null)).toThrow(/Web-Adresse/);
   });
 
   it('WOFF2 am Inhalt erkannt; Gespeichertes robust gelesen', () => {
@@ -79,6 +83,7 @@ describe('Darstellung', () => {
       farben: [],
       kopf: [],
       fuss: 'x',
+      qr: false,
       schriften: { titel: null, text: null },
     });
   });

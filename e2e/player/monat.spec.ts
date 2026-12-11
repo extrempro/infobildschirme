@@ -101,9 +101,11 @@ test.describe('Monatsspielplan', () => {
     await expect(m.locator('[data-termin="m36"]')).toHaveCount(0);
     // several pages: page 1 of n, every row inside the screen
     const zahl = m.getByTestId('monat-seitenzahl');
-    await expect(zahl).toHaveText(/^Seite 1 von \d+$/);
+    await expect(zahl).toHaveText(/^\s*Seite 1 von \d+$/);
     const n = Number((await zahl.textContent())!.split(' ').pop());
     expect(n).toBeGreaterThan(1);
+    // a circle beside the page number fills once per page
+    await expect(m.getByTestId('monat-uhr')).toBeVisible();
     const viewport = page.viewportSize()!;
     for (const r of await seite.locator('.zeile').all()) {
       const b = (await r.boundingBox())!;
@@ -117,21 +119,49 @@ test.describe('Monatsspielplan', () => {
     await expect(zahl).toHaveText(`Seite 2 von ${n}`);
   });
 
-  test('in der letzten Woche bis Ende des nächsten Monats; ohne Termine ein Hinweis', async ({
+  test('füllt eine fast leere Seite mit ganzen Tagen des Folgemonats; ohne Termine ein Hinweis', async ({
     page,
   }) => {
     const z = await agent(page, ausrichtung);
-    await starten(page, z, manifest(ausrichtung, folie(), termine(40)), um('10:00', '2027-01-26'));
+    // 30.1.: only four performances left in January (i = 32 … 35)
+    await starten(page, z, manifest(ausrichtung, folie(), termine(60)), um('10:00', '2027-01-30'));
     const m = page.getByTestId('vorlage-monat');
-    await expect(m.getByRole('heading', { level: 2, name: 'JANUAR 2027' })).toBeVisible();
-    // from 26.1. (i = 24) to the last performance on Tue 2.2. (i = 39)
-    await expect(m.locator('[data-mess-zeile]')).toHaveCount(16);
-    await expect(m.locator('[data-mess-zeile]').last()).toContainText('Di 2');
+    const seite = m.getByTestId('monat-seite');
+    await expect(seite.getByRole('heading', { level: 2, name: 'JANUAR 2027' })).toBeVisible();
+    await expect(seite.getByRole('heading', { level: 2, name: 'FEBRUAR 2027' })).toBeVisible();
+    // February only fills this page: no second page, whole days (two performances each)
+    await expect(m.getByTestId('monat-seitenzahl')).toHaveCount(0);
+    const ids = await seite
+      .locator('[data-termin]')
+      .evaluateAll((e) => e.map((x) => Number(x.getAttribute('data-termin')!.slice(1))));
+    expect(ids[0]).toBe(32);
+    expect(ids.length % 2).toBe(0);
+    expect(ids.length).toBeGreaterThan(4);
+    const viewport = page.viewportSize()!;
+    for (const r of await seite.locator('.zeile').all()) {
+      const b = (await r.boundingBox())!;
+      expect(b.y + b.height).toBeLessThanOrEqual(viewport.height);
+    }
+    await page.screenshot({ path: `test-results/monat-aufgefuellt-${ausrichtung}.png` });
 
     const z2 = await agent(page, ausrichtung);
     await starten(page, z2, manifest(ausrichtung, folie(), []));
     await expect(page.getByTestId('monat-leer')).toHaveText(
       'Keine Vorstellungen in diesem Zeitraum.',
     );
+  });
+
+  test('QR-Code neben der Web-Adresse', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    const mf = manifest(ausrichtung, folie(), termine(4));
+    mf.darstellung!.qr = true;
+    await starten(page, z, mf);
+    const m = page.getByTestId('vorlage-monat');
+    await expect(m.getByTestId('fuss')).toHaveText('www.example.com');
+    const qr = m.getByTestId('qr');
+    await expect(qr).toBeVisible();
+    const b = (await qr.boundingBox())!;
+    expect(b.width).toBeCloseTo(b.height, 0);
+    await expectNoSeriousA11yViolations(page);
   });
 });
