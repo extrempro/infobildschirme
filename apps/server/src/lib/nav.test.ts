@@ -29,7 +29,13 @@ describe('Navigation', () => {
     const red = buildNav({ verwaltung: false, bildschirme: true, inhalte: false })[1]!;
     expect(red.sub?.map((s) => s.label)).toEqual(['Liste']);
     const it = buildNav({ verwaltung: true, bildschirme: true, inhalte: true })[1]!;
-    expect(it.sub?.map((s) => s.label)).toEqual(['Liste', 'Gruppen', 'Koppeln', 'Flotte']);
+    expect(it.sub?.map((s) => s.label)).toEqual([
+      'Liste',
+      'Gruppen',
+      'Koppeln',
+      'Flotte',
+      'Layouts',
+    ]);
   });
 
   it('markiert den passendsten Unterbereich', () => {

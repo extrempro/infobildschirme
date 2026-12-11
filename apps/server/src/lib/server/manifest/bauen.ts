@@ -11,7 +11,11 @@ import {
   TERMINE_MAX,
   type Datei,
   type Darstellung as ManifestDarstellung,
+  hauptAusrichtung,
   type FokusFolie,
+  type Layout,
+  type LayoutArt,
+  type SeiteInhalt,
   type Folie,
   type ManifestKampagne,
   type Manifest,
@@ -49,6 +53,10 @@ export interface BildschirmZeile {
   player_version: string | null;
   /** Ring for image updates (0 staging, 1 pilot, 2 all). */
   update_ring: number;
+  /** Layout of the group (spec 7.3); missing = „vollbild“ (previews of a playlist). */
+  layout?: LayoutArt;
+  layout_seite?: SeiteInhalt;
+  layout_fuss?: string[];
 }
 
 export interface EintragZeile {
@@ -253,6 +261,7 @@ export async function bestandLaden(
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(g.abschalt_bis, 'HH24:MI') AS abschalt_bis,
             g.abschalt_wochenende, g.abschalt_verlaengern, g.anzeigegruppen,
+            g.layout, g.layout_seite, g.layout_fuss,
             p.version AS player_version, b.update_ring, be.einlass_minuten
        FROM bildschirme b JOIN gruppen g ON g.id = b.gruppe_id
        JOIN bereiche be ON be.id = b.bereich_id
@@ -303,7 +312,7 @@ export async function bestandLaden(
     vorlagen: vorlagen.rows,
     kampagnen,
     spielplan:
-      vorlagen.rows.length > 0 || kampagnen.length > 0
+      vorlagen.rows.length > 0 || kampagnen.length > 0 || bildschirme.rows.some(zonenMitDaten)
         ? await spielplanLaden(
             pool,
             [
@@ -319,7 +328,9 @@ export async function bestandLaden(
           )
         : null,
     darstellung:
-      vorlagen.rows.length > 0 || kampagnen.some((k) => k.hochformat === 'fokus')
+      vorlagen.rows.length > 0 ||
+      kampagnen.some((k) => k.hochformat === 'fokus') ||
+      bildschirme.rows.some(zonenMitDaten)
         ? await darstellungBestand(pool)
         : undefined,
     updates: [],
@@ -726,6 +737,8 @@ export const AB_VERSION = {
   monat: [0, 40, 0],
   /** QR code beside the web address (spec 7.4) */
   qr: [0, 45, 0],
+  /** Layouts with side and foot zone (spec 7.3) */
+  layout: [0, 47, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -751,6 +764,45 @@ export function faehigkeiten(version: string | null): Faehigkeiten {
   ) as Faehigkeiten;
 }
 
+/** Foot contents in display order. */
+const FUSS_TEILE = ['uhr', 'vorstellung', 'web', 'logo'] as const;
+
+/** Zones of the group's layout (spec 7.3); the player works out landscape and portrait. */
+export function layoutFuer(
+  b: Pick<BildschirmZeile, 'layout' | 'layout_seite' | 'layout_fuss'>,
+): Layout {
+  const art = b.layout ?? 'vollbild';
+  if (art === 'vollbild') return { art, zonen: [{ id: 'haupt' }] };
+  const teile = new Set(b.layout_fuss ?? ['uhr']);
+  const fuss = {
+    id: 'fuss' as const,
+    ...(Object.fromEntries(FUSS_TEILE.map((t) => [t, teile.has(t)])) as Record<
+      (typeof FUSS_TEILE)[number],
+      boolean
+    >),
+  };
+  if (art === 'vollbild_fuss') return { art, zonen: [{ id: 'haupt' }, fuss] };
+  return {
+    art,
+    zonen: [{ id: 'haupt' }, { id: 'seite', inhalt: b.layout_seite ?? 'heute' }, fuss],
+  };
+}
+
+/** Whether side or foot zone need the Spielplan snapshot or the look (web address). */
+export function zonenMitDaten(
+  b: Pick<BildschirmZeile, 'layout' | 'layout_seite' | 'layout_fuss'>,
+): boolean {
+  const art = b.layout ?? 'vollbild';
+  if (art === 'vollbild') return false;
+  const fuss = b.layout_fuss ?? [];
+  const seite = art === 'seitenleiste' || art === 'geteilt';
+  return (
+    fuss.includes('vorstellung') ||
+    fuss.includes('web') ||
+    (seite && (b.layout_seite ?? 'heute') !== 'uhr')
+  );
+}
+
 /** What an older player leaves out compared with a current one (spec 6.6). */
 export interface VersionHinweis {
   /** Lowest player version that shows everything, e.g. „0.40.0“. */
@@ -759,7 +811,7 @@ export interface VersionHinweis {
   folien: number;
   /** Schedule entries left out (entries „aus dem Spielplan“, special entries). */
   eintraege: number;
-  /** Slides shown, but simplified (e.g. „Fokus“ without cast). */
+  /** Shown, but simplified (e.g. „Fokus“ without cast, full screen instead of zones). */
   vereinfacht: boolean;
   /** With the player's version nothing is left to play: only the fallback. */
   leer: boolean;
@@ -774,9 +826,9 @@ const STUFEN = [...new Set(Object.values(AB_VERSION).map((v) => v.join('.')))].s
   return a[0]! - b[0]! || a[1]! - b[1]! || a[2]! - b[2]!;
 });
 
-/** Playlists and schedule: the parts a player version can shorten. */
+/** Playlists, schedule and layout: the parts a player version can shorten. */
 function wiedergabeTeil(m: Manifest): string {
-  return kanonisch({ zeitplan: m.zeitplan, playlists: m.playlists });
+  return kanonisch({ zeitplan: m.zeitplan, playlists: m.playlists, layout: m.layout });
 }
 
 function folienZahl(m: Manifest): number {
@@ -837,10 +889,18 @@ export function notfallFuer(
 
 /** Manifest of one screen from the loaded data. Slides without a fitting variant are skipped. */
 export function manifestFuer(
-  b: BildschirmZeile,
+  bildschirm: BildschirmZeile,
   bestand: Bestand,
-  kann: Faehigkeiten = faehigkeiten(b.player_version),
+  kann: Faehigkeiten = faehigkeiten(bildschirm.player_version),
 ): Manifest {
+  // Contents follow the orientation of the main zone (spec 7.3, „Medien + Infos“ turns it).
+  const layout: Layout = kann.layout
+    ? layoutFuer(bildschirm)
+    : { art: 'vollbild', zonen: [{ id: 'haupt' }] };
+  const b: BildschirmZeile = {
+    ...bildschirm,
+    ausrichtung: hauptAusrichtung(layout.art, bildschirm.ausrichtung),
+  };
   // Older players know only fixed entries: the others are left out.
   const eintraege = bestand.eintraege.filter(
     (e) =>
@@ -917,6 +977,7 @@ export function manifestFuer(
     kann.reihe,
     kann.monat,
     kampagnen.flatMap((k) => (k.manifest.inhalt.art === 'fokus' ? [k.manifest.inhalt.folie] : [])),
+    kann.layout && zonenMitDaten(b),
   );
   const darstellung =
     spielplan && kann.darstellung ? darstellungFuer(bestand.darstellung, dateien, kann.qr) : null;
@@ -936,14 +997,14 @@ export function manifestFuer(
       id: b.id,
       kuerzel: kuerzel(b.nummer),
       name: b.name,
-      ausrichtung: b.ausrichtung,
-      aufloesung: aufloesung(b.aufloesung, b.ausrichtung),
+      ausrichtung: bildschirm.ausrichtung,
+      aufloesung: aufloesung(b.aufloesung, bildschirm.ausrichtung),
       zeitzone: ZEITZONE,
       ...(kann.drehung && (b.drehung === 90 || b.drehung === 180 || b.drehung === 270)
         ? { drehung: b.drehung }
         : {}),
     },
-    layout: { art: 'vollbild', zonen: [{ id: 'haupt' }] },
+    layout,
     abschaltzeit:
       b.abschalt_von && b.abschalt_bis
         ? {
@@ -1190,12 +1251,14 @@ function spielplanFuer(
   mitMonat = false,
   /** "Fokus" slides of campaigns (portrait way „Fokus“) */
   zusatz: FokusFolie[] = [],
+  /** Side or foot zone shows performances or the web address (from 0.47.0) */
+  zonen = false,
 ): Spielplan | null {
   const vorlagen: VorlageFolie[] = [
     ...playlists.flatMap((p) => p.folien).filter((f) => f.art === 'vorlage'),
     ...zusatz,
   ];
-  if (vorlagen.length === 0) return null;
+  if (vorlagen.length === 0 && !zonen) return null;
   const gruppen = new Set(b.anzeigegruppen);
   const aufFokus = new Set(vorlagen.flatMap((f) => (f.vorlage === 'fokus' ? [f.produktion] : [])));
   // Beyond the window only performances of productions on a "Fokus" slide (all upcoming).

@@ -255,6 +255,7 @@ Folienarten haben feste Farben (Design-Bausteine: KindTag).
 | Medien + Infos | Haupt, Seite, Fuß | halb Bild/Video, halb Infos – gut für Stelen |
 | Vollbild | Haupt | nur die Playlist, z. B. am Premierenabend |
 - Je Layout eine Fassung für quer und hoch. Layout je Gruppe; die Vorschau zeigt alle betroffenen Bildschirme.
+- **Umgesetzt (0.47.0, Layouts und Zonen):** Seite **Bildschirme › Layouts** (nur IT): je Gruppe eines der vier Layouts, Seitenleiste mit *Heute im Spielplan*, *Uhr und Datum* oder *Nächste Vorstellungen der Woche* (höchstens 6 Einträge, dann „+ N“), Fußleiste mit beliebiger Auswahl aus *Uhr und Datum*, *Nächste Vorstellung heute*, *Web-Adresse mit QR-Code* und *Logo* (mindestens eins; kein Laufband, siehe Entscheidungen); Vorschau quer und hoch mit der echten Player-Oberfläche. Quer: Seitenleiste rechts (32 % bzw. halb), Fußleiste 12 %; hoch: untereinander, Fußleiste 9 %. Die Hauptzone spielt die Playlist; Vorlagen rechnen mit der Größe der Zone, „Medien + Infos“ dreht die Hauptzone (quer → hochkant, hoch → quer), Medien- und Produktionsbilder kommen in der Fassung der Zone. Steht die Web-Adresse in der Fußleiste, lassen Vorlagen ihre weg. Notfall, Abschaltzeit und Rückfall bleiben bildschirmfüllend. Nur Player ab 0.47.0; ältere spielen Vollbild, Flotte und Diagnose zeigen den Hinweis.
 
 ### 7.4 Vorlagen
 - **Vorlagen baut die Entwicklung**, nicht die Redaktion. Jede Vorlage ist eine Svelte-Komponente in `apps/player-web` mit einer Felddefinition:
@@ -497,7 +498,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | `zeitplan_eintraege` | gruppe_id, Art (standard/sonder), playlist_id, Tage, von, bis, Modus (fest/Spielplan), Gültigkeit, Datum (Sonder); welche Felder je Art gelten, prüft die Datenbank |
 | `zeitplan_ausnahmen` | bereich_id, gruppe_id (leer = alle Gruppen), Name, von, bis (ganze Tage), Wirkung (wochenplan/rueckfall/aus) |
 | `ausnahmen` | gruppe_id, Art, Regel |
-| `layouts` | Name, Zonen quer/hoch |
+| (Layouts) | seit 0.47.0 als Spalten von `gruppen`: `layout` (vollbild, vollbild_fuss, seitenleiste, geteilt), `layout_seite` (heute, uhr, woche), `layout_fuss` (uhr, vorstellung, web, logo); feste Auswahl, keine eigene Tabelle |
 | `spielplan_produktionen`, `spielplan_termine`, `terminart_regeln` | Daten aus der API (Cache, ohne Bereich), Anzeige-Regeln |
 | `api_abrufe` | Zeit, Ergebnis, Anzahl, Änderungen |
 | `news` | Titel, Bild, Mandant, auf Bildschirmen |
@@ -519,7 +520,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | Etappe | Inhalt | Ergebnis |
 |---|---|---|
 | 1 ✅ (12/2026) | Grundgerüst (Monorepo, CI, Design-Tokens), Anmeldung (SSO und lokal mit zweitem Faktor), Bereiche und Rollen mit RLS, Bildschirme koppeln, Player-Image mit Agent, eine Playlist aus Bildern und Videos offline abspielen, Protokoll-Grundlage; nachgezogen: automatische Erneuerung von Gateway- und Manifest-Zertifikat | Ein gekoppelter Player spielt eine Playlist, auch ohne Netz |
-| 2 (2a ✅, 2b ✅, Notfall ✅, Eintragsarten ✅, Ausnahmen ✅, Woche/Prüfung/Zeitreise ✅, Playlist-Assistent ✅; offen: Layouts und Zonen) | Spielplan-API mit Feldzuordnung und Plausibilitätsprüfung (2a), Vorlagen „Fokus“ und „Heute“ (2b), Layouts und Zonen, Zeitpläne mit Ebenen, Abschaltzeit, Ausnahmen, Prüfung, Notfall | **Pilot im Foyer** |
+| 2 ✅ (12/2026) | Spielplan-API mit Feldzuordnung und Plausibilitätsprüfung (2a), Vorlagen „Fokus“ und „Heute“ (2b), Layouts und Zonen, Zeitpläne mit Ebenen, Abschaltzeit, Ausnahmen, Prüfung, Notfall | **Pilot im Foyer** |
 | 3 ✅ (12/2026) | Kampagnen, automatische Erneuerung der Gerätezertifikate, Neu koppeln und Gerät tauschen, Großansicht mit Screenshot, Wandansicht, Flotte & Diagnose, Updates in Ringen (A/B-Images vorgezogen, siehe 6.6), Datensicherung, Protokoll-Seite vollständig | Betrieb durch die IT möglich |
 | 4 | Bereich Intern (Intranet, Mandanten), Bereich C (Excel- und PDF-Import), weitere Vorlagen | alle Bereiche |
 | 5 | Rollout in Ringen auf alle Bildschirme, ISO 9241-11-Messung, Version 1.0 | Version 1.0 |

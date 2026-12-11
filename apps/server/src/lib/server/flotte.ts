@@ -99,7 +99,7 @@ export function versionHinweisText(h: unknown): string | null {
   if (typeof v.eintraege === 'number' && v.eintraege > 0) {
     teile.push(`${anzahl(v.eintraege, 'Zeitplan-Eintrag', 'Zeitplan-Einträge')} ausgelassen`);
   }
-  if (teile.length === 0) return `Folien vereinfacht: vollständig ab Player ${v.ab}`;
+  if (teile.length === 0) return `Anzeige vereinfacht: vollständig ab Player ${v.ab}`;
   return `${teile.join(', ')}: braucht Player ab ${v.ab}`;
 }
 

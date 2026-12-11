@@ -1,6 +1,8 @@
 import { manifestPruefen } from '@infobildschirme/manifest';
 import { describe, expect, it } from 'vitest';
 import {
+  layoutFuer,
+  zonenMitDaten,
   versionHinweis,
   auswahlFolien,
   ausnahmenFuer,
@@ -671,6 +673,64 @@ describe('Vorlagen im Manifest', () => {
     });
   });
 
+  describe('Layouts und Zonen (ab 0.47.0)', () => {
+    it('baut die Zonen je Layout der Gruppe', () => {
+      expect(layoutFuer({ layout: 'vollbild' })).toEqual({
+        art: 'vollbild',
+        zonen: [{ id: 'haupt' }],
+      });
+      expect(layoutFuer({ layout: 'vollbild_fuss', layout_fuss: ['uhr', 'logo'] })).toEqual({
+        art: 'vollbild_fuss',
+        zonen: [
+          { id: 'haupt' },
+          { id: 'fuss', uhr: true, vorstellung: false, web: false, logo: true },
+        ],
+      });
+      expect(
+        layoutFuer({ layout: 'geteilt', layout_seite: 'woche', layout_fuss: ['vorstellung'] }),
+      ).toEqual({
+        art: 'geteilt',
+        zonen: [
+          { id: 'haupt' },
+          { id: 'seite', inhalt: 'woche' },
+          { id: 'fuss', uhr: false, vorstellung: true, web: false, logo: false },
+        ],
+      });
+    });
+
+    it('ältere Player bekommen Vollbild; Zonen mit Daten bringen den Spielplan mit', () => {
+      const b = bestand();
+      b.spielplan = mitVorlagen().spielplan;
+      b.darstellung = {
+        farben: ['#123456'],
+        kopf: [],
+        fuss: 'www.example.com',
+        qr: true,
+        schriften: { titel: null, text: null },
+      };
+      const z = {
+        ...b.bildschirme[0]!,
+        layout: 'seitenleiste' as const,
+        layout_seite: 'heute' as const,
+        layout_fuss: ['uhr', 'web'],
+      };
+      const alt = manifestPruefen(
+        manifestFuer({ ...z, player_version: 'infobildschirme-agent/0.46.0' }, b),
+      );
+      expect(alt.layout.art).toBe('vollbild');
+      const neu = manifestPruefen(
+        manifestFuer({ ...z, player_version: 'infobildschirme-agent/0.47.0' }, b),
+      );
+      expect(neu.layout.art).toBe('seitenleiste');
+      // no template slide, but the side zone shows today's performances and the foot the address
+      expect(neu.spielplan).toBeDefined();
+      expect(neu.darstellung?.fuss).toBe('www.example.com');
+      expect(
+        zonenMitDaten({ layout: 'seitenleiste', layout_seite: 'uhr', layout_fuss: ['uhr'] }),
+      ).toBe(false);
+    });
+  });
+
   it('QR-Code zur Web-Adresse nur ab 0.45.0 und nur mit Adresse', () => {
     const b = mitVorlagen();
     b.darstellung = {
@@ -752,6 +812,7 @@ describe('Manifest je Player-Version', () => {
       kampagnen = reihe,
       monat = kampagnen,
       qr = monat,
+      layout = qr,
     ) => ({
       vorlagen,
       drehung,
@@ -764,6 +825,7 @@ describe('Manifest je Player-Version', () => {
       kampagnen,
       monat,
       qr,
+      layout,
     });
     expect(k(null)).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.6.0')).toEqual(f(false, false, false, false, false));
@@ -786,7 +848,10 @@ describe('Manifest je Player-Version', () => {
     expect(k('infobildschirme-agent/0.40.0')).toEqual(
       f(true, true, true, true, true, true, true, true, true, true, false),
     );
-    expect(k('infobildschirme-agent/0.45.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/0.45.0')).toEqual(
+      f(true, true, true, true, true, true, true, true, true, true, true, false),
+    );
+    expect(k('infobildschirme-agent/0.47.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/1.0.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/dev')).toEqual(f(true, true, true, true, true));
   });

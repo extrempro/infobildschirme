@@ -65,7 +65,7 @@ export interface HeuteDaten {
   zeilen: HeuteZeile[];
 }
 
-function teile(d: Date, zeitzone: string) {
+export function teile(d: Date, zeitzone: string) {
   const t = Object.fromEntries(
     new Intl.DateTimeFormat('de-DE', {
       timeZone: zeitzone,
@@ -96,7 +96,7 @@ function hinweis(t: SpielplanTermin, stoerer: string | null = null): string | nu
   return teileListe.length > 0 ? teileListe.join(' · ') : null;
 }
 
-function kommende(m: Manifest, jetzt: Date): SpielplanTermin[] {
+export function kommende(m: Manifest, jetzt: Date): SpielplanTermin[] {
   return (m.spielplan?.termine ?? [])
     .filter((t) => new Date(t.beginn).getTime() > jetzt.getTime())
     .sort((a, b) => a.beginn.localeCompare(b.beginn) || a.id.localeCompare(b.id));
