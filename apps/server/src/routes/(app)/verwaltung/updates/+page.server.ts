@@ -8,6 +8,7 @@ import { entfernen } from '#lib/server/medien/ablage.ts';
 import {
   freigabeSetzen,
   pruefungLoeschen,
+  updateJetztSenden,
   updateLoeschen,
   updateRingSetzen,
   UpdateFehler,
@@ -29,6 +30,20 @@ export const load: PageServerLoad = async ({ locals }) => {
 const ringSchema = z.enum(['0', '1', '2']).transform((r) => Number(r) as Ring);
 
 export const actions: Actions = {
+  jetzt: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const id = z.uuid().safeParse((await event.request.formData()).get('bildschirm'));
+    if (!id.success) return fail(400, { fehler: 'Diesen Bildschirm gibt es nicht.' });
+    let r: { version: string; name: string };
+    try {
+      r = await mitKontext(a, (c) => updateJetztSenden(c, id.data, handelnd(a), clientIp(event)));
+    } catch (err) {
+      if (err instanceof UpdateFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    return { toast: `${r.name} lädt ${r.version} jetzt und startet danach neu.` };
+  },
+
   freigeben: async (event) => {
     const a = requireRight(event.locals, 'verwaltung');
     const f = await event.request.formData();

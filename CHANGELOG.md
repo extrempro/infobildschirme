@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.44.0] – 2026-12-11
+
+### Geändert
+
+- **„Jetzt einspielen“ unter Verwaltung › Updates:** Der Knopf steht jetzt direkt beim Bildschirm in „Stand je Bildschirm“, sobald dort ein freigegebenes Update auf das Nacht-Fenster wartet (mit Bestätigung). Die Diagnose zeigt nur noch einen Hinweis mit Link dorthin; für mehrere Player bleibt die Sammelaktion in der Flotte.
+
 ## [0.43.0] – 2026-12-11
 
 ### Geändert
