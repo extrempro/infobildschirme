@@ -230,47 +230,17 @@ const farbe = z.string().regex(/^#[0-9a-f]{6}$/);
  * production, picked at random but fixed), brand line in the head per section, web address
  * at the foot, own fonts (files in `dateien`).
  */
-/** Layouts per group (spec 7.3); fixed set, one version each for landscape and portrait. */
-export const LAYOUTS = ['vollbild', 'vollbild_fuss', 'seitenleiste', 'geteilt'] as const;
-export type LayoutArt = (typeof LAYOUTS)[number];
-/** Contents of the side zone (area Öffentlich; more with stage 4). */
-export const SEITE_INHALTE = ['heute', 'uhr', 'woche'] as const;
-export type SeiteInhalt = (typeof SEITE_INHALTE)[number];
-
-const hauptZone = z.strictObject({ id: z.literal('haupt') });
-const seiteZone = z.strictObject({ id: z.literal('seite'), inhalt: z.enum(SEITE_INHALTE) });
-/** Foot: any of clock and date, next performance today, web address (with QR), logo. */
-const fussZone = z.strictObject({
-  id: z.literal('fuss'),
-  uhr: z.boolean(),
-  vorstellung: z.boolean(),
-  web: z.boolean(),
-  logo: z.boolean(),
-});
-export type SeiteZone = z.infer<typeof seiteZone>;
-export type FussZone = z.infer<typeof fussZone>;
-
-/** Zones of the screen (from 0.47.0; older players only know „vollbild“). */
-export const layoutSchema = z.discriminatedUnion('art', [
-  z.strictObject({ art: z.literal('vollbild'), zonen: z.tuple([hauptZone]) }),
-  z.strictObject({ art: z.literal('vollbild_fuss'), zonen: z.tuple([hauptZone, fussZone]) }),
-  z.strictObject({
-    art: z.literal('seitenleiste'),
-    zonen: z.tuple([hauptZone, seiteZone, fussZone]),
-  }),
-  z.strictObject({ art: z.literal('geteilt'), zonen: z.tuple([hauptZone, seiteZone, fussZone]) }),
-]);
-export type Layout = z.infer<typeof layoutSchema>;
-
 /**
- * Orientation of the main zone: „Medien + Infos“ halves the screen, so a landscape screen
- * gets a portrait main zone and the other way round. Media variants, production images and
- * the templates follow the zone, not the screen.
+ * Zones per group existed from 0.47.0 to 0.52.0 and were removed in 0.53.0 (decision 12/2026:
+ * zones belong to the slide „Seite“). Players of those versions require the field, so the
+ * server keeps sending full screen; newer players ignore it.
  */
-export function hauptAusrichtung(art: LayoutArt, ausrichtung: 'quer' | 'hoch'): 'quer' | 'hoch' {
-  if (art !== 'geteilt') return ausrichtung;
-  return ausrichtung === 'quer' ? 'hoch' : 'quer';
-}
+export const layoutSchema = z.strictObject({
+  art: z.literal('vollbild'),
+  zonen: z.tuple([z.strictObject({ id: z.literal('haupt') })]),
+});
+export type Layout = z.infer<typeof layoutSchema>;
+export const LAYOUT_VOLLBILD: Layout = { art: 'vollbild', zonen: [{ id: 'haupt' }] };
 
 export const darstellungSchema = z.strictObject({
   farben: z.array(farbe).min(1).max(8),
@@ -405,7 +375,7 @@ export const manifestSchema = z
        */
       drehung: z.union([z.literal(90), z.literal(180), z.literal(270)]).optional(),
     }),
-    layout: layoutSchema,
+    layout: layoutSchema.optional(),
     abschaltzeit: abschaltzeitSchema.nullable(),
     /** Active emergency; only present while one applies to this screen. */
     notfall: notfallSchema.optional(),

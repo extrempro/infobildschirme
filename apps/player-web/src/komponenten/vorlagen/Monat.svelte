@@ -4,11 +4,9 @@
   // day, time and section, line above the title, title, subtitle, venue and introduction,
   // price. Rows never split; what does not fit goes to the next page (never scrolling). The
   // slide's display time counts per page; `onseiten` tells the playback how many there are.
-  import { getContext, tick, untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { monatSeiten, type MonatDaten, type MonatSpalte } from '../../lib/vorlagen.ts';
   import WebAdresse from './WebAdresse.svelte';
-  import { WEB_IM_FUSS } from '../../lib/zonen.ts';
-  const webImFuss = getContext<(() => boolean) | undefined>(WEB_IM_FUSS);
 
   let {
     daten,
@@ -172,7 +170,7 @@
         {seite + 1} / {seiten!.length}
       </p>
     {/if}
-    {#if daten.fuss && !webImFuss?.()}<WebAdresse adresse={daten.fuss} qr={daten.qr} klein />{/if}
+    {#if daten.fuss}<WebAdresse adresse={daten.fuss} qr={daten.qr} klein />{/if}
   </div>
 </div>
 

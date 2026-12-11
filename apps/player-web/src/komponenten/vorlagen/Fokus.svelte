@@ -6,7 +6,7 @@
   // Never text on the image; the title steps down (112 → 92 → 72 px) instead of being cut;
   // dates: as many as fit, then „+ N“. Series above the title, „Störer“ as a badge at the top
   // of the dates column (in the text when there is no column).
-  import { getContext, tick } from 'svelte';
+  import { tick } from 'svelte';
   import {
     besetzungKurz,
     besetzungNamen,
@@ -16,8 +16,6 @@
     type FokusDaten,
   } from '../../lib/vorlagen.ts';
   import WebAdresse from './WebAdresse.svelte';
-  import { WEB_IM_FUSS } from '../../lib/zonen.ts';
-  const webImFuss = getContext<(() => boolean) | undefined>(WEB_IM_FUSS);
 
   let { daten, hoch, logo }: { daten: FokusDaten; hoch: boolean; logo: string | null } = $props();
 
@@ -257,7 +255,7 @@
         </div>
       {/if}
     </div>
-    {#if daten.fuss && !webImFuss?.()}
+    {#if daten.fuss}
       <WebAdresse adresse={daten.fuss} qr={daten.qr} klein />
     {/if}
   </div>
