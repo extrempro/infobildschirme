@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.40.0] – 2026-12-11
+
+### Hinzugefügt
+
+- **Vorlage „Monatsspielplan“:** alle Vorstellungen von heute bis zum Monatsende (in der letzten Woche bis Ende des nächsten Monats), quer in drei, hoch in zwei Spalten – mit Tag, Uhrzeit, Sparte, Preis („€ 7 – 122“), Reihe oder Hinweis, Titel, Untertitel, Spielstätte und Einführung. Passt nicht alles, blättert die Folie seitenweise; die Dauer gilt je Seite. Auch unter „Inhalte › Vorlagen“ zum Durchspielen. Braucht Player ab 0.40.0.
+- **Spielplan-API:** Preise und Einführungen je Termin werden übernommen; die Datenquelle zeigt ihre Abdeckung.
+
 ## [0.39.0] – 2026-12-11
 
 ### Hinzugefügt

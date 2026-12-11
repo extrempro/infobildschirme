@@ -331,6 +331,51 @@ describe('Reihe und Störer (Spec 7.4)', () => {
   });
 });
 
+describe('Preis und Einführung (Monatsspielplan)', () => {
+  it('werden gespeichert, als Änderung gezählt und beim zweiten gleichen Abruf nicht', async () => {
+    const holen = (t: ReturnType<typeof termine>) =>
+      spielplanAktualisieren(db.jobsPool, URL, {
+        holen: liefert(beispielAntwort([beispielProduktion({ termine: t })])),
+      });
+    await holen(termine(12, 400));
+    const mit = termine(12, 400);
+    mit[0] = beispielTermin({
+      ...mit[0],
+      auff_nr: '400',
+      price: { min_price: '7.00', max_price: '122.00' },
+      introductions: [{ start: '2099-01-01 18:15:00', description: 'Einführung im Foyer' }],
+    });
+    mit[1] = beispielTermin({
+      ...mit[1],
+      auff_nr: '401',
+      price: { min_price: '0.00', max_price: '' },
+    });
+    expect(await holen(mit)).toMatchObject({ ergebnis: 'ok', geaendert: 2 });
+    expect(await holen(mit)).toMatchObject({ ergebnis: 'ok', geaendert: 0 });
+    const t = await db.owner.query(
+      `SELECT auff_nr, preis_min::text, preis_max::text, einfuehrung_art,
+              to_char(einfuehrung AT TIME ZONE 'Europe/Berlin', 'HH24:MI') AS einfuehrung
+         FROM spielplan_termine WHERE auff_nr IN ('400', '401') ORDER BY auff_nr`,
+    );
+    expect(t.rows).toEqual([
+      {
+        auff_nr: '400',
+        preis_min: '7.00',
+        preis_max: '122.00',
+        einfuehrung_art: 'Einführung',
+        einfuehrung: '18:15',
+      },
+      {
+        auff_nr: '401',
+        preis_min: null,
+        preis_max: null,
+        einfuehrung_art: null,
+        einfuehrung: null,
+      },
+    ]);
+  });
+});
+
 describe('Rechte', () => {
   it('die App darf die Spielplan-Daten nur lesen', async () => {
     await expect(db.appPool.query('DELETE FROM spielplan_termine')).rejects.toThrow();

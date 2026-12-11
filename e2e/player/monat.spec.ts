@@ -1,0 +1,137 @@
+import type { Manifest, MonatFolie, SpielplanTermin } from '@infobildschirme/manifest';
+import { expect, test, type Page } from '@playwright/test';
+import { expectNoSeriousA11yViolations } from '../tests/a11y.ts';
+import { agent, beispiel, PLAYLIST, type AgentZustand, type Ausrichtung } from './agent.ts';
+
+// Template „Monatsspielplan“ (spec 7.4) against example manifests. 13.01.2027 is a Wednesday;
+// Europe/Berlin is UTC+1.
+const um = (uhrzeit: string, tag = '2027-01-13') => new Date(`${tag}T${uhrzeit}:00+01:00`);
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const MONAT = id(611);
+
+function folie(e: Partial<MonatFolie> = {}): MonatFolie {
+  return { id: MONAT, art: 'vorlage', vorlage: 'monat', dauer_ms: 10_000, leer: 'hinweis', ...e };
+}
+
+/** n performances from 14.1. on, two a day, alternating productions. */
+function termine(n: number): SpielplanTermin[] {
+  return Array.from({ length: n }, (_, i) => {
+    const tag = 14 + Math.floor(i / 2);
+    const datum =
+      tag <= 31
+        ? `2027-01-${String(tag).padStart(2, '0')}`
+        : `2027-02-${String(tag - 31).padStart(2, '0')}`;
+    return {
+      id: `m${i}`,
+      produktion: i % 2 === 0 ? id(401) : id(402),
+      beginn: um(i % 2 === 0 ? '16:30' : '19:30', datum).toISOString(),
+      ende: null,
+      spielstaette: 'Spielstätte A',
+      kartenstatus: null,
+      hinweis: null,
+      sparte: i % 2 === 0 ? 'Oper' : 'Ballett',
+      oberzeile: i === 0 ? 'Reihe A' : null,
+      preis: i % 3 === 0 ? null : i % 3 === 1 ? { min: 7, max: 122 } : { min: 12, max: 12 },
+      einfuehrung:
+        i === 1 ? { beginn: um('18:45', '2027-01-14').toISOString(), art: 'Einführung' } : null,
+    };
+  });
+}
+
+function manifest(ausrichtung: Ausrichtung, f: MonatFolie, t: SpielplanTermin[]): Manifest {
+  const m = structuredClone(beispiel(ausrichtung).manifest);
+  m.playlists = [{ id: PLAYLIST, name: 'Foyer', folien: [f] }];
+  m.spielplan = {
+    stand: '2027-01-13T07:00:00.000Z',
+    produktionen: [
+      { id: id(401), titel: 'Produktion X', untertitel: '[Name]', leitung: [], bild: null },
+      {
+        id: id(402),
+        titel: 'Produktion Y mit langem Titel',
+        untertitel: null,
+        leitung: [],
+        bild: null,
+      },
+    ],
+    termine: t,
+  };
+  m.darstellung = {
+    farben: ['#8a3b12'],
+    kopf: [{ sparte: null, links: 'Haus', rechts: 'Sparte A | Sparte B' }],
+    fuss: 'www.example.com',
+    schriften: { titel: null, text: null },
+  };
+  return m;
+}
+
+async function starten(page: Page, z: AgentZustand, m: Manifest, zeit = um('10:00')) {
+  z.manifest = m;
+  await page.clock.install({ time: zeit });
+  await page.goto('/');
+}
+
+test.describe('Monatsspielplan', () => {
+  let ausrichtung: Ausrichtung;
+  test.beforeEach(({ page: _page }, info) => {
+    ausrichtung = info.project.name as Ausrichtung;
+  });
+
+  test('zeigt Termine bis Monatsende mit Sparte, Preis, Einführung; blättert Seiten', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    await starten(page, z, manifest(ausrichtung, folie(), termine(30)));
+    const m = page.getByTestId('vorlage-monat');
+    await expect(m).toBeVisible();
+    await expect(m.getByTestId('kopf')).toHaveText(/Haus\s*Sparte A\s*Sparte B/);
+    await expect(m.getByTestId('fuss')).toHaveText('www.example.com');
+    const seite = m.getByTestId('monat-seite');
+    await expect(seite.getByRole('heading', { level: 2, name: 'JANUAR 2027' })).toBeVisible();
+    const erster = seite.locator('[data-termin="m0"]');
+    await expect(erster).toContainText('Do 14');
+    await expect(erster).toContainText('16:30');
+    await expect(erster).toContainText('Oper');
+    await expect(erster).toContainText('Reihe A');
+    const zweiter = seite.locator('[data-termin="m1"]');
+    await expect(zweiter).toContainText('€ 7 – 122');
+    await expect(zweiter).toContainText('Spielstätte A · Einführung 18:45');
+    // the same day is named once
+    await expect(zweiter.locator('.tag')).toHaveText('');
+    // to the end of January only (more than a week left): no February
+    await expect(m.locator('[data-termin="m36"]')).toHaveCount(0);
+    // several pages: page 1 of n, every row inside the screen
+    const zahl = m.getByTestId('monat-seitenzahl');
+    await expect(zahl).toHaveText(/^Seite 1 von \d+$/);
+    const n = Number((await zahl.textContent())!.split(' ').pop());
+    expect(n).toBeGreaterThan(1);
+    const viewport = page.viewportSize()!;
+    for (const r of await seite.locator('.zeile').all()) {
+      const b = (await r.boundingBox())!;
+      expect(b.y + b.height).toBeLessThanOrEqual(viewport.height);
+      expect(b.x + b.width).toBeLessThanOrEqual(viewport.width + 0.5);
+    }
+    await expect(seite.getByTestId('monat-spalte')).toHaveCount(ausrichtung === 'hoch' ? 2 : 3);
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/monat-${ausrichtung}.png` });
+    await page.clock.runFor(10_500);
+    await expect(zahl).toHaveText(`Seite 2 von ${n}`);
+  });
+
+  test('in der letzten Woche bis Ende des nächsten Monats; ohne Termine ein Hinweis', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    await starten(page, z, manifest(ausrichtung, folie(), termine(40)), um('10:00', '2027-01-26'));
+    const m = page.getByTestId('vorlage-monat');
+    await expect(m.getByRole('heading', { level: 2, name: 'JANUAR 2027' })).toBeVisible();
+    // from 26.1. (i = 24) to the last performance on Tue 2.2. (i = 39)
+    await expect(m.locator('[data-mess-zeile]')).toHaveCount(16);
+    await expect(m.locator('[data-mess-zeile]').last()).toContainText('Di 2');
+
+    const z2 = await agent(page, ausrichtung);
+    await starten(page, z2, manifest(ausrichtung, folie(), []));
+    await expect(page.getByTestId('monat-leer')).toHaveText(
+      'Keine Vorstellungen in diesem Zeitraum.',
+    );
+  });
+});

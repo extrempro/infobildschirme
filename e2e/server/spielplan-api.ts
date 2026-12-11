@@ -42,6 +42,8 @@ export function antwort(bildUrl = 'https://bilder.example.com/produktion-x.jpg')
           show_in_display_groups:
             n === 1 ? ['Anzeigegruppe 1', 'Anzeigegruppe 2'] : ['Anzeigegruppe 1'],
           status: n === 3 ? 'Ausverkauft' : 'Tickets',
+          introductions:
+            n === 1 ? [{ start: inTagen(1, 18).replace(':00:00', ':15:00'), description: '' }] : [],
         }),
       ),
     }),
@@ -50,7 +52,15 @@ export function antwort(bildUrl = 'https://bilder.example.com/produktion-x.jpg')
       subtitle: 'Ballett',
       category_name: 'Ballett',
       picture: '',
-      termine: [beispielTermin({ auff_nr: '201', start: inTagen(5), end: '', section: 'ballett' })],
+      termine: [
+        beispielTermin({
+          auff_nr: '201',
+          start: inTagen(5),
+          end: '',
+          section: 'ballett',
+          price: { min_price: '0.00', max_price: '' },
+        }),
+      ],
     }),
   ]);
 }

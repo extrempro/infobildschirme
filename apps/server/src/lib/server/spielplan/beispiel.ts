@@ -19,6 +19,8 @@ export interface BeispielTermin {
   musical_direction?: string;
   tagline?: string;
   festivals?: { festival_id: string | number; title: string; description: string }[];
+  price?: { min_price: string; max_price: string } | null;
+  introductions?: { start: string; description: string }[];
 }
 
 export function beispielTermin(t: BeispielTermin = {}) {
@@ -34,8 +36,15 @@ export function beispielTermin(t: BeispielTermin = {}) {
     supporting_program: '',
     short_notice: t.short_notice ?? '',
     production_parts: [],
-    introductions: [],
-    price: { min_price: '10.00', max_price: '90.00' },
+    introductions: (t.introductions ?? []).map((e) => ({
+      start: e.start,
+      end: '',
+      duration: 30,
+      location: 'Foyer',
+      synopsis: '',
+      description: e.description,
+    })),
+    price: t.price === undefined ? { min_price: '10.00', max_price: '90.00' } : t.price,
     status: t.status ?? 'Tickets',
     status_id: t.status_id === undefined ? null : t.status_id,
     location: t.location ?? 'Spielstätte A',

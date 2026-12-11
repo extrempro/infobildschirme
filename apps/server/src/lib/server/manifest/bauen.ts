@@ -95,7 +95,7 @@ interface VorlageZeile {
   playlist_id: string;
   position: number;
   id: string;
-  vorlage: 'fokus' | 'heute' | 'auswahl';
+  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat';
   dauer_ms: number;
   einstellungen: Record<string, unknown>;
 }
@@ -128,6 +128,14 @@ interface TerminZeile {
   anzeigegruppen: string[];
   /** Day of the performance counted from today (0 = today, Europe/Berlin). */
   tag: number;
+  /** For the „Monatsspielplan“ (from 0.40.0) */
+  sparte?: string | null;
+  reihe?: string | null;
+  werbezeile?: string | null;
+  preis_min?: string | null;
+  preis_max?: string | null;
+  einfuehrung?: string | null;
+  einfuehrung_art?: 'Einführung' | 'Familieneinführung' | null;
 }
 
 export interface SpielplanBestand {
@@ -228,6 +236,8 @@ const MAX_VORSTELLUNGEN = 500;
 
 /** Days of performances in the snapshot (spec 6.7). */
 export const SPIELPLAN_TAGE = 30;
+/** With a „Monatsspielplan“: to the end of the next month in the last week of a month. */
+export const MONAT_TAGE = 40;
 
 /**
  * Loads everything the manifests need. `nur.eintraege` replaces the schedule (preview of one
@@ -304,6 +314,7 @@ export async function bestandLaden(
               ...kampagnen.filter((k) => k.hochformat === 'fokus').map((k) => k.produktion_id),
             ],
             vorlagen.rows.some((v) => v.vorlage === 'auswahl'),
+            vorlagen.rows.some((v) => v.vorlage === 'monat') ? MONAT_TAGE : SPIELPLAN_TAGE,
           )
         : null,
     darstellung:
@@ -436,6 +447,7 @@ export async function spielplanLaden(
   pool: Pool,
   fokus: string[] = [],
   auswahl = false,
+  tage = SPIELPLAN_TAGE,
 ): Promise<SpielplanBestand> {
   const stand = await pool.query<{ zeit: Date | null }>(
     `SELECT max(zeit) AS zeit FROM api_abrufe
@@ -445,7 +457,10 @@ export async function spielplanLaden(
     `SELECT t.auff_nr AS id, t.produktion_id AS produktion,
             to_char(t.beginn AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS beginn,
             to_char(t.ende AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ende,
-            t.spielstaette, t.kartenstatus, t.hinweis, t.terminart, t.anzeigegruppen, t.tag
+            t.spielstaette, t.kartenstatus, t.hinweis, t.terminart, t.anzeigegruppen, t.tag,
+            t.sparte, t.reihe, t.werbezeile, t.preis_min::text AS preis_min, t.preis_max::text AS preis_max,
+            to_char(t.einfuehrung AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS einfuehrung,
+            t.einfuehrung_art
        FROM (SELECT t.*, row_number() OVER (PARTITION BY t.produktion_id ORDER BY t.beginn, t.auff_nr) AS nr,
                     ((t.beginn AT TIME ZONE '${ZEITZONE}')::date
                       - (now() AT TIME ZONE '${ZEITZONE}')::date) AS tag
@@ -462,7 +477,7 @@ export async function spielplanLaden(
                       AND (w.beginn AT TIME ZONE '${ZEITZONE}')::date
                           < (now() AT TIME ZONE '${ZEITZONE}')::date + $1)))
       ORDER BY t.beginn, t.auff_nr`,
-    [SPIELPLAN_TAGE, fokus, TERMINE_MAX, auswahl],
+    [Math.max(tage, SPIELPLAN_TAGE), fokus, TERMINE_MAX, auswahl],
   );
   const produktionen = await pool.query<
     Omit<ProduktionZeile, 'bild_quer' | 'bild_hoch'> & {
@@ -562,6 +577,15 @@ export function besetzungText(roh: ProduktionZeile['besetzung']): string | null 
 function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
   const e = v.einstellungen;
   if (v.vorlage === 'auswahl') return null;
+  if (v.vorlage === 'monat') {
+    return {
+      id: v.id,
+      art: 'vorlage',
+      vorlage: 'monat',
+      dauer_ms: Math.min(Math.max(v.dauer_ms, 1000), 3_600_000),
+      leer: e.leer === 'ueberspringen' ? 'ueberspringen' : 'hinweis',
+    };
+  }
   const dauer_ms = Math.min(Math.max(v.dauer_ms, 1000), 3_600_000);
   const text = (x: unknown) => (typeof x === 'string' && x.trim() !== '' ? x.trim() : null);
   if (v.vorlage === 'fokus') {
@@ -696,6 +720,8 @@ export const AB_VERSION = {
   reihe: [0, 33, 0],
   /** Campaigns with places in the standard playlists (spec 7.5) */
   kampagnen: [0, 38, 0],
+  /** „Monatsspielplan“ with section, price and introduction per performance (spec 7.4) */
+  monat: [0, 40, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -791,6 +817,8 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
           }
           const f = vorlageFolie(v);
           if (!f) return [];
+          // Older players know no „Monatsspielplan“.
+          if (f.vorlage === 'monat' && !kann.monat) return [];
           // Older players know at most 5 dates and no cast.
           if (f.vorlage === 'fokus' && !kann.darstellung) return [[v.position, ohneDarstellung(f)]];
           return [[v.position, f]];
@@ -814,6 +842,7 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
     dateien,
     kann.darstellung,
     kann.reihe,
+    kann.monat,
     kampagnen.flatMap((k) => (k.manifest.inhalt.art === 'fokus' ? [k.manifest.inhalt.folie] : [])),
   );
   const darstellung =
@@ -1081,6 +1110,8 @@ function spielplanFuer(
   dateien: Map<string, Datei>,
   neu = false,
   mitReihe = false,
+  /** Fields of the „Monatsspielplan“ (from 0.40.0) */
+  mitMonat = false,
   /** "Fokus" slides of campaigns (portrait way „Fokus“) */
   zusatz: FokusFolie[] = [],
 ): Spielplan | null {
@@ -1092,10 +1123,11 @@ function spielplanFuer(
   const gruppen = new Set(b.anzeigegruppen);
   const aufFokus = new Set(vorlagen.flatMap((f) => (f.vorlage === 'fokus' ? [f.produktion] : [])));
   // Beyond the window only performances of productions on a "Fokus" slide (all upcoming).
+  const fenster = vorlagen.some((f) => f.vorlage === 'monat') ? MONAT_TAGE : SPIELPLAN_TAGE;
   const termine = (sp?.termine ?? []).filter(
     (t) =>
       t.anzeigegruppen.some((g) => gruppen.has(g)) &&
-      (t.tag < SPIELPLAN_TAGE || aufFokus.has(t.produktion)),
+      (t.tag < fenster || aufFokus.has(t.produktion)),
   );
   const mitBild = new Set(
     vorlagen.flatMap((f) => (f.vorlage === 'fokus' && f.bild ? [f.produktion] : [])),
@@ -1134,7 +1166,34 @@ function spielplanFuer(
         spielstaette: t.spielstaette,
         kartenstatus: kartenstatus(t.kartenstatus),
         hinweis: terminHinweis(t.hinweis, t.terminart),
+        ...(mitMonat ? monatFelder(t) : {}),
       })),
+  };
+}
+
+/** Section as shown („oper“ → „Oper“). */
+export function sparteText(roh: string | null | undefined): string | null {
+  const t = roh?.trim();
+  if (!t) return null;
+  return (t.charAt(0).toUpperCase() + t.slice(1)).slice(0, 60);
+}
+
+/** Per-performance fields of the „Monatsspielplan“. */
+export function monatFelder(t: TerminZeile) {
+  const min = t.preis_min ? Number(t.preis_min) : null;
+  const max = t.preis_max ? Number(t.preis_max) : null;
+  const preis =
+    min !== null && max !== null && min > 0 && max >= min
+      ? { min, max }
+      : min !== null && min > 0
+        ? { min, max: min }
+        : null;
+  return {
+    sparte: sparteText(t.sparte),
+    oberzeile: t.reihe ?? t.werbezeile ?? terminHinweis(t.hinweis, t.terminart),
+    preis,
+    einfuehrung:
+      t.einfuehrung && t.einfuehrung_art ? { beginn: t.einfuehrung, art: t.einfuehrung_art } : null,
   };
 }
 

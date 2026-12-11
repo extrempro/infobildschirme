@@ -2,6 +2,15 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Monatsspielplan
+
+- **Zeitraum** ab heute bis Monatsende, ab 7 Tagen vor Monatsende bis zum Ende des nächsten Monats (abgestimmt). Dafür reicht der Spielplan-Schnappschuss bei einer Monats-Folie 40 statt 30 Tage.
+- **Seiten statt Verkleinern** (abgestimmt): Der Player misst jede Zeile in der echten Spaltenbreite und füllt die Spalten der Reihe nach; eine Zeile wird nie geteilt. Die Dauer der Folie gilt je Seite; die Vorlage meldet die Zahl der Seiten, die Wiedergabe verlängert die Folie entsprechend.
+- **Aufbau je Termin** (abgestimmt): Tag nur beim ersten Termin des Tags (und oben auf jeder Seite), Uhrzeit, Sparte und Preis in einer Zeile – in schmalen Spalten wäre eine eigene Preis-Spalte zu eng –, darunter Oberzeile, Titel, Untertitel, Ort mit Einführung. Schrift mindestens 30 px (screen-note).
+- **Oberzeile** = Reihe, sonst Werbezeile, sonst Hinweis/Terminart: wie auf dem gedruckten Plan steht höchstens eine Zeile über dem Titel.
+- **Preis** aus `price.min_price`/`max_price` je Termin; „0.00“ oder leer = kein Preis (freier Eintritt, kein Verkauf); nur einer gesetzt = Einzelpreis.
+- **Einführung** = die erste Einführung, die vor dem Beginn und höchstens 6 Stunden davor liegt; beginnt ihr Text mit „Familien…“, heißt sie „Familieneinführung“.
+
 ## 2026-12 – Seite „Vorlagen“ zum Durchspielen
 
 - **Eine Seite statt einer Galerie:** links die Vorlagen, rechts Einstellungen, die echte Player-Oberfläche und Blättern. Eine Galerie aller Produktionen als kleine Bilder wäre schwer (viele Player-Oberflächen gleichzeitig) und zu klein zum Prüfen.

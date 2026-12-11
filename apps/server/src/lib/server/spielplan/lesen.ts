@@ -96,6 +96,8 @@ export async function abdeckung(c: PoolClient): Promise<Abdeckung[]> {
             (SELECT count(*) FROM t WHERE kartenstatus IS NOT NULL)::int AS kartenstatus,
             (SELECT count(*) FROM t WHERE reihe IS NOT NULL)::int AS reihe,
             (SELECT count(*) FROM t WHERE werbezeile IS NOT NULL)::int AS werbezeile,
+            (SELECT count(*) FROM t WHERE preis_min IS NOT NULL)::int AS preis,
+            (SELECT count(*) FROM t WHERE einfuehrung IS NOT NULL)::int AS einfuehrung,
             (SELECT count(*) FROM t WHERE cardinality(anzeigegruppen) > 0)::int AS anzeigegruppen`,
   );
   const r = rows[0]!;
@@ -173,6 +175,20 @@ export async function abdeckung(c: PoolClient): Promise<Abdeckung[]> {
       pflicht: false,
       genutzt: 'Fokus (Störer; sonst der Hinweis)',
       vorhanden: r.werbezeile ?? 0,
+      von: t,
+    },
+    {
+      feld: 'Termine: Preis',
+      pflicht: false,
+      genutzt: 'Monatsspielplan („€ 7 – 122“)',
+      vorhanden: r.preis ?? 0,
+      von: t,
+    },
+    {
+      feld: 'Termine: Einführung',
+      pflicht: false,
+      genutzt: 'Monatsspielplan („Einführung 18:45“)',
+      vorhanden: r.einfuehrung ?? 0,
       von: t,
     },
     {

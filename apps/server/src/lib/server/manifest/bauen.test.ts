@@ -481,6 +481,62 @@ describe('Vorlagen im Manifest', () => {
     });
   });
 
+  it('Monatsspielplan: Folie mit Dauer je Seite, Sparte, Oberzeile, Preis, Einführung (ab 0.40.0)', () => {
+    const b = mitVorlagen();
+    b.vorlagen = [
+      {
+        playlist_id: ID(30),
+        position: 3,
+        id: ID(45),
+        vorlage: 'monat',
+        dauer_ms: 15_000,
+        einstellungen: { leer: 'ueberspringen' },
+      },
+    ];
+    Object.assign(b.spielplan!.termine[0]!, {
+      sparte: 'oper',
+      reihe: 'Reihe A',
+      preis_min: '7.00',
+      preis_max: '122.00',
+      einfuehrung: '2027-01-13T17:15:00.000Z',
+      einfuehrung_art: 'Einführung',
+    });
+    Object.assign(b.spielplan!.termine[1]!, {
+      sparte: '',
+      werbezeile: 'Zusatztermin',
+      preis_min: '12.00',
+      preis_max: null,
+    });
+    const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+    expect(m.playlists[0]!.folien.at(-1)).toEqual({
+      id: ID(45),
+      art: 'vorlage',
+      vorlage: 'monat',
+      dauer_ms: 15_000,
+      leer: 'ueberspringen',
+    });
+    expect(m.spielplan!.termine[0]).toMatchObject({
+      sparte: 'Oper',
+      oberzeile: 'Reihe A',
+      preis: { min: 7, max: 122 },
+      einfuehrung: { beginn: '2027-01-13T17:15:00.000Z', art: 'Einführung' },
+    });
+    expect(m.spielplan!.termine[1]).toMatchObject({
+      sparte: null,
+      oberzeile: 'Zusatztermin',
+      preis: { min: 12, max: 12 },
+      einfuehrung: null,
+    });
+    // older players: no month slide, no new fields
+    const alt = manifestFuer(
+      { ...b.bildschirme[0]!, player_version: 'infobildschirme-agent/0.39.0' },
+      b,
+    );
+    expect(alt.playlists[0]!.folien.some((f) => f.art === 'vorlage' && f.vorlage === 'monat')).toBe(
+      false,
+    );
+  });
+
   it('reiht Vorlagen nach Position ein und baut den Schnappschuss je Bildschirm', () => {
     const b = mitVorlagen();
     const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
@@ -625,6 +681,7 @@ describe('Manifest je Player-Version', () => {
       darstellung = ausnahmen,
       reihe = darstellung,
       kampagnen = reihe,
+      monat = kampagnen,
     ) => ({
       vorlagen,
       drehung,
@@ -635,6 +692,7 @@ describe('Manifest je Player-Version', () => {
       darstellung,
       reihe,
       kampagnen,
+      monat,
     });
     expect(k(null)).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.6.0')).toEqual(f(false, false, false, false, false));
@@ -651,7 +709,10 @@ describe('Manifest je Player-Version', () => {
     expect(k('infobildschirme-agent/0.33.0')).toEqual(
       f(true, true, true, true, true, true, true, true, false),
     );
-    expect(k('infobildschirme-agent/0.38.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/0.38.0')).toEqual(
+      f(true, true, true, true, true, true, true, true, true, false),
+    );
+    expect(k('infobildschirme-agent/0.40.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/1.0.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/dev')).toEqual(f(true, true, true, true, true));
   });

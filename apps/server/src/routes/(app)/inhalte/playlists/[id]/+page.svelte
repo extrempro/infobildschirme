@@ -262,6 +262,9 @@
     <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=heute`}>
       Heute im Spielplan
     </a>
+    <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=monat`}>
+      Monatsspielplan
+    </a>
   </div>
 </section>
 

@@ -7,6 +7,9 @@ import {
   kopfFuer,
   seiten,
   titelStufe,
+  monatEnde,
+  monatSeiten,
+  preisText,
   zeigbar,
 } from './vorlagen.ts';
 
@@ -281,5 +284,57 @@ describe('zeigbar, seiten, titelStufe', () => {
     expect(titelStufe(() => ({ zeilen: 5, woerter: true }))).toBe(72);
     // a long word („Nussknacker“) must fit as a whole, even with few lines
     expect(titelStufe((px) => ({ zeilen: 2, woerter: px <= 92 }))).toBe(92);
+  });
+});
+
+describe('Monatsspielplan', () => {
+  it('monatEnde: bis Monatsende, in der letzten Woche bis Ende des nächsten Monats', () => {
+    expect(monatEnde('2027-01-13')).toBe('2027-01-31');
+    expect(monatEnde('2027-01-24')).toBe('2027-01-31');
+    expect(monatEnde('2027-01-25')).toBe('2027-02-28');
+    expect(monatEnde('2027-12-28')).toBe('2028-01-31');
+    expect(monatEnde('2028-02-10')).toBe('2028-02-29');
+  });
+  it('preisText', () => {
+    expect(preisText({ min: 7, max: 122 })).toBe('€ 7 – 122');
+    expect(preisText({ min: 12, max: 12 })).toBe('€ 12');
+    expect(preisText({ min: 19.5, max: 19.5 })).toBe('€ 19,50');
+    expect(preisText(null)).toBeNull();
+  });
+  it('monatSeiten: füllt Spalten nach Höhe, Monatskopf je Monat und Seite, Tag einmal', () => {
+    const z = (id: string, tag: string, monat = '2027-01') => ({
+      id,
+      monat,
+      monatName: monat === '2027-01' ? 'JANUAR 2027' : 'FEBRUAR 2027',
+      tag,
+      tagText: tag,
+      wochenende: false,
+      uhrzeit: '19:00',
+      sparte: null,
+      oberzeile: null,
+      titel: 'X',
+      untertitel: null,
+      ort: null,
+      preis: null,
+    });
+    const zeilen = [
+      z('a', '1'),
+      z('b', '1'),
+      z('c', '2'),
+      z('d', '3', '2027-02'),
+      z('e', '4', '2027-02'),
+    ];
+    // column 100 high, rows 40, heading 20: column 1 = heading + a + b, column 2 = c + heading + d
+    const s = monatSeiten(zeilen, 2, 100, () => 40, 20);
+    expect(s).toHaveLength(2);
+    const art = (sp: (typeof s)[number][number]) =>
+      sp.teile.map((t) => (t.art === 'monat' ? t.text : `${t.zeile.id}${t.mitTag ? '+' : ''}`));
+    expect(s[0]!.map(art)).toEqual([
+      ['JANUAR 2027', 'a+', 'b'],
+      ['c+', 'FEBRUAR 2027', 'd+'],
+    ]);
+    // a new page starts with its month heading and the day again
+    expect(s[1]!.map(art)).toEqual([['FEBRUAR 2027', 'e+']]);
+    expect(monatSeiten([], 3, 100, () => 40, 20)).toEqual([[]]);
   });
 });

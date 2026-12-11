@@ -316,7 +316,7 @@ export interface FolieZeile {
   hochformat: boolean;
   querformat: boolean;
   video_dauer_ms: number | null;
-  vorlage: 'fokus' | 'heute' | 'auswahl' | null;
+  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat' | null;
   einstellungen: Record<string, unknown>;
   /** Template "Fokus": title of the production; null = no longer in the API. */
   produktion: string | null;
