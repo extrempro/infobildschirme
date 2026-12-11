@@ -1,23 +1,38 @@
 <script lang="ts">
-  // Steps of the playlist assistant (spec 7.2): Grunddaten → Folien → Zuweisen → Prüfen.
-  // Done steps are links (back is always possible), the current one carries aria-current.
-  let { schritt, playlistId = null }: { schritt: 1 | 2 | 3 | 4; playlistId?: string | null } =
-    $props();
-  const SCHRITTE = ['Grunddaten', 'Folien', 'Zuweisen', 'Prüfen'] as const;
+  // Steps of an assistant: playlists (spec 7.2: Grunddaten → Folien → Zuweisen → Prüfen) by
+  // default, or any list of steps (campaigns, spec 7.5). Done steps are links (back is always
+  // possible), the current one carries aria-current.
+  let {
+    schritt,
+    playlistId = null,
+    schritte = null,
+  }: {
+    schritt: number;
+    playlistId?: string | null;
+    /** Own steps: name and link (null = not reachable yet) */
+    schritte?: { name: string; href: string | null }[] | null;
+  } = $props();
+  const PLAYLIST = ['Grunddaten', 'Folien', 'Zuweisen', 'Prüfen'] as const;
   const ZIEL = ['', '', '/zuweisen', '/pruefen'] as const;
-  const link = (i: number) =>
-    playlistId && i > 0 ? `/inhalte/playlists/${playlistId}${ZIEL[i]}` : null;
+  const liste = $derived(
+    schritte ??
+      PLAYLIST.map((name, i) => ({
+        name,
+        href: playlistId && i > 0 ? `/inhalte/playlists/${playlistId}${ZIEL[i]}` : null,
+      })),
+  );
 </script>
 
 <nav class="assistent" aria-label="Schritte des Assistenten">
   <ol>
-    {#each SCHRITTE as name, i (name)}
+    {#each liste as s, i (s.name)}
       {@const nr = i + 1}
+      {@const name = s.name}
       <li class:aktuell={nr === schritt} class:erledigt={nr < schritt}>
         {#if nr === schritt}
           <span aria-current="step"><span class="nr">{nr}</span>{name}</span>
-        {:else if link(i)}
-          <a href={link(i)}>
+        {:else if s.href}
+          <a href={s.href}>
             <span class="nr">{nr}</span>{name}{#if nr < schritt}<span class="vh">
                 (erledigt)
               </span>{/if}

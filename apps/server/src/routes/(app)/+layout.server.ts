@@ -1,4 +1,4 @@
-import { darf, ROLLEN_NAMEN } from '#lib/server/auth/rights.ts';
+import { darf, inhaltsBereiche, ROLLEN_NAMEN } from '#lib/server/auth/rights.ts';
 import { buildNav } from '#lib/nav.ts';
 import { mitKontext, requireLogin } from '#lib/server/guard.ts';
 import { aktiveKurz } from '#lib/server/notfall.ts';
@@ -25,6 +25,9 @@ export const load: LayoutServerLoad = async ({ locals }) => {
       verwaltung: darf(zugriff, 'verwaltung'),
       bildschirme: darf(zugriff, 'bildschirme'),
       inhalte: darf(zugriff, 'inhalte'),
+      kampagnen: zugriff.bereiche.some(
+        (b) => b.kuerzel === 'oeffentlich' && inhaltsBereiche(zugriff).includes(b.id),
+      ),
     }),
   };
 };

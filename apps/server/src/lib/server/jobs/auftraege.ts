@@ -26,10 +26,11 @@ export async function mediumUmrechnen(
     original: string;
     fokus_x: number;
     fokus_y: number;
+    hoch_ausschnitt: boolean;
   }>(
     `UPDATE medien SET status = 'in_arbeit', geaendert_am = now()
       WHERE id = $1 AND status = 'neu'
-      RETURNING art, original, fokus_x, fokus_y`,
+      RETURNING art, original, fokus_x, fokus_y, hoch_ausschnitt`,
     [mediumId],
   );
   const m = start.rows[0];
@@ -40,7 +41,11 @@ export async function mediumUmrechnen(
     ergebnis =
       m.art === 'bild'
         ? await bildUmrechnen(root, m.original, { x: m.fokus_x, y: m.fokus_y })
-        : await videoUmrechnen(root, m.original);
+        : await videoUmrechnen(
+            root,
+            m.original,
+            m.hoch_ausschnitt ? { x: m.fokus_x, y: m.fokus_y } : null,
+          );
   } catch (err) {
     const meldung = err instanceof MedienFehler ? err.message : FEHLER_ALLGEMEIN;
     if (!(err instanceof MedienFehler)) {

@@ -2,6 +2,18 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Kampagnen: Verwaltung (Etappe 3, Teil A)
+
+- **Einblendung als Leiste unter dem Bild** statt „über dem Video“ (abgestimmt): Gestaltungsregel „nie Text auf Bildern“. Aus den Terminen: „Premiere Sa 23.1. · 18:00“, am Spieltag „Heute · 19:30“, an der letzten Vorstellung „Heute zum letzten Mal · 19:30“; mit Kartenstatus angehängt „· Restkarten“/„· Ausverkauft“. Höchstens 60 Zeichen.
+- **Hochformat auf vier Wegen** (abgestimmt): eigene Datei, Ausschnitt aus dem Querformat (Bilder haben ihn immer; aus einem Video rechnet der Worker einmal einen Ausschnitt 1080×1920 um den Fokuspunkt, Spalte `medien.hoch_ausschnitt`), Vorlage „Produktion im Fokus“, nicht zeigen (Prüfen nennt die betroffenen Bildschirme).
+- **Material:** Video oder Bild (abgestimmt). „Rechte bis“ ist Pflicht.
+- **Ende:** der früheste Tag aus eigenem Ende, letzter Vorstellung und Rechte-Ende. Ohne kommende Vorstellung endet die Kampagne auch dann, wenn ein eigenes Ende später liegt. Der Worker prüft stündlich (`kampagnen.beenden`) und beendet auch, wenn die Produktion aus dem Spielplan verschwindet.
+- **Protokoll durch den Worker:** Die Rolle des Workers darf nur Einträge des Moduls `kampagnen` schreiben (erlaubende und einschränkende RLS-Richtlinie, sonst ließe die allgemeine Richtlinie Einträge ohne Bereich in jedem Modul zu); ohne Person.
+- **Verteilung nachts** = `aktiv_ab` nächste Nacht 1 Uhr Ortszeit; sofort = jetzt. Ausgewertet wird das im Manifest (Teil B).
+- **Nur Bereich „Öffentlich“:** Anlegen prüft den Bereich serverseitig; der Menüpunkt erscheint nur mit Inhaltsrecht dort.
+- Entwürfe werden nicht Schritt für Schritt protokolliert, Änderungen an veröffentlichten Kampagnen schon. Löschen nur als Entwurf; Beenden mit Bestätigung, nicht umkehrbar.
+- **Doppelung mit der automatischen Auswahl** (abgestimmt, Teil B): „Produktionen im Fokus (automatisch)“ überspringt Produktionen mit laufender Kampagne in der Gruppe.
+
 ## 2026-12 – Produktionen im Fokus (automatisch)
 
 - **Eigene Vorlage statt Option an „Fokus“:** Die Einstellungen sind andere (Kriterien statt einer Produktion), die bestehenden Fokus-Folien bleiben unberührt.

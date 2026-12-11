@@ -288,6 +288,7 @@ Assistent in fünf Schritten:
 - Die Kampagne endet automatisch bei der letzten Vorstellung oder am Rechte-Ende, je nachdem, was früher ist.
 - Eine Kampagne ist keine eigene Playlist: Sie belegt Plätze in den Standard-Playlists der gewählten Gruppen. Sonderprogramm und Notfall gehen vor.
 - Die Liste zeigt je Kampagne Zeitraum, Fassungen, Rechte, Warnungen und den Verteilungsstand („bereit auf 17 von 18“).
+- **Umgesetzt (0.37.0, Verwaltung):** Menü „Inhalte › Kampagnen“ (nur Bereich Öffentlich) mit Liste (Produktion, Zeitraum, Fassungen, Rechte, Stand) und dem Assistenten in fünf Schritten. Einblendung als **Leiste unter dem Bild**, nie darüber (abgestimmt); Hochformat auf vier Wegen, „Ausschnitt“ aus einem Video rechnet der Worker; Hinweise rot/gelb/blau mit Link zum Schritt; Veröffentlichen sofort oder ab der nächsten Nacht 1 Uhr; Beenden von Hand mit Bestätigung, Entwürfe löschen. Der Worker beendet stündlich nach dem letzten Tag (früheste aus eigenem Ende, letzter Vorstellung, Rechte-Ende) und protokolliert das. **Folgt (Teil B):** Einfügen in die Playlists, Kampagnen-Folie am Player mit Tageszeiten, Verteilungsstand, Doppelung mit „Produktionen im Fokus (automatisch)“.
 
 ### 7.6 Intranet-News (Bereich Intern)
 - News mit dem Häkchen „auf Bildschirmen zeigen“ werden übernommen, mit Bild und Mandant („für alle“ oder ein Mandant).
@@ -524,4 +525,6 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | `cage` aus Debian aktuell genug oder selbst bauen | aus Debian, läuft am Testgerät (12/2026) |
 | WLAN mit WPA3-Enterprise (EAP-TLS) | später; Test im Pilot |
 | Betriebstemperatur der Player an schlecht belüfteten Plätzen | im Pilot messen |
+| Seite „Inhalte › Vorlagen“ zum Durchspielen (je Vorlage alle Produktionen blättern, Hinweise, „In Playlist übernehmen“) | abgestimmt als Vorschlag, nach den Kampagnen |
+| Weitere Vorlagen Bereich Öffentlich: Nächste Premiere, Diese Woche, Hinweis, Monatsspielplan (Hochformat, zwei Spalten) | offen, nach der Vorlagen-Seite |
 | Adresse in der Vorlage „Fokus“ (Design-Bausteine): Quelle | offen – keine Angabe in der API; Einstellung je Bereich? |
