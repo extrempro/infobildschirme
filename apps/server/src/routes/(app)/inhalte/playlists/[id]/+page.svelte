@@ -256,6 +256,9 @@
     <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=fokus`}>
       Produktion im Fokus
     </a>
+    <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=auswahl`}>
+      Produktionen im Fokus (automatisch)
+    </a>
     <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=heute`}>
       Heute im Spielplan
     </a>

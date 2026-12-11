@@ -1,4 +1,4 @@
-// Template slide of a playlist (spec 7.4): new (?art=fokus|heute) or edit (?folie=<id>).
+// Template slide of a playlist (spec 7.4): new (?art=fokus|auswahl|heute) or edit (?folie=<id>).
 import { error, fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
@@ -11,8 +11,15 @@ import {
   updateVorlage,
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
-import { produktionenFuerVorlage, spielstaetten } from '#lib/server/spielplan/lesen.ts';
-import { ausFormular, formularWerte, VORLAGEN, type VorlageArt } from '#lib/server/vorlagen.ts';
+import { produktionenFuerVorlage, sparten, spielstaetten } from '#lib/server/spielplan/lesen.ts';
+import {
+  AUSWAHL_MAX,
+  AUSWAHL_TAGE,
+  ausFormular,
+  formularWerte,
+  VORLAGEN,
+  type VorlageArt,
+} from '#lib/server/vorlagen.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function playlistId(params: { id: string }): string {
@@ -29,7 +36,9 @@ function folieId(url: URL): string | null {
 
 function neueArt(url: URL): VorlageArt {
   const art = url.searchParams.get('art');
-  if (art !== 'fokus' && art !== 'heute') error(404, 'Diese Vorlage gibt es nicht.');
+  if (art !== 'fokus' && art !== 'auswahl' && art !== 'heute') {
+    error(404, 'Diese Vorlage gibt es nicht.');
+  }
   return art;
 }
 
@@ -42,6 +51,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     v: folie ? await getVorlage(c, id, folie) : null,
     produktionen: await produktionenFuerVorlage(c),
     spielstaetten: await spielstaetten(c),
+    sparten: await sparten(c),
   }));
   if (!d.p) error(404, 'Diese Playlist gibt es nicht.');
   if (folie && !d.v) error(404, 'Diese Folie gibt es nicht.');
@@ -54,6 +64,9 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     werte: formularWerte(art, d.v?.einstellungen),
     produktionen: d.produktionen,
     spielstaetten: d.spielstaetten,
+    sparten: d.sparten,
+    auswahlTage: AUSWAHL_TAGE,
+    auswahlMax: AUSWAHL_MAX,
   };
 };
 
@@ -63,7 +76,7 @@ export const actions: Actions = {
     const id = playlistId(event.params);
     const folie = folieId(event.url);
     const form = await event.request.formData();
-    const art = z.enum(['fokus', 'heute']).safeParse(form.get('art'));
+    const art = z.enum(['fokus', 'auswahl', 'heute']).safeParse(form.get('art'));
     if (!art.success) error(400, 'Unbekannte Vorlage.');
     try {
       const e = ausFormular(art.data, form);

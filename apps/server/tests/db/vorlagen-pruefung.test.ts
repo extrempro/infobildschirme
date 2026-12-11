@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withContext, type DbContext } from '../../src/lib/server/db/context.ts';
 import { addVorlage, createEintraege, createPlaylist } from '../../src/lib/server/inhalte.ts';
+import { spielplanLaden } from '../../src/lib/server/manifest/bauen.ts';
 import { vorlagenHinweise, vorlagenZeilen } from '../../src/lib/server/vorlagen-pruefung.ts';
 import { gruppenPlan, pruefen } from '../../src/lib/server/zeitplan-ansicht.ts';
 import { createTestDb, type TestDb } from './setup.ts';
@@ -111,5 +112,56 @@ describe('Vorlagen-Folien je Gruppe', () => {
     expect(h[0]!.text).toContain('wird in der Gruppe „Gruppe B“ übersprungen');
     const ok = await inB((c) => gruppenPlan(c, passend, heute, heute));
     expect(pruefen(ok!, []).filter((x) => x.art === 'vorlage')).toEqual([]);
+  });
+});
+
+describe('Automatische Auswahl je Gruppe (Spec 7.4)', () => {
+  it('zählt passende Produktionen und warnt, wo keine passt', async () => {
+    const p = await inB((c) =>
+      createPlaylist(c, { bereichId: bereich, name: 'Auswahl', ausrichtung: 'beides' }, red, null),
+    );
+    const auswahl = (spielstaetten: string[]) => ({
+      vorlage: 'auswahl' as const,
+      spielstaetten,
+      sparten: [],
+      anzahl: 5,
+      tage: 30,
+      ausschliessen: [],
+      termine: 60,
+      bild: true,
+      besetzung: true,
+    });
+    await inB((c) => addVorlage(c, p.id, auswahl([]), red, null));
+    await inB((c) => addVorlage(c, p.id, auswahl(['Spielstätte B']), red, null));
+    await inB((c) =>
+      createEintraege(
+        c,
+        [passend, andere],
+        { playlistId: p.id, art: 'fest', tage: [1, 2, 3, 4, 5, 6, 7], von: '18:00', bis: '22:00' },
+        red,
+        null,
+      ),
+    );
+    const z = await inB((c) => vorlagenZeilen(c, [p.id]));
+    // Gruppe A: the date in the window matches the open selection, not the one for venue B;
+    // Gruppe B: its only date is beyond the window.
+    expect(z.map((x) => [x.gruppe, x.vorlage, x.termine])).toEqual([
+      ['Gruppe A', 'auswahl', 1],
+      ['Gruppe A', 'auswahl', 0],
+      ['Gruppe B', 'auswahl', 0],
+      ['Gruppe B', 'auswahl', 0],
+    ]);
+    const h = vorlagenHinweise(z);
+    expect(h).toHaveLength(3);
+    // With a selection the snapshot also loads later dates of productions playing in the
+    // window (the manifest keeps them only for selected ones); `tag` counts from today.
+    const ohne = await spielplanLaden(db.jobsPool);
+    const mit = await spielplanLaden(db.jobsPool, [], true);
+    expect(ohne.termine.map((t) => [t.id, t.tag])).toEqual([['p1', 2]]);
+    expect(mit.termine.map((t) => [t.id, t.tag])).toEqual([
+      ['p1', 2],
+      ['p2', 40],
+    ]);
+    expect(h[0]!.text).toContain('findet in der Gruppe „Gruppe A“ keine Produktion');
   });
 });

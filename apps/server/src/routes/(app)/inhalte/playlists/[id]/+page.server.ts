@@ -23,6 +23,15 @@ import type { RequestEvent } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
 function vorlageName(f: FolieZeile): string {
+  if (f.vorlage === 'auswahl') {
+    const e = f.einstellungen;
+    const teile = [
+      ...(Array.isArray(e.spielstaetten) ? e.spielstaetten : []),
+      ...(Array.isArray(e.sparten) ? e.sparten : []),
+    ].filter((x): x is string => typeof x === 'string');
+    const n = typeof e.anzahl === 'number' ? e.anzahl : 10;
+    return `${VORLAGEN.auswahl}: bis zu ${n} · ${teile.length ? teile.join(', ') : 'alle'} · ${typeof e.tage === 'number' ? e.tage : 30} Tage`;
+  }
   if (f.vorlage === 'heute') {
     const ort = f.einstellungen.spielstaette;
     return typeof ort === 'string' && ort ? `${VORLAGEN.heute} · ${ort}` : VORLAGEN.heute;

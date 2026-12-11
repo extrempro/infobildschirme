@@ -10,14 +10,15 @@ export interface VorlagenZeile {
   playlist_id: string;
   playlist: string;
   folie_id: string;
-  vorlage: 'fokus' | 'heute';
+  vorlage: 'fokus' | 'heute' | 'auswahl';
   leer: string | null;
   /** Title of the production; null = no longer in the Spielplan (warned at the slide). */
   produktion: string | null;
   gruppe_id: string;
   gruppe: string;
   anzeigegruppen: number;
-  /** Performances of the production in the window that the group shows. */
+  /** Performances of the production in the window that the group shows; for an automatic
+   *  selection the number of matching productions. */
   termine: number;
 }
 
@@ -42,7 +43,7 @@ export async function vorlagenZeilen(
   if (playlistIds.length === 0) return [];
   const r = await c.query<VorlagenZeile>(
     `WITH f AS (
-       SELECT pf.playlist_id, p.name AS playlist, pf.position, f.id, f.vorlage,
+       SELECT pf.playlist_id, p.name AS playlist, pf.position, f.id, f.vorlage, f.einstellungen,
               f.einstellungen ->> 'leer' AS leer, sp.id AS produktion_id, sp.titel AS produktion
          FROM playlist_folien pf
          JOIN playlists p ON p.id = pf.playlist_id
@@ -60,12 +61,28 @@ export async function vorlagenZeilen(
      SELECT f.playlist_id, f.playlist, f.id AS folie_id, f.vorlage, f.leer, f.produktion,
             g.id AS gruppe_id, g.name AS gruppe,
             cardinality(g.anzeigegruppen)::int AS anzeigegruppen,
-            (SELECT count(*)::int FROM spielplan_termine t
-              WHERE t.produktion_id = f.produktion_id AND t.anzeigegruppen && g.anzeigegruppen
-                AND t.beginn > now()
-                AND t.beginn < (date_trunc('day', now() AT TIME ZONE 'Europe/Berlin')
-                                + make_interval(days => $3)) AT TIME ZONE 'Europe/Berlin'
-            ) AS termine
+            CASE WHEN f.vorlage = 'auswahl' THEN
+              (SELECT count(DISTINCT t.produktion_id)::int
+                 FROM spielplan_termine t
+                 JOIN spielplan_produktionen a ON a.id = t.produktion_id AND a.aktiv
+                WHERE t.anzeigegruppen && g.anzeigegruppen
+                  AND t.beginn > now()
+                  AND t.beginn < (date_trunc('day', now() AT TIME ZONE 'Europe/Berlin')
+                                  + make_interval(days => LEAST(
+                                      coalesce((f.einstellungen ->> 'tage')::int, $3), $3)))
+                                 AT TIME ZONE 'Europe/Berlin'
+                  AND (jsonb_array_length(coalesce(f.einstellungen -> 'spielstaetten', '[]')) = 0
+                       OR f.einstellungen -> 'spielstaetten' ? t.spielstaette)
+                  AND (jsonb_array_length(coalesce(f.einstellungen -> 'sparten', '[]')) = 0
+                       OR f.einstellungen -> 'sparten' ? a.sparte)
+                  AND NOT coalesce(f.einstellungen -> 'ausschliessen', '[]') ? t.produktion_id::text)
+            ELSE
+              (SELECT count(*)::int FROM spielplan_termine t
+                WHERE t.produktion_id = f.produktion_id AND t.anzeigegruppen && g.anzeigegruppen
+                  AND t.beginn > now()
+                  AND t.beginn < (date_trunc('day', now() AT TIME ZONE 'Europe/Berlin')
+                                  + make_interval(days => $3)) AT TIME ZONE 'Europe/Berlin')
+            END AS termine
        FROM f JOIN g ON g.playlist_id = f.playlist_id
       ORDER BY g.name, f.playlist, f.position`,
     [playlistIds, gruppeId, SPIELPLAN_TAGE],
@@ -75,9 +92,9 @@ export async function vorlagenZeilen(
 
 /** Name of a template slide in texts. */
 export function folienName(z: Pick<VorlagenZeile, 'vorlage' | 'produktion'>): string {
-  return z.vorlage === 'heute'
-    ? VORLAGEN.heute
-    : `${VORLAGEN.fokus}: ${z.produktion ?? 'Produktion fehlt'}`;
+  if (z.vorlage === 'heute') return VORLAGEN.heute;
+  if (z.vorlage === 'auswahl') return VORLAGEN.auswahl;
+  return `${VORLAGEN.fokus}: ${z.produktion ?? 'Produktion fehlt'}`;
 }
 
 /** Hints from the rows: groups without display groups, "Fokus" slides without dates. */
@@ -95,6 +112,17 @@ export function vorlagenHinweise(zeilen: VorlagenZeile[]): VorlagenHinweis[] {
         gruppe_id: z.gruppe_id,
         schwere: 'warnung',
         text: `Die Gruppe „${z.gruppe}“ zeigt keine Anzeigegruppe der Spielplan-API: Vorlagen-Folien von „${z.playlist}“ bleiben dort leer oder werden übersprungen. Die IT wählt sie unter „Bildschirme → Gruppen“.`,
+      });
+      continue;
+    }
+    if (z.vorlage === 'auswahl') {
+      if (z.termine > 0) continue;
+      h.push({
+        playlist_id: z.playlist_id,
+        folie_id: z.folie_id,
+        gruppe_id: z.gruppe_id,
+        schwere: 'warnung',
+        text: `„${folienName(z)}“ (in „${z.playlist}“) findet in der Gruppe „${z.gruppe}“ keine Produktion: Keine passenden Termine für ihre Anzeigegruppen, Spielstätten und Sparten im gewählten Zeitraum. Die Folie entfällt dort.`,
       });
       continue;
     }

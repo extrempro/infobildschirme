@@ -213,6 +213,15 @@ export async function produktionenFuerVorlage(
   return rows;
 }
 
+/** Divisions of the active productions (filter of the automatic selection). */
+export async function sparten(c: PoolClient): Promise<string[]> {
+  const { rows } = await c.query<{ name: string }>(
+    `SELECT DISTINCT sparte AS name FROM spielplan_produktionen
+      WHERE aktiv AND sparte IS NOT NULL ORDER BY 1`,
+  );
+  return rows.map((r) => r.name);
+}
+
 /** Venues of the upcoming performances (filter of the template "Heute"). */
 export async function spielstaetten(c: PoolClient): Promise<string[]> {
   const { rows } = await c.query<{ name: string }>(

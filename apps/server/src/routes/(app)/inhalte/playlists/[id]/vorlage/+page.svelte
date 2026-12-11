@@ -28,6 +28,10 @@
   {#if data.art === 'fokus'}
     Eine Produktion mit Bild, Leitungsteam und den nächsten Terminen. Daten und Bild kommen aus der
     Spielplan-API; vergangene Termine fallen von selbst weg.
+  {:else if data.art === 'auswahl'}
+    Zeigt je Bildschirm die nächsten Produktionen als eigene Fokus-Folien – nach Spielstätte, Sparte
+    und Zeitraum, sortiert nach der nächsten Vorstellung. Die Auswahl erneuert sich mit dem
+    Spielplan von selbst.
   {:else}
     Die Vorstellungen des Tages als Liste. Was begonnen hat, fällt weg; bei vielen Vorstellungen
     blättert die Folie seitenweise.
@@ -41,15 +45,104 @@
 
 <form method="POST" class="karte formular" use:enhance novalidate>
   <input type="hidden" name="art" value={data.art} />
-  {#if data.art === 'fokus'}
-    {#if data.produktionen.length === 0}
+  {#if data.art === 'auswahl'}
+    <fieldset class="auswahl">
+      <legend class="sg-field__label">Spielstätten</legend>
+      <p class="sg-meta" id="orte-hinweis">Keine gewählt: alle Spielstätten.</p>
+      <div class="spalten">
+        {#each [...new Set([...data.spielstaetten, ...w.spielstaetten])] as s (s)}
+          <label class="haken">
+            <input
+              type="checkbox"
+              name="spielstaetten"
+              value={s}
+              checked={w.spielstaetten.includes(s)}
+              aria-describedby="orte-hinweis"
+            />
+            {s}{data.spielstaetten.includes(s) ? '' : ' (keine kommenden Termine)'}
+          </label>
+        {/each}
+      </div>
+    </fieldset>
+    {#if data.sparten.length > 0 || w.sparten.length > 0}
+      <fieldset class="auswahl">
+        <legend class="sg-field__label">Sparten</legend>
+        <p class="sg-meta" id="sparten-hinweis">Keine gewählt: alle Sparten.</p>
+        <div class="spalten">
+          {#each [...new Set([...data.sparten, ...w.sparten])] as s (s)}
+            <label class="haken">
+              <input
+                type="checkbox"
+                name="sparten"
+                value={s}
+                checked={w.sparten.includes(s)}
+                aria-describedby="sparten-hinweis"
+              />
+              {s}
+            </label>
+          {/each}
+        </div>
+      </fieldset>
+    {/if}
+    <div class="sg-field" class:sg-field--error={feld === 'anzahl'}>
+      <label class="sg-field__label" for="anzahl">Höchstens so viele Produktionen</label>
+      <input
+        class="sg-field__input schmal"
+        id="anzahl"
+        name="anzahl"
+        type="number"
+        inputmode="numeric"
+        min="1"
+        max={data.auswahlMax}
+        value={w.anzahl}
+        aria-invalid={feld === 'anzahl' ? 'true' : undefined}
+        aria-describedby={fehlerVon('anzahl') ?? 'anzahl-hinweis'}
+      />
+      {#if fehlerVon('anzahl')}
+        <span class="sg-field__hint" id="anzahl-fehler">{fehler}</span>
+      {:else}
+        <span class="sg-field__hint" id="anzahl-hinweis">
+          1 bis {data.auswahlMax}. Jede Produktion wird eine eigene Folie.
+        </span>
+      {/if}
+    </div>
+    <div class="sg-field">
+      <label class="sg-field__label" for="tage">Nächste Vorstellung innerhalb von</label>
+      <select class="sg-field__input schmal" id="tage" name="tage" value={String(w.tage)}>
+        {#each data.auswahlTage as t (t)}<option value={String(t)}>{t} Tagen</option>{/each}
+      </select>
+    </div>
+    {#if data.produktionen.length > 0}
+      <details class="ausschluss" open={w.ausschliessen.length > 0}>
+        <summary>
+          Produktionen ausschließen{w.ausschliessen.length ? ` (${w.ausschliessen.length})` : ''}
+        </summary>
+        <fieldset class="auswahl">
+          <legend class="vh">Diese Produktionen nie zeigen</legend>
+          {#each data.produktionen as p (p.id)}
+            <label class="haken">
+              <input
+                type="checkbox"
+                name="ausschliessen"
+                value={p.id}
+                checked={w.ausschliessen.includes(p.id)}
+              />
+              {produktionText(p)}
+            </label>
+          {/each}
+        </fieldset>
+      </details>
+    {/if}
+  {/if}
+  {#if data.art === 'fokus' || data.art === 'auswahl'}
+    {#if data.art === 'fokus' && data.produktionen.length === 0}
       <div class="sg-notice sg-notice--warn" role="status">
         <span>
           Im Spielplan ist noch keine Produktion. Prüfe unter Verwaltung › Datenquelle, ob die API
           abgerufen wird.
         </span>
       </div>
-    {:else}
+    {:else if data.art === 'fokus'}
       <div class="sg-field" class:sg-field--error={feld === 'produktion'}>
         <label class="sg-field__label" for="produktion">Produktion</label>
         <select
@@ -73,7 +166,7 @@
     {/if}
 
     <div class="sg-field">
-      <label class="sg-field__label" for="termine">Anzahl der Termine</label>
+      <label class="sg-field__label" for="termine">Anzahl der Termine je Folie</label>
       <select
         class="sg-field__input schmal"
         id="termine"
@@ -100,59 +193,61 @@
       Besetzung zeigen (höchstens 4 Zeilen)
     </label>
 
-    <fieldset class="auswahl">
-      <legend class="sg-field__label">Wenn keine Termine mehr kommen</legend>
-      <label class="haken">
-        <input
-          type="radio"
-          name="leer"
-          value="ueberspringen"
-          checked={w.leer === 'ueberspringen'}
-        />
-        Folie überspringen
-      </label>
-      <label class="haken">
-        <input type="radio" name="leer" value="zeigen" checked={w.leer === 'zeigen'} />
-        Folie ohne Termine zeigen
-      </label>
-    </fieldset>
+    {#if data.art === 'fokus'}
+      <fieldset class="auswahl">
+        <legend class="sg-field__label">Wenn keine Termine mehr kommen</legend>
+        <label class="haken">
+          <input
+            type="radio"
+            name="leer"
+            value="ueberspringen"
+            checked={w.leer === 'ueberspringen'}
+          />
+          Folie überspringen
+        </label>
+        <label class="haken">
+          <input type="radio" name="leer" value="zeigen" checked={w.leer === 'zeigen'} />
+          Folie ohne Termine zeigen
+        </label>
+      </fieldset>
 
-    <div class="sg-field" class:sg-field--error={feld === 'titel'}>
-      <label class="sg-field__label" for="titel">Eigener Titel (optional)</label>
-      <input
-        class="sg-field__input"
-        id="titel"
-        name="titel"
-        maxlength="120"
-        value={w.titel}
-        aria-invalid={feld === 'titel' ? 'true' : undefined}
-        aria-describedby={fehlerVon('titel') ?? 'titel-hinweis'}
-      />
-      {#if fehlerVon('titel')}
-        <span class="sg-field__hint" id="titel-fehler">{fehler}</span>
-      {:else}
-        <span class="sg-field__hint" id="titel-hinweis">Leer: Titel aus dem Spielplan.</span>
-      {/if}
-    </div>
-    <div class="sg-field" class:sg-field--error={feld === 'untertitel'}>
-      <label class="sg-field__label" for="untertitel">Eigener Untertitel (optional)</label>
-      <input
-        class="sg-field__input"
-        id="untertitel"
-        name="untertitel"
-        maxlength="120"
-        value={w.untertitel}
-        aria-invalid={feld === 'untertitel' ? 'true' : undefined}
-        aria-describedby={fehlerVon('untertitel') ?? 'untertitel-hinweis'}
-      />
-      {#if fehlerVon('untertitel')}
-        <span class="sg-field__hint" id="untertitel-fehler">{fehler}</span>
-      {:else}
-        <span class="sg-field__hint" id="untertitel-hinweis">
-          Leer: Untertitel aus dem Spielplan.
-        </span>
-      {/if}
-    </div>
+      <div class="sg-field" class:sg-field--error={feld === 'titel'}>
+        <label class="sg-field__label" for="titel">Eigener Titel (optional)</label>
+        <input
+          class="sg-field__input"
+          id="titel"
+          name="titel"
+          maxlength="120"
+          value={w.titel}
+          aria-invalid={feld === 'titel' ? 'true' : undefined}
+          aria-describedby={fehlerVon('titel') ?? 'titel-hinweis'}
+        />
+        {#if fehlerVon('titel')}
+          <span class="sg-field__hint" id="titel-fehler">{fehler}</span>
+        {:else}
+          <span class="sg-field__hint" id="titel-hinweis">Leer: Titel aus dem Spielplan.</span>
+        {/if}
+      </div>
+      <div class="sg-field" class:sg-field--error={feld === 'untertitel'}>
+        <label class="sg-field__label" for="untertitel">Eigener Untertitel (optional)</label>
+        <input
+          class="sg-field__input"
+          id="untertitel"
+          name="untertitel"
+          maxlength="120"
+          value={w.untertitel}
+          aria-invalid={feld === 'untertitel' ? 'true' : undefined}
+          aria-describedby={fehlerVon('untertitel') ?? 'untertitel-hinweis'}
+        />
+        {#if fehlerVon('untertitel')}
+          <span class="sg-field__hint" id="untertitel-fehler">{fehler}</span>
+        {:else}
+          <span class="sg-field__hint" id="untertitel-hinweis">
+            Leer: Untertitel aus dem Spielplan.
+          </span>
+        {/if}
+      </div>
+    {/if}
   {:else}
     <div class="sg-field">
       <label class="sg-field__label" for="spielstaette">Spielstätte</label>
@@ -223,6 +318,18 @@
     width: 20px;
     height: 20px;
     accent-color: var(--accent);
+  }
+  .spalten {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    column-gap: var(--space-4);
+  }
+  .ausschluss summary {
+    min-height: var(--size-touch);
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-weight: 600;
   }
   .knoepfe {
     display: flex;
