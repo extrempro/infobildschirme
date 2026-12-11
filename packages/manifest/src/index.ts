@@ -3,6 +3,8 @@
 import { istDatum, istUhrzeit, type Plan } from '@infobildschirme/schedule';
 import { z } from 'zod';
 
+export * from './kampagne.ts';
+
 export const MANIFEST_SCHEMA = 1;
 
 const id = z.uuid();
@@ -69,11 +71,23 @@ export const heuteFolieSchema = z.strictObject({
   leer: z.enum(['ueberspringen', 'hinweis']),
 });
 
+/**
+ * Place of a campaign in a playlist (spec 7.5, from 0.38.0). The server puts it into the
+ * standard playlists of the campaign's groups; the player shows it only while the campaign
+ * plays (`kampagnen`) and skips it otherwise.
+ */
+export const kampagneFolieSchema = z.strictObject({
+  id,
+  art: z.literal('kampagne'),
+  kampagne: id,
+  dauer_ms,
+});
+
 export const vorlageFolieSchema = z.discriminatedUnion('vorlage', [
   fokusFolieSchema,
   heuteFolieSchema,
 ]);
-export const folieSchema = z.union([medienFolieSchema, vorlageFolieSchema]);
+export const folieSchema = z.union([medienFolieSchema, vorlageFolieSchema, kampagneFolieSchema]);
 
 export const playlistSchema = z.strictObject({
   id,
@@ -136,6 +150,44 @@ export const spielplanSchema = z.strictObject({
       }),
     )
     .max(5000),
+});
+
+/**
+ * Campaign for this screen (spec 7.5, from 0.38.0): what it shows in this screen's
+ * orientation, when it plays and the strip below the picture. The player decides at every
+ * moment whether it plays (`kampagneLaeuft`).
+ */
+export const kampagneSchema = z.strictObject({
+  id,
+  /** Plays from (publishing, or the night after). */
+  ab: z.iso.datetime({ offset: true }),
+  /** First and last day (local); `bis` null = open. */
+  von: datum,
+  bis: datum.nullable(),
+  tageszeit: z.enum(['ganztags', 'ab16', 'vor_vorstellung']),
+  /** Trailer or poster for this orientation, or the "Fokus" template of the production. */
+  inhalt: z.discriminatedUnion('art', [
+    z.strictObject({ art: z.literal('bild'), datei: sha256 }),
+    z.strictObject({ art: z.literal('video'), datei: sha256 }),
+    z.strictObject({ art: z.literal('fokus'), folie: fokusFolieSchema }),
+  ]),
+  /** Strip below the picture: own text, from the dates, or none. */
+  einblendung: z
+    .discriminatedUnion('art', [
+      z.strictObject({ art: z.literal('text'), text: z.string().min(1).max(60) }),
+      z.strictObject({ art: z.literal('termine'), kartenstatus: z.boolean() }),
+    ])
+    .nullable(),
+  /** Upcoming performances of the production (for the strip and „vor der Vorstellung“). */
+  termine: z
+    .array(
+      z.strictObject({
+        beginn: z.iso.datetime({ offset: true }),
+        terminart: z.string().min(1).max(120).nullable(),
+        kartenstatus: z.enum(['Ausverkauft', 'Restkarten']).nullable(),
+      }),
+    )
+    .max(TERMINE_MAX),
 });
 
 const farbe = z.string().regex(/^#[0-9a-f]{6}$/);
@@ -295,6 +347,8 @@ export const manifestSchema = z
     spielplan: spielplanSchema.optional(),
     /** Look of the template slides (from 0.28.0). */
     darstellung: darstellungSchema.optional(),
+    /** Campaigns with places in this screen's playlists (from 0.38.0). */
+    kampagnen: z.array(kampagneSchema).max(50).optional(),
     /**
      * Image update for this screen (spec 6.6): the signed update package envelope; the agent
      * checks it against the root CA in its image. Only for players that know updates.
@@ -307,11 +361,39 @@ export const manifestSchema = z
       ctx.addIssue({ code: 'custom', path: ['dateien'], message: 'Datei doppelt' });
     }
     const playlists = new Set(m.playlists.map((p) => p.id));
+    const kampagnen = new Set((m.kampagnen ?? []).map((k) => k.id));
+    (m.kampagnen ?? []).forEach((k, i) => {
+      if (k.inhalt.art === 'fokus') {
+        if (!m.spielplan) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['kampagnen', i, 'inhalt'],
+            message: 'Vorlage ohne „spielplan“',
+          });
+        }
+      } else if (!dateien.has(k.inhalt.datei)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['kampagnen', i, 'inhalt', 'datei'],
+          message: 'Datei fehlt in „dateien“',
+        });
+      }
+    });
     if (playlists.size !== m.playlists.length) {
       ctx.addIssue({ code: 'custom', path: ['playlists'], message: 'Playlist doppelt' });
     }
     m.playlists.forEach((p, i) =>
       p.folien.forEach((f, j) => {
+        if (f.art === 'kampagne') {
+          if (!kampagnen.has(f.kampagne)) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['playlists', i, 'folien', j, 'kampagne'],
+              message: 'Kampagne fehlt in „kampagnen“',
+            });
+          }
+          return;
+        }
         if (f.art === 'vorlage') {
           if (!m.spielplan) {
             ctx.addIssue({
@@ -384,6 +466,8 @@ export type MedienFolie = z.infer<typeof medienFolieSchema>;
 export type VorlageFolie = z.infer<typeof vorlageFolieSchema>;
 export type FokusFolie = z.infer<typeof fokusFolieSchema>;
 export type HeuteFolie = z.infer<typeof heuteFolieSchema>;
+export type KampagneFolie = z.infer<typeof kampagneFolieSchema>;
+export type ManifestKampagne = z.infer<typeof kampagneSchema>;
 export type Spielplan = z.infer<typeof spielplanSchema>;
 export type SpielplanProduktion = Spielplan['produktionen'][number];
 export type SpielplanTermin = Spielplan['termine'][number];

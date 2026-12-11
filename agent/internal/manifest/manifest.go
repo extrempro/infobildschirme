@@ -50,8 +50,19 @@ type Content struct {
 			Art string `json:"art"`
 			// Datei is empty for template slides (art "vorlage"); they draw on Spielplan.
 			Datei string `json:"datei"`
+			// Kampagne names the campaign of a campaign slide (art "kampagne", from 0.38.0).
+			Kampagne string `json:"kampagne"`
 		} `json:"folien"`
 	} `json:"playlists"`
+	// Kampagnen are the campaigns with places in the playlists (spec 7.5, from 0.38.0); the
+	// agent only checks their file references, the player UI decides when they play.
+	Kampagnen []struct {
+		ID     string `json:"id"`
+		Inhalt struct {
+			Art   string `json:"art"`
+			Datei string `json:"datei"`
+		} `json:"inhalt"`
+	} `json:"kampagnen"`
 	Dateien []File `json:"dateien"`
 	// Spielplan is the snapshot for template slides (optional); the agent only checks the
 	// image references, the player UI reads the rest.
@@ -185,8 +196,30 @@ func Verify(env *Envelope, roots *x509.CertPool, now time.Time) (*Content, error
 		}
 		known[f.SHA256] = true
 	}
+	kampagnen := make(map[string]bool, len(c.Kampagnen))
+	for _, k := range c.Kampagnen {
+		switch k.Inhalt.Art {
+		case "bild", "video":
+			if !known[k.Inhalt.Datei] {
+				return nil, errors.New("Manifest: Kampagne verweist auf unbekannte Datei")
+			}
+		case "fokus":
+			if c.Spielplan == nil {
+				return nil, errors.New("Manifest: Kampagne mit Vorlage ohne Spielplan")
+			}
+		default:
+			return nil, fmt.Errorf("Manifest: Kampagnen-Inhalt %q wird nicht unterstützt", k.Inhalt.Art)
+		}
+		kampagnen[k.ID] = true
+	}
 	for _, p := range c.Playlists {
 		for _, f := range p.Folien {
+			if f.Art == "kampagne" {
+				if f.Datei != "" || !kampagnen[f.Kampagne] {
+					return nil, errors.New("Manifest: Kampagnen-Folie ohne Kampagne")
+				}
+				continue
+			}
 			if f.Art == "vorlage" {
 				if f.Datei != "" {
 					return nil, errors.New("Manifest: Vorlagen-Folie mit Datei")

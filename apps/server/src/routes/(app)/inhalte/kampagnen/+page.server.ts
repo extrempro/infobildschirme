@@ -6,8 +6,9 @@ import {
   kampagnenKuerzel,
   listKampagnen,
   pruefDaten,
+  verteilungsstand,
 } from '#lib/server/kampagnen.ts';
-import { letzterTag } from '#lib/kampagnen-text.ts';
+import { letzterTag } from '@infobildschirme/manifest';
 import type { PageServerLoad } from './$types';
 
 // Campaigns (spec 7.5): period, versions, rights, warnings per campaign.
@@ -15,6 +16,10 @@ export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'inhalte');
   const kampagnen = await mitInhaltsKontext(a, async (c) => {
     const liste = await listKampagnen(c);
+    const stand = await verteilungsstand(
+      c,
+      liste.filter((k) => k.status === 'veroeffentlicht').map((k) => k.id),
+    );
     return Promise.all(
       liste.map(async (k) => {
         const h = k.status === 'beendet' ? [] : kampagnePruefen(k, await pruefDaten(c, k));
@@ -33,6 +38,7 @@ export const load: PageServerLoad = async ({ locals }) => {
           fehler: h.filter((x) => x.schwere === 'fehler').length,
           warnungen: h.filter((x) => x.schwere === 'warnung').length,
           aktiv_ab: k.aktiv_ab,
+          verteilt: stand.get(k.id) ?? null,
         };
       }),
     );

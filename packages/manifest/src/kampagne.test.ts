@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { einblendungAusTerminen, endeGrund, letzterTag, ortsTag } from './kampagnen-text.ts';
+import {
+  einblendungAusTerminen,
+  endeGrund,
+  kampagneLaeuft,
+  kampagnenPlaetze,
+  letzterTag,
+  ortsTag,
+} from './kampagne.ts';
 
 const t = (
   beginn: string,
@@ -85,5 +92,50 @@ describe('letzterTag und endeGrund', () => {
     expect(letzterTag(null, null, null)).toBeNull();
     expect(endeGrund(null, null, null)).toBeNull();
     expect(endeGrund('2027-03-01', '2027-03-01', '2027-03-01')).toBe('ende');
+  });
+});
+
+describe('kampagneLaeuft', () => {
+  const k = {
+    ab: '2027-01-13T00:00:00.000Z',
+    von: '2027-01-13',
+    bis: '2027-01-20' as string | null,
+    tageszeit: 'ganztags' as 'ganztags' | 'ab16' | 'vor_vorstellung',
+  };
+  const um = (s: string) => new Date(s);
+  it('ab dem Veröffentlichen und im Zeitraum (Ortszeit)', () => {
+    expect(kampagneLaeuft(k, [], um('2027-01-12T23:30:00Z'))).toBe(false);
+    expect(
+      kampagneLaeuft({ ...k, ab: '2027-01-14T00:00:00.000Z' }, [], um('2027-01-13T12:00:00Z')),
+    ).toBe(false);
+    expect(kampagneLaeuft(k, [], um('2027-01-13T12:00:00Z'))).toBe(true);
+    expect(kampagneLaeuft(k, [], um('2027-01-20T22:30:00Z'))).toBe(true);
+    expect(kampagneLaeuft(k, [], um('2027-01-20T23:30:00Z'))).toBe(false);
+    expect(kampagneLaeuft({ ...k, bis: null }, [], um('2027-06-01T12:00:00Z'))).toBe(true);
+  });
+  it('ab 16 Uhr', () => {
+    const a = { ...k, tageszeit: 'ab16' as const };
+    expect(kampagneLaeuft(a, [], um('2027-01-14T14:59:00Z'))).toBe(false);
+    expect(kampagneLaeuft(a, [], um('2027-01-14T15:00:00Z'))).toBe(true);
+  });
+  it('2 Stunden vor einer Vorstellung', () => {
+    const v = { ...k, tageszeit: 'vor_vorstellung' as const };
+    const termine = [{ beginn: '2027-01-14T18:00:00Z' }];
+    expect(kampagneLaeuft(v, termine, um('2027-01-14T15:59:00Z'))).toBe(false);
+    expect(kampagneLaeuft(v, termine, um('2027-01-14T16:00:00Z'))).toBe(true);
+    expect(kampagneLaeuft(v, termine, um('2027-01-14T18:00:00Z'))).toBe(false);
+  });
+});
+
+describe('kampagnenPlaetze', () => {
+  it('jede n-te Folie', () => {
+    expect(kampagnenPlaetze(6, 3)).toEqual([1, 3, 5]);
+    expect(kampagnenPlaetze(4, 2)).toEqual([0, 1, 2, 3]);
+    expect(kampagnenPlaetze(8, 5)).toEqual([3, 7]);
+  });
+  it('mindestens einmal je Runde, leer ohne Folien', () => {
+    expect(kampagnenPlaetze(1, 5)).toEqual([0]);
+    expect(kampagnenPlaetze(3, 5)).toEqual([2]);
+    expect(kampagnenPlaetze(0, 3)).toEqual([]);
   });
 });

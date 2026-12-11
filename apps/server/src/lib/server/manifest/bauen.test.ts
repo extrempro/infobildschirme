@@ -11,6 +11,7 @@ import {
   terminHinweis,
   type AusnahmeZeile,
   type Bestand,
+  type KampagneZeile,
 } from './bauen.ts';
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -130,7 +131,7 @@ describe('manifestFuer', () => {
     });
     expect(quer.abschaltzeit).toEqual({ aus_ab: '23:00', an_um: '06:00', wochenende: true });
     expect(
-      quer.playlists[0]!.folien.map((f) => [f.art === 'vorlage' ? null : f.datei, f.dauer_ms]),
+      quer.playlists[0]!.folien.map((f) => ['datei' in f ? f.datei : null, f.dauer_ms]),
     ).toEqual([
       [SHA('a'), 8000],
       [SHA('c'), 12_345],
@@ -143,7 +144,7 @@ describe('manifestFuer', () => {
     expect(hoch.bildschirm.drehung).toBe(270);
     expect('drehung' in quer.bildschirm).toBe(false);
     expect(hoch.abschaltzeit).toBeNull();
-    expect(hoch.playlists[0]!.folien.map((f) => (f.art === 'vorlage' ? null : f.datei))).toEqual([
+    expect(hoch.playlists[0]!.folien.map((f) => ('datei' in f ? f.datei : null))).toEqual([
       SHA('b'),
     ]);
   });
@@ -324,6 +325,162 @@ describe('Vorlagen im Manifest', () => {
     expect(m.spielplan!.produktionen.map((p) => p.id).sort()).toEqual([PROD, ANDERE].sort());
   });
 
+  describe('Kampagnen', () => {
+    const K = ID(70);
+    const datei = (c: string, mime: 'image/webp' | 'video/mp4', dauer: number | null = null) => ({
+      sha256: SHA(c),
+      groesse: 7,
+      mime,
+      art: mime === 'video/mp4' ? ('video' as const) : ('bild' as const),
+      dauer_ms: dauer,
+    });
+    function mitKampagne(z: Partial<KampagneZeile> = {}): Bestand {
+      const b = mitVorlagen();
+      b.vorlagen = [];
+      b.kampagnen = [
+        {
+          id: K,
+          nummer: 1,
+          produktion_id: PROD,
+          gruppen: [ID(10)],
+          haeufigkeit: 2,
+          tageszeit: 'ab16',
+          aktiv_ab: '2027-01-14T00:00:00.000Z',
+          start: '2027-01-13',
+          ende: null,
+          rechte_bis: '2027-03-01',
+          letzte_vorstellung: '2027-02-10',
+          hochformat: 'ausschnitt',
+          einblendung: 'termine',
+          einblendung_text: null,
+          kartenstatus: true,
+          quer: datei('7', 'video/mp4', 30_000),
+          quer_hoch: datei('8', 'video/mp4', 30_000),
+          hoch: null,
+          termine: [
+            {
+              beginn: '2027-01-20T18:00:00.000Z',
+              terminart: 'Premiere',
+              kartenstatus: 'Restkarten',
+            },
+          ],
+          ...z,
+        },
+      ];
+      return b;
+    }
+
+    it('belegt jede n-te Folie der Standard-Playlists, mit Datei je Ausrichtung', () => {
+      const b = mitKampagne();
+      const quer = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+      expect(quer.playlists[0]!.folien.map((f) => f.art)).toEqual([
+        'bild',
+        'kampagne',
+        'video',
+        'kampagne',
+      ]);
+      expect(quer.kampagnen).toEqual([
+        {
+          id: K,
+          ab: '2027-01-14T00:00:00.000Z',
+          von: '2027-01-13',
+          bis: '2027-02-10',
+          tageszeit: 'ab16',
+          inhalt: { art: 'video', datei: SHA('7') },
+          einblendung: { art: 'termine', kartenstatus: true },
+          termine: [
+            {
+              beginn: '2027-01-20T18:00:00.000Z',
+              terminart: 'Premiere',
+              kartenstatus: 'Restkarten',
+            },
+          ],
+        },
+      ]);
+      expect(quer.dateien.map((d) => d.sha256)).toContain(SHA('7'));
+      const f = quer.playlists[0]!.folien[1]!;
+      expect(f.art === 'kampagne' && f.dauer_ms).toBe(30_000);
+      // portrait: the cut of the landscape video
+      const hoch = manifestPruefen(manifestFuer(b.bildschirme[1]!, b));
+      expect(hoch.kampagnen![0]!.inhalt).toEqual({ art: 'video', datei: SHA('8') });
+    });
+
+    it('Hochformat: eigene Datei, Fokus-Vorlage oder nicht zeigen', () => {
+      const hochVon = (z: Partial<KampagneZeile>) => {
+        const b = mitKampagne(z);
+        return manifestPruefen(manifestFuer(b.bildschirme[1]!, b));
+      };
+      expect(
+        hochVon({ hochformat: 'datei', hoch: datei('9', 'image/webp') }).kampagnen![0]!.inhalt,
+      ).toEqual({ art: 'bild', datei: SHA('9') });
+      const fokus = hochVon({ hochformat: 'fokus' });
+      expect(fokus.kampagnen![0]!.inhalt.art).toBe('fokus');
+      expect(fokus.spielplan!.produktionen.map((p) => p.id)).toContain(PROD);
+      const keins = hochVon({ hochformat: 'keins' });
+      expect(keins.kampagnen).toBeUndefined();
+      expect(keins.playlists[0]!.folien.some((f) => f.art === 'kampagne')).toBe(false);
+      // file still converting: left out
+      expect(hochVon({ quer_hoch: null }).kampagnen).toBeUndefined();
+    });
+
+    it('Bild 10 s, eigener Text, eigenes Ende vor der letzten Vorstellung', () => {
+      const b = mitKampagne({
+        quer: datei('7', 'image/webp'),
+        einblendung: 'text',
+        einblendung_text: 'Tickets an der Kasse',
+        ende: '2027-01-31',
+        haeufigkeit: 5,
+      });
+      const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+      expect(m.kampagnen![0]).toMatchObject({
+        bis: '2027-01-31',
+        inhalt: { art: 'bild', datei: SHA('7') },
+        einblendung: { art: 'text', text: 'Tickets an der Kasse' },
+      });
+      // two slides, every 5th: once per round
+      expect(m.playlists[0]!.folien.filter((f) => f.art === 'kampagne')).toHaveLength(1);
+      expect(m.playlists[0]!.folien.find((f) => f.art === 'kampagne')!.dauer_ms).toBe(10_000);
+    });
+
+    it('nicht in Sonder-Playlists, nicht in anderen Gruppen, nicht für ältere Player', () => {
+      const b = mitKampagne();
+      b.eintraege[0] = { ...b.eintraege[0]!, art: 'sonder', datum: '2027-01-20', tage: null };
+      expect(
+        manifestFuer(b.bildschirme[0]!, b).playlists[0]!.folien.some((f) => f.art === 'kampagne'),
+      ).toBe(false);
+      const andere = mitKampagne({ gruppen: [ID(11)] });
+      expect(manifestFuer(andere.bildschirme[0]!, andere).kampagnen).toBeUndefined();
+      const alt = mitKampagne();
+      const m = manifestFuer(
+        { ...alt.bildschirme[0]!, player_version: 'infobildschirme-agent/0.37.0' },
+        alt,
+      );
+      expect(m.kampagnen).toBeUndefined();
+      expect(m.playlists[0]!.folien.some((f) => f.art === 'kampagne')).toBe(false);
+    });
+
+    it('die automatische Auswahl überspringt Produktionen mit Kampagne in der Gruppe', () => {
+      const b = mitKampagne();
+      b.vorlagen = [
+        {
+          playlist_id: ID(30),
+          position: 5,
+          id: ID(44),
+          vorlage: 'auswahl',
+          dauer_ms: 10_000,
+          einstellungen: { anzahl: 5, tage: 30 },
+        },
+      ];
+      const fokus = (m: ReturnType<typeof manifestFuer>) =>
+        m.playlists[0]!.folien.flatMap((f) =>
+          f.art === 'vorlage' && f.vorlage === 'fokus' ? [f.produktion] : [],
+        );
+      expect(fokus(manifestFuer(b.bildschirme[0]!, b))).toEqual([ANDERE]);
+      const alt = { ...b.bildschirme[0]!, player_version: 'infobildschirme-agent/0.37.0' };
+      expect(fokus(manifestFuer(alt, b))).toEqual([PROD, ANDERE]);
+    });
+  });
+
   it('reiht Vorlagen nach Position ein und baut den Schnappschuss je Bildschirm', () => {
     const b = mitVorlagen();
     const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
@@ -467,7 +624,18 @@ describe('Manifest je Player-Version', () => {
       ausnahmen = eintragsarten,
       darstellung = ausnahmen,
       reihe = darstellung,
-    ) => ({ vorlagen, drehung, update, notfall, eintragsarten, ausnahmen, darstellung, reihe });
+      kampagnen = reihe,
+    ) => ({
+      vorlagen,
+      drehung,
+      update,
+      notfall,
+      eintragsarten,
+      ausnahmen,
+      darstellung,
+      reihe,
+      kampagnen,
+    });
     expect(k(null)).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.6.0')).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.7.1')).toEqual(f(true, false, false, false, false));
@@ -480,7 +648,10 @@ describe('Manifest je Player-Version', () => {
     expect(k('infobildschirme-agent/0.28.0')).toEqual(
       f(true, true, true, true, true, true, true, false),
     );
-    expect(k('infobildschirme-agent/0.33.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/0.33.0')).toEqual(
+      f(true, true, true, true, true, true, true, true, false),
+    );
+    expect(k('infobildschirme-agent/0.38.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/1.0.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/dev')).toEqual(f(true, true, true, true, true));
   });

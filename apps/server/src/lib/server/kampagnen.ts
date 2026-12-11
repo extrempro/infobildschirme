@@ -4,7 +4,7 @@
 // publishing and ending. Every query runs with the area context (RLS on kampagnen).
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
-import { EINBLENDUNG_MAX, endeGrund, letzterTag, ortsTag } from '../kampagnen-text.ts';
+import { EINBLENDUNG_MAX, endeGrund, letzterTag, ortsTag } from '@infobildschirme/manifest';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
 import { InhaltFehler } from './inhalte.ts';
@@ -589,6 +589,31 @@ export async function kampagnenBeenden(c: Pool | PoolClient, jetzt = new Date())
     n += 1;
   }
   return n;
+}
+
+/**
+ * Distribution of published campaigns (spec 7.5, „bereit auf 17 von 18“): screens of their
+ * groups, and those whose player runs the current manifest that contains the campaign (the
+ * player switches only when all files are complete).
+ */
+export async function verteilungsstand(
+  c: PoolClient,
+  ids: string[],
+): Promise<Map<string, { bereit: number; gesamt: number }>> {
+  const r = await c.query<{ id: string; bereit: number; gesamt: number }>(
+    `SELECT k.id,
+            count(b.id)::int AS gesamt,
+            count(b.id) FILTER (
+              WHERE m.version = b.messwerte->>'manifest_version'
+                AND strpos(m.inhalt, k.id::text) > 0)::int AS bereit
+       FROM kampagnen k
+       LEFT JOIN bildschirme b ON b.gruppe_id = ANY (k.gruppen) AND b.ausgemustert_am IS NULL
+       LEFT JOIN manifeste m ON m.bildschirm_id = b.id
+      WHERE k.id = ANY ($1::uuid[])
+      GROUP BY k.id`,
+    [ids],
+  );
+  return new Map(r.rows.map((x) => [x.id, { bereit: x.bereit, gesamt: x.gesamt }]));
 }
 
 export interface ProduktionFuerKampagne {
