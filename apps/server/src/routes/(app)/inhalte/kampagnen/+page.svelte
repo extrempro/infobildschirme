@@ -1,13 +1,13 @@
 <script lang="ts">
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import { onMount } from 'svelte';
   import { datum } from '#lib/format.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
 
-  onMount(() => {
+  afterNavigate(() => {
     const p = page.url.searchParams;
     if (p.has('geloescht')) toast.show('Entwurf gelöscht.');
     if (p.has('beendet')) toast.show('Kampagne beendet.');

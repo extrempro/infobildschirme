@@ -1,13 +1,13 @@
 <script lang="ts">
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import { onMount } from 'svelte';
   import { AUSRICHTUNG_TEXT, dauerText } from '#lib/inhalte-text.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
 
-  onMount(() => {
+  afterNavigate(() => {
     if (page.url.searchParams.has('geloescht')) toast.show('Playlist gelöscht.');
   });
 </script>

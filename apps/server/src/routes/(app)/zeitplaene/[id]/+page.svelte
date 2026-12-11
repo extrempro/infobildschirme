@@ -119,7 +119,7 @@
 <section class="karte" aria-labelledby="reise-titel">
   <h2 id="reise-titel">Zeitreise</h2>
   <p class="sg-meta unter-titel">Was läuft zu einem Zeitpunkt – und welche Ebene entscheidet.</p>
-  <form method="GET" class="formular-zeile">
+  <form method="GET" data-sveltekit-replacestate class="formular-zeile">
     <input type="hidden" name="woche" value={data.montag} />
     <div class="sg-field" class:sg-field--error={!!data.reise.fehler}>
       <label class="sg-field__label" for="reise-datum">Datum</label>

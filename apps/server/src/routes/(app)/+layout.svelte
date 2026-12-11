@@ -2,10 +2,13 @@
   import { page } from '$app/state';
   import Disclosure from '#lib/components/Disclosure.svelte';
   import { activeItem, currentSub } from '#lib/nav.ts';
+  import { seiteBleiben } from '#lib/seite-bleiben.ts';
   import type { Snippet } from 'svelte';
   import type { LayoutData } from './$types';
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
+
+  seiteBleiben();
 
   const pathname = $derived(page.url.pathname);
   const aktiv = $derived(activeItem(data.nav, pathname));

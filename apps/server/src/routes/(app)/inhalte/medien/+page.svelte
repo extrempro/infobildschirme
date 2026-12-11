@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { invalidateAll } from '$app/navigation';
+  import { invalidateAll, afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy } from 'svelte';
   import {
     ART_KLASSE,
     ART_TEXT,
@@ -27,7 +27,7 @@
 
   let { data }: { data: PageData } = $props();
 
-  onMount(() => {
+  afterNavigate(() => {
     if (page.url.searchParams.has('geloescht')) toast.show('Medium gelöscht.');
   });
 

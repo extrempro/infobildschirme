@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.43.0] – 2026-12-11
+
+### Geändert
+
+- **Kein Sprung nach oben:** Filtern, Blättern, Reiter und Bestätigungen bleiben an der Stelle der Seite, der Fokus bleibt am Knopf oder Link. Bestätigungen und weitere Formulare (Notfall, Sammelaktion der Flotte, Koppeln) laden die Seite nicht mehr neu. Filter legen keinen eigenen Eintrag im Browserverlauf an.
+
 ## [0.42.0] – 2026-12-11
 
 ### Hinzugefügt

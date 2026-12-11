@@ -1,8 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { invalidateAll, afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import { onMount } from 'svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import {
     ART_KLASSE,
@@ -19,7 +18,7 @@
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const p = $derived(data.playlist);
 
-  onMount(() => {
+  afterNavigate(() => {
     if (page.url.searchParams.has('neu')) toast.show('Playlist angelegt.');
     const v = page.url.searchParams.get('vorlage');
     if (v === 'neu') toast.show('Folie hinzugefügt.');

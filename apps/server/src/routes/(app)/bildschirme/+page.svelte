@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import { onMount } from 'svelte';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import { datumZeit } from '#lib/format.ts';
   import { toast } from '#lib/toast.svelte.ts';
@@ -18,7 +18,7 @@
   const gross = (id: string) =>
     `/bildschirme/${id}/gross${data.gruppe ? `?gruppe=${data.gruppe}` : ''}`;
 
-  onMount(() => {
+  afterNavigate(() => {
     if (page.url.searchParams.has('ausgemustert')) toast.show('Bildschirm ausgemustert.');
   });
 </script>

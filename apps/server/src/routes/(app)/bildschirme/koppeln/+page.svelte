@@ -89,7 +89,14 @@
 
   <section class="karte" aria-labelledby="angaben-titel">
     <h2 id="angaben-titel">3. Bildschirm anlegen</h2>
-    <form method="POST" action="?/koppeln" class="formular">
+    <form
+      method="POST"
+      action="?/koppeln"
+      class="formular"
+      use:enhance={() =>
+        ({ update }) =>
+          update({ reset: false })}
+    >
       <input type="hidden" name="kopplung" value={geraet.kopplung} />
       <div class="formular-zeile">
         <div class="sg-field" class:sg-field--error={feld === 'name'}>
