@@ -8,8 +8,13 @@ export const TERMINE_ALLE = 60;
 
 export const VORLAGEN = {
   fokus: 'Produktion im Fokus',
+  auswahl: 'Produktionen im Fokus (automatisch)',
   heute: 'Heute im Spielplan',
 } as const;
+
+/** Window of the automatic selection in days (the manifest's snapshot has 30). */
+export const AUSWAHL_TAGE = [7, 14, 30] as const;
+export const AUSWAHL_MAX = 20;
 export type VorlageArt = keyof typeof VORLAGEN;
 
 const optionalText = (max: number, name: string) =>
@@ -33,13 +38,51 @@ export const fokusSchema = z.object({
   untertitel: optionalText(120, 'Der eigene Untertitel'),
 });
 
+const termineSchema = z.coerce
+  .number()
+  .int()
+  .refine((n) => (n >= 0 && n <= 5) || n === TERMINE_ALLE, 'Wähle 0 bis 5 Termine oder „alle“.');
+
+/** Lists of the form: trimmed, without empties and doubles. */
+const liste = (max: number, name: string) =>
+  z
+    .array(z.string().trim().max(200, `${name}: höchstens 200 Zeichen.`))
+    .max(max, `${name}: höchstens ${max}.`)
+    .transform((l) => [...new Set(l.filter((x) => x !== ''))]);
+
+/**
+ * Automatic selection (spec 7.4): per screen the next productions of its display groups that
+ * match venue and division in the window, one "Fokus" slide each, built with the manifest.
+ */
+export const auswahlSchema = z.object({
+  vorlage: z.literal('auswahl'),
+  spielstaetten: liste(50, 'Spielstätten'),
+  sparten: liste(50, 'Sparten'),
+  anzahl: z.coerce
+    .number()
+    .int('Wähle eine ganze Zahl.')
+    .min(1, 'Wähle mindestens 1 Produktion.')
+    .max(AUSWAHL_MAX, `Höchstens ${AUSWAHL_MAX} Produktionen.`),
+  tage: z.coerce
+    .number()
+    .refine((n) => (AUSWAHL_TAGE as readonly number[]).includes(n), 'Wähle einen Zeitraum.'),
+  ausschliessen: z.array(z.uuid('Unbekannte Produktion.')).max(200),
+  termine: termineSchema,
+  bild: z.boolean(),
+  besetzung: z.boolean(),
+});
+
 export const heuteSchema = z.object({
   vorlage: z.literal('heute'),
   spielstaette: optionalText(200, 'Die Spielstätte'),
   leer: z.enum(['hinweis', 'ueberspringen'], 'Wähle, was ohne Vorstellungen geschieht.'),
 });
 
-export const vorlageSchema = z.discriminatedUnion('vorlage', [fokusSchema, heuteSchema]);
+export const vorlageSchema = z.discriminatedUnion('vorlage', [
+  fokusSchema,
+  auswahlSchema,
+  heuteSchema,
+]);
 export type VorlageEinstellungen = z.infer<typeof vorlageSchema>;
 
 /** Reads the settings from the form of the template page. */
@@ -57,6 +100,20 @@ export function ausFormular(art: VorlageArt, form: FormData): VorlageEinstellung
       untertitel: wert('untertitel'),
     });
   }
+  if (art === 'auswahl') {
+    const alle = (n: string) => form.getAll(n).map((x) => String(x));
+    return auswahlSchema.parse({
+      vorlage: 'auswahl',
+      spielstaetten: alle('spielstaetten'),
+      sparten: alle('sparten'),
+      anzahl: wert('anzahl'),
+      tage: wert('tage'),
+      ausschliessen: alle('ausschliessen'),
+      termine: wert('termine'),
+      bild: form.get('bild') === 'ja',
+      besetzung: form.get('besetzung') === 'ja',
+    });
+  }
   return heuteSchema.parse({
     vorlage: 'heute',
     spielstaette: wert('spielstaette'),
@@ -67,26 +124,49 @@ export function ausFormular(art: VorlageArt, form: FormData): VorlageEinstellung
 /** Stored settings as form values (with defaults for missing ones). */
 export function formularWerte(art: VorlageArt, e: Record<string, unknown> = {}) {
   const text = (x: unknown) => (typeof x === 'string' ? x : '');
-  return art === 'fokus'
-    ? {
-        produktion: text(e.produktion),
-        // New slides show all dates (decision 12/2026); older ones keep their number.
-        termine: typeof e.termine === 'number' ? e.termine : TERMINE_ALLE,
-        bild: e.bild !== false,
-        besetzung: e.besetzung !== false,
-        leer: e.leer === 'zeigen' ? 'zeigen' : 'ueberspringen',
-        titel: text(e.titel),
-        untertitel: text(e.untertitel),
-        spielstaette: '',
-      }
-    : {
-        produktion: '',
-        termine: TERMINE_ALLE,
-        bild: true,
-        besetzung: true,
-        leer: e.leer === 'ueberspringen' ? 'ueberspringen' : 'hinweis',
-        titel: '',
-        untertitel: '',
-        spielstaette: text(e.spielstaette),
-      };
+  const texte = (x: unknown) =>
+    Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string') : [];
+  const grund = {
+    produktion: '',
+    // New slides show all dates (decision 12/2026); older ones keep their number.
+    termine: typeof e.termine === 'number' ? e.termine : TERMINE_ALLE,
+    bild: e.bild !== false,
+    besetzung: e.besetzung !== false,
+    leer: 'ueberspringen',
+    titel: '',
+    untertitel: '',
+    spielstaette: '',
+    spielstaetten: [] as string[],
+    sparten: [] as string[],
+    anzahl: 10,
+    tage: 30,
+    ausschliessen: [] as string[],
+  };
+  if (art === 'fokus') {
+    return {
+      ...grund,
+      produktion: text(e.produktion),
+      leer: e.leer === 'zeigen' ? 'zeigen' : 'ueberspringen',
+      titel: text(e.titel),
+      untertitel: text(e.untertitel),
+    };
+  }
+  if (art === 'auswahl') {
+    return {
+      ...grund,
+      spielstaetten: texte(e.spielstaetten),
+      sparten: texte(e.sparten),
+      anzahl: typeof e.anzahl === 'number' ? e.anzahl : 10,
+      tage: typeof e.tage === 'number' ? e.tage : 30,
+      ausschliessen: texte(e.ausschliessen),
+    };
+  }
+  return {
+    ...grund,
+    termine: TERMINE_ALLE,
+    bild: true,
+    besetzung: true,
+    leer: e.leer === 'ueberspringen' ? 'ueberspringen' : 'hinweis',
+    spielstaette: text(e.spielstaette),
+  };
 }

@@ -1,6 +1,7 @@
 import { manifestPruefen } from '@infobildschirme/manifest';
 import { describe, expect, it } from 'vitest';
 import {
+  auswahlFolien,
   ausnahmenFuer,
   faehigkeiten,
   notfallFuer,
@@ -249,6 +250,7 @@ describe('Vorlagen im Manifest', () => {
           hinweis: null,
           terminart: 'Premiere',
           anzeigegruppen: ['Anzeigegruppe 1'],
+          tag: 0,
         },
         {
           id: '201',
@@ -260,6 +262,7 @@ describe('Vorlagen im Manifest', () => {
           hinweis: null,
           terminart: 'Vorstellung',
           anzeigegruppen: ['Anzeigegruppe 1', 'Anzeigegruppe 2'],
+          tag: 1,
         },
         {
           id: '202',
@@ -271,11 +274,55 @@ describe('Vorlagen im Manifest', () => {
           hinweis: null,
           terminart: null,
           anzeigegruppen: ['Anzeigegruppe 2'],
+          tag: 2,
         },
       ],
     };
     return b;
   }
+
+  it('automatische Auswahl: nächste Produktionen des Bildschirms nach Kriterien', () => {
+    const b = mitVorlagen();
+    const v = (e: Record<string, unknown>) => ({
+      playlist_id: ID(30),
+      position: 5,
+      id: ID(44),
+      vorlage: 'auswahl' as const,
+      dauer_ms: 10_000,
+      einstellungen: { anzahl: 5, tage: 30, termine: 60, bild: true, besetzung: true, ...e },
+    });
+    const gruppen = ['Anzeigegruppe 1'];
+    const wahl = (e: Record<string, unknown>) =>
+      auswahlFolien(v(e), b.spielplan, gruppen).map((f) =>
+        f.vorlage === 'fokus' ? f.produktion : '',
+      );
+    expect(wahl({})).toEqual([PROD, ANDERE]);
+    expect(wahl({ spielstaetten: ['Großes Haus'] })).toEqual([PROD]);
+    expect(wahl({ sparten: ['Sparte A'] })).toEqual([PROD]);
+    expect(wahl({ ausschliessen: [PROD] })).toEqual([ANDERE]);
+    expect(wahl({ anzahl: 1 })).toEqual([PROD]);
+    expect(wahl({ tage: 1 })).toEqual([PROD]);
+    // only the display groups of the screen
+    expect(auswahlFolien(v({}), b.spielplan, ['Anzeigegruppe 2']).map((f) => f.id)).toHaveLength(1);
+    expect(auswahlFolien(v({}), null, gruppen)).toEqual([]);
+
+    // in the manifest: in place of the selection, stable ids, both productions in the snapshot
+    b.vorlagen.push(v({}));
+    const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+    const folien = m.playlists[0]!.folien;
+    expect(
+      folien
+        .slice(-2)
+        .map((f) => (f.art === 'vorlage' && f.vorlage === 'fokus' ? f.produktion : '')),
+    ).toEqual([PROD, ANDERE]);
+    expect(
+      manifestFuer(b.bildschirme[0]!, b)
+        .playlists[0]!.folien.slice(-2)
+        .map((f) => f.id),
+    ).toEqual(folien.slice(-2).map((f) => f.id));
+    expect(new Set(folien.map((f) => f.id)).size).toBe(folien.length);
+    expect(m.spielplan!.produktionen.map((p) => p.id).sort()).toEqual([PROD, ANDERE].sort());
+  });
 
   it('reiht Vorlagen nach Position ein und baut den Schnappschuss je Bildschirm', () => {
     const b = mitVorlagen();

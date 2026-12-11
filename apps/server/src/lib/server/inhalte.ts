@@ -14,7 +14,7 @@ import type { PoolClient } from 'pg';
 import { tageText } from '../inhalte-text.ts';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
-import type { VorlageEinstellungen } from './vorlagen.ts';
+import type { VorlageArt, VorlageEinstellungen } from './vorlagen.ts';
 
 /** Error with a message for the editors. */
 export class InhaltFehler extends Error {}
@@ -316,7 +316,7 @@ export interface FolieZeile {
   hochformat: boolean;
   querformat: boolean;
   video_dauer_ms: number | null;
-  vorlage: 'fokus' | 'heute' | null;
+  vorlage: 'fokus' | 'heute' | 'auswahl' | null;
   einstellungen: Record<string, unknown>;
   /** Template "Fokus": title of the production; null = no longer in the API. */
   produktion: string | null;
@@ -637,8 +637,8 @@ export async function getVorlage(
   c: PoolClient,
   playlistId: string,
   folieId: string,
-): Promise<{ vorlage: 'fokus' | 'heute'; einstellungen: Record<string, unknown> } | null> {
-  const r = await c.query<{ vorlage: 'fokus' | 'heute'; einstellungen: Record<string, unknown> }>(
+): Promise<{ vorlage: VorlageArt; einstellungen: Record<string, unknown> } | null> {
+  const r = await c.query<{ vorlage: VorlageArt; einstellungen: Record<string, unknown> }>(
     `SELECT f.vorlage, f.einstellungen FROM folien f
        JOIN playlist_folien pf ON pf.folie_id = f.id AND pf.playlist_id = $1
       WHERE f.id = $2 AND f.art = 'vorlage'`,

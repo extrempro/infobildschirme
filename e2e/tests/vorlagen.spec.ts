@@ -85,6 +85,51 @@ test.describe('Vorlagen in Playlists', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
+  test('Redaktion legt eine automatische Auswahl an und ändert sie', async ({ page }) => {
+    await ssoLogin(page, 'redaktion');
+    const name = `Auswahl ${rand()}`;
+    await page.goto('/inhalte/playlists/neu');
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Weiter: Folien' }).click();
+    await page.getByRole('link', { name: 'Produktionen im Fokus (automatisch)' }).click();
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Neue Folie: Produktionen im Fokus (automatisch)',
+      }),
+    ).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+
+    const anzahl = page.getByLabel('Höchstens so viele Produktionen');
+    await anzahl.fill('0');
+    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await expect(anzahl).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText('Wähle mindestens 1 Produktion.')).toBeVisible();
+
+    await anzahl.fill('3');
+    const orte = page.getByRole('group', { name: 'Spielstätten' });
+    const ort = (await orte.getByRole('checkbox').first().getAttribute('value'))!;
+    await orte.getByRole('checkbox').first().check();
+    await page.getByLabel('Nächste Vorstellung innerhalb von').selectOption('14');
+    await page.getByText(/^Produktionen ausschließen/).click();
+    await page.getByRole('checkbox', { name: /Produktion X/ }).check();
+    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Folie hinzugefügt.' })).toBeVisible();
+    const zeile = page.getByRole('row', {
+      name: new RegExp(`Produktionen im Fokus \\(automatisch\\): bis zu 3 · ${ort} · 14 Tage`),
+    });
+    await expect(zeile).toBeVisible();
+
+    await zeile.getByRole('link', { name: /Produktionen im Fokus/ }).click();
+    await expect(page.getByLabel('Höchstens so viele Produktionen')).toHaveValue('3');
+    await expect(
+      page.getByRole('group', { name: 'Spielstätten' }).getByRole('checkbox', { name: ort }),
+    ).toBeChecked();
+    await expect(page.getByText('Produktionen ausschließen (1)')).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: /Produktion X/ })).toBeChecked();
+    await expectNoSeriousA11yViolations(page);
+  });
+
   test('Gruppe ohne Anzeigegruppen: Prüfung und Playlist warnen', async ({ page }, info) => {
     test.setTimeout(90_000);
     const gruppe = await gruppeAnlegen(page, info.project.name);

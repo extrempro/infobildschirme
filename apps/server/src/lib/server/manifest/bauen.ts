@@ -91,7 +91,7 @@ interface VorlageZeile {
   playlist_id: string;
   position: number;
   id: string;
-  vorlage: 'fokus' | 'heute';
+  vorlage: 'fokus' | 'heute' | 'auswahl';
   dauer_ms: number;
   einstellungen: Record<string, unknown>;
 }
@@ -122,6 +122,8 @@ interface TerminZeile {
   hinweis: string | null;
   terminart: string | null;
   anzeigegruppen: string[];
+  /** Day of the performance counted from today (0 = today, Europe/Berlin). */
+  tag: number;
 }
 
 export interface SpielplanBestand {
@@ -257,6 +259,7 @@ export async function bestandLaden(
                 ? [v.einstellungen.produktion]
                 : [],
             ),
+            vorlagen.rows.some((v) => v.vorlage === 'auswahl'),
           )
         : null,
     darstellung: vorlagen.rows.length > 0 ? await darstellungBestand(pool) : undefined,
@@ -328,9 +331,15 @@ async function darstellungBestand(pool: Pool): Promise<DarstellungBestand> {
 
 /**
  * Performances of the snapshot window (from today, SPIELPLAN_TAGE days) and, for productions
- * on a "Fokus" slide, all upcoming ones (at most TERMINE_MAX each, decision 12/2026).
+ * on a "Fokus" slide, all upcoming ones (at most TERMINE_MAX each, decision 12/2026). With an
+ * automatic selection (`auswahl`), all upcoming ones of every production playing in the
+ * window, because the selection happens per screen; spielplanFuer keeps only those it needs.
  */
-export async function spielplanLaden(pool: Pool, fokus: string[] = []): Promise<SpielplanBestand> {
+export async function spielplanLaden(
+  pool: Pool,
+  fokus: string[] = [],
+  auswahl = false,
+): Promise<SpielplanBestand> {
   const stand = await pool.query<{ zeit: Date | null }>(
     `SELECT max(zeit) AS zeit FROM api_abrufe
       WHERE ergebnis = 'ok' AND coalesce(neu, 0) + coalesce(geaendert, 0) + coalesce(entfernt, 0) > 0`,
@@ -339,17 +348,24 @@ export async function spielplanLaden(pool: Pool, fokus: string[] = []): Promise<
     `SELECT t.auff_nr AS id, t.produktion_id AS produktion,
             to_char(t.beginn AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS beginn,
             to_char(t.ende AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ende,
-            t.spielstaette, t.kartenstatus, t.hinweis, t.terminart, t.anzeigegruppen
-       FROM (SELECT t.*, row_number() OVER (PARTITION BY t.produktion_id ORDER BY t.beginn, t.auff_nr) AS nr
+            t.spielstaette, t.kartenstatus, t.hinweis, t.terminart, t.anzeigegruppen, t.tag
+       FROM (SELECT t.*, row_number() OVER (PARTITION BY t.produktion_id ORDER BY t.beginn, t.auff_nr) AS nr,
+                    ((t.beginn AT TIME ZONE '${ZEITZONE}')::date
+                      - (now() AT TIME ZONE '${ZEITZONE}')::date) AS tag
                FROM spielplan_termine t
               WHERE t.beginn >= (date_trunc('day', now() AT TIME ZONE '${ZEITZONE}') AT TIME ZONE '${ZEITZONE}')) t
        JOIN spielplan_produktionen p ON p.id = t.produktion_id
       WHERE p.aktiv
-        AND (t.beginn < (date_trunc('day', now() AT TIME ZONE '${ZEITZONE}') AT TIME ZONE '${ZEITZONE}')
-                        + make_interval(days => $1)
-             OR (t.produktion_id::text = ANY ($2::text[]) AND t.nr <= $3))
+        AND (t.tag < $1
+             OR (t.produktion_id::text = ANY ($2::text[]) AND t.nr <= $3)
+             OR ($4 AND t.nr <= $3 AND EXISTS (
+                   SELECT 1 FROM spielplan_termine w
+                    WHERE w.produktion_id = t.produktion_id
+                      AND w.beginn >= (date_trunc('day', now() AT TIME ZONE '${ZEITZONE}') AT TIME ZONE '${ZEITZONE}')
+                      AND (w.beginn AT TIME ZONE '${ZEITZONE}')::date
+                          < (now() AT TIME ZONE '${ZEITZONE}')::date + $1)))
       ORDER BY t.beginn, t.auff_nr`,
-    [SPIELPLAN_TAGE, fokus, TERMINE_MAX],
+    [SPIELPLAN_TAGE, fokus, TERMINE_MAX, auswahl],
   );
   const produktionen = await pool.query<
     Omit<ProduktionZeile, 'bild_quer' | 'bild_hoch'> & {
@@ -448,6 +464,7 @@ export function besetzungText(roh: ProduktionZeile['besetzung']): string | null 
 /** Settings of a template slide as stored; invalid ones are skipped (logged by the caller). */
 function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
   const e = v.einstellungen;
+  if (v.vorlage === 'auswahl') return null;
   const dauer_ms = Math.min(Math.max(v.dauer_ms, 1000), 3_600_000);
   const text = (x: unknown) => (typeof x === 'string' && x.trim() !== '' ? x.trim() : null);
   if (v.vorlage === 'fokus') {
@@ -477,6 +494,74 @@ function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
     spielstaette: text(e.spielstaette),
     leer: e.leer === 'ueberspringen' ? 'ueberspringen' : 'hinweis',
   };
+}
+
+/** For players before 0.28.0: at most 5 dates, no cast. */
+function ohneDarstellung(f: VorlageFolie): VorlageFolie {
+  if (f.vorlage !== 'fokus') return f;
+  const alt: VorlageFolie = { ...f, termine: Math.min(f.termine, 5) };
+  delete alt.besetzung;
+  return alt;
+}
+
+/** Stable UUID of a generated slide (same selection → same manifest). */
+function abgeleiteteId(...teile: string[]): string {
+  const h = createHash('sha256').update(teile.join('|')).digest('hex');
+  const variante = ((parseInt(h[16]!, 16) & 0x3) | 0x8).toString(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${variante}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/**
+ * Automatic selection (spec 7.4): the next productions this screen shows (its display
+ * groups), filtered by venue, division and window, in the order of their next performance;
+ * one "Fokus" slide each with the settings of the selection.
+ */
+export function auswahlFolien(
+  v: VorlageZeile,
+  sp: SpielplanBestand | null,
+  anzeigegruppen: string[],
+): VorlageFolie[] {
+  if (!sp) return [];
+  const e = v.einstellungen;
+  const texte = (x: unknown) =>
+    new Set(Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string') : []);
+  const orte = texte(e.spielstaetten);
+  const sparten = texte(e.sparten);
+  const aus = texte(e.ausschliessen);
+  const tage = typeof e.tage === 'number' ? Math.min(Math.max(e.tage, 1), SPIELPLAN_TAGE) : 30;
+  const anzahl =
+    typeof e.anzahl === 'number' ? Math.min(Math.max(Math.trunc(e.anzahl), 1), 20) : 10;
+  const gruppen = new Set(anzeigegruppen);
+  const sparteVon = new Map(sp.produktionen.map((p) => [p.id, p.sparte]));
+  const gewaehlt: string[] = [];
+  // termine are ordered by start: the first match per production is its next performance.
+  for (const t of sp.termine) {
+    if (gewaehlt.length >= anzahl) break;
+    if (t.tag >= tage || gewaehlt.includes(t.produktion) || aus.has(t.produktion)) continue;
+    if (!sparteVon.has(t.produktion)) continue;
+    if (!t.anzeigegruppen.some((g) => gruppen.has(g))) continue;
+    if (orte.size > 0 && (!t.spielstaette || !orte.has(t.spielstaette))) continue;
+    const sparte = sparteVon.get(t.produktion);
+    if (sparten.size > 0 && (!sparte || !sparten.has(sparte))) continue;
+    gewaehlt.push(t.produktion);
+  }
+  const dauer_ms = Math.min(Math.max(v.dauer_ms, 1000), 3_600_000);
+  return gewaehlt.map((produktion) => ({
+    id: abgeleiteteId(v.id, produktion),
+    art: 'vorlage',
+    vorlage: 'fokus',
+    dauer_ms,
+    produktion,
+    termine:
+      typeof e.termine === 'number'
+        ? Math.min(Math.max(Math.trunc(e.termine), 0), TERMINE_MAX)
+        : TERMINE_MAX,
+    besetzung: e.besetzung !== false,
+    bild: e.bild !== false,
+    leer: 'ueberspringen',
+    titel: null,
+    untertitel: null,
+  }));
 }
 
 function aufloesung(text: string, ausrichtung: 'quer' | 'hoch') {
@@ -590,14 +675,15 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
       const vorlagen: [number, Folie][] = bestand.vorlagen
         .filter((v) => kann.vorlagen && v.playlist_id === p.id)
         .flatMap((v) => {
+          if (v.vorlage === 'auswahl') {
+            return auswahlFolien(v, bestand.spielplan, b.anzeigegruppen).map(
+              (f): [number, Folie] => [v.position, kann.darstellung ? f : ohneDarstellung(f)],
+            );
+          }
           const f = vorlageFolie(v);
           if (!f) return [];
           // Older players know at most 5 dates and no cast.
-          if (f.vorlage === 'fokus' && !kann.darstellung) {
-            const alt: VorlageFolie = { ...f, termine: Math.min(f.termine, 5) };
-            delete alt.besetzung;
-            return [[v.position, alt]];
-          }
+          if (f.vorlage === 'fokus' && !kann.darstellung) return [[v.position, ohneDarstellung(f)]];
           return [[v.position, f]];
         });
       const folien = passt
@@ -778,7 +864,13 @@ function spielplanFuer(
   const vorlagen = playlists.flatMap((p) => p.folien).filter((f) => f.art === 'vorlage');
   if (vorlagen.length === 0) return null;
   const gruppen = new Set(b.anzeigegruppen);
-  const termine = (sp?.termine ?? []).filter((t) => t.anzeigegruppen.some((g) => gruppen.has(g)));
+  const aufFokus = new Set(vorlagen.flatMap((f) => (f.vorlage === 'fokus' ? [f.produktion] : [])));
+  // Beyond the window only performances of productions on a "Fokus" slide (all upcoming).
+  const termine = (sp?.termine ?? []).filter(
+    (t) =>
+      t.anzeigegruppen.some((g) => gruppen.has(g)) &&
+      (t.tag < SPIELPLAN_TAGE || aufFokus.has(t.produktion)),
+  );
   const mitBild = new Set(
     vorlagen.flatMap((f) => (f.vorlage === 'fokus' && f.bild ? [f.produktion] : [])),
   );

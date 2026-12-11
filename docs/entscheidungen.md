@@ -2,6 +2,13 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Produktionen im Fokus (automatisch)
+
+- **Eigene Vorlage statt Option an „Fokus“:** Die Einstellungen sind andere (Kriterien statt einer Produktion), die bestehenden Fokus-Folien bleiben unberührt.
+- **Auswahl auf dem Server je Bildschirm:** Der Server macht beim Bau des Manifests daraus einzelne Fokus-Folien. Ältere Player zeigen sie damit ohne Update, und jeder Bildschirm bekommt nur Produktionen seiner Anzeigegruppen.
+- **Zeitraum höchstens 30 Tage:** so weit reicht der Schnappschuss im Manifest; für die gewählten Produktionen kommen wie bei „Fokus“ alle kommenden Termine dazu (höchstens 60).
+- **Kampagnen (3.5)** folgen nach der API-Arbeit und sollen eine Produktion nicht doppelt zeigen, wenn sie auch über eine Auswahl läuft – das wird beim Entwurf der Kampagnen entschieden.
+
 ## 2026-12 – Reihe und Störer
 
 - **Felder** (abgestimmt): Reihe aus der Liste der Reihen/Festivals am Termin (erste mit Titel), Störer aus der Werbezeile am Termin, sonst aus dem Hinweis. Die Felder kamen aus einer Suche nach typischen Störer-Texten in der Antwort der API.

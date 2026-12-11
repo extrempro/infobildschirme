@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.36.0] – 2026-12-11
+
+### Hinzugefügt
+
+- **Produktionen im Fokus (automatisch):** neue Vorlage für Playlists. Sie zeigt je Bildschirm die nächsten Produktionen als eigene Fokus-Folien – wählbar nach Spielstätten, Sparten, Zeitraum (7, 14 oder 30 Tage) und Höchstzahl, mit Ausschlüssen. Die Auswahl erneuert sich mit dem Spielplan; Playlist und Prüfung warnen, wenn sie in einer Gruppe nichts findet. Funktioniert auch auf Playern ohne Update.
+
 ## [0.35.1] – 2026-12-11
 
 ### Geändert
