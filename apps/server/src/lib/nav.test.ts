@@ -17,7 +17,7 @@ describe('Navigation', () => {
   it('Inhalte und Zeitpläne für die Redaktion', () => {
     const nav = buildNav({ verwaltung: false, bildschirme: true, inhalte: true });
     expect(nav.map((i) => i.label)).toEqual(['Übersicht', 'Bildschirme', 'Inhalte', 'Zeitpläne']);
-    expect(nav[2]!.sub?.map((s) => s.label)).toEqual(['Medien', 'Playlists']);
+    expect(nav[2]!.sub?.map((s) => s.label)).toEqual(['Medien', 'Playlists', 'Kampagnen']);
   });
 
   it('Koppeln und Gruppen nur für die Verwaltung', () => {
@@ -48,5 +48,16 @@ describe('Navigation', () => {
     expect(isCurrent({ href: '/verwaltung/benutzer', label: '' }, '/verwaltung/benutzer/1')).toBe(
       true,
     );
+  });
+});
+
+describe('Kampagnen im Menü', () => {
+  it('nur mit Inhaltsrecht im Bereich „Öffentlich“', () => {
+    const sub = (kampagnen?: boolean) =>
+      buildNav({ verwaltung: false, bildschirme: false, inhalte: true, kampagnen })
+        .find((i) => i.label === 'Inhalte')!
+        .sub!.map((i) => i.label);
+    expect(sub(true)).toContain('Kampagnen');
+    expect(sub(false)).not.toContain('Kampagnen');
   });
 });

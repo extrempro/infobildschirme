@@ -185,7 +185,67 @@ export async function videoPruefen(pfad: string): Promise<Probe> {
   };
 }
 
-export async function videoUmrechnen(root: string, original: string): Promise<Ergebnis> {
+/** ffmpeg arguments for the playback format: H.264, no sound, no metadata. */
+function videoArgumente(eingang: string, filter: string, ziel: string): string[] {
+  return [
+    '-nostdin',
+    '-hide_banner',
+    '-v',
+    'error',
+    '-i',
+    eingang,
+    '-map',
+    '0:v:0',
+    '-an',
+    '-sn',
+    '-dn',
+    '-map_metadata',
+    '-1',
+    '-vf',
+    filter,
+    '-fpsmax',
+    '60',
+    '-c:v',
+    'libx264',
+    '-preset',
+    'medium',
+    '-crf',
+    '20',
+    '-profile:v',
+    'high',
+    '-pix_fmt',
+    'yuv420p',
+    '-movflags',
+    '+faststart',
+    ziel,
+  ];
+}
+
+/** Filter for the portrait cut of a landscape video around the focal point (spec 7.5). */
+export function hochFilter(
+  quelle: { breite: number; hoehe: number },
+  fokus: { x: number; y: number },
+): string {
+  const a = ausschnitt(quelle, BILDSCHIRM.hoch, fokus);
+  const gerade = (n: number) => n - (n % 2);
+  const { breite, hoehe } = BILDSCHIRM.hoch;
+  const b = Math.max(gerade(a.breite), breite);
+  const h = Math.max(gerade(a.hoehe), hoehe);
+  // Rounding down to even sizes may leave the cut 1 px outside: keep it inside the frame.
+  const links = Math.min(Math.max(a.links, 0), b - breite);
+  const oben = Math.min(Math.max(a.oben, 0), h - hoehe);
+  return `scale=${b}:${h},crop=${breite}:${hoehe}:${links}:${oben}`;
+}
+
+/**
+ * A video in its own format; with `hochAusschnitt` a landscape video also gets a portrait
+ * cut around the focal point (campaigns with „Ausschnitt“).
+ */
+export async function videoUmrechnen(
+  root: string,
+  original: string,
+  hochAusschnitt: { x: number; y: number } | null = null,
+): Promise<Ergebnis> {
   const quelle = await videoPruefen(dateiPfad(root, original));
   const art = quelle.hoehe > quelle.breite ? 'hoch' : 'quer';
   const box = BILDSCHIRM[art];
@@ -248,21 +308,42 @@ export async function videoUmrechnen(root: string, original: string): Promise<Er
       'vorschau',
     );
     const { sha256, groesse } = await dateiUebernehmen(root, ziel);
-    return {
-      original: quelle,
-      varianten: [
-        {
-          art,
-          sha256,
-          mime: 'video/mp4',
-          groesse,
-          breite: fertig.breite,
-          hoehe: fertig.hoehe,
-          dauer_ms: fertig.dauer_ms,
-        },
-        vorschau,
-      ],
-    };
+    const varianten: Variante[] = [
+      {
+        art,
+        sha256,
+        mime: 'video/mp4',
+        groesse,
+        breite: fertig.breite,
+        hoehe: fertig.hoehe,
+        dauer_ms: fertig.dauer_ms,
+      },
+      vorschau,
+    ];
+    if (hochAusschnitt && art === 'quer') {
+      const hochZiel = join(ordner, 'hoch.mp4');
+      try {
+        await ausfuehren(
+          'ffmpeg',
+          videoArgumente(dateiPfad(root, original), hochFilter(quelle, hochAusschnitt), hochZiel),
+          VIDEO_TIMEOUT_MS,
+        );
+      } catch {
+        throw new MedienFehler('Der Ausschnitt im Hochformat ließ sich nicht rechnen.');
+      }
+      const h = await videoPruefen(hochZiel);
+      const d = await dateiUebernehmen(root, hochZiel);
+      varianten.push({
+        art: 'hoch',
+        sha256: d.sha256,
+        mime: 'video/mp4',
+        groesse: d.groesse,
+        breite: h.breite,
+        hoehe: h.hoehe,
+        dauer_ms: h.dauer_ms,
+      });
+    }
+    return { original: quelle, varianten };
   } finally {
     await rm(ordner, { recursive: true, force: true });
   }

@@ -11,6 +11,8 @@ export interface NavRechte {
   verwaltung: boolean;
   bildschirme: boolean;
   inhalte: boolean;
+  /** Content rights in area „Öffentlich“ (campaigns, spec 7.5); default: with `inhalte`. */
+  kampagnen?: boolean;
 }
 
 export const MAX_HAUPTBEREICHE = 5;
@@ -33,6 +35,7 @@ export function buildNav(rechte: NavRechte): NavItem[] {
       sub: [
         { href: '/inhalte/medien', label: 'Medien' },
         { href: '/inhalte/playlists', label: 'Playlists' },
+        ...(rechte.kampagnen === false ? [] : [{ href: '/inhalte/kampagnen', label: 'Kampagnen' }]),
       ],
     });
     items.push({ href: '/zeitplaene', label: 'Zeitpläne' });

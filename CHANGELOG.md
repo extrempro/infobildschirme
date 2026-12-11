@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.37.0] – 2026-12-11
+
+### Hinzugefügt
+
+- **Kampagnen (Verwaltung):** neuer Menüpunkt „Inhalte › Kampagnen“ im Bereich Öffentlich. Ein Assistent führt in fünf Schritten durch Produktion und Zeitraum, Material (Video oder Bild im Querformat, Hochformat als eigene Datei, Ausschnitt, Fokus-Vorlage oder gar nicht, „Rechte bis“), Einblendung (Leiste unter dem Bild aus den Terminen oder eigener Text), Gruppen mit Häufigkeit und Tageszeit sowie Prüfen mit Hinweisen. Veröffentlichen sofort oder ab der nächsten Nacht, Beenden von Hand; Kampagnen enden automatisch nach der letzten Vorstellung oder am Rechte-Ende. Auf den Bildschirmen erscheinen Kampagnen mit dem nächsten Update (0.38.0).
+
+### Behoben
+
+- **Hochformat-Ausschnitt aus Videos** liegt auch nach dem Abrunden auf gerade Größen ganz im Bild.
+
 ## [0.36.1] – 2026-12-11
 
 ### Behoben
