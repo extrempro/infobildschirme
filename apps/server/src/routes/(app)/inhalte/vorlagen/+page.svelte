@@ -86,7 +86,13 @@
   </nav>
 
   <div class="haupt">
-    <form method="GET" class="karte einstellungen" data-sveltekit-keepfocus data-sveltekit-noscroll>
+    <form
+      method="GET"
+      data-sveltekit-replacestate
+      class="karte einstellungen"
+      data-sveltekit-keepfocus
+      data-sveltekit-noscroll
+    >
       <h2>{data.name}: Einstellungen</h2>
       <input type="hidden" name="v" value={data.art} />
       <input type="hidden" name="e" value="1" />

@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { enhance } from '$app/forms';
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import { onMount } from 'svelte';
   import { BEFEHL_TEXT } from '#lib/befehle.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import StatusChip from '#lib/components/StatusChip.svelte';
@@ -10,7 +11,7 @@
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  onMount(() => {
+  afterNavigate(() => {
     const n = page.url.searchParams.get('gesendet');
     if (n) toast.show(`Befehl an ${n} Player gesendet.`);
   });
@@ -160,7 +161,7 @@
         {/if}
       </span>
     </div>
-    <form method="POST" action="?/sammel" class="knoepfe">
+    <form method="POST" action="?/sammel" class="knoepfe" use:enhance>
       <input type="hidden" name="auswahl" value={data.sammel.auswahl} />
       <input type="hidden" name="aktion" value={data.sammel.aktion} />
       <a class="sg-btn sg-btn--secondary" href="/bildschirme/flotte">Abbrechen</a>
@@ -173,7 +174,7 @@
       {/if}
     </form>
   {:else}
-    <form method="GET" class="formular-zeile">
+    <form method="GET" data-sveltekit-replacestate class="formular-zeile">
       <div class="sg-field">
         <label class="sg-field__label" for="sammel-auswahl">Player</label>
         <select class="sg-field__input" id="sammel-auswahl" name="sammel">

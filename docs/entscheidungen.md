@@ -2,6 +2,13 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Kein Sprung nach oben auf derselben Seite
+
+- **Eine Regel im Layout statt Attribute an jedem Link** (`seite-bleiben.ts`): Ändert eine Navigation nur die Abfrage der aktuellen Seite (Filter, Blättern, Reiter, ein Formular, das auf dieselbe Seite zurückleitet), stellt der Layout-Code nach der Navigation Scrollposition und Fokus wieder her. Neue Seiten müssen nichts tun; eine andere Seite beginnt weiter oben, Zurück/Vor stellt SvelteKit selbst wieder her.
+- **Formulare mit `use:enhance`**, auch der Bestätigungsdialog: Ergebnis als Toast, ohne die Seite neu zu laden. Abmelden und Bereichswechsel laden bewusst neu (Sitzung und Bereichskontext ändern sich).
+- **Toasts aus der Adresse** (`?geloescht`, `?gesendet` …) nach jeder Navigation statt nur beim ersten Aufbau, sonst fehlen sie, wenn ein Formular auf dieselbe Seite zurückleitet.
+- **Filterformulare ersetzen den Verlaufseintrag** (`data-sveltekit-replacestate`): Der Zurück-Knopf führt zur vorigen Seite statt durch jeden Filter.
+
 ## 2026-12 – Hinweis für ältere Player
 
 - **Vergleich statt Liste je Folienart:** Der Worker baut das Manifest eines Bildschirms zusätzlich mit allen Fähigkeiten und vergleicht Playlists und Zeitplan. Die nötige Version ist die erste Stufe aus `AB_VERSION`, mit der beide gleich sind. So deckt der Hinweis jede künftige Fähigkeit ab, ohne dass man ihn pflegen muss.

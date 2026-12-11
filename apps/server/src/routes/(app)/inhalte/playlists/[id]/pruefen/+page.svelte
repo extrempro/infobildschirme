@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { afterNavigate } from '$app/navigation';
   import Assistent from '#lib/components/Assistent.svelte';
   import { AUSRICHTUNG_TEXT, dauerText, eintragText } from '#lib/inhalte-text.ts';
   import { toast } from '#lib/toast.svelte.ts';
@@ -7,7 +7,7 @@
 
   let { data }: { data: PageData } = $props();
   const p = $derived(data.playlist);
-  onMount(() => {
+  afterNavigate(() => {
     const n = data.zugewiesen;
     if (n > 0) toast.show(n === 1 ? '1 Gruppe zugewiesen.' : `${n} Gruppen zugewiesen.`);
   });

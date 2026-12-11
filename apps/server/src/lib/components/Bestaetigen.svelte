@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { enhance } from '$app/forms';
   import type { Snippet } from 'svelte';
 
   // Dangerous actions with confirmation (design rule): native modal dialog keeps the focus
@@ -30,7 +31,16 @@
 <dialog bind:this={dialog} aria-labelledby={`${id}-titel`} aria-describedby={`${id}-text`}>
   <h2 id={`${id}-titel`}>{titel}</h2>
   <p id={`${id}-text`}>{text}</p>
-  <form method="POST" {action} class="knoepfe">
+  <form
+    method="POST"
+    {action}
+    class="knoepfe"
+    use:enhance={() =>
+      async ({ update }) => {
+        dialog?.close();
+        await update();
+      }}
+  >
     {@render children?.()}
     <button type="button" class="sg-btn sg-btn--secondary" onclick={() => dialog?.close()}>
       Abbrechen

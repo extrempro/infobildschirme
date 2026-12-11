@@ -188,7 +188,7 @@
   {#if data.produktionen.length === 0}
     <div class="sg-notice sg-notice--info"><span>Noch keine Produktionen.</span></div>
   {:else}
-    <form method="GET" class="formular-zeile">
+    <form method="GET" data-sveltekit-replacestate class="formular-zeile">
       <div class="sg-field">
         <label class="sg-field__label" for="produktion">Produktion</label>
         <select class="sg-field__input" id="produktion" name="produktion">

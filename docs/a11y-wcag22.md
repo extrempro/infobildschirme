@@ -60,6 +60,7 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 | Menüs | Bereichsumschalter, Kontomenü, Menü am Handy | ⚠️ | Disclosure-Muster: Knopf mit `aria-expanded`/`aria-controls`, Esc schließt und gibt den Fokus zurück, Klick außerhalb schließt. Bereichswahl als Knöpfe mit `aria-pressed`. Screenreader-Prüfung offen |
 | Dialoge | Bestätigung bei Gefährlichem („Zugang zurücksetzen“) | ⚠️ | Natives `<dialog>` mit `showModal()`: Fokus bleibt im Dialog, Esc schließt, Fokus kehrt zurück; Titel und Text über `aria-labelledby`/`aria-describedby` |
 | Fokus | Fokus sichtbar (2.4.7), 3 px in `accent` | ⚠️ | Globale Regel; manuelle Prüfung offen |
+| Fokus | Fokusreihenfolge bei Navigation auf derselben Seite (2.4.3, 3.2.2) | ✅ | Filter, Blättern, Reiter: Fokus bleibt am auslösenden Link/Knopf, Scrollposition bleibt (`seite-bleiben.spec.ts` in allen Profilen); auf einer neuen Seite beginnt der Fokus oben wie bisher |
 | Fokus | Fokus nicht verdeckt (2.4.11) | ⚠️ | Toast unten mittig verdeckt kurz Inhalt; manuell prüfen |
 | Reflow | Kein Seitwärts-Scrollen bei 320 px (1.4.10) | ✅ | E2E für Übersicht, Benutzer, Anmeldung; Tabellen werden unter 640 px zu Karten (keine inneren Scrollbalken) |
 | Tabellen | Echte Tabellen | ✅ | `caption` (versteckt), `th scope="col"`/`scope="row"`; Karten am Handy behalten die Tabellensemantik, Beschriftung je Zelle per `data-label` |

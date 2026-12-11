@@ -36,7 +36,7 @@
 
 <section class="karte" aria-labelledby="filter-titel">
   <h2 id="filter-titel">Filter</h2>
-  <form method="GET" class="filter" data-sveltekit-keepfocus>
+  <form method="GET" data-sveltekit-replacestate class="filter" data-sveltekit-keepfocus>
     <div class="sg-field">
       <label class="sg-field__label" for="von">Von</label>
       <input class="sg-field__input" id="von" name="von" type="date" value={f.von ?? ''} />

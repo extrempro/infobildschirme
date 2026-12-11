@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { enhance } from '$app/forms';
+  import { afterNavigate } from '$app/navigation';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import { datumZeit } from '#lib/format.ts';
   import { toast } from '#lib/toast.svelte.ts';
@@ -7,7 +8,7 @@
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  onMount(() => {
+  afterNavigate(() => {
     if (data.ausgeloest) toast.show(`Notfall ausgelöst für ${data.ausgeloest} Bildschirme.`);
     if (data.beendet) toast.show('Notfall beendet.');
   });
@@ -84,7 +85,7 @@
         {/if}
       </span>
     </div>
-    <form method="POST" action="?/ausloesen" class="knoepfe">
+    <form method="POST" action="?/ausloesen" class="knoepfe" use:enhance>
       <input type="hidden" name="bereich" value={vorschau.eingabe.bereich} />
       <input type="hidden" name="ziel" value={vorschau.eingabe.ziel} />
       <input type="hidden" name="standort" value={vorschau.eingabe.standort ?? ''} />
@@ -97,7 +98,14 @@
   {:else if data.auswahl.bereiche.length === 0}
     <p class="sg-meta">Kein Bereich, in dem du einen Notfall auslösen darfst.</p>
   {:else}
-    <form method="POST" action="?/pruefen" class="formular">
+    <form
+      method="POST"
+      action="?/pruefen"
+      class="formular"
+      use:enhance={() =>
+        ({ update }) =>
+          update({ reset: false })}
+    >
       {#if mehrereBereiche}
         <div class="sg-field">
           <label class="sg-field__label" for="bereich">Bereich</label>
