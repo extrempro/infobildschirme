@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
-import { EINBLENDUNG_MAX, letzterTag } from '#lib/kampagnen-text.ts';
+import { EINBLENDUNG_MAX, letzterTag } from '@infobildschirme/manifest';
 import { handelnd, mitInhaltsKontext } from '#lib/server/guard.ts';
 import { alsFormFehler, kampagneLaden, kopf } from '#lib/server/kampagnen-seite.ts';
 import {

@@ -15,7 +15,10 @@ import {
   pruefDaten,
   veroeffentlichen,
   verteilungSpeichern,
+  verteilungsstand,
 } from '../../src/lib/server/kampagnen.ts';
+import { ortsTag } from '@infobildschirme/manifest';
+import { kampagnenLaden } from '../../src/lib/server/manifest/bauen.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
 const red = { id: '00000000-0000-4000-8000-000000000002', anzeigename: '[Name Redaktion]' };
@@ -372,6 +375,43 @@ describe('Kampagnen', () => {
       status: 'beendet',
       beendet_grund: 'vorstellung',
     });
+  });
+
+  it('der Worker lädt veröffentlichte Kampagnen fürs Manifest; Verteilungsstand', async () => {
+    const id = await fertigeKampagne();
+    expect((await kampagnenLaden(db.jobsPool)).some((k) => k.id === id)).toBe(false);
+    await inOe((c) => veroeffentlichen(c, id, 'sofort', red, null));
+    const k = (await kampagnenLaden(db.jobsPool)).find((x) => x.id === id)!;
+    expect(k).toMatchObject({
+      gruppen: [gruppe],
+      hochformat: 'ausschnitt',
+      quer: { sha256: '1'.padStart(64, '0'), mime: 'image/jpeg', art: 'bild', groesse: 100 },
+      quer_hoch: { sha256: '1'.padStart(64, '0') },
+      hoch: null,
+    });
+    expect(k.termine.map((t) => typeof t.beginn)).toEqual(['string', 'string']);
+    expect(new Date(k.aktiv_ab).getTime()).toBeLessThanOrEqual(Date.now());
+    expect(k.letzte_vorstellung).toBe(ortsTag(new Date(Date.now() + 10 * 86_400_000)));
+
+    // screen of the group: ready once its player runs a manifest that contains the campaign
+    const b = await db.owner.query<{ id: string }>(
+      "SELECT id FROM bildschirme WHERE name = 'Bildschirm hoch'",
+    );
+    const stand = () => inOe((c) => verteilungsstand(c, [id]));
+    expect((await stand()).get(id)).toEqual({ bereit: 0, gesamt: 1 });
+    await db.owner.query(
+      `INSERT INTO manifeste (bildschirm_id, version, inhalt, signatur, zertifikat)
+       VALUES ($1, $2, $3, 'x', 'x')
+       ON CONFLICT (bildschirm_id) DO UPDATE SET version = EXCLUDED.version, inhalt = EXCLUDED.inhalt`,
+      [b.rows[0]!.id, 'a'.repeat(32), `{"kampagnen":[{"id":"${id}"}]}`],
+    );
+    expect((await stand()).get(id)).toEqual({ bereit: 0, gesamt: 1 });
+    await db.owner.query(
+      `UPDATE bildschirme SET messwerte = jsonb_build_object('manifest_version', $2::text) WHERE id = $1`,
+      [b.rows[0]!.id, 'a'.repeat(32)],
+    );
+    expect((await stand()).get(id)).toEqual({ bereit: 1, gesamt: 1 });
+    await inOe((c) => beendenVonHand(c, id, red, null));
   });
 
   it('der Worker lässt laufende Kampagnen in Ruhe', async () => {

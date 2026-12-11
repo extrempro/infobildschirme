@@ -29,7 +29,11 @@ export function anzeigeFuer(manifest: Manifest | null, jetzt: Date): Anzeige {
 /** Changes when the slides of a playlist change; the playback then starts over. */
 export function playlistSchluessel(p: Playlist): string {
   return `${p.id}:${p.folien
-    .map((f) => (f.art === 'vorlage' ? JSON.stringify(f) : `${f.id}/${f.datei}/${f.dauer_ms}`))
+    .map((f) =>
+      f.art === 'bild' || f.art === 'video'
+        ? `${f.id}/${f.datei}/${f.dauer_ms}`
+        : JSON.stringify(f),
+    )
     .join(',')}`;
 }
 

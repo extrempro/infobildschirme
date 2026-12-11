@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { EINBLENDUNG_MAX, einblendungAusTerminen } from '#lib/kampagnen-text.ts';
+import { EINBLENDUNG_MAX, einblendungAusTerminen } from '@infobildschirme/manifest';
 import { handelnd, mitInhaltsKontext } from '#lib/server/guard.ts';
 import { alsFormFehler, kampagneLaden, kopf } from '#lib/server/kampagnen-seite.ts';
 import {

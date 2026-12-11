@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.38.0] – 2026-12-11
+
+### Hinzugefügt
+
+- **Kampagnen auf den Bildschirmen:** Veröffentlichte Kampagnen laufen in den Playlists der Standard-Einträge ihrer Gruppen als jede 2., 3. oder 5. Folie – nur in ihrem Zeitraum und zu ihrer Tageszeit (ganztags, ab 16 Uhr, 2 Stunden vor einer Vorstellung), auch ohne Netz. Unter dem Bild steht die Leiste mit eigenem Text oder der nächsten Vorstellung („Heute · 19:30 · Restkarten“). Hochformat-Bildschirme zeigen die eigene Datei, den Ausschnitt, die Fokus-Tafel der Produktion oder nichts.
+- **Kampagnen-Liste:** zeigt, auf wie vielen Bildschirmen eine Kampagne bereit ist („bereit auf 3 von 4 Bildschirmen“).
+
+### Geändert
+
+- **Produktionen im Fokus (automatisch)** lässt Produktionen aus, für die in der Gruppe eine Kampagne läuft.
+- Kampagnen erscheinen nur auf Playern ab 0.38.0 (Update nötig).
+
 ## [0.37.0] – 2026-12-11
 
 ### Hinzugefügt

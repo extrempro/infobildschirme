@@ -82,6 +82,12 @@
               >
                 {STATUS[k.status]}
               </span>
+              {#if k.verteilt}
+                <span class="sg-meta block">
+                  bereit auf {k.verteilt.bereit} von {k.verteilt.gesamt}
+                  {k.verteilt.gesamt === 1 ? 'Bildschirm' : 'Bildschirmen'}
+                </span>
+              {/if}
               {#if k.status === 'beendet' && k.beendet_grund}
                 <span class="sg-meta block">{GRUND[k.beendet_grund] ?? ''}</span>
               {/if}

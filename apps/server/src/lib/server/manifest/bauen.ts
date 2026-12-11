@@ -3,13 +3,17 @@
 // changes; the database then notifies the gateway (trigger manifest_melden).
 import { createHash } from 'node:crypto';
 import {
+  kampagnenPlaetze,
   kanonisch,
+  letzterTag,
   manifestPruefen,
   MANIFEST_SCHEMA,
   TERMINE_MAX,
   type Datei,
   type Darstellung as ManifestDarstellung,
+  type FokusFolie,
   type Folie,
+  type ManifestKampagne,
   type Manifest,
   type Playlist,
   type Spielplan,
@@ -142,6 +146,39 @@ export interface NotfallZeile {
   ausgeloest_am: Date;
 }
 
+/** Published campaign with what the manifests need (spec 7.5). */
+export interface KampagneZeile {
+  id: string;
+  nummer: number;
+  produktion_id: string;
+  gruppen: string[];
+  haeufigkeit: number;
+  tageszeit: 'ganztags' | 'ab16' | 'vor_vorstellung';
+  aktiv_ab: string;
+  start: string;
+  ende: string | null;
+  rechte_bis: string | null;
+  letzte_vorstellung: string | null;
+  hochformat: 'datei' | 'ausschnitt' | 'fokus' | 'keins';
+  einblendung: 'termine' | 'text' | 'keine';
+  einblendung_text: string | null;
+  kartenstatus: boolean;
+  /** Files of the material: landscape, portrait cut of it, own portrait file. */
+  quer: KampagnenDatei | null;
+  quer_hoch: KampagnenDatei | null;
+  hoch: KampagnenDatei | null;
+  termine: { beginn: string; terminart: string | null; kartenstatus: string | null }[];
+}
+
+export interface KampagnenDatei extends Datei {
+  art: 'bild' | 'video';
+  dauer_ms: number | null;
+}
+
+/** Display time of a campaign poster and of its "Fokus" slide (decision 12/2026). */
+export const KAMPAGNE_BILD_MS = 10_000;
+export const KAMPAGNE_FOKUS_MS = 12_000;
+
 export interface Bestand {
   bildschirme: BildschirmZeile[];
   eintraege: EintragZeile[];
@@ -159,6 +196,8 @@ export interface Bestand {
   ausnahmen?: AusnahmeZeile[];
   /** Look of the templates (Verwaltung › Darstellung); missing = defaults. */
   darstellung?: DarstellungBestand;
+  /** Published campaigns (spec 7.5); missing = none. */
+  kampagnen?: KampagneZeile[];
 }
 
 export interface DarstellungBestand {
@@ -244,25 +283,33 @@ export async function bestandLaden(
       ORDER BY pf.playlist_id, pf.position`,
     [ids],
   );
+  const kampagnen = nur ? [] : await kampagnenLaden(pool);
   return {
     bildschirme: bildschirme.rows,
     eintraege: eintraege.rows,
     playlists: playlists.rows,
     folien: folien.rows,
     vorlagen: vorlagen.rows,
+    kampagnen,
     spielplan:
-      vorlagen.rows.length > 0
+      vorlagen.rows.length > 0 || kampagnen.length > 0
         ? await spielplanLaden(
             pool,
-            vorlagen.rows.flatMap((v) =>
-              v.vorlage === 'fokus' && typeof v.einstellungen.produktion === 'string'
-                ? [v.einstellungen.produktion]
-                : [],
-            ),
+            [
+              ...vorlagen.rows.flatMap((v) =>
+                v.vorlage === 'fokus' && typeof v.einstellungen.produktion === 'string'
+                  ? [v.einstellungen.produktion]
+                  : [],
+              ),
+              ...kampagnen.filter((k) => k.hochformat === 'fokus').map((k) => k.produktion_id),
+            ],
             vorlagen.rows.some((v) => v.vorlage === 'auswahl'),
           )
         : null,
-    darstellung: vorlagen.rows.length > 0 ? await darstellungBestand(pool) : undefined,
+    darstellung:
+      vorlagen.rows.length > 0 || kampagnen.some((k) => k.hochformat === 'fokus')
+        ? await darstellungBestand(pool)
+        : undefined,
     updates: [],
     notfaelle: (
       await pool.query<NotfallZeile>(
@@ -286,6 +333,56 @@ export async function bestandLaden(
         ? await vorstellungenLaden(pool)
         : [],
   };
+}
+
+const UTC_ISO = `'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'`;
+
+/** Published campaigns whose production is still in the Spielplan, with files and dates. */
+export async function kampagnenLaden(pool: Pool): Promise<KampagneZeile[]> {
+  const r = await pool.query<KampagneZeile>(
+    `SELECT k.id, k.nummer, k.produktion_id, k.gruppen::text[] AS gruppen, k.haeufigkeit, k.tageszeit,
+            to_char(coalesce(k.aktiv_ab, k.veroeffentlicht_am) AT TIME ZONE 'UTC', ${UTC_ISO}) AS aktiv_ab,
+            to_char(k.start, 'YYYY-MM-DD') AS start, to_char(k.ende, 'YYYY-MM-DD') AS ende,
+            to_char(k.rechte_bis, 'YYYY-MM-DD') AS rechte_bis,
+            (SELECT to_char(max(t.beginn AT TIME ZONE '${ZEITZONE}'), 'YYYY-MM-DD')
+               FROM spielplan_termine t WHERE t.produktion_id = k.produktion_id AND t.beginn > now())
+              AS letzte_vorstellung,
+            k.hochformat, k.einblendung, k.einblendung_text, k.kartenstatus,
+            (SELECT json_build_object('sha256', d.sha256, 'groesse', d.groesse, 'mime', d.mime,
+                                      'art', m.art, 'dauer_ms', d.dauer_ms)
+               FROM medien m JOIN medien_varianten v ON v.medium_id = m.id AND v.art = 'quer'
+               JOIN dateien d ON d.sha256 = v.sha256
+              WHERE m.id = k.quer_medium_id AND m.status = 'fertig') AS quer,
+            (SELECT json_build_object('sha256', d.sha256, 'groesse', d.groesse, 'mime', d.mime,
+                                      'art', m.art, 'dauer_ms', d.dauer_ms)
+               FROM medien m JOIN medien_varianten v ON v.medium_id = m.id AND v.art = 'hoch'
+               JOIN dateien d ON d.sha256 = v.sha256
+              WHERE m.id = k.quer_medium_id AND m.status = 'fertig') AS quer_hoch,
+            (SELECT json_build_object('sha256', d.sha256, 'groesse', d.groesse, 'mime', d.mime,
+                                      'art', m.art, 'dauer_ms', d.dauer_ms)
+               FROM medien m JOIN medien_varianten v ON v.medium_id = m.id AND v.art = 'hoch'
+               JOIN dateien d ON d.sha256 = v.sha256
+              WHERE m.id = k.hoch_medium_id AND m.status = 'fertig') AS hoch,
+            coalesce((SELECT json_agg(json_build_object(
+                                'beginn', to_char(t.beginn AT TIME ZONE 'UTC', ${UTC_ISO}),
+                                'terminart', t.terminart, 'kartenstatus', t.kartenstatus)
+                              ORDER BY t.beginn, t.auff_nr)
+                        FROM (SELECT * FROM spielplan_termine t
+                               WHERE t.produktion_id = k.produktion_id AND t.beginn > now()
+                               ORDER BY t.beginn, t.auff_nr LIMIT $1) t), '[]') AS termine
+       FROM kampagnen k JOIN spielplan_produktionen p ON p.id = k.produktion_id AND p.aktiv
+      WHERE k.status = 'veroeffentlicht'
+      ORDER BY k.nummer`,
+    [TERMINE_MAX],
+  );
+  const datei = (d: KampagnenDatei | null): KampagnenDatei | null =>
+    d ? { ...d, groesse: Number(d.groesse) } : null;
+  return r.rows.map((k) => ({
+    ...k,
+    quer: datei(k.quer),
+    quer_hoch: datei(k.quer_hoch),
+    hoch: datei(k.hoch),
+  }));
 }
 
 /**
@@ -520,6 +617,8 @@ export function auswahlFolien(
   v: VorlageZeile,
   sp: SpielplanBestand | null,
   anzeigegruppen: string[],
+  /** Productions with a running campaign in the screen's group (spec 7.5: no doubles). */
+  ohne: ReadonlySet<string> = new Set(),
 ): VorlageFolie[] {
   if (!sp) return [];
   const e = v.einstellungen;
@@ -538,6 +637,7 @@ export function auswahlFolien(
   for (const t of sp.termine) {
     if (gewaehlt.length >= anzahl) break;
     if (t.tag >= tage || gewaehlt.includes(t.produktion) || aus.has(t.produktion)) continue;
+    if (ohne.has(t.produktion)) continue;
     if (!sparteVon.has(t.produktion)) continue;
     if (!t.anzeigegruppen.some((g) => gruppen.has(g))) continue;
     if (orte.size > 0 && (!t.spielstaette || !orte.has(t.spielstaette))) continue;
@@ -594,6 +694,8 @@ export const AB_VERSION = {
   darstellung: [0, 28, 0],
   /** Series and „Störer“ on "Fokus" slides (spec 7.4) */
   reihe: [0, 33, 0],
+  /** Campaigns with places in the standard playlists (spec 7.5) */
+  kampagnen: [0, 38, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -648,6 +750,13 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
   );
   const ids = new Set(eintraege.map((e) => e.playlist_id));
   const dateien = new Map<string, Datei>();
+  // Campaigns of the group in this orientation (spec 7.5); older players know none.
+  const kampagnen = kann.kampagnen
+    ? kampagnenFuer(b, bestand.kampagnen ?? [], bestand.spielplan)
+    : [];
+  const mitKampagne = new Set(kampagnen.map((k) => k.zeile.produktion_id));
+  // Places only in playlists of standard entries; special programmes come first (spec 7.5).
+  const standard = new Set(eintraege.filter((e) => e.art === 'standard').map((e) => e.playlist_id));
   const playlists: Playlist[] = bestand.playlists
     .filter((p) => ids.has(p.id))
     .map((p) => {
@@ -676,7 +785,7 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
         .filter((v) => kann.vorlagen && v.playlist_id === p.id)
         .flatMap((v) => {
           if (v.vorlage === 'auswahl') {
-            return auswahlFolien(v, bestand.spielplan, b.anzeigegruppen).map(
+            return auswahlFolien(v, bestand.spielplan, b.anzeigegruppen, mitKampagne).map(
               (f): [number, Folie] => [v.position, kann.darstellung ? f : ohneDarstellung(f)],
             );
           }
@@ -689,8 +798,15 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
       const folien = passt
         ? [...medien, ...vorlagen].sort((x, y) => x[0] - y[0]).map(([, f]) => f)
         : [];
-      return { id: p.id, name: p.name, folien };
+      return {
+        id: p.id,
+        name: p.name,
+        folien: standard.has(p.id) ? mitKampagnen(p.id, folien, kampagnen) : folien,
+      };
     });
+  for (const k of kampagnen) {
+    if (k.manifest.inhalt.art !== 'fokus') dateien.set(k.datei!.sha256, k.datei!);
+  }
   const spielplan = spielplanFuer(
     b,
     playlists,
@@ -698,6 +814,7 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
     dateien,
     kann.darstellung,
     kann.reihe,
+    kampagnen.flatMap((k) => (k.manifest.inhalt.art === 'fokus' ? [k.manifest.inhalt.folie] : [])),
   );
   const darstellung =
     spielplan && kann.darstellung ? darstellungFuer(bestand.darstellung, dateien) : null;
@@ -741,6 +858,7 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
     dateien: [...dateien.values()].sort((x, y) => (x.sha256 < y.sha256 ? -1 : 1)),
     ...(spielplan ? { spielplan } : {}),
     ...(darstellung ? { darstellung } : {}),
+    ...(kampagnen.length > 0 ? { kampagnen: kampagnen.map((k) => k.manifest) } : {}),
     ...(update ? { update } : {}),
     ...(notfall
       ? {
@@ -752,6 +870,109 @@ export function manifestFuer(b: BildschirmZeile, bestand: Bestand): Manifest {
         }
       : {}),
   };
+}
+
+interface KampagneFuer {
+  zeile: KampagneZeile;
+  manifest: ManifestKampagne;
+  /** File shown (not for the "Fokus" way) */
+  datei: Datei | null;
+  dauer_ms: number;
+}
+
+/**
+ * Campaigns of the screen's group with their content in its orientation: landscape file;
+ * portrait as own file, cut from the landscape one, the "Fokus" template, or not at all. A
+ * campaign whose file is not ready (still converting) is left out.
+ */
+export function kampagnenFuer(
+  b: Pick<BildschirmZeile, 'gruppe_id' | 'ausrichtung'>,
+  alle: readonly KampagneZeile[],
+  sp: SpielplanBestand | null,
+): KampagneFuer[] {
+  const ergebnis: KampagneFuer[] = [];
+  for (const k of alle) {
+    if (!k.gruppen.includes(b.gruppe_id)) continue;
+    let inhalt: ManifestKampagne['inhalt'];
+    let datei: KampagnenDatei | null = null;
+    let dauer_ms: number;
+    if (b.ausrichtung === 'hoch' && k.hochformat === 'fokus') {
+      if (!sp?.produktionen.some((p) => p.id === k.produktion_id)) continue;
+      const folie: FokusFolie = {
+        id: abgeleiteteId(k.id, 'fokus'),
+        art: 'vorlage',
+        vorlage: 'fokus',
+        dauer_ms: KAMPAGNE_FOKUS_MS,
+        produktion: k.produktion_id,
+        termine: TERMINE_MAX,
+        besetzung: true,
+        bild: true,
+        leer: 'zeigen',
+        titel: null,
+        untertitel: null,
+      };
+      inhalt = { art: 'fokus', folie };
+      dauer_ms = KAMPAGNE_FOKUS_MS;
+    } else {
+      if (b.ausrichtung === 'quer') datei = k.quer;
+      else if (k.hochformat === 'datei') datei = k.hoch;
+      else if (k.hochformat === 'ausschnitt') datei = k.quer_hoch;
+      if (!datei || (datei.mime !== 'image/webp' && datei.mime !== 'video/mp4')) continue;
+      const video = datei.mime === 'video/mp4';
+      if (video && !datei.dauer_ms) continue;
+      inhalt = { art: video ? 'video' : 'bild', datei: datei.sha256 };
+      dauer_ms = video ? Math.min(Math.max(datei.dauer_ms!, 1000), 3_600_000) : KAMPAGNE_BILD_MS;
+    }
+    const termine = k.termine.slice(0, TERMINE_MAX).map((t) => ({
+      beginn: new Date(t.beginn).toISOString(),
+      terminart: t.terminart ? t.terminart.trim().slice(0, 120) || null : null,
+      kartenstatus: kartenstatus(t.kartenstatus),
+    }));
+    ergebnis.push({
+      zeile: k,
+      datei: datei ? { sha256: datei.sha256, groesse: datei.groesse, mime: datei.mime } : null,
+      dauer_ms,
+      manifest: {
+        id: k.id,
+        ab: new Date(k.aktiv_ab).toISOString(),
+        von: k.start,
+        bis: letzterTag(k.ende, k.letzte_vorstellung, k.rechte_bis),
+        tageszeit: k.tageszeit,
+        inhalt,
+        einblendung:
+          k.einblendung === 'text' && k.einblendung_text
+            ? { art: 'text', text: k.einblendung_text.slice(0, 60) }
+            : k.einblendung === 'termine'
+              ? { art: 'termine', kartenstatus: k.kartenstatus }
+              : null,
+        termine,
+      },
+    });
+  }
+  return ergebnis;
+}
+
+/** Slides of a standard playlist with the campaign places (every n-th slide, spec 7.5). */
+export function mitKampagnen(
+  playlistId: string,
+  folien: Folie[],
+  kampagnen: readonly KampagneFuer[],
+): Folie[] {
+  if (kampagnen.length === 0 || folien.length === 0) return folien;
+  const nach = new Map<number, Folie[]>();
+  for (const k of kampagnen) {
+    for (const [nr, pos] of kampagnenPlaetze(folien.length, k.zeile.haeufigkeit).entries()) {
+      const liste = nach.get(pos) ?? [];
+      liste.push({
+        id: abgeleiteteId(k.zeile.id, playlistId, String(nr)),
+        art: 'kampagne',
+        kampagne: k.zeile.id,
+        dauer_ms: k.dauer_ms,
+      });
+      nach.set(pos, liste);
+    }
+  }
+  return folien.flatMap((f, i) => [f, ...(nach.get(i) ?? [])]);
 }
 
 /** Manifest entry from a stored row (the database checks which fields an art has). */
@@ -860,8 +1081,13 @@ function spielplanFuer(
   dateien: Map<string, Datei>,
   neu = false,
   mitReihe = false,
+  /** "Fokus" slides of campaigns (portrait way „Fokus“) */
+  zusatz: FokusFolie[] = [],
 ): Spielplan | null {
-  const vorlagen = playlists.flatMap((p) => p.folien).filter((f) => f.art === 'vorlage');
+  const vorlagen: VorlageFolie[] = [
+    ...playlists.flatMap((p) => p.folien).filter((f) => f.art === 'vorlage'),
+    ...zusatz,
+  ];
   if (vorlagen.length === 0) return null;
   const gruppen = new Set(b.anzeigegruppen);
   const aufFokus = new Set(vorlagen.flatMap((f) => (f.vorlage === 'fokus' ? [f.produktion] : [])));

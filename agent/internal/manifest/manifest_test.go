@@ -134,6 +134,40 @@ func TestVerifyTemplates(t *testing.T) {
 	}
 }
 
+func TestVerifyCampaigns(t *testing.T) {
+	ca := testca.New("Test")
+	signer := ca.ManifestSigner(x509.ExtKeyUsageCodeSigning)
+	kid := "00000000-0000-4000-8000-000000000009"
+	folie := `{"art":"kampagne","kampagne":"` + kid + `","dauer_ms":10000},`
+	mit := func(kampagnen string) string {
+		return strings.Replace(content(kampagnen), `"folien":[`, `"folien":[`+folie, 1)
+	}
+	ok := mit(`,"kampagnen":[{"id":"` + kid + `","inhalt":{"art":"bild","datei":"` + shaA + `"}}]`)
+	c, err := Verify(envelope(signer, ok), ca.RootPool(), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Kampagnen) != 1 {
+		t.Fatalf("Kampagnen: %+v", c.Kampagnen)
+	}
+	fokus := mit(`,"kampagnen":[{"id":"` + kid + `","inhalt":{"art":"fokus"}}],"spielplan":{"produktionen":[]}`)
+	if _, err := Verify(envelope(signer, fokus), ca.RootPool(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for name, inhalt := range map[string]string{
+		"Folie ohne Kampagne":    mit(""),
+		"Datei unbekannt":        mit(`,"kampagnen":[{"id":"` + kid + `","inhalt":{"art":"video","datei":"` + strings.Repeat("b", 64) + `"}}]`),
+		"Vorlage ohne Spielplan": mit(`,"kampagnen":[{"id":"` + kid + `","inhalt":{"art":"fokus"}}]`),
+		"unbekannter Inhalt":     mit(`,"kampagnen":[{"id":"` + kid + `","inhalt":{"art":"ton"}}]`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Verify(envelope(signer, inhalt), ca.RootPool(), time.Now()); err == nil {
+				t.Fatal("angenommen")
+			}
+		})
+	}
+}
+
 func TestParseRoot(t *testing.T) {
 	if _, err := ParseRoot("kein PEM"); err == nil {
 		t.Fatal("kaputte Wurzel angenommen")

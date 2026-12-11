@@ -5,6 +5,7 @@
   // works, `onleer` asks for the fallback.
   import type { Folie, Manifest, Playlist } from '@infobildschirme/manifest';
   import { onMount } from 'svelte';
+  import { kampagnenDaten } from '../lib/kampagnen.ts';
   import { fokusDaten, heuteDaten, zeigbar } from '../lib/vorlagen.ts';
   import { jetzt } from '../lib/uhr.ts';
   import { medienUrl } from '../lib/wiedergabe.ts';
@@ -64,14 +65,21 @@
   });
   const einzeln = $derived(playlist.folien.length === 1);
 
+  /** A video slide, or a campaign showing a video (it ends by itself). */
+  function istVideo(folie: Folie): boolean {
+    if (folie.art === 'video') return true;
+    if (folie.art !== 'kampagne') return false;
+    return manifest.kampagnen?.find((k) => k.id === folie.kampagne)?.inhalt.art === 'video';
+  }
+
   function planen() {
     clearTimeout(timer);
     const folie = aktuell && playlist.folien[aktuell.index];
     if (!folie) return;
     // A single image simply stays; a single video loops by itself. A single template is
     // checked again after its duration (it may have nothing left to show).
-    if (einzeln && folie.art !== 'vorlage') return;
-    timer = setTimeout(weiter, folie.dauer_ms + (folie.art === 'video' ? VIDEO_RESERVE_MS : 0));
+    if (einzeln && (folie.art === 'bild' || folie.art === 'video')) return;
+    timer = setTimeout(weiter, folie.dauer_ms + (istVideo(folie) ? VIDEO_RESERVE_MS : 0));
   }
 
   function weiter() {
@@ -82,8 +90,10 @@
       onleer();
       return;
     }
-    // A single template that can still be shown simply stays.
-    if (index === aktuell.index) {
+    // A single template that can still be shown simply stays; a video plays again (the only
+    // other slide, a campaign, does not play now).
+    const folie = playlist.folien[index]!;
+    if (index === aktuell.index && !istVideo(folie)) {
       planen();
       return;
     }
@@ -101,6 +111,10 @@
   function vorladen(index: number | null) {
     const folie = index === null ? undefined : playlist.folien[index];
     if (folie?.art === 'bild') new Image().src = medienUrl(folie.datei);
+    if (folie?.art === 'kampagne') {
+      const k = kampagnenDaten(manifest, folie, jetzt());
+      if (k?.art === 'bild') new Image().src = k.url;
+    }
     if (folie?.art === 'vorlage' && folie.vorlage === 'fokus') {
       const bild = fokusDaten(manifest, folie, jetzt())?.bild;
       if (bild) new Image().src = bild.url;
@@ -114,6 +128,16 @@
       ? { art: 'fokus' as const, d: fokusDaten(manifest, folie, uhr) }
       : { art: 'heute' as const, d: heuteDaten(manifest, folie, uhr), dauer: folie.dauer_ms };
   }
+
+  /** What a campaign slide shows, fixed when it starts (strip and file do not change mid-way). */
+  const kampagnenStart = $derived(
+    Object.fromEntries(
+      sichtbar.flatMap((s) => {
+        const f = playlist.folien[s.index];
+        return f?.art === 'kampagne' ? [[s.nr, kampagnenDaten(manifest, f, jetzt())]] : [];
+      }),
+    ) as Record<number, ReturnType<typeof kampagnenDaten>>,
+  );
 
   function geladen(nr: number) {
     if (nr === aktuell?.nr) fehler = 0;
@@ -156,7 +180,41 @@
     {@const folie = playlist.folien[s.index]}
     {#if folie}
       <div class="folie" class:neu={s.nr > 0} data-folie={folie.id} data-art={folie.art}>
-        {#if folie.art === 'vorlage'}
+        {#if folie.art === 'kampagne'}
+          {@const k = kampagnenStart[s.nr]}
+          {#if k?.art === 'fokus'}
+            <Fokus daten={k.daten} {hoch} {logo} />
+          {:else if k}
+            <div class="kampagne" data-testid="kampagne" data-kampagne={folie.kampagne}>
+              <div class="bildfeld">
+                {#if k.art === 'video'}
+                  <video
+                    src={k.url}
+                    muted
+                    autoplay
+                    playsinline
+                    preload="auto"
+                    disablepictureinpicture
+                    onplaying={() => geladen(s.nr)}
+                    onended={() => beendet(s.nr)}
+                    onerror={() => defekt(s.nr)}
+                  ></video>
+                {:else}
+                  <img
+                    src={k.url}
+                    alt=""
+                    decoding="async"
+                    onload={() => geladen(s.nr)}
+                    onerror={() => defekt(s.nr)}
+                  />
+                {/if}
+              </div>
+              {#if k.leiste}
+                <p class="leiste" data-testid="leiste">{k.leiste}</p>
+              {/if}
+            </div>
+          {/if}
+        {:else if folie.art === 'vorlage'}
           {@const v = daten(folie)}
           {#if v?.art === 'fokus' && v.d}
             <Fokus daten={v.d} {hoch} {logo} />
@@ -207,6 +265,34 @@
     display: block;
     width: 100%;
     height: 100%;
+  }
+  /* Campaign: picture above, strip below – never text on the picture (spec 7.5). */
+  .kampagne {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--screen-ink);
+  }
+  .bildfeld {
+    flex: 1;
+    min-height: 0;
+  }
+  .kampagne img {
+    object-fit: contain;
+  }
+  .leiste {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: calc(28 * var(--px)) calc(54 * var(--px));
+    background: var(--screen-ink);
+    color: var(--screen-ground);
+    font-family: var(--type-screen-dates-family);
+    font-size: calc(40 * var(--px));
+    font-weight: var(--type-screen-dates-weight);
+    line-height: var(--type-screen-dates-line);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
   }
   /* Images are cropped to the screen format by the server; videos keep their format. */
   img {

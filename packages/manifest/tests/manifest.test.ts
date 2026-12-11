@@ -371,3 +371,71 @@ describe('Vorlagen und Spielplan', () => {
     expect(() => manifestPruefen(anzahl)).toThrow();
   });
 });
+
+describe('Kampagnen (ab 0.38.0)', () => {
+  const K = '00000000-0000-4000-8000-000000000901';
+  function mitKampagne(inhalt: Record<string, unknown>): unknown {
+    const m = beispiel();
+    m.playlists[0]!.folien.push({
+      id: '00000000-0000-4000-8000-000000000303',
+      art: 'kampagne',
+      kampagne: K,
+      dauer_ms: 10_000,
+    });
+    return {
+      ...m,
+      kampagnen: [
+        {
+          id: K,
+          ab: '2027-01-13T00:00:00.000Z',
+          von: '2027-01-13',
+          bis: null,
+          tageszeit: 'ab16',
+          inhalt,
+          einblendung: { art: 'text', text: 'Tickets an der Kasse' },
+          termine: [
+            { beginn: '2027-01-20T18:00:00.000Z', terminart: 'Premiere', kartenstatus: null },
+          ],
+        },
+      ],
+    };
+  }
+  it('nimmt eine Kampagnen-Folie mit Datei an', () => {
+    expect(() => manifestPruefen(mitKampagne({ art: 'video', datei: SHA_B }))).not.toThrow();
+  });
+  it('lehnt fehlende Datei, fehlende Kampagne und zu lange Einblendung ab', () => {
+    expect(() => manifestPruefen(mitKampagne({ art: 'bild', datei: 'c'.repeat(64) }))).toThrow(
+      /Datei fehlt/,
+    );
+    const ohne = mitKampagne({ art: 'bild', datei: SHA_A }) as Manifest;
+    expect(() => manifestPruefen({ ...ohne, kampagnen: [] })).toThrow(/Kampagne fehlt/);
+    const lang = mitKampagne({ art: 'bild', datei: SHA_A }) as Manifest;
+    lang.kampagnen![0]!.einblendung = { art: 'text', text: 'x'.repeat(61) };
+    expect(() => manifestPruefen(lang)).toThrow();
+  });
+  it('Fokus-Weg braucht den Spielplan', () => {
+    const fokus = {
+      art: 'fokus',
+      folie: {
+        id: '00000000-0000-4000-8000-000000000902',
+        art: 'vorlage',
+        vorlage: 'fokus',
+        dauer_ms: 12_000,
+        produktion: '00000000-0000-4000-8000-000000000903',
+        termine: 60,
+        besetzung: true,
+        bild: true,
+        leer: 'zeigen',
+        titel: null,
+        untertitel: null,
+      },
+    };
+    expect(() => manifestPruefen(mitKampagne(fokus))).toThrow(/ohne „spielplan“/);
+    expect(() =>
+      manifestPruefen({
+        ...(mitKampagne(fokus) as Manifest),
+        spielplan: { stand: null, produktionen: [], termine: [] },
+      }),
+    ).not.toThrow();
+  });
+});

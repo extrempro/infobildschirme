@@ -8,7 +8,7 @@ import {
   kampagneAnlegen,
   produktionenFuerKampagne,
 } from '#lib/server/kampagnen.ts';
-import { ortsTag } from '#lib/kampagnen-text.ts';
+import { ortsTag } from '@infobildschirme/manifest';
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
 

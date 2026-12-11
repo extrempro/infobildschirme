@@ -2,6 +2,17 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Kampagnen auf den Bildschirmen (Etappe 3, Teil B)
+
+- **Plätze setzt der Server, Laufen entscheidet der Player:** Der Server fügt Folien `art: "kampagne"` fest in die Playlists der Standard-Einträge ein; das Manifest ändert sich also nur bei Änderungen an Kampagne, Material oder Spielplan. Ob eine Kampagne gerade läuft (ab, Tage, Tageszeit), rechnet der Player in jedem Moment (`kampagneLaeuft` in `packages/manifest`), auch offline; läuft sie nicht, wird die Folie übersprungen wie eine Vorlage ohne Inhalt.
+- **„Jede n-te Folie“:** nach je n − 1 Folien, mindestens einmal je Runde, gleichmäßig verteilt (`kampagnenPlaetze`). Mehrere Kampagnen bekommen ihre Plätze unabhängig voneinander; treffen sie sich, laufen sie nacheinander (nach Kürzel).
+- **Nur Standard-Einträge:** Sonderprogramm und Notfall gehen vor. Grenze: Wird dieselbe Playlist auch in einem Sonder-Eintrag genutzt, hat sie dort ebenfalls die Kampagnen-Plätze.
+- **Dauer:** Video in seiner Länge, Bild 10 s, Fokus-Folie (Hochformat-Weg „Fokus“) 12 s mit allen Terminen, Bild und Besetzung.
+- **Leiste:** rechnet der Player aus den kommenden Vorstellungen der Produktion (alle, nicht nur die der Anzeigegruppen), damit „Heute“ und „Heute zum letzten Mal“ stimmen; die Werte bleiben während einer Folie fest. Gestaltung: `screen-ink`-Fläche mit `screen-ground`-Text in `screen-dates`, mittig; das Bild steht darüber und wird nie überdeckt.
+- **Unfertiges Material** (Umrechnung läuft, Ausschnitt fehlt noch) lässt die Kampagne auf diesem Bildschirm aus, bis die Datei fertig ist.
+- **Verteilungsstand:** ein Bildschirm ist „bereit“, wenn sein Player das aktuelle Manifest meldet und dieses die Kampagne enthält (der Player schaltet erst um, wenn alle Dateien da sind). Player vor 0.38.0 zählen mit, werden aber nie bereit.
+- Die Texte und Regeln liegen in `packages/manifest` (gemeinsam für Server und Player); die Verwaltung nutzt dieselben Funktionen.
+
 ## 2026-12 – Kampagnen: Verwaltung (Etappe 3, Teil A)
 
 - **Einblendung als Leiste unter dem Bild** statt „über dem Video“ (abgestimmt): Gestaltungsregel „nie Text auf Bildern“. Aus den Terminen: „Premiere Sa 23.1. · 18:00“, am Spieltag „Heute · 19:30“, an der letzten Vorstellung „Heute zum letzten Mal · 19:30“; mit Kartenstatus angehängt „· Restkarten“/„· Ausverkauft“. Höchstens 60 Zeichen.

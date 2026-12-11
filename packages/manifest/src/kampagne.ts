@@ -1,5 +1,6 @@
-// Texts of campaigns (spec 7.5), shared by the admin UI and the manifest builder: the strip
-// under the trailer and the effective end. Pure functions, times in Europe/Berlin.
+// Campaigns (spec 7.5), shared by the server and the player: the strip under the trailer,
+// the effective end and whether a campaign plays at a moment. Pure functions, times in
+// Europe/Berlin (the only zone of the screens).
 
 export const EINBLENDUNG_MAX = 60;
 const ZONE = 'Europe/Berlin';
@@ -84,4 +85,64 @@ export function endeGrund(
 /** Local date (YYYY-MM-DD) of a time in Europe/Berlin. */
 export function ortsTag(d: Date): string {
   return tag.format(d);
+}
+
+/** Local date and minutes after midnight of a time in Europe/Berlin. */
+function ortsZeit(d: Date): { tag: string; minuten: number } {
+  const t = Object.fromEntries(
+    new Intl.DateTimeFormat('sv-SE', {
+      timeZone: ZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(d)
+      .map((p) => [p.type, p.value]),
+  );
+  return {
+    tag: `${t.year}-${t.month}-${t.day}`,
+    minuten: Number(t.hour) * 60 + Number(t.minute),
+  };
+}
+
+/** Time of day of a campaign: all day, from 16:00, or in the 2 hours before a performance. */
+export type KampagnenTageszeit = 'ganztags' | 'ab16' | 'vor_vorstellung';
+export const AB16_MINUTEN = 16 * 60;
+export const VOR_VORSTELLUNG_MS = 2 * 3_600_000;
+
+/**
+ * Whether a campaign plays at `jetzt` (spec 7.5): from `ab` (publishing or the night after),
+ * on the days `von`…`bis` (local, `bis` null = open) and in its time of day.
+ */
+export function kampagneLaeuft(
+  k: { ab: string; von: string; bis: string | null; tageszeit: KampagnenTageszeit },
+  termine: readonly { beginn: string }[],
+  jetzt: Date,
+): boolean {
+  if (jetzt.getTime() < new Date(k.ab).getTime()) return false;
+  const o = ortsZeit(jetzt);
+  if (o.tag < k.von || (k.bis !== null && o.tag > k.bis)) return false;
+  if (k.tageszeit === 'ab16') return o.minuten >= AB16_MINUTEN;
+  if (k.tageszeit === 'vor_vorstellung') {
+    const t = jetzt.getTime();
+    return termine.some((x) => {
+      const b = new Date(x.beginn).getTime();
+      return t >= b - VOR_VORSTELLUNG_MS && t < b;
+    });
+  }
+  return true;
+}
+
+/**
+ * Where campaign slides go in a playlist of `anzahl` slides for „every n-th slide“: after
+ * every (n − 1) slides, at least once per round, spread evenly (positions after which to insert,
+ * 0-based). Empty for an empty playlist.
+ */
+export function kampagnenPlaetze(anzahl: number, haeufigkeit: number): number[] {
+  if (anzahl <= 0) return [];
+  const k = Math.max(1, Math.round(anzahl / Math.max(1, haeufigkeit - 1)));
+  return Array.from({ length: k }, (_, j) => Math.floor(((j + 1) * anzahl) / k) - 1);
 }

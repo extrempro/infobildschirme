@@ -148,7 +148,8 @@ Nach Verbindungsabbruch verbindet der Agent mit wachsender Pause neu (1 s bis 5 
 | `vorstellungen` | optional, ab 0.21.0: `beginn`, `ende` (ISO 8601) der Vorstellungen der Anzeigegruppen dieser Gruppe, ab gestern; ohne Ende in der API 3 Stunden |
 | `einlass_minuten` | optional, ab 0.21.0: Einlass vor Beginn (Einstellung des Bereichs) |
 | `ausnahmen` | optional, ab 0.22.0: `id`, `von`, `bis` (`JJJJ-MM-TT`, ganze Tage), `wirkung` (`aus`/`rueckfall`/`wochenplan`), `gruppe` (nur für die Gruppe dieses Bildschirms; geht einer für den Bereich vor) |
-| `playlists` | `id`, `name`, `folien`: `id`, `art` (`bild`/`video`), `dauer_ms`, `datei` (SHA-256 der Fassung für diese Ausrichtung) |
+| `playlists` | `id`, `name`, `folien`: `id`, `art` (`bild`/`video`), `dauer_ms`, `datei` (SHA-256 der Fassung für diese Ausrichtung); ab 0.38.0 auch `art` `"kampagne"` mit `kampagne` (ID in `kampagnen`) statt `datei` |
+| `kampagnen` | optional, ab 0.38.0: `id`, `ab` (ISO 8601, ab wann), `von`, `bis` (`JJJJ-MM-TT`, `bis` auch `null`), `tageszeit` (`ganztags`/`ab16`/`vor_vorstellung`), `inhalt` (`{"art":"bild"\|"video","datei":"<sha256>"}` oder `{"art":"fokus","folie":{…Fokus-Folie…}}`), `einblendung` (`{"art":"text","text":"…"}`, `{"art":"termine","kartenstatus":true}` oder `null`), `termine` (`beginn`, `terminart`, `kartenstatus` der kommenden Vorstellungen). Der Agent prüft nur die Verweise; ob eine Kampagne gerade läuft, rechnet die Player-Oberfläche (`kampagneLaeuft`) |
 | `dateien` | `sha256`, `groesse` (Bytes), `mime` (`image/webp`, `video/mp4`) |
 | `update` | optional, nur für Player ab 0.12.0: Umschlag des Image-Updates für diesen Bildschirm (gleicher Aufbau wie der Manifest-Umschlag; `inhalt` mit `art` `"infobildschirme-update"`, `version`, `system` und `kernel` mit `sha256` und `groesse`). Der Agent prüft ihn gegen das Wurzel-Zertifikat **im Image** (Spec 6.6) |
 

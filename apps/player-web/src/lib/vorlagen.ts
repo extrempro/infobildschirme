@@ -8,6 +8,7 @@ import type {
   Manifest,
   SpielplanTermin,
 } from '@infobildschirme/manifest';
+import { kampagnenDaten } from './kampagnen.ts';
 import { medienUrl } from './wiedergabe.ts';
 
 export interface TerminAnzeige {
@@ -204,8 +205,9 @@ export function heuteDaten(m: Manifest, f: HeuteFolie, jetzt: Date): HeuteDaten 
 
 /** Whether a slide has something to show now (media slides always). */
 export function zeigbar(m: Manifest | null, f: Folie, jetzt: Date): boolean {
-  if (f.art !== 'vorlage') return true;
+  if (f.art !== 'vorlage' && f.art !== 'kampagne') return true;
   if (!m) return false;
+  if (f.art === 'kampagne') return kampagnenDaten(m, f, jetzt) !== null;
   return f.vorlage === 'fokus'
     ? fokusDaten(m, f, jetzt) !== null
     : heuteDaten(m, f, jetzt) !== null;
