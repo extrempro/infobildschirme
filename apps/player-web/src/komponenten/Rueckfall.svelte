@@ -4,11 +4,11 @@
   import { datumLang, uhrzeit } from '../lib/wiedergabe.ts';
   import Zeichen from './Zeichen.svelte';
 
-  let { jetzt, zeitzone, logo }: { jetzt: Date; zeitzone: string; logo: boolean } = $props();
+  let { jetzt, zeitzone, logo }: { jetzt: Date; zeitzone: string; logo: string | null } = $props();
 </script>
 
 <main class="rueckfall" data-testid="rueckfall">
-  <Zeichen eigenes={logo} />
+  <Zeichen quelle={logo} />
   <p class="uhr"><time datetime={jetzt.toISOString()}>{uhrzeit(jetzt, zeitzone)}</time></p>
   <p class="datum">{datumLang(jetzt, zeitzone)}</p>
 </main>

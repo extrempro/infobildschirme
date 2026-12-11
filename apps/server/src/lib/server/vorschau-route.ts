@@ -58,7 +58,8 @@ export interface VorschauZugang {
 }
 
 /**
- * Contents previews: variants of the person's media, images of the API, fonts of the look.
+ * Contents previews: variants of the person's media, images of the API, fonts and logo of the
+ * look.
  */
 export const INHALTE: VorschauZugang = {
   recht: 'inhalte',
@@ -71,7 +72,8 @@ export const INHALTE: VorschauZugang = {
                  OR EXISTS (SELECT 1 FROM spielplan_bilder b WHERE d.sha256 IN (b.quer, b.hoch))
                  OR EXISTS (SELECT 1 FROM einstellungen e WHERE e.schluessel = 'darstellung'
                              AND d.sha256 IN (e.wert -> 'schriften' ->> 'titel',
-                                              e.wert -> 'schriften' ->> 'text')))`,
+                                              e.wert -> 'schriften' ->> 'text',
+                                              e.wert -> 'logo' ->> 'datei')))`,
         [sha],
       )
     ).rows[0] ?? null,

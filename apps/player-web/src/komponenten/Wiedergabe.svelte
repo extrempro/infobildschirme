@@ -16,14 +16,15 @@
   let {
     playlist,
     manifest,
-    logo = false,
+    logo = null,
     ausrichtung,
     onleer,
     onfolie,
   }: {
     playlist: Playlist;
     manifest: Manifest;
-    logo?: boolean;
+    /** URL of the logo (see logoQuelle), null without one */
+    logo?: string | null;
     /** Orientation of the zone the slides play in (spec 7.3); default: the screen's. */
     ausrichtung?: 'quer' | 'hoch';
     onleer: () => void;

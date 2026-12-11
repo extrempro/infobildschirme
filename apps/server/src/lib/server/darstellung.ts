@@ -1,5 +1,6 @@
 // Look of the template slides (decision 12/2026), set by the IT under Verwaltung › Darstellung:
-// accent colours, brand line in the head per section, web address at the foot, own fonts.
+// accent colours, brand line in the head per section, web address at the foot, own fonts and
+// the logo (from 0.51.0; converted by the worker).
 // Stored in `einstellungen` (key „darstellung“); a change rebuilds all manifests.
 // Nothing of it belongs in the repository: names, brand and fonts come in at runtime.
 import type { PoolClient } from 'pg';
@@ -14,6 +15,10 @@ export const MAX_KOPF = 20;
 /** Upper limit for one font file (form requests stay under 1 MB). */
 export const MAX_SCHRIFT_BYTES = 900 * 1024;
 export const SCHRIFT_ARTEN = ['titel', 'text'] as const;
+/** Upper limit for the logo file (same form limit as the fonts). */
+export const MAX_LOGO_BYTES = 900 * 1024;
+export const LOGO_MIMES = ['image/png', 'image/webp', 'image/svg+xml'] as const;
+export type LogoMime = (typeof LOGO_MIMES)[number];
 export type SchriftArt = (typeof SCHRIFT_ARTEN)[number];
 
 export class DarstellungFehler extends Error {}
@@ -39,7 +44,27 @@ const gespeichert = z.object({
   schriften: z
     .object({ titel: sha.nullable().catch(null), text: sha.nullable().catch(null) })
     .catch({ titel: null, text: null }),
+  logo: z
+    .object({
+      original: sha,
+      mime: z.enum(LOGO_MIMES),
+      datei: sha.nullable(),
+      fehler: z.string().max(300).nullable(),
+    })
+    .nullable()
+    .catch(null),
 });
+
+/**
+ * The logo: the uploaded file (`original`) and, once the worker has converted it, the image
+ * (lossless WebP) the screens get (`datei`); `fehler` when it could not be read.
+ */
+export interface Logo {
+  original: string;
+  mime: LogoMime;
+  datei: string | null;
+  fehler: string | null;
+}
 
 export interface Darstellung {
   farben: string[];
@@ -48,6 +73,7 @@ export interface Darstellung {
   /** QR code beside the web address (from 0.45.0) */
   qr: boolean;
   schriften: Record<SchriftArt, string | null>;
+  logo: Logo | null;
 }
 
 export const LEER: Darstellung = {
@@ -56,6 +82,7 @@ export const LEER: Darstellung = {
   fuss: null,
   qr: false,
   schriften: { titel: null, text: null },
+  logo: null,
 };
 
 /** The stored look (defaults for anything missing or unreadable). */
@@ -154,6 +181,28 @@ export function istWoff2(inhalt: Buffer): boolean {
   return inhalt.length > 48 && inhalt.subarray(0, 4).toString('latin1') === 'wOF2';
 }
 
+/**
+ * Type of a logo file by its content: PNG and WebP by their signature, SVG as text starting
+ * with an <svg> element (XML declaration and comments allowed). SVG with a DOCTYPE or entities
+ * is refused (entity expansion); the worker renders SVG from memory, so it cannot load other
+ * files,  and the screens only ever get the converted image.
+ */
+export function logoErkennen(inhalt: Buffer): LogoMime | null {
+  if (inhalt.length < 12) return null;
+  const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (png.every((b, i) => inhalt[i] === b)) return 'image/png';
+  if (
+    inhalt.subarray(0, 4).toString('latin1') === 'RIFF' &&
+    inhalt.subarray(8, 12).toString('latin1') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  const text = inhalt.toString('utf8').replace(/^\uFEFF/, '');
+  if (/<!DOCTYPE|<!ENTITY/i.test(text)) return null;
+  if (/^\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(text)) return 'image/svg+xml';
+  return null;
+}
+
 async function speichernIntern(
   c: PoolClient,
   d: Darstellung,
@@ -211,4 +260,18 @@ export async function schriftSetzen(
     ip,
     datei ? `schrift_${art}` : `schrift_${art}_entfernt`,
   );
+}
+
+/** Sets a new logo (to be converted by the worker) or removes it (null). */
+export async function logoSetzen(
+  c: PoolClient,
+  datei: { sha256: string; mime: LogoMime } | null,
+  von: { id: string; anzeigename: string },
+  ip: string | null,
+): Promise<void> {
+  const alt = await darstellungLaden(c);
+  const logo: Logo | null = datei
+    ? { original: datei.sha256, mime: datei.mime, datei: null, fehler: null }
+    : null;
+  await speichernIntern(c, { ...alt, logo }, von, ip, datei ? 'logo' : 'logo_entfernt');
 }

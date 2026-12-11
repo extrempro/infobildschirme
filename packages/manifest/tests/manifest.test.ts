@@ -284,6 +284,25 @@ describe('Darstellung (ab 0.28.0)', () => {
     (m.darstellung as { farben: string[] }).farben = ['rot'];
     expect(() => manifestPruefen(m)).toThrow();
   });
+
+  it('Logo (ab 0.51.0) muss als Bild (image/webp) in „dateien“ stehen', () => {
+    const m = beispiel() as unknown as Record<string, unknown> & {
+      dateien: { sha256: string; groesse: number; mime: string }[];
+    };
+    const logo = 'e'.repeat(64);
+    m.darstellung = {
+      farben: ['#123456'],
+      kopf: [],
+      fuss: null,
+      schriften: { titel: null, text: null },
+      logo,
+    };
+    expect(() => manifestPruefen(m)).toThrow();
+    m.dateien.push({ sha256: logo, groesse: 100, mime: 'font/woff2' });
+    expect(() => manifestPruefen(m)).toThrow();
+    m.dateien[m.dateien.length - 1]!.mime = 'image/webp';
+    expect(manifestPruefen(m).darstellung!.logo).toBe(logo);
+  });
 });
 
 describe('Vorlagen und Spielplan', () => {

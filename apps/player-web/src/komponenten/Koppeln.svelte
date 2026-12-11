@@ -7,7 +7,7 @@
 </script>
 
 <main class="koppeln" data-testid="koppeln">
-  <Zeichen eigenes={false} />
+  <Zeichen quelle={null} />
   {#if code}
     <h1>Diesen Bildschirm koppeln</h1>
     <p class="code" data-testid="code">{codeGruppen(code)}</p>

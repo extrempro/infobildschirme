@@ -11,6 +11,7 @@
   });
   const fehler = $derived(form && 'fehler' in form ? form.fehler : null);
   const schriftFeld = $derived(form && 'schriftFeld' in form ? form.schriftFeld : null);
+  const logoFeld = $derived(!!(form && 'logoFeld' in form && form.logoFeld));
 
   // One row for the general line and one per known section (configured ones first).
   const zeilen = $derived.by(() => {
@@ -39,7 +40,7 @@
   Bildschirme beim nächsten Abgleich (Player ab 0.28.0).
 </p>
 
-{#if fehler && !schriftFeld}
+{#if fehler && !schriftFeld && !logoFeld}
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{fehler}</span></div>
 {/if}
 
@@ -158,6 +159,56 @@
   <div class="knoepfe"><button class="sg-btn sg-btn--primary">Speichern</button></div>
 </form>
 
+<section class="karte" aria-labelledby="logo-titel">
+  <h2 id="logo-titel">Logo</h2>
+  <p class="erklaerung">
+    Erscheint im Kopf von „Produktion im Fokus“ und „Monatsspielplan“, in der Fußleiste der Layouts
+    und auf dem Ersatzbild. SVG, PNG oder WebP (höchstens {data.maxLogoKb} KB), am besten mit transparentem
+    Hintergrund. Ohne Logo hier zeigen die Bildschirme das Logo des Geräts (Player ab 0.51.0).
+  </p>
+  {#if data.logo?.bild}
+    <figure class="logo-vorschau">
+      <img src={data.logo.bild} alt="Aktuelles Logo" data-testid="logo-vorschau" />
+    </figure>
+  {:else if data.logo?.inArbeit}
+    <p class="sg-meta" role="status" data-testid="logo-status">
+      Wird für die Bildschirme umgerechnet … Lade die Seite in einer Minute neu.
+    </p>
+  {:else if data.logo?.fehler}
+    <div class="sg-notice sg-notice--error" role="alert" data-testid="logo-status">
+      <span>{data.logo.fehler}</span>
+    </div>
+  {:else}
+    <p class="sg-meta" data-testid="logo-status">Kein Logo hinterlegt.</p>
+  {/if}
+  {#if logoFeld && fehler}
+    <div class="sg-notice sg-notice--error" role="alert"><span>{fehler}</span></div>
+  {/if}
+  <form method="POST" action="?/logo" enctype="multipart/form-data" use:enhance class="hochladen">
+    <div class="sg-field">
+      <label class="sg-field__label" for="datei-logo">Logodatei</label>
+      <input
+        class="sg-field__input"
+        id="datei-logo"
+        name="datei"
+        type="file"
+        accept=".svg,.png,.webp,image/svg+xml,image/png,image/webp"
+        aria-invalid={logoFeld ? 'true' : undefined}
+      />
+    </div>
+    <div><button class="sg-btn sg-btn--secondary">Hochladen</button></div>
+  </form>
+  {#if data.logo}
+    <Bestaetigen
+      knopf="Entfernen"
+      titel="Logo entfernen?"
+      text="Die Bildschirme zeigen danach wieder das Logo des Geräts."
+      bestaetigen="Entfernen"
+      action="?/logo_entfernen"
+    />
+  {/if}
+</section>
+
 <section class="karte" aria-labelledby="schriften-titel">
   <h2 id="schriften-titel">Schriften</h2>
   <p class="erklaerung">
@@ -259,6 +310,19 @@
   }
   .schrift h3 {
     margin: 0;
+  }
+  .logo-vorschau {
+    margin: 0 0 var(--space-3);
+    padding: var(--space-3);
+    max-width: 20rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+  .logo-vorschau img {
+    display: block;
+    max-width: 100%;
+    max-height: 6rem;
+    object-fit: contain;
   }
   .hochladen {
     display: flex;

@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.51.0] – 2026-12-11
+
+### Hinzugefügt
+
+- **Logo in der Verwaltung:** Unter Verwaltung › Darstellung lädt die IT das Logo hoch (SVG, PNG oder WebP bis 900 KB). Es wird für die Bildschirme umgerechnet und erscheint im Kopf von „Produktion im Fokus“ und „Monatsspielplan“, in der Fußleiste der Layouts und auf der Rückfall-Anzeige – ohne neues Image. Ohne Logo dort gilt weiter das Logo des Geräts. Nur Player ab 0.51.0.
+
 ## [0.50.0] – 2026-12-11
 
 ### Geändert

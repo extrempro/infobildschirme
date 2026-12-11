@@ -9,6 +9,7 @@ import {
   kopfAus,
   lesen,
   LEER,
+  logoErkennen,
 } from './darstellung.ts';
 
 const formular = (w: Record<string, string>) => {
@@ -85,6 +86,41 @@ describe('Darstellung', () => {
       fuss: 'x',
       qr: false,
       schriften: { titel: null, text: null },
+      logo: null,
     });
+    const sha = 'a'.repeat(64);
+    expect(
+      lesen({ logo: { original: sha, mime: 'image/svg+xml', datei: null, fehler: null } }).logo,
+    ).toEqual({ original: sha, mime: 'image/svg+xml', datei: null, fehler: null });
+    expect(lesen({ logo: { original: 'x', mime: 'image/gif' } }).logo).toBeNull();
+  });
+});
+
+describe('logoErkennen', () => {
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.alloc(20),
+  ]);
+  const webp = Buffer.concat([Buffer.from('RIFF\0\0\0\0WEBPVP8L'), Buffer.alloc(20)]);
+  it('erkennt PNG und WebP am Inhalt', () => {
+    expect(logoErkennen(png)).toBe('image/png');
+    expect(logoErkennen(webp)).toBe('image/webp');
+    expect(logoErkennen(Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...Array(20).fill(0)]))).toBeNull();
+  });
+  it('erkennt SVG mit XML-Kopf, Kommentar und BOM', () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>';
+    expect(logoErkennen(Buffer.from(svg))).toBe('image/svg+xml');
+    expect(logoErkennen(Buffer.from(`\uFEFF<?xml version="1.0"?>\n<!-- x -->\n${svg}`))).toBe(
+      'image/svg+xml',
+    );
+  });
+  it('lehnt SVG mit DOCTYPE oder Entitäten und anderen Text ab', () => {
+    expect(
+      logoErkennen(
+        Buffer.from('<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a "x">]><svg>&a;</svg>'),
+      ),
+    ).toBeNull();
+    expect(logoErkennen(Buffer.from('<html><svg></svg></html>'))).toBeNull();
+    expect(logoErkennen(Buffer.from('kurz'))).toBeNull();
   });
 });

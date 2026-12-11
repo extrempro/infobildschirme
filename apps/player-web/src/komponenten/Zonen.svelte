@@ -17,7 +17,7 @@
     manifest: Manifest;
     layout: Layout;
     jetzt: Date;
-    logo: boolean;
+    logo: string | null;
     children: Snippet;
   } = $props();
 

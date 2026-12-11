@@ -9,6 +9,7 @@ import {
   dateienAufraeumen,
   kopplungenAufraeumen,
   liegengebliebeneMedien,
+  logoPruefen,
   manifesteAktualisieren,
   mediumArt,
   mediumUmrechnen,
@@ -167,6 +168,8 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
   await boss.work('video.umrechnen', { localConcurrency: 1 }, umrechnen);
   let signierer = o.signierer;
   await boss.work('manifest.bauen', { localConcurrency: 1 }, async () => {
+    // A logo waiting for conversion first; its result queues the next build.
+    if (root) await logoPruefen(pool, root, log);
     await manifesteAktualisieren(pool, signierer, log);
   });
   await boss.work('diagnose.bereinigen', async () => {

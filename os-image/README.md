@@ -38,7 +38,7 @@ Was nur euch betrifft, gehört **nicht ins Repository**, sondern nach `os-image/
 | `etc/nftables.conf` | Kopie von `dateien/etc/nftables.conf` mit dem VPN-Netz der IT statt `10.0.0.0/24` |
 | `usr/lib/sysusers.d/it.conf` | Konto für die IT, z. B. `u it - "IT" /run/it /bin/bash`, dazu `m it it-admin` (SSH und `sudo`) und `m it systemd-journal` (Protokolle ohne `sudo` lesen) |
 | `etc/ssh/authorized_keys/<Konto>` | öffentliche SSH-Schlüssel der IT für dieses Konto, je Zeile einer |
-| `etc/infobildschirme/logo.svg` | optional: Logo für die Rückfall-Anzeige (siehe „Logo“) |
+| `etc/infobildschirme/logo.svg` | optional: Logo des Geräts (siehe „Logo“) |
 | `etc/infobildschirme/update-wurzel.pem` | Wurzel-Zertifikat eurer CA (`wurzel.crt.pem`, **nur das Zertifikat**, nie den Schlüssel): Damit prüft der Player Image-Updates. Ohne die Datei kann das Image keine Updates einspielen; `--update` bricht dann ab |
 | `bau.conf` | nur für den Bau, kommt nicht ins Image: VPN-Client und WLAN (siehe unten) |
 
@@ -116,6 +116,8 @@ Kabel und WLAN dürfen gleichzeitig verbunden sein; Verkehr geht dann übers Kab
 
 ### Logo
 
+**Einfacher ab 0.51.0:** Das Logo unter **Verwaltung › Darstellung** hochladen. Es kommt mit dem nächsten Abgleich auf alle Player ab 0.51.0 und gilt dort vor dem Logo des Geräts – nur das Startbild nimmt weiter das Logo aus dem Image. Die folgenden Schritte braucht es nur noch für das Startbild und für ältere Player.
+
 Das Logo erscheint auf dem Startbild, auf der Rückfall-Anzeige (wenn gerade nichts anderes läuft), im Kopf der Vorlagen „Produktion im Fokus“ und „Monatsspielplan“ und in der Fußleiste der Layouts; auf der Rückfall-Anzeige mittig über Uhrzeit und Datum auf **weißem Hintergrund**, etwa ein Fünftel der kürzeren Bildschirmseite hoch (bei 1080p rund 200 px) und höchstens 60 % breit, proportional eingepasst. Ohne Logo zeigt der Player ein neutrales Zeichen.
 
 | Anforderung | Warum |
@@ -174,10 +176,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.50.0 --installer
+os-image/build-im-container.sh 0.51.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.50.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.51.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 

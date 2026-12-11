@@ -19,7 +19,7 @@
   }: {
     daten: MonatDaten;
     hoch: boolean;
-    logo: boolean;
+    logo: string | null;
     dauer_ms: number;
     onseiten?: (n: number) => void;
   } = $props();
@@ -29,7 +29,8 @@
   let messungEl = $state<HTMLElement>();
   let seiten = $state<MonatSpalte[][] | null>(null);
   let seite = $state(0);
-  let logoDefekt = $state(false);
+  /** URL of a logo that failed to load (a new one is tried again) */
+  let logoDefekt = $state<string | null>(null);
 
   const teile = (text: string) =>
     text
@@ -100,15 +101,15 @@
 {/snippet}
 
 <div class="monat" class:hoch data-testid="vorlage-monat" data-seiten={seiten?.length ?? 0}>
-  {#if (logo && !logoDefekt) || daten.kopf}
+  {#if (logo && logoDefekt !== logo) || daten.kopf}
     <div class="kopf" data-testid="kopf">
       {#if daten.kopf}
         <span class="wort links">
           {#each teile(daten.kopf.links) as w, i (i)}<span>{w}</span>{/each}
         </span>
       {/if}
-      {#if logo && !logoDefekt}
-        <img class="logo" src="logo" alt="" onerror={() => (logoDefekt = true)} />
+      {#if logo && logoDefekt !== logo}
+        <img class="logo" src={logo} alt="" onerror={() => (logoDefekt = logo)} />
       {/if}
       {#if daten.kopf}
         <span class="wort rechts">
