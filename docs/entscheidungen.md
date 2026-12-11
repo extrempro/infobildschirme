@@ -2,6 +2,14 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Seite „Vorlagen“ zum Durchspielen
+
+- **Eine Seite statt einer Galerie:** links die Vorlagen, rechts Einstellungen, die echte Player-Oberfläche und Blättern. Eine Galerie aller Produktionen als kleine Bilder wäre schwer (viele Player-Oberflächen gleichzeitig) und zu klein zum Prüfen.
+- **Nichts wird gespeichert:** Die Einstellungen stehen in der Adresse (Formular mit GET), die Vorschau bekommt sie als einen Pfadteil (`/vorschau/vorlage/<Gruppe oder Bereich>/<Format>/<Einstellungen>/…`, base64url, am Server gegen ein Schema geprüft). Das Vorschau-Manifest enthält genau eine Vorlagen-Folie; „Fokus“ zeigt dort auch ohne Termine.
+- **Ansicht** = eine Gruppe oder alle Gruppen eines Bereichs: bestimmt über die Anzeigegruppen, welche Termine erscheinen, wie auf einem Bildschirm dieser Gruppe.
+- **Gemessene Hinweise** liest die Seite aus der Player-Oberfläche im Rahmen (gleicher Ursprung): Titelstufe, Zeilen der Besetzung, „+ N“. Sie werden nicht geschätzt.
+- **„In Playlist übernehmen“** nutzt dieselbe Prüfung und dasselbe Anlegen wie die Folie in der Playlist (`ausFormular`, `addVorlage`); „ohne Termine“ steht dabei auf „überspringen“.
+
 ## 2026-12 – Kampagnen auf den Bildschirmen (Etappe 3, Teil B)
 
 - **Plätze setzt der Server, Laufen entscheidet der Player:** Der Server fügt Folien `art: "kampagne"` fest in die Playlists der Standard-Einträge ein; das Manifest ändert sich also nur bei Änderungen an Kampagne, Material oder Spielplan. Ob eine Kampagne gerade läuft (ab, Tage, Tageszeit), rechnet der Player in jedem Moment (`kampagneLaeuft` in `packages/manifest`), auch offline; läuft sie nicht, wird die Folie übersprungen wie eine Vorlage ohne Inhalt.

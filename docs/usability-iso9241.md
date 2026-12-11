@@ -6,6 +6,7 @@ Prüfung bei jedem größeren Feature und vor jedem Minor-Release. Grundlage: IS
 
 Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 | Kampagnen (Verwaltung) | 7.5 | 11.12.2026 (selbst) | Aufgabenangemessen: fünf Schritte in der Reihenfolge der Arbeit, Hochladen direkt im Schritt Material. Selbstbeschreibend: jede Hochformat-Option mit einem Satz Erklärung, Vorschau der Leiste. Fehlertolerant: Fehlendes rot mit Link zum Schritt, Veröffentlichen erst vollständig, Beenden mit Bestätigung. Erwartungskonform: Ende ergibt sich automatisch und steht in der Liste |
+| Vorlagen durchspielen | 7.4 | 11.12.2026 (selbst) | Aufgabenangemessen: alle Produktionen einer Vorlage nacheinander prüfen, ohne Playlist. Selbstbeschreibend: Stelle „2 von 12“ und nächste Vorstellung, Hinweise in Worten. Steuerbar: Blättern, Automatisch weiter anhaltbar. Erwartungskonform: dieselbe Player-Oberfläche wie auf den Bildschirmen; Übernehmen nimmt genau die gezeigten Einstellungen |
 
 ## ISO 9241-110 – Interaktionsprinzipien
 

@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.39.0] – 2026-12-11
+
+### Hinzugefügt
+
+- **Vorlagen durchspielen:** neuer Menüpunkt „Inhalte › Vorlagen“. Jede Vorlage läuft mit der echten Player-Oberfläche, in der Ansicht einer Gruppe oder eines ganzen Bereichs, quer oder hoch. Bei „Produktion im Fokus“ und „automatisch“ lässt sich durch alle Produktionen blättern – von Hand oder automatisch alle 8 Sekunden. Je Produktion stehen Hinweise darunter (kein Bild, kein Nachweis, keine Termine, kleinste Titelstufe, Besetzung gekürzt, nicht alle Termine passen). „In Playlist übernehmen“ legt die Folie mit genau diesen Einstellungen an.
+
+### Behoben
+
+- **Menü auf schmalen Bildschirmen** schließt sich, sobald eine Seite gewählt ist (es lag vorher über der neuen Seite).
+
 ## [0.38.0] – 2026-12-11
 
 ### Hinzugefügt
