@@ -12,6 +12,7 @@
   import Fokus from './vorlagen/Fokus.svelte';
   import Heute from './vorlagen/Heute.svelte';
   import Monat from './vorlagen/Monat.svelte';
+  import Seite from './seite/Seite.svelte';
 
   let {
     playlist,
@@ -135,6 +136,10 @@
       const k = kampagnenDaten(manifest, folie, jetzt());
       if (k?.art === 'bild') new Image().src = k.url;
     }
+    if (folie?.art === 'seite') {
+      for (const z of folie.zonen)
+        if (z.art === 'medium' && z.medium === 'bild') new Image().src = medienUrl(z.datei);
+    }
     if (folie?.art === 'vorlage' && folie.vorlage === 'fokus') {
       const bild = fokusDaten(manifest, folie, jetzt())?.bild;
       if (bild) new Image().src = bild.url;
@@ -238,6 +243,8 @@
               {/if}
             </div>
           {/if}
+        {:else if folie.art === 'seite'}
+          <Seite {folie} {manifest} {hoch} {logo} jetzt={uhr} dauer_ms={folie.dauer_ms} />
         {:else if folie.art === 'vorlage'}
           {@const v = daten(folie)}
           {#if v?.art === 'fokus' && v.d}

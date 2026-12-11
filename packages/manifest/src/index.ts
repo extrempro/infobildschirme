@@ -4,6 +4,8 @@ import { istDatum, istUhrzeit, type Plan } from '@infobildschirme/schedule';
 import { z } from 'zod';
 
 export * from './kampagne.ts';
+export * from './seite.ts';
+import { seiteFolieSchema } from './seite.ts';
 
 export const MANIFEST_SCHEMA = 1;
 
@@ -102,7 +104,13 @@ export const vorlageFolieSchema = z.discriminatedUnion('vorlage', [
   heuteFolieSchema,
   monatFolieSchema,
 ]);
-export const folieSchema = z.union([medienFolieSchema, vorlageFolieSchema, kampagneFolieSchema]);
+/** Slide „Seite“ with zones only from 0.54.0. */
+export const folieSchema = z.union([
+  medienFolieSchema,
+  vorlageFolieSchema,
+  kampagneFolieSchema,
+  seiteFolieSchema,
+]);
 
 export const playlistSchema = z.strictObject({
   id,
@@ -437,6 +445,25 @@ export const manifestSchema = z
               message: 'Kampagne fehlt in „kampagnen“',
             });
           }
+          return;
+        }
+        if (f.art === 'seite') {
+          f.zonen.forEach((z, k) => {
+            if (z.art === 'medium' && !dateien.has(z.datei)) {
+              ctx.addIssue({
+                code: 'custom',
+                path: ['playlists', i, 'folien', j, 'zonen', k, 'datei'],
+                message: 'Datei fehlt in „dateien“',
+              });
+            }
+            if (z.art === 'baustein' && !m.spielplan) {
+              ctx.addIssue({
+                code: 'custom',
+                path: ['playlists', i, 'folien', j, 'zonen', k],
+                message: 'Baustein ohne „spielplan“',
+              });
+            }
+          });
           return;
         }
         if (f.art === 'vorlage') {

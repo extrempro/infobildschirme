@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.54.0] – 2026-12-11
+
+### Hinzugefügt
+
+- **Seiten** (Inhalte › Seiten): eigene Folien mit Zonen. Wähle ein Raster (Vollbild, Haupt + Fuß, Haupt + Seite, Halb / halb, Haupt + Seite + Fuß) und fülle jede Zone mit einem Bild oder Video, mit Text oder mit einem Baustein aus dem Spielplan: Produktion, Termine, Nächste Premiere (mit Tagen bis dahin), Heute, Woche. Die Fußleiste zeigt nächste Vorstellung, Uhr, Web-Adresse oder Logo. Hochkant stehen die Zonen untereinander. Vorschau quer und hochkant mit der echten Player-Oberfläche.
+- **Seite hinzufügen** auf der Seite einer Playlist: eine Seite läuft in beliebig vielen Playlists, Änderungen wirken überall.
+
+### Geändert
+
+- **„Heute im Spielplan“ ist jetzt ein Baustein** einer Seite statt einer Vorlage. Bestehende Folien werden automatisch zu Seiten mit gleicher Einstellung an derselben Stelle. Player vor 0.54.0 zeigen sie weiter wie bisher; andere Seiten erst nach dem Update.
+
 ## [0.53.0] – 2026-12-11
 
 ### Entfernt

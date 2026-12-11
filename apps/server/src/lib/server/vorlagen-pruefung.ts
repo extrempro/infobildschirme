@@ -92,7 +92,6 @@ export async function vorlagenZeilen(
 
 /** Name of a template slide in texts. */
 export function folienName(z: Pick<VorlagenZeile, 'vorlage' | 'produktion'>): string {
-  if (z.vorlage === 'heute') return VORLAGEN.heute;
   if (z.vorlage === 'monat') return VORLAGEN.monat;
   if (z.vorlage === 'auswahl') return VORLAGEN.auswahl;
   return `${VORLAGEN.fokus}: ${z.produktion ?? 'Produktion fehlt'}`;

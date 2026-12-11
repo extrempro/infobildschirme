@@ -10,6 +10,7 @@ import type {
   SpielplanTermin,
 } from '@infobildschirme/manifest';
 import { kampagnenDaten } from './kampagnen.ts';
+import { seiteZeigbar } from './seite.ts';
 import { medienUrl } from './wiedergabe.ts';
 
 export interface TerminAnzeige {
@@ -435,6 +436,7 @@ function verteilen(
 
 /** Whether a slide has something to show now (media slides always). */
 export function zeigbar(m: Manifest | null, f: Folie, jetzt: Date): boolean {
+  if (f.art === 'seite') return m !== null && seiteZeigbar(m, f, jetzt);
   if (f.art !== 'vorlage' && f.art !== 'kampagne') return true;
   if (!m) return false;
   if (f.art === 'kampagne') return kampagnenDaten(m, f, jetzt) !== null;

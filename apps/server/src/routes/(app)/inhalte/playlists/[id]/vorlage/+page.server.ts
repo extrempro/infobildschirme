@@ -36,7 +36,7 @@ function folieId(url: URL): string | null {
 
 function neueArt(url: URL): VorlageArt {
   const art = url.searchParams.get('art');
-  if (art !== 'fokus' && art !== 'auswahl' && art !== 'heute' && art !== 'monat') {
+  if (art !== 'fokus' && art !== 'auswahl' && art !== 'monat') {
     error(404, 'Diese Vorlage gibt es nicht.');
   }
   return art;
@@ -89,7 +89,7 @@ export const actions: Actions = {
     const id = playlistId(event.params);
     const folie = folieId(event.url);
     const form = await event.request.formData();
-    const art = z.enum(['fokus', 'auswahl', 'heute', 'monat']).safeParse(form.get('art'));
+    const art = z.enum(['fokus', 'auswahl', 'monat']).safeParse(form.get('art'));
     if (!art.success) error(400, 'Unbekannte Vorlage.');
     try {
       const e = ausFormular(art.data, form);

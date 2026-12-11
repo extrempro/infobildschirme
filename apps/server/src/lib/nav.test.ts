@@ -19,6 +19,7 @@ describe('Navigation', () => {
     expect(nav.map((i) => i.label)).toEqual(['Übersicht', 'Bildschirme', 'Inhalte', 'Zeitpläne']);
     expect(nav[2]!.sub?.map((s) => s.label)).toEqual([
       'Medien',
+      'Seiten',
       'Playlists',
       'Vorlagen',
       'Kampagnen',

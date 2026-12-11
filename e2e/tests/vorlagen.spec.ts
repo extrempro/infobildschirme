@@ -20,7 +20,7 @@ async function gruppeAnlegen(page: Page, project: string): Promise<string> {
 }
 
 test.describe('Vorlagen in Playlists', () => {
-  test('Redaktion legt Fokus und Heute an, ändert sie und sieht Hinweise', async ({ page }) => {
+  test('Redaktion legt Fokus an, ändert sie und sieht Hinweise', async ({ page }) => {
     test.setTimeout(90_000);
     await ssoLogin(page, 'redaktion');
     const name = `Vorlagen ${rand()}`;
@@ -69,19 +69,6 @@ test.describe('Vorlagen in Playlists', () => {
     await expect(page.getByLabel('Folie ohne Termine zeigen')).toBeChecked();
     await page.getByRole('link', { name: 'Abbrechen' }).click();
 
-    // Heute im Spielplan, limited to one venue
-    await page.getByRole('link', { name: 'Heute im Spielplan' }).click();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Neue Folie: Heute im Spielplan' }),
-    ).toBeVisible();
-    await expectNoSeriousA11yViolations(page);
-    const orte = page.getByRole('combobox', { name: 'Spielstätte' });
-    const ort = await orte.locator('option').nth(1).textContent();
-    await orte.selectOption({ index: 1 });
-    await page.getByRole('button', { name: 'Hinzufügen' }).click();
-    await expect(
-      page.getByRole('row', { name: new RegExp(`Heute im Spielplan · ${ort}`) }),
-    ).toBeVisible();
     await expectNoSeriousA11yViolations(page);
   });
 

@@ -86,15 +86,13 @@ describe('Vorlagen durchspielen', () => {
     ]);
     expect(m!.spielplan!.termine.map((t) => t.id)).toEqual(['v1']);
     const bereich = await im(oeffentlich, (c) =>
-      vorlagenManifest(c, oeffentlich, 'quer', { v: 'heute', o: null }),
+      vorlagenManifest(c, oeffentlich, 'quer', { v: 'monat' }),
     );
-    expect(bereich!.playlists[0]!.folien[0]).toMatchObject({ vorlage: 'heute', leer: 'hinweis' });
+    expect(bereich!.playlists[0]!.folien[0]).toMatchObject({ vorlage: 'monat', leer: 'hinweis' });
     // other areas see neither the group nor the area
+    expect(await im(intern, (c) => vorlagenManifest(c, gruppe, 'quer', { v: 'monat' }))).toBeNull();
     expect(
-      await im(intern, (c) => vorlagenManifest(c, gruppe, 'quer', { v: 'heute', o: null })),
-    ).toBeNull();
-    expect(
-      await im(intern, (c) => vorlagenManifest(c, oeffentlich, 'quer', { v: 'heute', o: null })),
+      await im(intern, (c) => vorlagenManifest(c, oeffentlich, 'quer', { v: 'monat' })),
     ).toBeNull();
   });
 });

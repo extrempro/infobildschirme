@@ -9,13 +9,21 @@
     ausrichtung,
     name,
     standbild = false,
-  }: { id: string; ausrichtung: 'quer' | 'hoch'; name: string; standbild?: boolean } = $props();
+    quelle = 'bildschirm',
+  }: {
+    id: string;
+    ausrichtung: 'quer' | 'hoch';
+    name: string;
+    standbild?: boolean;
+    /** Kind of preview below /vorschau/ (screen, or a page on its editor). */
+    quelle?: 'bildschirm' | 'seite';
+  } = $props();
 
   let box = $state<HTMLElement>();
   let sichtbar = $state(false);
   const breite = $derived(ausrichtung === 'hoch' ? 1080 : 1920);
   const src = $derived(
-    `/vorschau/bildschirm/${id}/${ausrichtung}/index.html${standbild ? '?standbild' : ''}`,
+    `/vorschau/${quelle}/${id}/${ausrichtung}/index.html${standbild ? '?standbild' : ''}`,
   );
 
   onMount(() => {

@@ -7,7 +7,7 @@ import { ssoLogin } from './helpers.ts';
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 
 test.describe('Vorlagen durchspielen', () => {
-  test('Fokus blättern, Format, Heute, Auswahl und in eine Playlist übernehmen', async ({
+  test('Fokus blättern, Format, Monat, Auswahl und in eine Playlist übernehmen', async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -63,14 +63,9 @@ test.describe('Vorlagen durchspielen', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Folie hinzugefügt.' })).toBeVisible();
     await expect(page.getByRole('row', { name: /Produktion im Fokus/ })).toBeVisible();
 
-    // „Heute“ and the automatic selection
+    // „Heute im Spielplan“ is a page block now, no template any more
     await page.goto('/inhalte/vorlagen');
-    await nav.getByRole('link', { name: /Heute im Spielplan/ }).click();
-    await expect(page.getByRole('combobox', { name: 'Spielstätte' })).toBeVisible();
-    await expect(
-      page.frameLocator('iframe[title^="Vorschau"]').getByTestId('wiedergabe'),
-    ).toBeVisible({ timeout: 15_000 });
-    await expectNoSeriousA11yViolations(page);
+    await expect(nav.getByRole('link', { name: /Heute im Spielplan/ })).toHaveCount(0);
     // „Monatsspielplan“: the real slide, taken into the playlist
     await nav.getByRole('link', { name: /Monatsspielplan/ }).click();
     await expect(
