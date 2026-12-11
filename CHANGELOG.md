@@ -9,6 +9,7 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 ### Behoben
 
 - **Fokus-Tafel:** Titel werden nicht mehr mit Bindestrich getrennt („NUSSKNA-CKER“). Passt ein Wort nicht in die Breite, wird der Titel eine Stufe kleiner (112 → 92 → 72 px); erst wenn es auch in der kleinsten Stufe nicht passt, bricht es ohne Bindestrich um.
+- **Fokus-Tafel:** Die Besetzung zeigt immer ganze Zeilen – so viele, wie unter Titel und Team noch Platz haben (höchstens 4, hochkant 2). Vorher konnte sie bei knappem Platz angeschnitten werden oder ganz verschwinden.
 
 ## [0.36.0] – 2026-12-11
 

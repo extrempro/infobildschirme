@@ -191,6 +191,43 @@ test.describe('Vorlagen', () => {
     expect(zeilen).toEqual({ rechtecke: 1, trennung: 'manual' });
   });
 
+  test('Fokus: Besetzung zeigt ganze Zeilen, so viele in die Spalte passen', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung, [fokus({ termine: 8, besetzung: true })], {
+      titel: 'Der Nussknacker',
+    });
+    m.spielplan!.produktionen[0]!.leitung = Array.from(
+      { length: ausrichtung === 'hoch' ? 2 : 4 },
+      (_, i) => ({
+        rolle: `Rolle ${i} und weitere Aufgaben`,
+        namen: ['[Name A]', '[Name B]'],
+      }),
+    );
+    m.spielplan!.produktionen[0]!.besetzung = `Mit ${Array.from({ length: 40 }, (_, i) => `[Name ${i}]`).join(' / ')}`;
+    m.darstellung = {
+      farben: ['#8a3b12'],
+      kopf: [{ sparte: null, links: 'Haus', rechts: 'Allgemein' }],
+      fuss: 'www.example.com',
+      schriften: { titel: null, text: null },
+    };
+    await starten(page, z, m);
+    const f = page.getByTestId('vorlage-fokus');
+    const besetzung = f.getByTestId('besetzung');
+    await expect(besetzung).toBeVisible();
+    await expect(besetzung).toContainText('Mit [Name 0]');
+    const zeilen = Number(await besetzung.getAttribute('data-zeilen'));
+    expect(zeilen).toBeGreaterThanOrEqual(1);
+    const hoehe = await besetzung.evaluate(
+      (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+    );
+    expect(Math.round(hoehe)).toBe(zeilen);
+    // the clamped box ends inside the text column
+    const unten = await besetzung.evaluate(
+      (el) => el.parentElement!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom,
+    );
+    expect(unten).toBeGreaterThanOrEqual(-0.5);
+  });
+
   test('Fokus mit Darstellung: Kopf, Farbe, Reihe, Störer, Besetzung, Fuß und „+ N“', async ({
     page,
   }) => {
@@ -239,8 +276,9 @@ test.describe('Vorlagen', () => {
     await expect(f.locator('[data-termin]').first()).not.toContainText('Premiere');
     const sb = (await stoerer.boundingBox())!;
     expect(sb.x + sb.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-    // cast: at most 4 lines
+    // cast: at most 4 lines, at least one
     const besetzung = f.getByTestId('besetzung');
+    await expect(besetzung).toBeVisible();
     const zeilen = await besetzung.evaluate(
       (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
     );

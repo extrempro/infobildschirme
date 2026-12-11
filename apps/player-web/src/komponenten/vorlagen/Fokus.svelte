@@ -13,6 +13,10 @@
 
   let titelEl = $state<HTMLElement>();
   let listeEl = $state<HTMLElement>();
+  let textEl = $state<HTMLElement>();
+  let besetzungEl = $state<HTMLElement>();
+  /** Lines of the cast that fit below title and leading team (at most 4, portrait 2). */
+  let besetzungZeilen = $state(4);
   let titelPx = $state(112);
   let sichtbar = $state(Number.POSITIVE_INFINITY);
   let logoDefekt = $state(false);
@@ -72,6 +76,23 @@
       sichtbar = Math.max(ersterDraussen(), 0);
     })();
   });
+  // Cast: as many lines as are left in the text column (it is the last item there), never
+  // squeezed to nothing by the flex layout; hidden only when not even one line fits.
+  $effect(() => {
+    void daten.besetzung;
+    void titelPx;
+    const hoechstens = hoch ? 2 : 4;
+    besetzungZeilen = hoechstens;
+    void (async () => {
+      await tick();
+      const text = textEl;
+      const el = besetzungEl;
+      if (!text || !el) return;
+      const frei = text.getBoundingClientRect().bottom - el.getBoundingClientRect().top;
+      const zeile = parseFloat(getComputedStyle(el).lineHeight) || 1;
+      besetzungZeilen = Math.max(0, Math.min(hoechstens, Math.floor((frei + 0.5) / zeile)));
+    })();
+  });
   const gezeigt = $derived(termine.slice(0, sichtbar));
   const mehr = $derived(knapp ? termine.length - Math.min(sichtbar, termine.length) : 0);
 </script>
@@ -111,7 +132,7 @@
       </div>
     {/if}
     <div class="mitte">
-      <div class="text">
+      <div class="text" bind:this={textEl}>
         {#if daten.reihe}
           <p class="reihe" data-testid="reihe">{daten.reihe}</p>
         {/if}
@@ -135,7 +156,16 @@
           </dl>
         {/if}
         {#if daten.besetzung}
-          <p class="besetzung" data-testid="besetzung">{daten.besetzung}</p>
+          <p
+            class="besetzung"
+            class:weg={besetzungZeilen < 1}
+            data-testid="besetzung"
+            data-zeilen={besetzungZeilen}
+            bind:this={besetzungEl}
+            style:--zeilen={besetzungZeilen}
+          >
+            {daten.besetzung}
+          </p>
         {/if}
       </div>
       {#if termine.length > 0 || daten.spielstaette}
@@ -359,17 +389,18 @@
   .besetzung {
     font-size: calc(34 * var(--px));
     line-height: var(--type-screen-body-line);
-    /* at most 4 lines (decision 12/2026) */
+    /* at most 4 lines (decision 12/2026), fewer when the column has less room (measured);
+       portrait 2: the line is twice as wide and leaves room for the dates. Without
+       flex-shrink: 0 the flex column would squeeze the clamped box to zero height. */
+    flex-shrink: 0;
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
+    -webkit-line-clamp: var(--zeilen, 4);
+    line-clamp: var(--zeilen, 4);
     overflow: hidden;
   }
-  /* Portrait: the line is twice as wide, 2 lines hold about as much and leave room for dates. */
-  .hoch .besetzung {
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+  .besetzung.weg {
+    display: none;
   }
 
   .spalte {
