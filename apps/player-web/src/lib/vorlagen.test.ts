@@ -1,6 +1,9 @@
 import type { FokusFolie, HeuteFolie, Manifest } from '@infobildschirme/manifest';
 import { describe, expect, it } from 'vitest';
 import {
+  besetzungKurz,
+  besetzungNamen,
+  groessteAnzahl,
   farbeFuer,
   fokusDaten,
   heuteDaten,
@@ -403,5 +406,34 @@ describe('titelText', () => {
     expect(titelText('Kammerkonzert der Orchesterakademie')).toBe(
       'Kammerkonzert der Orchesterakademie',
     );
+  });
+});
+
+describe('Besetzung kürzen', () => {
+  it('trennt die Namen an Kommas', () => {
+    expect(besetzungNamen('Mit [Name 1], [Name 2] ,[Name 3],')).toEqual([
+      'Mit [Name 1]',
+      '[Name 2]',
+      '[Name 3]',
+    ]);
+    expect(besetzungNamen('Mit [Name 1] / [Name 2]')).toEqual(['Mit [Name 1] / [Name 2]']);
+  });
+  it('kürzt nach ganzen Namen mit „u. a.“', () => {
+    const n = ['Mit [A]', '[B]', '[C]'];
+    const nb = (s: string) => s.replace(/ /g, '\u00a0');
+    expect(besetzungKurz(n, 3)).toBe(`${nb('Mit [A]')}, [B], [C]`);
+    expect(besetzungKurz(n, 9)).toBe(`${nb('Mit [A]')}, [B], [C]`);
+    expect(besetzungKurz(n, 2)).toBe(`${nb('Mit [A]')}, [B] u.\u00a0a.`);
+    expect(besetzungKurz(n, 0)).toBe(`${nb('Mit [A]')} u.\u00a0a.`);
+    // a very long name may still wrap
+    const lang = 'Mit [Ein sehr langer Name mit vielen Teilen]';
+    expect(besetzungKurz([lang], 1)).toBe(lang);
+  });
+  it('findet die größte passende Anzahl', () => {
+    expect(groessteAnzahl(40, (n) => n <= 17)).toBe(17);
+    expect(groessteAnzahl(40, () => true)).toBe(40);
+    expect(groessteAnzahl(40, () => false)).toBe(0);
+    expect(groessteAnzahl(0, () => true)).toBe(0);
+    expect(groessteAnzahl(1, (n) => n <= 1)).toBe(1);
   });
 });

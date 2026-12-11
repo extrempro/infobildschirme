@@ -2,6 +2,13 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Besetzung nutzt den Platz (0.50.0)
+
+- **Querformat ohne feste Grenze** (abgestimmt): Die Besetzung steht als letztes in der Textspalte, neben ihr liegt die Terminspalte; mehr Zeilen nehmen also niemandem Platz weg. Die feste Grenze von 4 Zeilen kürzte auch dann, wenn darunter noch Raum war.
+- **Kürzen nach ganzen Namen** mit „u. a.“: Das Abschneiden am Zeilenende mit „…“ zerschnitt Namen. Die Namen kommen mit Komma getrennt (Spec, Zuordnung der API-Felder); der Player sucht die größte Zahl von Namen, die in die freien Zeilen passt (gemessen an einer unsichtbaren Kopie, binäre Suche). Namen bis 28 Zeichen brechen nicht um; längere dürfen umbrechen, damit nichts über den Rand läuft.
+- **Hochformat bleibt bei 2 Zeilen:** Dort teilen sich Besetzung und Termine die Höhe.
+- **Lange Besetzungen** machen die Tafel textlastiger; das ist bewusst in Kauf genommen.
+
 ## 2026-12 – Ruhigerer Monatsspielplan
 
 - **Hochformat einspaltig** (abgestimmt nach Mockup, statt der früher abgestimmten zwei Spalten): Bei 1080 px Breite blieben je Spalte rund 470 px, fast jede Angabe brach um und jeder Termin war anders hoch. Mehr Seiten, dafür feste Zeilen; das Auffüllen (0.45.0) verhindert halb leere Seiten.
@@ -105,7 +112,7 @@ Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben
 - **Je Produktion vom nächsten Termin:** Die Tafel zeigt eine Produktion, die Werte hängen am Termin; der nächste kommende Termin mit Wert ist der, um den es beim Publikum gerade geht.
 - **Keine Dopplung:** Wird der Hinweis zum Störer, entfällt er am Termin (der Player vergleicht den Text).
 - **Störer nicht auf dem Bild** (Bildschirm-Regel „nie Text auf Bildern“), sondern oben in der Terminspalte, in der Farbe der Produktion; die Farben haben mindestens 4,5 : 1 zu Weiß.
-- **Hochformat:** Besetzung auf 2 Zeilen begrenzt, sonst schnitt der Textblock die vierte Zeile mitten durch und es blieb kaum Platz für Termine.
+- **Hochformat:** Besetzung auf 2 Zeilen begrenzt (gilt weiter, auch ab 0.50.0), sonst schnitt der Textblock die vierte Zeile mitten durch und es blieb kaum Platz für Termine.
 
 ## 2026-12 – Großansicht und Wand
 
@@ -145,7 +152,7 @@ Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben
 - **Farbe** (abgestimmt: zufällig): je Produktion fest aus den Farben der IT (Prüfsumme der Produkt-ID), damit sie auf allen Bildschirmen und in jedem Durchlauf gleich ist. Die Farben sind eine Ausnahme von „nur Token-Farben“: Sie gehören dem Haus und dürfen nicht ins öffentliche Repo; ohne eigene gilt `screen-accent`. Der Server nimmt nur Farben mit Kontrast ≥ 4,5 : 1 auf Weiß an.
 - **Schriften** (abgestimmt: Upload in der Verwaltung): WOFF2 bis 900 KB (Formulargrenze 1 MB), am Inhalt geprüft, wie Medien als Datei verteilt (`font/woff2`, Agent ab 0.28.0), auf dem Player per FontFace-API geladen (die CSP erlaubt keine Inline-Stile). Lizenzen prüft die IT; im Repo liegen keine Schriftdateien.
 - **Kopf, Web-Adresse:** Texte der IT, damit keine Namen ins Repo kommen. Das Logo bleibt im Image (`lokal/`).
-- **Nachweis** neben dem Bild, nicht darauf, **Besetzung** höchstens 4 Zeilen (abgestimmt).
+- **Nachweis** neben dem Bild, nicht darauf, **Besetzung** höchstens 4 Zeilen (abgestimmt; ab 0.50.0 im Querformat ohne feste Grenze, siehe „Besetzung nutzt den Platz“).
 - **Alle Termine** (abgestimmt): für Produktionen auf Fokus-Folien alle kommenden, höchstens 60; der Player zeigt, was passt, und „+ N“. Das Fenster für alles andere bleibt 30 Tage.
 - **Reihe und Störer** (abgestimmt: aus der API): umgesetzt in 0.33.0, siehe „Reihe und Störer“.
 

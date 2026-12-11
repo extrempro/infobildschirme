@@ -39,11 +39,14 @@
       const h: string[] = [];
       if (f.dataset.titelPx === '72') h.push('Titel in der kleinsten Schriftstufe (72 px).');
       const b = f.querySelector<HTMLElement>('[data-testid="besetzung"]');
-      if (b && (b.classList.contains('weg') || b.scrollHeight > b.clientHeight + 2)) {
+      const weg = Number(b?.dataset.weg ?? 0);
+      if (b && (b.classList.contains('weg') || weg > 0 || b.scrollHeight > b.clientHeight + 2)) {
         h.push(
           b.classList.contains('weg')
             ? 'Besetzung hat keinen Platz.'
-            : `Besetzung gekürzt (${b.dataset.zeilen ?? '?'} Zeilen sichtbar).`,
+            : weg > 0
+              ? `Besetzung gekürzt (${weg.toLocaleString('de-DE')} ${weg === 1 ? 'Name fehlt' : 'Namen fehlen'}).`
+              : `Besetzung gekürzt (${b.dataset.zeilen ?? '?'} Zeilen sichtbar).`,
         );
       }
       const mehr = f.querySelector<HTMLElement>('[data-testid="mehr"]');

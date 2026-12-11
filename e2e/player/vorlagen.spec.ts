@@ -248,7 +248,7 @@ test.describe('Vorlagen', () => {
     const f = page.getByTestId('vorlage-fokus');
     const besetzung = f.getByTestId('besetzung');
     await expect(besetzung).toBeVisible();
-    await expect(besetzung).toContainText('Mit [Name 0]');
+    await expect(besetzung).toContainText(/Mit\s\[Name\s0\]/);
     const zeilen = Number(await besetzung.getAttribute('data-zeilen'));
     expect(zeilen).toBeGreaterThanOrEqual(1);
     const hoehe = await besetzung.evaluate(
@@ -260,6 +260,55 @@ test.describe('Vorlagen', () => {
       (el) => el.parentElement!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom,
     );
     expect(unten).toBeGreaterThanOrEqual(-0.5);
+  });
+
+  test('Fokus: Besetzung nutzt den freien Platz und kürzt nach ganzen Namen', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung, [fokus({ termine: 3, besetzung: true })], {
+      titel: 'Der Nussknacker',
+    });
+    const namen = Array.from({ length: 120 }, (_, i) => `[Name ${i}]`);
+    m.spielplan!.produktionen[0]!.leitung = [];
+    m.spielplan!.produktionen[0]!.besetzung = `Mit ${namen.join(', ')}`;
+    await starten(page, z, m);
+    const besetzung = page.getByTestId('vorlage-fokus').getByTestId('besetzung');
+    await expect(besetzung).toHaveText(/\[Name\s\d+\] u\.\sa\.$/);
+    const text = (await besetzung.textContent())!.trim().replace(/\u00a0/g, ' ');
+    const gezeigt = text
+      .replace(/ u\. a\.$/, '')
+      .replace(/^Mit /, '')
+      .split(', ');
+    // whole names in order, the rest counted
+    expect(gezeigt).toEqual(namen.slice(0, gezeigt.length));
+    expect(Number(await besetzung.getAttribute('data-weg'))).toBe(namen.length - gezeigt.length);
+    const zeilen = Number(await besetzung.getAttribute('data-zeilen'));
+    // landscape: no fixed limit, the column is filled; portrait: 2 lines
+    if (ausrichtung === 'quer') expect(zeilen).toBeGreaterThan(4);
+    else expect(zeilen).toBe(2);
+    const { hoehe, rest, ueber } = await besetzung.evaluate((el) => {
+      const zeile = parseFloat(getComputedStyle(el).lineHeight);
+      const spalte = el.parentElement!.getBoundingClientRect();
+      const b = el.getBoundingClientRect();
+      return {
+        hoehe: Math.round(b.height / zeile),
+        rest: (spalte.bottom - b.bottom) / zeile,
+        ueber: el.scrollHeight > el.clientHeight + 2,
+      };
+    });
+    expect(hoehe).toBe(zeilen);
+    expect(ueber).toBe(false);
+    expect(rest).toBeGreaterThanOrEqual(-0.05);
+    if (ausrichtung === 'quer') expect(rest).toBeLessThan(1);
+  });
+
+  test('Fokus: kurze Besetzung bleibt ganz', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung, [fokus({ termine: 3, besetzung: true })]);
+    m.spielplan!.produktionen[0]!.besetzung = 'Mit [Name A], [Name B]';
+    await starten(page, z, m);
+    const besetzung = page.getByTestId('vorlage-fokus').getByTestId('besetzung');
+    await expect(besetzung).toHaveText('Mit\u00a0[Name\u00a0A], [Name\u00a0B]');
+    await expect(besetzung).toHaveAttribute('data-weg', '0');
   });
 
   test('Fokus mit Darstellung: Kopf, Farbe, Reihe, Störer, Besetzung, Fuß und „+ N“', async ({
@@ -311,13 +360,15 @@ test.describe('Vorlagen', () => {
     await expect(f.locator('[data-termin]').first()).not.toContainText('Premiere');
     const sb = (await stoerer.boundingBox())!;
     expect(sb.x + sb.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-    // cast: at most 4 lines, at least one
+    // cast: cut after whole names with „u. a.“; portrait at most 2 lines
     const besetzung = f.getByTestId('besetzung');
     await expect(besetzung).toBeVisible();
+    await expect(besetzung).toHaveText(/\[Name\s\d+\] u\.\sa\.$/);
+    expect(Number(await besetzung.getAttribute('data-weg'))).toBeGreaterThan(0);
     const zeilen = await besetzung.evaluate(
       (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
     );
-    expect(Math.round(zeilen)).toBeLessThanOrEqual(4);
+    if (ausrichtung === 'hoch') expect(Math.round(zeilen)).toBeLessThanOrEqual(2);
     // dates: as many as fit, the rest as „+ N“, all inside the screen
     const mehr = f.getByTestId('mehr');
     await expect(mehr).toBeVisible();
