@@ -161,7 +161,7 @@ test.describe('Verwaltung', () => {
     await page.getByLabel('Gruppe (Kennung im Identity Provider)').fill(gruppe);
     await page.getByRole('combobox', { name: 'Rolle' }).selectOption({ label: 'Notfall auslösen' });
     await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Intern' });
-    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await page.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
     await expect(
       page.getByRole('status').filter({ hasText: 'Zuordnung gespeichert.' }),
     ).toBeVisible();

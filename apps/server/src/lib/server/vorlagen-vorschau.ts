@@ -19,7 +19,7 @@ import {
 import { TERMINE_ALLE } from './vorlagen.ts';
 import type { Format } from './vorschau.ts';
 
-/** What the frame shows: one "Fokus" slide of a production or the list of today. */
+/** What the frame shows: one "Fokus" slide of a production or the month. */
 export const konfigSchema = z.discriminatedUnion('v', [
   z.strictObject({
     v: z.literal('fokus'),
@@ -27,10 +27,6 @@ export const konfigSchema = z.discriminatedUnion('v', [
     t: z.int().refine((n) => (n >= 0 && n <= 5) || n === TERMINE_ALLE),
     b: z.boolean(),
     s: z.boolean(),
-  }),
-  z.strictObject({
-    v: z.literal('heute'),
-    o: z.string().min(1).max(200).nullable(),
   }),
   z.strictObject({ v: z.literal('monat') }),
 ]);
@@ -218,9 +214,7 @@ export async function vorlagenManifest(
       einstellungen:
         k.v === 'fokus'
           ? { produktion: k.p, termine: k.t, bild: k.b, besetzung: k.s, leer: 'zeigen' }
-          : k.v === 'heute'
-            ? { spielstaette: k.o, leer: 'hinweis' }
-            : { leer: 'hinweis' },
+          : { leer: 'hinweis' },
     },
   ];
   bestand.spielplan = await spielplanLaden(

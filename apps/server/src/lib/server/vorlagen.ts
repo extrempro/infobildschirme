@@ -9,7 +9,6 @@ export const TERMINE_ALLE = 60;
 export const VORLAGEN = {
   fokus: 'Produktion im Fokus',
   auswahl: 'Produktionen im Fokus (automatisch)',
-  heute: 'Heute im Spielplan',
   monat: 'Monatsspielplan',
 } as const;
 
@@ -73,12 +72,6 @@ export const auswahlSchema = z.object({
   besetzung: z.boolean(),
 });
 
-export const heuteSchema = z.object({
-  vorlage: z.literal('heute'),
-  spielstaette: optionalText(200, 'Die Spielstätte'),
-  leer: z.enum(['hinweis', 'ueberspringen'], 'Wähle, was ohne Vorstellungen geschieht.'),
-});
-
 /**
  * „Monatsspielplan“ (spec 7.4): performances of the display groups to the end of the month.
  * The display time of the slide counts per page.
@@ -91,7 +84,6 @@ export const monatSchema = z.object({
 export const vorlageSchema = z.discriminatedUnion('vorlage', [
   fokusSchema,
   auswahlSchema,
-  heuteSchema,
   monatSchema,
 ]);
 export type VorlageEinstellungen = z.infer<typeof vorlageSchema>;
@@ -125,14 +117,7 @@ export function ausFormular(art: VorlageArt, form: FormData): VorlageEinstellung
       besetzung: form.get('besetzung') === 'ja',
     });
   }
-  if (art === 'monat') {
-    return monatSchema.parse({ vorlage: 'monat', leer: wert('leer') });
-  }
-  return heuteSchema.parse({
-    vorlage: 'heute',
-    spielstaette: wert('spielstaette'),
-    leer: wert('leer'),
-  });
+  return monatSchema.parse({ vorlage: 'monat', leer: wert('leer') });
 }
 
 /** Stored settings as form values (with defaults for missing ones). */

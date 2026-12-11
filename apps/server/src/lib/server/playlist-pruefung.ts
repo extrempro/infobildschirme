@@ -4,7 +4,7 @@ export interface PlaylistPruefDaten {
   name: string;
   ausrichtung: 'quer' | 'hoch' | 'beides';
   folien: {
-    art: 'bild' | 'video' | 'vorlage';
+    art: 'bild' | 'video' | 'vorlage' | 'seite';
     status: string;
     querformat: boolean;
     hochformat: boolean;

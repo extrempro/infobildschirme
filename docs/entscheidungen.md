@@ -2,6 +2,17 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Seiten (0.54.0)
+
+- **Eigene Sammlung je Bereich** (abgestimmt), nicht als Folie innerhalb einer Playlist: Eine Seite (z. B. „Garderobe“) läuft in mehreren Playlists, Änderungen wirken überall. In Playlists steht sie wie ein Medium; die Dauer gehört zur Seite.
+- **Fünf feste Raster** statt frei gezogener Zonen: bedienbar ohne Maus und Ziehen (WCAG 2.5.7), passt quer und hochkant ohne zweite Gestaltung (hochkant stehen die Zonen untereinander), und die Größen der Zonen sind bekannt – der Server wählt danach die Fassung eines Mediums. Die Fußleiste ist eine eigene Zonenart mit nur kleinen Inhalten, damit nichts Großes gequetscht wird.
+- **Bausteine rechnet der Player**, nicht der Server: Termine, Heute und Woche ändern sich mit der Uhrzeit und müssen offline weiterlaufen (Grundsatz „Offline zuerst“). Nur die **nächste Premiere** wählt der Server je Bildschirm (Anzeigegruppen, Sparte), weil sie weiter als die 30 Tage des Schnappschusses liegen kann; ihre Termine kommen dafür ins Manifest.
+- **Premiere zählt Tage, keine Sekunden:** keine Bewegung außer dem Folienwechsel (Design-Bausteine).
+- **Vorschau nur des gespeicherten Stands:** Die Vorschau baut das echte Manifest; ungespeicherte Formularwerte müssten dafür ein zweites Mal geprüft und gebaut werden. Der Editor sagt das über der Vorschau.
+- **„Seite hinzufügen“ als Auswahlfeld auf der Playlist-Seite**, kein Dialog: wie „Folie hinzufügen“ für Medien, einfacher und ohne Fokusfalle.
+- **„Heute im Spielplan“ wird umgewandelt, nicht gelöscht:** Die Migration macht jede solche Folie zu einer Seite (*Vollbild*, Baustein *Heute*, gleiche Spielstätte, Dauer und Leer-Verhalten) an derselben Stelle der Playlist. Player vor 0.54.0 bekommen eine reine Heute-Seite weiter als die alte Vorlage, damit Bildschirme bis zum Update nichts verlieren; andere Seiten lassen sie aus (Flotte zeigt den Versionshinweis).
+- **Gespeichert wird nur, was der Baustein braucht** (z. B. bei *Woche* nur die Woche): Das JSON bleibt klein, und ein Wechsel des Bausteins hinterlässt keine verwaisten Filter.
+
 ## 2026-12 – Layout der Gruppe entfällt (0.53.0)
 
 - **Zonen gehören zur Folie, nicht zur Gruppe** (abgestimmt): Das Layout der Gruppe wirkte auf alle Folien. Vorlagen aus der API (Fokus, Monatsspielplan …) bringen aber eigenen Kopf, Fuß, Adresse und QR-Code mit; in einer Zone wurden sie nur kleiner, Teile standen doppelt (dafür gab es eine Ausnahme für die Adresse). Künftig gestaltet die Redaktion Zonen auf einer eigenen Folienart „Seite“ (eigene Sammlung, wie Medien in Playlists nutzbar); alles andere läuft im Vollbild.

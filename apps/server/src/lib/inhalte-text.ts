@@ -9,15 +9,17 @@ export const MEDIEN_STATUS: Record<MedienStatus, { text: string; klasse: string 
   fehler: { text: 'Fehler', klasse: 'sg-chip--off' },
 };
 
-export const ART_TEXT: Record<'bild' | 'video' | 'vorlage', string> = {
+export const ART_TEXT: Record<'bild' | 'video' | 'vorlage' | 'seite', string> = {
   bild: 'Bild',
   video: 'Video',
   vorlage: 'Vorlage',
+  seite: 'Seite',
 };
-export const ART_KLASSE: Record<'bild' | 'video' | 'vorlage', string> = {
+export const ART_KLASSE: Record<'bild' | 'video' | 'vorlage' | 'seite', string> = {
   bild: 'sg-kind--image',
   video: 'sg-kind--video',
   vorlage: 'sg-kind--dynamic',
+  seite: 'sg-kind--dynamic',
 };
 
 export const AUSRICHTUNG_TEXT: Record<'quer' | 'hoch' | 'beides', string> = {

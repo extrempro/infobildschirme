@@ -250,6 +250,17 @@ export async function deleteMedium(
       `Das Medium wird in ${namen} verwendet. Nimm es zuerst aus der Playlist.`,
     );
   }
+  const s = await c.query<{ name: string }>(
+    `SELECT s.name FROM seiten s
+      WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(s.zonen) z
+                     WHERE z ->> 'art' = 'medium' AND z ->> 'medium' = $1)
+      ORDER BY s.name`,
+    [id],
+  );
+  if (s.rows.length > 0) {
+    const namen = s.rows.map((r) => `„${r.name}“`).join(', ');
+    throw new InhaltFehler(`Das Medium steht auf der Seite ${namen}. Ersetze es dort zuerst.`);
+  }
   await c.query('DELETE FROM folien WHERE medium_id = $1', [id]);
   await c.query('DELETE FROM medien WHERE id = $1', [id]);
   await writeAudit(c, {
@@ -289,7 +300,7 @@ export interface PlaylistZeile {
 const SELECT_PLAYLIST = `
   SELECT p.id, p.nummer, p.name, p.ausrichtung, p.bereich_id, b.name AS bereich,
          (SELECT count(*)::int FROM playlist_folien pf WHERE pf.playlist_id = p.id) AS folien,
-         (SELECT coalesce(sum(coalesce(f.dauer_ms, (
+         (SELECT coalesce(sum(coalesce(f.dauer_ms, (SELECT s.dauer_ms FROM seiten s WHERE s.id = f.seite_id), (
                    SELECT d.dauer_ms FROM medien_varianten v JOIN dateien d ON d.sha256 = v.sha256
                     WHERE v.medium_id = f.medium_id AND v.art IN ('quer', 'hoch') LIMIT 1), 0)), 0)::int
             FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id
@@ -305,8 +316,13 @@ export async function listPlaylists(c: PoolClient): Promise<PlaylistZeile[]> {
 export interface FolieZeile {
   id: string;
   position: number;
-  art: 'bild' | 'video' | 'vorlage';
+  art: 'bild' | 'video' | 'vorlage' | 'seite';
   dauer_ms: number | null;
+  /** Slide „Seite“: the page, its grid and number. */
+  seite_id: string | null;
+  seite: string | null;
+  seite_nummer: number | null;
+  seite_raster: string | null;
   /** null for template slides */
   medium_id: string | null;
   medium_nummer: number | null;
@@ -336,11 +352,13 @@ export async function getPlaylist(c: PoolClient, id: string): Promise<PlaylistDe
   const p = r.rows[0];
   if (!p) return null;
   const f = await c.query<FolieZeile>(
-    `SELECT f.id, pf.position, f.art, f.dauer_ms, m.id AS medium_id, m.nummer AS medium_nummer,
+    `SELECT f.id, pf.position, f.art, coalesce(f.dauer_ms, se.dauer_ms) AS dauer_ms,
+            se.id AS seite_id, se.name AS seite, se.nummer AS seite_nummer, se.raster AS seite_raster,
+            m.id AS medium_id, m.nummer AS medium_nummer,
             m.name AS medium, m.status, f.vorlage, f.einstellungen,
             EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'vorschau') AS vorschau,
-            (f.art = 'vorlage' OR EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'hoch')) AS hochformat,
-            (f.art = 'vorlage' OR EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'quer')) AS querformat,
+            (f.art IN ('vorlage', 'seite') OR EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'hoch')) AS hochformat,
+            (f.art IN ('vorlage', 'seite') OR EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'quer')) AS querformat,
             (SELECT d.dauer_ms FROM medien_varianten v JOIN dateien d ON d.sha256 = v.sha256
               WHERE v.medium_id = m.id AND v.art IN ('quer', 'hoch') LIMIT 1) AS video_dauer_ms,
             sp.titel AS produktion,
@@ -350,6 +368,7 @@ export async function getPlaylist(c: PoolClient, id: string): Promise<PlaylistDe
                      WHERE b.produktion_id = sp.id AND b.status = 'ok') AS produktion_bild
        FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id
        LEFT JOIN medien m ON m.id = f.medium_id
+       LEFT JOIN seiten se ON se.id = f.seite_id
        LEFT JOIN spielplan_produktionen sp
               ON f.vorlage = 'fokus' AND sp.aktiv AND sp.id::text = f.einstellungen ->> 'produktion'
       WHERE pf.playlist_id = $1 ORDER BY pf.position`,
@@ -416,18 +435,27 @@ export async function createPlaylist(
         dauer_ms: number | null;
         vorlage: string | null;
         einstellungen: unknown;
+        seite_id: string | null;
         position: number;
       }>(
-        `SELECT f.art, f.medium_id, f.dauer_ms, f.vorlage, f.einstellungen, pf.position
+        `SELECT f.art, f.medium_id, f.dauer_ms, f.vorlage, f.einstellungen, f.seite_id, pf.position
            FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id
           WHERE pf.playlist_id = $1 ORDER BY pf.position`,
         [quelle.id],
       );
       for (const f of folien.rows) {
         const neu = await c.query<{ id: string }>(
-          `INSERT INTO folien (bereich_id, art, medium_id, dauer_ms, vorlage, einstellungen)
-           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-          [e.bereichId, f.art, f.medium_id, f.dauer_ms, f.vorlage, JSON.stringify(f.einstellungen)],
+          `INSERT INTO folien (bereich_id, art, medium_id, dauer_ms, vorlage, einstellungen, seite_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+          [
+            e.bereichId,
+            f.art,
+            f.medium_id,
+            f.dauer_ms,
+            f.vorlage,
+            JSON.stringify(f.einstellungen),
+            f.seite_id,
+          ],
         );
         await c.query(
           `INSERT INTO playlist_folien (playlist_id, folie_id, bereich_id, position)

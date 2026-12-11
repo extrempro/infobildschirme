@@ -325,7 +325,7 @@ describe('Rechte der Rollen', () => {
 });
 
 describe('Vorlagen-Folien', () => {
-  it('Fokus und Heute: anlegen, ändern, Hinweise, Dauer, Manifest mit Schnappschuss', async () => {
+  it('Fokus und Monat: anlegen, ändern, Hinweise, Dauer, Manifest mit Schnappschuss', async () => {
     const prod = await db.owner.query<{ id: string }>(
       `INSERT INTO spielplan_produktionen (schluessel, titel, untertitel, leitung)
        VALUES (md5('vorlage-x'), 'Produktion X', 'Oper', '[{"rolle":"Inszenierung","namen":["[Name]"]}]')
@@ -357,9 +357,7 @@ describe('Vorlagen-Folien', () => {
       untertitel: null,
     };
     const f = await inA((c) => addVorlage(c, p.id, fokus, red, null));
-    await inA((c) =>
-      addVorlage(c, p.id, { vorlage: 'heute', spielstaette: null, leer: 'hinweis' }, red, null),
-    );
+    await inA((c) => addVorlage(c, p.id, { vorlage: 'monat', leer: 'hinweis' }, red, null));
     // unknown production is refused
     await expect(
       inA((c) =>
@@ -376,7 +374,7 @@ describe('Vorlagen-Folien', () => {
     let liste = (await inA((c) => getPlaylist(c, p.id)))!.folienliste;
     expect(liste.map((z) => [z.art, z.vorlage, z.produktion, z.produktion_termine])).toEqual([
       ['vorlage', 'fokus', 'Produktion X', 2],
-      ['vorlage', 'heute', null, 0],
+      ['vorlage', 'monat', null, 0],
     ]);
     expect(liste[0]!.produktion_bild).toBe(false);
     await inA((c) => setDauer(c, p.id, f.id, 15));
@@ -386,16 +384,7 @@ describe('Vorlagen-Folien', () => {
     expect(liste[0]!.dauer_ms).toBe(15_000);
     // the kind of template cannot change
     await expect(
-      inA((c) =>
-        updateVorlage(
-          c,
-          p.id,
-          f.id,
-          { vorlage: 'heute', spielstaette: null, leer: 'hinweis' },
-          red,
-          null,
-        ),
-      ),
+      inA((c) => updateVorlage(c, p.id, f.id, { vorlage: 'monat', leer: 'hinweis' }, red, null)),
     ).rejects.toThrow(/gibt es nicht mehr/);
 
     // Area B sees neither the slides nor can change them.
@@ -435,9 +424,9 @@ describe('Vorlagen-Folien', () => {
     const zeile = bestand.bildschirme.find((z) => z.id === b.rows[0]!.id)!;
     zeile.player_version = 'infobildschirme-agent/0.12.0';
     const m = manifestPruefen(manifestFuer(zeile, bestand));
+    // the month needs a newer player and is left out
     expect(m.playlists[0]!.folien.map((z) => (z.art === 'vorlage' ? z.vorlage : z.art))).toEqual([
       'fokus',
-      'heute',
     ]);
     expect(m.playlists[0]!.folien[0]).toMatchObject({ titel: 'Eigener Titel', dauer_ms: 15_000 });
     expect(m.spielplan!.termine.map((t) => [t.id, t.kartenstatus])).toEqual([

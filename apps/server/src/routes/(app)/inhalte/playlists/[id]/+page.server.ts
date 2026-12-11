@@ -19,6 +19,7 @@ import {
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
 import { VORLAGEN } from '#lib/server/vorlagen.ts';
+import { addSeite, listSeiten, RASTER_TEXT, seitenKuerzel } from '#lib/server/seiten.ts';
 import { vorlagenHinweise, vorlagenZeilen } from '#lib/server/vorlagen-pruefung.ts';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
@@ -34,10 +35,6 @@ function vorlageName(f: FolieZeile): string {
     return `${VORLAGEN.auswahl}: bis zu ${n} · ${teile.length ? teile.join(', ') : 'alle'} · ${typeof e.tage === 'number' ? e.tage : 30} Tage`;
   }
   if (f.vorlage === 'monat') return `${VORLAGEN.monat} (Dauer je Seite)`;
-  if (f.vorlage === 'heute') {
-    const ort = f.einstellungen.spielstaette;
-    return typeof ort === 'string' && ort ? `${VORLAGEN.heute} · ${ort}` : VORLAGEN.heute;
-  }
   return `${VORLAGEN.fokus}: ${f.produktion ?? 'Produktion fehlt'}`;
 }
 
@@ -68,12 +65,16 @@ function id(params: { id: string }): string {
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   const a = requireRight(locals, 'inhalte');
-  const { p, medien, gruppenHinweise, versionHinweise } = await mitInhaltsKontext(a, async (c) => ({
-    p: await getPlaylist(c, id(params)),
-    medien: await listMedien(c),
-    gruppenHinweise: vorlagenHinweise(await vorlagenZeilen(c, [params.id])),
-    versionHinweise: await playlistVersionHinweise(c, id(params)),
-  }));
+  const { p, medien, seiten, gruppenHinweise, versionHinweise } = await mitInhaltsKontext(
+    a,
+    async (c) => ({
+      p: await getPlaylist(c, id(params)),
+      medien: await listMedien(c),
+      seiten: await listSeiten(c),
+      gruppenHinweise: vorlagenHinweise(await vorlagenZeilen(c, [params.id])),
+      versionHinweise: await playlistVersionHinweise(c, id(params)),
+    }),
+  );
   if (!p) error(404, 'Diese Playlist gibt es nicht.');
   return {
     playlist: {
@@ -87,10 +88,22 @@ export const load: PageServerLoad = async ({ locals, params }) => {
         id: f.id,
         art: f.art,
         dauer_ms: f.dauer_ms ?? f.video_dauer_ms,
-        einstellbar: f.art !== 'video',
+        // pages keep their duration on the page itself
+        einstellbar: f.art !== 'video' && f.art !== 'seite',
         medium_id: f.medium_id,
-        medium: f.art === 'vorlage' ? vorlageName(f) : (f.medium ?? ''),
-        medium_kuerzel: f.medium_nummer === null ? null : medienKuerzel(f.medium_nummer),
+        seite_id: f.seite_id,
+        medium:
+          f.art === 'vorlage'
+            ? vorlageName(f)
+            : f.art === 'seite'
+              ? (f.seite ?? '')
+              : (f.medium ?? ''),
+        medium_kuerzel:
+          f.art === 'seite' && f.seite_nummer !== null
+            ? `${seitenKuerzel(f.seite_nummer)} · ${RASTER_TEXT[f.seite_raster as keyof typeof RASTER_TEXT] ?? ''}`
+            : f.medium_nummer === null
+              ? null
+              : medienKuerzel(f.medium_nummer),
         // Templates are always ready; media until processed.
         status: f.status ?? 'fertig',
         vorschau: f.vorschau,
@@ -112,6 +125,14 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     medien: medien
       .filter((m) => m.bereich_id === p.bereich_id && m.status !== 'fehler')
       .map((m) => ({ id: m.id, name: m.name, kuerzel: medienKuerzel(m.nummer), art: m.art })),
+    seiten: seiten
+      .filter((s) => s.bereich_id === p.bereich_id)
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        kuerzel: seitenKuerzel(s.nummer),
+        raster: RASTER_TEXT[s.raster],
+      })),
   };
 };
 
@@ -167,6 +188,15 @@ export const actions: Actions = {
         addFolie(c, id(event.params), medium, handelnd(a), clientIp(event)),
       );
       return 'Folie hinzugefügt.';
+    }),
+
+  seite: (event) =>
+    aktion(event, async (a, form) => {
+      const seite = z.uuid('Wähle eine Seite.').parse(form.get('seite'));
+      await mitInhaltsKontext(a, (c) =>
+        addSeite(c, id(event.params), seite, handelnd(a), clientIp(event)),
+      );
+      return 'Seite hinzugefügt.';
     }),
 
   verschieben: (event) =>

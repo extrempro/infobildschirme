@@ -91,15 +91,6 @@ describe('ausFormular', () => {
     expect(fehler({ tage: '60' })).toBe('Wähle einen Zeitraum.');
     expect(fehler({ ausschliessen: 'kaputt' })).toBe('Unbekannte Produktion.');
   });
-
-  it('liest die Heute-Einstellungen', () => {
-    expect(ausFormular('heute', formular({ spielstaette: '', leer: 'hinweis' }))).toEqual({
-      vorlage: 'heute',
-      spielstaette: null,
-      leer: 'hinweis',
-    });
-    expect(() => ausFormular('heute', formular({ leer: 'irgendwas' }))).toThrow();
-  });
 });
 
 describe('Monatsspielplan', () => {
@@ -120,7 +111,6 @@ describe('formularWerte', () => {
       besetzung: true,
       leer: 'ueberspringen',
     });
-    expect(formularWerte('heute')).toMatchObject({ leer: 'hinweis', spielstaette: '' });
     expect(formularWerte('auswahl')).toMatchObject({ anzahl: 10, tage: 30, spielstaetten: [] });
     expect(
       formularWerte('auswahl', { anzahl: 3, tage: 7, sparten: ['Sparte A', 5] }),

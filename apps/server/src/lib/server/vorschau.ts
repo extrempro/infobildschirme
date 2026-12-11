@@ -8,10 +8,13 @@ import type { Pool, PoolClient } from 'pg';
 import { readSetting } from './config.ts';
 import {
   bestandLaden,
+  darstellungBestand,
   manifestFuer,
+  spielplanLaden,
   type BildschirmZeile,
   type EintragZeile,
 } from './manifest/bauen.ts';
+import { seitenLadenFuer, seitenProduktionen, type SeitenBestand } from './manifest/seiten.ts';
 import { fenster, gruppenPlan } from './zeitplan-ansicht.ts';
 
 export type Format = 'quer' | 'hoch';
@@ -129,6 +132,85 @@ export async function playlistManifest(
     abschalt_wochenende: false,
     abschalt_verlaengern: false,
     anzeigegruppen: zeile.anzeigegruppen ?? [],
+    einlass_minuten: 60,
+    player_version: 'infobildschirme-agent/dev',
+    update_ring: 2,
+  };
+  return manifestPruefen(manifestFuer(bildschirm, bestand));
+}
+
+/**
+ * Manifest that shows one page all day (preview on the page editor, from 0.54.0): the saved
+ * state of the page, with the performances of the display groups of all groups of its area.
+ */
+export async function seiteManifest(
+  c: PoolClient,
+  seiteId: string,
+  format: Format,
+): Promise<Manifest | null> {
+  const r = await c.query<{
+    bereich_id: string;
+    raster: SeitenBestand['seiten'][number]['raster'];
+    zonen: unknown;
+    dauer_ms: number;
+    anzeigegruppen: string[] | null;
+  }>(
+    `SELECT s.bereich_id, s.raster, s.zonen, s.dauer_ms,
+            (SELECT array_agg(DISTINCT x) FROM gruppen g, unnest(g.anzeigegruppen) x
+              WHERE g.bereich_id = s.bereich_id) AS anzeigegruppen
+       FROM seiten s WHERE s.id = $1`,
+    [seiteId],
+  );
+  const z = r.rows[0];
+  if (!z) return null;
+  const pool = c as unknown as Pool;
+  const eintrag: EintragZeile = {
+    id: seiteId,
+    gruppe_id: seiteId,
+    playlist_id: seiteId,
+    art: 'standard',
+    modus: 'fest',
+    tage: [1, 2, 3, 4, 5, 6, 7],
+    von: '00:00',
+    bis: '24:00',
+    datum: null,
+    gueltig_ab: null,
+    gueltig_bis: null,
+  };
+  const bestand = await bestandLaden(pool, { eintraege: [eintrag] });
+  bestand.notfaelle = [];
+  bestand.updates = [];
+  bestand.ausnahmen = [];
+  bestand.playlists = [{ id: seiteId, name: 'Vorschau', ausrichtung: 'beides' }];
+  // media of the zones and premieres as for a real screen
+  const voll = await seitenLadenFuer(pool, [
+    {
+      playlist_id: seiteId,
+      position: 0,
+      id: seiteId,
+      raster: z.raster,
+      zonen: z.zonen,
+      dauer_ms: z.dauer_ms,
+    },
+  ]);
+  bestand.seiten = voll;
+  bestand.spielplan = await spielplanLaden(pool, seitenProduktionen(voll));
+  bestand.darstellung = await darstellungBestand(pool);
+  const bildschirm: BildschirmZeile = {
+    id: seiteId,
+    bereich_id: z.bereich_id,
+    standort_id: seiteId,
+    nummer: 0,
+    name: 'Vorschau',
+    ausrichtung: format,
+    drehung: 0,
+    aufloesung: '1920x1080',
+    gruppe_id: seiteId,
+    abschalt_von: null,
+    abschalt_bis: null,
+    abschalt_wochenende: false,
+    abschalt_verlaengern: false,
+    anzeigegruppen: z.anzeigegruppen ?? [],
     einlass_minuten: 60,
     player_version: 'infobildschirme-agent/dev',
     update_ring: 2,

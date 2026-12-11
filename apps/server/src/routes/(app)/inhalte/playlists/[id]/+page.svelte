@@ -148,6 +148,8 @@
               <th scope="row">
                 {#if f.art === 'vorlage'}
                   <a href={`/inhalte/playlists/${p.id}/vorlage?folie=${f.id}`}>{f.medium}</a>
+                {:else if f.art === 'seite'}
+                  <a href={`/inhalte/seiten/${f.seite_id}`}>{f.medium}</a>
                 {:else}
                   <a href={`/inhalte/medien/${f.medium_id}`}>{f.medium}</a>
                 {/if}
@@ -195,6 +197,9 @@
                       {fehler}
                     </span>
                   {/if}
+                {:else if f.art === 'seite'}
+                  {dauerText(f.dauer_ms)}
+                  <span class="sg-meta">(an der Seite)</span>
                 {:else}
                   {dauerText(f.dauer_ms)}
                   <span class="sg-meta">(Länge des Videos)</span>
@@ -262,6 +267,26 @@
     </form>
   {/if}
 
+  <h3>Seite hinzufügen</h3>
+  <p class="sg-meta">Seiten mit Zonen für Bild, Text und Infos aus dem Spielplan.</p>
+  {#if data.seiten.length === 0}
+    <p class="sg-meta">
+      Noch keine Seiten in diesem Bereich. <a href="/inhalte/seiten/neu">Seite anlegen</a>
+    </p>
+  {:else}
+    <form method="POST" action="?/seite" class="formular-zeile" use:enhance>
+      <div class="sg-field">
+        <label class="sg-field__label" for="seite">Seite</label>
+        <select class="sg-field__input" id="seite" name="seite">
+          {#each data.seiten as s (s.id)}
+            <option value={s.id}>{s.name} ({s.raster}, {s.kuerzel})</option>
+          {/each}
+        </select>
+      </div>
+      <button class="sg-btn sg-btn--primary">Seite hinzufügen</button>
+    </form>
+  {/if}
+
   <h3>Vorlage hinzufügen</h3>
   <p class="sg-meta">Folien mit Daten aus dem Spielplan, für Quer- und Hochformat.</p>
   <div class="knoepfe">
@@ -270,9 +295,6 @@
     </a>
     <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=auswahl`}>
       Produktionen im Fokus (automatisch)
-    </a>
-    <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=heute`}>
-      Heute im Spielplan
     </a>
     <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=monat`}>
       Monatsspielplan

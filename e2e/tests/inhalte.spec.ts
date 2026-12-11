@@ -78,7 +78,7 @@ test.describe('Inhalte und Zeitpläne', () => {
         .locator('option', { hasText: medium })
         .getAttribute('value');
       await page.getByRole('combobox', { name: 'Medium' }).selectOption(wert!);
-      await page.getByRole('button', { name: 'Hinzufügen' }).click();
+      await page.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
       await expect(page.getByRole('row', { name: new RegExp(medium) })).toBeVisible();
     }
     const zeilen = page.getByRole('table').getByRole('row');

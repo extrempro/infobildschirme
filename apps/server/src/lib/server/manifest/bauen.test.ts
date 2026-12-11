@@ -792,6 +792,7 @@ describe('Manifest je Player-Version', () => {
       monat = kampagnen,
       qr = monat,
       logo = qr,
+      seiten = logo,
     ) => ({
       vorlagen,
       drehung,
@@ -805,6 +806,7 @@ describe('Manifest je Player-Version', () => {
       monat,
       qr,
       logo,
+      seiten,
     });
     expect(k(null)).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.6.0')).toEqual(f(false, false, false, false, false));
@@ -830,7 +832,10 @@ describe('Manifest je Player-Version', () => {
     expect(k('infobildschirme-agent/0.45.0')).toEqual(
       f(true, true, true, true, true, true, true, true, true, true, true, false),
     );
-    expect(k('infobildschirme-agent/0.51.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/0.51.0')).toEqual(
+      f(true, true, true, true, true, true, true, true, true, true, true, true, false),
+    );
+    expect(k('infobildschirme-agent/0.54.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/1.0.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/dev')).toEqual(f(true, true, true, true, true));
   });
@@ -1029,5 +1034,105 @@ describe('Manifest je Player-Version', () => {
 
     hoch.player_version = 'infobildschirme-agent/0.11.1';
     expect(manifestPruefen(manifestFuer(hoch, b)).bildschirm.drehung).toBe(270);
+  });
+});
+
+describe('Seiten im Manifest', () => {
+  function mitSeiten(): Bestand {
+    const b = bestand();
+    b.seiten = {
+      seiten: [
+        {
+          playlist_id: ID(30),
+          position: 0,
+          id: ID(60),
+          raster: 'halb',
+          // image left, text right
+          zonen: [
+            { art: 'medium', medium: ID(70) },
+            { art: 'text', oberzeile: null, titel: 'Hinweis', text: null, hinweis: null },
+          ],
+          dauer_ms: 9000,
+        },
+        {
+          playlist_id: ID(30),
+          position: 3,
+          id: ID(61),
+          raster: 'vollbild',
+          zonen: [{ art: 'baustein', baustein: 'heute', spielstaette: null, leer: 'hinweis' }],
+          dauer_ms: 15_000,
+        },
+      ],
+      medien: [
+        {
+          medium_id: ID(70),
+          art: 'bild',
+          variante: 'hoch',
+          sha256: SHA('d'),
+          mime: 'image/webp',
+          groesse: '7',
+          dauer_ms: null,
+        },
+        {
+          medium_id: ID(70),
+          art: 'bild',
+          variante: 'quer',
+          sha256: SHA('e'),
+          mime: 'image/webp',
+          groesse: '7',
+          dauer_ms: null,
+        },
+      ],
+      premieren: [],
+    };
+    b.spielplan = { termine: [], produktionen: [] } as never;
+    return b;
+  }
+
+  it('reiht Seiten nach Position ein und nimmt die Fassung passend zur Zone', () => {
+    const b = mitSeiten();
+    const quer = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+    const folien = quer.playlists[0]!.folien;
+    expect(folien.map((f) => f.art)).toEqual(['seite', 'bild', 'video', 'seite']);
+    // half of a landscape screen is upright: portrait version
+    expect(folien[0]).toMatchObject({
+      art: 'seite',
+      raster: 'halb',
+      dauer_ms: 9000,
+      zonen: [
+        { art: 'medium', medium: 'bild', datei: SHA('d') },
+        { art: 'text', titel: 'Hinweis' },
+      ],
+    });
+    expect(quer.dateien.map((d) => d.sha256)).toContain(SHA('d'));
+    expect(quer.dateien.map((d) => d.sha256)).not.toContain(SHA('e'));
+    // on a portrait screen the half is wide
+    const hoch = manifestPruefen(manifestFuer(b.bildschirme[1]!, b));
+    expect(hoch.playlists[0]!.folien[0]).toMatchObject({
+      zonen: [{ art: 'medium', datei: SHA('e') }, { art: 'text' }],
+    });
+  });
+
+  it('ältere Player bekommen eine reine Heute-Seite als Vorlage, sonst nichts', () => {
+    const b = mitSeiten();
+    b.bildschirme[0]!.player_version = 'infobildschirme-agent/0.53.0';
+    const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+    expect(m.playlists[0]!.folien.map((f) => (f.art === 'vorlage' ? f.vorlage : f.art))).toEqual([
+      'bild',
+      'video',
+      'heute',
+    ]);
+    expect(m.playlists[0]!.folien[2]).toMatchObject({
+      id: ID(61),
+      dauer_ms: 15_000,
+      leer: 'hinweis',
+    });
+  });
+
+  it('eine Seite mit fehlendem Medium fällt weg', () => {
+    const b = mitSeiten();
+    b.seiten!.medien = [];
+    const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+    expect(m.playlists[0]!.folien.map((f) => f.art)).toEqual(['bild', 'video', 'seite']);
   });
 });

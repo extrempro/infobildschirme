@@ -193,15 +193,7 @@
           </div>
         {/if}
 
-        {#if data.art === 'heute'}
-          <div class="sg-field">
-            <label class="sg-field__label" for="o">Spielstätte</label>
-            <select class="sg-field__input" id="o" name="o" value={data.werte.ort}>
-              <option value="">Alle</option>
-              {#each data.orte as o (o)}<option value={o}>{o}</option>{/each}
-            </select>
-          </div>
-        {:else if data.art !== 'monat'}
+        {#if data.art !== 'monat'}
           <div class="sg-field">
             <label class="sg-field__label" for="t">Termine</label>
             <select class="sg-field__input" id="t" name="t" value={String(data.werte.termine)}>
@@ -347,10 +339,7 @@
               <input type="hidden" name="titel" value="" />
               <input type="hidden" name="untertitel" value="" />
             {/if}
-            {#if data.art === 'heute'}
-              <input type="hidden" name="spielstaette" value={data.werte.ort} />
-              <input type="hidden" name="leer" value="hinweis" />
-            {:else if data.art === 'monat'}
+            {#if data.art === 'monat'}
               <input type="hidden" name="leer" value="hinweis" />
             {:else}
               <input type="hidden" name="termine" value={String(data.werte.termine)} />

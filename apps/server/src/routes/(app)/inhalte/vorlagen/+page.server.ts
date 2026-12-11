@@ -29,7 +29,6 @@ const BESCHREIBUNG: Record<VorlageArt, string> = {
   fokus: 'Eine Produktion mit Bild, Team, Besetzung und den nächsten Terminen.',
   auswahl:
     'Die nächsten Produktionen je Bildschirm, automatisch nach Spielstätte, Sparte und Zeitraum.',
-  heute: 'Die Vorstellungen von heute als Liste, für eine Spielstätte oder alle.',
   monat: 'Alle Vorstellungen bis zum Monatsende in Spalten, mit Preisen; blättert seitenweise.',
 };
 
@@ -45,7 +44,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const a = requireRight(locals, 'inhalte');
   const q = url.searchParams;
   const v = q.get('v');
-  const art: VorlageArt = v === 'auswahl' || v === 'heute' || v === 'monat' ? v : 'fokus';
+  const art: VorlageArt = v === 'auswahl' || v === 'monat' ? v : 'fokus';
   const format = q.get('f') === 'hoch' ? 'hoch' : 'quer';
   const termine = zahl(q.get('t'), (n) => (n >= 0 && n <= 5) || n === TERMINE_ALLE, TERMINE_ALLE);
   const bild = ja(url, 'b');
@@ -63,7 +62,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     anzahl: zahl(q.get('n'), (n) => n >= 1 && n <= AUSWAHL_MAX, 10),
     tage: zahl(q.get('d'), (n) => (AUSWAHL_TAGE as readonly number[]).includes(n), 30),
   };
-  const ort = (q.get('o') ?? '').slice(0, 200);
 
   const d = await mitInhaltsKontext(a, async (c) => {
     const ziele = await vorschauZiele(c, inhaltsBereiche(a.zugriff));
@@ -98,8 +96,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   );
   const blatt = liste[index] ?? null;
   let konfig: Konfig | null = null;
-  if (art === 'heute') konfig = { v: 'heute', o: ort === '' ? null : ort };
-  else if (art === 'monat') konfig = { v: 'monat' };
+  if (art === 'monat') konfig = { v: 'monat' };
   else if (blatt) konfig = { v: 'fokus', p: blatt.id, t: termine, b: bild, s: besetzung };
 
   /** Address of this page with other values (paging, auto-advance). */
@@ -122,7 +119,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     art,
     name: VORLAGEN[art],
     format,
-    werte: { termine, bild, besetzung, nurHinweise, auswahl, ort },
+    werte: { termine, bild, besetzung, nurHinweise, auswahl },
     ziele: d.ziele.map((x) => ({
       id: x.id,
       name: x.art === 'bereich' ? `${x.bereich}: alle Gruppen` : `${x.bereich}: ${x.name}`,
@@ -152,7 +149,7 @@ export const actions: Actions = {
   uebernehmen: async (event) => {
     const a = requireRight(event.locals, 'inhalte');
     const form = await event.request.formData();
-    const art = z.enum(['fokus', 'auswahl', 'heute', 'monat']).safeParse(form.get('art'));
+    const art = z.enum(['fokus', 'auswahl', 'monat']).safeParse(form.get('art'));
     if (!art.success) error(400, 'Unbekannte Vorlage.');
     const playlist = z.uuid().safeParse(form.get('playlist'));
     if (!playlist.success) return fail(400, { fehler: 'Wähle eine Playlist.' });

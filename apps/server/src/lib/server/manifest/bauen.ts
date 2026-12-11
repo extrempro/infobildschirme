@@ -3,6 +3,15 @@
 // changes; the database then notifies the gateway (trigger manifest_melden).
 import { createHash } from 'node:crypto';
 import {
+  seiteAlleTermine,
+  seiteBilder,
+  seiteBrauchtSpielplan,
+  seiteFolie,
+  seitenLaden,
+  seitenProduktionen,
+  type SeitenBestand,
+} from './seiten.ts';
+import {
   kampagnenPlaetze,
   kanonisch,
   letzterTag,
@@ -207,6 +216,8 @@ export interface Bestand {
   darstellung?: DarstellungBestand;
   /** Published campaigns (spec 7.5); missing = none. */
   kampagnen?: KampagneZeile[];
+  /** Slides „Seite“ (from 0.54.0); missing = none. */
+  seiten?: SeitenBestand;
 }
 
 export interface DarstellungBestand {
@@ -298,6 +309,7 @@ export async function bestandLaden(
     [ids],
   );
   const kampagnen = nur ? [] : await kampagnenLaden(pool);
+  const seiten = await seitenLaden(pool, ids);
   return {
     bildschirme: bildschirme.rows,
     eintraege: eintraege.rows,
@@ -306,7 +318,7 @@ export async function bestandLaden(
     vorlagen: vorlagen.rows,
     kampagnen,
     spielplan:
-      vorlagen.rows.length > 0 || kampagnen.length > 0
+      vorlagen.rows.length > 0 || kampagnen.length > 0 || seiten.seiten.length > 0
         ? await spielplanLaden(
             pool,
             [
@@ -316,15 +328,19 @@ export async function bestandLaden(
                   : [],
               ),
               ...kampagnen.filter((k) => k.hochformat === 'fokus').map((k) => k.produktion_id),
+              ...seitenProduktionen(seiten),
             ],
             vorlagen.rows.some((v) => v.vorlage === 'auswahl'),
             vorlagen.rows.some((v) => v.vorlage === 'monat') ? MONAT_TAGE : SPIELPLAN_TAGE,
           )
         : null,
     darstellung:
-      vorlagen.rows.length > 0 || kampagnen.some((k) => k.hochformat === 'fokus')
+      vorlagen.rows.length > 0 ||
+      kampagnen.some((k) => k.hochformat === 'fokus') ||
+      seiten.seiten.length > 0
         ? await darstellungBestand(pool)
         : undefined,
+    seiten,
     updates: [],
     notfaelle: (
       await pool.query<NotfallZeile>(
@@ -736,6 +752,8 @@ export const AB_VERSION = {
   qr: [0, 45, 0],
   /** Logo from Verwaltung › Darstellung */
   logo: [0, 51, 0],
+  /** Slides „Seite“ with zones (Heute only as the former template before) */
+  seiten: [0, 54, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -907,8 +925,15 @@ export function manifestFuer(
           if (f.vorlage === 'fokus' && !kann.darstellung) return [[v.position, ohneDarstellung(f)]];
           return [[v.position, f]];
         });
+      // Pages: zones with media in the fitting version and live blocks (from 0.54.0).
+      const seiten: [number, Folie][] = (bestand.seiten?.seiten ?? [])
+        .filter((z) => z.playlist_id === p.id)
+        .flatMap((z) => {
+          const f = seiteFolie(z, bestand.seiten!, b, dateien, kann);
+          return f ? [[z.position, f] as [number, Folie]] : [];
+        });
       const folien = passt
-        ? [...medien, ...vorlagen].sort((x, y) => x[0] - y[0]).map(([, f]) => f)
+        ? [...medien, ...vorlagen, ...seiten].sort((x, y) => x[0] - y[0]).map(([, f]) => f)
         : [];
       return {
         id: p.id,
@@ -1215,9 +1240,13 @@ function spielplanFuer(
     ...playlists.flatMap((p) => p.folien).filter((f) => f.art === 'vorlage'),
     ...zusatz,
   ];
-  if (vorlagen.length === 0) return null;
+  const seiten = playlists.flatMap((p) => p.folien).filter((f) => f.art === 'seite');
+  if (vorlagen.length === 0 && !seiten.some(seiteBrauchtSpielplan)) return null;
   const gruppen = new Set(b.anzeigegruppen);
-  const aufFokus = new Set(vorlagen.flatMap((f) => (f.vorlage === 'fokus' ? [f.produktion] : [])));
+  const aufFokus = new Set([
+    ...vorlagen.flatMap((f) => (f.vorlage === 'fokus' ? [f.produktion] : [])),
+    ...seiten.flatMap(seiteAlleTermine),
+  ]);
   // Beyond the window only performances of productions on a "Fokus" slide (all upcoming).
   const fenster = vorlagen.some((f) => f.vorlage === 'monat') ? MONAT_TAGE : SPIELPLAN_TAGE;
   const termine = (sp?.termine ?? []).filter(
@@ -1225,12 +1254,14 @@ function spielplanFuer(
       t.anzeigegruppen.some((g) => gruppen.has(g)) &&
       (t.tag < fenster || aufFokus.has(t.produktion)),
   );
-  const mitBild = new Set(
-    vorlagen.flatMap((f) => (f.vorlage === 'fokus' && f.bild ? [f.produktion] : [])),
-  );
+  const mitBild = new Set([
+    ...vorlagen.flatMap((f) => (f.vorlage === 'fokus' && f.bild ? [f.produktion] : [])),
+    ...seiten.flatMap(seiteBilder),
+  ]);
   const noetig = new Set([
     ...termine.map((t) => t.produktion),
     ...vorlagen.flatMap((f) => (f.vorlage === 'fokus' ? [f.produktion] : [])),
+    ...seiten.flatMap(seiteAlleTermine),
   ]);
   const produktionen = (sp?.produktionen ?? [])
     .filter((p) => noetig.has(p.id))
