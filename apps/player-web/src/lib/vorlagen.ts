@@ -480,3 +480,33 @@ export function titelStufe(messen: (px: number) => { zeilen: number; woerter: bo
 export function titelText(titel: string): string {
   return titel.replace(/(^|\s)(\d+\.?)\s+(?=\S)/g, '$1$2\u00a0');
 }
+
+/** Names of the cast: the server joins them with commas (spec, field mapping); the first may carry „Mit “. */
+export function besetzungNamen(text: string): string[] {
+  return text
+    .split(',')
+    .map((n) => n.trim())
+    .filter((n) => n.length > 0);
+}
+
+/** A name stays on one line (no-break spaces) unless it is too long for that. */
+const zusammen = (name: string) => (name.length <= 28 ? name.replace(/ /g, '\u00a0') : name);
+
+/** The first `n` names, „u. a.“ when names are left out; never cut or wrapped inside a name. */
+export function besetzungKurz(namen: string[], n: number): string {
+  const teil = n >= namen.length ? namen : namen.slice(0, Math.max(n, 1));
+  const text = teil.map(zusammen).join(', ');
+  return n >= namen.length ? text : `${text} u.\u00a0a.`;
+}
+
+/** Largest n in 1…gesamt for which `passt(n)` holds (monotone, binary search); 0 when none. */
+export function groessteAnzahl(gesamt: number, passt: (n: number) => boolean): number {
+  let lo = 0;
+  let hi = gesamt;
+  while (lo < hi) {
+    const mitte = Math.ceil((lo + hi) / 2);
+    if (passt(mitte)) lo = mitte;
+    else hi = mitte - 1;
+  }
+  return lo;
+}

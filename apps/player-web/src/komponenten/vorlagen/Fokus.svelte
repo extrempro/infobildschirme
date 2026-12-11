@@ -7,7 +7,14 @@
   // dates: as many as fit, then „+ N“. Series above the title, „Störer“ as a badge at the top
   // of the dates column (in the text when there is no column).
   import { getContext, tick } from 'svelte';
-  import { titelStufe, titelText, type FokusDaten } from '../../lib/vorlagen.ts';
+  import {
+    besetzungKurz,
+    besetzungNamen,
+    groessteAnzahl,
+    titelStufe,
+    titelText,
+    type FokusDaten,
+  } from '../../lib/vorlagen.ts';
   import WebAdresse from './WebAdresse.svelte';
   import { WEB_IM_FUSS } from '../../lib/zonen.ts';
   const webImFuss = getContext<(() => boolean) | undefined>(WEB_IM_FUSS);
@@ -18,8 +25,11 @@
   let listeEl = $state<HTMLElement>();
   let textEl = $state<HTMLElement>();
   let besetzungEl = $state<HTMLElement>();
-  /** Lines of the cast that fit below title and leading team (at most 4, portrait 2). */
-  let besetzungZeilen = $state(4);
+  /** Lines of the cast that fit below title and leading team (landscape all, portrait 2). */
+  let besetzungZeilen = $state(2);
+  /** Cast as shown (cut after whole names) and how many names it leaves out. */
+  let besetzungText = $state('');
+  let besetzungWeg = $state(0);
   let titelPx = $state(112);
   let sichtbar = $state(Number.POSITIVE_INFINITY);
   let logoDefekt = $state(false);
@@ -82,21 +92,55 @@
       sichtbar = Math.max(ersterDraussen(), 0);
     })();
   });
-  // Cast: as many lines as are left in the text column (it is the last item there), never
-  // squeezed to nothing by the flex layout; hidden only when not even one line fits.
+  // Cast: as many lines as are left in the text column (it is the last item there; decision
+  // 12/2026: landscape without a fixed limit, portrait at most 2 lines so the dates keep their
+  // room). Cut after whole names with „u. a.“, never inside a name; hidden only when not even
+  // one line fits. Measured on a hidden copy of the paragraph with the same width and style.
   $effect(() => {
-    void daten.besetzung;
+    const voll = daten.besetzung ?? '';
     void titelPx;
-    const hoechstens = hoch ? 2 : 4;
-    besetzungZeilen = hoechstens;
+    const hoechstens = hoch ? 2 : Number.POSITIVE_INFINITY;
+    besetzungText = voll;
+    besetzungWeg = 0;
+    besetzungZeilen = hoch ? 2 : 99;
+    if (!voll) return;
     void (async () => {
       await tick();
       const text = textEl;
       const el = besetzungEl;
       if (!text || !el) return;
-      const frei = text.getBoundingClientRect().bottom - el.getBoundingClientRect().top;
       const zeile = parseFloat(getComputedStyle(el).lineHeight) || 1;
-      besetzungZeilen = Math.max(0, Math.min(hoechstens, Math.floor((frei + 0.5) / zeile)));
+      const frei = text.getBoundingClientRect().bottom - el.getBoundingClientRect().top;
+      const platz = Math.min(hoechstens, Math.floor((frei + 0.5) / zeile));
+      if (platz < 1) {
+        besetzungZeilen = 0;
+        return;
+      }
+      const probe = el.cloneNode() as HTMLElement;
+      probe.removeAttribute('data-testid');
+      probe.setAttribute('aria-hidden', 'true');
+      probe.style.cssText = `position:absolute;visibility:hidden;display:block;width:${el.clientWidth}px`;
+      text.appendChild(probe);
+      const zeilenVon = (s: string) => {
+        probe.textContent = s;
+        return Math.round(probe.getBoundingClientRect().height / zeile);
+      };
+      const namen = besetzungNamen(voll);
+      let gezeigt = besetzungKurz(namen, namen.length);
+      let weg = 0;
+      if (zeilenVon(gezeigt) > platz && namen.length > 1) {
+        const n = groessteAnzahl(
+          namen.length - 1,
+          (k) => zeilenVon(besetzungKurz(namen, k)) <= platz,
+        );
+        gezeigt = besetzungKurz(namen, n);
+        weg = namen.length - Math.max(n, 1);
+      }
+      // still too long (no commas, or one very long name): the line clamp cuts with „…“
+      besetzungZeilen = Math.min(platz, zeilenVon(gezeigt));
+      probe.remove();
+      besetzungText = gezeigt;
+      besetzungWeg = weg;
     })();
   });
   const gezeigt = $derived(termine.slice(0, sichtbar));
@@ -167,10 +211,11 @@
             class:weg={besetzungZeilen < 1}
             data-testid="besetzung"
             data-zeilen={besetzungZeilen}
+            data-weg={besetzungWeg}
             bind:this={besetzungEl}
             style:--zeilen={besetzungZeilen}
           >
-            {daten.besetzung}
+            {besetzungText}
           </p>
         {/if}
       </div>
@@ -395,14 +440,15 @@
   .besetzung {
     font-size: calc(34 * var(--px));
     line-height: var(--type-screen-body-line);
-    /* at most 4 lines (decision 12/2026), fewer when the column has less room (measured);
-       portrait 2: the line is twice as wide and leaves room for the dates. Without
-       flex-shrink: 0 the flex column would squeeze the clamped box to zero height. */
+    /* as many lines as the column has room for (measured, cut after whole names); portrait
+       at most 2: the line is twice as wide and leaves room for the dates. The clamp is only
+       the safety net for a cast without commas. Without flex-shrink: 0 the flex column would
+       squeeze the clamped box to zero height. */
     flex-shrink: 0;
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: var(--zeilen, 4);
-    line-clamp: var(--zeilen, 4);
+    -webkit-line-clamp: var(--zeilen, 2);
+    line-clamp: var(--zeilen, 2);
     overflow: hidden;
   }
   .besetzung.weg {

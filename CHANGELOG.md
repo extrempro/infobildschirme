@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.50.0] – 2026-12-11
+
+### Geändert
+
+- **Besetzung auf Fokus-Folien** nutzt im Querformat den ganzen freien Platz statt höchstens 4 Zeilen. Passt sie nicht ganz, endet sie nach dem letzten ganzen Namen mit „u. a.“ – nie mitten im Namen. Im Hochformat bleibt es bei 2 Zeilen. Der Hinweis auf der Seite Vorlagen nennt die Zahl der fehlenden Namen.
+
 ## [0.49.0] – 2026-12-11
 
 ### Geändert
