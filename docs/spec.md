@@ -510,8 +510,8 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | Etappe | Inhalt | Ergebnis |
 |---|---|---|
 | 1 ✅ (12/2026) | Grundgerüst (Monorepo, CI, Design-Tokens), Anmeldung (SSO und lokal mit zweitem Faktor), Bereiche und Rollen mit RLS, Bildschirme koppeln, Player-Image mit Agent, eine Playlist aus Bildern und Videos offline abspielen, Protokoll-Grundlage; nachgezogen: automatische Erneuerung von Gateway- und Manifest-Zertifikat | Ein gekoppelter Player spielt eine Playlist, auch ohne Netz |
-| 2 (2a ✅, 2b ✅, Notfall ✅, Eintragsarten ✅, Ausnahmen ✅, Woche/Prüfung/Zeitreise ✅, Playlist-Assistent ✅) | Spielplan-API mit Feldzuordnung und Plausibilitätsprüfung (2a), Vorlagen „Fokus“ und „Heute“ (2b), Layouts und Zonen, Zeitpläne mit Ebenen, Abschaltzeit, Ausnahmen, Prüfung, Notfall | **Pilot im Foyer** |
-| 3 | Kampagnen, automatische Erneuerung der Gerätezertifikate, Neu koppeln und Gerät tauschen, Großansicht mit Screenshot, Wandansicht, Flotte & Diagnose, Updates in Ringen (A/B-Images vorgezogen, siehe 6.6), Datensicherung, Protokoll-Seite vollständig | Betrieb durch die IT möglich |
+| 2 (2a ✅, 2b ✅, Notfall ✅, Eintragsarten ✅, Ausnahmen ✅, Woche/Prüfung/Zeitreise ✅, Playlist-Assistent ✅; offen: Layouts und Zonen) | Spielplan-API mit Feldzuordnung und Plausibilitätsprüfung (2a), Vorlagen „Fokus“ und „Heute“ (2b), Layouts und Zonen, Zeitpläne mit Ebenen, Abschaltzeit, Ausnahmen, Prüfung, Notfall | **Pilot im Foyer** |
+| 3 ✅ (12/2026) | Kampagnen, automatische Erneuerung der Gerätezertifikate, Neu koppeln und Gerät tauschen, Großansicht mit Screenshot, Wandansicht, Flotte & Diagnose, Updates in Ringen (A/B-Images vorgezogen, siehe 6.6), Datensicherung, Protokoll-Seite vollständig | Betrieb durch die IT möglich |
 | 4 | Bereich Intern (Intranet, Mandanten), Bereich C (Excel- und PDF-Import), weitere Vorlagen | alle Bereiche |
 | 5 | Rollout in Ringen auf alle Bildschirme, ISO 9241-11-Messung, Version 1.0 | Version 1.0 |
 
@@ -532,4 +532,5 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | Betriebstemperatur der Player an schlecht belüfteten Plätzen | im Pilot messen |
 | Seite „Inhalte › Vorlagen“ zum Durchspielen (je Vorlage alle Produktionen blättern, Hinweise, „In Playlist übernehmen“) | umgesetzt (0.39.0) |
 | Weitere Vorlagen Bereich Öffentlich: Nächste Premiere, Diese Woche, Hinweis | offen (Monatsspielplan umgesetzt, 0.40.0) |
-| Adresse in der Vorlage „Fokus“ (Design-Bausteine): Quelle | offen – keine Angabe in der API; Einstellung je Bereich? |
+| Adresse in der Vorlage „Fokus“ (Design-Bausteine): Quelle | erledigt (0.28.0): „Fuß“ unter Verwaltung › Darstellung, gilt für alle Bereiche |
+| Eigene Adresse (Fuß) je Bereich für Intern und Bereich C | offen, mit Etappe 4 klären |

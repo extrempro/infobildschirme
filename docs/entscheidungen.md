@@ -231,7 +231,7 @@ Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben
 - **Heute:** zeigt nur Vorstellungen, die noch nicht begonnen haben; der Tag richtet sich nach Europe/Berlin. Mehr Zeilen als Platz (quer 8, hoch 16): Seiten teilen sich die Dauer der Folie.
 - **Ohne Inhalt:** Fokus ohne kommende Termine – überspringen (Vorgabe) oder ohne Termine zeigen; Heute ohne weitere Vorstellung – Hinweis (Vorgabe) oder überspringen. Eine Produktion, die nicht mehr in der API ist, wird immer übersprungen; die Verwaltung zeigt dazu einen Hinweis an der Folie. Bleibt keine Folie übrig, kommt der Rückfall.
 - **Überschreiben:** In v1 nur Titel und Untertitel (Fokus). Weitere Felder bei Bedarf.
-- **Offen (Design):** Die Adresse unten rechts aus „ScreenFocus“ hat keine Datenquelle (weder API noch Einstellung) und fehlt deshalb; das Logo kommt vom Gerät wie beim Rückfall. Eine Vorschau der Vorlagen in der Verwaltung folgt mit dem Playlist-Assistenten.
+- **Offen (Design, erledigt mit 0.28.0 über den „Fuß“ der Darstellung):** Die Adresse unten rechts aus „ScreenFocus“ hat keine Datenquelle (weder API noch Einstellung) und fehlt deshalb; das Logo kommt vom Gerät wie beim Rückfall. Eine Vorschau der Vorlagen in der Verwaltung folgt mit dem Playlist-Assistenten.
 
 ## 2026-12 – Installations-Stick für eMMC-Geräte
 
