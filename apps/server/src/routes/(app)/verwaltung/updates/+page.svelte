@@ -529,6 +529,19 @@
                   {#if b.meldung}<span class="sg-meta block">{b.meldung}</span>{/if}
                   {#if b.seit}<span class="sg-meta block">gemeldet {datumZeit(b.seit)}</span>{/if}
                 {:else}–{/if}
+                {#if b.jetzt}
+                  <div class="oben">
+                    <Bestaetigen
+                      knopf="Jetzt einspielen"
+                      titel={`Update ${b.jetzt} jetzt einspielen?`}
+                      text={`${b.name} (${b.kuerzel}) lädt das Update jetzt statt nachts, spielt es ein und startet neu. Der Bildschirm ist dabei einige Minuten aus. Startet die neue Version nicht, geht das Gerät von selbst auf die vorige zurück.`}
+                      bestaetigen="Jetzt einspielen"
+                      action="?/jetzt"
+                    >
+                      <input type="hidden" name="bildschirm" value={b.id} />
+                    </Bestaetigen>
+                  </div>
+                {/if}
               </td>
             </tr>
           {/each}

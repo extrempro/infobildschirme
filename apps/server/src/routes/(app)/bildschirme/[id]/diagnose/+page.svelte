@@ -1,7 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
-  import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import Verlauf from '#lib/components/Verlauf.svelte';
   import { datum, datumZeit } from '#lib/format.ts';
@@ -251,18 +250,11 @@
           {:else}keine Rückmeldung{/if}
         </dd>
       </dl>
-      {#if data.darfSteuern && z.updateJetzt}
-        <div class="knoepfe">
-          <Bestaetigen
-            knopf={`Update ${z.updateJetzt} jetzt einspielen`}
-            titel={`Update ${z.updateJetzt} jetzt einspielen?`}
-            text={`${z.name} (${z.kuerzel}) lädt das Update jetzt statt nachts, spielt es ein und startet neu. Der Bildschirm ist dabei einige Minuten aus. Startet die neue Version nicht, geht das Gerät von selbst auf die vorige zurück.`}
-            bestaetigen="Jetzt einspielen"
-            action={`?reiter=${data.reiter}&/befehl`}
-          >
-            <input type="hidden" name="befehl" value="update_jetzt" />
-          </Bestaetigen>
-        </div>
+      {#if z.updateJetzt}
+        <p class="sg-meta">
+          Update {z.updateJetzt} wartet auf das Nacht-Fenster. Sofort einspielen kannst du es unter
+          <a href="/verwaltung/updates">Verwaltung › Updates</a>.
+        </p>
       {/if}
     {:else}
       {#if data.ereignisse.length === 0}

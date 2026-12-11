@@ -2,7 +2,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withContext, type DbContext } from '../../src/lib/server/db/context.ts';
 import { abonnieren, ereignisStrom } from '../../src/lib/server/live.ts';
-import { updatesSeite } from '../../src/lib/server/update/seite.ts';
+import {
+  UpdateFehler,
+  updateJetztSenden,
+  updatesSeite,
+} from '../../src/lib/server/update/seite.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
 let db: TestDb;
@@ -118,5 +122,34 @@ describe('Updates live', () => {
     abbruch.abort();
     const ende = await leser.read();
     expect(ende.done).toBe(true);
+  });
+});
+
+describe('Update jetzt einspielen', () => {
+  const it_ = { id: '00000000-0000-4000-8000-000000000001', anzeigename: '[Name IT]' };
+  const voll = <T>(fn: Parameters<typeof withContext<T>>[2]) =>
+    withContext(db.appPool, { bereiche: [bereich], voll: true, standorte: [] } as DbContext, fn);
+
+  it('nur bei wartendem Update: Knopf auf der Seite, Befehl und Protokoll', async () => {
+    await stand(null, null, 'laedt');
+    let s = await voll((c) => updatesSeite(c));
+    expect(s.bildschirme[0]!.jetzt).toBeNull();
+    const id = s.bildschirme[0]!.id;
+    await expect(voll((c) => updateJetztSenden(c, id, it_, null))).rejects.toBeInstanceOf(
+      UpdateFehler,
+    );
+
+    await stand(null, null, 'wartet');
+    s = await voll((c) => updatesSeite(c));
+    expect(s.bildschirme[0]!.jetzt).toBe('0.41.0');
+    expect(await voll((c) => updateJetztSenden(c, id, it_, null))).toEqual({
+      version: '0.41.0',
+      name: 'Foyer',
+    });
+    const b = await db.owner.query<{ art: string }>(
+      'SELECT art FROM befehle WHERE bildschirm_id = $1',
+      [id],
+    );
+    expect(b.rows.map((r) => r.art)).toEqual(['update_jetzt']);
   });
 });

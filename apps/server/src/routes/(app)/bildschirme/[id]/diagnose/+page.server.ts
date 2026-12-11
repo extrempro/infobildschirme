@@ -157,7 +157,11 @@ export const actions: Actions = {
   befehl: async (event) => {
     const a = requireRight(event.locals, 'verwaltung');
     const b = await laden(a, event.params.id);
-    const art = z.enum(BEFEHLE).safeParse((await event.request.formData()).get('befehl'));
+    // „Update jetzt“ only under Verwaltung › Updates (with its check) or as a bulk action.
+    const art = z
+      .enum(BEFEHLE)
+      .exclude(['update_jetzt'])
+      .safeParse((await event.request.formData()).get('befehl'));
     if (!art.success) return fail(400, { fehler: 'Unbekannter Befehl.' });
     if (!b.player_id) return fail(400, { fehler: 'Dieser Bildschirm hat kein aktives Gerät.' });
     await mitKontext(a, (c) => sendBefehl(c, b, art.data, handelnd(a), clientIp(event)));

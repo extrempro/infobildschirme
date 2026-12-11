@@ -2,6 +2,8 @@
 // the state per screen. Only for the right "verwaltung"; the routes check it.
 import type { PoolClient } from 'pg';
 import { writeAudit } from '../audit.ts';
+import { sendBefehl } from '../bildschirme.ts';
+import { updateJetzt } from '../flotte.ts';
 import { RINGE, versionVergleich, zielFuer, type Freigabe, type Ring } from './verteilen.ts';
 
 type Handelnd = { id: string; anzeigename: string };
@@ -61,6 +63,8 @@ export interface BildschirmStand {
   gesamt: number | null;
   /** When the state was last reported (ISO). */
   seit: string | null;
+  /** Version the IT can install at once (waiting or ready, agent knows the command). */
+  jetzt: string | null;
 }
 
 export interface UpdatesSeite {
@@ -126,9 +130,10 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
               ORDER BY p.erstellt_am DESC LIMIT 1) AS paket_sha256
        FROM image_updates u`,
   );
-  const zeilen = await c.query<Omit<BildschirmStand, 'ziel'>>(
+  const zeilen = await c.query<Omit<BildschirmStand, 'ziel' | 'jetzt'> & { aktiv: boolean }>(
     `SELECT b.id, 'S-' || lpad(b.nummer::text, 2, '0') AS kuerzel, b.name, b.update_ring AS ring,
-            p.version AS player_version, s.version AS update_version, s.zustand, s.meldung,
+            p.version AS player_version, (p.id IS NOT NULL) AS aktiv,
+            s.version AS update_version, s.zustand, s.meldung,
             s.bytes::float8 AS bytes, s.gesamt::float8 AS gesamt,
             to_char(s.aktualisiert_am AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS seit
        FROM bildschirme b
@@ -140,10 +145,11 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
   const freigaben = updates.rows
     .filter((u) => u.ring !== null)
     .map((u) => ({ version: u.version, ring: u.ring }) as Freigabe);
-  const bildschirme: BildschirmStand[] = zeilen.rows.map((b) => ({
+  const bildschirme: BildschirmStand[] = zeilen.rows.map(({ aktiv, ...b }) => ({
     ...b,
     player_version: agentVersion(b.player_version),
     ziel: zielFuer(freigaben, b.ring)?.version ?? null,
+    jetzt: updateJetzt(aktiv, agentVersion(b.player_version), b.update_version, b.zustand),
   }));
   return {
     pruefungen: pruefungen.rows,
@@ -338,4 +344,43 @@ export async function pruefungLoeschen(
     ergebnis: 'ok',
     ip,
   });
+}
+
+/**
+ * „Update jetzt einspielen“ for one screen (spec 6.6): only if a released update waits for the
+ * night window or is ready and the agent knows the command. Returns the version and the name.
+ */
+export async function updateJetztSenden(
+  c: PoolClient,
+  bildschirmId: string,
+  von: Handelnd,
+  ip: string | null,
+): Promise<{ version: string; name: string }> {
+  const { rows } = await c.query<{
+    id: string;
+    bereich_id: string;
+    name: string;
+    aktiv: boolean;
+    version: string | null;
+    update_version: string | null;
+    zustand: string | null;
+  }>(
+    `SELECT b.id, b.bereich_id, b.name, (p.id IS NOT NULL) AS aktiv, p.version,
+            s.version AS update_version, s.zustand
+       FROM bildschirme b
+       LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
+       LEFT JOIN player_update_stand s ON s.player_id = p.id
+      WHERE b.id = $1 AND b.ausgemustert_am IS NULL`,
+    [bildschirmId],
+  );
+  const b = rows[0];
+  if (!b) throw new UpdateFehler('Diesen Bildschirm gibt es nicht.');
+  const version = updateJetzt(b.aktiv, agentVersion(b.version), b.update_version, b.zustand);
+  if (!version) {
+    throw new UpdateFehler(
+      `Für ${b.name} wartet gerade kein Update, das sich jetzt einspielen lässt.`,
+    );
+  }
+  await sendBefehl(c, b, 'update_jetzt', von, ip);
+  return { version, name: b.name };
 }
