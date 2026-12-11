@@ -237,6 +237,8 @@ export const darstellungSchema = z.strictObject({
     .array(z.strictObject({ sparte: text(60).nullable(), links: text(60), rechts: text(120) }))
     .max(20),
   fuss: text(120).nullable(),
+  /** QR code beside the web address on „Fokus“ and „Monatsspielplan“ (from 0.45.0). */
+  qr: z.literal(true).optional(),
   schriften: z.strictObject({ titel: sha256.nullable(), text: sha256.nullable() }),
 });
 export type Darstellung = z.infer<typeof darstellungSchema>;

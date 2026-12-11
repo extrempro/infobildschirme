@@ -671,6 +671,23 @@ describe('Vorlagen im Manifest', () => {
     });
   });
 
+  it('QR-Code zur Web-Adresse nur ab 0.45.0 und nur mit Adresse', () => {
+    const b = mitVorlagen();
+    b.darstellung = {
+      farben: ['#123456'],
+      kopf: [],
+      fuss: 'www.example.com',
+      qr: true,
+      schriften: { titel: null, text: null },
+    };
+    const mit = (v: string) =>
+      manifestPruefen(manifestFuer({ ...b.bildschirme[0]!, player_version: v }, b)).darstellung!;
+    expect(mit('infobildschirme-agent/0.45.0').qr).toBe(true);
+    expect('qr' in mit('infobildschirme-agent/0.44.0')).toBe(false);
+    b.darstellung.fuss = null;
+    expect('qr' in mit('infobildschirme-agent/0.45.0')).toBe(false);
+  });
+
   it('ältere Player: keine Darstellung, höchstens 5 Termine, ohne Besetzung', () => {
     const b = mitVorlagen();
     b.vorlagen[0]!.einstellungen.termine = 60;
@@ -734,6 +751,7 @@ describe('Manifest je Player-Version', () => {
       reihe = darstellung,
       kampagnen = reihe,
       monat = kampagnen,
+      qr = monat,
     ) => ({
       vorlagen,
       drehung,
@@ -745,6 +763,7 @@ describe('Manifest je Player-Version', () => {
       reihe,
       kampagnen,
       monat,
+      qr,
     });
     expect(k(null)).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.6.0')).toEqual(f(false, false, false, false, false));
@@ -764,7 +783,10 @@ describe('Manifest je Player-Version', () => {
     expect(k('infobildschirme-agent/0.38.0')).toEqual(
       f(true, true, true, true, true, true, true, true, true, false),
     );
-    expect(k('infobildschirme-agent/0.40.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/0.40.0')).toEqual(
+      f(true, true, true, true, true, true, true, true, true, true, false),
+    );
+    expect(k('infobildschirme-agent/0.45.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/1.0.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/dev')).toEqual(f(true, true, true, true, true));
   });

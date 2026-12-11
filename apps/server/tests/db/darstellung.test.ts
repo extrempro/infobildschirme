@@ -36,6 +36,7 @@ describe('Darstellung', () => {
           farben: ['#123456'],
           kopf: [{ sparte: null, links: 'Haus', rechts: 'Allgemein' }],
           fuss: 'www.example.com',
+          qr: true,
         },
         it_,
         null,
@@ -47,6 +48,7 @@ describe('Darstellung', () => {
       farben: ['#123456'],
       kopf: [{ sparte: null, links: 'Haus', rechts: 'Allgemein' }],
       fuss: 'www.example.com',
+      qr: true,
       schriften: { titel: SCHRIFT, text: null },
     });
     const datei = await db.owner.query('SELECT mime, groesse FROM dateien WHERE sha256 = $1', [
@@ -54,7 +56,7 @@ describe('Darstellung', () => {
     ]);
     expect(datei.rows).toEqual([{ mime: 'font/woff2', groesse: '2048' }]);
     // Texts again: the font stays
-    await als((c) => texteSpeichern(c, { farben: [], kopf: [], fuss: null }, it_, null));
+    await als((c) => texteSpeichern(c, { farben: [], kopf: [], fuss: null, qr: false }, it_, null));
     expect((await als((c) => darstellungLaden(c))).schriften.titel).toBe(SCHRIFT);
     const log = await db.owner.query<{ aktion: string }>(
       "SELECT aktion FROM audit_log WHERE modul = 'darstellung' ORDER BY id",
@@ -146,7 +148,9 @@ describe('Darstellung', () => {
       const meldungen: string[] = [];
       hoerer.on('notification', (n) => meldungen.push(n.channel));
       await hoerer.query('LISTEN signage_inhalte');
-      await als((c) => texteSpeichern(c, { farben: ['#000000'], kopf: [], fuss: null }, it_, null));
+      await als((c) =>
+        texteSpeichern(c, { farben: ['#000000'], kopf: [], fuss: null, qr: false }, it_, null),
+      );
       await new Promise((r) => setTimeout(r, 100));
       expect(meldungen).toContain('signage_inhalte');
     } finally {

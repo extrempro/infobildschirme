@@ -191,6 +191,40 @@ test.describe('Vorlagen', () => {
     expect(zeilen).toEqual({ rechtecke: 1, trennung: 'manual' });
   });
 
+  test('Fokus: Zahl bleibt beim Wort, ein langes Wort bleibt ganz', async ({ page }) => {
+    // the rect count of a text range = the lines it spans
+    const zeilenVon = (wort: string) =>
+      page
+        .getByTestId('vorlage-fokus')
+        .getByRole('heading', { level: 1 })
+        .evaluate((el, w) => {
+          const r = document.createRange();
+          const t = el.firstChild!;
+          const text = t.textContent ?? '';
+          const start = text.indexOf(w);
+          r.setStart(t, start);
+          r.setEnd(t, start + w.length);
+          return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+        }, wort);
+    const z = await agent(page, ausrichtung);
+    await starten(
+      page,
+      z,
+      manifest(ausrichtung, [fokus({ termine: 5 })], { titel: '6. Philharmonisches Konzert' }),
+    );
+    await expect(
+      page.getByTestId('vorlage-fokus').getByRole('heading', { level: 1 }),
+    ).toBeVisible();
+    expect(await zeilenVon('6.\u00a0Philharmonisches')).toBe(1);
+
+    const z2 = await agent(page, ausrichtung);
+    const lang = 'Kammerkonzert der Orchesterakademie';
+    await starten(page, z2, manifest(ausrichtung, [fokus({ termine: 5 })], { titel: lang }));
+    const f = page.getByTestId('vorlage-fokus');
+    await expect(f.getByRole('heading', { level: 1 })).toHaveText(lang);
+    expect(await zeilenVon('Orchesterakademie')).toBe(1);
+  });
+
   test('Fokus: Besetzung zeigt ganze Zeilen, so viele in die Spalte passen', async ({ page }) => {
     const z = await agent(page, ausrichtung);
     const m = manifest(ausrichtung, [fokus({ termine: 8, besetzung: true })], {
@@ -262,6 +296,7 @@ test.describe('Vorlagen', () => {
     await expect(f.getByTestId('kopf')).toHaveText(/Haus\s*Sparte A/);
     await expect(f.locator('img.logo')).toBeVisible();
     await expect(f.getByTestId('fuss')).toHaveText('www.example.com');
+    await expect(f.getByTestId('qr')).toHaveCount(0);
     const farbe = await f
       .getByRole('heading', { level: 1 })
       .evaluate((el) => getComputedStyle(el).color);
@@ -295,6 +330,27 @@ test.describe('Vorlagen', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
     await expectNoSeriousA11yViolations(page);
     await page.screenshot({ path: `test-results/fokus-${ausrichtung}.png` });
+  });
+
+  test('Fokus: QR-Code neben der Web-Adresse, im Bild', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung, [fokus({ termine: 5 })]);
+    m.darstellung = {
+      farben: ['#8a3b12'],
+      kopf: [],
+      fuss: 'www.example.com',
+      qr: true,
+      schriften: { titel: null, text: null },
+    };
+    await starten(page, z, m);
+    const f = page.getByTestId('vorlage-fokus');
+    const qr = f.getByTestId('qr');
+    await expect(qr).toBeVisible();
+    const b = (await qr.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(b.y + b.height).toBeLessThanOrEqual(viewport.height);
+    expect(b.x + b.width).toBeLessThanOrEqual(viewport.width);
+    await expectNoSeriousA11yViolations(page);
   });
 
   test('Fokus ohne Bild und mit eigenem Titel', async ({ page }) => {

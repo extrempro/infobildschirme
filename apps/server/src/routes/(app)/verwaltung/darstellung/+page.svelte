@@ -145,6 +145,14 @@
         placeholder="www.example.com"
       />
     </div>
+    <label class="haken">
+      <input type="checkbox" name="qr" value="ja" checked={data.qr} aria-describedby="qr-hinweis" />
+      QR-Code neben der Web-Adresse zeigen
+    </label>
+    <p class="sg-meta" id="qr-hinweis">
+      Auf „Produktion im Fokus“ und „Monatsspielplan“; führt auf die Web-Adresse. Braucht Player ab
+      0.45.0.
+    </p>
   </section>
 
   <div class="knoepfe"><button class="sg-btn sg-btn--primary">Speichern</button></div>
@@ -206,6 +214,13 @@
 </section>
 
 <style>
+  .haken {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    min-height: 44px;
+    margin-top: var(--space-3);
+  }
   .abstand {
     margin-bottom: var(--space-3);
   }

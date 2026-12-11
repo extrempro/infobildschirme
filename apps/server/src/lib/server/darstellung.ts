@@ -35,6 +35,7 @@ const gespeichert = z.object({
     .max(MAX_KOPF)
     .catch([]),
   fuss: z.string().min(1).max(120).nullable().catch(null),
+  qr: z.boolean().catch(false),
   schriften: z
     .object({ titel: sha.nullable().catch(null), text: sha.nullable().catch(null) })
     .catch({ titel: null, text: null }),
@@ -44,6 +45,8 @@ export interface Darstellung {
   farben: string[];
   kopf: { sparte: string | null; links: string; rechts: string }[];
   fuss: string | null;
+  /** QR code beside the web address (from 0.45.0) */
+  qr: boolean;
   schriften: Record<SchriftArt, string | null>;
 }
 
@@ -51,6 +54,7 @@ export const LEER: Darstellung = {
   farben: [],
   kopf: [],
   fuss: null,
+  qr: false,
   schriften: { titel: null, text: null },
 };
 
@@ -138,6 +142,13 @@ export function fussAus(form: FormData): string | null {
   return kurz(form.get('fuss'), 120, 'Die Web-Adresse');
 }
 
+/** „QR-Code zeigen“: only with a web address. */
+export function qrAus(form: FormData, fuss: string | null): boolean {
+  const qr = form.get('qr') === 'ja';
+  if (qr && !fuss) throw new DarstellungFehler('Für den QR-Code brauchst du eine Web-Adresse.');
+  return qr;
+}
+
 /** A WOFF2 file: checked by its content, not its name. */
 export function istWoff2(inhalt: Buffer): boolean {
   return inhalt.length > 48 && inhalt.subarray(0, 4).toString('latin1') === 'wOF2';
@@ -169,7 +180,7 @@ async function speichernIntern(
 /** Saves colours, brand lines and web address; the fonts stay. */
 export async function texteSpeichern(
   c: PoolClient,
-  teil: Pick<Darstellung, 'farben' | 'kopf' | 'fuss'>,
+  teil: Pick<Darstellung, 'farben' | 'kopf' | 'fuss' | 'qr'>,
   von: { id: string; anzeigename: string },
   ip: string | null,
 ): Promise<void> {

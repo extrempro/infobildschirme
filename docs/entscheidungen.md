@@ -2,6 +2,13 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Monatsspielplan auffüllen, Seitenkreis, QR-Code, Fokus-Titel
+
+- **Auffüllen statt fester 7-Tage-Regel** (abgestimmt): Die feste Regel war ein grober Ersatz für „die Seite ist zu leer“ und half Mitte des Monats nicht. Der Player misst die Seiten ohnehin; er rechnet erst bis Monatsende und füllt nur die letzte Seite, wenn sie unter zwei Dritteln liegt – bis sie voll ist, weil eine zu 70 % gefüllte Seite genauso halb leer wirkt. Ganze Tage, damit ein Tag nie auf zwei Seiten steht.
+- **Seitenkreis füllt sich stetig** (abgestimmt): bewusste Ausnahme von „keine Bewegung außer Folienwechsel“, weil die Redaktion sehen will, wann die Seite wechselt. Klein (40 px), in der Akzentfarbe auf heller Spur, nur bei mehreren Seiten, nur im Monatsspielplan.
+- **QR-Code im Player erzeugt** mit `uqr` 0.1.3 (MIT, ohne Abhängigkeiten, gepflegt im unjs-Umfeld): offline, keine Datei im Manifest. Gezeichnet wird ein eigener SVG-Pfad aus der Modul-Matrix, kein fremdes Markup. Fehlerkorrektur M, Ruhezone 4 Module, schwarz auf weiß – auch auf farbigen Flächen lesbar. Ziel ist die Web-Adresse (ohne Schema mit `https://`); einen Link je Produktion liefert die API nicht.
+- **Fokus-Titel:** Notstufen 64/56 px nur, wenn ein einzelnes Wort bei 72 px nicht passt (sonst bleiben 112/92/72); eine führende Zahl wird mit geschütztem Leerzeichen an das nächste Wort gebunden. Die Messung wartet auf `document.fonts.ready`, sonst misst sie mit der Ersatzschrift und das Wort bricht später doch.
+
 ## 2026-12 – Kein Sprung nach oben auf derselben Seite
 
 - **Eine Regel im Layout statt Attribute an jedem Link** (`seite-bleiben.ts`): Ändert eine Navigation nur die Abfrage der aktuellen Seite (Filter, Blättern, Reiter, ein Formular, das auf dieselbe Seite zurückleitet), stellt der Layout-Code nach der Navigation Scrollposition und Fokus wieder her. Neue Seiten müssen nichts tun; eine andere Seite beginnt weiter oben, Zurück/Vor stellt SvelteKit selbst wieder her.

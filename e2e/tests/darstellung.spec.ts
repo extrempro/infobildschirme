@@ -20,7 +20,15 @@ test.describe('Verwaltung › Darstellung', () => {
     await page.getByLabel('Farben (eine je Zeile, #rrggbb)').fill('#123456\n#8a3b12');
     await page.getByLabel('Links vom Logo: Allgemein').fill('Haus');
     await page.getByLabel('Rechts vom Logo: Allgemein').fill('Bereich A | Bereich B');
+    // QR code without a web address: error
+    await page.getByLabel('Web-Adresse unten rechts (optional)').fill('');
+    await page.getByLabel('QR-Code neben der Web-Adresse zeigen').check();
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'Für den QR-Code brauchst du eine Web-Adresse.',
+    );
     await page.getByLabel('Web-Adresse unten rechts (optional)').fill('www.example.com');
+    await page.getByLabel('QR-Code neben der Web-Adresse zeigen').check();
     await page.getByRole('button', { name: 'Speichern' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: 'Darstellung gespeichert.' }),
@@ -38,6 +46,7 @@ test.describe('Verwaltung › Darstellung', () => {
     await expect(page.getByLabel('Web-Adresse unten rechts (optional)')).toHaveValue(
       'www.example.com',
     );
+    await expect(page.getByLabel('QR-Code neben der Web-Adresse zeigen')).toBeChecked();
     await expectNoSeriousA11yViolations(page);
   });
 

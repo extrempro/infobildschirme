@@ -42,6 +42,8 @@ export interface FokusDaten {
   kopf: { links: string; rechts: string } | null;
   /** Web address at the foot. */
   fuss: string | null;
+  /** QR code beside the web address (from 0.45.0). */
+  qr: boolean;
   /** Series above the title (from 0.33.0). */
   reihe: string | null;
   /** „Störer“: promotional line as a badge in the dates column (from 0.33.0). */
@@ -159,6 +161,7 @@ export function fokusDaten(m: Manifest, f: FokusFolie, jetzt: Date): FokusDaten 
     farbe: d ? farbeFuer(d.farben, p.id) : null,
     kopf: d ? kopfFuer(d.kopf, p.sparte ?? null) : null,
     fuss: d?.fuss ?? null,
+    qr: d?.qr === true,
     reihe: p.reihe ?? null,
     stoerer,
     bild:
@@ -227,28 +230,25 @@ export interface MonatZeile {
 }
 
 export interface MonatDaten {
+  /** Rows until the end of the month, then those of the next month (to fill a page) */
   zeilen: MonatZeile[];
+  /** Last day of the regular period (end of the month) */
+  bis: string;
   kopf: { links: string; rechts: string } | null;
   fuss: string | null;
+  /** QR code beside the web address (from 0.45.0) */
+  qr: boolean;
 }
 
-/** Days before the end of a month from which the next month is shown too. */
-export const MONAT_VORLAUF_TAGE = 7;
-
-/** Last day (YYYY-MM-DD) shown on a „Monatsspielplan“ on `heute` (YYYY-MM-DD). */
-export function monatEnde(heute: string): string {
-  const [j, m, t] = heute.split('-').map(Number) as [number, number, number];
-  const letzter = (jahr: number, monat: number) => new Date(Date.UTC(jahr, monat, 0)).getUTCDate();
-  let jahr = j;
-  let monat = m;
-  if (letzter(j, m) - t < MONAT_VORLAUF_TAGE) {
-    monat += 1;
-    if (monat > 12) {
-      monat = 1;
-      jahr += 1;
-    }
-  }
-  return `${jahr}-${String(monat).padStart(2, '0')}-${String(letzter(jahr, monat)).padStart(2, '0')}`;
+/**
+ * Last day (YYYY-MM-DD) of the month of `heute` (YYYY-MM-DD), or of a later month (`spaeter`).
+ * The „Monatsspielplan“ shows until the end of the month and fills a page that is less than
+ * two thirds full with the days of the next month (`monatSeiten`).
+ */
+export function monatEnde(heute: string, spaeter = 0): string {
+  const [j, m] = heute.split('-').map(Number) as [number, number, number];
+  const ende = new Date(Date.UTC(j, m + spaeter, 0));
+  return ende.toISOString().slice(0, 10);
 }
 
 /** „€ 7 – 122“, „€ 12“, „€ 19,50“ */
@@ -287,13 +287,14 @@ export function monatDaten(m: Manifest, f: MonatFolie, jetzt: Date): MonatDaten 
   const iso = new Intl.DateTimeFormat('sv-SE', { timeZone: zone });
   const heute = iso.format(jetzt);
   const bis = monatEnde(heute);
+  const reserve = monatEnde(heute, 1);
   const produktionen = new Map((m.spielplan?.produktionen ?? []).map((p) => [p.id, p]));
   const zeilen = kommende(m, jetzt).flatMap((t): MonatZeile[] => {
     const p = produktionen.get(t.produktion);
     if (!p) return [];
     const b = new Date(t.beginn);
     const z = { ...teile(b, zone), tag: iso.format(b) };
-    if (z.tag > bis) return [];
+    if (z.tag > reserve) return [];
     const [jahr, monat] = z.tag.split('-');
     const wt = new Intl.DateTimeFormat('de-DE', { timeZone: zone, weekday: 'short' })
       .format(b)
@@ -322,7 +323,13 @@ export function monatDaten(m: Manifest, f: MonatFolie, jetzt: Date): MonatDaten 
   });
   if (zeilen.length === 0 && f.leer === 'ueberspringen') return null;
   const d = m.darstellung;
-  return { zeilen, kopf: d ? kopfFuer(d.kopf, null) : null, fuss: d?.fuss ?? null };
+  return {
+    zeilen,
+    bis,
+    kopf: d ? kopfFuer(d.kopf, null) : null,
+    fuss: d?.fuss ?? null,
+    qr: d?.qr === true,
+  };
 }
 
 /** Rows per column: greedy, by measured heights; each page starts with its month heading. */
@@ -331,11 +338,53 @@ export interface MonatSpalte {
   teile: ({ art: 'monat'; text: string } | { art: 'zeile'; zeile: MonatZeile; mitTag: boolean })[];
 }
 
+/** A page filled less than this share gets the days of the next month. */
+export const MONAT_MINDESTENS = 2 / 3;
+
 /**
  * Splits rows into pages of `spalten` columns of height `hoehe`; `zeile(i)` and `kopf` are the
  * measured heights of row i and of a month heading. A row taller than a column gets one alone.
+ * Rows after `bis` only fill the last page: if it is less than two thirds full, whole days of
+ * the next month follow as long as they fit on it (never a page of their own).
  */
 export function monatSeiten(
+  zeilen: MonatZeile[],
+  spalten: number,
+  hoehe: number,
+  zeile: (i: number) => number,
+  kopf: number,
+  bis: string | null = null,
+): MonatSpalte[][] {
+  const n = bis === null ? zeilen.length : zeilen.findIndex((z) => z.tag > bis);
+  if (n < 0 || n === zeilen.length) return verteilen(zeilen, spalten, hoehe, zeile, kopf);
+  const haupt = verteilen(zeilen.slice(0, n), spalten, hoehe, zeile, kopf);
+  const index = new Map(zeilen.map((z, i) => [z.id, i]));
+  const letzte = haupt[haupt.length - 1]!;
+  const belegt = letzte
+    .flatMap((sp) => sp.teile)
+    .reduce((s, t) => s + (t.art === 'monat' ? kopf : zeile(index.get(t.zeile.id)!)), 0);
+  if (belegt >= MONAT_MINDESTENS * spalten * hoehe) return haupt;
+  const alle = verteilen(zeilen, spalten, hoehe, zeile, kopf);
+  const seiten = alle.slice(0, haupt.length);
+  const weiter = alle[haupt.length]?.flatMap((sp) => sp.teile).find((t) => t.art === 'zeile');
+  if (weiter?.art !== 'zeile') return seiten;
+  // The day that continues on the next page stays off entirely (days are never split).
+  const tag = weiter.zeile.tag;
+  const ende = seiten[seiten.length - 1]!.map((sp) => ({
+    teile: sp.teile.filter((t) => t.art === 'monat' || t.zeile.tag !== tag),
+  }))
+    .map((sp) => {
+      // no month heading at the end of a column without rows below it
+      const teile = [...sp.teile];
+      while (teile.length > 0 && teile[teile.length - 1]!.art === 'monat') teile.pop();
+      return { teile };
+    })
+    .filter((sp) => sp.teile.length > 0);
+  seiten[seiten.length - 1] = ende;
+  return seiten;
+}
+
+function verteilen(
   zeilen: MonatZeile[],
   spalten: number,
   hoehe: number,
@@ -408,15 +457,26 @@ export function seiten<T>(zeilen: T[], je: number): T[][] {
 export const TITEL_STUFEN = [112, 92, 72] as const;
 export const TITEL_ZEILEN = 3;
 
+/** Only for a single word too wide even at 72 px (e.g. a long compound noun): 64, 56 px. */
+export const TITEL_NOTSTUFEN = [64, 56] as const;
+
 /**
  * First step at which the title fits into three lines without breaking a word; `messen(px)`
- * returns the lines and whether every word fits the width. Words are never hyphenated: at
- * the last step a word that is still too long breaks without a hyphen.
+ * returns the lines and whether every word fits the width. Words are never hyphenated. If a
+ * word is still too wide at 72 px, the title steps further down until it fits; only below
+ * 56 px a word breaks (without a hyphen).
  */
 export function titelStufe(messen: (px: number) => { zeilen: number; woerter: boolean }): number {
   for (const px of TITEL_STUFEN) {
     const m = messen(px);
     if (m.zeilen <= TITEL_ZEILEN && m.woerter) return px;
   }
-  return TITEL_STUFEN[2];
+  if (messen(TITEL_STUFEN[2]).woerter) return TITEL_STUFEN[2];
+  for (const px of TITEL_NOTSTUFEN) if (messen(px).woerter) return px;
+  return TITEL_NOTSTUFEN[1];
+}
+
+/** Keeps a leading number with the next word: „6. Philharmonisches Konzert“ never leaves „6.“ alone. */
+export function titelText(titel: string): string {
+  return titel.replace(/(^|\s)(\d+\.?)\s+(?=\S)/g, '$1$2\u00a0');
 }

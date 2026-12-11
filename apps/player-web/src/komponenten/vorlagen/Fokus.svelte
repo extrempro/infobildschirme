@@ -7,7 +7,8 @@
   // dates: as many as fit, then „+ N“. Series above the title, „Störer“ as a badge at the top
   // of the dates column (in the text when there is no column).
   import { tick } from 'svelte';
-  import { titelStufe, type FokusDaten } from '../../lib/vorlagen.ts';
+  import { titelStufe, titelText, type FokusDaten } from '../../lib/vorlagen.ts';
+  import WebAdresse from './WebAdresse.svelte';
 
   let { daten, hoch, logo }: { daten: FokusDaten; hoch: boolean; logo: boolean } = $props();
 
@@ -45,6 +46,9 @@
         return { zeilen: Math.round(el.getBoundingClientRect().height / zeile), woerter };
       };
       await tick();
+      // Own fonts arrive later than the slide: measured with a fallback font, a long word
+      // would fit too easily and break later.
+      if (document.fonts) await document.fonts.ready;
       titelPx = titelStufe(messen);
       el.style.fontSize = `calc(${titelPx} * var(--px))`;
     })();
@@ -140,7 +144,7 @@
           <p class="stoerer" data-testid="stoerer">{daten.stoerer}</p>
         {/if}
         <h1 class="titel" bind:this={titelEl} style:font-size="calc({titelPx} * var(--px))">
-          {daten.titel}
+          {titelText(daten.titel)}
         </h1>
         {#if daten.untertitel}
           <p class="untertitel">{daten.untertitel}</p>
@@ -206,7 +210,7 @@
       {/if}
     </div>
     {#if daten.fuss}
-      <p class="fuss" data-testid="fuss">{daten.fuss}</p>
+      <WebAdresse adresse={daten.fuss} qr={daten.qr} />
     {/if}
   </div>
 </div>
@@ -470,12 +474,6 @@
     background: var(--surface-subtle);
   }
 
-  .fuss {
-    align-self: flex-end;
-    font-size: calc(30 * var(--px));
-    line-height: 1.2;
-    text-transform: uppercase;
-  }
   .unsichtbar {
     position: absolute;
     width: 1px;
