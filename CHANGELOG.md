@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.52.0] – 2026-12-11
+
+### Hinzugefügt
+
+- **Übersicht** als Startseite mit Inhalt: Kennzahlen, „Braucht Aufmerksamkeit“ mit Knöpfen zum Handeln (auch neue Produktionen aus der API und Warnungen des Zeitplans für heute), „Heute je Gruppe“ als Zeitleiste von 6 bis 24 Uhr, laufende und geplante Kampagnen. Die IT sieht zusätzlich je Player ein Kästchen mit Status und den Block „System“. Die Redaktion sieht nur ihren Bereich.
+- **Fokus-Folie aus der Übersicht anlegen:** Playlist wählen, die Produktion ist vorgewählt.
+
 ## [0.51.0] – 2026-12-11
 
 ### Hinzugefügt

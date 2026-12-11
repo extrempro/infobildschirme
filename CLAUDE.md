@@ -14,6 +14,7 @@ Eigene Anwendung für Infobildschirme: Ein Server (SvelteKit, PostgreSQL) verwal
 - Arbeiten in Etappen (`docs/spec.md`, Abschnitt 19). Eine Etappe ist fertig, wenn ihre Abnahmekriterien erfüllt und alle Tests grün sind.
 - Kleine, nachvollziehbare Commits mit deutscher Beschreibung, was und warum.
 - Nach jeder Änderung an der App: Tests, betroffene Nachweise in `docs/` (Spec, ASVS, WCAG, ISO 9241, Datenschutz) und das Handbuch prüfen und anpassen.
+- Bei größeren Erweiterungen auch einen Vorschlag machen, was davon auf die Übersicht (Startseite) gehört.
 - Version nach SemVer erhöhen, `CHANGELOG.md` pflegen; Release Notes nur für Änderungen, die die App betreffen (nicht für reine Repo-Dateien).
 
 ## Vertraulichkeit – gilt immer

@@ -17,7 +17,10 @@ test.describe('Übersicht', () => {
     await ssoLogin(page, 'it');
     await expect(page).toHaveTitle('Übersicht – Infobildschirme');
     await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Noch keine Bildschirme' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Braucht Aufmerksamkeit' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Kampagnen' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'System' })).toBeVisible();
+    await expect(page.getByTestId('zahl-online')).toHaveText(/^\d+ von \d+$/);
     // Version of the app in the footer, only after login
     await expect(page.getByRole('contentinfo')).toHaveText(/^Infobildschirme \d+\.\d+\.\d+$/);
     await expectNoSeriousA11yViolations(page);
@@ -27,11 +30,11 @@ test.describe('Übersicht', () => {
     page,
   }) => {
     await ssoLogin(page, 'it');
-    const warnung = page.getByRole('region', { name: 'Zertifikate prüfen' });
+    const warnung = page.getByRole('region', { name: 'Braucht Aufmerksamkeit' });
     // The worker reports the certificates right after its start.
     await expect(async () => {
       await page.reload();
-      await expect(warnung).toBeVisible({ timeout: 1000 });
+      await expect(warnung).toContainText('Zwischen-CA', { timeout: 1000 });
     }).toPass({ timeout: 30_000 });
     await expect(warnung).toContainText(/Zwischen-CA läuft am \d{1,2}\.\d{1,2}\.\d{4} ab/);
     await expect(warnung).not.toContainText('Gateway-Zertifikat');
@@ -39,10 +42,38 @@ test.describe('Übersicht', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
-  test('Redaktion sieht keine Warnung zu Zertifikaten', async ({ page }) => {
+  test('Redaktion sieht keine Zertifikate, keine Geräte und kein System', async ({ page }) => {
     await ssoLogin(page, 'redaktion');
     await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Zertifikate prüfen' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Braucht Aufmerksamkeit' })).not.toContainText(
+      'Zwischen-CA',
+    );
+    await expect(page.getByRole('region', { name: 'System' })).toHaveCount(0);
+    await expect(page.getByTestId('zahl-online')).toHaveCount(0);
+    await expect(page.getByTestId('zahl-kampagnen')).toBeVisible();
+    await expect(page.getByRole('list', { name: /^Player der Gruppe/ })).toHaveCount(0);
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test('Heute je Gruppe: Zeitleiste mit Satz, Link zur Woche', async ({ page }, info) => {
+    await ssoLogin(page, 'it');
+    const gruppe = `0 Übersicht ${info.project.name} ${Date.now().toString(36)}`;
+    await page.goto('/bildschirme/gruppen');
+    await page.getByLabel('Name', { exact: true }).fill(gruppe);
+    await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Intern' });
+    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await expect(page.getByRole('row', { name: new RegExp(gruppe) })).toBeVisible();
+
+    await page.goto('/');
+    const heute = page.getByRole('region', { name: 'Heute je Gruppe' });
+    const zeile = heute.getByTestId('gruppe-heute').filter({ hasText: gruppe });
+    await expect(zeile).toBeVisible();
+    // without schedule entries the fallback plays; the sentence says it in words
+    await expect(zeile).toContainText(/Jetzt: /);
+    await expect(zeile.getByRole('list', { name: `Player der Gruppe ${gruppe}` })).toBeAttached();
+    await expectNoSeriousA11yViolations(page);
+    await zeile.getByRole('link', { name: gruppe }).click();
+    await expect(page).toHaveURL(/\/zeitplaene\/[0-9a-f-]{36}$/);
   });
 
   test('Sprunglink führt per Tastatur zum Inhalt', async ({ page }) => {
