@@ -9,6 +9,11 @@ export interface WegweiserDaten {
   id: string;
   kopf_links: string | null;
   kopf_rechts: string | null;
+  abschalt_modus: 'gruppe' | 'eigen' | 'keine';
+  abschalt_von: string | null;
+  abschalt_bis: string | null;
+  abschalt_wochenende: boolean;
+  abschalt_verlaengern: boolean;
   ebenen: {
     id: string;
     titel: string;
@@ -41,8 +46,11 @@ export async function wegweiserLaden(
   ohneEndeStunden: number,
 ): Promise<WegweiserBestand> {
   if (ids.length === 0) return { wegweiser: [], abweichungen: [], termine: [] };
-  const w = await pool.query<{ id: string; kopf_links: string | null; kopf_rechts: string | null }>(
-    'SELECT id, kopf_links, kopf_rechts FROM wegweiser WHERE id = ANY ($1::uuid[])',
+  const w = await pool.query<Omit<WegweiserDaten, 'ebenen'>>(
+    `SELECT id, kopf_links, kopf_rechts, abschalt_modus,
+            to_char(abschalt_von, 'HH24:MI') AS abschalt_von,
+            to_char(abschalt_bis, 'HH24:MI') AS abschalt_bis, abschalt_wochenende, abschalt_verlaengern
+       FROM wegweiser WHERE id = ANY ($1::uuid[])`,
     [ids],
   );
   const e = await pool.query<{
@@ -192,5 +200,24 @@ export function wegweiserFuer(
         } as const;
       }),
     })),
+  };
+}
+
+/**
+ * Shutdown time of a screen with a wayfinding view (from 0.58.0): null = like the group,
+ * otherwise the own time or „keine“ (always on).
+ */
+export function wegweiserAbschaltung(
+  id: string,
+  bestand: WegweiserBestand,
+): null | 'keine' | { von: string; bis: string; wochenende: boolean; verlaengern: boolean } {
+  const w = bestand.wegweiser.find((x) => x.id === id);
+  if (!w || w.abschalt_modus === 'gruppe') return null;
+  if (w.abschalt_modus === 'keine' || !w.abschalt_von || !w.abschalt_bis) return 'keine';
+  return {
+    von: w.abschalt_von,
+    bis: w.abschalt_bis,
+    wochenende: w.abschalt_wochenende,
+    verlaengern: w.abschalt_verlaengern,
   };
 }

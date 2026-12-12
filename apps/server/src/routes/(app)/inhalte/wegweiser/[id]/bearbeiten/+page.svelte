@@ -131,8 +131,8 @@
 
   <h2>Ebenen</h2>
   <p class="sg-meta">
-    Von oben nach unten, wie auf dem Bildschirm. Links und rechts zeigen einen Pfeil in die
-    Richtung.
+    Von oben nach unten, wie auf dem Bildschirm. Symbole links und rechts stehen auf dem Bildschirm
+    unter „L“ und „R“.
   </p>
   <input type="hidden" name="ebenen" value={ebenen.length} />
   {#if feld === 'ebenen'}

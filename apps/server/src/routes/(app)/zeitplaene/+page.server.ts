@@ -43,10 +43,11 @@ const uhrzeit = (meldung: string) => z.string().refine(istUhrzeit, meldung);
 
 const abschaltSchema = z.object({
   gruppe: z.uuid('Diese Gruppe gibt es nicht.'),
-  aus_ab: z.string(),
-  an_um: z.string(),
+  aus_ab: z.string().default(''),
+  an_um: z.string().default(''),
   wochenende: z.string().optional(),
   verlaengern: z.string().optional(),
+  modus: z.enum(['keine', 'zeit']).optional(),
 });
 
 const basis = {
@@ -116,8 +117,19 @@ export const actions: Actions = {
     const parsed = abschaltSchema.safeParse(raw);
     const gruppe = String(raw.gruppe ?? '');
     if (!parsed.success) return fail(400, { form: 'abschaltzeit', gruppe, ...issue(parsed.error) });
-    const { aus_ab, an_um, wochenende, verlaengern } = parsed.data;
-    const leer = aus_ab === '' && an_um === '';
+    const { aus_ab, an_um, modus } = parsed.data;
+    // „Keine Abschaltzeit“ ignores the hidden fields (explicit choice since 0.58.0)
+    const wochenende = modus === 'keine' ? undefined : parsed.data.wochenende;
+    const verlaengern = modus === 'keine' ? undefined : parsed.data.verlaengern;
+    const leer = modus === 'keine' || (aus_ab === '' && an_um === '');
+    if (modus === 'zeit' && aus_ab === '' && an_um === '') {
+      return fail(400, {
+        form: 'abschaltzeit',
+        gruppe,
+        feld: 'aus_ab',
+        fehler: 'Gib die Uhrzeiten ein oder wähle „Keine Abschaltzeit“.',
+      });
+    }
     if (!leer && (!istUhrzeit(aus_ab) || !istUhrzeit(an_um))) {
       return fail(400, {
         form: 'abschaltzeit',

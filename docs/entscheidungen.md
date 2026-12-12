@@ -2,6 +2,13 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Abschaltzeit am Wegweiser, Aufbau wie die Schilder (0.58.0)
+
+- **Abschaltzeit am Wegweiser**, nicht je Bildschirm: Die Bildschirme eines Wegweisers hängen im selben Bereich des Hauses und haben dieselben Öffnungszeiten. Drei Möglichkeiten statt „Felder leer“: wie die Gruppe, eigene Zeit, keine. Je Bildschirm lässt sich später als Abweichung ergänzen.
+- **„Keine Abschaltzeit“ auch bei der Gruppe ausdrücklich** als Auswahl statt zwei leerer Felder (die alte Bedienung war nicht auffindbar); das Formular schickt `modus`, leere Felder ohne `modus` gelten weiter als „keine“.
+- **„Immer an“ nur mit Hinweis**, nicht gesperrt: Strom, Lebensdauer, Einbrennen bei festen Bildern sind abzuwägen, aber Sache des Hauses.
+- **Aufbau wie die Schilder im Haus** (Vorlage der Fachabteilung): gerahmte Kästen je Ebene, „L“/„R“ statt Pfeilen, Titel zweisprachig in einer Zeile, Logo in der Kopfzeile, Linien-Piktogramme. Die Daten bleiben gleich (links/Mitte/rechts), nur die Darstellung ändert sich.
+
 ## 2026-12 – Wegweiser (0.57.0)
 
 - **Eigene Ansicht in den bestehenden Bereichen**, kein neuer Rechte-Bereich (abgestimmt): Wer Inhalte des Bereichs pflegt, schaltet die Symbole; welcher Bildschirm einen Wegweiser zeigt, legt die Verwaltung fest (wie Gruppe und Montage).

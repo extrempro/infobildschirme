@@ -53,6 +53,12 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 | Effizienz: Notfall auslösen | unter 15 Sekunden | |
 | Zufriedenstellung: Fragebogen (z. B. SUS) | Wert ≥ 75 | |
 
+## 0.58.0 – Abschaltzeit am Wegweiser (12.12.2026, selbst)
+
+- **Selbstbeschreibungsfähigkeit:** „Keine Abschaltzeit (immer an)“ als eigene Wahl statt leerer Felder; „Wie die Gruppe“ nennt die geltende Zeit der Gruppen.
+- **Aufgabenangemessenheit:** Abschaltzeit dort, wo der Wegweiser gepflegt wird, ohne eigene Gruppe als Umweg; Darstellung wie die gewohnten Schilder im Haus.
+- **Fehlertoleranz:** gleiche Zeiten werden abgelehnt (Fehler am Feld); Hinweis bei „immer an“.
+
 ## 0.57.0 – Wegweiser (12.12.2026, selbst, nach Mockup)
 
 - **Aufgabenangemessenheit:** Schalten auf einer Seite: Ebene × Links/Mitte/Rechts wie auf dem Schild, je Symbol drei Knöpfe; feste Symbolliste statt freier Gestaltung.

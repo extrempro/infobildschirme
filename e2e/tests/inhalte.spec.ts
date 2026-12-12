@@ -132,7 +132,10 @@ test.describe('Inhalte und Zeitpläne', () => {
     await bereich.getByRole('button', { name: 'Eintrag anlegen' }).click();
     await expect(bereich.getByRole('alert')).toContainText(`Überschneidet sich mit „${name}“`);
 
-    // Shutdown time
+    // Shutdown time: a new group has none; choosing fixed times shows the fields
+    await expect(bereich.getByLabel('Keine Abschaltzeit (immer an)')).toBeChecked();
+    await expect(bereich.getByLabel('Aus ab')).toHaveCount(0);
+    await bereich.getByLabel('Aus zu festen Zeiten').check();
     await bereich.getByLabel('Aus ab').fill('23:00');
     await bereich.getByLabel('An um').fill('06:00');
     await bereich.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
@@ -141,6 +144,18 @@ test.describe('Inhalte und Zeitpläne', () => {
     ).toBeVisible();
     await expect(bereich.getByLabel('Aus ab')).toHaveValue('23:00');
     await expectNoSeriousA11yViolations(page);
+    // switched off explicitly, then on again
+    await bereich.getByLabel('Keine Abschaltzeit (immer an)').check();
+    await bereich.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Abschaltzeit entfernt.' }),
+    ).toBeVisible();
+    await expect(bereich.getByLabel('Aus ab')).toHaveCount(0);
+    await bereich.getByLabel('Aus zu festen Zeiten').check();
+    await bereich.getByLabel('Aus ab').fill('23:00');
+    await bereich.getByLabel('An um').fill('06:00');
+    await bereich.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
+    await expect(bereich.getByLabel('Aus ab')).toHaveValue('23:00');
 
     // Time travel with the player UI: the images of the playlist play in the frame.
     await bereich.getByRole('link', { name: `Woche, Prüfung und Zeitreise für ${gruppe}` }).click();
@@ -227,6 +242,7 @@ test.describe('Inhalte und Zeitpläne', () => {
     ).toContainText('täglich mit Vorstellung');
 
     // Shutdown time, on during performances
+    await bereich.getByLabel('Aus zu festen Zeiten').check();
     await bereich.getByLabel('Aus ab').fill('23:00');
     await bereich.getByLabel('An um').fill('06:00');
     await bereich.getByLabel('Bei Vorstellungen an').check();

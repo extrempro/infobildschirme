@@ -151,6 +151,7 @@
     wegweiser={anzeige.wegweiser}
     {jetzt}
     zeitzone={manifest?.bildschirm.zeitzone ?? ZEITZONE}
+    logo={manifest?.darstellung?.logo ? logo : null}
   />
 {:else if playlist}
   {#key `${playlistSchluessel(playlist)}#${versuch}`}

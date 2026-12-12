@@ -7,6 +7,8 @@ import { SPIELPLAN_TAGE, VORSTELLUNG_OHNE_ENDE_STUNDEN } from '#lib/server/manif
 import { wegweiserFuer, wegweiserLaden } from '#lib/server/manifest/wegweiser.ts';
 import { clientIp } from '#lib/server/request.ts';
 import {
+  ABSCHALT_MODI,
+  abschaltText,
   addRegel,
   angleichen,
   deleteRegel,
@@ -15,6 +17,7 @@ import {
   regelSchema,
   regelText,
   schalten,
+  setWegweiserAbschaltung,
   SEITE_TEXT,
   SEITEN,
   SYMBOL_TEXT,
@@ -53,7 +56,23 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
           WHERE spielstaette IS NOT NULL AND beginn > now() - interval '30 days' ORDER BY 1`,
       )
     ).rows.map((r) => r.name);
-    return { w, bestand, spielstaetten };
+    const gruppen = (
+      await c.query<{
+        name: string;
+        aus_ab: string | null;
+        an_um: string | null;
+        wochenende: boolean;
+        verlaengern: boolean;
+      }>(
+        `SELECT DISTINCT g.name, to_char(g.abschalt_von, 'HH24:MI') AS aus_ab,
+                to_char(g.abschalt_bis, 'HH24:MI') AS an_um, g.abschalt_wochenende AS wochenende,
+                g.abschalt_verlaengern AS verlaengern
+           FROM bildschirme b JOIN gruppen g ON g.id = b.gruppe_id
+          WHERE b.wegweiser_id = $1 AND b.ausgemustert_am IS NULL ORDER BY g.name`,
+        [id],
+      )
+    ).rows;
+    return { w, bestand, spielstaetten, gruppen };
   });
   if (!d) error(404, 'Diesen Wegweiser gibt es nicht.');
   const { w } = d;
@@ -106,6 +125,20 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       })),
     })),
     leer: w.ebenen.every((e) => e.symbole.length === 0),
+    abschaltung: {
+      modus: w.abschalt_modus,
+      aus_ab: w.abschalt_von ?? '',
+      an_um: w.abschalt_bis ?? '',
+      wochenende: w.abschalt_wochenende,
+      verlaengern: w.abschalt_verlaengern,
+    },
+    gruppen: d.gruppen.map((g) => ({
+      name: g.name,
+      text:
+        g.aus_ab && g.an_um
+          ? abschaltText({ ...g, aus_ab: g.aus_ab, an_um: g.an_um })
+          : 'keine Abschaltzeit',
+    })),
   };
 };
 
@@ -200,6 +233,68 @@ export const actions: Actions = {
     const r = await mit(event, (c) => deleteRegel(c, id, regel.data, handelnd(a), clientIp(event)));
     if (!r.ok) return fail(400, { fehler: r.fehler });
     return { toast: 'Zeitplan entfernt.' };
+  },
+
+  abschaltzeit: async (event) => {
+    const id = wegweiserId(event.params);
+    const form = await event.request.formData();
+    const werte = {
+      modus: String(form.get('modus') ?? ''),
+      aus_ab: String(form.get('aus_ab') ?? ''),
+      an_um: String(form.get('an_um') ?? ''),
+      wochenende: form.get('wochenende') === 'on',
+      verlaengern: form.get('verlaengern') === 'on',
+    };
+    const modus = z.enum(ABSCHALT_MODI).safeParse(werte.modus);
+    if (!modus.success) {
+      return fail(400, {
+        form: 'abschaltzeit',
+        abWerte: werte,
+        feld: 'modus',
+        fehler: 'Wähle, wann die Bildschirme aus sind.',
+      });
+    }
+    const uhr = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (modus.data === 'eigen') {
+      for (const f of ['aus_ab', 'an_um'] as const) {
+        if (!uhr.test(werte[f])) {
+          return fail(400, {
+            form: 'abschaltzeit',
+            abWerte: werte,
+            feld: f,
+            fehler: 'Gib die Zeit als HH:MM an, z. B. 23:00.',
+          });
+        }
+      }
+    }
+    const a = requireRight(event.locals, 'inhalte');
+    const r = await mit(event, (c) =>
+      setWegweiserAbschaltung(
+        c,
+        id,
+        modus.data === 'eigen'
+          ? {
+              modus: 'eigen',
+              aus_ab: werte.aus_ab,
+              an_um: werte.an_um,
+              wochenende: werte.wochenende,
+              verlaengern: werte.verlaengern,
+            }
+          : { modus: modus.data },
+        handelnd(a),
+        clientIp(event),
+      ),
+    );
+    if (!r.ok)
+      return fail(400, { form: 'abschaltzeit', abWerte: werte, feld: 'an_um', fehler: r.fehler });
+    return {
+      toast:
+        modus.data === 'keine'
+          ? 'Gespeichert. Die Bildschirme dieses Wegweisers sind immer an.'
+          : modus.data === 'eigen'
+            ? 'Abschaltzeit gespeichert.'
+            : 'Gespeichert. Es gilt wieder die Abschaltzeit der Gruppe.',
+    };
   },
 
   loeschen: async (event) => {

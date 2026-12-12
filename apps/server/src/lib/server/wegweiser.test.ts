@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { regelnFuer, wegweiserFuer, type WegweiserBestand } from './manifest/wegweiser.ts';
 import {
+  regelnFuer,
+  wegweiserAbschaltung,
+  wegweiserFuer,
+  type WegweiserBestand,
+} from './manifest/wegweiser.ts';
+import {
+  abschaltText,
   aufbauAusFormular,
   aufbauSchema,
   regelSchema,
@@ -128,6 +134,11 @@ describe('Wegweiser (Server)', () => {
           id: 'w',
           kopf_links: null,
           kopf_rechts: null,
+          abschalt_modus: 'gruppe',
+          abschalt_von: null,
+          abschalt_bis: null,
+          abschalt_wochenende: false,
+          abschalt_verlaengern: false,
           ebenen: [
             {
               id: 'e',
@@ -161,5 +172,24 @@ describe('Wegweiser (Server)', () => {
       ['plan', 1],
     ]);
     expect(wegweiserFuer('fehlt', 'b1', bestand)).toBeNull();
+    // shutdown time: like the group, none, own
+    expect(wegweiserAbschaltung('w', bestand)).toBeNull();
+    bestand.wegweiser[0]!.abschalt_modus = 'keine';
+    expect(wegweiserAbschaltung('w', bestand)).toBe('keine');
+    Object.assign(bestand.wegweiser[0]!, {
+      abschalt_modus: 'eigen',
+      abschalt_von: '23:30',
+      abschalt_bis: '06:00',
+      abschalt_verlaengern: true,
+    });
+    expect(wegweiserAbschaltung('w', bestand)).toEqual({
+      von: '23:30',
+      bis: '06:00',
+      wochenende: false,
+      verlaengern: true,
+    });
+    expect(
+      abschaltText({ aus_ab: '23:30', an_um: '06:00', wochenende: true, verlaengern: true }),
+    ).toBe('aus 23:30–06:00, am Wochenende aus, bei Vorstellungen an');
   });
 });

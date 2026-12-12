@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.58.0] – 2026-12-12
+
+### Hinzugefügt
+
+- **Abschaltzeit am Wegweiser:** wie die Gruppe, eine eigene Zeit oder keine (immer an) – für alle Bildschirme des Wegweisers.
+
+### Geändert
+
+- **Wegweiser wie die Schilder im Haus:** Kopfzeile mit Logo, je Ebene ein Kasten mit „L“ und „R“, Titel deutsch und englisch in einer Zeile, Symbole als Linien-Piktogramme.
+- **Abschaltzeit der Gruppe:** „Keine Abschaltzeit (immer an)“ ist jetzt eine eigene Auswahl statt zweier leerer Felder.
+
 ## [0.57.0] – 2026-12-12
 
 ### Hinzugefügt
