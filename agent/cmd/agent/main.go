@@ -10,6 +10,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/extrempro/infobildschirme/agent/internal/bildpruefung"
 	"github.com/extrempro/infobildschirme/agent/internal/hdmi"
 	"github.com/extrempro/infobildschirme/agent/internal/start"
 	"log"
@@ -18,6 +19,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
@@ -56,8 +58,8 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	// why this start happened (diagnosis): the markers of the last run tell it
-	marker := start.Markers{Dir: cfg.DataDir}
-	startInfo = marker.Begin(time.Now())
+	marker := start.Markers{Dir: cfg.DataDir, SysRoot: "/sys"}
+	startInfo = marker.Begin(time.Now(), version.Version)
 	log.Printf("Start: %s", startInfo.Grund)
 	err = run(ctx, cfg)
 	// a stop by systemd or a planned restart is clean; a crash never gets here
@@ -70,6 +72,12 @@ func main() {
 	if err != nil && !errors.Is(err, context.Canceled) {
 		log.Fatalf("Agent: %v", err)
 	}
+}
+
+// gesundheitWerte is the health of the playback sent with the heartbeat (from 0.70.0).
+type gesundheitWerte struct {
+	control.Gesundheit
+	Bild *bildpruefung.Stand `json:"bild,omitempty"`
 }
 
 // startInfo is sent with every heartbeat (the server logs a new start once).
@@ -254,6 +262,41 @@ func run(ctx context.Context, cfg *config.Config) error {
 		Stat: os.Stat, VPNUnits: cfg.VPNServices}
 	ctl.Screenshot = fd.Screenshot
 	ctl.Logs = fd.Logs
+	// Image check (diagnosis, from 0.70.0): every 10 minutes a picture, judged on the player.
+	var bildMu sync.Mutex
+	var bildStand *bildpruefung.Stand
+	go func() {
+		pr := &bildpruefung.Pruefer{StillGrenze: 30 * time.Minute}
+		t := time.NewTicker(10 * time.Minute)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+			aktiv, folien, seit := ctl.Bildlage(time.Minute)
+			var st *bildpruefung.Stand
+			if aktiv {
+				raw, err := fd.Bild(ctx)
+				if err != nil {
+					log.Printf("Bildprüfung: %v", err)
+					continue
+				}
+				sig, schwarz, err := bildpruefung.Analyse(raw, 16)
+				if err != nil {
+					log.Printf("Bildprüfung: Bild nicht lesbar: %v", err)
+					continue
+				}
+				st = pr.Pruefen(time.Now(), bildpruefung.Lage{Aktiv: true, Folien: folien, FolieSeit: seit}, sig, schwarz)
+			} else {
+				pr.Pruefen(time.Now(), bildpruefung.Lage{}, bildpruefung.Signatur{}, false)
+			}
+			bildMu.Lock()
+			bildStand = st
+			bildMu.Unlock()
+		}
+	}()
 
 	// Image updates (spec 6.6): after every sync and every ten minutes (night window).
 	upd := newUpdater(cfg, sy)
@@ -351,6 +394,10 @@ func run(ctx context.Context, cfg *config.Config) error {
 			if w := ctl.Wiedergabe(time.Minute); w != nil {
 				v.Wiedergabe = w
 			}
+			g := ctl.Gesundheit()
+			bildMu.Lock()
+			v.Gesundheit = gesundheitWerte{Gesundheit: g, Bild: bildStand}
+			bildMu.Unlock()
 			return v
 		},
 		Execute: ctl.Execute,

@@ -184,7 +184,7 @@ func TestLifeSign(t *testing.T) {
 	if code := post(t, url, "application/json", `{"zustand":"wegweiser"}`); code != http.StatusNoContent {
 		t.Fatalf("Wegweiser: %d", code)
 	}
-	gut := `{"zustand":"playlist","playlist_id":"00000000-0000-4000-8000-000000000001","playlist":"Foyer","folie":2,"folien":3}`
+	gut := `{"zustand":"playlist","playlist_id":"00000000-0000-4000-8000-000000000001","playlist":"Foyer","folie":2,"folien":3,"fehler":2,"verworfen":5}`
 	if code := post(t, url, "application/json", gut); code != http.StatusNoContent {
 		t.Fatalf("mit Wiedergabe: %d", code)
 	}
@@ -194,6 +194,8 @@ func TestLifeSign(t *testing.T) {
 		`{"zustand":"playlist","folien":501}`,
 		`{"zustand":"playlist","playlist":"a\u0007b"}`,
 		`{"zustand":"playlist","playlist":"` + strings.Repeat("x", 81) + `"}`,
+		`{"zustand":"playlist","fehler":-1}`,
+		`{"zustand":"playlist","verworfen":100001}`,
 	} {
 		if code := post(t, url, "application/json", schlecht); code != http.StatusBadRequest {
 			t.Fatalf("%s: %d", schlecht, code)

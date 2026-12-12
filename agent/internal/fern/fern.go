@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -74,6 +75,9 @@ type Diagnose struct {
 	Now      func() time.Time
 	// VPNUnits are added to Units (checked names).
 	VPNUnits []string
+
+	// bild serialises the screenshot service (command and image check share the file).
+	bild sync.Mutex
 }
 
 func (d *Diagnose) now() time.Time {
@@ -85,9 +89,21 @@ func (d *Diagnose) now() time.Time {
 
 // Screenshot asks the screenshot service for a picture and uploads it for command `id`.
 func (d *Diagnose) Screenshot(ctx context.Context, id string) error {
+	raw, err := d.Bild(ctx)
+	if err != nil {
+		return err
+	}
+	return d.upload(ctx, "/v1/screenshot", id, "image/jpeg", raw)
+}
+
+// Bild takes a new picture of the screen (JPEG) without uploading it; also used by the
+// image check of the diagnosis (black or frozen picture, from 0.70.0).
+func (d *Diagnose) Bild(ctx context.Context) ([]byte, error) {
+	d.bild.Lock()
+	defer d.bild.Unlock()
 	start := d.now().Add(-time.Second)
 	if _, err := d.Run(ctx, "systemctl", "start", ScreenshotUnit); err != nil {
-		return errors.New("Screenshot nicht möglich: Dienst für Bildschirmfotos fehlgeschlagen")
+		return nil, errors.New("Screenshot nicht möglich: Dienst für Bildschirmfotos fehlgeschlagen")
 	}
 	file := d.File
 	if file == "" {
@@ -95,19 +111,19 @@ func (d *Diagnose) Screenshot(ctx context.Context, id string) error {
 	}
 	info, err := d.Stat(file)
 	if err != nil || info.ModTime().Before(start) {
-		return errors.New("Screenshot nicht möglich: kein neues Bild")
+		return nil, errors.New("Screenshot nicht möglich: kein neues Bild")
 	}
 	if info.Size() <= 0 || info.Size() > MaxScreenshot {
-		return errors.New("Screenshot zu groß oder leer")
+		return nil, errors.New("Screenshot zu groß oder leer")
 	}
 	raw, err := d.ReadFile(file)
 	if err != nil {
-		return errors.New("Screenshot nicht lesbar")
+		return nil, errors.New("Screenshot nicht lesbar")
 	}
 	if len(raw) < 3 || raw[0] != 0xFF || raw[1] != 0xD8 || raw[2] != 0xFF {
-		return errors.New("Screenshot ist kein JPEG")
+		return nil, errors.New("Screenshot ist kein JPEG")
 	}
-	return d.upload(ctx, "/v1/screenshot", id, "image/jpeg", raw)
+	return raw, nil
 }
 
 // Zeile is one log line for the server.

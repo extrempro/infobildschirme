@@ -1,6 +1,7 @@
 // Flotte & Diagnose (spec 6.4): technical state of all players for the IT. Reads only what
 // heartbeat, commands, updates and the log already hold; nothing here changes data.
-import { START_GRUND } from '#lib/start-grund.ts';
+import { prozentText } from '#lib/prozent.ts';
+import { BILD_TEXT, START_GRUND } from '#lib/diagnose-text.ts';
 import type { PoolClient } from 'pg';
 import { bildschirmStatus, STATUS_TEXT, type Status } from './bildschirm-status.ts';
 import { kuerzel } from './bildschirme.ts';
@@ -31,6 +32,9 @@ export interface FlotteRoh {
   manifest_version: string | null;
   version_hinweis: unknown;
   gesperrt: boolean;
+  /** Reachability over 7 days (seconds observed and without heartbeat); null without device. */
+  gesamt_s?: number | null;
+  ausfall_s?: number | null;
 }
 
 export type Sync = 'aktuell' | 'laedt' | 'unbekannt';
@@ -69,6 +73,10 @@ export interface FlotteZeile {
   hdmi: HdmiStand | null;
   /** Last start of the agent with its reason (agent from 0.69.0). */
   start: { grund: string; zeit: Date } | null;
+  /** Share reachable over the last 7 days (0…1), null if observed less than an hour. */
+  verfuegbarkeit7: number | null;
+  /** From agent 0.70.0: playback health. */
+  gesundheit: GesundheitStand | null;
   signal: number | null;
   latenzMs: number | null;
   /** „Kabel“, „WLAN“ or null (agent before 0.17.0 or no route). */
@@ -88,6 +96,40 @@ export interface HdmiStand {
 export const UHR_GRENZE_S = 30;
 
 export { START_GRUND };
+
+export interface GesundheitStand {
+  uiNeustarts: number;
+  uiFehler: number;
+  bilderVerworfen: number;
+  bild: { zustand: 'ok' | 'schwarz' | 'haengt'; geprueft: Date } | null;
+}
+
+/** Below this share over 7 days the fleet shows a hint (only after a day of observation). */
+export const VERFUEGBARKEIT_GRENZE = 0.95;
+
+export { BILD_TEXT };
+
+function gesundheitAus(v: unknown): GesundheitStand | null {
+  if (!v || typeof v !== 'object') return null;
+  const g = v as Record<string, unknown>;
+  const b = (g.bild && typeof g.bild === 'object' ? g.bild : null) as Record<
+    string,
+    unknown
+  > | null;
+  const zustand = b?.zustand;
+  const geprueft = typeof b?.geprueft === 'string' ? new Date(b.geprueft) : null;
+  return {
+    uiNeustarts: zahl(g.ui_neustarts) ?? 0,
+    uiFehler: zahl(g.ui_fehler) ?? 0,
+    bilderVerworfen: zahl(g.bilder_verworfen) ?? 0,
+    bild:
+      (zustand === 'ok' || zustand === 'schwarz' || zustand === 'haengt') &&
+      geprueft &&
+      !Number.isNaN(geprueft.getTime())
+        ? { zustand, geprueft }
+        : null,
+  };
+}
 
 function hdmiAus(v: unknown): HdmiStand | null {
   if (!v || typeof v !== 'object') return null;
@@ -182,11 +224,28 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
   if (vh) hinweise.push(vh);
   const uhr = zahl(m.uhr_abweichung_s);
   const hdmi = hdmiAus(m.hdmi);
+  const gesundheit = gesundheitAus(m.gesundheit);
+  const gesamt = r.gesamt_s ?? null;
+  const verfuegbarkeit7 =
+    gesamt !== null && gesamt >= 3600
+      ? Math.max(0, Math.min(1, 1 - (r.ausfall_s ?? 0) / gesamt))
+      : null;
+  if (
+    verfuegbarkeit7 !== null &&
+    gesamt !== null &&
+    gesamt >= 86_400 &&
+    verfuegbarkeit7 < VERFUEGBARKEIT_GRENZE
+  ) {
+    hinweise.push(`Nur ${prozentText(verfuegbarkeit7)} erreichbar in 7 Tagen`);
+  }
   if (s.status === 'online' || s.status === 'warnung') {
     if (uhr !== null && Math.abs(uhr) > UHR_GRENZE_S) {
       hinweise.push(`Uhr weicht um ${Math.round(Math.abs(uhr)).toLocaleString('de-DE')} s ab`);
     }
     if (hdmi && !hdmi.verbunden && !display.aus) hinweise.push('Kein Bildschirm-Signal (HDMI)');
+    if (gesundheit?.bild && gesundheit.bild.zustand !== 'ok') {
+      hinweise.push(BILD_TEXT[gesundheit.bild.zustand]);
+    }
   }
   return {
     id: r.id,
@@ -213,6 +272,8 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     uhrAbweichungS: uhr,
     hdmi,
     start: startAus(m.start),
+    verfuegbarkeit7,
+    gesundheit,
     signal: zahl(m.signal_dbm),
     latenzMs: zahl(m.latenz_ms),
     verbindung: netzAus(m).art,
@@ -227,7 +288,8 @@ const SELECT_FLOTTE = `
          b.letzter_heartbeat, b.messwerte, b.update_ring, p.version, p.zertifikat_gueltig_bis,
          us.version AS update_version, us.zustand AS update_zustand, m.version AS manifest_version,
          m.version_hinweis,
-         (p.id IS NULL AND EXISTS (SELECT 1 FROM player x WHERE x.bildschirm_id = b.id AND x.gesperrt_am IS NOT NULL)) AS gesperrt
+         (p.id IS NULL AND EXISTS (SELECT 1 FROM player x WHERE x.bildschirm_id = b.id AND x.gesperrt_am IS NOT NULL)) AS gesperrt,
+         v.gesamt_s, v.ausfall_s
     FROM bildschirme b
     JOIN standorte s ON s.id = b.standort_id
     JOIN bereiche br ON br.id = b.bereich_id
@@ -235,6 +297,22 @@ const SELECT_FLOTTE = `
     LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
     LEFT JOIN player_update_stand us ON us.player_id = p.id
     LEFT JOIN manifeste m ON m.bildschirm_id = b.id
+    -- Reachability over 7 days (since pairing at most): gaps between samples longer than
+    -- 12 minutes, before the first and after the last sample (as verfuegbarkeit() in verlauf.ts).
+    LEFT JOIN LATERAL (
+      SELECT extract(epoch FROM now() - a.ab)::float8 AS gesamt_s,
+             extract(epoch FROM coalesce(sum(l.luecke) FILTER (WHERE l.luecke > interval '12 minutes'),
+                                         interval '0'))::float8 AS ausfall_s
+        FROM (SELECT greatest(now() - interval '7 days', p.gekoppelt_am) AS ab) a
+        CROSS JOIN LATERAL (
+          SELECT x.zeit - coalesce(lag(x.zeit) OVER (ORDER BY x.zeit), a.ab) AS luecke
+            FROM player_messwerte x WHERE x.bildschirm_id = b.id AND x.zeit > a.ab
+          UNION ALL
+          SELECT now() - coalesce((SELECT max(y.zeit) FROM player_messwerte y
+                                    WHERE y.bildschirm_id = b.id AND y.zeit > a.ab), a.ab)
+        ) l
+       GROUP BY a.ab
+    ) v ON p.id IS NOT NULL
    WHERE b.ausgemustert_am IS NULL`;
 
 export async function listFlotte(c: PoolClient, now = Date.now()): Promise<FlotteZeile[]> {
@@ -308,6 +386,8 @@ export interface WiedergabeStand {
   playlist: string | null;
   folie: number | null;
   folien: number | null;
+  /** When the shown slide last changed (agent from 0.70.0). */
+  folieSeit: Date | null;
 }
 
 const ZUSTAND_TEXT: Record<string, string> = {
@@ -331,7 +411,14 @@ export function wiedergabeAus(m: Record<string, unknown> | null | undefined): Wi
     playlist: textOderNull(w.playlist),
     folie: zahl(w.folie),
     folien: zahl(w.folien),
+    folieSeit: datumOderNull(w.folie_seit),
   };
+}
+
+function datumOderNull(v: unknown): Date | null {
+  if (typeof v !== 'string') return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
 // ---------- Diagnose of one player ----------
@@ -409,6 +496,27 @@ export function ereignis(r: EreignisRoh): Ereignis {
       return { ...basis, art: 'Gerät', text: 'Gekoppelt' };
     case 'neu_gestartet':
       return { ...basis, art: 'Gerät', text: START_GRUND[text(d.grund)] ?? 'Neu gestartet' };
+    case 'oberflaeche_neu_gestartet': {
+      const n = typeof d.anzahl === 'number' && d.anzahl > 1 ? ` (${d.anzahl}×)` : '';
+      return {
+        ...basis,
+        art: 'Wiedergabe',
+        text: `Oberfläche neu gestartet, weil sie nicht mehr reagierte${n}`,
+      };
+    }
+    case 'bild_geprueft': {
+      const z = text(d.zustand);
+      return {
+        ...basis,
+        art: 'Wiedergabe',
+        text:
+          z === 'schwarz'
+            ? 'Bild schwarz erkannt'
+            : z === 'haengt'
+              ? 'Bild hängt (keine neue Folie zu sehen)'
+              : 'Bild wieder in Ordnung',
+      };
+    }
     case 'gesperrt':
       return { ...basis, art: 'Gerät', text: 'Gerät gesperrt' };
     case 'ausgemustert':

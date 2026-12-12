@@ -100,7 +100,8 @@ const messwerteSchema = z
     // from agent 0.69.0: why and when it started, its clock, the HDMI output
     start: z
       .strictObject({
-        grund: z.enum(['befehl', 'sauber', 'unerwartet', 'erststart']),
+        // update, watchdog from agent 0.70.0
+        grund: z.enum(['befehl', 'sauber', 'unerwartet', 'erststart', 'update', 'watchdog']),
         zeit: z.iso.datetime({ offset: true }),
       })
       .optional(),
@@ -125,8 +126,24 @@ const messwerteSchema = z
         playlist: z.string().max(80).optional(),
         folie: z.number().int().min(0).max(500).optional(),
         folien: z.number().int().min(0).max(500).optional(),
+        // from agent 0.70.0: when the shown slide last changed
+        folie_seit: z.iso.datetime({ offset: true }).optional(),
       })
       .strict()
+      .optional(),
+    // from agent 0.70.0: health of the UI since the agent started and the image check
+    gesundheit: z
+      .strictObject({
+        ui_neustarts: z.number().int().min(0).max(1e6),
+        ui_fehler: z.number().int().min(0).max(1e9),
+        bilder_verworfen: z.number().int().min(0).max(1e12),
+        bild: z
+          .strictObject({
+            zustand: z.enum(['ok', 'schwarz', 'haengt']),
+            geprueft: z.iso.datetime({ offset: true }),
+          })
+          .optional(),
+      })
       .optional(),
   })
   .strict();

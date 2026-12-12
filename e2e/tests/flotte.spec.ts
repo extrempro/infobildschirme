@@ -102,6 +102,17 @@ test.describe('Flotte & Diagnose', () => {
       ).toBeVisible();
     }
     await expect(page.getByText('Keine Werte in diesem Zeitraum.').first()).toBeVisible();
+    // reachability and 7-day view (from 0.70.0)
+    await expect(page.getByText('Erreichbar · 24 Std.')).toBeVisible();
+    const zeitraum = page.getByRole('navigation', { name: 'Zeitraum der Verläufe' });
+    await zeitraum.getByRole('link', { name: '7 Tage' }).click();
+    await expect(page).toHaveURL(/zeitraum=7t/);
+    await expect(zeitraum.getByRole('link', { name: '7 Tage' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page.getByText('Temperatur · 7 Tage')).toBeVisible();
+    await expect(page.getByText('Erreichbar · 7 Tage')).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
     await bereiche.getByRole('link', { name: 'Netzwerk' }).click();
@@ -110,6 +121,11 @@ test.describe('Flotte & Diagnose', () => {
 
     await bereiche.getByRole('link', { name: 'Wiedergabe' }).click();
     await expect(page.getByText('Manifest auf dem Player')).toBeVisible();
+    for (const feld of ['Letzter Folienwechsel', 'Bildprüfung', 'Oberfläche seit dem Start']) {
+      await expect(
+        page.getByRole('term').filter({ hasText: new RegExp(`^${feld}$`) }),
+      ).toBeVisible();
+    }
     // „Update jetzt“ only with a released, waiting update (not reported here).
     await expect(page.getByRole('button', { name: /jetzt einspielen/ })).toHaveCount(0);
     await expectNoSeriousA11yViolations(page);

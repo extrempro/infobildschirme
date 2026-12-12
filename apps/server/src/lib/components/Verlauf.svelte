@@ -1,7 +1,7 @@
 <script lang="ts">
   // Curve of one reading over the last hours (diagnosis, spec 6.4). Gaps (no heartbeat) break
   // the line. The figure has a text summary; the values per hour are in a table below.
-  import { kurve, stundenWerte, type Stichprobe } from '#lib/verlauf.ts';
+  import { kurve, stundenWerte, tagesWerte, type Stichprobe } from '#lib/verlauf.ts';
 
   let {
     id,
@@ -12,6 +12,7 @@
     bis,
     schwelle,
     schwelleText,
+    zeitraum = '24h',
   }: {
     id: string;
     titel: string;
@@ -21,7 +22,12 @@
     bis: Date;
     schwelle?: number;
     schwelleText?: string;
+    /** 24 hours (table per hour) or 7 days (table per day), from 0.70.0. */
+    zeitraum?: '24h' | '7t';
   } = $props();
+  const sieben = $derived(zeitraum === '7t');
+  const kurzText = $derived(sieben ? '7 Tage' : '24 Std.');
+  const langText = $derived(sieben ? 'letzte 7 Tage' : 'letzte 24 Stunden');
 
   const B = 300;
   const H = 80;
@@ -33,20 +39,20 @@
       : `Zuletzt ${f(k.letzter)} ${einheit}, niedrigster Wert ${f(k.min!)} ${einheit}, höchster ${f(k.max!)} ${einheit}.`,
   );
 
-  /** Mean and maximum per hour, newest first (table view). */
-  const stunden = $derived(stundenWerte(punkte, bis));
+  /** Mean and maximum per hour (per day for 7 days), newest first (table view). */
+  const stunden = $derived(sieben ? tagesWerte(punkte) : stundenWerte(punkte, bis));
 </script>
 
 <figure class="verlauf" aria-labelledby={`${id}-titel`}>
   <figcaption id={`${id}-titel`}>
-    <strong>{titel} · 24 Std.</strong>
+    <strong>{titel} · {kurzText}</strong>
     <span class="sg-meta">{zusammenfassung}</span>
   </figcaption>
   <svg
     viewBox={`0 0 ${B} ${H}`}
     preserveAspectRatio="none"
     role="img"
-    aria-label={`${titel}, letzte 24 Stunden. ${zusammenfassung}`}
+    aria-label={`${titel}, ${langText}. ${zusammenfassung}`}
   >
     {#if k.schwelleY !== null}
       <line class="schwelle" x1="0" x2={B} y1={k.schwelleY} y2={k.schwelleY} />
@@ -56,18 +62,18 @@
     {/each}
   </svg>
   <div class="achse sg-meta" aria-hidden="true">
-    <span>vor 24 Std.</span>
+    <span>vor {kurzText}</span>
     {#if schwelleText}<span class="schwelle-text">– – {schwelleText}</span>{/if}
     <span>jetzt</span>
   </div>
   {#if stunden.length}
     <details>
-      <summary>Werte je Stunde</summary>
+      <summary>Werte je {sieben ? 'Tag' : 'Stunde'}</summary>
       <table>
-        <caption class="vh">{titel}: Mittel und Höchstwert je Stunde</caption>
+        <caption class="vh">{titel}: Mittel und Höchstwert je {sieben ? 'Tag' : 'Stunde'}</caption>
         <thead>
           <tr>
-            <th scope="col">Stunde ab</th>
+            <th scope="col">{sieben ? 'Tag' : 'Stunde ab'}</th>
             <th scope="col">Mittel</th>
             <th scope="col">Höchstwert</th>
           </tr>

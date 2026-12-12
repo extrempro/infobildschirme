@@ -174,12 +174,14 @@ func (s *Server) lifeSign(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Nur von der Oberfläche", http.StatusForbidden)
 		return
 	}
-	var body control.Wiedergabe
+	var body control.Lebenszeichen
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&body); err != nil {
 		http.Error(w, "Ungültig", http.StatusBadRequest)
 		return
 	}
-	if !validWiedergabe(body) {
+	// new problems since the last life sign (every 15 s): small, never negative
+	if !validWiedergabe(body.Wiedergabe) || body.Fehler < 0 || body.Fehler > 1000 ||
+		body.Verworfen < 0 || body.Verworfen > 100000 {
 		http.Error(w, "Unbekannter Zustand", http.StatusBadRequest)
 		return
 	}

@@ -124,3 +124,9 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Selbstbeschreibungsfähigkeit:** Neustartgrund, Uhr und Bildschirm-Signal in Worten; bei Abweichung oder fehlendem Signal steht der nächste Schritt dabei („Kabel, Eingang oder Strom am Bildschirm prüfen“).
 - **Aufgabenangemessenheit:** Der Selbsttest bündelt die häufigsten Ursachen eines dunklen Bildschirms in einem Knopf; das Ergebnis steht dort, wo die IT ohnehin nachsieht (Letzte Befehle).
 - **Erwartungskonformität:** „Unerwartet“ sagt ehrlich „Absturz oder Stromausfall“, statt eine Ursache zu raten.
+
+## 0.70.0 – Diagnose 2a (12.12.2026)
+
+- **Aufgabenangemessenheit:** 7 Tage zeigen schleichende Probleme; die Erreichbarkeit in % fasst den Zustand in einer Zahl zusammen, die Zeiten mit Ausfall stehen in der Tabelle.
+- **Selbstbeschreibungsfähigkeit:** „Bild schwarz“ / „Bild hängt“ als Hinweis und Ereignis, mit Zeit der letzten Prüfung.
+- **Steuerbarkeit:** Zeitraum per Umschalter, die Wahl steht in der Adresse (teilbar, Zurück funktioniert).

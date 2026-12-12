@@ -17,11 +17,13 @@ import { BEFEHLE } from '#lib/server/gateway/protocol.ts';
 import { handelnd, mitKontext, requireRight, type Angemeldet } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
 import { MONTAGEN, montageVon } from '#lib/montage.ts';
-import { luecken } from '#lib/verlauf.ts';
+import { erreichbarkeit, luecken, verfuegbarkeit } from '#lib/verlauf.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const REITER = ['system', 'netzwerk', 'wiedergabe', 'ereignisse'] as const;
-const STUNDEN = 24;
+/** Shown period of the curves (from 0.70.0 also 7 days; samples are kept 14 days). */
+const ZEITRAEUME = { '24h': 24, '7t': 168 } as const;
+type Zeitraum = keyof typeof ZEITRAEUME;
 /** Automatic renewal starts 30 days before expiry (spec 6.1). */
 const ERNEUERUNG_TAGE = 30;
 
@@ -37,13 +39,17 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   const a = requireRight(locals, 'verwaltung');
   const b = await laden(a, params.id);
   const now = Date.now();
+  const zeitraumWert = url.searchParams.get('zeitraum');
+  const zeitraum: Zeitraum = zeitraumWert === '7t' ? '7t' : '24h';
+  const STUNDEN = ZEITRAEUME[zeitraum];
   const { kopf, verlauf, log, befehle, image, screenshot, logs } = await mitKontext(
     a,
     async (c) => ({
       screenshot: await letzterScreenshot(c, b.id),
       logs: await letzteLogs(c, b.id),
       kopf: await diagnoseKopf(c, b.id, now),
-      verlauf: await messwertVerlauf(c, b.id, STUNDEN),
+      // 7 days always: reachability over 7 days and 24 hours comes from the same samples
+      verlauf: await messwertVerlauf(c, b.id, ZEITRAEUME['7t']),
       log: await ereignisse(c, b.id),
       befehle: await listBefehle(c, b.id, 8),
       image: b.player_id
@@ -63,11 +69,25 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 
   const bis = new Date(now);
   const von = new Date(now - STUNDEN * 3600_000);
-  // Periods without a heartbeat in the last 24 hours as events (newest first, with the log).
-  const pausen = luecken(
-    verlauf.map((v) => v.zeit),
-    bis,
-  ).map((l) => ({
+  const zeiten = verlauf.map((v) => v.zeit);
+  // observed since pairing (the current device) at most
+  const beobachtetAb = b.gekoppelt_am ?? bis;
+  const ab = (stunden: number) =>
+    new Date(Math.max(now - stunden * 3600_000, beobachtetAb.getTime()));
+  const erreichbar = {
+    tage7: verfuegbarkeit(zeiten, ab(168), bis),
+    stunden24: verfuegbarkeit(zeiten, ab(24), bis),
+    streifen: erreichbarkeit(
+      zeiten,
+      von,
+      bis,
+      zeitraum === '7t' ? 6 * 3600_000 : 3600_000,
+      beobachtetAb,
+    ),
+  };
+  const imZeitraum = verlauf.filter((v) => v.zeit >= von);
+  // Periods without a heartbeat in the last 7 days as events (with the log, newest first).
+  const pausen = luecken(zeiten, bis).map((l) => ({
     zeit: l.bis,
     art: 'Verbindung',
     text:
@@ -107,10 +127,12 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       updateZustand: kopf.updateZustand,
       ...kopf.wiedergabe,
     },
+    zeitraum,
+    erreichbar,
     verlauf: {
       von,
       bis,
-      punkte: verlauf.map((v) => ({
+      punkte: imZeitraum.map((v) => ({
         zeit: v.zeit,
         temperatur: v.temperatur_c,
         speicher: v.speicher_belegt_prozent,
@@ -151,8 +173,17 @@ const uhrzeitFmt = new Intl.DateTimeFormat('de-DE', {
   minute: '2-digit',
   timeZone: 'Europe/Berlin',
 });
+const tagFmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' });
+const datumFmt = new Intl.DateTimeFormat('de-DE', {
+  day: 'numeric',
+  month: 'numeric',
+  timeZone: 'Europe/Berlin',
+});
+/** „14:05“ today, „10.12. 14:05“ on an earlier day (the gaps reach back 7 days). */
 function uhrzeit(d: Date): string {
-  return uhrzeitFmt.format(d);
+  return tagFmt.format(d) === tagFmt.format(new Date())
+    ? uhrzeitFmt.format(d)
+    : `${datumFmt.format(d)} ${uhrzeitFmt.format(d)}`;
 }
 
 export const actions: Actions = {

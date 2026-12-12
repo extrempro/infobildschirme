@@ -5,11 +5,13 @@
   import { invalidateAll } from '$app/navigation';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import Verlauf from '#lib/components/Verlauf.svelte';
+  import Erreichbarkeit from '#lib/components/Erreichbarkeit.svelte';
+  import { prozentText } from '#lib/prozent.ts';
   import { datum, datumZeit } from '#lib/format.ts';
   import { BEFEHL_TEXT } from '#lib/befehle.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import { dauerText } from '#lib/verlauf.ts';
-  import { START_GRUND } from '#lib/start-grund.ts';
+  import { BILD_TEXT, START_GRUND } from '#lib/diagnose-text.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -78,6 +80,20 @@
   const punkte = (feld: 'temperatur' | 'speicher' | 'signal' | 'latenz') =>
     v.punkte.map((p) => ({ zeit: new Date(p.zeit), wert: p[feld] }));
 </script>
+
+{#snippet zeitraumWahl()}
+  <nav class="zeitraum" aria-label="Zeitraum der Verläufe">
+    {#each [['24h', '24 Stunden'], ['7t', '7 Tage']] as [wert, text] (wert)}
+      <a
+        class="sg-pill"
+        href={`?reiter=${data.reiter}&zeitraum=${wert}`}
+        aria-current={data.zeitraum === wert ? 'page' : undefined}
+      >
+        {text}
+      </a>
+    {/each}
+  </nav>
+{/snippet}
 
 <svelte:head>
   <title>Diagnose {z.name} – Bildschirme – Infobildschirme</title>
@@ -171,6 +187,11 @@
             <span class="sg-meta">Kabel, Eingang oder Strom am Bildschirm prüfen</span>
           {/if}
         </dd>
+        <dt>Erreichbar</dt>
+        <dd>
+          {z.verfuegbarkeit7 === null ? '–' : prozentText(z.verfuegbarkeit7)}
+          <span class="sg-meta">in 7 Tagen</span>
+        </dd>
         <dt>Letzter Start</dt>
         <dd>
           {#if z.start}
@@ -185,6 +206,13 @@
         <dt>Letzte Meldung</dt>
         <dd>{datumZeit(z.letzteMeldung)}</dd>
       </dl>
+      {@render zeitraumWahl()}
+      <Erreichbarkeit
+        streifen={data.erreichbar.streifen.map((x) => ({ ...x, ab: new Date(x.ab) }))}
+        tage7={data.erreichbar.tage7}
+        stunden24={data.erreichbar.stunden24}
+        zeitraum={data.zeitraum}
+      />
       <Verlauf
         id="temperatur"
         titel="Temperatur"
@@ -192,6 +220,7 @@
         punkte={punkte('temperatur')}
         von={new Date(v.von)}
         bis={new Date(v.bis)}
+        zeitraum={data.zeitraum}
         schwelle={v.temperaturGrenze}
         schwelleText={`Warnung ab ${v.temperaturGrenze} °C`}
       />
@@ -202,6 +231,7 @@
         punkte={punkte('speicher')}
         von={new Date(v.von)}
         bis={new Date(v.bis)}
+        zeitraum={data.zeitraum}
       />
     {:else if data.reiter === 'netzwerk'}
       {@const n = data.netz}
@@ -246,6 +276,7 @@
       {#if !n.art}
         <p class="sg-meta">Netz, VPN und Wiedergabe meldet der Player ab Version 0.17.0.</p>
       {/if}
+      {@render zeitraumWahl()}
       <Verlauf
         id="latenz"
         titel="Latenz"
@@ -253,6 +284,7 @@
         punkte={punkte('latenz')}
         von={new Date(v.von)}
         bis={new Date(v.bis)}
+        zeitraum={data.zeitraum}
       />
       {#if z.signal !== null || punkte('signal').some((p) => p.wert !== null)}
         <Verlauf
@@ -262,12 +294,14 @@
           punkte={punkte('signal')}
           von={new Date(v.von)}
           bis={new Date(v.bis)}
+          zeitraum={data.zeitraum}
           schwelle={v.signalGrenze}
           schwelleText={`schwach unter ${v.signalGrenze} dBm`}
         />
       {/if}
     {:else if data.reiter === 'wiedergabe'}
       {@const w = data.wiedergabe}
+      {@const g = z.gesundheit}
       <dl class="daten">
         <dt>Anzeige</dt>
         <dd>{w.zustand ?? '–'}</dd>
@@ -276,6 +310,28 @@
           {w.playlist ?? '–'}{#if w.folie && w.folien}<span class="sg-meta block">
               Folie {w.folie} von {w.folien}
             </span>{/if}
+        </dd>
+        <dt>Letzter Folienwechsel</dt>
+        <dd>
+          {#if w.folieSeit}{datumZeit(w.folieSeit)}{:else}–{/if}
+        </dd>
+        <dt>Bildprüfung</dt>
+        <dd>
+          {#if g?.bild}
+            {#if g.bild.zustand === 'ok'}In Ordnung{:else}<strong>
+                {BILD_TEXT[g.bild.zustand]}
+              </strong>{/if}
+            <span class="sg-meta block">geprüft {datumZeit(g.bild.geprueft)}, alle 10 Minuten</span>
+          {:else}–{/if}
+        </dd>
+        <dt>Oberfläche seit dem Start</dt>
+        <dd>
+          {#if g}
+            {g.uiNeustarts.toLocaleString('de-DE')}
+            {g.uiNeustarts === 1 ? 'Neustart' : 'Neustarts'} · {g.uiFehler.toLocaleString('de-DE')}
+            {g.uiFehler === 1 ? 'Fehler' : 'Fehler'} · {g.bilderVerworfen.toLocaleString('de-DE')}
+            verworfene Video-Bilder
+          {:else}–{/if}
         </dd>
         <dt>Inhalte</dt>
         <dd>{SYNC[z.sync]}</dd>
@@ -452,6 +508,12 @@
 </div>
 
 <style>
+  .zeitraum {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
   .abstand {
     margin-bottom: var(--space-4);
   }

@@ -29,10 +29,12 @@ type Values struct {
 	Display any `json:"display,omitempty"`
 	// From agent 0.69.0: why and when the agent started, its clock (the gateway compares it
 	// with its own) and the HDMI output.
-	Start      any   `json:"start,omitempty"`
-	UhrMs      int64 `json:"uhr_ms,omitempty"`
-	HDMI       any   `json:"hdmi,omitempty"`
-	Wiedergabe any   `json:"wiedergabe,omitempty"`
+	Start any   `json:"start,omitempty"`
+	UhrMs int64 `json:"uhr_ms,omitempty"`
+	HDMI  any   `json:"hdmi,omitempty"`
+	// From agent 0.70.0: UI restarts, script errors, dropped frames, image check.
+	Gesundheit any `json:"gesundheit,omitempty"`
+	Wiedergabe any `json:"wiedergabe,omitempty"`
 }
 
 // Reader knows where to look; the roots can be replaced in tests.

@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.70.0] – 2026-12-12
+
+### Neu
+
+- **Diagnose über 7 Tage:** Verläufe wahlweise 24 Stunden oder 7 Tage, Erreichbarkeit in % mit Streifen und Zeiten mit Ausfall; die Flotte weist unter 95 % in 7 Tagen darauf hin.
+- **Wiedergabe-Gesundheit** (Agent 0.70.0): letzter Folienwechsel, Bildprüfung alle 10 Minuten (schwarz, hängt), Neustarts der Oberfläche, Skriptfehler und verworfene Video-Bilder; Störungen erscheinen als Hinweis und Ereignis.
+- Neustartgründe „nach Update“ und „durch den Watchdog“.
+
 ## [0.69.0] – 2026-12-12
 
 ### Neu

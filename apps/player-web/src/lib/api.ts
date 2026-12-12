@@ -48,13 +48,15 @@ export interface WiedergabeStand {
 export async function lebenszeichen(
   zustand: Lebenszeichen,
   stand?: WiedergabeStand | null,
-): Promise<void> {
-  await fetch('api/lebenszeichen', {
+  gesundheit?: { fehler: number; verworfen: number },
+): Promise<boolean> {
+  const res = await fetch('api/lebenszeichen', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ zustand, ...(stand ?? {}) }),
+    body: JSON.stringify({ zustand, ...(stand ?? {}), ...(gesundheit ?? {}) }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+  return res.ok;
 }
 
 /** Content of the info panel (agent/internal/diagnose); holds no secrets. */

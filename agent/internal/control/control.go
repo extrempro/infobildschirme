@@ -124,6 +124,24 @@ type Control struct {
 	lastUI     time.Time
 	displayOn  *bool
 	wiedergabe Wiedergabe
+	// health of the UI since the agent started (diagnosis, from 0.70.0)
+	gesundheit Gesundheit
+}
+
+// Gesundheit counts problems of the UI since the agent started: restarts of the kiosk by
+// the watchdog (UI silent), script errors and dropped video frames reported by the UI.
+type Gesundheit struct {
+	UINeustarts     int `json:"ui_neustarts"`
+	UIFehler        int `json:"ui_fehler"`
+	BilderVerworfen int `json:"bilder_verworfen"`
+}
+
+// Lebenszeichen is the body of the UI's life sign: playback plus new problems since the
+// last life sign (from 0.70.0).
+type Lebenszeichen struct {
+	Wiedergabe
+	Fehler    int `json:"fehler,omitempty"`
+	Verworfen int `json:"verworfen,omitempty"`
 }
 
 // Wiedergabe is what the player UI reports with its life sign (diagnosis, spec 6.4):
@@ -135,6 +153,8 @@ type Wiedergabe struct {
 	// Folie is the position of the shown slide (from 1), Folien the number of slides.
 	Folie  int `json:"folie,omitempty"`
 	Folien int `json:"folien,omitempty"`
+	// FolieSeit: when the shown slide last changed (set by the agent, from 0.70.0).
+	FolieSeit *time.Time `json:"folie_seit,omitempty"`
 }
 
 // New returns a Control in the state "koppeln".
@@ -350,12 +370,24 @@ func (c *Control) Execute(id, befehl string) (ok bool, meldung string) {
 // LifeSign records that the player UI is alive and what it shows ("playlist",
 // "rueckfall", "aus", "koppeln"). In the shutdown time ("aus") the display is switched
 // off, otherwise on; the command only runs when the state changes.
-func (c *Control) LifeSign(w Wiedergabe) {
+func (c *Control) LifeSign(l Lebenszeichen) {
+	w := l.Wiedergabe
 	zustand := w.Zustand
 	on := zustand != "aus"
 	c.mu.Lock()
-	c.lastUI = c.Now()
+	now := c.Now()
+	c.lastUI = now
+	vorher := c.wiedergabe
+	if vorher.FolieSeit == nil || vorher.Zustand != w.Zustand || vorher.PlaylistID != w.PlaylistID ||
+		vorher.Folie != w.Folie {
+		t := now.UTC().Truncate(time.Second)
+		w.FolieSeit = &t
+	} else {
+		w.FolieSeit = vorher.FolieSeit
+	}
 	c.wiedergabe = w
+	c.gesundheit.UIFehler += l.Fehler
+	c.gesundheit.BilderVerworfen += l.Verworfen
 	if zustand == "notfall" {
 		// An emergency must be seen: it switches the display on, also after "display_aus".
 		c.manualOff = false
@@ -397,6 +429,34 @@ func (c *Control) Wiedergabe(maxAge time.Duration) *Wiedergabe {
 	return &w
 }
 
+// Gesundheit returns the counters of the UI since the agent started.
+func (c *Control) Gesundheit() Gesundheit {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.gesundheit
+}
+
+// Bildlage is what the image check needs: content should be visible (paired, not in the
+// shutdown time, display not switched off by the IT, UI reported recently), the number of
+// slides and when the slide last changed.
+func (c *Control) Bildlage(maxAge time.Duration) (aktiv bool, folien int, seit time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	w := c.wiedergabe
+	if c.lastUI.IsZero() || c.Now().Sub(c.lastUI) > maxAge || c.manualOff {
+		return false, 0, time.Time{}
+	}
+	switch w.Zustand {
+	case "playlist", "wegweiser", "rueckfall", "notfall":
+	default:
+		return false, 0, time.Time{}
+	}
+	if w.FolieSeit != nil {
+		seit = *w.FolieSeit
+	}
+	return true, w.Folien, seit
+}
+
 // Display reports whether the display can be switched (CEC configured) and whether the IT
 // switched it off; for the diagnosis in the admin UI.
 func (c *Control) Display() (steuerbar, ausGeschaltet bool) {
@@ -429,6 +489,9 @@ func (c *Control) Watchdog(ctx context.Context, every, timeout, grace time.Durat
 			continue
 		}
 		c.Log("Oberfläche meldet sich nicht – Kiosk wird neu gestartet")
+		c.mu.Lock()
+		c.gesundheit.UINeustarts++
+		c.mu.Unlock()
 		if err := c.Run(ctx, KioskRestart); err != nil {
 			c.Log("Kiosk-Neustart fehlgeschlagen: %v", err)
 		}

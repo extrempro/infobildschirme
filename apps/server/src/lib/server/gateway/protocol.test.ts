@@ -61,3 +61,40 @@ describe('Heartbeat mit Start, Uhr und HDMI (ab 0.69.0)', () => {
     expect(parseEingehend(hb(m))).toBeNull();
   });
 });
+
+describe('Heartbeat mit Gesundheit (ab 0.70.0)', () => {
+  it('nimmt Gesundheit, Folienwechsel und neue Startgründe an', () => {
+    const n = parseEingehend(
+      hb({
+        start: { grund: 'watchdog', zeit: '2026-12-12T08:00:00Z' },
+        wiedergabe: {
+          zustand: 'playlist',
+          folie: 1,
+          folien: 2,
+          folie_seit: '2026-12-12T08:05:00Z',
+        },
+        gesundheit: {
+          ui_neustarts: 1,
+          ui_fehler: 3,
+          bilder_verworfen: 12,
+          bild: { zustand: 'haengt', geprueft: '2026-12-12T08:10:00Z' },
+        },
+      }),
+    );
+    expect(n?.typ).toBe('heartbeat');
+  });
+  it.each([
+    { gesundheit: { ui_neustarts: -1, ui_fehler: 0, bilder_verworfen: 0 } },
+    {
+      gesundheit: {
+        ui_neustarts: 0,
+        ui_fehler: 0,
+        bilder_verworfen: 0,
+        bild: { zustand: 'bunt', geprueft: '2026-12-12T08:10:00Z' },
+      },
+    },
+    { gesundheit: { ui_neustarts: 0, ui_fehler: 0, bilder_verworfen: 0, extra: 1 } },
+  ])('lehnt %j ab', (m) => {
+    expect(parseEingehend(hb(m))).toBeNull();
+  });
+});

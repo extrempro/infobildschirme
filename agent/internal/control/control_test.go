@@ -91,11 +91,11 @@ func TestRebootNotConfigured(t *testing.T) {
 
 func TestDisplayFollowsShutdownTime(t *testing.T) {
 	c, rec := newControl(t)
-	c.LifeSign(Wiedergabe{Zustand: "playlist"})
-	c.LifeSign(Wiedergabe{Zustand: "rueckfall"}) // still on: no second call
-	c.LifeSign(Wiedergabe{Zustand: "aus"})
-	c.LifeSign(Wiedergabe{Zustand: "aus"})
-	c.LifeSign(Wiedergabe{Zustand: "playlist"})
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "playlist"}})
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "rueckfall"}}) // still on: no second call
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "aus"}})
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "aus"}})
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "playlist"}})
 	calls := rec.wait(t, 3)
 	time.Sleep(10 * time.Millisecond)
 	if got := strings.Join(rec.wait(t, 3), ","); len(calls) != 3 || !strings.Contains(got, "display aus") || strings.Count(got, "display an") != 2 {
@@ -108,7 +108,7 @@ func TestWatchdogRestartsSilentKiosk(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	// The UI reports during the grace time and then falls silent.
-	c.LifeSign(Wiedergabe{Zustand: "playlist"})
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "playlist"}})
 	go c.Watchdog(ctx, 5*time.Millisecond, 40*time.Millisecond, 20*time.Millisecond)
 	calls := rec.wait(t, 2)
 	found := false
@@ -118,6 +118,9 @@ func TestWatchdogRestartsSilentKiosk(t *testing.T) {
 	if !found {
 		t.Fatalf("Kiosk nicht neu gestartet: %v", calls)
 	}
+	if c.Gesundheit().UINeustarts < 1 {
+		t.Fatal("Neustart der Oberfläche nicht gezählt")
+	}
 }
 
 func TestWatchdogKeepsQuietWhileUIReports(t *testing.T) {
@@ -125,7 +128,7 @@ func TestWatchdogKeepsQuietWhileUIReports(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	go c.Watchdog(ctx, 5*time.Millisecond, 60*time.Millisecond, 0)
 	for i := 0; i < 20; i++ {
-		c.LifeSign(Wiedergabe{Zustand: "playlist"})
+		c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "playlist"}})
 		time.Sleep(5 * time.Millisecond)
 	}
 	cancel()
@@ -216,7 +219,7 @@ func TestMarkHealthy(t *testing.T) {
 	if _, err := os.Stat(path); err == nil {
 		t.Fatal("zu früh gesund")
 	}
-	c.LifeSign(Wiedergabe{Zustand: "playlist"})
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "playlist"}})
 	ready.Store(true)
 	<-done
 	info, err := os.Stat(path)
@@ -232,7 +235,7 @@ func TestWiedergabeNurFrisch(t *testing.T) {
 	if c.Wiedergabe(time.Minute) != nil {
 		t.Fatal("ohne Meldung erwartet nil")
 	}
-	c.LifeSign(Wiedergabe{Zustand: "playlist", Playlist: "Foyer", Folie: 1, Folien: 2})
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "playlist", Playlist: "Foyer", Folie: 1, Folien: 2}})
 	if w := c.Wiedergabe(time.Minute); w == nil || w.Playlist != "Foyer" || w.Folie != 1 {
 		t.Fatalf("%+v", w)
 	}
@@ -292,8 +295,8 @@ func TestDisplayVonHand(t *testing.T) {
 		t.Fatalf("Zustand: %v %v", steuerbar, aus)
 	}
 	// Life signs do not switch it on again.
-	c.LifeSign(Wiedergabe{Zustand: "playlist"})
-	c.LifeSign(Wiedergabe{Zustand: "rueckfall"})
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "playlist"}})
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "rueckfall"}})
 	time.Sleep(20 * time.Millisecond)
 	mu.Lock()
 	if len(aufrufe) != 1 || aufrufe[0] != DisplayOff {
@@ -325,7 +328,7 @@ func TestNotfallSchaltetDisplayEin(t *testing.T) {
 	if ok, _ := c.Execute("id", "display_aus"); !ok {
 		t.Fatal("display_aus")
 	}
-	c.LifeSign(Wiedergabe{Zustand: "notfall"})
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "notfall"}})
 	time.Sleep(20 * time.Millisecond)
 	mu.Lock()
 	defer mu.Unlock()
@@ -364,4 +367,33 @@ func TestSelbsttestUndNeustartMerker(t *testing.T) {
 		t.Fatal("Neustart ohne Merker")
 	}
 	rec.wait(t, 1)
+}
+
+func TestFolieSeitUndGesundheit(t *testing.T) {
+	jetzt := time.Date(2027, 1, 13, 10, 0, 0, 0, time.UTC)
+	c := New(Enabled{}, func(string, ...any) {})
+	c.Now = func() time.Time { return jetzt }
+	w := Wiedergabe{Zustand: "playlist", PlaylistID: "p", Folie: 1, Folien: 3}
+	c.LifeSign(Lebenszeichen{Wiedergabe: w, Fehler: 2})
+	jetzt = jetzt.Add(15 * time.Second)
+	c.LifeSign(Lebenszeichen{Wiedergabe: w, Verworfen: 7})
+	if got := *c.Wiedergabe(time.Minute).FolieSeit; !got.Equal(jetzt.Add(-15 * time.Second)) {
+		t.Fatalf("gleiche Folie: %v", got)
+	}
+	w.Folie = 2
+	c.LifeSign(Lebenszeichen{Wiedergabe: w, Fehler: 1})
+	if got := *c.Wiedergabe(time.Minute).FolieSeit; !got.Equal(jetzt) {
+		t.Fatalf("neue Folie: %v", got)
+	}
+	if g := c.Gesundheit(); g.UIFehler != 3 || g.BilderVerworfen != 7 {
+		t.Fatalf("%+v", g)
+	}
+	aktiv, folien, seit := c.Bildlage(time.Minute)
+	if !aktiv || folien != 3 || !seit.Equal(jetzt) {
+		t.Fatal("Bildlage")
+	}
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "aus"}})
+	if aktiv, _, _ := c.Bildlage(time.Minute); aktiv {
+		t.Fatal("in der Abschaltzeit aktiv")
+	}
 }
