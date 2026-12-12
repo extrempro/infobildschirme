@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { stil } from '#lib/lage.ts';
   // One day as a bar (spec 9.1): what actually plays, coloured by the deciding level.
   // Pieces from an entry being added or changed are dashed (from 0.64.0). Decorative: the
   // caller gives the same content as text for screen readers.
@@ -17,23 +18,26 @@
     jetzt = null,
     hoch = 32,
   }: { balken: Stueck[]; laenge: number; jetzt?: number | null; hoch?: number } = $props();
-  const lage = (von: number, bis: number) =>
-    `left: ${(von / laenge) * 100}%; width: ${((bis - von) / laenge) * 100}%`;
+  const lage = (von: number, bis: number, h: number) => ({
+    left: `${(von / laenge) * 100}%`,
+    width: `${((bis - von) / laenge) * 100}%`,
+    'line-height': `${h}px`,
+  });
 </script>
 
-<div class="balken" style={`height: ${hoch}px`} aria-hidden="true">
+<div class="balken" use:stil={{ height: `${hoch}px` }} aria-hidden="true">
   {#each balken as s (s.von)}
     <span
       class={`stueck ebene-${s.ebene}`}
       class:entwurf={s.entwurf}
-      style={`${lage(s.von, s.bis)}; line-height: ${hoch}px`}
+      use:stil={lage(s.von, s.bis, hoch)}
       title={`${s.vonZeit}–${s.bisZeit} ${s.text}`}
     >
       {(s.bis - s.von) / laenge >= 0.1 ? s.text : ''}
     </span>
   {/each}
   {#if jetzt !== null}
-    <span class="jetzt" style={`left: ${(jetzt / laenge) * 100}%`}></span>
+    <span class="jetzt" use:stil={{ left: `${(jetzt / laenge) * 100}%` }}></span>
   {/if}
 </div>
 

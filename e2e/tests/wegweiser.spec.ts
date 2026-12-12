@@ -127,6 +127,8 @@ test.describe('Wegweiser', () => {
     await expect(ab.getByText('kostet Strom und Lebensdauer')).toBeVisible();
     await ab.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
     await toast(page, 'immer an');
+    // the choice stays after saving, without reloading (0.73.0: jumped back before)
+    await expect(ab.getByLabel('Keine Abschaltzeit (immer an)')).toBeChecked();
     await ab.getByLabel('Eigene Zeit').check();
     await ab.getByLabel('Aus ab').fill('23:00');
     await ab.getByLabel('An um').fill('23:00');
@@ -136,6 +138,8 @@ test.describe('Wegweiser', () => {
     await ab.getByLabel('Am Wochenende ganz aus').check();
     await ab.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
     await toast(page, 'Abschaltzeit gespeichert.');
+    await expect(ab.getByLabel('Eigene Zeit')).toBeChecked();
+    await expect(ab.getByLabel('Am Wochenende ganz aus')).toBeChecked();
     await page.reload();
     await expect(ab.getByLabel('Eigene Zeit')).toBeChecked();
     await expect(ab.getByLabel('An um')).toHaveValue('06:30');

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { behalten } from '#lib/behalten.ts';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -190,7 +191,7 @@
       <form
         method="POST"
         action={aktion('angleichen')}
-        use:enhance
+        use:enhance={behalten}
         data-ohne-schutz
         class="abstand-oben"
       >
@@ -240,7 +241,12 @@
             {#each x.regeln as r (r.id)}
               <li class="regel">
                 {r.text}
-                <form method="POST" action={aktion('regelLoeschen')} use:enhance data-ohne-schutz>
+                <form
+                  method="POST"
+                  action={aktion('regelLoeschen')}
+                  use:enhance={behalten}
+                  data-ohne-schutz
+                >
                   <input type="hidden" name="regel" value={r.id} />
                   <button
                     class="sg-btn sg-btn--ghost"
@@ -275,7 +281,7 @@
         action={aktion('regel')}
         class="regel-form"
         id="zeitplan-form"
-        use:enhance
+        use:enhance={behalten}
       >
         {#if regelForm && !feld}
           <div class="sg-notice sg-notice--error" role="alert"><span>{regelForm.fehler}</span></div>
@@ -410,7 +416,7 @@
   <p class="sg-meta">
     Gilt für alle Bildschirme, die diesen Wegweiser zeigen. Ein Notfall schaltet sie auch dann ein.
   </p>
-  <form method="POST" action={aktion('abschaltzeit')} class="regel-form" use:enhance>
+  <form method="POST" action={aktion('abschaltzeit')} class="regel-form" use:enhance={behalten}>
     <fieldset class="art">
       <legend class="sg-field__label">Wann sind die Bildschirme aus?</legend>
       <label class="haken">

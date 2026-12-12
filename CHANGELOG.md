@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.72.1] – 2026-12-12
+
+### Behoben
+
+- Zeitpläne: Zeitskala und Balken fehlten nach hartem Neuladen (Strg+F5); ebenso die Messwert-Balken der Flotte.
+- Optionsfelder und Häkchen sprangen nach dem Speichern auf den alten Stand zurück, z. B. bei der Abschaltzeit eines Wegweisers.
+
 ## [0.72.0] – 2026-12-12
 
 ### Neu

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { behalten } from '#lib/behalten.ts';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -92,7 +93,7 @@
 <h1>Aufbau von „{data.wegweiser.name}“</h1>
 <p class="sg-meta">{data.wegweiser.kuerzel}</p>
 
-<form method="POST" class="formular" use:enhance>
+<form method="POST" class="formular" use:enhance={behalten}>
   {#if fehler && !feld}
     <div class="sg-notice sg-notice--error" role="alert"><span>{fehler}</span></div>
   {/if}

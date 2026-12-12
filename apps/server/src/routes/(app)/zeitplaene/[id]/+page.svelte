@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { lage } from '#lib/lage.ts';
   import Pfad from '#lib/components/Pfad.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -351,7 +352,7 @@
     <div class="tag kopf-skala" aria-hidden="true">
       <span></span>
       <span class="skala">
-        {#each stunden as h (h)}<span style={`left: ${(h / 24) * 100}%`}>
+        {#each stunden as h (h)}<span use:lage={{ links: (h / 24) * 100 }}>
             {String(h).padStart(2, '0')}
           </span>{/each}
       </span>

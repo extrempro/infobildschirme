@@ -41,3 +41,19 @@ export function flaeche(node: HTMLElement, f: Flaeche) {
   setzen(f);
   return { update: setzen };
 }
+
+/**
+ * Svelte action for any CSS properties set at run time: `use:stil={{ height: '32px' }}`.
+ * Never `style={…}` in markup – the CSP drops it from server-rendered HTML (fixed in 0.73.0
+ * for timelines and bars that vanished after a hard reload).
+ */
+export function stil(node: HTMLElement, werte: Record<string, string>) {
+  let vorher: string[] = [];
+  const setzen = (w: Record<string, string>) => {
+    for (const k of vorher) if (!(k in w)) node.style.removeProperty(k);
+    for (const [k, v] of Object.entries(w)) node.style.setProperty(k, v);
+    vorher = Object.keys(w);
+  };
+  setzen(werte);
+  return { update: setzen };
+}

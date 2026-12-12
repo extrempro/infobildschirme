@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { stil } from '#lib/lage.ts';
   import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
   import { enhance } from '$app/forms';
@@ -249,7 +250,7 @@
                           <span class="balken" aria-hidden="true">
                             <span
                               class:warn={m.warn}
-                              style={`width: ${Math.max(0, Math.min(100, m.anteil))}%`}
+                              use:stil={{ width: `${Math.max(0, Math.min(100, m.anteil))}%` }}
                             ></span>
                           </span>
                           <span class:warn-text={m.warn}>{m.text}{m.warn ? ' (hoch)' : ''}</span>
