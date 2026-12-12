@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withContext, type DbContext } from '../../src/lib/server/db/context.ts';
 import { InhaltFehler } from '../../src/lib/server/inhalte.ts';
-import { bestandLaden, manifestFuer } from '../../src/lib/server/manifest/bauen.ts';
+import { bestandLaden, manifestFuer, versionHinweis } from '../../src/lib/server/manifest/bauen.ts';
 import {
   addRegel,
   angleichen,
@@ -228,6 +228,11 @@ describe('Wegweiser', () => {
     expect(z(fuer(bildschirm2).wegweiser!, 'wc').zustand).toBe('aus');
     // older players do not get the view
     expect(fuer(bildschirm1, 'infobildschirme-agent/0.56.0').wegweiser).toBeUndefined();
+    const alt = {
+      ...bestand.bildschirme.find((x) => x.id === bildschirm1)!,
+      player_version: 'infobildschirme-agent/0.56.0',
+    };
+    expect(versionHinweis(alt, bestand, manifestFuer(alt, bestand))?.ab).toBe('0.57.0');
 
     // „Angleichen“ removes the differences of screen 2; „plan“ follows the rules again
     await inA((c) => angleichen(c, w.id, bildschirm2, red, null));

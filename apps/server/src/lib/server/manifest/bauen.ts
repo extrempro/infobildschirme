@@ -822,7 +822,12 @@ const STUFEN = [...new Set(Object.values(AB_VERSION).map((v) => v.join('.')))].s
 
 /** Playlists and schedule: the parts a player version can shorten. */
 function wiedergabeTeil(m: Manifest): string {
-  return kanonisch({ zeitplan: m.zeitplan, playlists: m.playlists });
+  // a wayfinding view an older player leaves out counts as missing (from 0.57.0)
+  return kanonisch({
+    zeitplan: m.zeitplan,
+    playlists: m.playlists,
+    wegweiser: m.wegweiser ?? null,
+  });
 }
 
 function folienZahl(m: Manifest): number {

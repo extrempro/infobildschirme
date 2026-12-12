@@ -27,6 +27,7 @@ describe('Navigation', () => {
     expect(nav[2]!.sub?.map((s) => s.label)).toEqual([
       'Medien',
       'Seiten',
+      'Wegweiser',
       'Playlists',
       'Vorlagen',
       'Kampagnen',

@@ -62,3 +62,35 @@ export const wegweiserSchema = z.strictObject({
     .max(12),
 });
 export type Wegweiser = z.infer<typeof wegweiserSchema>;
+
+// ---- evaluation (player and server use the same rules) ----
+
+const TAGE: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
+
+/** Local weekday (1 = Monday) and „HH:MM“. */
+export function ortsZeit(jetzt: Date, zeitzone: string): { tag: number; zeit: string } {
+  const teile = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zeitzone,
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(jetzt);
+  const t = (art: string) => teile.find((x) => x.type === art)?.value ?? '';
+  return { tag: TAGE[t('weekday')] ?? 1, zeit: `${t('hour')}:${t('minute')}` };
+}
+
+export function regelGilt(r: WegweiserRegel, jetzt: Date, zeitzone: string): boolean {
+  if (r.art === 'fenster') {
+    const t = jetzt.getTime();
+    return Date.parse(r.von) <= t && t < Date.parse(r.bis);
+  }
+  const o = ortsZeit(jetzt, zeitzone);
+  return r.tage.includes(o.tag) && r.von <= o.zeit && o.zeit < r.bis;
+}
+
+export function symbolAn(s: WegweiserSymbol, jetzt: Date, zeitzone: string): boolean {
+  if (s.zustand === 'an') return true;
+  if (s.zustand === 'aus') return false;
+  return s.regeln.some((r) => regelGilt(r, jetzt, zeitzone));
+}

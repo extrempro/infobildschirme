@@ -237,6 +237,36 @@
     </section>
   {/if}
 
+  {#if data.anzeige}
+    <section class="karte" aria-labelledby="anzeige-titel">
+      <h2 id="anzeige-titel">Anzeige</h2>
+      <form method="POST" action="?/anzeige" use:enhance>
+        <div class="sg-field">
+          <label class="sg-field__label" for="anzeige">Was zeigt der Bildschirm?</label>
+          <select
+            class="sg-field__input"
+            id="anzeige"
+            name="anzeige"
+            aria-describedby="anzeige-hinweis"
+          >
+            <option value="zeitplan" selected={!data.anzeige.aktuell}>Zeitpläne der Gruppe</option>
+            {#each data.anzeige.wegweiser as w (w.id)}
+              <option value={w.id} selected={w.id === data.anzeige.aktuell}>
+                Wegweiser „{w.name}“
+              </option>
+            {/each}
+          </select>
+          <span class="sg-field__hint" id="anzeige-hinweis">
+            Ein Wegweiser läuft dauerhaft statt der Playlists. Notfall und Abschaltzeit gelten
+            weiter.{#if data.anzeige.wegweiser.length === 0}
+              Wegweiser legt die Redaktion unter Inhalte › Wegweiser an.{/if}
+          </span>
+        </div>
+        <button class="sg-btn sg-btn--primary">Speichern</button>
+      </form>
+    </section>
+  {/if}
+
   {#if data.darfMontage}
     <section class="karte" aria-labelledby="montage-titel">
       <h2 id="montage-titel">Montage</h2>
