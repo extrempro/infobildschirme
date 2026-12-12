@@ -255,6 +255,7 @@ export interface WiedergabeStand {
 
 const ZUSTAND_TEXT: Record<string, string> = {
   playlist: 'spielt eine Playlist',
+  wegweiser: 'zeigt den Wegweiser',
   rueckfall: 'Rückfall (Logo, Uhr, Datum)',
   aus: 'Abschaltzeit',
   koppeln: 'wartet auf die Kopplung',

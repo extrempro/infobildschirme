@@ -37,5 +37,6 @@ describe('Heartbeat mit Netz und Wiedergabe', () => {
     expect(parseEingehend(hb({ netz: { geheim: 'x' } }))).toBeNull();
     expect(parseEingehend(hb({ wiedergabe: { zustand: 'playlist', folie: 501 } }))).toBeNull();
     expect(parseEingehend(hb({ wiedergabe: { zustand: 'x' } }))).toBeNull();
+    expect(parseEingehend(hb({ wiedergabe: { zustand: 'wegweiser' } }))).not.toBeNull();
   });
 });
