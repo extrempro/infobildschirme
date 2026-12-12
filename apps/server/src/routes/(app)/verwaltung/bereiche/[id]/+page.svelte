@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { afterNavigate } from '$app/navigation';
@@ -38,7 +39,13 @@
   <title>{b.name} – Bereiche – Verwaltung – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck"><a href="/verwaltung/bereiche">Alle Bereiche</a></p>
+<Pfad
+  teile={[
+    { text: 'Verwaltung', href: '/verwaltung' },
+    { text: 'Bereiche', href: '/verwaltung/bereiche' },
+    { text: b.name },
+  ]}
+/>
 <div class="kopf">
   <div>
     <h1>{b.name}</h1>
@@ -186,9 +193,6 @@
 </div>
 
 <style>
-  .zurueck {
-    margin: 0 0 var(--space-2);
-  }
   .kopf h1 {
     margin: 0;
   }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import StatusChip from '#lib/components/StatusChip.svelte';
@@ -82,14 +83,18 @@
   <title>Großansicht {b.name} – Bildschirme – Infobildschirme</title>
 </svelte:head>
 
+<Pfad
+  teile={[
+    { text: 'Bildschirme', href: '/bildschirme' },
+    { text: b.name, href: `/bildschirme/${b.id}` },
+    { text: 'Großansicht' },
+  ]}
+/>
 <div class="kopfzeile">
   <h1>Großansicht: {b.name}</h1>
   <StatusChip status={b.status} text={b.statusText} />
 </div>
-<p class="einleitung">
-  {b.kuerzel} · {b.ausrichtung === 'hoch' ? 'Hochformat' : 'Querformat'} ·
-  <a href={`/bildschirme/${b.id}`}>Zurück zum Bildschirm</a>
-</p>
+<p class="einleitung">{b.kuerzel} · {b.ausrichtung === 'hoch' ? 'Hochformat' : 'Querformat'}</p>
 
 {#if fehler}
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{fehler}</span></div>

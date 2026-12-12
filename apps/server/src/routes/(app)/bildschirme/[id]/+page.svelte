@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { MONTAGEN, MONTAGE_WERTE } from '#lib/montage.ts';
   import { enhance } from '$app/forms';
@@ -70,16 +71,22 @@
   <title>{b.name} – Bildschirme – Infobildschirme</title>
 </svelte:head>
 
-<p><a href="/bildschirme">Zurück zur Liste</a></p>
+<Pfad teile={[{ text: 'Bildschirme', href: '/bildschirme' }, { text: b.name }]} />
 <div class="kopfzeile">
   <h1>{b.name}</h1>
   <StatusChip status={b.status} text={b.statusText} />
+  <div class="sg-titel-knoepfe">
+    <a class="sg-btn sg-btn--secondary" href={`/bildschirme/${b.id}/gross`}>
+      <Icon name="maximize" />Großansicht öffnen
+    </a>
+    {#if data.darfDiagnose}
+      <a class="sg-btn sg-btn--secondary" href={`/bildschirme/${b.id}/diagnose`}>
+        <Icon name="activity" />Diagnose öffnen
+      </a>
+    {/if}
+  </div>
 </div>
-<p class="einleitung">
-  {b.kuerzel} · {b.gruppe ?? 'ohne Gruppe'} · {b.standort} ·
-  <a href={`/bildschirme/${b.id}/gross`}>Großansicht</a>{#if data.darfDiagnose}
-    · <a href={`/bildschirme/${b.id}/diagnose`}>Diagnose öffnen</a>{/if}
-</p>
+<p class="einleitung">{b.kuerzel} · {b.gruppe ?? 'ohne Gruppe'} · {b.standort}</p>
 
 {#if form && 'fehler' in form && form.fehler && !('feld' in form && form.feld === 'tausch')}
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{form.fehler}</span></div>

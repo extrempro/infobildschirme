@@ -21,7 +21,10 @@ test.describe('Rückmeldung und Verlassen', () => {
 
     // changed: leaving asks
     await name.fill('Entwurf, nicht gespeichert');
-    await page.getByRole('link', { name: 'Alle Playlists' }).click();
+    await page
+      .getByRole('navigation', { name: 'Pfad' })
+      .getByRole('link', { name: 'Playlists' })
+      .click();
     const dialog = page.getByRole('dialog', { name: 'Seite verlassen?' });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText('Deine Änderungen gehen verloren.');
@@ -32,7 +35,10 @@ test.describe('Rückmeldung und Verlassen', () => {
     await expect(page).toHaveURL(/\/inhalte\/playlists\/neu$/);
     await expect(name).toHaveValue('Entwurf, nicht gespeichert');
 
-    await page.getByRole('link', { name: 'Alle Playlists' }).click();
+    await page
+      .getByRole('navigation', { name: 'Pfad' })
+      .getByRole('link', { name: 'Playlists' })
+      .click();
     await dialog.getByRole('button', { name: 'Verlassen' }).click();
     await expect(page).toHaveURL(/\/inhalte\/playlists$/);
   });
@@ -41,7 +47,10 @@ test.describe('Rückmeldung und Verlassen', () => {
     await ssoLogin(page, 'redaktion');
     await page.goto('/inhalte/playlists/neu');
     await page.getByLabel('Name', { exact: true }).focus();
-    await page.getByRole('link', { name: 'Alle Playlists' }).click();
+    await page
+      .getByRole('navigation', { name: 'Pfad' })
+      .getByRole('link', { name: 'Playlists' })
+      .click();
     await expect(page).toHaveURL(/\/inhalte\/playlists$/);
 
     // „Abbrechen“ discards without asking
@@ -54,7 +63,10 @@ test.describe('Rückmeldung und Verlassen', () => {
     await page.getByLabel('Name', { exact: true }).fill(`Gespeichert ${Date.now()}`);
     await page.getByRole('button', { name: 'Weiter: Folien' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Playlist angelegt.' })).toBeVisible();
-    await page.getByRole('link', { name: 'Alle Playlists' }).click();
+    await page
+      .getByRole('navigation', { name: 'Pfad' })
+      .getByRole('link', { name: 'Playlists' })
+      .click();
     await expect(page).toHaveURL(/\/inhalte\/playlists$/);
   });
 });

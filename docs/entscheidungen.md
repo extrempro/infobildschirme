@@ -679,3 +679,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 
 - **Logo:** feste Höhe ersetzt durch „Höhe nach Bild, höchstens 100 px“; ohne Kopfwörter bis 60 % breit. Grund: breite Wortmarken wurden auf 30 % Breite verkleinert und hinterließen einen leeren Streifen.
 - **Umlaute:** statt mehr Abstand über dem Titel (kostet im Hochformat eine Zeile Besetzung) schneidet die Textspalte mit Rand (`overflow-clip-margin: 1em`); Maße und Stufen des Titels bleiben gleich.
+
+## 2026-12 – Navigation A: Pfad und Querverweise (0.67.0)
+
+- **Entscheidung:** Pfad (Brotkrumen) über dem Titel jeder Unterseite statt unterstrichener Zurück-Links in wechselnden Wörtern (Mockup Navigation A). Querverweise als Knöpfe in der Titelzeile.
+- **Warum nicht Zurück-Knopf (B):** zeigt nur eine Ebene; bei tiefen Seiten (Playlist › Prüfen) fehlt der Überblick.
+- **Handy:** nur der Schritt darüber, damit der Pfad nicht umbricht.
+

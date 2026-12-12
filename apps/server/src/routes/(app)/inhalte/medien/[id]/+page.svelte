@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
@@ -80,7 +81,13 @@
   <title>{m.name} – Medien – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck"><a href="/inhalte/medien">Alle Medien</a></p>
+<Pfad
+  teile={[
+    { text: 'Inhalte', href: '/inhalte' },
+    { text: 'Medien', href: '/inhalte/medien' },
+    { text: m.name },
+  ]}
+/>
 <div class="kopfzeile">
   <h1>{m.name}</h1>
   <span class={`sg-chip ${MEDIEN_STATUS[m.status].klasse}`}>{MEDIEN_STATUS[m.status].text}</span>
@@ -269,9 +276,6 @@
 </section>
 
 <style>
-  .zurueck {
-    margin: 0 0 var(--space-2);
-  }
   .abstand {
     margin-bottom: var(--space-4);
   }

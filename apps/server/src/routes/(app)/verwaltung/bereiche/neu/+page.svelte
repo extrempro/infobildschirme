@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import FunktionenWahl from '../FunktionenWahl.svelte';
@@ -29,7 +30,13 @@
   <title>Neuer Bereich – Verwaltung – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck"><a href="/verwaltung/bereiche">Alle Bereiche</a></p>
+<Pfad
+  teile={[
+    { text: 'Verwaltung', href: '/verwaltung' },
+    { text: 'Bereiche', href: '/verwaltung/bereiche' },
+    { text: 'Neuer Bereich' },
+  ]}
+/>
 <h1>Neuer Bereich</h1>
 
 <form method="POST" class="formular" use:enhance novalidate>
@@ -105,9 +112,6 @@
 </form>
 
 <style>
-  .zurueck {
-    margin: 0 0 var(--space-2);
-  }
   .formular {
     display: grid;
     gap: var(--space-4);

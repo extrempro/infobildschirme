@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
@@ -30,7 +31,13 @@
   <title>{data.konto.anzeigename} – Benutzer – Infobildschirme</title>
 </svelte:head>
 
-<p><a href="/verwaltung/benutzer">Zurück zu Benutzer</a></p>
+<Pfad
+  teile={[
+    { text: 'Verwaltung', href: '/verwaltung' },
+    { text: 'Benutzer', href: '/verwaltung/benutzer' },
+    { text: data.konto.anzeigename },
+  ]}
+/>
 <div class="titelzeile">
   <h1>{data.konto.anzeigename}</h1>
   {#if data.ansichtMoeglich}

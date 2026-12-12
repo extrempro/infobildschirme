@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import Assistent from '#lib/components/Assistent.svelte';
@@ -31,7 +32,14 @@
   <title>Zuweisen – {p.name} – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck"><a href={`/inhalte/playlists/${p.id}`}>Zurück zu „{p.name}“</a></p>
+<Pfad
+  teile={[
+    { text: 'Inhalte', href: '/inhalte' },
+    { text: 'Playlists', href: '/inhalte/playlists' },
+    { text: p.name, href: `/inhalte/playlists/${p.id}` },
+    { text: 'Zuweisen' },
+  ]}
+/>
 <h1>{p.name}: zuweisen</h1>
 <Assistent schritt={3} playlistId={p.id} />
 
@@ -156,9 +164,6 @@
 </section>
 
 <style>
-  .zurueck {
-    margin: 0 0 var(--space-2);
-  }
   .liste {
     margin: 0;
     padding-left: var(--space-4);

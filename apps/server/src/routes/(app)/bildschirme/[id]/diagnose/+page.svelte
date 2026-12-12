@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
@@ -79,14 +80,24 @@
   <title>Diagnose {z.name} – Bildschirme – Infobildschirme</title>
 </svelte:head>
 
-<p><a href="/bildschirme/flotte">Zur Flotte</a></p>
+<Pfad
+  teile={[
+    { text: 'Bildschirme', href: '/bildschirme' },
+    { text: 'Flotte', href: '/bildschirme/flotte' },
+    { text: z.name },
+  ]}
+/>
 <div class="kopfzeile">
   <h1>{z.name}</h1>
   <StatusChip status={z.status} text={z.statusText} />
+  <div class="sg-titel-knoepfe">
+    <a class="sg-btn sg-btn--secondary" href={`/bildschirme/${z.id}`}>
+      <Icon name="monitor" />Bildschirm öffnen
+    </a>
+  </div>
 </div>
 <p class="einleitung">
-  {z.kuerzel} · {z.bereich} · {z.gruppe ?? 'ohne Gruppe'} · {z.standort} ·
-  <a href={`/bildschirme/${z.id}`}>Zum Bildschirm</a>
+  {z.kuerzel} · {z.bereich} · {z.gruppe ?? 'ohne Gruppe'} · {z.standort}
 </p>
 
 {#if form && 'fehler' in form && form.fehler}
