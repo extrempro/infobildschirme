@@ -100,3 +100,10 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Selbstbeschreibungsfähigkeit:** Die Woche zeigt vor dem Speichern gestrichelt, was ein Eintrag wirklich bewirkt – auch, wenn er verdeckt würde.
 - **Steuerbarkeit / Fehlertoleranz:** Einträge lassen sich bearbeiten statt beenden und neu anlegen; Abbrechen schließt ohne Rückfrage, Verlassen mit Änderungen fragt nach.
 - **Erwartungskonformität:** Hinzufügen und Bearbeiten nutzen dieselbe Fläche mit denselben Feldern.
+
+## 0.65.0 – Ansicht als … (12.12.2026)
+
+- **Aufgabenangemessenheit:** Die IT prüft Rechte und Berechnungen (Zeitpläne, Bereiche, Hinweise) genau so, wie eine Redaktion sie sieht – ohne zweites Konto.
+- **Fehlertoleranz:** Nur lesen; jede Änderung wird abgelehnt und erklärt.
+- **Selbstbeschreibungsfähigkeit:** Ein fester Balken sagt jederzeit, in wessen Ansicht man ist und wann sie endet.
+

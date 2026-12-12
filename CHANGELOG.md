@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.65.0] – 2026-12-12
+
+### Neu
+
+- **Ansicht als …:** Die IT sieht die App nur lesend so, wie ein Konto oder eine Rolle sie sieht – mit denselben Bereichen, Seiten und Berechnungen. Start unter Verwaltung › Ansicht als … oder auf der Seite eines Kontos; ein Balken oben zeigt die Ansicht und beendet sie. Endet nach 30 Minuten, steht im Protokoll.
+
 ## [0.64.0] – 2026-12-12
 
 ### Neu

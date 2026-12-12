@@ -9,7 +9,17 @@ export const load: LayoutServerLoad = async ({ locals }) => {
   const a = requireLogin(locals);
   const { sitzung, zugriff } = a;
   const rollen = [...new Set(zugriff.rollen.map((r) => ROLLEN_NAMEN[r.rolle]))];
+  const ansicht = locals.ansicht;
   return {
+    ansicht: ansicht
+      ? {
+          name: ansicht.name,
+          rollen: [...new Set(ansicht.rollen.map((r) => ROLLEN_NAMEN[r.rolle]))].join(', '),
+          bereiche: zugriff.bereiche.map((b) => b.name).join(', '),
+          bis: ansicht.bis.toISOString(),
+          letzteAnmeldung: ansicht.letzteAnmeldung?.toISOString() ?? null,
+        }
+      : null,
     benutzer: {
       anzeigename: sitzung.benutzer.anzeigename,
       art: sitzung.benutzer.art,

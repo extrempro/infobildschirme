@@ -95,7 +95,7 @@ describe('gruppiert', () => {
     const nav = buildNav({ verwaltung: true, bildschirme: true, inhalte: true });
     const v = nav.find((i) => i.label === 'Verwaltung')!;
     expect(gruppiert(v.sub!).map((g) => [g.titel, g.items.length])).toEqual([
-      ['Zugang', 4],
+      ['Zugang', 5],
       ['Haus', 3],
       ['Technik', 4],
     ]);

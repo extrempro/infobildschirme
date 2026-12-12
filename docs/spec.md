@@ -118,6 +118,7 @@ Rollen werden je Bereich vergeben. Personen mit Firmenkonto erhalten sie über G
 - Bearbeiten-Knöpfe erscheinen nur mit dem passenden Recht (weggelassen, nicht ausgegraut).
 - Der Server prüft jedes Recht selbst; die Oberfläche ist keine Sicherheitsgrenze.
 - Rollenänderungen wirken sofort, auch in laufenden Sitzungen, und stehen im Protokoll (vorher/nachher).
+- **Ansicht als … (ab 0.65.0):** Die IT kann die App nur lesend so sehen, wie ein anderes Konto oder eine Rolle sie sieht (Verwaltung › Ansicht als …, oder auf der Seite eines Kontos). Zugriff, Navigation, Bereiche und Row Level Security kommen dann aus den Rollen des Ziels; jede Änderung (alles außer Lesen) lehnt der Server ab, nur „Ansicht beenden“, Abmelden und die Bereichswahl bleiben. Ein fester Balken oben nennt Ziel, Rollen, Bereiche und das Ende. Konten der IT und das eigene Konto lassen sich nicht so ansehen; Konten mit Firmenkonto zeigen die Rollen ihrer letzten Anmeldung. Die Ansicht hängt an der Sitzung, endet nach 30 Minuten, mit „Ansicht beenden“ oder beim Abmelden. Beginn und Ende stehen im Protokoll.
 
 ## 5. Anmeldung und Konten
 

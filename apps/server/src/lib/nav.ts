@@ -54,6 +54,7 @@ export function buildNav(rechte: NavRechte): NavItem[] {
       label: 'Verwaltung',
       sub: [
         { href: '/verwaltung/benutzer', label: 'Benutzer', gruppe: 'Zugang' },
+        { href: '/verwaltung/ansicht', label: 'Ansicht als …', gruppe: 'Zugang' },
         { href: '/verwaltung/einladungen', label: 'Einladungen', gruppe: 'Zugang' },
         { href: '/verwaltung/bereiche', label: 'Bereiche', gruppe: 'Zugang' },
         { href: '/verwaltung/gruppen', label: 'SSO-Gruppen', gruppe: 'Zugang' },
@@ -118,6 +119,7 @@ const NAV_ICON: Record<string, IconName> = {
   '/zeitplaene': 'calendar',
   '/verwaltung': 'settings',
   '/verwaltung/benutzer': 'users',
+  '/verwaltung/ansicht': 'eye',
   '/verwaltung/einladungen': 'mail',
   '/verwaltung/bereiche': 'layers',
   '/verwaltung/gruppen': 'key',
