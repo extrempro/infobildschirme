@@ -52,3 +52,12 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 | Effizienz: Folie hochladen bis veröffentlicht | unter 2 Minuten | |
 | Effizienz: Notfall auslösen | unter 15 Sekunden | |
 | Zufriedenstellung: Fragebogen (z. B. SUS) | Wert ≥ 75 | |
+
+## 0.56.0 – Bedienregeln und Struktur (12.12.2026, selbst, nach Mockup)
+
+- **Selbstbeschreibungsfähigkeit:** Erfolg und Fehler immer sichtbar als Toast; Rollout-Karte zeigt den Stand je Ring ohne Suchen in der Tabelle.
+- **Fehlertoleranz:** Verlassen fragt bei ungespeicherten Änderungen und laufenden Uploads; Fokus springt bei Fehlern ans erste Feld; Fokus-Folien ohne Termine werden erst nach 14 Tagen und mit Ankündigung entfernt.
+- **Aufgabenangemessenheit:** weniger Spalten, Sammelaktionen (Ring ändern), Filter mit Anzahl; „Neu in der API“ entfällt zugunsten der Automatischen Auswahl.
+- **Erwartungskonformität:** ganze Zeile klickbar wie in gängigen Anwendungen; Koppeln dort, wo neue Player erscheinen (Flotte).
+- **Steuerbarkeit:** Vollbild der Großansicht mit Esc oder Knopf beenden; Seitenleiste der Verwaltung gruppiert.
+

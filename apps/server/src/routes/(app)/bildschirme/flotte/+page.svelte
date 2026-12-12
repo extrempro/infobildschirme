@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { zeilenLinks } from '#lib/zeilen.ts';
   import { enhance } from '$app/forms';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -43,9 +44,12 @@
 
 <div class="kopfzeile">
   <h1>Flotte</h1>
-  <a class="sg-btn sg-btn--secondary" href="/bildschirme/flotte/export" download>
-    Als Excel exportieren
-  </a>
+  <div class="kopf-knoepfe">
+    <a class="sg-btn sg-btn--secondary" href="/bildschirme/flotte/export" download>
+      Als Excel exportieren
+    </a>
+    <a class="sg-btn sg-btn--primary" href="/bildschirme/koppeln">Player koppeln</a>
+  </div>
 </div>
 <p class="einleitung">Technischer Zustand aller Player – für die IT.</p>
 
@@ -91,12 +95,12 @@
   <div class="sg-notice sg-notice--info">
     <span>
       {#if data.nurHinweise}Kein Player hat gerade einen Hinweis.{:else}Noch keine Bildschirme.
-        Starte einen Player und koppel ihn unter „Bildschirme › Koppeln“.{/if}
+        Starte einen Player und koppel ihn mit „Player koppeln“.{/if}
     </span>
   </div>
 {:else}
   <div class="tabelle-rahmen">
-    <table>
+    <table use:zeilenLinks>
       <caption class="vh">Player mit Status, Version und Messwerten</caption>
       <thead>
         <tr>
@@ -164,7 +168,7 @@
     <form method="POST" action="?/sammel" class="knoepfe" use:enhance>
       <input type="hidden" name="auswahl" value={data.sammel.auswahl} />
       <input type="hidden" name="aktion" value={data.sammel.aktion} />
-      <a class="sg-btn sg-btn--secondary" href="/bildschirme/flotte">Abbrechen</a>
+      <a data-verwerfen class="sg-btn sg-btn--secondary" href="/bildschirme/flotte">Abbrechen</a>
       {#if data.sammel.anzahl > 0}
         <button
           class={`sg-btn ${data.sammel.aktion === 'neu_starten' || data.sammel.aktion === 'update_jetzt' ? 'sg-btn--danger' : 'sg-btn--primary'}`}
@@ -200,6 +204,11 @@
 </section>
 
 <style>
+  .kopf-knoepfe {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
   .kennzahlen {
     list-style: none;
     margin: 0 0 var(--space-4);

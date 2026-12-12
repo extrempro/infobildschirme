@@ -2,6 +2,7 @@
   import { page } from '$app/state';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import SeiteEditor from '#lib/components/SeiteEditor.svelte';
+  import { toast } from '#lib/toast.svelte.ts';
   import { untrack } from 'svelte';
   import type { ActionData, PageData } from './$types';
 
@@ -23,7 +24,9 @@
           zonen: data.seite.zonen as Record<string, unknown>[],
         },
   );
-  const neu = $derived(page.url.searchParams.has('neu'));
+  $effect(() => {
+    if (page.url.searchParams.has('neu')) toast.show('Seite angelegt.');
+  });
 </script>
 
 <svelte:head>
@@ -42,10 +45,6 @@
     {/if}
   </p>
 </div>
-
-{#if neu}
-  <div class="sg-notice sg-notice--ok abstand" role="status"><span>Seite angelegt.</span></div>
-{/if}
 
 {#key data.seite.id}
   <SeiteEditor
@@ -105,9 +104,6 @@
   }
   .kopf p {
     margin: var(--space-1) 0 0;
-  }
-  .abstand {
-    margin-bottom: var(--space-4);
   }
   .info {
     margin: 0;

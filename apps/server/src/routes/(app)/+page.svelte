@@ -29,7 +29,6 @@
   const MARKE: Record<string, string> = {
     offline: 'sg-chip--off',
     warnung: 'sg-chip--warn',
-    neu: 'sg-chip--info',
     zeitplan: 'sg-chip--warn',
   };
 
@@ -113,13 +112,6 @@
         {u.zahlen.playlists === 1 ? 'Playlist' : 'Playlists'}
       </a>
     </li>
-    {#if u.zahlen.neu !== null}
-      <li class="sg-stat">
-        <span class="sg-stat__label">Neu in der API</span>
-        <span class="sg-stat__value" data-testid="zahl-neu">{zahl(u.zahlen.neu)}</span>
-        <span class="sg-stat__hint">letzte 7 Tage, ohne Folie</span>
-      </li>
-    {/if}
   </ul>
 {/if}
 

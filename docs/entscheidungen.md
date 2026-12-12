@@ -2,6 +2,15 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Bedienregeln, Struktur, Aufräumen der Fokus-Folien (0.56.0)
+
+- **„Neu in der API“ entfällt** auf der Übersicht: Der Hinweis rief dazu auf, für jede neue Produktion von Hand eine Fokus-Folie anzulegen; das deckt die „Automatische Auswahl“ ab, die neue Produktionen selbst aufnimmt und gespielte fallen lässt. Nach dem ersten Abruf der API waren zudem alle Produktionen eine Woche lang „neu“.
+- **Einzelne Fokus-Folien werden aufgeräumt**, nicht angelegt: Hat die Produktion 14 Tage lang keine kommenden Termine (oder ist sie nicht mehr in der API), entfernt ein nächtlicher Auftrag die Folie. 14 Tage, damit eine Wiederaufnahme oder späte Termine nicht überraschen; die Playlist nennt das Datum vorher. Folien mit „ohne Termine zeigen“ bleiben (Ankündigung vor den Terminen). Der Zeitpunkt steht an der Folie (`ohne_termine_seit`), weil vergangene Termine nicht in der Datenbank bleiben.
+- **Schutz vor dem Verlassen automatisch für alle POST-Formulare im Hauptbereich** statt einzeln je Formular: Stand der Felder beim ersten Fokus, verglichen beim Verlassen. Nach dem Absenden ist die Weiterleitung frei; schlägt das Speichern fehl, fragt das Verlassen wieder. „Abbrechen“/„Verwerfen“ per `data-verwerfen`.
+- **Ganze Zeile per Klick-Weiterleitung**, nicht per über die Zeile gezogenem Link: So bleibt Text markierbar, und Knöpfe in der Zeile bleiben eigene Ziele.
+- **Verwaltung mit gruppierter Seitenleiste** (10 Unterpunkte passten nicht in eine Zeile); Inhalt bis 1.400 px. Koppeln gehört zur Flotte (IT-Aufgabe, ein neuer Player erscheint dort zuerst).
+- **Updates:** Hochladen als aufklappende Fläche, Rollout-Karte vorne, Ring ändern als Sammelaktion – nach Mockup abgestimmt.
+
 ## 2026-12 – Seiten-Editor in einem Schritt mit Live-Vorschau (0.55.0)
 
 - **Kein eigener erster Schritt:** Das Raster stand vorher auf „Neue Seite“ und im Editor noch einmal. Jetzt gibt es einen Editor für neue und gespeicherte Seiten; eine neue Seite entsteht erst mit „Seite anlegen“, verlassene Entwürfe hinterlassen nichts.

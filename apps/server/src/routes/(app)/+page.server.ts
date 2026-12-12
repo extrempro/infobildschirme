@@ -1,9 +1,8 @@
-import { darf, inhaltsBereiche } from '#lib/server/auth/rights.ts';
+import { darf } from '#lib/server/auth/rights.ts';
 import { zertifikatsWarnungen } from '#lib/server/ca/stand.ts';
 import { kuerzel } from '#lib/server/bildschirme.ts';
 import { geraeteMitHinweis } from '#lib/server/geraet.ts';
 import { mitInhaltsKontext, mitKontext, requireLogin } from '#lib/server/guard.ts';
-import { KAMPAGNEN_BEREICH } from '#lib/server/kampagnen.ts';
 import { laeufe } from '#lib/server/sicherung/seite.ts';
 import { spielplanStand, standWarnung } from '#lib/server/spielplan/lesen.ts';
 import { uebersichtLaden } from '#lib/server/uebersicht.ts';
@@ -15,16 +14,8 @@ export const load: PageServerLoad = async ({ locals }) => {
   const a = requireLogin(locals);
   const it = darf(a.zugriff, 'verwaltung');
   const inhalte = darf(a.zugriff, 'inhalte');
-  // „Neu in der API“ for those who work in the area with the performance schedule
-  const spielplan =
-    it ||
-    a.zugriff.bereiche.some(
-      (b) => b.kuerzel === KAMPAGNEN_BEREICH && inhaltsBereiche(a.zugriff).includes(b.id),
-    );
 
-  const uebersicht = inhalte
-    ? await mitInhaltsKontext(a, (c) => uebersichtLaden(c, { it, spielplan }))
-    : null;
+  const uebersicht = inhalte ? await mitInhaltsKontext(a, (c) => uebersichtLaden(c, { it })) : null;
 
   // Only the IT sees certificates, API and backup (spec 3.2, 8.1, 12.2).
   const system = it

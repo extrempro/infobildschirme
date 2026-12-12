@@ -130,7 +130,7 @@
 
   <div class="knoepfe">
     <button class="sg-btn sg-btn--primary">{knopf}</button>
-    <a class="sg-btn sg-btn--secondary" href="/inhalte/kampagnen">Abbrechen</a>
+    <a data-verwerfen class="sg-btn sg-btn--secondary" href="/inhalte/kampagnen">Abbrechen</a>
   </div>
 </form>
 

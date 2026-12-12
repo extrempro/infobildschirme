@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { zeilenLinks } from '#lib/zeilen.ts';
   import { enhance } from '$app/forms';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import TageWahl from '#lib/components/TageWahl.svelte';
@@ -125,7 +126,7 @@
       <p class="sg-meta">Keine anstehenden Ausnahmen.</p>
     {:else}
       <div class="tabelle-rahmen innen">
-        <table>
+        <table use:zeilenLinks>
           <caption class="vh">Anstehende Ausnahmen</caption>
           <thead>
             <tr>
@@ -283,7 +284,7 @@
       <p class="sg-meta">Keine Einträge – die Bildschirme zeigen Logo, Uhr und Datum.</p>
     {:else}
       <div class="tabelle-rahmen innen">
-        <table>
+        <table use:zeilenLinks>
           <caption class="vh">Einträge im Zeitplan der Gruppe {g.name}</caption>
           <thead>
             <tr>

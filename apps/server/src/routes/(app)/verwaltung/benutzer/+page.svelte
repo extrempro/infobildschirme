@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { zeilenLinks } from '#lib/zeilen.ts';
   import { datumZeit } from '#lib/format.ts';
   import type { PageData } from './$types';
 
@@ -24,7 +25,7 @@
   </div>
 {:else}
   <div class="tabelle-rahmen">
-    <table>
+    <table use:zeilenLinks>
       <caption class="vh">Alle Konten mit Rollen</caption>
       <thead>
         <tr>

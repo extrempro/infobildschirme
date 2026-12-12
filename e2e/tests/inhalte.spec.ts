@@ -106,6 +106,11 @@ test.describe('Inhalte und Zeitpläne', () => {
 
     // Assign in the schedule
     await page.getByRole('link', { name: 'Im Zeitplan zuweisen' }).click();
+    // the rejected duration is not saved: leaving asks first (from 0.56.0)
+    await page
+      .getByRole('dialog', { name: 'Seite verlassen?' })
+      .getByRole('button', { name: 'Verlassen' })
+      .click();
     await expect(page.getByRole('heading', { level: 1, name: 'Zeitpläne' })).toBeVisible();
     const bereich = page.getByRole('region', { name: gruppe });
     await expect(bereich.getByRole('combobox', { name: 'Playlist' })).toHaveValue(/[0-9a-f-]{36}/);

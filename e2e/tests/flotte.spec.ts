@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { simPlayer, zufallsCode } from '../../apps/server/tests/support/sim-player.ts';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
-import { openNav, ssoLogin } from './helpers.ts';
+import { ssoLogin } from './helpers.ts';
 
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 
@@ -45,9 +45,11 @@ test.describe('Flotte & Diagnose', () => {
     await page.getByRole('button', { name: 'Koppeln' }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
-    // Fleet via the navigation
-    await openNav(page);
-    await page.getByRole('link', { name: 'Flotte', exact: true }).first().click();
+    // Fleet via the sub navigation (visible on every width)
+    await page
+      .getByRole('navigation', { name: 'Unterbereiche: Bildschirme' })
+      .getByRole('link', { name: 'Flotte', exact: true })
+      .click();
     await expect(page).toHaveTitle('Flotte – Bildschirme – Infobildschirme');
     await expect(page.getByRole('heading', { level: 1, name: 'Flotte' })).toBeVisible();
     const kennzahlen = page.getByRole('list', { name: 'Kennzahlen' });

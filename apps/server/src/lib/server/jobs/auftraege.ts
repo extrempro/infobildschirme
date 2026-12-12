@@ -197,6 +197,18 @@ export async function kopplungenAufraeumen(pool: Pool): Promise<number> {
   return Number(r.rows[0]?.n ?? 0);
 }
 
+/** Days a single focus slide stays after its production has no more dates (0.56.0). */
+export const FOKUS_FRIST_TAGE = 14;
+
+/**
+ * Single focus slides whose production has no upcoming dates (or left the API) are marked,
+ * and removed after FOKUS_FRIST_TAGE; the gap in the playlist closes, the log gets an entry.
+ */
+export async function fokusAufraeumen(pool: Pool, tage = FOKUS_FRIST_TAGE): Promise<number> {
+  const r = await pool.query<{ n: number }>('SELECT fokus_aufraeumen($1) AS n', [tage]);
+  return Number(r.rows[0]?.n ?? 0);
+}
+
 /** Expired sessions (idle limit from spec 5.3) and login steps. */
 export async function anmeldungAufraeumen(pool: Pool, leerlaufMin = 30): Promise<number> {
   const r = await pool.query<{ n: string }>('SELECT anmeldung_aufraeumen($1) AS n', [leerlaufMin]);

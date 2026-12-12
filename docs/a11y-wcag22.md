@@ -82,3 +82,16 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 | Seitenwechsel | Ansage bei Navigation | ✅ | SvelteKit-Ansage; ihr Verstecken steht wegen der strikten CSP in `app.css` statt inline |
 | Hilfe | Hilfe an gleicher Stelle (3.2.6) | ❌ | Handbuch in der App folgt |
 | Lighthouse | Barrierefreiheit ≥ 95 | ❌ | Lighthouse CI noch nicht eingerichtet |
+
+## Ab 0.56.0 – übergreifend
+
+| Thema | Nachweis | Umsetzung |
+|---|---|---|
+| Rückmeldung (4.1.3) | `verlassen.spec.ts`, alle Screens | Toast mit `role="status"` für jede abgeschlossene Aktion, auch nach Weiterleitung; bei Fehlern zusätzlich Toast und Fokus auf das erste Feld mit `aria-invalid` (3.3.1) |
+| Verlassen-Dialog | `verlassen.spec.ts` (3 Profile, axe) | natives modales `<dialog>` mit Titel und Beschreibung, Fokus auf „Bleiben“, Esc = Bleiben, Fokus kehrt zurück |
+| Ganze Zeile klickbar (2.1.1, 2.5.3) | `seiten.spec.ts` | Name bleibt echter Link (Tastatur, Screenreader); Klick in die Zeile leitet nur mit der Maus weiter; Fokusring um die Zeile; Knöpfe in der Zeile bleiben eigene Ziele |
+| Gruppierte Seitenleiste (Verwaltung) | `rechte.spec.ts`, Verwaltungs-Screens | `nav` mit Namen, Gruppenüberschriften, `aria-current`; schmal als `details`/`summary` |
+| Filter mit Anzahl | `updates.spec.ts`, `bildschirme.spec.ts` | native Knöpfe mit `aria-pressed`, Anzahl als Text |
+| Vollbild der Großansicht | `grossansicht.spec.ts` | eigener Knopf „Vollbild beenden“ zusätzlich zu Esc |
+| Prüfsumme gekürzt | `updates.spec.ts` | ganzer Wert für Screenreader (`vh`), Knopf „Kopieren“ mit Namen, der mit dem sichtbaren Text beginnt (2.5.3) |
+

@@ -55,6 +55,21 @@
     const wann = t === heute ? 'heute' : t === morgen ? 'morgen' : datumZeit(d).split(',')[0];
     return `${wann} ab ${zeitFmt.format(d)} Uhr`;
   }
+  // Full screen of the frame (from 0.56.0): Esc or the button ends it.
+  let buehne = $state<HTMLElement>();
+  let vollbild = $state(false);
+  let vollbildMoeglich = $state(false);
+  $effect(() => {
+    vollbildMoeglich = document.fullscreenEnabled;
+    const f = () => (vollbild = document.fullscreenElement === buehne);
+    document.addEventListener('fullscreenchange', f);
+    return () => document.removeEventListener('fullscreenchange', f);
+  });
+  function umschalten() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void buehne?.requestFullscreen();
+  }
+
   const folieIst = $derived(
     data.ist && data.ist.folie !== null && data.ist.folien && data.soll?.jetzt.playlistId
       ? data.ist
@@ -105,14 +120,33 @@
     </h2>
     {#if data.ansicht === 'vorschau'}
       {#if data.vorschau}
-        <div class={`rahmen rahmen--${b.ausrichtung}`} use:skalieren={breite}>
-          <iframe
-            title={`Vorschau von ${b.name}: die Player-Oberfläche mit dem aktuellen Manifest`}
-            src={`/vorschau/bildschirm/${b.id}/${b.ausrichtung}/index.html`}
-            tabindex="-1"
-            class={`frame--${b.ausrichtung}`}
-          ></iframe>
+        <div class="vollbild" bind:this={buehne} data-testid="vollbild-flaeche">
+          <div class={`rahmen rahmen--${b.ausrichtung}`} use:skalieren={breite}>
+            <iframe
+              title={`Vorschau von ${b.name}: die Player-Oberfläche mit dem aktuellen Manifest`}
+              src={`/vorschau/bildschirm/${b.id}/${b.ausrichtung}/index.html`}
+              tabindex="-1"
+              class={`frame--${b.ausrichtung}`}
+            ></iframe>
+          </div>
+          {#if vollbild}
+            <button
+              type="button"
+              class="sg-btn sg-btn--secondary vollbild__ende"
+              onclick={umschalten}
+            >
+              Vollbild beenden
+            </button>
+          {/if}
         </div>
+        {#if vollbildMoeglich}
+          <p class="vollbild__knopf">
+            <button type="button" class="sg-btn sg-btn--secondary" onclick={umschalten}>
+              Vollbild
+            </button>
+            <span class="sg-meta">Esc beendet das Vollbild.</span>
+          </p>
+        {/if}
         <p class="sg-meta">
           Soll: die echte Player-Oberfläche mit dem Manifest dieses Bildschirms, ohne Ton. Sie
           wechselt mit jedem neuen Manifest.
@@ -261,6 +295,36 @@
   .rahmen--hoch {
     aspect-ratio: 9 / 16;
     width: min(100%, max(12rem, calc((100vh - 21rem) * 9 / 16)));
+  }
+  .vollbild:fullscreen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--preview-ground);
+  }
+  .vollbild:fullscreen .rahmen {
+    margin: 0;
+    border-radius: 0;
+  }
+  .vollbild:fullscreen .rahmen--quer {
+    width: min(100vw, 100vh * 16 / 9);
+  }
+  .vollbild:fullscreen .rahmen--hoch {
+    width: min(100vw, 100vh * 9 / 16);
+  }
+  .vollbild__ende {
+    position: fixed;
+    top: var(--space-4);
+    right: var(--space-4);
+    opacity: 0.85;
+  }
+  .vollbild__knopf {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    align-items: center;
+    justify-content: center;
+    margin: 0 0 var(--space-2);
   }
   .bild {
     height: auto;

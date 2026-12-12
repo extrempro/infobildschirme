@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { zeilenLinks } from '#lib/zeilen.ts';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import RasterBild from '#lib/components/RasterBild.svelte';
@@ -32,7 +33,7 @@
   <div class="sg-notice sg-notice--info"><span>Noch keine Seiten.</span></div>
 {:else}
   <div class="tabelle-rahmen">
-    <table>
+    <table use:zeilenLinks>
       <caption class="vh">Seiten mit Raster, Zonen, Verwendung und Stand</caption>
       <thead>
         <tr>

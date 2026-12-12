@@ -108,18 +108,23 @@ export const actions: Actions = {
   ring: async (event) => {
     const a = requireRight(event.locals, 'verwaltung');
     const f = await event.request.formData();
+    // one or several screens (selection in the table, from 0.56.0)
     const p = z
-      .object({ bildschirm: z.uuid(), ring: ringSchema })
-      .safeParse({ bildschirm: f.get('bildschirm'), ring: f.get('ring') });
-    if (!p.success) return fail(400, { fehler: 'Ring muss 0, 1 oder 2 sein.' });
+      .object({ bildschirme: z.array(z.uuid()).min(1).max(500), ring: ringSchema })
+      .safeParse({ bildschirme: f.getAll('bildschirm'), ring: f.get('ring') });
+    if (!p.success) return fail(400, { fehler: 'Wähle Bildschirme und Ring 0, 1 oder 2.' });
     try {
-      await mitKontext(a, (c) =>
-        updateRingSetzen(c, p.data.bildschirm, p.data.ring, handelnd(a), clientIp(event)),
-      );
+      await mitKontext(a, async (c) => {
+        for (const b of p.data.bildschirme)
+          await updateRingSetzen(c, b, p.data.ring, handelnd(a), clientIp(event));
+      });
     } catch (err) {
       if (err instanceof UpdateFehler) return fail(400, { fehler: err.message });
       throw err;
     }
-    return { toast: `Ring gespeichert.` };
+    const n = p.data.bildschirme.length;
+    return {
+      toast: n === 1 ? 'Ring gespeichert.' : `Ring für ${n} Bildschirme gespeichert.`,
+    };
   },
 };

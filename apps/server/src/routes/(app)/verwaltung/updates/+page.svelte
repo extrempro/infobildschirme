@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { schutz } from '#lib/verlassen.svelte.ts';
+  import { zeilenLinks } from '#lib/zeilen.ts';
   // Image updates (spec 6.6): upload with progress, check, release by ring, and the state of
   // every screen – live over Server-Sent Events (decision 12/2026).
-  import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
+  import Pruefsumme from '#lib/components/Pruefsumme.svelte';
+  import { lage } from '#lib/lage.ts';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import { datumZeit } from '#lib/format.ts';
@@ -95,6 +98,13 @@
   // Upload (raw body, like media); the worker checks afterwards.
   let datei = $state<File | null>(null);
   let fortschritt = $state<{ bytes: number; gesamt: number; rate: number | null } | null>(null);
+  $effect(() =>
+    schutz.hinzufuegen(() =>
+      fortschritt
+        ? `Das Paket wird noch hochgeladen (${prozent(fortschritt.bytes, fortschritt.gesamt)} %). Beim Verlassen bricht der Upload ab.`
+        : null,
+    ),
+  );
   let fehler = $state<string | null>(null);
   let zieht = $state(false);
   /** Checksum of the package just uploaded: its check is shown as steps. */
@@ -192,6 +202,101 @@
     hochgeladen ? (d.pruefungen.find((p) => p.sha256 === hochgeladen) ?? null) : null,
   );
 
+  // Upload as a panel that opens on „Paket hochladen“ (from 0.56.0); open while working on it.
+  let hochladenOffen = $state(untrack(() => data.updates.length === 0));
+  $effect(() => {
+    if (datei || fortschritt || hochgeladen) hochladenOffen = true;
+  });
+
+  // The version in rollout: the youngest released one, per ring screens and stages, live.
+  const rollout = $derived(d.updates.find((u) => u.ring !== null) ?? null);
+  const ringe = $derived(
+    ([0, 1, 2] as const).map((r) => {
+      const liste = d.bildschirme.filter((b) => b.ring === r);
+      const v = rollout?.version;
+      const zahlen: Record<string, number> = {};
+      for (const b of liste) {
+        const z =
+          b.update_version === v
+            ? (b.zustand ?? 'wartet')
+            : b.player_version === v
+              ? 'aktuell'
+              : 'wartet';
+        zahlen[z] = (zahlen[z] ?? 0) + 1;
+      }
+      const laden = liste.filter(
+        (b) => b.update_version === v && b.zustand === 'laedt' && b.gesamt,
+      );
+      const geladen = laden.reduce((s, b) => s + (b.bytes ?? 0), 0);
+      const gesamtBytes = laden.reduce((s, b) => s + (b.gesamt ?? 0), 0);
+      const n = liste.length || 1;
+      let x = 0;
+      const teile = (
+        ['aktuell', 'bereit', 'einspielen', 'laedt', 'fehler', 'zurueckgesetzt'] as const
+      )
+        .filter((art) => zahlen[art])
+        .map((art) => {
+          const breite = ((zahlen[art] ?? 0) / n) * 100;
+          const t = { art, lage: { links: x, breite } };
+          x += breite;
+          return t;
+        });
+      const frei = rollout?.ring != null && rollout.ring >= r;
+      const text = !frei
+        ? 'noch nicht freigegeben'
+        : Object.entries(zahlen)
+            .map(([z, k]) =>
+              z === 'laedt' && gesamtBytes > 0
+                ? `${k} lädt (${prozent(geladen, gesamtBytes)} %)`
+                : `${k} ${(STAND[z]?.text ?? z).toLowerCase()}`,
+            )
+            .join(' · ') || 'keine Bildschirme';
+      return {
+        ring: r,
+        gesamt: liste.length,
+        aktuell: zahlen.aktuell ?? 0,
+        frei,
+        fertig: frei && liste.length > 0 && (zahlen.aktuell ?? 0) === liste.length,
+        naechster: rollout?.ring != null && r === rollout.ring + 1,
+        teile,
+        text,
+      };
+    }),
+  );
+  const probleme = $derived(
+    rollout
+      ? d.bildschirme.filter(
+          (b) =>
+            b.update_version === rollout.version &&
+            (b.zustand === 'fehler' || b.zustand === 'zurueckgesetzt'),
+        )
+      : [],
+  );
+
+  // Filter and selection of „Stand je Bildschirm“
+  const FILTER = [
+    { wert: 'alle', text: 'Alle' },
+    { wert: 'ring0', text: 'Ring 0' },
+    { wert: 'ring1', text: 'Ring 1' },
+    { wert: 'ring2', text: 'Ring 2' },
+    { wert: 'laedt', text: 'Lädt' },
+    { wert: 'probleme', text: 'Fehler' },
+  ] as const;
+  let filter = $state<string>('alle');
+  let gewaehlt = $state<string[]>([]);
+  function passt(b: (typeof d.bildschirme)[number], f: string): boolean {
+    if (f === 'alle') return true;
+    if (f.startsWith('ring')) return b.ring === Number(f.slice(4));
+    if (f === 'laedt') return b.zustand === 'laedt';
+    return b.zustand === 'fehler' || b.zustand === 'zurueckgesetzt';
+  }
+  const anzahl = (f: string) => d.bildschirme.filter((b) => passt(b, f)).length;
+  const sichtbar = $derived(d.bildschirme.filter((b) => passt(b, filter)));
+  // after saving the ring the selection is done
+  $effect(() => {
+    if (form && 'toast' in form && form.toast?.startsWith('Ring')) gewaehlt = [];
+  });
+
   function standText(s: Record<string, number>): string {
     const teile = Object.entries(s).map(([z, n]) => `${STAND[z]?.text ?? z}: ${n}`);
     return teile.length ? teile.join(', ') : '–';
@@ -202,19 +307,36 @@
   <title>Updates – Verwaltung – Infobildschirme</title>
 </svelte:head>
 
-<h1>Updates</h1>
+<div class="kopfzeile">
+  <h1>Updates</h1>
+  {#if data.eingerichtet}
+    <button
+      type="button"
+      class="sg-btn sg-btn--primary"
+      aria-expanded={hochladenOffen}
+      aria-controls="hochladen"
+      onclick={() => (hochladenOffen = !hochladenOffen)}
+    >
+      Paket hochladen
+    </button>
+  {/if}
+</div>
 <p class="einleitung">
-  Neue Player-Images: Paket hochladen, erst für Ring 0 (Staging) freigeben, dann für Ring 1 (Pilot)
-  und Ring 2 (alle). Die Player laden und spielen nachts ein; startet eine Version nicht, gehen sie
-  von selbst auf die vorige zurück.
+  Player-Images in Ringen ausrollen: Staging → Pilot → alle. Die Player laden und spielen nachts
+  ein; startet eine Version nicht, gehen sie von selbst auf die vorige zurück.
 </p>
 
 {#if form && 'fehler' in form && form.fehler}
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{form.fehler}</span></div>
 {/if}
 
-<section class="karte" aria-labelledby="hochladen-titel">
-  <h2 id="hochladen-titel">Hochladen</h2>
+<section
+  class="karte"
+  id="hochladen"
+  aria-labelledby="hochladen-titel"
+  hidden={!hochladenOffen && data.eingerichtet}
+>
+  <h2 id="hochladen-titel">Paket hochladen</h2>
   {#if !data.eingerichtet}
     <div class="sg-notice sg-notice--warn">
       <span>Die Medienablage ist nicht eingerichtet (<code>MEDIEN_PFAD</code>).</span>
@@ -349,7 +471,7 @@
                 {p.dateiname}
                 <span class="sg-meta block">{groesseText(Number(p.groesse))}</span>
               </th>
-              <td data-label="Prüfsumme"><code class="umbruch">{p.sha256}</code></td>
+              <td data-label="Prüfsumme"><Pruefsumme wert={p.sha256} /></td>
               <td data-label="Prüfung">
                 <StatusChip status={PRUEFUNG[p.status]!.status} text={PRUEFUNG[p.status]!.text} />
                 {#if p.version}<span class="sg-meta block">Version {p.version}</span>{/if}
@@ -380,17 +502,75 @@
   {/if}
 </section>
 
-<p class="live" role="status" data-testid="live">
-  <span class={`punkt ${verbindung}`} aria-hidden="true"></span>
-  {verbindung === 'live'
-    ? 'Live: Änderungen erscheinen sofort.'
-    : verbindung === 'verbindet'
-      ? 'Verbindung wird aufgebaut …'
-      : 'Verbindung unterbrochen – wird neu aufgebaut.'}
-</p>
+<section class="karte" aria-labelledby="rollout-titel">
+  <div class="karten-kopf">
+    <h2 id="rollout-titel">
+      {rollout ? `Im Rollout: ${rollout.version}` : 'Rollout'}
+    </h2>
+    <p class="live" role="status" data-testid="live">
+      <span class={`punkt ${verbindung}`} aria-hidden="true"></span>
+      {verbindung === 'live'
+        ? 'Live: Änderungen erscheinen sofort.'
+        : verbindung === 'verbindet'
+          ? 'Verbindung wird aufgebaut …'
+          : 'Verbindung unterbrochen – wird neu aufgebaut.'}
+    </p>
+  </div>
+  {#if !rollout}
+    <p class="sg-meta">Noch keine Version freigegeben.</p>
+  {:else}
+    <ul class="ringe" data-testid="rollout">
+      {#each ringe as r (r.ring)}
+        <li class="ring" class:ring--frei={r.frei} class:ring--fertig={r.fertig}>
+          <button
+            type="button"
+            class="ring__knopf"
+            aria-pressed={filter === `ring${r.ring}`}
+            onclick={() => (filter = filter === `ring${r.ring}` ? 'alle' : `ring${r.ring}`)}
+          >
+            <span class="ring__titel">{RING[r.ring]}</span>
+            <span class="ring__zahl">{r.aktuell} / {r.gesamt}</span>
+            <span class="sg-meta">{r.text}</span>
+            <span class="leiste-teile" aria-hidden="true">
+              {#each r.teile as t (t.art)}<span class={`teil teil--${t.art}`} use:lage={t.lage}
+                ></span>{/each}
+            </span>
+          </button>
+          {#if r.naechster}
+            <Bestaetigen
+              knopf={`Für ${RING[r.ring]} freigeben`}
+              titel={`${rollout.version} für ${RING[r.ring]} freigeben?`}
+              text={rollout.warnungen[r.ring] ??
+                'Die Player dieses Rings laden das Update und spielen es im Nacht-Fenster ein.'}
+              bestaetigen="Freigeben"
+              action="?/freigeben"
+            >
+              <input type="hidden" name="version" value={rollout.version} />
+              <input type="hidden" name="ring" value={String(r.ring)} />
+            </Bestaetigen>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+    {#if probleme.length > 0}
+      <div class="sg-notice sg-notice--warn oben" role="status">
+        <span>
+          {probleme.length === 1
+            ? 'Ein Bildschirm braucht'
+            : `${probleme.length} Bildschirme brauchen`}
+          Aufmerksamkeit:
+          {#each probleme as b, i (b.id)}{i > 0 ? ', ' : ''}<a href={`/bildschirme/${b.id}`}>
+              {b.name}
+            </a>
+            ({STAND[b.zustand ?? '']?.text ?? b.zustand}){/each}
+        </span>
+      </div>
+    {/if}
+  {/if}
+</section>
 
 <section class="karte" aria-labelledby="updates-titel">
-  <h2 id="updates-titel">Versionen und Freigabe</h2>
+  <h2 id="updates-titel">Versionen</h2>
   {#if d.updates.length === 0}
     <div class="sg-notice sg-notice--info"><span>Noch keine Updates.</span></div>
   {:else}
@@ -400,6 +580,7 @@
         <thead>
           <tr>
             <th scope="col">Version</th>
+            <th scope="col">Prüfsumme</th>
             <th scope="col">Freigabe</th>
             <th scope="col">Bildschirme</th>
             <th scope="col"><span class="vh">Aktion</span></th>
@@ -407,18 +588,35 @@
         </thead>
         <tbody>
           {#each d.updates as u (u.version)}
+            {@const aktuell = u.staende.aktuell ?? 0}
             <tr>
               <th scope="row">
                 {u.version}
                 <span class="sg-meta block">hochgeladen {datumZeit(u.erstellt_am)}</span>
               </th>
+              <td data-label="Prüfsumme">
+                {#if u.paket_sha256}<Pruefsumme wert={u.paket_sha256} />{:else}–{/if}
+              </td>
               <td data-label="Freigabe">
                 {u.ring === null ? 'nicht freigegeben' : `bis ${RING[u.ring]}`}
                 {#if u.freigegeben_am}<span class="sg-meta block">
                     seit {datumZeit(u.freigegeben_am)}
                   </span>{/if}
               </td>
-              <td data-label="Bildschirme">{standText(u.staende)}</td>
+              <td data-label="Bildschirme">
+                {aktuell} von {zahl.format(d.bildschirme.length)} aktuell
+                <span class="balken" aria-hidden="true">
+                  <span
+                    use:lage={{
+                      links: 0,
+                      breite: d.bildschirme.length ? (aktuell / d.bildschirme.length) * 100 : 0,
+                    }}
+                  ></span>
+                </span>
+                {#if Object.keys(u.staende).some((k) => k !== 'aktuell')}
+                  <span class="sg-meta block">{standText(u.staende)}</span>
+                {/if}
+              </td>
               <td>
                 {#if u.loeschbar}
                   <Bestaetigen
@@ -463,43 +661,81 @@
 </section>
 
 <section class="karte" aria-labelledby="bildschirme-titel">
-  <h2 id="bildschirme-titel">Stand je Bildschirm</h2>
+  <div class="karten-kopf">
+    <h2 id="bildschirme-titel">Stand je Bildschirm</h2>
+    {#if gewaehlt.length > 0}
+      <Bestaetigen
+        knopf={`Ring ändern (${gewaehlt.length})`}
+        titel={gewaehlt.length === 1
+          ? 'Ring ändern?'
+          : `Ring für ${gewaehlt.length} Bildschirme ändern?`}
+        text="Die Bildschirme bekommen künftig die Updates, die für diesen Ring freigegeben sind."
+        bestaetigen="Speichern"
+        action="?/ring"
+      >
+        {#each gewaehlt as id (id)}<input type="hidden" name="bildschirm" value={id} />{/each}
+        <div class="sg-field dialog-feld">
+          <label class="sg-field__label" for="ring-neu">Neuer Ring</label>
+          <select class="sg-field__input" id="ring-neu" name="ring">
+            {#each [0, 1, 2] as r (r)}<option value={String(r)}>{RING[r]}</option>{/each}
+          </select>
+        </div>
+      </Bestaetigen>
+    {:else if d.bildschirme.length > 0}
+      <span class="sg-meta">Bildschirme anhaken, um den Ring zu ändern.</span>
+    {/if}
+  </div>
   {#if d.bildschirme.length === 0}
     <div class="sg-notice sg-notice--info"><span>Noch keine Bildschirme.</span></div>
   {:else}
+    <div class="filter" role="group" aria-label="Bildschirme filtern">
+      {#each FILTER as f (f.wert)}
+        <button
+          type="button"
+          class="sg-pill"
+          aria-pressed={filter === f.wert}
+          onclick={() => (filter = f.wert)}
+        >
+          {f.text} <span class="anzahl">{zahl.format(anzahl(f.wert))}</span>
+        </button>
+      {/each}
+    </div>
     <div class="tabelle-rahmen">
-      <table>
-        <caption class="vh">Bildschirme mit Ring, laufender Version, Ziel und Stand</caption>
+      <table use:zeilenLinks>
+        <caption class="vh">Bildschirme mit Ring, Version und Stand</caption>
         <thead>
           <tr>
+            <th scope="col"><span class="vh">Auswahl</span></th>
             <th scope="col">Bildschirm</th>
             <th scope="col">Ring</th>
-            <th scope="col">Läuft</th>
-            <th scope="col">Ziel</th>
+            <th scope="col">Version</th>
             <th scope="col">Stand</th>
           </tr>
         </thead>
         <tbody>
-          {#each d.bildschirme as b (b.id)}
+          {#each sichtbar as b (b.id)}
             <tr>
+              <td class="auswahl">
+                <input
+                  type="checkbox"
+                  value={b.id}
+                  bind:group={gewaehlt}
+                  aria-label={`${b.name} auswählen`}
+                />
+              </td>
               <th scope="row">
                 <a href={`/bildschirme/${b.id}`}>{b.name}</a>
                 <span class="sg-meta block">{b.kuerzel}</span>
               </th>
-              <td data-label="Ring">
-                <form method="POST" action="?/ring" use:enhance class="ring-form">
-                  <input type="hidden" name="bildschirm" value={b.id} />
-                  <label class="vh" for={`bring-${b.id}`}>Ring von {b.name}</label>
-                  <select class="sg-field__input" id={`bring-${b.id}`} name="ring">
-                    {#each [0, 1, 2] as r (r)}
-                      <option value={String(r)} selected={b.ring === r}>{RING[r]}</option>
-                    {/each}
-                  </select>
-                  <button class="sg-btn sg-btn--secondary">Speichern</button>
-                </form>
+              <td data-label="Ring" data-testid={`ring-${b.kuerzel}`}>{RING[b.ring]}</td>
+              <td data-label="Version">
+                {b.player_version ?? '–'}{#if b.ziel && b.ziel !== b.player_version}<span
+                    class="pfeil"
+                    aria-hidden="true"
+                  >
+                    →
+                  </span><span class="vh"> wird </span><strong>{b.ziel}</strong>{/if}
               </td>
-              <td data-label="Läuft">{b.player_version ?? '–'}</td>
-              <td data-label="Ziel">{b.ziel ?? '–'}</td>
               <td data-label="Stand" data-testid={`stand-${b.kuerzel}`}>
                 {#if b.zustand && b.update_version}
                   <StatusChip
@@ -544,6 +780,8 @@
                 {/if}
               </td>
             </tr>
+          {:else}
+            <tr><td colspan="5" class="sg-meta">Kein Bildschirm passt zum Filter.</td></tr>
           {/each}
         </tbody>
       </table>
@@ -552,6 +790,131 @@
 </section>
 
 <style>
+  .kopfzeile {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .karten-kopf {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin-bottom: var(--space-3);
+  }
+  .karten-kopf h2 {
+    margin: 0;
+  }
+  .karten-kopf .live {
+    margin: 0;
+  }
+  .ringe {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: var(--space-3);
+  }
+  .ring {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: var(--space-3);
+  }
+  .ring--frei {
+    border-color: var(--accent);
+  }
+  .ring--fertig {
+    border-color: var(--success);
+    background: var(--success-soft);
+  }
+  .ring__knopf {
+    all: unset;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    cursor: pointer;
+    border-radius: var(--radius-md);
+  }
+  .ring__knopf:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .ring__knopf[aria-pressed='true'] .ring__titel {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ring__titel {
+    font-weight: 700;
+  }
+  .ring__zahl {
+    font-family: var(--type-card-title-family);
+    font-size: var(--type-section-title-size);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .leiste-teile,
+  .balken {
+    position: relative;
+    display: block;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    overflow: hidden;
+  }
+  .balken {
+    max-width: 10rem;
+    margin-top: var(--space-1);
+  }
+  .leiste-teile > span,
+  .balken > span {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: var(--success);
+  }
+  .balken > span {
+    background: var(--accent);
+  }
+  .teil--laedt,
+  .teil--bereit,
+  .teil--einspielen {
+    background: var(--accent) !important;
+  }
+  .teil--fehler,
+  .teil--zurueckgesetzt {
+    background: var(--danger) !important;
+  }
+  .filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+  .filter [aria-pressed='true'] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--ink-inverse);
+  }
+  .anzahl {
+    opacity: 0.75;
+    font-variant-numeric: tabular-nums;
+  }
+  .auswahl input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent);
+  }
+  .pfeil {
+    margin: 0 var(--space-1);
+    color: var(--ink-muted);
+  }
   .abstand {
     margin-bottom: var(--space-4);
   }

@@ -201,3 +201,15 @@ tbody th {
     font-weight: 600;
   }
 }
+
+/* Whole rows clickable (use:zeilenLinks, from 0.56.0) */
+.zeilen-klick tbody tr:has(> th[scope='row'] a[href]) {
+  cursor: pointer;
+}
+.zeilen-klick tbody tr:has(> th[scope='row'] a[href]):hover > * {
+  background: var(--surface-subtle);
+}
+.zeilen-klick tbody tr:has(> th[scope='row'] a[href]:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
