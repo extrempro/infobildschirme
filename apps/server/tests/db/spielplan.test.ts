@@ -1,5 +1,5 @@
 // Spielplan-API (migration 0007): the worker stores, checks and logs; the app only reads,
-// may ask for a fetch and sets the display groups of a screen group.
+// may ask for a fetch and hides kinds of performance (from 0.73.0).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withContext } from '../../src/lib/server/db/context.ts';
 import {
@@ -11,12 +11,12 @@ import {
   abdeckung,
   abrufAnfordern,
   abrufProtokoll,
-  anzeigegruppen,
-  gruppeAnzeigegruppenSetzen,
   produktionenListe,
   produktionVorschau,
   spielplanStand,
   standWarnung,
+  terminarten,
+  terminartenSetzen,
 } from '../../src/lib/server/spielplan/lesen.ts';
 import {
   EinstellungFehler,
@@ -31,7 +31,6 @@ import { createTestDb, type TestDb } from './setup.ts';
 
 let db: TestDb;
 let bereich: string;
-let gruppe: string;
 const IT = { bereiche: [] as string[], voll: true };
 const URL = 'https://api.example.com/spielplan';
 
@@ -58,11 +57,6 @@ beforeAll(async () => {
   );
   bereich = b.rows[0]!.id;
   IT.bereiche = [bereich];
-  const g = await db.owner.query<{ id: string }>(
-    "INSERT INTO gruppen (bereich_id, name) VALUES ($1, 'Foyer') RETURNING id",
-    [bereich],
-  );
-  gruppe = g.rows[0]!.id;
 });
 afterAll(async () => {
   await db?.drop();
@@ -146,7 +140,7 @@ describe('Abruf', () => {
 });
 
 describe('Lesen in der Verwaltung', () => {
-  it('Stand, Protokoll, Abdeckung, Anzeigegruppen, Vorschau', async () => {
+  it('Stand, Protokoll, Abdeckung, Vorschau', async () => {
     await withContext(db.appPool, IT, async (c) => {
       const s = await spielplanStand(c);
       expect(s).toMatchObject({ produktionen: 1, kommendeTermine: 11 });
@@ -163,11 +157,6 @@ describe('Lesen in der Verwaltung', () => {
         vorhanden: 11,
         von: 11,
       });
-
-      expect(await anzeigegruppen(c)).toEqual([
-        { name: 'Anzeigegruppe 1', termine: 11 },
-        { name: 'Anzeigegruppe 2', termine: 5 },
-      ]);
 
       const liste = await produktionenListe(c);
       expect(liste.map((x) => x.titel)).toEqual(['Produktion X']);
@@ -209,31 +198,60 @@ describe('Lesen in der Verwaltung', () => {
     expect(log.rows).toEqual([{ modul: 'verwaltung' }]);
   });
 
-  it('Anzeigegruppen je Bildschirmgruppe, mit Protokoll; fremder Bereich sieht die Gruppe nicht', async () => {
+  it('Terminarten: zählt je Abruf; ausgeblendete übernimmt der Abruf nicht (0.73.0)', async () => {
     const von = { id: '00000000-0000-4000-8000-000000000001', anzeigename: '[Name]' };
-    await withContext(db.appPool, IT, (c) =>
-      gruppeAnzeigegruppenSetzen(
-        c,
-        gruppe,
-        ['Anzeigegruppe 2', ' Anzeigegruppe 1 ', 'Anzeigegruppe 2'],
-        von,
-        null,
-      ),
+    const mitArt = termine(11, 200).map((t, i) =>
+      beispielTermin({
+        ...t,
+        performance_type: i < 3 ? 'Geschlossene Veranstaltung' : i < 5 ? 'Premiere' : '',
+      }),
     );
-    const g = await db.owner.query('SELECT anzeigegruppen FROM gruppen WHERE id = $1', [gruppe]);
-    expect(g.rows[0].anzeigegruppen).toEqual(['Anzeigegruppe 1', 'Anzeigegruppe 2']);
-    const log = await db.owner.query(
-      "SELECT details FROM audit_log WHERE aktion = 'gruppe_anzeigegruppen'",
-    );
-    expect(log.rows[0].details).toEqual({
-      vorher: [],
-      nachher: ['Anzeigegruppe 1', 'Anzeigegruppe 2'],
+    const abrufen = () =>
+      spielplanAktualisieren(db.jobsPool, URL, {
+        holen: liefert(beispielAntwort([beispielProduktion({ termine: mitArt })])),
+      });
+    expect((await abrufen()).ergebnis).toBe('ok');
+    await withContext(db.appPool, IT, async (c) => {
+      expect(await terminarten(c)).toEqual([
+        { terminart: 'Geschlossene Veranstaltung', ausblenden: false, termine: 3 },
+        { terminart: 'Premiere', ausblenden: false, termine: 2 },
+      ]);
     });
-    await expect(
-      withContext(db.appPool, { bereiche: [], voll: false }, (c) =>
-        gruppeAnzeigegruppenSetzen(c, gruppe, [], von, null),
-      ),
-    ).rejects.toThrow('Diese Gruppe gibt es nicht.');
+    // Editors of an area see the list but cannot hide anything (RLS: only the IT).
+    await withContext(db.appPool, { bereiche: [bereich], voll: false }, (c) =>
+      terminartenSetzen(c, ['Premiere'], von, null),
+    );
+    const vorher = await db.owner.query(
+      'SELECT count(*)::int AS n FROM terminarten WHERE ausblenden',
+    );
+    expect(vorher.rows[0].n).toBe(0);
+
+    await withContext(db.appPool, IT, (c) =>
+      terminartenSetzen(c, ['Geschlossene Veranstaltung'], von, null),
+    );
+    const log = await db.owner.query("SELECT details FROM audit_log WHERE aktion = 'terminarten'");
+    expect(log.rows.map((r) => r.details)).toEqual([
+      { ausgeblendet: ['Geschlossene Veranstaltung'] },
+    ]);
+    expect((await abrufen()).ergebnis).toBe('ok');
+    const n = await db.owner.query(
+      "SELECT count(*)::int AS n FROM spielplan_termine WHERE terminart = 'Geschlossene Veranstaltung'",
+    );
+    expect(n.rows[0].n).toBe(0);
+    const alle = await db.owner.query('SELECT count(*)::int AS n FROM spielplan_termine');
+    expect(alle.rows[0].n).toBe(8);
+    await withContext(db.appPool, IT, async (c) => {
+      // still listed with its count, so it can be shown again
+      expect((await terminarten(c))[0]).toEqual({
+        terminart: 'Geschlossene Veranstaltung',
+        ausblenden: true,
+        termine: 3,
+      });
+      await terminartenSetzen(c, [], von, null);
+    });
+    expect((await abrufen()).ergebnis).toBe('ok');
+    const wieder = await db.owner.query('SELECT count(*)::int AS n FROM spielplan_termine');
+    expect(wieder.rows[0].n).toBe(11);
   });
 });
 

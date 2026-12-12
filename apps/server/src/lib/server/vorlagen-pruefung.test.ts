@@ -10,7 +10,7 @@ const zeile = (teil: Partial<VorlagenZeile> = {}): VorlagenZeile => ({
   produktion: 'Produktion X',
   gruppe_id: 'g1',
   gruppe: 'Gruppe A',
-  anzeigegruppen: 1,
+  pruefen: false,
   termine: 0,
   ...teil,
 });
@@ -23,7 +23,7 @@ describe('vorlagenHinweise', () => {
         folie_id: 'f1',
         gruppe_id: 'g1',
         schwere: 'warnung',
-        text: '„Produktion im Fokus: Produktion X“ (in „Foyer“) wird in der Gruppe „Gruppe A“ übersprungen: keine Termine in den nächsten 30 Tagen für ihre Anzeigegruppen. Die IT prüft die Anzeigegruppen unter „Bildschirme → Gruppen“.',
+        text: '„Produktion im Fokus: Produktion X“ (in „Foyer“) wird in der Gruppe „Gruppe A“ übersprungen: keine Termine in den nächsten 30 Tagen in ihren Spielstätten. Prüfe die Spielstätten an der Folie.',
       },
     ]);
   });
@@ -44,16 +44,16 @@ describe('vorlagenHinweise', () => {
     ).toEqual([]);
   });
 
-  it('Gruppe ohne Anzeigegruppen: ein Hinweis je Gruppe und Playlist', () => {
+  it('übernommene Spielstätten: ein Hinweis „Bitte prüfen“ je Folie und Gruppe', () => {
     const h = vorlagenHinweise([
-      zeile({ anzeigegruppen: 0 }),
-      zeile({ anzeigegruppen: 0, folie_id: 'f2', vorlage: 'heute' }),
-      zeile({ anzeigegruppen: 0, gruppe_id: 'g2', gruppe: 'Gruppe B' }),
+      zeile({ pruefen: true, termine: 2 }),
+      zeile({ pruefen: true, termine: 2 }),
+      zeile({ pruefen: true, termine: 2, gruppe_id: 'g2', gruppe: 'Gruppe B' }),
     ]);
     expect(h.map((x) => [x.gruppe_id, x.folie_id, x.schwere])).toEqual([
-      ['g1', null, 'warnung'],
-      ['g2', null, 'warnung'],
+      ['g1', 'f1', 'info'],
+      ['g2', 'f1', 'info'],
     ]);
-    expect(h[0]!.text).toContain('Die Gruppe „Gruppe A“ zeigt keine Anzeigegruppe');
+    expect(h[0]!.text).toContain('Spielstätten bitte prüfen');
   });
 });

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
+  import { behalten } from '#lib/behalten.ts';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import { datumZeit } from '#lib/format.ts';
   import { toast } from '#lib/toast.svelte.ts';
@@ -250,9 +251,7 @@
               <tr>
                 <th scope="col">Beginn</th><th scope="col">Ende</th><th scope="col">
                   Spielstätte
-                </th><th scope="col">Terminart</th><th scope="col">Kartenstatus</th><th scope="col">
-                  Anzeigegruppen
-                </th>
+                </th><th scope="col">Terminart</th><th scope="col">Kartenstatus</th>
               </tr>
             </thead>
             <tbody>
@@ -263,7 +262,6 @@
                   <td data-label="Spielstätte">{t.spielstaette ?? '–'}</td>
                   <td data-label="Terminart">{t.terminart ?? 'Vorstellung'}</td>
                   <td data-label="Kartenstatus">{t.kartenstatus ?? '–'}</td>
-                  <td data-label="Anzeigegruppen">{t.anzeigegruppen.join(', ') || '–'}</td>
                 </tr>
               {/each}
             </tbody>
@@ -274,31 +272,54 @@
   {/if}
 </section>
 
-<section aria-labelledby="gruppen-titel">
-  <h2 id="gruppen-titel">Anzeigegruppen der API</h2>
+<section aria-labelledby="terminarten-titel">
+  <h2 id="terminarten-titel">Terminarten</h2>
   <p class="hinweis">
-    Welche Bildschirmgruppe welche Termine zeigt, legst du unter
-    <a href="/bildschirme/gruppen">Bildschirme → Gruppen</a> fest.
+    Termine einer Art ohne Haken erscheinen auf keiner Folie und schalten keine Bildschirme ein –
+    zum Beispiel geschlossene Veranstaltungen. Welche Spielstätten eine Folie oder ein Eintrag
+    zeigt, stellst du an der Folie bzw. im Zeitplan ein.
   </p>
-  {#if data.anzeigegruppen.length === 0}
-    <p>Keine.</p>
+  {#if data.terminarten.length === 0}
+    <p>Noch keine Terminarten. Sie erscheinen nach dem ersten Abruf.</p>
   {:else}
-    <div class="tabelle-rahmen">
-      <table>
-        <caption class="vh">Anzeigegruppen mit Anzahl der kommenden Termine</caption>
-        <thead>
-          <tr><th scope="col">Anzeigegruppe</th><th scope="col">Kommende Termine</th></tr>
-        </thead>
-        <tbody>
-          {#each data.anzeigegruppen as g (g.name)}
+    <form method="POST" action="?/terminarten" use:enhance={behalten} class="karte">
+      <div class="tabelle-rahmen">
+        <table>
+          <caption class="vh">Terminarten mit Anzahl der Termine und Anzeige</caption>
+          <thead>
             <tr>
-              <th scope="row">{g.name}</th>
-              <td data-label="Kommende Termine">{z(g.termine)}</td>
+              <th scope="col">Terminart</th><th scope="col">Termine im letzten Abruf</th><th
+                scope="col"
+              >
+                Anzeigen
+              </th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {#each data.terminarten as t, i (t.terminart)}
+              <tr>
+                <th scope="row">
+                  <label for={`terminart-${i}`}>{t.terminart}</label>
+                  <input type="hidden" name="bekannt" value={t.terminart} />
+                </th>
+                <td data-label="Termine im letzten Abruf">{z(t.termine)}</td>
+                <td data-label="Anzeigen">
+                  <input
+                    class="haken"
+                    type="checkbox"
+                    id={`terminart-${i}`}
+                    name="zeigen"
+                    value={t.terminart}
+                    checked={!t.ausblenden}
+                  />
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+      <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" />Speichern</button>
+    </form>
   {/if}
 </section>
 
@@ -382,5 +403,10 @@
   }
   .umbruch {
     overflow-wrap: anywhere;
+  }
+  input.haken {
+    width: 24px;
+    height: 24px;
+    accent-color: var(--accent);
   }
 </style>

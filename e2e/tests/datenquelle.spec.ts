@@ -4,7 +4,7 @@ import { ssoLogin } from './helpers.ts';
 
 // Datenquelle Spielplan (spec 8.1, 8.2) against the invented API of server/spielplan-api.ts.
 test.describe('Datenquelle Spielplan', () => {
-  test('IT sieht Stand, Abdeckung, Vorschau, Anzeigegruppen und Protokoll', async ({ page }) => {
+  test('IT sieht Stand, Abdeckung, Vorschau, Terminarten und Protokoll', async ({ page }) => {
     await ssoLogin(page, 'it');
     // The worker fetches right after its start.
     await expect(async () => {
@@ -43,15 +43,13 @@ test.describe('Datenquelle Spielplan', () => {
     await expect(vorschau).toContainText('Produktion Y');
     await expect(page).toHaveURL(/produktion=/);
 
-    const gruppen = page.getByRole('table', {
-      name: 'Anzeigegruppen mit Anzahl der kommenden Termine',
+    const arten = page.getByRole('table', {
+      name: 'Terminarten mit Anzahl der Termine und Anzeige',
     });
-    const gruppe = (n: string) =>
-      gruppen
-        .getByRole('row')
-        .filter({ has: page.getByRole('rowheader', { name: n, exact: true }) });
-    await expect(gruppe('Anzeigegruppe 1')).toContainText('4');
-    await expect(gruppe('Anzeigegruppe 2')).toContainText('1');
+    await expect(
+      arten.getByRole('rowheader', { name: 'Geschlossene Veranstaltung' }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Anzeigegruppen der API' })).toHaveCount(0);
 
     await expectNoSeriousA11yViolations(page);
 
@@ -65,29 +63,33 @@ test.describe('Datenquelle Spielplan', () => {
     }).toPass({ timeout: 20_000 });
   });
 
-  test('IT ordnet einer Bildschirmgruppe Anzeigegruppen zu', async ({ page }, info) => {
+  test('IT blendet eine Terminart aus und wieder ein (0.73.0)', async ({ page }, info) => {
+    // One project is enough: the setting is global and triggers a fetch.
+    test.skip(info.project.name !== 'desktop', 'globale Einstellung');
     await ssoLogin(page, 'it');
-    await page.goto('/bildschirme/gruppen');
-    const name = `Spielplan ${info.project.name} ${Math.floor(Math.random() * 1e6)}`;
-    await page.getByLabel('Name', { exact: true }).fill(name);
-    await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
-    await page.getByRole('button', { name: 'Anlegen' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Gruppe angelegt.' })).toBeVisible();
-
-    const gruppe = page.getByRole('group', { name: new RegExp(`^${name}`) });
-    await expect(async () => {
-      await page.reload();
-      await expect(gruppe.getByLabel('Anzeigegruppe 2')).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 30_000 });
-    await gruppe.getByLabel('Anzeigegruppe 2').check();
-    await page.getByRole('button', { name: `Anzeigegruppen speichern: ${name}` }).click();
+    await page.goto('/verwaltung/datenquelle');
+    const haken = page.getByRole('checkbox', { name: 'Geschlossene Veranstaltung' });
+    await expect(haken).toBeChecked();
+    const speichern = page
+      .getByRole('region', { name: 'Terminarten' })
+      .getByRole('button', { name: 'Speichern' });
+    await haken.uncheck();
+    await speichern.click();
     await expect(
-      page.getByRole('status').filter({ hasText: 'Anzeigegruppen gespeichert.' }),
+      page.getByRole('status').filter({ hasText: 'Terminarten gespeichert.' }),
+    ).toBeVisible();
+    // the state right after saving, without reloading
+    await expect(haken).not.toBeChecked();
+    await page.reload();
+    await expect(haken).not.toBeChecked();
+    await expectNoSeriousA11yViolations(page);
+    await haken.check();
+    await speichern.click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Terminarten gespeichert.' }),
     ).toBeVisible();
     await page.reload();
-    await expect(gruppe.getByLabel('Anzeigegruppe 2')).toBeChecked();
-    await expect(gruppe.getByLabel('Anzeigegruppe 1')).not.toBeChecked();
-    await expectNoSeriousA11yViolations(page);
+    await expect(haken).toBeChecked();
   });
 
   test('IT stellt den Einlass je Bereich ein', async ({ page }) => {

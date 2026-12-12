@@ -76,6 +76,8 @@ export interface WegweiserZeile {
   abschalt_bis: string | null;
   abschalt_wochenende: boolean;
   abschalt_verlaengern: boolean;
+  /** Venues whose performances switch on (from 0.73.0). */
+  abschalt_spielstaetten: string[];
   ebenen: EbeneZeile[];
   /** Screens that show this wayfinding view. */
   bildschirme: { id: string; name: string; nummer: number }[];
@@ -118,7 +120,7 @@ const SELECT = `
   SELECT w.id, w.nummer, w.bereich_id, b.name AS bereich, w.name, w.kopf_links, w.kopf_rechts,
          w.abschalt_modus, to_char(w.abschalt_von, 'HH24:MI') AS abschalt_von,
          to_char(w.abschalt_bis, 'HH24:MI') AS abschalt_bis, w.abschalt_wochenende,
-         w.abschalt_verlaengern
+         w.abschalt_verlaengern, w.abschalt_spielstaetten
     FROM wegweiser w JOIN bereiche b ON b.id = w.bereich_id`;
 
 async function ergaenzen(
@@ -602,7 +604,15 @@ export async function setBildschirmWegweiser(
 
 export type WegweiserAbschaltung =
   | { modus: 'gruppe' | 'keine' }
-  | { modus: 'eigen'; aus_ab: string; an_um: string; wochenende: boolean; verlaengern: boolean };
+  | {
+      modus: 'eigen';
+      aus_ab: string;
+      an_um: string;
+      wochenende: boolean;
+      verlaengern: boolean;
+      /** Venues for „Bei Vorstellungen an“, at least one (from 0.73.0). */
+      spielstaetten?: string[];
+    };
 
 /** Text of the shutdown time, e.g. „aus 23:00–07:00, am Wochenende aus“. */
 export function abschaltText(a: {
@@ -610,11 +620,13 @@ export function abschaltText(a: {
   an_um: string;
   wochenende: boolean;
   verlaengern: boolean;
+  spielstaetten?: readonly string[];
 }): string {
+  const orte = a.spielstaetten?.length ? ` (${a.spielstaetten.join(', ')})` : '';
   return [
     `aus ${a.aus_ab}–${a.an_um}`,
     ...(a.wochenende ? ['am Wochenende aus'] : []),
-    ...(a.verlaengern ? ['bei Vorstellungen an'] : []),
+    ...(a.verlaengern ? [`bei Vorstellungen an${orte}`] : []),
   ].join(', ');
 }
 
@@ -631,9 +643,19 @@ export async function setWegweiserAbschaltung(
     throw new InhaltFehler('„Aus ab“ und „An um“ müssen sich unterscheiden.');
   }
   const eigen = a.modus === 'eigen' ? a : null;
+  const orte = eigen?.verlaengern
+    ? [...new Set((eigen.spielstaetten ?? []).map((o) => o.trim()).filter((o) => o !== ''))]
+    : [];
+  if (eigen?.verlaengern && orte.length === 0) {
+    throw new InhaltFehler('Wähle für „Bei Vorstellungen an“ mindestens eine Spielstätte.');
+  }
+  if (orte.length > 50 || orte.some((o) => o.length > 200)) {
+    throw new InhaltFehler('Zu viele oder zu lange Spielstätten.');
+  }
   await c.query(
     `UPDATE wegweiser SET abschalt_modus = $2, abschalt_von = $3, abschalt_bis = $4,
-            abschalt_wochenende = $5, abschalt_verlaengern = $6, geaendert_am = now()
+            abschalt_wochenende = $5, abschalt_verlaengern = $6, abschalt_spielstaetten = $7,
+            geaendert_am = now()
       WHERE id = $1`,
     [
       wegweiserId,
@@ -642,10 +664,11 @@ export async function setWegweiserAbschaltung(
       eigen?.an_um ?? null,
       eigen?.wochenende ?? false,
       eigen?.verlaengern ?? false,
+      orte,
     ],
   );
   await protokoll(c, w, 'wegweiser_abschaltzeit', von, ip, {
     modus: a.modus,
-    ...(eigen ? { zeit: abschaltText(eigen) } : {}),
+    ...(eigen ? { zeit: abschaltText({ ...eigen, spielstaetten: orte }) } : {}),
   });
 }

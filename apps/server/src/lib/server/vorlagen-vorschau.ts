@@ -20,6 +20,8 @@ import { TERMINE_ALLE } from './vorlagen.ts';
 import type { Format } from './vorschau.ts';
 
 /** What the frame shows: one "Fokus" slide of a production or the month. */
+const namen = z.array(z.string().min(1).max(200)).max(50).optional();
+
 export const konfigSchema = z.discriminatedUnion('v', [
   z.strictObject({
     v: z.literal('fokus'),
@@ -27,8 +29,10 @@ export const konfigSchema = z.discriminatedUnion('v', [
     t: z.int().refine((n) => (n >= 0 && n <= 5) || n === TERMINE_ALLE),
     b: z.boolean(),
     s: z.boolean(),
+    /** Venues (from 0.73.0) */
+    o: namen,
   }),
-  z.strictObject({ v: z.literal('monat') }),
+  z.strictObject({ v: z.literal('monat'), o: namen, r: namen }),
 ]);
 export type Konfig = z.infer<typeof konfigSchema>;
 
@@ -47,37 +51,37 @@ export function konfigLesen(text: string): Konfig | null {
   }
 }
 
-/** Whose view: a group (its display groups) or a whole area (those of all its groups). */
+/**
+ * Whose view: a group or a whole area – decides the area (playlists, look). Which dates a
+ * template shows comes from its own venues and divisions (from 0.73.0).
+ */
 export interface Ziel {
   id: string;
   name: string;
   bereich_id: string;
   bereich: string;
   art: 'gruppe' | 'bereich';
-  anzeigegruppen: string[];
 }
 
 /** Areas and groups the person sees (RLS), areas first. */
 export async function vorschauZiele(c: PoolClient, bereiche: readonly string[]): Promise<Ziel[]> {
   const r = await c.query<Ziel>(
     `SELECT b.id, 'Alle Gruppen' AS name, b.id AS bereich_id, b.name AS bereich, 'bereich' AS art,
-            coalesce((SELECT array_agg(DISTINCT x ORDER BY x) FROM gruppen g, unnest(g.anzeigegruppen) x
-                        WHERE g.bereich_id = b.id), '{}') AS anzeigegruppen, 0 AS sortierung
+            0 AS sortierung
        FROM bereiche b WHERE b.id = ANY ($1::uuid[])
      UNION ALL
-     SELECT g.id, g.name, g.bereich_id, b.name, 'gruppe', g.anzeigegruppen, 1
+     SELECT g.id, g.name, g.bereich_id, b.name, 'gruppe', 1
        FROM gruppen g JOIN bereiche b ON b.id = g.bereich_id
       WHERE g.bereich_id = ANY ($1::uuid[])
       ORDER BY bereich, sortierung, name`,
     [bereiche],
   );
-  return r.rows.map(({ id, name, bereich_id, bereich, art, anzeigegruppen }) => ({
+  return r.rows.map(({ id, name, bereich_id, bereich, art }) => ({
     id,
     name,
     bereich_id,
     bereich,
     art,
-    anzeigegruppen,
   }));
 }
 
@@ -100,17 +104,22 @@ interface BlattZeile {
   nachweis: boolean;
 }
 
-async function blaetter(c: PoolClient, ids: string[] | null, ag: string[]): Promise<Blatt[]> {
+async function blaetter(
+  c: PoolClient,
+  ids: string[] | null,
+  orte: readonly string[],
+): Promise<Blatt[]> {
   const r = await c.query<BlattZeile>(
     `SELECT p.id, p.titel, p.untertitel,
             (SELECT min(t.beginn) FROM spielplan_termine t
-              WHERE t.produktion_id = p.id AND t.beginn > now() AND t.anzeigegruppen && $2::text[]) AS naechste,
+              WHERE t.produktion_id = p.id AND t.beginn > now()
+                AND (cardinality($2::text[]) = 0 OR t.spielstaette = ANY ($2::text[]))) AS naechste,
             EXISTS (SELECT 1 FROM spielplan_bilder b WHERE b.produktion_id = p.id AND b.status = 'ok') AS bild,
             coalesce(p.bildnachweis, '') <> '' AS nachweis
        FROM spielplan_produktionen p
       WHERE p.aktiv AND ($1::uuid[] IS NULL OR p.id = ANY ($1::uuid[]))
         AND EXISTS (SELECT 1 FROM spielplan_termine t WHERE t.produktion_id = p.id AND t.beginn > now())`,
-    [ids, ag],
+    [ids, [...orte]],
   );
   return r.rows.map((p) => ({
     id: p.id,
@@ -120,17 +129,17 @@ async function blaetter(c: PoolClient, ids: string[] | null, ag: string[]): Prom
     hinweise: [
       ...(p.bild ? [] : ['Kein Bild aus der API']),
       ...(p.bild && !p.nachweis ? ['Kein Bildnachweis'] : []),
-      ...(p.naechste ? [] : ['Keine Termine in dieser Ansicht (Anzeigegruppen)']),
+      ...(p.naechste ? [] : ['Keine Termine in den gewählten Spielstätten']),
     ],
   }));
 }
 
 /**
- * „Produktion im Fokus“: every production with upcoming performances, those of this view
- * first in the order of their next performance, then the others by title.
+ * „Produktion im Fokus“: every production with upcoming performances, those in the chosen
+ * venues first in the order of their next performance, then the others by title.
  */
-export async function fokusBlaetter(c: PoolClient, ziel: Ziel): Promise<Blatt[]> {
-  const liste = await blaetter(c, null, ziel.anzeigegruppen);
+export async function fokusBlaetter(c: PoolClient, orte: readonly string[]): Promise<Blatt[]> {
+  const liste = await blaetter(c, null, orte);
   return liste.sort(
     (x, y) =>
       (x.naechste ?? '9999').localeCompare(y.naechste ?? '9999') ||
@@ -155,11 +164,13 @@ export async function auswahlBlaetter(
       einstellungen,
     },
     sp,
-    ziel.anzeigegruppen,
   );
   const ids = folien.flatMap((f) => (f.vorlage === 'fokus' ? [f.produktion] : []));
   if (ids.length === 0) return [];
-  const nach = new Map((await blaetter(c, ids, ziel.anzeigegruppen)).map((b) => [b.id, b]));
+  const orte = Array.isArray(einstellungen.spielstaetten)
+    ? einstellungen.spielstaetten.filter((x): x is string => typeof x === 'string')
+    : [];
+  const nach = new Map((await blaetter(c, ids, orte)).map((b) => [b.id, b]));
   return ids.flatMap((id) => nach.get(id) ?? []);
 }
 
@@ -173,12 +184,10 @@ export async function vorlagenManifest(
   format: Format,
   k: Konfig,
 ): Promise<Manifest | null> {
-  const z = await c.query<{ bereich_id: string; anzeigegruppen: string[] }>(
-    `SELECT bereich_id, anzeigegruppen FROM gruppen WHERE id = $1
+  const z = await c.query<{ bereich_id: string }>(
+    `SELECT bereich_id FROM gruppen WHERE id = $1
      UNION ALL
-     SELECT b.id, coalesce((SELECT array_agg(DISTINCT x) FROM gruppen g, unnest(g.anzeigegruppen) x
-                             WHERE g.bereich_id = b.id), '{}')
-       FROM bereiche b WHERE b.id = $1 AND b.id = ANY (app_bereiche())`,
+     SELECT b.id FROM bereiche b WHERE b.id = $1 AND b.id = ANY (app_bereiche())`,
     [zielId],
   );
   const ziel = z.rows[0];
@@ -213,8 +222,15 @@ export async function vorlagenManifest(
       dauer_ms: k.v === 'monat' ? 12_000 : 3_600_000,
       einstellungen:
         k.v === 'fokus'
-          ? { produktion: k.p, termine: k.t, bild: k.b, besetzung: k.s, leer: 'zeigen' }
-          : { leer: 'hinweis' },
+          ? {
+              produktion: k.p,
+              termine: k.t,
+              bild: k.b,
+              besetzung: k.s,
+              leer: 'zeigen',
+              spielstaetten: k.o ?? [],
+            }
+          : { leer: 'hinweis', spielstaetten: k.o ?? [], sparten: k.r ?? [] },
     },
   ];
   bestand.spielplan = await spielplanLaden(
@@ -238,7 +254,7 @@ export async function vorlagenManifest(
     abschalt_bis: null,
     abschalt_wochenende: false,
     abschalt_verlaengern: false,
-    anzeigegruppen: ziel.anzeigegruppen,
+    abschalt_spielstaetten: [],
     einlass_minuten: 60,
     player_version: 'infobildschirme-agent/dev',
     update_ring: 2,

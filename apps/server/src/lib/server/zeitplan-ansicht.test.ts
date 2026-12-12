@@ -26,6 +26,7 @@ const eintrag = (teil: Partial<EintragZeile> = {}): EintragZeile => ({
   datum: null,
   gueltig_ab: null,
   gueltig_bis: null,
+  spielstaetten: [],
   ...teil,
 });
 
@@ -46,7 +47,7 @@ function gp(eintraege: EintragZeile[], teil: Partial<GruppenPlan> = {}): Gruppen
       name: 'Foyer',
       bereich_id: 'b',
       bereich: 'Öffentlich',
-      anzeigegruppen: [],
+      abschalt_spielstaetten: [],
       einlass_minuten: 60,
     },
     plan: {
@@ -147,10 +148,9 @@ describe('Prüfung', () => {
     const sp = eintrag({ id: 'e2', art: 'spielplan', von: null, bis: null });
     const ohne = gp([eintrag(), sp]);
     expect(pruefen(ohne, tage(ohne)).find((x) => x.art === 'spielplan')!.text).toMatch(
-      /keine Anzeigegruppe/,
+      /nennt keine Spielstätte/,
     );
-    const mitGruppe = gp([eintrag(), sp]);
-    mitGruppe.gruppe.anzeigegruppen = ['Anzeigegruppe 1'];
+    const mitGruppe = gp([eintrag(), { ...sp, spielstaetten: ['Spielstätte A'] }]);
     expect(pruefen(mitGruppe, tage(mitGruppe)).find((x) => x.art === 'spielplan')!.text).toMatch(
       /keine passende Vorstellung/,
     );

@@ -59,7 +59,8 @@ export interface BildschirmZeile {
   abschalt_bis: string | null;
   abschalt_wochenende: boolean;
   abschalt_verlaengern: boolean;
-  anzeigegruppen: string[];
+  /** Venues whose performances extend the shutdown time (from 0.73.0; empty = none). */
+  abschalt_spielstaetten: string[];
   /** Admission in minutes before a performance (setting of the area). */
   einlass_minuten: number;
   /** Version reported by the active player („infobildschirme-agent/0.12.0“); null = none yet. */
@@ -82,13 +83,15 @@ export interface EintragZeile {
   datum: string | null;
   gueltig_ab: string | null;
   gueltig_bis: string | null;
+  /** Entries „Bei Vorstellung“: venues that count (from 0.73.0; empty = none). */
+  spielstaetten?: string[];
 }
 
 /** Performance for entries „aus dem Spielplan“; end = start + 3 hours without one. */
 export interface VorstellungZeile {
   beginn: string;
   ende: string;
-  anzeigegruppen: string[];
+  spielstaette: string | null;
 }
 
 interface FolieZeile {
@@ -158,7 +161,6 @@ interface TerminZeile {
   kartenstatus: string | null;
   hinweis: string | null;
   terminart: string | null;
-  anzeigegruppen: string[];
   /** Day of the performance counted from today (0 = today, Europe/Berlin). */
   tag: number;
   /** For the „Monatsspielplan“ (from 0.40.0) */
@@ -295,7 +297,7 @@ export async function bestandLaden(
     `SELECT b.id, b.bereich_id, b.standort_id, b.nummer, b.name, b.ausrichtung, b.drehung, b.aufloesung, b.gruppe_id,
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(g.abschalt_bis, 'HH24:MI') AS abschalt_bis,
-            g.abschalt_wochenende, g.abschalt_verlaengern, g.anzeigegruppen,
+            g.abschalt_wochenende, g.abschalt_verlaengern, g.abschalt_spielstaetten,
             p.version AS player_version, b.update_ring, be.einlass_minuten, b.wegweiser_id
        FROM bildschirme b JOIN gruppen g ON g.id = b.gruppe_id
        JOIN bereiche be ON be.id = b.bereich_id
@@ -308,7 +310,7 @@ export async function bestandLaden(
     : await pool.query<EintragZeile>(
         `SELECT id, gruppe_id, playlist_id, art, modus, tage::int[] AS tage,
             to_char(von, 'HH24:MI') AS von, to_char(bis, 'HH24:MI') AS bis, datum::text AS datum,
-            gueltig_ab::text AS gueltig_ab, gueltig_bis::text AS gueltig_bis
+            gueltig_ab::text AS gueltig_ab, gueltig_bis::text AS gueltig_bis, spielstaetten
        FROM zeitplan_eintraege
       WHERE (gueltig_bis IS NULL OR gueltig_bis >= (now() AT TIME ZONE '${ZEITZONE}')::date - 1)
         AND (datum IS NULL OR datum >= (now() AT TIME ZONE '${ZEITZONE}')::date - 1)
@@ -491,7 +493,7 @@ async function vorstellungenLaden(pool: Pool): Promise<VorstellungZeile[]> {
     `SELECT to_char(t.beginn AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS beginn,
             to_char(coalesce(t.ende, t.beginn + make_interval(hours => $2)) AT TIME ZONE 'UTC',
                     'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ende,
-            t.anzeigegruppen
+            t.spielstaette
        FROM spielplan_termine t JOIN spielplan_produktionen p ON p.id = t.produktion_id
       WHERE p.aktiv
         AND t.beginn >= (date_trunc('day', now() AT TIME ZONE '${ZEITZONE}') AT TIME ZONE '${ZEITZONE}')
@@ -549,7 +551,7 @@ export async function spielplanLaden(
     `SELECT t.auff_nr AS id, t.produktion_id AS produktion,
             to_char(t.beginn AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS beginn,
             to_char(t.ende AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ende,
-            t.spielstaette, t.kartenstatus, t.hinweis, t.terminart, t.anzeigegruppen, t.tag,
+            t.spielstaette, t.kartenstatus, t.hinweis, t.terminart, t.tag,
             t.sparte, t.reihe, t.werbezeile, t.preis_min::text AS preis_min, t.preis_max::text AS preis_max,
             to_char(t.einfuehrung AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS einfuehrung,
             t.einfuehrung_art
@@ -676,6 +678,7 @@ function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
       vorlage: 'monat',
       dauer_ms: Math.min(Math.max(v.dauer_ms, 1000), 3_600_000),
       leer: e.leer === 'ueberspringen' ? 'ueberspringen' : 'hinweis',
+      ...filterFelder(e),
     };
   }
   const dauer_ms = Math.min(Math.max(v.dauer_ms, 1000), 3_600_000);
@@ -697,6 +700,7 @@ function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
       leer: e.leer === 'zeigen' ? 'zeigen' : 'ueberspringen',
       titel: text(e.titel),
       untertitel: text(e.untertitel),
+      ...filterFelder(e, false),
     };
   }
   return {
@@ -707,6 +711,41 @@ function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
     spielstaette: text(e.spielstaette),
     leer: e.leer === 'ueberspringen' ? 'ueberspringen' : 'hinweis',
   };
+}
+
+/** Strings of a stored list setting (venues, divisions); invalid entries dropped. */
+export function namenListe(x: unknown): string[] {
+  return Array.isArray(x)
+    ? [
+        ...new Set(
+          x
+            .filter((y): y is string => typeof y === 'string' && y.trim() !== '')
+            .map((y) => y.trim().slice(0, 200)),
+        ),
+      ].slice(0, 50)
+    : [];
+}
+
+/** Venues (and divisions) a template slide shows (from 0.73.0); only what is chosen. */
+function filterFelder(
+  e: Record<string, unknown>,
+  mitSparten = true,
+): { spielstaetten?: string[]; sparten?: string[] } {
+  const orte = namenListe(e.spielstaetten);
+  const sparten = mitSparten ? namenListe(e.sparten) : [];
+  return {
+    ...(orte.length > 0 ? { spielstaetten: orte } : {}),
+    ...(sparten.length > 0 ? { sparten } : {}),
+  };
+}
+
+/** For players before 0.73.0: the slide's own venue and division filters removed. */
+function ohneFilter(f: VorlageFolie): VorlageFolie {
+  if (f.vorlage === 'heute') return f;
+  const alt = { ...f } as VorlageFolie & { spielstaetten?: string[]; sparten?: string[] };
+  delete alt.spielstaetten;
+  delete alt.sparten;
+  return alt;
 }
 
 /** For players before 0.28.0: at most 5 dates, no cast. */
@@ -732,7 +771,6 @@ function abgeleiteteId(...teile: string[]): string {
 export function auswahlFolien(
   v: VorlageZeile,
   sp: SpielplanBestand | null,
-  anzeigegruppen: string[],
   /** Productions with a running campaign in the screen's group (spec 7.5: no doubles). */
   ohne: ReadonlySet<string> = new Set(),
 ): VorlageFolie[] {
@@ -746,7 +784,6 @@ export function auswahlFolien(
   const tage = typeof e.tage === 'number' ? Math.min(Math.max(e.tage, 1), SPIELPLAN_TAGE) : 30;
   const anzahl =
     typeof e.anzahl === 'number' ? Math.min(Math.max(Math.trunc(e.anzahl), 1), 20) : 10;
-  const gruppen = new Set(anzeigegruppen);
   const sparteVon = new Map(sp.produktionen.map((p) => [p.id, p.sparte]));
   const gewaehlt: string[] = [];
   // termine are ordered by start: the first match per production is its next performance.
@@ -755,7 +792,6 @@ export function auswahlFolien(
     if (t.tag >= tage || gewaehlt.includes(t.produktion) || aus.has(t.produktion)) continue;
     if (ohne.has(t.produktion)) continue;
     if (!sparteVon.has(t.produktion)) continue;
-    if (!t.anzeigegruppen.some((g) => gruppen.has(g))) continue;
     if (orte.size > 0 && (!t.spielstaette || !orte.has(t.spielstaette))) continue;
     const sparte = sparteVon.get(t.produktion);
     if (sparten.size > 0 && (!sparte || !sparten.has(sparte))) continue;
@@ -777,6 +813,7 @@ export function auswahlFolien(
     leer: 'ueberspringen',
     titel: null,
     untertitel: null,
+    ...(orte.size > 0 ? { spielstaetten: [...orte] } : {}),
   }));
 }
 
@@ -824,6 +861,8 @@ export const AB_VERSION = {
   wegweiser: [0, 57, 0],
   /** Other areas sharing the screen (from 0.61.0) */
   mitnutzung: [0, 61, 0],
+  /** Venues per slide, per entry „Bei Vorstellung“ and for the shutdown time (from 0.73.0) */
+  spielstaetten: [0, 73, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -1004,13 +1043,17 @@ export function manifestFuer(
             (v.vorlage === 'heute' || kannBereich(pb, v.vorlage as Funktion)),
         )
         .flatMap((v) => {
+          // Players before 0.73.0 know no venue filter on a slide (they show all dates).
+          const fuer = (f: VorlageFolie) => (kann.spielstaetten ? f : ohneFilter(f));
           if (v.vorlage === 'auswahl') {
-            return auswahlFolien(v, bestand.spielplan, b.anzeigegruppen, mitKampagne).map(
-              (f): [number, Folie] => [v.position, kann.darstellung ? f : ohneDarstellung(f)],
-            );
+            return auswahlFolien(v, bestand.spielplan, mitKampagne).map((f): [number, Folie] => [
+              v.position,
+              kann.darstellung ? fuer(f) : ohneDarstellung(fuer(f)),
+            ]);
           }
-          const f = vorlageFolie(v);
-          if (!f) return [];
+          const roh = vorlageFolie(v);
+          if (!roh) return [];
+          const f = fuer(roh);
           // Older players know no „Monatsspielplan“.
           if (f.vorlage === 'monat' && !kann.monat) return [];
           // Older players know at most 5 dates and no cast.
@@ -1060,12 +1103,13 @@ export function manifestFuer(
       : null;
   const ab =
     eigen === 'keine'
-      ? { von: null, bis: null, wochenende: false, verlaengern: false }
+      ? { von: null, bis: null, wochenende: false, verlaengern: false, spielstaetten: [] }
       : (eigen ?? {
           von: b.abschalt_von,
           bis: b.abschalt_bis,
           wochenende: b.abschalt_wochenende,
           verlaengern: b.abschalt_verlaengern,
+          spielstaetten: b.abschalt_spielstaetten,
         });
   const darstellung =
     kann.darstellung && (spielplan || mitLogo || wegweiser)
@@ -1077,9 +1121,17 @@ export function manifestFuer(
   const notfall = kann.notfall ? notfallFuer(b, bestand.notfaelle ?? []) : null;
   const verlaengern = kann.eintragsarten && ab.verlaengern;
   const ausnahmen = kann.ausnahmen ? ausnahmenFuer(b, bestand.ausnahmen ?? []) : [];
+  // Venues whose performances extend the shutdown time: the group's, or those of a wayfinding
+  // view with its own time (from 0.73.0).
+  const abschaltOrte = verlaengern ? ab.spielstaetten : [];
   const vorstellungen =
     kann.eintragsarten && (verlaengern || eintraege.some((e) => e.modus === 'spielplan'))
-      ? vorstellungenFuer(b, bestand.vorstellungen ?? [])
+      ? vorstellungenFuer(
+          eintraege.filter((e) => ids.has(e.playlist_id)),
+          abschaltOrte,
+          bestand.vorstellungen ?? [],
+          kann.spielstaetten,
+        )
       : null;
   return {
     schema: MANIFEST_SCHEMA,
@@ -1103,9 +1155,12 @@ export function manifestFuer(
             an_um: ab.bis,
             wochenende: ab.wochenende,
             ...(verlaengern ? { verlaengern: true } : {}),
+            ...(verlaengern && kann.spielstaetten ? { spielstaetten: abschaltOrte } : {}),
           }
         : null,
-    zeitplan: eintraege.filter((e) => ids.has(e.playlist_id)).map(eintragFuer),
+    zeitplan: eintraege
+      .filter((e) => ids.has(e.playlist_id))
+      .map((e) => eintragFuer(e, kann.spielstaetten)),
     ...(vorstellungen ? { vorstellungen, einlass_minuten: b.einlass_minuten } : {}),
     ...(ausnahmen.length > 0 ? { ausnahmen } : {}),
     playlists,
@@ -1243,7 +1298,7 @@ export function mitKampagnen(
 }
 
 /** Manifest entry from a stored row (the database checks which fields an art has). */
-function eintragFuer(e: EintragZeile): Manifest['zeitplan'][number] {
+function eintragFuer(e: EintragZeile, mitOrten = false): Manifest['zeitplan'][number] {
   if (e.art === 'sonder') {
     return {
       id: e.id,
@@ -1263,6 +1318,7 @@ function eintragFuer(e: EintragZeile): Manifest['zeitplan'][number] {
       tage: e.tage as Wochentag[],
       gueltig_ab: e.gueltig_ab,
       gueltig_bis: e.gueltig_bis,
+      ...(mitOrten ? { spielstaetten: e.spielstaetten ?? [] } : {}),
     };
   }
   return {
@@ -1298,32 +1354,38 @@ export function ausnahmenFuer(
 }
 
 /**
- * Performances of the screen's display groups (none without a selection, spec 8.1); the
- * same performance at several groups counts once.
+ * Performances for the entries „Bei Vorstellung“ and the extended shutdown time (from 0.73.0:
+ * only in the venues they name; none named = none). Players from 0.73.0 get the venue and
+ * filter per entry; older ones get the union of all named venues. Same time counts once.
  */
 export function vorstellungenFuer(
-  b: Pick<BildschirmZeile, 'anzeigegruppen'>,
+  eintraege: readonly EintragZeile[],
+  abschaltOrte: readonly string[],
   alle: readonly VorstellungZeile[],
-): { beginn: string; ende: string }[] {
-  const gruppen = new Set(b.anzeigegruppen);
+  mitOrt = false,
+): { beginn: string; ende: string; spielstaette?: string | null }[] {
+  const orte = new Set([
+    ...eintraege.filter((e) => e.modus === 'spielplan').flatMap((e) => e.spielstaetten ?? []),
+    ...abschaltOrte,
+  ]);
   const gesehen = new Set<string>();
-  const ergebnis: { beginn: string; ende: string }[] = [];
+  const ergebnis: { beginn: string; ende: string; spielstaette?: string | null }[] = [];
   for (const v of alle) {
-    if (!v.anzeigegruppen.some((g) => gruppen.has(g))) continue;
-    const schluessel = `${v.beginn}|${v.ende}`;
+    if (!v.spielstaette || !orte.has(v.spielstaette)) continue;
+    const schluessel = `${v.beginn}|${v.ende}|${mitOrt ? v.spielstaette : ''}`;
     if (gesehen.has(schluessel)) continue;
     gesehen.add(schluessel);
-    ergebnis.push({ beginn: v.beginn, ende: v.ende });
+    ergebnis.push({
+      beginn: v.beginn,
+      ende: v.ende,
+      ...(mitOrt ? { spielstaette: v.spielstaette } : {}),
+    });
     if (ergebnis.length === MAX_VORSTELLUNGEN) break;
   }
   return ergebnis;
 }
 
-/**
- * Snapshot for the template slides of one screen: performances of its group's display
- * groups (none without a selection, spec 8.1), the productions they and the "Fokus" slides
- * need, images only where a "Fokus" slide shows them. Null without template slides.
- */
+/** Look of the template slides: colours, brand lines, fonts, QR code and logo. */
 function darstellungFuer(
   d: DarstellungBestand | undefined,
   dateien: Map<string, Datei>,
@@ -1347,6 +1409,11 @@ function darstellungFuer(
   };
 }
 
+/**
+ * Snapshot for the template slides of one screen: the performances its slides show (venues and
+ * sections per slide, from 0.73.0), the productions they and the "Fokus" slides need, images
+ * only where a "Fokus" slide shows them. Null without template slides.
+ */
 function spielplanFuer(
   b: BildschirmZeile,
   playlists: Playlist[],
@@ -1365,7 +1432,22 @@ function spielplanFuer(
   ];
   const seiten = playlists.flatMap((p) => p.folien).filter((f) => f.art === 'seite');
   if (vorlagen.length === 0 && !seiten.some(seiteBrauchtSpielplan)) return null;
-  const gruppen = new Set(b.anzeigegruppen);
+  // Performances some slide of this screen shows (from 0.73.0 each slide names its venues
+  // and divisions; a page filters per zone in the player, so it takes all).
+  const sparteVon = new Map((sp?.produktionen ?? []).map((p) => [p.id, p.sparte]));
+  const imFilter = (t: TerminZeile, orte?: string[], sparten?: string[]) =>
+    (!orte?.length || (!!t.spielstaette && orte.includes(t.spielstaette))) &&
+    (!sparten?.length || sparten.includes(t.sparte ?? sparteVon.get(t.produktion) ?? ''));
+  const alle = seiten.some(seiteBrauchtSpielplan);
+  const gezeigt = (t: TerminZeile) =>
+    alle ||
+    vorlagen.some((f) =>
+      f.vorlage === 'fokus'
+        ? f.produktion === t.produktion && imFilter(t, f.spielstaetten)
+        : f.vorlage === 'monat'
+          ? imFilter(t, f.spielstaetten, f.sparten)
+          : !f.spielstaette || t.spielstaette === f.spielstaette,
+    );
   const aufFokus = new Set([
     ...vorlagen.flatMap((f) => (f.vorlage === 'fokus' ? [f.produktion] : [])),
     ...seiten.flatMap(seiteAlleTermine),
@@ -1373,9 +1455,7 @@ function spielplanFuer(
   // Beyond the window only performances of productions on a "Fokus" slide (all upcoming).
   const fenster = vorlagen.some((f) => f.vorlage === 'monat') ? MONAT_TAGE : SPIELPLAN_TAGE;
   const termine = (sp?.termine ?? []).filter(
-    (t) =>
-      t.anzeigegruppen.some((g) => gruppen.has(g)) &&
-      (t.tag < fenster || aufFokus.has(t.produktion)),
+    (t) => gezeigt(t) && (t.tag < fenster || aufFokus.has(t.produktion)),
   );
   const mitBild = new Set([
     ...vorlagen.flatMap((f) => (f.vorlage === 'fokus' && f.bild ? [f.produktion] : [])),

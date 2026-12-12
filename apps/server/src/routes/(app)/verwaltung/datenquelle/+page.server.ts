@@ -7,10 +7,11 @@ import {
   abdeckung,
   abrufAnfordern,
   abrufProtokoll,
-  anzeigegruppen,
   produktionenListe,
   produktionVorschau,
   spielplanStand,
+  terminarten,
+  terminartenSetzen,
 } from '#lib/server/spielplan/lesen.ts';
 import {
   EinstellungFehler,
@@ -43,7 +44,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       stand: await spielplanStand(c),
       protokoll: await abrufProtokoll(c, 20),
       abdeckung: await abdeckung(c),
-      anzeigegruppen: await anzeigegruppen(c),
+      terminarten: await terminarten(c),
       produktionen,
       vorschau: vorschauId ? await produktionVorschau(c, vorschauId) : null,
     };
@@ -97,5 +98,25 @@ export const actions: Actions = {
     const a = requireRight(event.locals, 'verwaltung');
     await mitKontext(a, (c) => abrufAnfordern(c, handelnd(a), clientIp(event)));
     return { toast: 'Abruf angestoßen. Das Ergebnis steht gleich im Abruf-Protokoll.' };
+  },
+
+  // Kinds of performance that never appear (from 0.73.0): a ticked box shows the kind.
+  terminarten: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const fd = await event.request.formData();
+    const bekannt = fd.getAll('bekannt').map(String);
+    const zeigen = new Set(fd.getAll('zeigen').map(String));
+    if (bekannt.length > 200 || bekannt.some((t) => t.length < 1 || t.length > 120)) {
+      return fail(400, { fehler: 'Die Terminarten sind ungültig. Lade die Seite neu.' });
+    }
+    await mitKontext(a, (c) =>
+      terminartenSetzen(
+        c,
+        bekannt.filter((t) => !zeigen.has(t)),
+        handelnd(a),
+        clientIp(event),
+      ),
+    );
+    return { toast: 'Terminarten gespeichert. Der Abruf läuft gleich.' };
   },
 };

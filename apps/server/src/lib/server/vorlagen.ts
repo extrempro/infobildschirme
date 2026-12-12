@@ -24,6 +24,14 @@ const optionalText = (max: number, name: string) =>
     .max(max, `${name} darf höchstens ${max} Zeichen haben.`)
     .transform((v) => (v === '' ? null : v.replace(/\s+/g, ' ')));
 
+/** Lists of the form: trimmed, without empties and doubles. */
+function listeSchema(max: number, name: string) {
+  return z
+    .array(z.string().trim().max(200, `${name}: höchstens 200 Zeichen.`))
+    .max(max, `${name}: höchstens ${max}.`)
+    .transform((l) => [...new Set(l.filter((x) => x !== ''))]);
+}
+
 export const fokusSchema = z.object({
   vorlage: z.literal('fokus'),
   produktion: z.uuid('Wähle eine Produktion.'),
@@ -36,6 +44,8 @@ export const fokusSchema = z.object({
   leer: z.enum(['ueberspringen', 'zeigen'], 'Wähle, was ohne Termine geschieht.'),
   titel: optionalText(120, 'Der eigene Titel'),
   untertitel: optionalText(120, 'Der eigene Untertitel'),
+  /** Only dates in these venues (from 0.73.0); empty or missing = all. */
+  spielstaetten: listeSchema(50, 'Spielstätten').optional(),
 });
 
 const termineSchema = z.coerce
@@ -43,16 +53,11 @@ const termineSchema = z.coerce
   .int()
   .refine((n) => (n >= 0 && n <= 5) || n === TERMINE_ALLE, 'Wähle 0 bis 5 Termine oder „alle“.');
 
-/** Lists of the form: trimmed, without empties and doubles. */
-const liste = (max: number, name: string) =>
-  z
-    .array(z.string().trim().max(200, `${name}: höchstens 200 Zeichen.`))
-    .max(max, `${name}: höchstens ${max}.`)
-    .transform((l) => [...new Set(l.filter((x) => x !== ''))]);
+const liste = listeSchema;
 
 /**
- * Automatic selection (spec 7.4): per screen the next productions of its display groups that
- * match venue and division in the window, one "Fokus" slide each, built with the manifest.
+ * Automatic selection (spec 7.4): the next productions that match venue and division in the
+ * window, one "Fokus" slide each, built with the manifest.
  */
 export const auswahlSchema = z.object({
   vorlage: z.literal('auswahl'),
@@ -73,12 +78,16 @@ export const auswahlSchema = z.object({
 });
 
 /**
- * „Monatsspielplan“ (spec 7.4): performances of the display groups to the end of the month.
+ * „Monatsspielplan“ (spec 7.4): performances in the chosen venues and divisions to the end of
+ * the month.
  * The display time of the slide counts per page.
  */
 export const monatSchema = z.object({
   vorlage: z.literal('monat'),
   leer: z.enum(['hinweis', 'ueberspringen'], 'Wähle, was ohne Vorstellungen geschieht.'),
+  /** Only these venues and divisions (from 0.73.0); empty or missing = all. */
+  spielstaetten: liste(50, 'Spielstätten').optional(),
+  sparten: liste(50, 'Sparten').optional(),
 });
 
 export const vorlageSchema = z.discriminatedUnion('vorlage', [
@@ -91,6 +100,7 @@ export type VorlageEinstellungen = z.infer<typeof vorlageSchema>;
 /** Reads the settings from the form of the template page. */
 export function ausFormular(art: VorlageArt, form: FormData): VorlageEinstellungen {
   const wert = (n: string) => String(form.get(n) ?? '');
+  const alle = (n: string) => form.getAll(n).map((x) => String(x));
   if (art === 'fokus') {
     return fokusSchema.parse({
       vorlage: 'fokus',
@@ -101,10 +111,10 @@ export function ausFormular(art: VorlageArt, form: FormData): VorlageEinstellung
       leer: wert('leer'),
       titel: wert('titel'),
       untertitel: wert('untertitel'),
+      spielstaetten: alle('spielstaetten'),
     });
   }
   if (art === 'auswahl') {
-    const alle = (n: string) => form.getAll(n).map((x) => String(x));
     return auswahlSchema.parse({
       vorlage: 'auswahl',
       spielstaetten: alle('spielstaetten'),
@@ -117,7 +127,12 @@ export function ausFormular(art: VorlageArt, form: FormData): VorlageEinstellung
       besetzung: form.get('besetzung') === 'ja',
     });
   }
-  return monatSchema.parse({ vorlage: 'monat', leer: wert('leer') });
+  return monatSchema.parse({
+    vorlage: 'monat',
+    leer: wert('leer'),
+    spielstaetten: alle('spielstaetten'),
+    sparten: alle('sparten'),
+  });
 }
 
 /** Stored settings as form values (with defaults for missing ones). */
@@ -140,6 +155,8 @@ export function formularWerte(art: VorlageArt, e: Record<string, unknown> = {}) 
     anzahl: 10,
     tage: 30,
     ausschliessen: [] as string[],
+    /** Venues taken over from the former display groups, not yet confirmed (from 0.73.0). */
+    pruefen: e.pruefen === true,
   };
   if (art === 'fokus') {
     return {
@@ -148,6 +165,7 @@ export function formularWerte(art: VorlageArt, e: Record<string, unknown> = {}) 
       leer: e.leer === 'zeigen' ? 'zeigen' : 'ueberspringen',
       titel: text(e.titel),
       untertitel: text(e.untertitel),
+      spielstaetten: texte(e.spielstaetten),
     };
   }
   if (art === 'auswahl') {
@@ -164,6 +182,8 @@ export function formularWerte(art: VorlageArt, e: Record<string, unknown> = {}) 
     return {
       ...grund,
       leer: e.leer === 'ueberspringen' ? 'ueberspringen' : 'hinweis',
+      spielstaetten: texte(e.spielstaetten),
+      sparten: texte(e.sparten),
     };
   }
   return {

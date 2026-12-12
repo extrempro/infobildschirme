@@ -103,6 +103,14 @@ export function kommende(m: Manifest, jetzt: Date): SpielplanTermin[] {
     .sort((a, b) => a.beginn.localeCompare(b.beginn) || a.id.localeCompare(b.id));
 }
 
+/**
+ * Filter of a slide (from 0.73.0): without a list or with an empty one everything counts,
+ * otherwise only the listed names.
+ */
+export function passt(liste: readonly string[] | undefined, wert: string | null | undefined) {
+  return !liste || liste.length === 0 || (!!wert && liste.includes(wert));
+}
+
 /** Stable pick from the colours for a production: same on every screen and every round. */
 export function farbeFuer(farben: readonly string[], produktion: string): string | null {
   if (farben.length === 0) return null;
@@ -131,7 +139,9 @@ export function kopfFuer(
 export function fokusDaten(m: Manifest, f: FokusFolie, jetzt: Date): FokusDaten | null {
   const p = m.spielplan?.produktionen.find((x) => x.id === f.produktion);
   if (!p) return null;
-  const alle = kommende(m, jetzt).filter((t) => t.produktion === p.id);
+  const alle = kommende(m, jetzt).filter(
+    (t) => t.produktion === p.id && passt(f.spielstaetten, t.spielstaette),
+  );
   if (alle.length === 0 && f.leer === 'ueberspringen') return null;
   const zone = m.bildschirm.zeitzone;
   const termine = alle.slice(0, f.termine);
@@ -293,6 +303,7 @@ export function monatDaten(m: Manifest, f: MonatFolie, jetzt: Date): MonatDaten 
   const zeilen = kommende(m, jetzt).flatMap((t): MonatZeile[] => {
     const p = produktionen.get(t.produktion);
     if (!p) return [];
+    if (!passt(f.spielstaetten, t.spielstaette) || !passt(f.sparten, p.sparte)) return [];
     const b = new Date(t.beginn);
     const z = { ...teile(b, zone), tag: iso.format(b) };
     if (z.tag > reserve) return [];

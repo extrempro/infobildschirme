@@ -143,9 +143,10 @@ Nach Verbindungsabbruch verbindet der Agent mit wachsender Pause neu (1 s bis 5 
 | `schema` | `1` |
 | `bildschirm` | `id`, `kuerzel` (`S-01`), `name`, `ausrichtung` (`quer`/`hoch`), `aufloesung` (`breite`, `hoehe` in Pixeln, bei hoch gedreht), `zeitzone` (`Europe/Berlin`) |
 | `layout` | Etappe 1: `{"art":"vollbild","zonen":[{"id":"haupt"}]}` |
-| `abschaltzeit` | `{"aus_ab":"23:00","an_um":"06:00","wochenende":false}` oder `null`; ab 0.21.0 optional `"verlaengern":true` (bei Vorstellungen ab Einlass bis 30 Minuten nach Ende an) |
+| `abschaltzeit` | `{"aus_ab":"23:00","an_um":"06:00","wochenende":false}` oder `null`; ab 0.21.0 optional `"verlaengern":true` (bei Vorstellungen ab Einlass bis 30 Minuten nach Ende an); ab 0.73.0 dazu `spielstaetten` (nur deren Vorstellungen zählen) |
 | `zeitplan` | Standard-Einträge: `id`, `art` `"standard"`, `modus` `"fest"`, `playlist_id`, `tage` (1 = Montag … 7 = Sonntag), `von`, `bis` (`HH:MM`, `bis` auch `24:00`; Ende vor Beginn = über Mitternacht), `gueltig_ab`, `gueltig_bis` (`JJJJ-MM-TT` oder `null`). Ab 0.21.0 außerdem `modus` `"spielplan"` (ohne `von`/`bis`) und Sonder-Einträge: `id`, `art` `"sonder"`, `playlist_id`, `datum`, `von`, `bis` (am selben Tag) |
-| `vorstellungen` | optional, ab 0.21.0: `beginn`, `ende` (ISO 8601) der Vorstellungen der Anzeigegruppen dieser Gruppe, ab gestern; ohne Ende in der API 3 Stunden |
+| `vorstellungen` | optional, ab 0.21.0: `beginn`, `ende` (ISO 8601) der Vorstellungen in den Spielstätten der Einträge „Bei Vorstellung“ und der verlängerten Abschaltzeit (bis 0.72: der Anzeigegruppen der Gruppe), ab gestern; ohne Ende in der API 3 Stunden; ab 0.73.0 zusätzlich `spielstaette` |
+| Filter je Folie (ab 0.73.0) | Einträge `"modus":"spielplan"` tragen `spielstaetten`; Vorlagen-Folien `fokus` tragen optional `spielstaetten`, `monat` optional `spielstaetten` und `sparten` (fehlt oder leer = alle). Ältere Player bekommen diese Felder nicht |
 | `einlass_minuten` | optional, ab 0.21.0: Einlass vor Beginn (Einstellung des Bereichs) |
 | `ausnahmen` | optional, ab 0.22.0: `id`, `von`, `bis` (`JJJJ-MM-TT`, ganze Tage), `wirkung` (`aus`/`rueckfall`/`wochenplan`), `gruppe` (nur für die Gruppe dieses Bildschirms; geht einer für den Bereich vor) |
 | `playlists` | `id`, `name`, `folien`: `id`, `art` (`bild`/`video`), `dauer_ms`, `datei` (SHA-256 der Fassung für diese Ausrichtung); ab 0.38.0 auch `art` `"kampagne"` mit `kampagne` (ID in `kampagnen`) statt `datei` |

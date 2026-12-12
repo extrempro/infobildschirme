@@ -11,7 +11,12 @@ import {
   updateVorlage,
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
-import { produktionenFuerVorlage, sparten, spielstaetten } from '#lib/server/spielplan/lesen.ts';
+import {
+  produktionenFuerVorlage,
+  sparten,
+  spielstaetten,
+  termineJeOrt,
+} from '#lib/server/spielplan/lesen.ts';
 import {
   AUSWAHL_MAX,
   AUSWAHL_TAGE,
@@ -64,6 +69,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     produktionen: await produktionenFuerVorlage(c),
     spielstaetten: await spielstaetten(c),
     sparten: await sparten(c),
+    jeOrt: await termineJeOrt(c),
   }));
   if (!d.p) error(404, 'Diese Playlist gibt es nicht.');
   if (folie && !d.v) error(404, 'Diese Folie gibt es nicht.');
@@ -78,6 +84,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     produktionen: d.produktionen,
     spielstaetten: d.spielstaetten,
     sparten: d.sparten,
+    jeOrt: d.jeOrt,
     auswahlTage: AUSWAHL_TAGE,
     auswahlMax: AUSWAHL_MAX,
   };

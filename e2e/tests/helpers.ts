@@ -24,6 +24,18 @@ export async function logout(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Du bist abgemeldet' })).toBeVisible();
 }
 
+/**
+ * IT creates a group (from 0.73.0 behind „Gruppe anlegen“); the new group page opens.
+ */
+export async function gruppeAnlegenSeite(page: Page, name: string, bereich: string): Promise<void> {
+  await page.goto('/bildschirme/gruppen');
+  await page.getByRole('button', { name: 'Gruppe anlegen' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: bereich });
+  await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+}
+
 export function uniqueEmail(prefix: string, project: string): string {
   return `${prefix}-${project}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
 }

@@ -278,13 +278,13 @@ export interface GruppeZeile {
   name: string;
   bereich_id: string;
   bildschirme: number;
-  /** Display groups of the Spielplan-API this group shows (spec 8.2). */
-  anzeigegruppen: string[];
+  /** Short note for the group list and page (from 0.73.0). */
+  beschreibung: string | null;
 }
 
 export async function listGruppenMitAnzahl(c: PoolClient): Promise<GruppeZeile[]> {
   const { rows } = await c.query<GruppeZeile>(
-    `SELECT g.id, g.name, g.bereich_id, g.anzeigegruppen,
+    `SELECT g.id, g.name, g.bereich_id, g.beschreibung,
             (SELECT count(*)::int FROM bildschirme b WHERE b.gruppe_id = g.id AND b.ausgemustert_am IS NULL) AS bildschirme
        FROM gruppen g ORDER BY lower(g.name)`,
   );
@@ -296,7 +296,7 @@ export async function createGruppe(
   input: { name: string; bereichId: string },
   von: Handelnd,
   ip: string | null,
-): Promise<void> {
+): Promise<string> {
   try {
     const { rows } = await c.query<{ id: string }>(
       'INSERT INTO gruppen (bereich_id, name) VALUES ($1, $2) RETURNING id',
@@ -312,12 +312,58 @@ export async function createGruppe(
       details: { name: input.name },
       ip,
     });
+    return rows[0]!.id;
   } catch (err) {
     if ((err as { code?: string }).code === '23505') {
       throw new BildschirmFehler('In diesem Bereich gibt es schon eine Gruppe mit diesem Namen.');
     }
     throw err;
   }
+}
+
+export const GRUPPE_NAME_MAX = 80;
+export const GRUPPE_BESCHREIBUNG_MAX = 200;
+
+/** Renames a group and sets its description (group page, from 0.73.0). */
+export async function updateGruppe(
+  c: PoolClient,
+  id: string,
+  input: { name: string; beschreibung: string | null },
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const vorher = await c.query<{ name: string; beschreibung: string | null; bereich_id: string }>(
+    'SELECT name, beschreibung, bereich_id FROM gruppen WHERE id = $1',
+    [id],
+  );
+  const alt = vorher.rows[0];
+  if (!alt) throw new BildschirmFehler('Diese Gruppe gibt es nicht mehr.');
+  if (alt.name === input.name && alt.beschreibung === input.beschreibung) return;
+  try {
+    await c.query('UPDATE gruppen SET name = $2, beschreibung = $3 WHERE id = $1', [
+      id,
+      input.name,
+      input.beschreibung,
+    ]);
+  } catch (err) {
+    if ((err as { code?: string }).code === '23505') {
+      throw new BildschirmFehler('In diesem Bereich gibt es schon eine Gruppe mit diesem Namen.');
+    }
+    throw err;
+  }
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: alt.bereich_id,
+    modul: 'bildschirme',
+    aktion: 'gruppe_bearbeitet',
+    objekt: id,
+    ergebnis: 'ok',
+    details: {
+      vorher: { name: alt.name, beschreibung: alt.beschreibung },
+      nachher: input,
+    },
+    ip,
+  });
 }
 
 export async function deleteGruppe(c: PoolClient, id: string, von: Handelnd, ip: string | null) {

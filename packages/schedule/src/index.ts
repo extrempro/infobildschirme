@@ -29,6 +29,8 @@ export interface Abschaltzeit {
    * missing = no.
    */
   verlaengern?: boolean;
+  /** Only performances in these venues extend it (from 0.73.0); missing = all. */
+  spielstaetten?: string[];
 }
 
 /** Standard entry with fixed times (spec 9.1). */
@@ -58,6 +60,8 @@ export interface SpielplanEintrag {
   tage: Wochentag[];
   gueltig_ab: string | null;
   gueltig_bis: string | null;
+  /** Only performances in these venues count (from 0.73.0); missing = all. */
+  spielstaetten?: string[];
 }
 
 /** Special entry on one date, also in the shutdown time (spec 9.1, 9.2 step 2). */
@@ -79,6 +83,15 @@ export interface Vorstellung {
   beginn: string;
   /** End; the server fills in 3 hours after the start when the API has none. */
   ende: string;
+  /** Venue (from 0.73.0); needed when entries or the shutdown time name venues. */
+  spielstaette?: string | null;
+}
+
+/** Whether a performance counts for a list of venues (missing list = all, from 0.73.0). */
+export function zaehlt(v: Vorstellung, spielstaetten: readonly string[] | undefined): boolean {
+  return (
+    spielstaetten === undefined || (!!v.spielstaette && spielstaetten.includes(v.spielstaette))
+  );
 }
 
 /** Admission before the start when the area sets none (decision 12/2026). */
@@ -151,7 +164,9 @@ export function aufloesen(plan: Plan, zeitpunkt: Date): Ergebnis {
       plan.abschaltzeit.verlaengern === true &&
       vorstellungen.some(
         (v) =>
-          t >= Date.parse(v.beginn) - einlass && t < Date.parse(v.ende) + NACHLAUF_MINUTEN * 60_000,
+          zaehlt(v, plan.abschaltzeit!.spielstaetten) &&
+          t >= Date.parse(v.beginn) - einlass &&
+          t < Date.parse(v.ende) + NACHLAUF_MINUTEN * 60_000,
       );
     if (!verlaengert) return { art: 'aus', grund: 'abschaltzeit' };
   }
@@ -318,6 +333,7 @@ export function aktiverSpielplanEintrag(plan: Plan, zeitpunkt: Date): SpielplanE
     const passend = eintraege
       .filter(
         (e) =>
+          zaehlt(v, e.spielstaetten) &&
           e.tage.includes(start.tag) &&
           (!e.gueltig_ab || start.datum >= e.gueltig_ab) &&
           (!e.gueltig_bis || start.datum <= e.gueltig_bis),

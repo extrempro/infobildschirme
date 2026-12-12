@@ -2,23 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { naechstePremiere, seiteFolie, seitenProduktionen, type SeitenBestand } from './seiten.ts';
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const premiere = (n: number, beginn: string, sparte: string | null, gruppen: string[]) => ({
+const premiere = (n: number, beginn: string, sparte: string | null) => ({
   produktion: ID(n),
   beginn,
   sparte,
-  anzeigegruppen: gruppen,
 });
 
 describe('naechstePremiere', () => {
   const liste = [
-    premiere(1, '2027-02-01T19:00:00+01:00', 'Sparte A', ['Anzeigegruppe 2']),
-    premiere(2, '2027-03-01T19:00:00+01:00', 'Sparte B', ['Anzeigegruppe 1']),
-    premiere(3, '2027-05-01T19:00:00+02:00', 'Sparte A', ['Anzeigegruppe 1']),
+    premiere(1, '2027-02-01T19:00:00+01:00', 'Sparte A'),
+    premiere(2, '2027-03-01T19:00:00+01:00', 'Sparte B'),
+    premiere(3, '2027-05-01T19:00:00+02:00', 'Sparte A'),
   ];
-  it('nimmt die erste Premiere der eigenen Anzeigegruppen, wahlweise einer Sparte', () => {
-    expect(naechstePremiere(liste, ['Anzeigegruppe 1'], null)?.produktion).toBe(ID(2));
-    expect(naechstePremiere(liste, ['Anzeigegruppe 1'], ' sparte a ')?.produktion).toBe(ID(3));
-    expect(naechstePremiere(liste, ['Anzeigegruppe 9'], null)).toBeNull();
+  it('nimmt die erste Premiere, wahlweise einer Sparte', () => {
+    expect(naechstePremiere(liste, null)?.produktion).toBe(ID(1));
+    expect(naechstePremiere(liste, ' sparte b ')?.produktion).toBe(ID(2));
+    expect(naechstePremiere(liste, 'Sparte Z')).toBeNull();
+    expect(naechstePremiere([], null)).toBeNull();
   });
 });
 
@@ -36,10 +36,10 @@ describe('seiteFolie', () => {
         dauer_ms: 31_000,
       },
     ],
-    premieren: [premiere(5, '2027-04-01T19:00:00+02:00', null, ['Anzeigegruppe 1'])],
+    premieren: [premiere(5, '2027-04-01T19:00:00+02:00', null)],
   });
   const kann = { seiten: true, vorlagen: true };
-  const b = { ausrichtung: 'quer' as const, anzeigegruppen: ['Anzeigegruppe 1'] };
+  const b = { ausrichtung: 'quer' as const };
 
   it('nimmt bei einem Video dessen Länge', () => {
     const s = bestand([{ art: 'medium', medium: ID(70) }]);
@@ -53,9 +53,9 @@ describe('seiteFolie', () => {
     expect(seiteFolie(s.seiten[0]!, s, b, new Map(), kann)).toMatchObject({
       zonen: [{ baustein: 'premiere', produktion: ID(5), beginn: '2027-04-01T19:00:00+02:00' }],
     });
-    expect(
-      seiteFolie(s.seiten[0]!, s, { ...b, anzeigegruppen: [] }, new Map(), kann),
-    ).toMatchObject({ zonen: [{ baustein: 'premiere', produktion: null, beginn: null }] });
+    expect(seiteFolie(s.seiten[0]!, { ...s, premieren: [] }, b, new Map(), kann)).toMatchObject({
+      zonen: [{ baustein: 'premiere', produktion: null, beginn: null }],
+    });
     expect(seitenProduktionen(s)).toEqual([ID(5)]);
   });
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import OrteWahl from '#lib/components/OrteWahl.svelte';
   import { lage } from '#lib/lage.ts';
   import Pfad from '#lib/components/Pfad.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
@@ -28,7 +29,7 @@
   const HINWEIS: Record<Art, string> = {
     fest: 'An den gewählten Tagen. Ein Ende vor dem Beginn läuft über Mitternacht, 00:00 ist Mitternacht.',
     spielplan:
-      'An den gewählten Tagen mit Vorstellung der Anzeigegruppen dieser Gruppe: ab Einlass bis zum Vorstellungsende. Ohne Vorstellung gilt der übrige Zeitplan.',
+      'An den gewählten Tagen mit Vorstellung in den gewählten Spielstätten: ab Einlass bis zum Vorstellungsende. Ohne Vorstellung gilt der übrige Zeitplan.',
     sonder:
       'Nur an diesem Datum, auch in der Abschaltzeit. Geht vor allen anderen Einträgen. 00:00 als Ende ist Mitternacht.',
   };
@@ -80,7 +81,7 @@
     e.art === 'sonder' && e.datum
       ? `Nur ${kalenderText(e.datum)} · ${zeitText(e.von!, e.bis!)}`
       : e.art === 'spielplan'
-        ? `${tageText(e.tage ?? [])} mit Vorstellung · Einlass bis Ende`
+        ? `${tageText(e.tage ?? [])} bei Vorstellung in ${e.spielstaetten.length ? e.spielstaetten.join(', ') : '– (keine Spielstätte)'} · Einlass bis Ende`
         : `${tageText(e.tage ?? [])} · ${zeitText(e.von!, e.bis!)}`;
 
   let abschaltOffen = $state(false);
@@ -89,11 +90,18 @@
   });
   // svelte-ignore state_referenced_locally
   let abschaltModus: 'keine' | 'zeit' = $state(data.abschaltzeit ? 'zeit' : 'keine');
+  // svelte-ignore state_referenced_locally
+  let verlaengern = $state(data.abschaltzeit?.verlaengern ?? false);
 
   const az = $derived(data.abschaltzeit);
   const abschaltText = $derived(
     az
-      ? [az.wochenende ? 'Am Wochenende aus' : null, az.verlaengern ? 'bei Vorstellungen an' : null]
+      ? [
+          az.wochenende ? 'Am Wochenende aus' : null,
+          az.verlaengern
+            ? `bei Vorstellungen an (${(az.spielstaetten ?? []).join(', ') || 'keine Spielstätte'})`
+            : null,
+        ]
           .filter(Boolean)
           .join(' · ')
       : '',
@@ -246,6 +254,17 @@
             {:else}
               <TageWahl id="eintrag" wert={werte.tage_wahl} tage={werte.tage} />
             {/if}
+            {#if art === 'spielplan'}
+              <OrteWahl
+                id="eintrag-orte"
+                name="spielstaette"
+                legende="Vorstellungen in"
+                orte={data.orte}
+                gewaehlt={werte.spielstaetten}
+                hinweis="Nur Vorstellungen dieser Spielstätten zählen. Mindestens eine."
+                fehler={fehlerAm('spielstaette')}
+              />
+            {/if}
             {#if art !== 'spielplan'}
               <div class="sg-field" class:sg-field--error={fehlerAm('von')}>
                 <label class="sg-field__label" for="von">Von</label>
@@ -277,9 +296,6 @@
           </div>
           <p class="sg-meta" id="eintrag-hinweis">
             {HINWEIS[art]}
-            {#if art === 'spielplan' && data.gruppe.anzeigegruppen.length === 0}
-              Diese Gruppe zeigt noch keine Anzeigegruppe der Spielplan-API.
-            {/if}
             Die Woche unten zeigt den Eintrag gestrichelt.
           </p>
           {#if eintragFehler}
@@ -503,9 +519,22 @@
               Am Wochenende aus
             </label>
             <label class="haken">
-              <input type="checkbox" name="verlaengern" checked={az?.verlaengern ?? false} />
+              <input type="checkbox" name="verlaengern" bind:checked={verlaengern} />
               Bei Vorstellungen an
             </label>
+            {#if verlaengern}
+              <OrteWahl
+                id="abschalt-orte"
+                name="abschalt_spielstaette"
+                legende="Vorstellungen in"
+                orte={data.orte}
+                gewaehlt={az?.spielstaetten ?? []}
+                hinweis="Nur Vorstellungen dieser Spielstätten schalten die Bildschirme ein."
+                fehler={abschaltFehler?.feld === 'abschalt_spielstaette'
+                  ? abschaltFehler.fehler
+                  : null}
+              />
+            {/if}
           {/if}
           <p class="sg-meta" id="abschalt-hinweis">
             In der Abschaltzeit sind die Bildschirme aus. „Bei Vorstellungen an“: ab Einlass bis 30
@@ -526,6 +555,7 @@
               onclick={() => {
                 abschaltOffen = false;
                 abschaltModus = data.abschaltzeit ? 'zeit' : 'keine';
+                verlaengern = data.abschaltzeit?.verlaengern ?? false;
               }}
             >
               <Icon name="x" />Abbrechen

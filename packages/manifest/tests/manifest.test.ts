@@ -131,6 +131,61 @@ describe('manifestPruefen', () => {
     expect(plan.abschaltzeit?.verlaengern).toBe(true);
   });
 
+  it('accepts venues at entries, shutdown time, performances and slides (0.73.0)', () => {
+    const b = beispiel();
+    const playlist_id = b.zeitplan[0]!.playlist_id;
+    const orte = ['Spielstätte A'];
+    const m = manifestPruefen({
+      ...b,
+      abschaltzeit: {
+        aus_ab: '23:00',
+        an_um: '06:00',
+        wochenende: false,
+        verlaengern: true,
+        spielstaetten: orte,
+      },
+      zeitplan: [
+        {
+          id: '00000000-0000-4000-8000-0000000000e2',
+          art: 'standard',
+          modus: 'spielplan',
+          playlist_id,
+          tage: [5, 6],
+          gueltig_ab: null,
+          gueltig_bis: null,
+          spielstaetten: orte,
+        },
+      ],
+      vorstellungen: [
+        {
+          beginn: '2027-01-15T18:30:00.000Z',
+          ende: '2027-01-15T21:30:00.000Z',
+          spielstaette: 'Spielstätte A',
+        },
+      ],
+    });
+    const plan = planAus(m);
+    expect(plan.abschaltzeit?.spielstaetten).toEqual(orte);
+    expect(plan.eintraege[0]).toMatchObject({ spielstaetten: orte });
+    expect(plan.vorstellungen[0]!.spielstaette).toBe('Spielstätte A');
+    // a list is bounded and holds no empty names
+    expect(() =>
+      manifestPruefen({
+        ...m,
+        abschaltzeit: { ...m.abschaltzeit!, spielstaetten: [''] },
+      }),
+    ).toThrow();
+    expect(() =>
+      manifestPruefen({
+        ...m,
+        abschaltzeit: {
+          ...m.abschaltzeit!,
+          spielstaetten: Array.from({ length: 51 }, (_, i) => `Ort ${i}`),
+        },
+      }),
+    ).toThrow();
+  });
+
   it('rejects mixed fields of the entry kinds and an admission out of range', () => {
     const b = beispiel();
     const playlist_id = b.zeitplan[0]!.playlist_id;

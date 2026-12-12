@@ -1,6 +1,8 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { istUhrzeit } from '@infobildschirme/schedule';
 import { z } from 'zod';
+import { spielstaetten } from '#lib/server/spielplan/lesen.ts';
+import { orteAusFormular } from '#lib/server/zeitplan-formular.ts';
 import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import {
   createEintraege,
@@ -23,9 +25,10 @@ function playlistId(params: { id: string }): string {
 export const load: PageServerLoad = async ({ locals, params }) => {
   const a = requireRight(locals, 'inhalte');
   const id = playlistId(params);
-  const { p, gruppen } = await mitInhaltsKontext(a, async (c) => ({
+  const { p, gruppen, orte } = await mitInhaltsKontext(a, async (c) => ({
     p: await getPlaylist(c, id),
     gruppen: await listZeitplaene(c),
+    orte: await spielstaetten(c),
   }));
   if (!p) error(404, 'Diese Playlist gibt es nicht.');
   return {
@@ -36,8 +39,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
         id: g.id,
         name: g.name,
         bildschirme: g.bildschirmNamen,
-        anzeigegruppen: g.anzeigegruppen.length,
       })),
+    orte,
   };
 };
 
@@ -56,6 +59,7 @@ export const actions: Actions = {
       datum: String(form.get('datum') ?? ''),
       tage_wahl: String(form.get('tage_wahl') ?? 'taeglich'),
       tage: form.getAll('tag').map(Number),
+      spielstaetten: orteAusFormular(form),
     };
     const falsch = (feld: string, fehler: string) => fail(400, { werte, feld, fehler });
     if (gruppen.length === 0) return falsch('gruppe', 'Wähle mindestens eine Gruppe.');
@@ -74,7 +78,10 @@ export const actions: Actions = {
       const tage = tageAusFormular(form);
       if ('fehler' in tage) return falsch('tage', tage.fehler);
       if (art === 'spielplan') {
-        eintrag = { playlistId: id, art, tage };
+        if (werte.spielstaetten.length === 0) {
+          return falsch('spielstaette', 'Wähle mindestens eine Spielstätte.');
+        }
+        eintrag = { playlistId: id, art, tage, spielstaetten: werte.spielstaetten };
       } else {
         if (!istUhrzeit(werte.von)) return falsch('von', 'Gib den Beginn als Uhrzeit ein.');
         if (!istUhrzeit(werte.bis)) return falsch('bis', 'Gib das Ende als Uhrzeit ein.');

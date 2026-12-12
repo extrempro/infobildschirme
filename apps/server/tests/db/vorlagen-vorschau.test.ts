@@ -27,7 +27,7 @@ beforeAll(async () => {
   intern = b.rows.find((r) => r.kuerzel === 'intern')!.id;
   gruppe = (
     await db.owner.query<{ id: string }>(
-      "INSERT INTO gruppen (bereich_id, name, anzeigegruppen) VALUES ($1, 'Foyer', '{Anzeigegruppe 1}') RETURNING id",
+      "INSERT INTO gruppen (bereich_id, name) VALUES ($1, 'Foyer') RETURNING id",
       [oeffentlich],
     )
   ).rows[0]!.id;
@@ -39,9 +39,9 @@ beforeAll(async () => {
   x = p.rows.find((r) => r.titel === 'Produktion X')!.id;
   y = p.rows.find((r) => r.titel === 'Produktion Y')!.id;
   await db.owner.query(
-    `INSERT INTO spielplan_termine (auff_nr, produktion_id, beginn, spielstaette, anzeigegruppen)
-     VALUES ('v1', $1, now() + interval '5 days', 'Spielstätte A', '{Anzeigegruppe 1}'),
-            ('v2', $2, now() + interval '2 days', 'Spielstätte A', '{Anzeigegruppe 2}')`,
+    `INSERT INTO spielplan_termine (auff_nr, produktion_id, beginn, spielstaette)
+     VALUES ('v1', $1, now() + interval '5 days', 'Spielstätte A'),
+            ('v2', $2, now() + interval '2 days', 'Spielstätte B')`,
     [x, y],
   );
 });
@@ -57,23 +57,21 @@ describe('Vorlagen durchspielen', () => {
       ['bereich', 'Alle Gruppen'],
       ['gruppe', 'Foyer'],
     ]);
-    expect(z[0]!.anzeigegruppen).toEqual(['Anzeigegruppe 1']);
     expect(await im(intern, (c) => vorschauZiele(c, [intern]))).toEqual([
-      expect.objectContaining({ art: 'bereich', anzeigegruppen: [] }),
+      expect.objectContaining({ art: 'bereich', name: 'Alle Gruppen' }),
     ]);
   });
 
-  it('blättert erst durch die Produktionen dieser Ansicht, mit Hinweisen', async () => {
-    const ziel = (await im(oeffentlich, (c) => vorschauZiele(c, [oeffentlich]))).find(
-      (v) => v.art === 'gruppe',
-    )!;
-    const l = await im(oeffentlich, (c) => fokusBlaetter(c, ziel));
-    expect(l.map((b) => b.titel)).toEqual(['Produktion X', 'Produktion Y']);
-    expect(l[0]!.hinweise).toEqual(['Kein Bild aus der API']);
-    expect(l[1]!.hinweise).toEqual([
-      'Kein Bild aus der API',
-      'Keine Termine in dieser Ansicht (Anzeigegruppen)',
+  it('blättert durch die Produktionen, Hinweis bei Spielstätten ohne Termine (0.73.0)', async () => {
+    const alle = await im(oeffentlich, (c) => fokusBlaetter(c, []));
+    expect(alle.map((b) => b.titel)).toEqual(['Produktion Y', 'Produktion X']);
+    expect(alle.map((b) => b.hinweise)).toEqual([
+      ['Kein Bild aus der API'],
+      ['Kein Bild aus der API'],
     ]);
+    const nurA = await im(oeffentlich, (c) => fokusBlaetter(c, ['Spielstätte A']));
+    expect(nurA.map((b) => b.titel)).toEqual(['Produktion X', 'Produktion Y']);
+    expect(nurA[1]!.hinweise).toContain('Keine Termine in den gewählten Spielstätten');
   });
 
   it('baut ein Manifest mit genau einer Vorlagen-Folie, nur für sichtbare Ansichten', async () => {

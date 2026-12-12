@@ -35,7 +35,7 @@ function bestand(): Bestand {
         abschalt_bis: '06:00',
         abschalt_wochenende: true,
         abschalt_verlaengern: false,
-        anzeigegruppen: ['Anzeigegruppe 1'],
+        abschalt_spielstaetten: ['Spielstätte A'],
         einlass_minuten: 60,
         player_version: 'infobildschirme-agent/dev',
         update_ring: 2,
@@ -54,7 +54,7 @@ function bestand(): Bestand {
         abschalt_bis: null,
         abschalt_wochenende: false,
         abschalt_verlaengern: false,
-        anzeigegruppen: [],
+        abschalt_spielstaetten: [],
         einlass_minuten: 60,
         player_version: 'infobildschirme-agent/dev',
         update_ring: 2,
@@ -251,7 +251,6 @@ describe('Vorlagen im Manifest', () => {
           kartenstatus: 'Restkarten verfügbar',
           hinweis: null,
           terminart: 'Premiere',
-          anzeigegruppen: ['Anzeigegruppe 1'],
           tag: 0,
         },
         {
@@ -263,7 +262,6 @@ describe('Vorlagen im Manifest', () => {
           kartenstatus: 'Tickets',
           hinweis: null,
           terminart: 'Vorstellung',
-          anzeigegruppen: ['Anzeigegruppe 1', 'Anzeigegruppe 2'],
           tag: 1,
         },
         {
@@ -275,7 +273,6 @@ describe('Vorlagen im Manifest', () => {
           kartenstatus: null,
           hinweis: null,
           terminart: null,
-          anzeigegruppen: ['Anzeigegruppe 2'],
           tag: 2,
         },
       ],
@@ -306,20 +303,18 @@ describe('Vorlagen im Manifest', () => {
       dauer_ms: 10_000,
       einstellungen: { anzahl: 5, tage: 30, termine: 60, bild: true, besetzung: true, ...e },
     });
-    const gruppen = ['Anzeigegruppe 1'];
     const wahl = (e: Record<string, unknown>) =>
-      auswahlFolien(v(e), b.spielplan, gruppen).map((f) =>
-        f.vorlage === 'fokus' ? f.produktion : '',
-      );
+      auswahlFolien(v(e), b.spielplan).map((f) => (f.vorlage === 'fokus' ? f.produktion : ''));
     expect(wahl({})).toEqual([PROD, ANDERE]);
     expect(wahl({ spielstaetten: ['Großes Haus'] })).toEqual([PROD]);
     expect(wahl({ sparten: ['Sparte A'] })).toEqual([PROD]);
     expect(wahl({ ausschliessen: [PROD] })).toEqual([ANDERE]);
     expect(wahl({ anzahl: 1 })).toEqual([PROD]);
     expect(wahl({ tage: 1 })).toEqual([PROD]);
-    // only the display groups of the screen
-    expect(auswahlFolien(v({}), b.spielplan, ['Anzeigegruppe 2']).map((f) => f.id)).toHaveLength(1);
-    expect(auswahlFolien(v({}), null, gruppen)).toEqual([]);
+    // the venues of the selection go to its focus slides (from 0.73.0)
+    const [f] = auswahlFolien(v({ spielstaetten: ['Großes Haus'] }), b.spielplan);
+    expect(f).toMatchObject({ vorlage: 'fokus', spielstaetten: ['Großes Haus'] });
+    expect(auswahlFolien(v({}), null)).toEqual([]);
 
     // in the manifest: in place of the selection, stable ids, both productions in the snapshot
     b.vorlagen.push(v({}));
@@ -620,26 +615,25 @@ describe('Vorlagen im Manifest', () => {
       leer: 'zeigen',
     });
     const sp = m.spielplan!;
-    // only performances of the group's display groups
-    expect(sp.termine.map((t) => t.id)).toEqual(['101', '201']);
+    // only performances the slides show: „Heute“ in its venue, the focus production (0.73.0)
+    expect(sp.termine.map((t) => t.id)).toEqual(['101']);
     expect(sp.termine.map((t) => [t.kartenstatus, t.hinweis])).toEqual([
       ['Restkarten', 'Premiere'],
-      [null, null],
     ]);
     // image only for the "Fokus" production, cut for landscape
     const x = sp.produktionen.find((p) => p.id === PROD)!;
     expect(x.bild).toEqual({ datei: SHA('d'), nachweis: '[Name]', alt: null });
     expect(x.leitung.map((l) => l.rolle)).toEqual(['Inszenierung', 'Kostüme', 'Licht', 'Video']);
     expect(x.leitung[1]!.namen).toEqual(['[Name]']);
-    expect(sp.produktionen.find((p) => p.id === ANDERE)!.bild).toBeNull();
+    expect(sp.produktionen.map((p) => p.id)).toEqual([PROD]);
     expect(m.dateien.map((d) => d.sha256)).toContain(SHA('d'));
     expect(m.dateien.map((d) => d.sha256)).not.toContain(SHA('f'));
   });
 
-  it('Hochformat bekommt den hohen Ausschnitt; ohne Anzeigegruppen keine Termine', () => {
+  it('Hochformat bekommt den hohen Ausschnitt, die Termine hängen an den Folien', () => {
     const b = mitVorlagen();
     const m = manifestPruefen(manifestFuer(b.bildschirme[1]!, b));
-    expect(m.spielplan!.termine).toEqual([]);
+    expect(m.spielplan!.termine.map((t) => t.id)).toEqual(['101']);
     expect(m.spielplan!.produktionen.map((p) => [p.id, p.bild?.datei])).toEqual([[PROD, SHA('e')]]);
   });
 
@@ -765,6 +759,14 @@ describe('Vorlagen im Manifest', () => {
     const b = mitVorlagen();
     b.spielplan!.produktionen = b.spielplan!.produktionen.filter((p) => p.id !== PROD);
     b.spielplan!.termine = b.spielplan!.termine.filter((t) => t.produktion !== PROD);
+    b.vorlagen.push({
+      playlist_id: ID(30),
+      position: 4,
+      id: ID(45),
+      vorlage: 'monat',
+      dauer_ms: 12_000,
+      einstellungen: { leer: 'ueberspringen' },
+    });
     const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
     expect(m.spielplan!.produktionen.map((p) => p.id)).toEqual([ANDERE]);
     expect(m.playlists[0]!.folien.some((f) => f.art === 'vorlage' && f.vorlage === 'fokus')).toBe(
@@ -808,6 +810,7 @@ describe('Manifest je Player-Version', () => {
       seiten = logo,
       wegweiser = seiten,
       mitnutzung = wegweiser,
+      spielstaetten = mitnutzung,
     ) => ({
       vorlagen,
       drehung,
@@ -824,6 +827,7 @@ describe('Manifest je Player-Version', () => {
       seiten,
       wegweiser,
       mitnutzung,
+      spielstaetten,
     });
     expect(k(null)).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.6.0')).toEqual(f(false, false, false, false, false));
@@ -858,7 +862,27 @@ describe('Manifest je Player-Version', () => {
     expect(k('infobildschirme-agent/0.57.0')).toEqual(
       f(true, true, true, true, true, true, true, true, true, true, true, true, true, true, false),
     );
-    expect(k('infobildschirme-agent/0.61.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/0.61.0')).toEqual(
+      f(
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+      ),
+    );
+    expect(k('infobildschirme-agent/0.73.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/1.0.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/dev')).toEqual(f(true, true, true, true, true));
   });
@@ -905,6 +929,7 @@ describe('Manifest je Player-Version', () => {
         tage: [5, 6],
         von: null,
         bis: null,
+        spielstaetten: ['Spielstätte B'],
       },
       {
         ...basis,
@@ -920,17 +945,17 @@ describe('Manifest je Player-Version', () => {
       {
         beginn: '2027-01-15T18:30:00.000Z',
         ende: '2027-01-15T21:30:00.000Z',
-        anzeigegruppen: ['Anzeigegruppe 1', 'Anzeigegruppe 2'],
+        spielstaette: 'Spielstätte A',
       },
       {
         beginn: '2027-01-15T18:30:00.000Z',
         ende: '2027-01-15T21:30:00.000Z',
-        anzeigegruppen: ['Anzeigegruppe 1'],
+        spielstaette: 'Spielstätte B',
       },
       {
         beginn: '2027-01-16T18:30:00.000Z',
         ende: '2027-01-16T21:30:00.000Z',
-        anzeigegruppen: ['Anzeigegruppe 2'],
+        spielstaette: 'Spielstätte C',
       },
     ];
     const foyer = b.bildschirme[0]!;
@@ -945,10 +970,21 @@ describe('Manifest je Player-Version', () => {
     expect(m.zeitplan[1]).not.toHaveProperty('von');
     expect(m.zeitplan[2]).toMatchObject({ datum: '2027-01-15', von: '18:00', bis: '24:00' });
     expect(m.abschaltzeit).toMatchObject({ verlaengern: true });
-    // Only the own display groups, the same performance once.
+    // Only the venues of the entry and the shutdown time, each with its venue (from 0.73.0).
     expect(m.vorstellungen).toEqual([
-      { beginn: '2027-01-15T18:30:00.000Z', ende: '2027-01-15T21:30:00.000Z' },
+      {
+        beginn: '2027-01-15T18:30:00.000Z',
+        ende: '2027-01-15T21:30:00.000Z',
+        spielstaette: 'Spielstätte A',
+      },
+      {
+        beginn: '2027-01-15T18:30:00.000Z',
+        ende: '2027-01-15T21:30:00.000Z',
+        spielstaette: 'Spielstätte B',
+      },
     ]);
+    expect(m.abschaltzeit).toMatchObject({ spielstaetten: ['Spielstätte A'] });
+    expect(m.zeitplan[1]).toMatchObject({ spielstaetten: ['Spielstätte B'] });
     expect(m.einlass_minuten).toBe(45);
 
     foyer.player_version = 'infobildschirme-agent/0.20.0';
@@ -965,7 +1001,7 @@ describe('Manifest je Player-Version', () => {
       {
         beginn: '2027-01-15T18:30:00.000Z',
         ende: '2027-01-15T21:30:00.000Z',
-        anzeigegruppen: ['Anzeigegruppe 1'],
+        spielstaette: 'Spielstätte A',
       },
     ];
     const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));

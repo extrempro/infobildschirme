@@ -47,7 +47,9 @@
     Die Vorstellungen des Tages als Liste. Was begonnen hat, fällt weg; bei vielen Vorstellungen
     blättert die Folie seitenweise.
   {/if}
-  Termine erscheinen nur auf Bildschirmen, deren Gruppe die passenden Anzeigegruppen zeigt.
+  Welche Termine die Folie zeigt, wählst du unten nach Spielstätte{data.art === 'fokus'
+    ? ''
+    : ' und Sparte'}.
 </p>
 
 {#if fehler && !fehlerVon(feld)}
@@ -56,25 +58,35 @@
 
 <form method="POST" class="karte formular" use:enhance novalidate>
   <input type="hidden" name="art" value={data.art} />
-  {#if data.art === 'auswahl'}
-    <fieldset class="auswahl">
-      <legend class="sg-field__label">Spielstätten</legend>
-      <p class="sg-meta" id="orte-hinweis">Keine gewählt: alle Spielstätten.</p>
-      <div class="spalten">
-        {#each [...new Set([...data.spielstaetten, ...w.spielstaetten])] as s (s)}
-          <label class="haken">
-            <input
-              type="checkbox"
-              name="spielstaetten"
-              value={s}
-              checked={w.spielstaetten.includes(s)}
-              aria-describedby="orte-hinweis"
-            />
-            {s}{data.spielstaetten.includes(s) ? '' : ' (keine kommenden Termine)'}
-          </label>
-        {/each}
-      </div>
-    </fieldset>
+  {#if w.pruefen}
+    <div class="sg-notice sg-notice--warn abstand" role="note">
+      <span>
+        <strong>Bitte prüfen:</strong> Die Spielstätten wurden beim Umstieg aus den früheren Anzeigegruppen
+        der Gruppen übernommen, in denen die Playlist läuft. Speichern bestätigt die Auswahl.
+      </span>
+    </div>
+  {/if}
+  <fieldset class="auswahl">
+    <legend class="sg-field__label">Spielstätten</legend>
+    <p class="sg-meta" id="orte-hinweis">
+      Keine gewählt: alle Spielstätten. In Klammern die Termine der nächsten 30 Tage.
+    </p>
+    <div class="spalten">
+      {#each [...new Set([...data.spielstaetten, ...w.spielstaetten])] as s (s)}
+        <label class="haken">
+          <input
+            type="checkbox"
+            name="spielstaetten"
+            value={s}
+            checked={w.spielstaetten.includes(s)}
+            aria-describedby="orte-hinweis"
+          />
+          {s} ({(data.jeOrt[s] ?? 0).toLocaleString('de-DE')})
+        </label>
+      {/each}
+    </div>
+  </fieldset>
+  {#if data.art !== 'fokus'}
     {#if data.sparten.length > 0 || w.sparten.length > 0}
       <fieldset class="auswahl">
         <legend class="sg-field__label">Sparten</legend>
@@ -95,6 +107,8 @@
         </div>
       </fieldset>
     {/if}
+  {/if}
+  {#if data.art === 'auswahl'}
     <div class="sg-field" class:sg-field--error={feld === 'anzahl'}>
       <label class="sg-field__label" for="anzahl">Höchstens so viele Produktionen</label>
       <input

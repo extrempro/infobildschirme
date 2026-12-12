@@ -132,8 +132,30 @@ export async function uebernehmen(
     [produktionen.map((p) => p.schluessel)],
   );
 
+  // Terminarten of this fetch with their count; hidden ones are not taken over (from
+  // 0.73.0, Datenquelle › Terminarten), so they appear nowhere.
+  const anzahl = new Map<string, number>();
+  for (const p of e.produktionen) {
+    for (const t of p.termine)
+      if (t.terminart) anzahl.set(t.terminart, (anzahl.get(t.terminart) ?? 0) + 1);
+  }
+  await c.query(
+    `INSERT INTO terminarten (terminart, termine, gesehen_am)
+     SELECT key, value::int, now() FROM jsonb_each_text($1::jsonb)
+     ON CONFLICT (terminart) DO UPDATE SET termine = EXCLUDED.termine, gesehen_am = now()`,
+    [JSON.stringify(Object.fromEntries(anzahl))],
+  );
+  await c.query('UPDATE terminarten SET termine = 0 WHERE NOT (terminart = ANY ($1::text[]))', [
+    [...anzahl.keys()],
+  ]);
+  const { rows: aus } = await c.query<{ terminart: string }>(
+    'SELECT terminart FROM terminarten WHERE ausblenden',
+  );
+  const ausgeblendet = new Set(aus.map((r) => r.terminart));
   const neueTermine = e.produktionen.flatMap((p) =>
-    p.termine.map((t) => terminZeile(t, idVon.get(p.schluessel)!)),
+    p.termine
+      .filter((t) => !t.terminart || !ausgeblendet.has(t.terminart))
+      .map((t) => terminZeile(t, idVon.get(p.schluessel)!)),
   );
   const { rows: alte } = await c.query<TerminZeile & { beginn: Date; ende: Date | null }>(
     'SELECT * FROM spielplan_termine',

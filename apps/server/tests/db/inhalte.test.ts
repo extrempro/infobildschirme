@@ -333,9 +333,9 @@ describe('Vorlagen-Folien', () => {
     );
     const x = prod.rows[0]!.id;
     await db.owner.query(
-      `INSERT INTO spielplan_termine (auff_nr, produktion_id, beginn, spielstaette, kartenstatus, anzeigegruppen)
-       VALUES ('v1', $1, now() + interval '2 days', 'Großes Haus', 'Ausverkauft', '{Anzeigegruppe 1}'),
-              ('v2', $1, now() + interval '3 days', 'Großes Haus', 'Tickets', '{Anzeigegruppe 2}')`,
+      `INSERT INTO spielplan_termine (auff_nr, produktion_id, beginn, spielstaette, kartenstatus)
+       VALUES ('v1', $1, now() + interval '2 days', 'Großes Haus', 'Ausverkauft'),
+              ('v2', $1, now() + interval '3 days', 'Großes Haus', 'Tickets')`,
       [x],
     );
     const p = await inA((c) =>
@@ -391,10 +391,9 @@ describe('Vorlagen-Folien', () => {
     const fremd = await withContext(db.appPool, ctx([bereichB]), (c) => getPlaylist(c, p.id));
     expect(fremd).toBeNull();
 
-    // Manifest of a screen in a group with display group 1
+    // Manifest of a screen in a group
     const g = await db.owner.query<{ id: string }>(
-      `INSERT INTO gruppen (bereich_id, name, anzeigegruppen)
-       VALUES ($1, 'Vorlagen', '{Anzeigegruppe 1}') RETURNING id`,
+      `INSERT INTO gruppen (bereich_id, name) VALUES ($1, 'Vorlagen') RETURNING id`,
       [bereichA],
     );
     const gruppe = g.rows[0]!.id;
@@ -429,8 +428,10 @@ describe('Vorlagen-Folien', () => {
       'fokus',
     ]);
     expect(m.playlists[0]!.folien[0]).toMatchObject({ titel: 'Eigener Titel', dauer_ms: 15_000 });
+    // all dates of the focus production (no venue chosen = all, from 0.73.0)
     expect(m.spielplan!.termine.map((t) => [t.id, t.kartenstatus])).toEqual([
       ['v1', 'Ausverkauft'],
+      ['v2', null],
     ]);
     expect(m.spielplan!.produktionen.map((z) => [z.titel, z.bild])).toEqual([
       ['Produktion X', null],

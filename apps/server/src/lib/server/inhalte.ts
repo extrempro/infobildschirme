@@ -827,13 +827,16 @@ export interface EintragZeile {
   datum: string | null;
   gueltig_ab: string | null;
   gueltig_bis: string | null;
+  /** Entries „Bei Vorstellung“: venues whose performances count (from 0.73.0). */
+  spielstaetten: string[];
 }
 
 export const EINTRAG_SPALTEN = `z.id, z.gruppe_id, z.playlist_id, p.name AS playlist,
             CASE WHEN z.art = 'sonder' THEN 'sonder' ELSE z.modus END AS art,
             z.tage::int[] AS tage, to_char(z.von, 'HH24:MI') AS von,
             to_char(z.bis, 'HH24:MI') AS bis, z.datum::text AS datum,
-            z.gueltig_ab::text AS gueltig_ab, z.gueltig_bis::text AS gueltig_bis`;
+            z.gueltig_ab::text AS gueltig_ab, z.gueltig_bis::text AS gueltig_bis,
+            z.spielstaetten`;
 
 export interface GruppePlan {
   id: string;
@@ -844,8 +847,6 @@ export interface GruppePlan {
   /** Screens of the group as „Name (S-01)“, so the schedule shows where it plays. */
   bildschirmNamen: string[];
   abschaltzeit: Abschaltzeit | null;
-  /** Display groups of the API the group shows (spec 8.1); empty = no performances. */
-  anzeigegruppen: string[];
   eintraege: EintragZeile[];
 }
 
@@ -861,9 +862,9 @@ export async function listZeitplaene(c: PoolClient): Promise<GruppePlan[]> {
     bis: string | null;
     wochenende: boolean;
     verlaengern: boolean;
-    anzeigegruppen: string[];
+    abschalt_spielstaetten: string[];
   }>(
-    `SELECT g.id, g.name, g.bereich_id, b.name AS bereich, g.anzeigegruppen,
+    `SELECT g.id, g.name, g.bereich_id, b.name AS bereich, g.abschalt_spielstaetten,
             g.abschalt_verlaengern AS verlaengern,
             (SELECT count(*)::int FROM bildschirme s WHERE s.gruppe_id = g.id AND s.ausgemustert_am IS NULL) AS bildschirme,
             (SELECT array_agg(s.name || ' (S-' || lpad(s.nummer::text, 2, '0') || ')' ORDER BY s.nummer)
@@ -889,9 +890,14 @@ export async function listZeitplaene(c: PoolClient): Promise<GruppePlan[]> {
     bildschirmNamen: r.namen ?? [],
     abschaltzeit:
       r.von && r.bis
-        ? { aus_ab: r.von, an_um: r.bis, wochenende: r.wochenende, verlaengern: r.verlaengern }
+        ? {
+            aus_ab: r.von,
+            an_um: r.bis,
+            wochenende: r.wochenende,
+            verlaengern: r.verlaengern,
+            spielstaetten: r.abschalt_spielstaetten,
+          }
         : null,
-    anzeigegruppen: r.anzeigegruppen,
     eintraege: e.rows.filter((x) => x.gruppe_id === r.id),
   }));
 }
@@ -904,11 +910,11 @@ async function gruppeZeile(c: PoolClient, id: string) {
     bis: string | null;
     wochenende: boolean;
     verlaengern: boolean;
-    anzeigegruppen: string[];
+    spielstaetten: string[];
   }>(
     `SELECT name, bereich_id, to_char(abschalt_von, 'HH24:MI') AS von,
             to_char(abschalt_bis, 'HH24:MI') AS bis, abschalt_wochenende AS wochenende,
-            abschalt_verlaengern AS verlaengern, anzeigegruppen
+            abschalt_verlaengern AS verlaengern, abschalt_spielstaetten AS spielstaetten
        FROM gruppen WHERE id = $1`,
     [id],
   );
@@ -928,9 +934,14 @@ export async function setAbschaltzeit(
   if (a && a.aus_ab === a.an_um) {
     throw new InhaltFehler('„Aus ab“ und „An um“ müssen sich unterscheiden.');
   }
+  // „Bei Vorstellungen an“ names its venues (from 0.73.0).
+  const orte = a?.verlaengern ? [...new Set(a.spielstaetten ?? [])] : [];
+  if (a?.verlaengern && orte.length === 0) {
+    throw new InhaltFehler('Wähle für „Bei Vorstellungen an“ mindestens eine Spielstätte.');
+  }
   await c.query(
     `UPDATE gruppen SET abschalt_von = $2, abschalt_bis = $3, abschalt_wochenende = $4,
-                        abschalt_verlaengern = $5
+                        abschalt_verlaengern = $5, abschalt_spielstaetten = $6
       WHERE id = $1`,
     [
       gruppeId,
@@ -938,6 +949,7 @@ export async function setAbschaltzeit(
       a?.an_um ?? null,
       a?.wochenende ?? false,
       a?.verlaengern ?? false,
+      orte,
     ],
   );
   await writeAudit(c, {
@@ -949,7 +961,13 @@ export async function setAbschaltzeit(
     ergebnis: 'ok',
     details: {
       vorher: g.von
-        ? { aus_ab: g.von, an_um: g.bis, wochenende: g.wochenende, verlaengern: g.verlaengern }
+        ? {
+            aus_ab: g.von,
+            an_um: g.bis,
+            wochenende: g.wochenende,
+            verlaengern: g.verlaengern,
+            ...(g.verlaengern ? { spielstaetten: g.spielstaetten } : {}),
+          }
         : null,
       nachher: a,
     },
@@ -982,7 +1000,7 @@ function alsStandard(e: {
 /** Input for a new schedule entry (spec 9.1). */
 export type NeuerEintrag = { gruppeId: string; playlistId: string } & (
   | { art?: 'fest'; von: string; bis: string; tage?: Wochentag[] }
-  | { art: 'spielplan'; tage?: Wochentag[] }
+  | { art: 'spielplan'; tage?: Wochentag[]; spielstaetten: string[] }
   | { art: 'sonder'; datum: string; von: string; bis: string }
 );
 
@@ -1077,6 +1095,7 @@ async function eintragSpeichern(
   const abschaltzeit =
     g.von && g.bis ? { aus_ab: g.von, an_um: g.bis, wochenende: g.wochenende } : null;
   let warnung: string | null = null;
+  let orte: string[] = [];
   let werte: {
     tage: Wochentag[] | null;
     von: string | null;
@@ -1115,9 +1134,11 @@ async function eintragSpeichern(
         `Die Gruppe hat schon einen Eintrag aus dem Spielplan („${konflikt.playlist}“, ${tageText(konflikt.tage ?? [])}). Beende ihn zuerst.`,
       );
     }
-    if (g.anzeigegruppen.length === 0) {
-      warnung =
-        'Die Gruppe zeigt noch keine Anzeigegruppe der Spielplan-API. Ohne sie gibt es keine Vorstellungen, der Eintrag läuft dann nie. Die IT wählt sie unter „Bildschirme → Gruppen“.';
+    // Venues whose performances count (from 0.73.0): at least one.
+    orte = [...new Set(e.spielstaetten.map((o) => o.trim()).filter((o) => o !== ''))];
+    if (orte.length === 0) throw new InhaltFehler('Wähle mindestens eine Spielstätte.');
+    if (orte.length > 50 || orte.some((o) => o.length > 200)) {
+      throw new InhaltFehler('Zu viele oder zu lange Spielstätten.');
     }
     werte = { tage, von: null, bis: null, datum: null };
   } else {
@@ -1142,7 +1163,8 @@ async function eintragSpeichern(
   if (bisherId) {
     await c.query(
       `UPDATE zeitplan_eintraege
-          SET playlist_id = $2, art = $3, modus = $4, tage = $5, von = $6, bis = $7, datum = $8
+          SET playlist_id = $2, art = $3, modus = $4, tage = $5, von = $6, bis = $7, datum = $8,
+              spielstaetten = $9
         WHERE id = $1`,
       [
         bisherId,
@@ -1153,6 +1175,7 @@ async function eintragSpeichern(
         werte.von,
         werte.bis,
         werte.datum,
+        orte,
       ],
     );
     await writeAudit(c, {
@@ -1171,9 +1194,15 @@ async function eintragSpeichern(
               von: bisher.von,
               bis: bisher.bis,
               datum: bisher.datum,
+              ...(bisher.art === 'spielplan' ? { spielstaetten: bisher.spielstaetten } : {}),
             }
           : null,
-        nachher: { playlist: playlistKuerzel(p.nummer), art, ...werte },
+        nachher: {
+          playlist: playlistKuerzel(p.nummer),
+          art,
+          ...werte,
+          ...(art === 'spielplan' ? { spielstaetten: orte } : {}),
+        },
       },
       ip,
     });
@@ -1181,8 +1210,9 @@ async function eintragSpeichern(
   }
   const r = await c.query<{ id: string }>(
     `INSERT INTO zeitplan_eintraege
-       (bereich_id, gruppe_id, playlist_id, art, modus, tage, von, bis, datum, erstellt_von)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+       (bereich_id, gruppe_id, playlist_id, art, modus, tage, von, bis, datum, erstellt_von,
+        spielstaetten)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
     [
       g.bereich_id,
       e.gruppeId,
@@ -1194,6 +1224,7 @@ async function eintragSpeichern(
       werte.bis,
       werte.datum,
       von.id,
+      orte,
     ],
   );
   await writeAudit(c, {
@@ -1203,7 +1234,12 @@ async function eintragSpeichern(
     aktion: 'eintrag_angelegt',
     objekt: g.name,
     ergebnis: 'ok',
-    details: { playlist: playlistKuerzel(p.nummer), art, ...werte },
+    details: {
+      playlist: playlistKuerzel(p.nummer),
+      art,
+      ...werte,
+      ...(art === 'spielplan' ? { spielstaetten: orte } : {}),
+    },
     ip,
   });
   return { id: r.rows[0]!.id, warnung };

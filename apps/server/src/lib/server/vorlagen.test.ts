@@ -33,6 +33,7 @@ describe('ausFormular', () => {
       leer: 'zeigen',
       titel: 'Mein Titel',
       untertitel: null,
+      spielstaetten: [],
     });
     // checkbox not sent = no image
     expect(
@@ -97,7 +98,19 @@ describe('Monatsspielplan', () => {
   it('liest nur „ohne Vorstellungen“; Vorgabe Hinweis', () => {
     const f = new FormData();
     f.set('leer', 'ueberspringen');
-    expect(ausFormular('monat', f)).toEqual({ vorlage: 'monat', leer: 'ueberspringen' });
+    expect(ausFormular('monat', f)).toEqual({
+      vorlage: 'monat',
+      leer: 'ueberspringen',
+      spielstaetten: [],
+      sparten: [],
+    });
+    f.append('spielstaetten', ' Spielstätte A ');
+    f.append('spielstaetten', 'Spielstätte A');
+    f.append('sparten', 'Sparte A');
+    expect(ausFormular('monat', f)).toMatchObject({
+      spielstaetten: ['Spielstätte A'],
+      sparten: ['Sparte A'],
+    });
     expect(() => ausFormular('monat', new FormData())).toThrow();
     expect(formularWerte('monat').leer).toBe('hinweis');
   });

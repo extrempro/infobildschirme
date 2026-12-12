@@ -1,4 +1,4 @@
-import type { FokusFolie, HeuteFolie, Manifest } from '@infobildschirme/manifest';
+import type { FokusFolie, HeuteFolie, Manifest, MonatFolie } from '@infobildschirme/manifest';
 import { describe, expect, it } from 'vitest';
 import {
   besetzungKurz,
@@ -8,6 +8,8 @@ import {
   fokusDaten,
   heuteDaten,
   kopfFuer,
+  monatDaten,
+  passt,
   seiten,
   titelStufe,
   titelText,
@@ -435,5 +437,44 @@ describe('Besetzung kürzen', () => {
     expect(groessteAnzahl(40, () => false)).toBe(0);
     expect(groessteAnzahl(0, () => true)).toBe(0);
     expect(groessteAnzahl(1, (n) => n <= 1)).toBe(1);
+  });
+});
+
+describe('Spielstätten und Sparten je Folie (0.73.0)', () => {
+  it('passt: ohne Liste oder leer alles, sonst nur die genannten', () => {
+    expect(passt(undefined, 'Studio')).toBe(true);
+    expect(passt([], null)).toBe(true);
+    expect(passt(['Studio'], 'Studio')).toBe(true);
+    expect(passt(['Studio'], 'Großes Haus')).toBe(false);
+    expect(passt(['Studio'], null)).toBe(false);
+  });
+  it('Fokus zeigt nur Termine der gewählten Spielstätten', () => {
+    const m = manifest();
+    m.spielplan!.termine.push(t('104', X, '2027-01-14T18:00:00Z', 'Studio', null, null));
+    const d = fokusDaten(m, fokus({ spielstaetten: ['Studio'] }), um('2027-01-13T12:00:00Z'))!;
+    expect(d.termine.map((x) => x.id)).toEqual(['104']);
+    expect(d.spielstaette).toBe('Studio');
+    expect(
+      fokusDaten(m, fokus({ spielstaetten: ['Spielstätte Z'] }), um('2027-01-13T12:00:00Z')),
+    ).toBeNull();
+  });
+  it('Monat filtert nach Spielstätte und Sparte', () => {
+    const m = manifest();
+    m.spielplan!.produktionen[0]!.sparte = 'Sparte A';
+    m.spielplan!.produktionen[1]!.sparte = 'Sparte B';
+    const monat = (e: Partial<MonatFolie> = {}): MonatFolie => ({
+      id: id(303),
+      art: 'vorlage',
+      vorlage: 'monat',
+      dauer_ms: 12_000,
+      leer: 'ueberspringen',
+      ...e,
+    });
+    const ids = (f: MonatFolie) =>
+      (monatDaten(m, f, um('2027-01-13T06:00:00Z'))?.zeilen ?? []).map((z) => z.id).sort();
+    expect(ids(monat())).toEqual(['101', '102', '103', '201', '202']);
+    expect(ids(monat({ spielstaetten: ['Studio'] }))).toEqual(['201', '202']);
+    expect(ids(monat({ sparten: ['Sparte A'] }))).toEqual(['101', '102', '103']);
+    expect(ids(monat({ spielstaetten: ['Studio'], sparten: ['Sparte A'] }))).toEqual([]);
   });
 });

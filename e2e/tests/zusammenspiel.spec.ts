@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { einzelstueck, ssoLogin } from './helpers.ts';
+import { einzelstueck, ssoLogin, gruppeAnlegenSeite } from './helpers.ts';
 
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 const repo = fileURLToPath(new URL('../../', import.meta.url));
@@ -101,11 +101,7 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
   await page.getByLabel('Kürzel').fill(`st-${rand()}`);
   await page.getByRole('button', { name: 'Anlegen' }).click();
   await expect(page.getByRole('row', { name: new RegExp(standort) })).toBeVisible();
-  await page.goto('/bildschirme/gruppen');
-  await page.getByLabel('Name', { exact: true }).fill(gruppe);
-  await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
-  await page.getByRole('button', { name: 'Anlegen' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(gruppe) })).toBeVisible();
+  await gruppeAnlegenSeite(page, gruppe, 'Öffentlich');
 
   await page.goto('/bildschirme/koppeln');
   await page.getByLabel('Code vom Display').fill(code);

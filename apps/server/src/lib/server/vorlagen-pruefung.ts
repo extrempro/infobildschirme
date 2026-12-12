@@ -1,7 +1,7 @@
 // Check of template slides per group (decision 12/2026): a "Fokus" slide gets only the
-// performances of the display groups its screen's group shows, within the snapshot window.
-// Without any it is skipped (or shown without dates) – this says so before the screens show
-// only the fallback.
+// performances in its venues (from 0.73.0, before: the display groups of the screen's group),
+// within the snapshot window. Without any it is skipped (or shown without dates) – this says
+// so before the screens show only the fallback.
 import type { PoolClient } from 'pg';
 import { SPIELPLAN_TAGE } from './manifest/bauen.ts';
 import { VORLAGEN } from './vorlagen.ts';
@@ -16,7 +16,8 @@ export interface VorlagenZeile {
   produktion: string | null;
   gruppe_id: string;
   gruppe: string;
-  anzeigegruppen: number;
+  /** Venues taken over from the former display groups, not yet confirmed (from 0.73.0). */
+  pruefen: boolean;
   /** Performances of the production in the window that the group shows; for an automatic
    *  selection the number of matching productions. */
   termine: number;
@@ -52,7 +53,7 @@ export async function vorlagenZeilen(
                 ON f.vorlage = 'fokus' AND sp.aktiv AND sp.id::text = f.einstellungen ->> 'produktion'
         WHERE f.art = 'vorlage' AND pf.playlist_id = ANY ($1::uuid[])
      ), g AS (
-       SELECT DISTINCT z.playlist_id, gr.id, gr.name, gr.anzeigegruppen
+       SELECT DISTINCT z.playlist_id, gr.id, gr.name
          FROM zeitplan_eintraege z JOIN gruppen gr ON gr.id = z.gruppe_id
         WHERE z.playlist_id = ANY ($1::uuid[])
           AND ($2::uuid IS NULL OR gr.id = $2)
@@ -60,13 +61,12 @@ export async function vorlagenZeilen(
      )
      SELECT f.playlist_id, f.playlist, f.id AS folie_id, f.vorlage, f.leer, f.produktion,
             g.id AS gruppe_id, g.name AS gruppe,
-            cardinality(g.anzeigegruppen)::int AS anzeigegruppen,
+            coalesce((f.einstellungen ->> 'pruefen')::boolean, false) AS pruefen,
             CASE WHEN f.vorlage = 'auswahl' THEN
               (SELECT count(DISTINCT t.produktion_id)::int
                  FROM spielplan_termine t
                  JOIN spielplan_produktionen a ON a.id = t.produktion_id AND a.aktiv
-                WHERE t.anzeigegruppen && g.anzeigegruppen
-                  AND t.beginn > now()
+                WHERE t.beginn > now()
                   AND t.beginn < (date_trunc('day', now() AT TIME ZONE 'Europe/Berlin')
                                   + make_interval(days => LEAST(
                                       coalesce((f.einstellungen ->> 'tage')::int, $3), $3)))
@@ -78,7 +78,9 @@ export async function vorlagenZeilen(
                   AND NOT coalesce(f.einstellungen -> 'ausschliessen', '[]') ? t.produktion_id::text)
             ELSE
               (SELECT count(*)::int FROM spielplan_termine t
-                WHERE t.produktion_id = f.produktion_id AND t.anzeigegruppen && g.anzeigegruppen
+                WHERE t.produktion_id = f.produktion_id
+                  AND (jsonb_array_length(coalesce(f.einstellungen -> 'spielstaetten', '[]')) = 0
+                       OR f.einstellungen -> 'spielstaetten' ? t.spielstaette)
                   AND t.beginn > now()
                   AND t.beginn < (date_trunc('day', now() AT TIME ZONE 'Europe/Berlin')
                                   + make_interval(days => $3)) AT TIME ZONE 'Europe/Berlin')
@@ -97,23 +99,20 @@ export function folienName(z: Pick<VorlagenZeile, 'vorlage' | 'produktion'>): st
   return `${VORLAGEN.fokus}: ${z.produktion ?? 'Produktion fehlt'}`;
 }
 
-/** Hints from the rows: groups without display groups, "Fokus" slides without dates. */
+/** Hints from the rows: venues to confirm, slides without dates. */
 export function vorlagenHinweise(zeilen: VorlagenZeile[]): VorlagenHinweis[] {
   const h: VorlagenHinweis[] = [];
-  const ohneGruppen = new Set<string>();
+  const bestaetigen = new Set<string>();
   for (const z of zeilen) {
-    if (z.anzeigegruppen === 0) {
-      const schluessel = `${z.gruppe_id}|${z.playlist_id}`;
-      if (ohneGruppen.has(schluessel)) continue;
-      ohneGruppen.add(schluessel);
+    if (z.pruefen && !bestaetigen.has(`${z.gruppe_id}|${z.folie_id}`)) {
+      bestaetigen.add(`${z.gruppe_id}|${z.folie_id}`);
       h.push({
         playlist_id: z.playlist_id,
-        folie_id: null,
+        folie_id: z.folie_id,
         gruppe_id: z.gruppe_id,
-        schwere: 'warnung',
-        text: `Die Gruppe „${z.gruppe}“ zeigt keine Anzeigegruppe der Spielplan-API: Vorlagen-Folien von „${z.playlist}“ bleiben dort leer oder werden übersprungen. Die IT wählt sie unter „Bildschirme → Gruppen“.`,
+        schwere: 'info',
+        text: `„${folienName(z)}“ (in „${z.playlist}“): Spielstätten bitte prüfen – beim Umstieg aus den früheren Anzeigegruppen übernommen. Speichern bestätigt sie.`,
       });
-      continue;
     }
     if (z.vorlage === 'auswahl') {
       if (z.termine > 0) continue;
@@ -122,7 +121,7 @@ export function vorlagenHinweise(zeilen: VorlagenZeile[]): VorlagenHinweis[] {
         folie_id: z.folie_id,
         gruppe_id: z.gruppe_id,
         schwere: 'warnung',
-        text: `„${folienName(z)}“ (in „${z.playlist}“) findet in der Gruppe „${z.gruppe}“ keine Produktion: Keine passenden Termine für ihre Anzeigegruppen, Spielstätten und Sparten im gewählten Zeitraum. Die Folie entfällt dort.`,
+        text: `„${folienName(z)}“ (in „${z.playlist}“) findet in der Gruppe „${z.gruppe}“ keine Produktion: Keine passenden Termine für ihre Spielstätten und Sparten im gewählten Zeitraum. Die Folie entfällt dort.`,
       });
       continue;
     }
@@ -134,7 +133,7 @@ export function vorlagenHinweise(zeilen: VorlagenZeile[]): VorlagenHinweis[] {
       folie_id: z.folie_id,
       gruppe_id: z.gruppe_id,
       schwere: zeigen ? 'info' : 'warnung',
-      text: `„${folienName(z)}“ (in „${z.playlist}“) ${zeigen ? 'erscheint in der Gruppe „' + z.gruppe + '“ ohne Termine' : 'wird in der Gruppe „' + z.gruppe + '“ übersprungen'}: keine Termine in den nächsten ${SPIELPLAN_TAGE} Tagen für ihre Anzeigegruppen. Die IT prüft die Anzeigegruppen unter „Bildschirme → Gruppen“.`,
+      text: `„${folienName(z)}“ (in „${z.playlist}“) ${zeigen ? 'erscheint in der Gruppe „' + z.gruppe + '“ ohne Termine' : 'wird in der Gruppe „' + z.gruppe + '“ übersprungen'}: keine Termine in den nächsten ${SPIELPLAN_TAGE} Tagen in ihren Spielstätten. Prüfe die Spielstätten an der Folie.`,
     });
   }
   return h;

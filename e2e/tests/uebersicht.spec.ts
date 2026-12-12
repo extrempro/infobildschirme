@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
-import { ssoLogin } from './helpers.ts';
+import { ssoLogin, gruppeAnlegenSeite } from './helpers.ts';
 
 test.describe('Übersicht', () => {
   test('ohne Anmeldung geht es zur Anmeldeseite', async ({ page }) => {
@@ -60,11 +60,7 @@ test.describe('Übersicht', () => {
   test('Heute je Gruppe: Zeitleiste mit Satz, Link zur Woche', async ({ page }, info) => {
     await ssoLogin(page, 'it');
     const gruppe = `0 Übersicht ${info.project.name} ${Date.now().toString(36)}`;
-    await page.goto('/bildschirme/gruppen');
-    await page.getByLabel('Name', { exact: true }).fill(gruppe);
-    await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Intern' });
-    await page.getByRole('button', { name: 'Anlegen' }).click();
-    await expect(page.getByRole('row', { name: new RegExp(gruppe) })).toBeVisible();
+    await gruppeAnlegenSeite(page, gruppe, 'Intern');
 
     await page.goto('/');
     const heute = page.getByRole('region', { name: 'Heute je Gruppe' });

@@ -4,6 +4,7 @@
   import { enhance } from '$app/forms';
   import Assistent from '#lib/components/Assistent.svelte';
   import TageWahl from '#lib/components/TageWahl.svelte';
+  import OrteWahl from '#lib/components/OrteWahl.svelte';
   import { EINTRAG_ART_TEXT, eintragText } from '#lib/inhalte-text.ts';
   import type { ActionData, PageData } from './$types';
 
@@ -21,7 +22,7 @@
   const HINWEIS: Record<Art, string> = {
     fest: 'An den gewählten Tagen zur festen Uhrzeit. Ein Ende vor dem Beginn läuft über Mitternacht.',
     spielplan:
-      'An Tagen mit Vorstellung der Anzeigegruppen der Gruppe: ab Einlass bis Vorstellungsende.',
+      'An Tagen mit Vorstellung in den gewählten Spielstätten: ab Einlass bis Vorstellungsende.',
     sonder: 'Nur an diesem Datum, auch in der Abschaltzeit; geht allen anderen Einträgen vor.',
   };
   const beschrieben = (f: string) =>
@@ -100,6 +101,17 @@
       </fieldset>
       {#if art !== 'sonder'}
         <TageWahl id="zuweisen" wert={werte?.tage_wahl ?? 'taeglich'} tage={werte?.tage ?? []} />
+        {#if art === 'spielplan'}
+          <OrteWahl
+            id="zuweisen-orte"
+            name="spielstaette"
+            legende="Vorstellungen in"
+            orte={data.orte}
+            gewaehlt={werte?.spielstaetten ?? []}
+            hinweis="Nur Vorstellungen dieser Spielstätten zählen. Mindestens eine."
+            fehler={feld === 'spielstaette' ? fehler : null}
+          />
+        {/if}
       {:else}
         <div class="sg-field" class:sg-field--error={feld === 'datum'}>
           <label class="sg-field__label" for="datum">Datum</label>

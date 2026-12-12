@@ -19,6 +19,7 @@ import {
   type NeuerEintrag,
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
+import { spielstaetten } from '#lib/server/spielplan/lesen.ts';
 import { playerWebPfad } from '#lib/server/vorschau.ts';
 import {
   abschaltPruefen,
@@ -75,9 +76,10 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       ? `Wähle ein Datum von heute bis in ${WOCHEN_VORAUS} Wochen und eine Uhrzeit.`
       : null;
 
-  const { gp, playlists } = await mitInhaltsKontext(a, async (c) => ({
+  const { gp, playlists, orte } = await mitInhaltsKontext(a, async (c) => ({
     gp: await gruppenPlan(c, params.id, heute, ende),
     playlists: await listPlaylists(c),
+    orte: await spielstaetten(c),
   }));
   if (!gp) error(404, 'Diese Gruppe gibt es nicht.');
   const eigene = playlists
@@ -107,6 +109,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
             von: '07:00',
             bis: '22:00',
             datum: heute,
+            spielstaetten: [],
           };
     if (vorschau) {
       const g = eintragPruefen(q);
@@ -151,6 +154,15 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
         }
       : null,
     entwurf: entwurfId !== null,
+    // Venues to choose for „Bei Vorstellung“ and the shutdown time: upcoming ones and those
+    // already chosen (from 0.73.0).
+    orte: [
+      ...new Set([
+        ...orte,
+        ...gp.eintraege.flatMap((e) => e.spielstaetten),
+        ...(gp.plan.abschaltzeit?.spielstaetten ?? []),
+      ]),
+    ].sort((x, y) => x.localeCompare(y, 'de')),
     vorschau: playerWebPfad() !== null,
     reise: {
       offen: reiseOffen,
@@ -169,7 +181,11 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 
 function eintragFehler(err: unknown, werte: EintragWerte) {
   if (err instanceof InhaltFehler) {
-    const feld = /Datum/.test(err.message) ? 'datum' : 'von';
+    const feld = /Datum/.test(err.message)
+      ? 'datum'
+      : /Spielstätte/.test(err.message)
+        ? 'spielstaette'
+        : 'von';
     return fail(400, { form: 'eintrag', werte, feld, fehler: err.message });
   }
   throw err;
