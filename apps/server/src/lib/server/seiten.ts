@@ -1,7 +1,14 @@
 // Pages („Seiten“, from 0.54.0, decision 12/2026): a slide with a fixed grid of zones – a
 // medium, text or a live block from the performance schedule. Kept as a collection per area
 // and put into playlists like a medium. Runs inside the content context (RLS per area).
-import { RASTER, RASTER_ZONEN, zonenAusrichtung, type Raster } from '@infobildschirme/manifest';
+import {
+  RASTER,
+  RASTER_ZONEN,
+  zonenAusrichtung,
+  zonenLage,
+  type Raster,
+  type ZonenLage,
+} from '@infobildschirme/manifest';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { writeAudit } from './audit.ts';
@@ -9,6 +16,22 @@ import type { Handelnd } from './auth/einladungen.ts';
 import { InhaltFehler, namePruefen, playlistKuerzel } from './inhalte.ts';
 
 export { RASTER, RASTER_ZONEN, type Raster };
+
+/** Places of the zones per grid and orientation in percent (marks on the editor preview). */
+export function rasterLagen(): Record<Raster, Record<'quer' | 'hoch', ZonenLage[]>> {
+  const prozent = (l: ZonenLage): ZonenLage => ({
+    links: l.links * 100,
+    oben: l.oben * 100,
+    breite: l.breite * 100,
+    hoehe: l.hoehe * 100,
+  });
+  return Object.fromEntries(
+    RASTER.map((r) => [
+      r,
+      { quer: zonenLage(r, 'quer').map(prozent), hoch: zonenLage(r, 'hoch').map(prozent) },
+    ]),
+  ) as Record<Raster, Record<'quer' | 'hoch', ZonenLage[]>>;
+}
 
 export const SEITE_DAUER_MS = 12_000;
 export const SEITE_DAUER_MIN_S = 3;
@@ -134,6 +157,43 @@ export const seiteSchema = z
   });
 export type SeiteEingabe = z.infer<typeof seiteSchema>;
 
+/** Form values as sent, to show them again after an error. */
+export interface SeiteRoh {
+  name: string;
+  raster: Raster;
+  dauer_s: string;
+  zonen: unknown[];
+}
+
+export type SeiteGelesen =
+  | { ok: true; roh: SeiteRoh; daten: SeiteEingabe }
+  | { ok: false; roh: SeiteRoh; feld: string; fehler: string };
+
+/**
+ * Reads the editor form (save, create and the live preview alike). `feld` names the field
+ * of the first problem: `name`, `dauer_s` or `zone{i}`.
+ */
+export function seiteLesen(form: FormData): SeiteGelesen {
+  const r = z.enum(RASTER).safeParse(form.get('raster'));
+  const raster = r.success ? r.data : 'vollbild';
+  const roh: SeiteRoh = {
+    name: String(form.get('name') ?? ''),
+    raster,
+    dauer_s: String(form.get('dauer_s') ?? ''),
+    zonen: zonenAusFormular(raster, form),
+  };
+  const parsed = seiteSchema.safeParse(roh);
+  if (parsed.success) return { ok: true, roh, daten: parsed.data };
+  const issue = parsed.error.issues[0];
+  const pfad = issue?.path ?? [];
+  return {
+    ok: false,
+    roh,
+    feld: pfad[0] === 'zonen' ? `zone${String(pfad[1] ?? '')}` : String(pfad[0] ?? ''),
+    fehler: issue?.message ?? 'Eingabe prüfen.',
+  };
+}
+
 /** Default content of a zone: text in content zones, clock and logo in the foot. */
 export function leereZone(id: string): SeitenZone {
   if (id === 'fuss')
@@ -243,7 +303,42 @@ export async function getSeite(c: PoolClient, id: string): Promise<SeiteZeile | 
 }
 
 /** Media of the zones must exist in the area of the page (RLS hides others anyway). */
-async function zonenPruefen(c: PoolClient, bereichId: string, zonen: SeitenZone[]) {
+/**
+ * For the live preview of the editor (from 0.55.0): a zone that is not filled yet (no title,
+ * no medium, no production) shows as „… – noch leer“, so the rest can be seen already.
+ * `offen` names the first such zone and what is missing; other problems stay errors.
+ */
+export function seiteFuerVorschau(
+  form: FormData,
+): SeiteGelesen & { offen?: { index: number; fehler: string } } {
+  const g = seiteLesen(form);
+  let offen: { index: number; fehler: string } | undefined;
+  let aktuell = g;
+  const ids = RASTER_ZONEN[g.roh.raster];
+  for (let n = 0; !aktuell.ok && n < ids.length; n++) {
+    const i = aktuell.feld.startsWith('zone') ? Number(aktuell.feld.slice(4)) : Number.NaN;
+    const id = ids[i];
+    if (!Number.isInteger(i) || !id || id === 'fuss') break;
+    offen ??= { index: i, fehler: aktuell.fehler };
+    const zonen = [...aktuell.roh.zonen];
+    zonen[i] = { ...leereZone(id), titel: `${ZONEN_TEXT[id] ?? 'Zone'} – noch leer` };
+    const roh = { ...aktuell.roh, zonen };
+    const parsed = seiteSchema.safeParse(roh);
+    if (parsed.success) return { ok: true, roh: g.roh, daten: parsed.data, offen };
+    const issue = parsed.error.issues[0];
+    const pfad = issue?.path ?? [];
+    aktuell = {
+      ok: false,
+      roh,
+      feld: pfad[0] === 'zonen' ? `zone${String(pfad[1] ?? '')}` : String(pfad[0] ?? ''),
+      fehler: issue?.message ?? 'Eingabe prüfen.',
+    };
+  }
+  return aktuell.ok ? aktuell : { ...aktuell, roh: g.roh };
+}
+
+/** Media only from the area, productions only active ones from the API. */
+export async function zonenPruefen(c: PoolClient, bereichId: string, zonen: SeitenZone[]) {
   for (const z of zonen) {
     if (z.art === 'medium') {
       const m = await c.query<{ status: string }>(

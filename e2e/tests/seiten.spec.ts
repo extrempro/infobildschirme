@@ -16,63 +16,93 @@ test.describe('Seiten', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Seiten' })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
-    // new page: name and grid
+    // new page in one step: name, grid and zones together, nothing stored yet
     const name = `Seite ${rand()}`;
     await page.getByRole('link', { name: 'Seite anlegen' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Neue Seite' })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
     await page.getByLabel('Name', { exact: true }).fill(name);
     await page.getByRole('radio', { name: 'Haupt + Seite + Fuß' }).check();
-    await page.getByRole('button', { name: 'Weiter: Zonen' }).click();
+    const haupt = page.getByTestId('zone-haupt');
+    await haupt.getByLabel('Titel').fill('Garderobe im Erdgeschoss');
+    await haupt.getByLabel('Oberzeile (optional)').fill('Hinweis');
 
-    // editor with default zones: text with the name, clock and logo in the foot
-    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-    await expect(page.getByRole('status').filter({ hasText: 'Seite angelegt.' })).toBeVisible();
-    const haupt = page.getByRole('group', { name: 'Hauptzone' });
-    await expect(haupt.getByLabel('Titel')).toHaveValue(name);
-    await expect(
-      page.getByRole('group', { name: 'Fußleiste' }).getByLabel('Uhr und Datum'),
-    ).toBeChecked();
+    // the preview follows the draft without saving
+    await expect(page.getByTestId('vorschau-stand')).toHaveText(/Live · zeigt deinen Entwurf/);
+    const quer = page.frameLocator('iframe[title="Live-Vorschau von Entwurf, quer"]');
+    await expect(quer.getByTestId('folie-seite')).toBeVisible({ timeout: 20_000 });
+    await expect(quer.getByTestId('zone-haupt')).toContainText('Garderobe im Erdgeschoss');
     await expectNoSeriousA11yViolations(page);
 
-    // a block without its production says what is missing
-    const seite = page.getByRole('group', { name: 'Seitenleiste' });
+    // a click on a zone of the preview opens its fields
+    // (on the phone the preview is small: there the zone heading opens it)
+    if (test.info().project.name === 'handy') {
+      await page.getByRole('button', { name: /^Seitenleiste/ }).click();
+    } else {
+      await page.getByRole('button', { name: 'Zone 2: Seitenleiste bearbeiten' }).click();
+    }
+    const seite = page.getByTestId('zone-seite');
+    await expect(seite.getByRole('button', { name: /Seitenleiste/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     await seite.getByRole('radio', { name: 'Baustein' }).check();
     await seite.getByRole('combobox', { name: 'Baustein' }).selectOption({ label: 'Produktion' });
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    // not filled yet: the zone shows as empty, the editor says what is missing
+    await expect(page.getByRole('status').filter({ hasText: 'Noch offen' })).toHaveText(
+      'Noch offen – In Zone 2 · Seitenleiste: Wähle eine Produktion.',
+    );
+    await page.getByTestId('live-vorschau').scrollIntoViewIfNeeded();
+    await expect(quer.getByTestId('zone-seite')).toContainText('Seitenleiste – noch leer');
+    await page.getByRole('button', { name: 'Seite anlegen' }).click();
     await expect(seite.getByRole('alert')).toHaveText('Wähle eine Produktion.');
     await expectNoSeriousA11yViolations(page);
 
     // the week instead, and an empty foot is refused
     await seite.getByRole('combobox', { name: 'Baustein' }).selectOption({ label: 'Woche' });
     await seite.getByRole('combobox', { name: 'Woche' }).selectOption({ label: 'Nächste Woche' });
-    const fuss = page.getByRole('group', { name: 'Fußleiste' });
+    const fuss = page.getByTestId('zone-fuss');
+    await fuss.getByRole('button', { name: /Fußleiste/ }).click();
     await fuss.getByLabel('Uhr und Datum').uncheck();
     await fuss.getByLabel('Logo').uncheck();
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    // other problems: the preview keeps the last complete state
+    await expect(page.getByTestId('vorschau-stand')).toHaveText(/Letzter vollständiger Stand/);
+    await page.getByRole('button', { name: 'Seite anlegen' }).click();
     await expect(fuss.getByRole('alert')).toHaveText(
       'Wähle mindestens einen Inhalt für die Fußleiste.',
     );
     await fuss.getByLabel('Nächste Vorstellung').check();
-    await haupt.getByLabel('Oberzeile (optional)').fill('Hinweis');
+    await page.getByRole('button', { name: 'Seite anlegen' }).click();
+
+    // created: the same editor, now with „Speichern“
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Seite angelegt.' })).toBeVisible();
+    await expect(page.getByTestId('editor-stand')).toHaveText('Alles gespeichert');
+    await page.getByTestId('zone-haupt').getByLabel('Titel').fill('Garderobe im 1. Rang');
+    await expect(page.getByTestId('editor-stand')).toHaveText('Ungespeicherte Änderungen');
     await page.getByRole('button', { name: 'Speichern' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Seite gespeichert.' })).toBeVisible();
+    await expect(page.getByTestId('editor-stand')).toHaveText('Alles gespeichert');
 
     // stored: after a reload the values are there
     await page.reload();
-    await expect(seite.getByRole('combobox', { name: 'Woche' })).toHaveValue('naechste');
-    await expect(haupt.getByLabel('Oberzeile (optional)')).toHaveValue('Hinweis');
-    await expect(fuss.getByLabel('Nächste Vorstellung')).toBeChecked();
-    await expect(fuss.getByLabel('Logo')).not.toBeChecked();
+    await page.getByRole('button', { name: /Seitenleiste.*Woche/ }).click();
+    await expect(
+      page.getByTestId('zone-seite').getByRole('combobox', { name: 'Woche' }),
+    ).toHaveValue('naechste');
+    await expect(page.getByTestId('zone-haupt').getByLabel('Titel')).toHaveValue(
+      'Garderobe im 1. Rang',
+    );
+    await page.getByRole('button', { name: /Fußleiste.*Nächste Vorstellung/ }).click();
+    await expect(page.getByTestId('zone-fuss').getByLabel('Nächste Vorstellung')).toBeChecked();
+    await expect(page.getByTestId('zone-fuss').getByLabel('Logo')).not.toBeChecked();
 
-    // preview: the real player shows the page, landscape and portrait
-    for (const [i, a] of ['quer', 'hochkant'].entries()) {
-      // frames load when they come into view
-      await page.getByTestId('live-vorschau').nth(i).scrollIntoViewIfNeeded();
-      const v = page.frameLocator(`iframe[title="Live-Vorschau von ${name}, ${a}"]`);
-      await expect(v.getByTestId('folie-seite')).toBeVisible({ timeout: 20_000 });
-      await expect(v.getByTestId('seite-fuss')).toBeVisible();
-    }
+    // portrait in full size
+    await page.getByRole('radio', { name: 'Hochkant' }).check();
+    const hoch = page.frameLocator('iframe[title="Live-Vorschau von Entwurf, hochkant"]');
+    await expect(hoch.getByTestId('folie-seite')).toBeVisible({ timeout: 20_000 });
+    await expect(hoch.getByTestId('seite-fuss')).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
 
     // list
     await page.goto('/inhalte/seiten');
@@ -109,7 +139,8 @@ test.describe('Seiten', () => {
     const name = `Weg ${rand()}`;
     await page.goto('/inhalte/seiten/neu');
     await page.getByLabel('Name', { exact: true }).fill(name);
-    await page.getByRole('button', { name: 'Weiter: Zonen' }).click();
+    await page.getByLabel('Titel').fill('Kurz');
+    await page.getByRole('button', { name: 'Seite anlegen' }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await page.getByRole('button', { name: 'Löschen' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click();

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { RASTER, RASTER_ZONEN, seiteFolieSchema, zonenAusrichtung, zonenGroesse } from './seite.ts';
+import {
+  RASTER,
+  RASTER_ZONEN,
+  seiteFolieSchema,
+  zonenAusrichtung,
+  zonenGroesse,
+  zonenLage,
+} from './seite.ts';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 const SHA = 'a'.repeat(64);
@@ -23,6 +30,31 @@ describe('zonenGroesse', () => {
         expect(Math.abs(flaeche - 1920 * 1080)).toBeLessThan(1920 * 1080 * 0.01);
       }
     }
+  });
+});
+
+describe('zonenLage', () => {
+  it('legt die Zonen lückenlos und ohne Überlappung auf den Bildschirm', () => {
+    for (const raster of RASTER) {
+      for (const a of ['quer', 'hoch'] as const) {
+        const l = zonenLage(raster, a);
+        expect(l).toHaveLength(RASTER_ZONEN[raster].length);
+        for (const z of l) {
+          expect(z.links + z.breite).toBeLessThanOrEqual(1.0001);
+          expect(z.oben + z.hoehe).toBeLessThanOrEqual(1.0001);
+        }
+        const flaeche = l.reduce((s, z) => s + z.breite * z.hoehe, 0);
+        expect(flaeche).toBeCloseTo(1, 2);
+      }
+    }
+  });
+  it('quer: Seitenleiste rechts, Fuß unten; hochkant untereinander', () => {
+    expect(zonenLage('seite_fuss', 'quer')).toEqual([
+      { links: 0, oben: 0, breite: 0.68, hoehe: 0.88 },
+      { links: 0.68, oben: 0, breite: 0.32, hoehe: 0.88 },
+      { links: 0, oben: 0.88, breite: 1, hoehe: 0.12 },
+    ]);
+    expect(zonenLage('halb', 'hoch').map((z) => z.oben)).toEqual([0, 0.5]);
   });
 });
 

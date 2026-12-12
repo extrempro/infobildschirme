@@ -22,3 +22,22 @@ export function lage(node: HTMLElement, l: Lage) {
   setzen(l);
   return { update: setzen };
 }
+
+export interface Flaeche {
+  links: number;
+  oben: number;
+  breite: number;
+  hoehe: number;
+}
+
+/** Svelte action: `use:flaeche={{ links, oben, breite, hoehe }}` in percent of the parent. */
+export function flaeche(node: HTMLElement, f: Flaeche) {
+  const setzen = (x: Flaeche) => {
+    node.style.setProperty('left', `${x.links}%`);
+    node.style.setProperty('top', `${x.oben}%`);
+    node.style.setProperty('width', `${x.breite}%`);
+    node.style.setProperty('height', `${x.hoehe}%`);
+  };
+  setzen(f);
+  return { update: setzen };
+}

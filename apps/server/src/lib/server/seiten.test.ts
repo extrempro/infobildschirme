@@ -3,6 +3,8 @@ import {
   leererBaustein,
   leereZone,
   seitenKuerzel,
+  seiteFuerVorschau,
+  seiteLesen,
   seiteSchema,
   zonenAusFormular,
   zonenLesen,
@@ -134,5 +136,44 @@ describe('zonenText', () => {
         new Map([[M, 'Plakat']]),
       ),
     ).toBe('Plakat · Nächste Premiere · Fuß: nächste Vorstellung, Uhr');
+  });
+});
+
+describe('seiteLesen und seiteFuerVorschau', () => {
+  const form = (werte: Record<string, string>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(werte)) f.set(k, v);
+    return f;
+  };
+  const grund = { name: 'Seite', raster: 'seite', dauer_s: '10' };
+
+  it('liest das Formular und nennt das erste Problem', () => {
+    const g = seiteLesen(form({ ...grund, z0_titel: 'A', z1_titel: 'B' }));
+    expect(g.ok).toBe(true);
+    const f = seiteLesen(form({ ...grund, z0_titel: 'A', z1_titel: '' }));
+    expect(f).toMatchObject({ ok: false, feld: 'zone1', fehler: 'Gib einen Titel ein.' });
+    expect(
+      seiteLesen(form({ ...grund, dauer_s: '1', z0_titel: 'A', z1_titel: 'B' })),
+    ).toMatchObject({ ok: false, feld: 'dauer_s' });
+  });
+
+  it('zeigt nicht gefüllte Zonen in der Vorschau als leer und nennt sie', () => {
+    const g = seiteFuerVorschau(
+      form({ ...grund, z0_titel: '', z1_art: 'baustein', z1_baustein: 'produktion' }),
+    );
+    expect(g.ok).toBe(true);
+    if (!g.ok) return;
+    expect(g.offen).toEqual({ index: 0, fehler: 'Gib einen Titel ein.' });
+    expect(g.daten.zonen.map((z) => (z.art === 'text' ? z.titel : z.art))).toEqual([
+      'Hauptzone – noch leer',
+      'Seitenleiste – noch leer',
+    ]);
+  });
+
+  it('andere Probleme bleiben Fehler', () => {
+    const g = seiteFuerVorschau(
+      form({ name: 'S', raster: 'fuss', dauer_s: '10', z0_titel: 'A', z1_art: 'fuss' }),
+    );
+    expect(g).toMatchObject({ ok: false, feld: 'zone1' });
   });
 });
