@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
   import { enhance } from '$app/forms';
   import { afterNavigate } from '$app/navigation';
@@ -287,12 +288,14 @@
           <dd>{sel.version ?? '–'}</dd>
         </dl>
         <div class="knoepfe">
-          <a class="sg-btn sg-btn--primary" href={gross(sel.id)}>Großansicht</a>
+          <a class="sg-btn sg-btn--primary" href={gross(sel.id)}>
+            <Icon fuer="Großansicht" /> Großansicht
+          </a>
           {#if sel.darfSteuern}
             <form method="POST" action={aktion} use:enhance class="inline">
               <input type="hidden" name="bildschirm" value={sel.id} />
               <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_laden">
-                Seite neu laden
+                <Icon fuer="Seite neu laden" />Seite neu laden
               </button>
             </form>
             <Bestaetigen
@@ -311,7 +314,7 @@
               <form method="POST" action={aktion} use:enhance class="inline">
                 <input type="hidden" name="bildschirm" value={sel.id} />
                 <button class="sg-btn sg-btn--secondary" name="befehl" value="display_an">
-                  Display an
+                  <Icon fuer="Display an" />Display an
                 </button>
               </form>
             {:else}
@@ -329,7 +332,7 @@
           {/if}
           {#if data.darfDiagnose}
             <a class="sg-btn sg-btn--secondary" href={`/bildschirme/${sel.id}/diagnose`}>
-              Diagnose öffnen
+              <Icon fuer="Diagnose öffnen" />Diagnose öffnen
             </a>
           {/if}
         </div>

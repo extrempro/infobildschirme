@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { toast } from '#lib/toast.svelte.ts';
@@ -24,7 +25,9 @@
 
 {#if data.darfAnlegen}
   <p class="abstand">
-    <a class="sg-btn sg-btn--primary" href="/inhalte/wegweiser/neu">Wegweiser anlegen</a>
+    <a class="sg-btn sg-btn--primary" href="/inhalte/wegweiser/neu">
+      <Icon fuer="Wegweiser anlegen" /> Wegweiser anlegen
+    </a>
   </p>
 {/if}
 

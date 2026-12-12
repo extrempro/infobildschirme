@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { toast } from '#lib/toast.svelte.ts';
   import type { ActionData, PageData } from './$types';
@@ -57,7 +58,7 @@
       {#if feld === 'kuerzel'}<span class="sg-field__hint" id="fehler-kuerzel">{form?.fehler}</span>
       {:else}<span class="sg-field__hint" id="hilfe-kuerzel">z. B. standort-a</span>{/if}
     </div>
-    <button class="sg-btn sg-btn--primary">Anlegen</button>
+    <button class="sg-btn sg-btn--primary"><Icon fuer="Anlegen" /> Anlegen</button>
   </form>
 </section>
 
@@ -84,8 +85,12 @@
               {#if s.bildschirme === 0}
                 <form method="POST" action="?/loeschen" use:enhance>
                   <input type="hidden" name="standort" value={s.id} />
-                  <button class="sg-btn sg-btn--ghost" aria-label={`Standort löschen: ${s.name}`}>
-                    Löschen
+                  <button
+                    class="sg-btn sg-btn--ghost sg-btn--symbol"
+                    aria-label={`Standort löschen: ${s.name}`}
+                    data-tip="Löschen"
+                  >
+                    <Icon fuer="Löschen" />
                   </button>
                 </form>
               {/if}

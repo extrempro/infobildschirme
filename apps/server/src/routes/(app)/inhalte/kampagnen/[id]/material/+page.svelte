@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import Assistent from '#lib/components/Assistent.svelte';
   import { kampagnenSchritte } from '#lib/kampagnen-schritte.ts';
@@ -157,8 +158,12 @@
   </fieldset>
 
   <div class="knoepfe">
-    <button class="sg-btn sg-btn--primary">Speichern und weiter</button>
-    <a class="sg-btn sg-btn--secondary" href={`/inhalte/kampagnen/${data.kampagne.id}`}>Zurück</a>
+    <button class="sg-btn sg-btn--primary">
+      <Icon fuer="Speichern und weiter" /> Speichern und weiter
+    </button>
+    <a class="sg-btn sg-btn--secondary" href={`/inhalte/kampagnen/${data.kampagne.id}`}>
+      <Icon fuer="Zurück" /> Zurück
+    </a>
   </div>
 </form>
 

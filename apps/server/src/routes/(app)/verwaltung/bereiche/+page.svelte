@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { toast } from '#lib/toast.svelte.ts';
@@ -22,7 +23,9 @@
 
 <div class="kopf">
   <h1>Bereiche</h1>
-  <a class="sg-btn sg-btn--primary" href="/verwaltung/bereiche/neu">Bereich anlegen</a>
+  <a class="sg-btn sg-btn--primary" href="/verwaltung/bereiche/neu">
+    <Icon fuer="Bereich anlegen" /> Bereich anlegen
+  </a>
 </div>
 <p class="einleitung">
   Jeder Bereich hat eigene Inhalte, Bildschirme und Rechte. Welche Funktionen ein Bereich hat,

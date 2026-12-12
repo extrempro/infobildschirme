@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import Assistent from '#lib/components/Assistent.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
@@ -134,7 +135,9 @@
         </fieldset>
         <div>
           <button class="sg-btn sg-btn--primary">
-            {k.status === 'entwurf' ? 'Veröffentlichen' : 'Verteilung speichern'}
+            <Icon
+              fuer={k.status === 'entwurf' ? 'Veröffentlichen' : 'Verteilung speichern'}
+            />{k.status === 'entwurf' ? 'Veröffentlichen' : 'Verteilung speichern'}
           </button>
         </div>
       </form>

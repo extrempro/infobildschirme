@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
   import { datumZeit } from '#lib/format.ts';
   import type { PageData } from './$types';
@@ -12,7 +13,9 @@
 
 <div class="kopfzeile">
   <h1>Benutzer</h1>
-  <a class="sg-btn sg-btn--primary" href="/verwaltung/einladungen">Lokales Konto einladen</a>
+  <a class="sg-btn sg-btn--primary" href="/verwaltung/einladungen">
+    <Icon fuer="Lokales Konto einladen" /> Lokales Konto einladen
+  </a>
 </div>
 <p class="einleitung">
   Firmenkonten erhalten ihre Rollen über <a href="/verwaltung/gruppen">SSO-Gruppen</a>, lokale

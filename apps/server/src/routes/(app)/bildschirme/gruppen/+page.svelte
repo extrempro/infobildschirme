@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { toast } from '#lib/toast.svelte.ts';
   import type { ActionData, PageData } from './$types';
@@ -48,7 +49,7 @@
         {#each data.bereiche as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
       </select>
     </div>
-    <button class="sg-btn sg-btn--primary">Anlegen</button>
+    <button class="sg-btn sg-btn--primary"><Icon fuer="Anlegen" /> Anlegen</button>
   </form>
 </section>
 
@@ -77,8 +78,12 @@
               {#if g.bildschirme === 0}
                 <form method="POST" action="?/loeschen" use:enhance>
                   <input type="hidden" name="gruppe" value={g.id} />
-                  <button class="sg-btn sg-btn--ghost" aria-label={`Gruppe löschen: ${g.name}`}>
-                    Löschen
+                  <button
+                    class="sg-btn sg-btn--ghost sg-btn--symbol"
+                    aria-label={`Gruppe löschen: ${g.name}`}
+                    data-tip="Löschen"
+                  >
+                    <Icon fuer="Löschen" />
                   </button>
                 </form>
               {/if}
@@ -131,7 +136,7 @@
             class="sg-btn sg-btn--secondary"
             aria-label={`Anzeigegruppen speichern: ${g.name}`}
           >
-            Speichern
+            <Icon fuer="Speichern" />Speichern
           </button>
         </form>
       {/each}

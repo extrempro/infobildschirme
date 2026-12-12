@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import type { ActionData, PageData } from './$types';
 
@@ -301,9 +302,12 @@
   {/if}
 
   <div class="knoepfe">
-    <button class="sg-btn sg-btn--primary">{neu ? 'Hinzufügen' : 'Speichern'}</button>
+    <button class="sg-btn sg-btn--primary">
+      <Icon fuer={neu ? 'Hinzufügen' : 'Speichern'} />
+      {neu ? 'Hinzufügen' : 'Speichern'}
+    </button>
     <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${data.playlist.id}`}>
-      Abbrechen
+      <Icon fuer="Abbrechen" />Abbrechen
     </a>
   </div>
 </form>

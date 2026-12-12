@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { invalidateAll, afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -195,7 +196,7 @@
                       class="sg-btn sg-btn--ghost"
                       aria-label={`Dauer speichern, Folie ${i + 1}`}
                     >
-                      Speichern
+                      <Icon fuer="Speichern" />Speichern
                     </button>
                   </form>
                   {#if fehlerFolie === f.id && fehler}
@@ -216,22 +217,24 @@
                   <input type="hidden" name="folie" value={f.id} />
                   {#if i > 0}
                     <button
-                      class="sg-btn sg-btn--ghost"
+                      class="sg-btn sg-btn--ghost sg-btn--symbol"
                       name="richtung"
                       value="hoch"
                       aria-label={`Folie ${i + 1} „${f.medium}“ nach oben`}
+                      data-tip="Nach oben"
                     >
-                      <span aria-hidden="true">↑</span> Nach oben
+                      <Icon fuer="Nach oben" />
                     </button>
                   {/if}
                   {#if i < p.folien.length - 1}
                     <button
-                      class="sg-btn sg-btn--ghost"
+                      class="sg-btn sg-btn--ghost sg-btn--symbol"
                       name="richtung"
                       value="runter"
                       aria-label={`Folie ${i + 1} „${f.medium}“ nach unten`}
+                      data-tip="Nach unten"
                     >
-                      <span aria-hidden="true">↓</span> Nach unten
+                      <Icon fuer="Nach unten" />
                     </button>
                   {/if}
                 </form>
@@ -240,10 +243,11 @@
                 <form method="POST" action="?/entfernen" use:enhance>
                   <input type="hidden" name="folie" value={f.id} />
                   <button
-                    class="sg-btn sg-btn--ghost"
+                    class="sg-btn sg-btn--ghost sg-btn--symbol"
                     aria-label={`Folie ${i + 1} „${f.medium}“ entfernen`}
+                    data-tip="Entfernen"
                   >
-                    Entfernen
+                    <Icon fuer="Entfernen" />
                   </button>
                 </form>
               </td>
@@ -269,7 +273,7 @@
           {/each}
         </select>
       </div>
-      <button class="sg-btn sg-btn--primary">Hinzufügen</button>
+      <button class="sg-btn sg-btn--primary"><Icon fuer="Hinzufügen" /> Hinzufügen</button>
     </form>
   {/if}
 
@@ -290,7 +294,9 @@
             {/each}
           </select>
         </div>
-        <button class="sg-btn sg-btn--primary">Seite hinzufügen</button>
+        <button class="sg-btn sg-btn--primary">
+          <Icon fuer="Seite hinzufügen" /> Seite hinzufügen
+        </button>
       </form>
     {/if}
   {/if}
@@ -301,7 +307,7 @@
     <div class="knoepfe">
       {#each VORLAGEN.filter(([art]) => data.funktionen.includes(art)) as [art, name] (art)}
         <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=${art}`}>
-          {name}
+          <Icon fuer={name} />{name}
         </a>
       {/each}
     </div>
@@ -335,10 +341,13 @@
   {/if}
   <div class="knoepfe">
     <a class="sg-btn sg-btn--primary" href={`/inhalte/playlists/${p.id}/zuweisen`}>
-      {p.eintraege.length === 0 ? 'Weiter: Zuweisen' : 'Weiteren Gruppen zuweisen'}
+      <Icon fuer={p.eintraege.length === 0 ? 'Weiter: Zuweisen' : 'Weiteren Gruppen zuweisen'} />{p
+        .eintraege.length === 0
+        ? 'Weiter: Zuweisen'
+        : 'Weiteren Gruppen zuweisen'}
     </a>
     <a class="sg-btn sg-btn--secondary" href={`/zeitplaene?playlist=${p.id}`}>
-      Im Zeitplan zuweisen
+      <Icon fuer="Im Zeitplan zuweisen" />Im Zeitplan zuweisen
     </a>
   </div>
 </section>
@@ -358,7 +367,7 @@
         {/each}
       </select>
     </div>
-    <button class="sg-btn sg-btn--primary">Speichern</button>
+    <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
   </form>
   {#if p.eintraege.length === 0}
     <div class="oben">

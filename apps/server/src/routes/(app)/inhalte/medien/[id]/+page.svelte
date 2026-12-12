@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
@@ -208,7 +209,7 @@
       {/if}
     {/if}
     <div>
-      <button class="sg-btn sg-btn--primary">Speichern</button>
+      <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
     </div>
   </form>
 </section>

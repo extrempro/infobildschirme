@@ -1,6 +1,8 @@
 // Main navigation (spec 13): at most five main areas, second level below.
 // Only pages that exist and that the person may use are listed (left out, not greyed out).
 
+import type { IconName } from '#lib/icons.ts';
+
 export interface NavItem {
   href: string;
   label: string;
@@ -98,4 +100,36 @@ export function gruppiert(items: readonly NavItem[]): { titel: string; items: Na
     else g.push({ titel: i.gruppe, items: [i] });
   }
   return g;
+}
+
+/** Icon per menu item (from 0.63.0): same meaning, same icon everywhere. */
+const NAV_ICON: Record<string, IconName> = {
+  '/': 'home',
+  '/bildschirme': 'monitor',
+  '/bildschirme/gruppen': 'grid',
+  '/bildschirme/flotte': 'server',
+  '/inhalte': 'layers',
+  '/inhalte/medien': 'image',
+  '/inhalte/seiten': 'layout',
+  '/inhalte/wegweiser': 'signpost',
+  '/inhalte/playlists': 'list',
+  '/inhalte/vorlagen': 'template',
+  '/inhalte/kampagnen': 'megaphone',
+  '/zeitplaene': 'calendar',
+  '/verwaltung': 'settings',
+  '/verwaltung/benutzer': 'users',
+  '/verwaltung/einladungen': 'mail',
+  '/verwaltung/bereiche': 'layers',
+  '/verwaltung/gruppen': 'key',
+  '/verwaltung/standorte': 'mappin',
+  '/verwaltung/darstellung': 'palette',
+  '/verwaltung/notfall-texte': 'alert',
+  '/verwaltung/datenquelle': 'database',
+  '/verwaltung/updates': 'download',
+  '/verwaltung/datensicherung': 'shield',
+  '/verwaltung/protokoll': 'history',
+};
+
+export function navIcon(href: string): IconName {
+  return NAV_ICON[href] ?? 'arrowright';
 }

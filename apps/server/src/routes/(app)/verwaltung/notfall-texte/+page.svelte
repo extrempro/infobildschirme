@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import { toast } from '#lib/toast.svelte.ts';
@@ -52,7 +53,7 @@
       >
       <span class="sg-field__hint" id="text-hinweis">Höchstens {data.maxText} Zeichen.</span>
     </div>
-    <div><button class="sg-btn sg-btn--primary">Anlegen</button></div>
+    <div><button class="sg-btn sg-btn--primary"><Icon fuer="Anlegen" /> Anlegen</button></div>
   </form>
 </section>
 

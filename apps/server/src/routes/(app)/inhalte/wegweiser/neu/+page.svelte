@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import type { ActionData, PageData } from './$types';
 
@@ -42,8 +43,12 @@
     <input type="hidden" name="bereich" value={data.bereiche[0]!.id} />
   {/if}
   <div class="knoepfe">
-    <button class="sg-btn sg-btn--primary">Weiter zum Aufbau</button>
-    <a class="sg-btn sg-btn--secondary" href="/inhalte/wegweiser" data-verwerfen>Abbrechen</a>
+    <button class="sg-btn sg-btn--primary">
+      <Icon fuer="Weiter zum Aufbau" /> Weiter zum Aufbau
+    </button>
+    <a class="sg-btn sg-btn--secondary" href="/inhalte/wegweiser" data-verwerfen>
+      <Icon fuer="Abbrechen" /> Abbrechen
+    </a>
   </div>
 </form>
 

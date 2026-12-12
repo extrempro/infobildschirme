@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import Assistent from '#lib/components/Assistent.svelte';
   import { AUSRICHTUNG_TEXT } from '#lib/inhalte-text.ts';
@@ -98,8 +99,12 @@
           </span>{/if}
       </div>
       <div class="knoepfe">
-        <button class="sg-btn sg-btn--primary">Weiter: Folien</button>
-        <a data-verwerfen class="sg-btn sg-btn--secondary" href="/inhalte/playlists">Abbrechen</a>
+        <button class="sg-btn sg-btn--primary">
+          <Icon fuer="Weiter: Folien" /> Weiter: Folien
+        </button>
+        <a data-verwerfen class="sg-btn sg-btn--secondary" href="/inhalte/playlists">
+          <Icon fuer="Abbrechen" /> Abbrechen
+        </a>
       </div>
     </form>
   </section>

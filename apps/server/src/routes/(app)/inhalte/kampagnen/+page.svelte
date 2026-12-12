@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -37,7 +38,9 @@
 
 {#if data.darfAnlegen}
   <p class="abstand">
-    <a class="sg-btn sg-btn--primary" href="/inhalte/kampagnen/neu">Kampagne anlegen</a>
+    <a class="sg-btn sg-btn--primary" href="/inhalte/kampagnen/neu">
+      <Icon fuer="Kampagne anlegen" /> Kampagne anlegen
+    </a>
   </p>
 {/if}
 

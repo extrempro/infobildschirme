@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import AuthCard from '#lib/components/AuthCard.svelte';
   import type { ActionData, PageData } from './$types';
@@ -76,7 +77,7 @@
           <span class="sg-field__hint" id="wiederholung-fehler">{form?.fehler}</span>
         {/if}
       </div>
-      <button class="sg-btn sg-btn--primary voll">Weiter</button>
+      <button class="sg-btn sg-btn--primary voll"><Icon fuer="Weiter" /> Weiter</button>
     </form>
   </AuthCard>
 {/if}

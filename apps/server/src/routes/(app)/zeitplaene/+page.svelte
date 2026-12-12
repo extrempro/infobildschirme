@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
   import { enhance } from '$app/forms';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
@@ -253,7 +254,9 @@
           {/each}
         </select>
       </div>
-      <button class="sg-btn sg-btn--primary">Ausnahme anlegen</button>
+      <button class="sg-btn sg-btn--primary">
+        <Icon fuer="Ausnahme anlegen" /> Ausnahme anlegen
+      </button>
     </form>
     {#if ausnahmeFehler}
       <div class="sg-notice sg-notice--error" role="alert" id="ausnahme-fehler">
@@ -433,7 +436,9 @@
             />
           </div>
         {/if}
-        <button class="sg-btn sg-btn--primary">Eintrag anlegen</button>
+        <button class="sg-btn sg-btn--primary">
+          <Icon fuer="Eintrag anlegen" /> Eintrag anlegen
+        </button>
       </form>
       <p class="sg-meta" id={`eintrag-hinweis-${g.id}`}>
         {HINWEIS[gewaehlt]}
@@ -512,7 +517,9 @@
           Bei Vorstellungen an
         </label>
       {/if}
-      <button class="sg-btn sg-btn--secondary">Abschaltzeit speichern</button>
+      <button class="sg-btn sg-btn--secondary">
+        <Icon fuer="Abschaltzeit speichern" /> Abschaltzeit speichern
+      </button>
     </form>
     <p class="sg-meta" id={`abschalt-hinweis-${g.id}`}>
       In der Abschaltzeit sind die Bildschirme aus. „Bei Vorstellungen an“: ab Einlass bis 30

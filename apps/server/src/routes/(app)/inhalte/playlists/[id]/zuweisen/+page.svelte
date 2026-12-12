@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import Assistent from '#lib/components/Assistent.svelte';
   import TageWahl from '#lib/components/TageWahl.svelte';
@@ -141,9 +142,13 @@
         </div>
       {/if}
       <div class="knoepfe">
-        <button class="sg-btn sg-btn--primary">Zuweisen und weiter</button>
+        <button class="sg-btn sg-btn--primary">
+          <Icon fuer="Zuweisen und weiter" /> Zuweisen und weiter
+        </button>
         <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/pruefen`}>
-          {p.eintraege.length === 0 ? 'Ohne Zuweisung weiter (Entwurf)' : 'Weiter: Prüfen'}
+          <Icon
+            fuer={p.eintraege.length === 0 ? 'Ohne Zuweisung weiter (Entwurf)' : 'Weiter: Prüfen'}
+          />{p.eintraege.length === 0 ? 'Ohne Zuweisung weiter (Entwurf)' : 'Weiter: Prüfen'}
         </a>
       </div>
     </form>

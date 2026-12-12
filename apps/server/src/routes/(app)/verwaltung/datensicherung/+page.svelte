@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { datum, datumZeit } from '#lib/format.ts';
   import { toast } from '#lib/toast.svelte.ts';
@@ -97,7 +98,9 @@
 </section>
 
 <form method="POST" action="?/jetzt" use:enhance class="abstand">
-  <button class="sg-btn sg-btn--primary" disabled={data.offen || keine}>Jetzt sichern</button>
+  <button class="sg-btn sg-btn--primary" disabled={data.offen || keine}>
+    <Icon fuer="Jetzt sichern" /> Jetzt sichern
+  </button>
   {#if data.offen}<span class="sg-meta">Eine Sicherung ist angefordert oder läuft.</span>{/if}
 </form>
 
@@ -189,7 +192,9 @@
           value={data.einstellung.aufbewahrung}
         />
       </div>
-      <div><button class="sg-btn sg-btn--secondary">Speichern</button></div>
+      <div>
+        <button class="sg-btn sg-btn--secondary"><Icon fuer="Speichern" /> Speichern</button>
+      </div>
     </form>
   </section>
 
@@ -209,7 +214,9 @@
           value={data.einstellung.restoreTestAm ?? ''}
         />
       </div>
-      <div><button class="sg-btn sg-btn--secondary">Eintragen</button></div>
+      <div>
+        <button class="sg-btn sg-btn--secondary"><Icon fuer="Eintragen" /> Eintragen</button>
+      </div>
     </form>
     <form method="POST" action="?/ca_ablage" use:enhance class="formular oben">
       <div class="sg-field">
@@ -225,7 +232,9 @@
           value={data.einstellung.caAblageAm ?? ''}
         />
       </div>
-      <div><button class="sg-btn sg-btn--secondary">Eintragen</button></div>
+      <div>
+        <button class="sg-btn sg-btn--secondary"><Icon fuer="Eintragen" /> Eintragen</button>
+      </div>
     </form>
   </section>
 </div>

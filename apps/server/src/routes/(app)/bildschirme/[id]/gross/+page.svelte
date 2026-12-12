@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import { datumZeit } from '#lib/format.ts';
@@ -135,14 +136,14 @@
               class="sg-btn sg-btn--secondary vollbild__ende"
               onclick={umschalten}
             >
-              Vollbild beenden
+              <Icon fuer="Vollbild beenden" />Vollbild beenden
             </button>
           {/if}
         </div>
         {#if vollbildMoeglich}
           <p class="vollbild__knopf">
             <button type="button" class="sg-btn sg-btn--secondary" onclick={umschalten}>
-              Vollbild
+              <Icon fuer="Vollbild" />Vollbild
             </button>
             <span class="sg-meta">Esc beendet das Vollbild.</span>
           </p>
@@ -169,7 +170,9 @@
       {/if}
       {#if data.darfScreenshot}
         <form method="POST" action="?/screenshot" use:enhance>
-          <button class="sg-btn sg-btn--secondary">Neuen Screenshot anfordern</button>
+          <button class="sg-btn sg-btn--secondary">
+            <Icon fuer="Neuen Screenshot anfordern" /> Neuen Screenshot anfordern
+          </button>
         </form>
       {/if}
     {/if}
@@ -235,10 +238,10 @@
             Bildschirm {data.position.nr} von {data.position.von}
           </p>{/if}
         {#if data.vorher}<a class="sg-btn sg-btn--secondary" href={link(data.vorher.id)}>
-            Voriger: {data.vorher.name}
+            <Icon fuer="Voriger:" />Voriger: {data.vorher.name}
           </a>{/if}
         {#if data.nachher}<a class="sg-btn sg-btn--secondary" href={link(data.nachher.id)}>
-            Nächster: {data.nachher.name}
+            <Icon fuer="Nächster:" />Nächster: {data.nachher.name}
           </a>{/if}
       </nav>
     {/if}

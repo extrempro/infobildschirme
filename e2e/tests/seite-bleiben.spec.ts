@@ -11,7 +11,7 @@ test('Blättern bleibt an der Stelle und behält den Fokus', async ({ page }) =>
     await page.goto('/inhalte/vorlagen');
     await expect(stelle).toContainText('1 von', { timeout: 2000 });
   }).toPass({ timeout: 60_000 });
-  const weiter = page.getByRole('link', { name: 'Nächste ›' });
+  const weiter = page.getByRole('link', { name: 'Nächste', exact: true });
   await weiter.scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 40));
   const vorher = await page.evaluate(() => window.scrollY);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   // Shows a one-time link (invitation, reset) with a copy button.
   let { link, titel }: { link: string; titel: string } = $props();
   let kopiert = $state(false);
@@ -31,7 +32,7 @@
     />
     <div>
       <button type="button" class="sg-btn sg-btn--secondary" onclick={kopieren}>
-        Link kopieren
+        <Icon fuer="Link kopieren" />Link kopieren
       </button>
       <span class="sg-meta" aria-live="polite">{kopiert ? 'Kopiert.' : ''}</span>
     </div>
