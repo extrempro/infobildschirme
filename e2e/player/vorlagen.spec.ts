@@ -344,6 +344,10 @@ test.describe('Vorlagen', () => {
     const f = page.getByTestId('vorlage-fokus');
     await expect(f.getByTestId('kopf')).toHaveText(/Haus\s*Sparte A/);
     await expect(f.locator('img.logo')).toBeVisible();
+    // the logo is about 1.6 times the head text (from 0.59.0): 100 px on a 1080 short side
+    const logoBox = (await f.locator('img.logo').boundingBox())!;
+    const kurz = Math.min(page.viewportSize()!.width, page.viewportSize()!.height);
+    expect(Math.abs(logoBox.height - (100 * kurz) / 1080)).toBeLessThanOrEqual(2);
     await expect(f.getByTestId('fuss')).toHaveText('example.com');
     await expect(f.getByTestId('qr')).toHaveCount(0);
     const farbe = await f

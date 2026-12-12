@@ -2,6 +2,12 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Logo größer und ohne Rand (0.59.0)
+
+- **Rand abschneiden beim Umrechnen** statt einer Größen-Einstellung: Logos kamen oft mit viel transparentem Rand und wirkten dadurch noch kleiner. Abgeschnitten wird, was dieselbe Farbe wie die Ecke hat (sharp `trim`); ein Bild ohne Rand bleibt unverändert. SVG wird dafür in doppelter Größe gezeichnet, damit es nach dem Abschneiden scharf bleibt.
+- **100 px statt 68 px** (bezogen auf 1.080 px), etwa das 1,6-Fache der Kopfschrift wie auf den gedruckten Schildern. Die Mindesthöhe des Kopfes ohne Logo bleibt, damit Termine und Besetzung nicht ohne Not Platz verlieren.
+- Das vorhandene Logo wird per Migration einmal neu umgerechnet; bis der Worker fertig ist (Sekunden), zeigen die Bildschirme das Logo des Geräts.
+
 ## 2026-12 – Abschaltzeit am Wegweiser, Aufbau wie die Schilder (0.58.0)
 
 - **Abschaltzeit am Wegweiser**, nicht je Bildschirm: Die Bildschirme eines Wegweisers hängen im selben Bereich des Hauses und haben dieselben Öffnungszeiten. Drei Möglichkeiten statt „Felder leer“: wie die Gruppe, eigene Zeit, keine. Je Bildschirm lässt sich später als Abweichung ergänzen.

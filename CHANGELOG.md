@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.59.0] – 2026-12-12
+
+### Geändert
+
+- **Logo größer** im Kopf von „Produktion im Fokus“ und „Monatsspielplan“ (100 statt 68 px).
+- **Logo ohne Rand:** Beim Hochladen werden transparente Ränder abgeschnitten, damit das Logo seine Höhe ausfüllt. Ein vorhandenes Logo wird einmal neu umgerechnet.
+
 ## [0.58.0] – 2026-12-12
 
 ### Hinzugefügt

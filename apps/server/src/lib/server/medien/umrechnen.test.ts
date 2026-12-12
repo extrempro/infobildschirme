@@ -104,6 +104,31 @@ describe('logoUmrechnen', () => {
       expect([klein.breite, klein.hoehe]).toEqual([200, 100]);
     }));
 
+  it('schneidet einen transparenten Rand ab', () =>
+    mitAblage(async (root) => {
+      // 400 × 400 with a 100 × 50 logo in the middle
+      const innen = await sharp({
+        create: { width: 100, height: 50, channels: 4, background: '#123456ff' },
+      })
+        .png()
+        .toBuffer();
+      const bild = await sharp({
+        create: { width: 400, height: 400, channels: 4, background: '#00000000' },
+      })
+        .composite([{ input: innen, left: 150, top: 175 }])
+        .png()
+        .toBuffer();
+      const e = await logoUmrechnen(root, await speichern(root, bild), 'image/png');
+      expect([e.breite, e.hoehe]).toEqual([100, 50]);
+      // SVG with empty space around the mark: the mark fills the long side
+      const svg = Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect x="25" y="40" width="50" height="20" fill="#123456"/></svg>',
+      );
+      const s = await logoUmrechnen(root, await speichern(root, svg), 'image/svg+xml');
+      expect(s.breite).toBe(LOGO_PX);
+      expect(Math.abs(s.hoehe - LOGO_PX * 0.4)).toBeLessThanOrEqual(2);
+    }));
+
   it('meldet unlesbare Dateien verständlich', () =>
     mitAblage(async (root) => {
       const sha = await speichern(root, Buffer.from('<svg><kaputt'));

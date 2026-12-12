@@ -216,7 +216,8 @@
     text-align: right;
   }
   .logo {
-    height: calc(68 * var(--px));
+    /* from 0.59.0 about 1.6 times the head text; the worker cuts off transparent margins */
+    height: calc(100 * var(--px));
     max-width: 30%;
     object-fit: contain;
   }
