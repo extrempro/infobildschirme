@@ -85,6 +85,8 @@ export interface AgentZustand {
     testbild_bis?: string;
     manifest_version?: string;
     logo: boolean;
+    /** Wide word mark instead of the round test logo (from 0.66.0). */
+    logoBreit?: boolean;
     agent: string;
   };
   /** Manifest content as the agent would deliver it; null = none (404). */
@@ -202,7 +204,9 @@ export async function agent(
   await page.route('**/logo', (route) =>
     route.fulfill({
       contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>',
+      body: z.status.logoBreit
+        ? '<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="100" viewBox="0 0 150 10"><rect width="150" height="10"/></svg>'
+        : '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>',
     }),
   );
   return z;

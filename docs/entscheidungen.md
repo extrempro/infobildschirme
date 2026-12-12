@@ -675,3 +675,7 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Firmenkonten:** Rollen wie bei der letzten Anmeldung (aus den gespeicherten Zuweisungen); der Balken nennt das Datum.
 - **Protokoll:** Beginn und Ende; Abmelden beendet die Ansicht mit der Sitzung.
 
+## 2026-12 – Logo nach Form, Umlaute im Titel (0.66.1)
+
+- **Logo:** feste Höhe ersetzt durch „Höhe nach Bild, höchstens 100 px“; ohne Kopfwörter bis 60 % breit. Grund: breite Wortmarken wurden auf 30 % Breite verkleinert und hinterließen einen leeren Streifen.
+- **Umlaute:** statt mehr Abstand über dem Titel (kostet im Hochformat eine Zeile Besetzung) schneidet die Textspalte mit Rand (`overflow-clip-margin: 1em`); Maße und Stufen des Titels bleiben gleich.

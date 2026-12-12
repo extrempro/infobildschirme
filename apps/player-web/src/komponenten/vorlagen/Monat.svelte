@@ -100,7 +100,7 @@
 
 <div class="monat" class:hoch data-testid="vorlage-monat" data-seiten={seiten?.length ?? 0}>
   {#if (logo && logoDefekt !== logo) || daten.kopf}
-    <div class="kopf" data-testid="kopf">
+    <div class="kopf" class:nur-logo={!daten.kopf} data-testid="kopf">
       {#if daten.kopf}
         <span class="wort links">
           {#each teile(daten.kopf.links) as w, i (i)}<span>{w}</span>{/each}
@@ -216,10 +216,15 @@
     text-align: right;
   }
   .logo {
-    /* from 0.59.0 about 1.6 times the head text; the worker cuts off transparent margins */
-    height: calc(100 * var(--px));
+    /* from 0.66.0 the height follows the image (at most 100 px): a wide logo no longer leaves
+       an empty strip; without head words it may use more width */
+    height: auto;
+    max-height: calc(100 * var(--px));
     max-width: 30%;
     object-fit: contain;
+  }
+  .nur-logo .logo {
+    max-width: 60%;
   }
   .flaeche {
     position: relative;

@@ -301,6 +301,34 @@ test.describe('Vorlagen', () => {
     if (ausrichtung === 'quer') expect(rest).toBeLessThan(1);
   });
 
+  test('Fokus: breites Logo ohne Kopfwörter ohne leeren Streifen; Umlaute im Titel ganz', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    z.status.logo = true;
+    z.status.logoBreit = true;
+    const m = manifest(ausrichtung, [fokus()]);
+    m.spielplan!.produktionen[0]!.titel = 'Ölberg Ärger';
+    await starten(page, z, m);
+    const f = page.getByTestId('vorlage-fokus');
+    const logo = (await f.locator('img.logo').boundingBox())!;
+    const kopf = (await f.getByTestId('kopf').boundingBox())!;
+    const kurz = Math.min(page.viewportSize()!.width, page.viewportSize()!.height);
+    // 15 : 1 word mark: up to 60 % wide, the height follows the image (no 100 px strip)
+    expect(logo.height).toBeLessThan((100 * kurz) / 1080 - 2);
+    expect(logo.width).toBeGreaterThan(kopf.width * 0.3);
+    expect(kopf.height).toBeLessThanOrEqual(Math.max(logo.height, (68 * kurz) / 1080) + 2);
+    // the dots of Ä/Ö/Ü above the first line stay visible: the text column clips with a margin
+    const titel = f.getByRole('heading', { level: 1 });
+    await expect(titel).toHaveText('Ölberg Ärger');
+    const rand = await titel.evaluate((el) => {
+      const s = getComputedStyle(el.parentElement!);
+      return [s.overflowY, parseFloat(s.overflowClipMargin)];
+    });
+    expect(rand[0]).toBe('clip');
+    expect(rand[1]).toBeGreaterThan(0);
+  });
+
   test('Fokus: kurze Besetzung bleibt ganz', async ({ page }) => {
     const z = await agent(page, ausrichtung);
     const m = manifest(ausrichtung, [fokus({ termine: 3, besetzung: true })]);
