@@ -95,6 +95,12 @@ test.describe('Flotte & Diagnose', () => {
       'page',
     );
     await expect(page.getByText('Temperatur · 24 Std.')).toBeVisible();
+    // from 0.69.0: clock, display signal, last start (never connected: no values yet)
+    for (const feld of ['Uhr', 'Bildschirm-Signal', 'Letzter Start']) {
+      await expect(
+        page.getByRole('term').filter({ hasText: new RegExp(`^${feld}$`) }),
+      ).toBeVisible();
+    }
     await expect(page.getByText('Keine Werte in diesem Zeitraum.').first()).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
@@ -143,6 +149,14 @@ test.describe('Flotte & Diagnose', () => {
       ereignisse.getByRole('row').filter({ hasText: '„Screenshot“ gesendet' }),
     ).toBeVisible();
     await expectNoSeriousA11yViolations(page);
+
+    // Self test (from 0.69.0): sent as a command, the result comes with „Letzte Befehle“.
+    await page.getByRole('button', { name: 'Selbsttest' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
+    await page.reload();
+    await expect(
+      ereignisse.getByRole('row').filter({ hasText: '„Selbsttest“ gesendet' }),
+    ).toBeVisible();
 
     // Test pattern from the diagnosis; display on/off only with HDMI-CEC (not reported here).
     await page.getByRole('button', { name: 'Testbild' }).click();

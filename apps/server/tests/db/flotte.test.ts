@@ -205,3 +205,32 @@ describe('Flotte und Ereignisse', () => {
     expect(await als([intern], (c) => ereignisse(c, bildschirm))).toEqual([]);
   });
 });
+
+describe('Neustart im Protokoll (Migration 0042)', () => {
+  it('protokolliert einen neuen Start einmal, den Erststart nicht', async () => {
+    const zaehlen = async () =>
+      (
+        await db.owner.query<{ n: number }>(
+          "SELECT count(*)::int AS n FROM audit_log WHERE aktion = 'neu_gestartet' AND objekt = $1",
+          [bildschirm],
+        )
+      ).rows[0]!.n;
+    const vorher = await zaehlen();
+    await heartbeat({ start: { grund: 'erststart', zeit: '2026-12-01T08:00:00Z' } });
+    expect(await zaehlen()).toBe(vorher);
+    await heartbeat({ start: { grund: 'unerwartet', zeit: '2026-12-02T08:00:00Z' } });
+    await heartbeat({ start: { grund: 'unerwartet', zeit: '2026-12-02T08:00:00Z' } });
+    expect(await zaehlen()).toBe(vorher + 1);
+    const r = await db.owner.query<{ ergebnis: string; details: { grund: string } }>(
+      "SELECT ergebnis, details FROM audit_log WHERE aktion = 'neu_gestartet' ORDER BY id DESC LIMIT 1",
+    );
+    expect(r.rows[0]).toMatchObject({ ergebnis: 'fehler', details: { grund: 'unerwartet' } });
+  });
+  it('erlaubt den Befehl „selbsttest“', async () => {
+    await expect(
+      db.owner.query("INSERT INTO befehle (bildschirm_id, art) VALUES ($1, 'selbsttest')", [
+        bildschirm,
+      ]),
+    ).resolves.toBeTruthy();
+  });
+});

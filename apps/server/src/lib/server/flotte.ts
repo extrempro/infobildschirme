@@ -1,5 +1,6 @@
 // Flotte & Diagnose (spec 6.4): technical state of all players for the IT. Reads only what
 // heartbeat, commands, updates and the log already hold; nothing here changes data.
+import { START_GRUND } from '#lib/start-grund.ts';
 import type { PoolClient } from 'pg';
 import { bildschirmStatus, STATUS_TEXT, type Status } from './bildschirm-status.ts';
 import { kuerzel } from './bildschirme.ts';
@@ -63,6 +64,11 @@ export interface FlotteZeile {
   speicherFreiGb: number | null;
   ram: number | null;
   cpu: number | null;
+  /** From agent 0.69.0: seconds the player's clock is off (+ ahead), HDMI output. */
+  uhrAbweichungS: number | null;
+  hdmi: HdmiStand | null;
+  /** Last start of the agent with its reason (agent from 0.69.0). */
+  start: { grund: string; zeit: Date } | null;
   signal: number | null;
   latenzMs: number | null;
   /** „Kabel“, „WLAN“ or null (agent before 0.17.0 or no route). */
@@ -70,6 +76,36 @@ export interface FlotteZeile {
   sync: Sync;
   letzteMeldung: Date | null;
   hinweise: string[];
+}
+
+export interface HdmiStand {
+  verbunden: boolean;
+  modell: string | null;
+  modus: string | null;
+}
+
+/** Clock offset from which the fleet shows a hint (seconds; TLS and schedules suffer beyond). */
+export const UHR_GRENZE_S = 30;
+
+export { START_GRUND };
+
+function hdmiAus(v: unknown): HdmiStand | null {
+  if (!v || typeof v !== 'object') return null;
+  const h = v as Record<string, unknown>;
+  if (typeof h.verbunden !== 'boolean') return null;
+  return {
+    verbunden: h.verbunden,
+    modell: typeof h.modell === 'string' ? h.modell : null,
+    modus: typeof h.modus === 'string' ? h.modus : null,
+  };
+}
+
+function startAus(v: unknown): { grund: string; zeit: Date } | null {
+  if (!v || typeof v !== 'object') return null;
+  const st = v as Record<string, unknown>;
+  if (typeof st.grund !== 'string' || typeof st.zeit !== 'string') return null;
+  const zeit = new Date(st.zeit);
+  return Number.isNaN(zeit.getTime()) ? null : { grund: st.grund, zeit };
 }
 
 const zahl = (v: unknown): number | null =>
@@ -144,6 +180,14 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
   }
   const vh = versionHinweisText(r.version_hinweis);
   if (vh) hinweise.push(vh);
+  const uhr = zahl(m.uhr_abweichung_s);
+  const hdmi = hdmiAus(m.hdmi);
+  if (s.status === 'online' || s.status === 'warnung') {
+    if (uhr !== null && Math.abs(uhr) > UHR_GRENZE_S) {
+      hinweise.push(`Uhr weicht um ${Math.round(Math.abs(uhr)).toLocaleString('de-DE')} s ab`);
+    }
+    if (hdmi && !hdmi.verbunden && !display.aus) hinweise.push('Kein Bildschirm-Signal (HDMI)');
+  }
   return {
     id: r.id,
     gruppeId: r.gruppe_id,
@@ -166,6 +210,9 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     speicherFreiGb: zahl(m.speicher_frei_gb),
     ram: zahl(m.ram_belegt_prozent),
     cpu: zahl(m.cpu_last_prozent),
+    uhrAbweichungS: uhr,
+    hdmi,
+    start: startAus(m.start),
     signal: zahl(m.signal_dbm),
     latenzMs: zahl(m.latenz_ms),
     verbindung: netzAus(m).art,
@@ -360,6 +407,8 @@ export function ereignis(r: EreignisRoh): Ereignis {
     }
     case 'gekoppelt':
       return { ...basis, art: 'Gerät', text: 'Gekoppelt' };
+    case 'neu_gestartet':
+      return { ...basis, art: 'Gerät', text: START_GRUND[text(d.grund)] ?? 'Neu gestartet' };
     case 'gesperrt':
       return { ...basis, art: 'Gerät', text: 'Gerät gesperrt' };
     case 'ausgemustert':

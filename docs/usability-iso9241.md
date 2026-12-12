@@ -119,3 +119,8 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Selbstbeschreibungsfähigkeit:** Status in Alltagssprache; Störungen sagen, wer sich kümmert.
 - **Fehlertoleranz / Steuerbarkeit:** Lücken im Zeitplan direkt mit „Eintrag hinzufügen“; Sammelaktionen über Haken mit Bestätigung.
 
+## 0.69.0 – Diagnose Teil 1 (12.12.2026)
+
+- **Selbstbeschreibungsfähigkeit:** Neustartgrund, Uhr und Bildschirm-Signal in Worten; bei Abweichung oder fehlendem Signal steht der nächste Schritt dabei („Kabel, Eingang oder Strom am Bildschirm prüfen“).
+- **Aufgabenangemessenheit:** Der Selbsttest bündelt die häufigsten Ursachen eines dunklen Bildschirms in einem Knopf; das Ergebnis steht dort, wo die IT ohnehin nachsieht (Letzte Befehle).
+- **Erwartungskonformität:** „Unerwartet“ sagt ehrlich „Absturz oder Stromausfall“, statt eine Ursache zu raten.

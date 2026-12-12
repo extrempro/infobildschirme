@@ -9,10 +9,13 @@
   import { BEFEHL_TEXT } from '#lib/befehle.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import { dauerText } from '#lib/verlauf.ts';
+  import { START_GRUND } from '#lib/start-grund.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const z = $derived(data.zeile);
+  const uhrText = (s: number) =>
+    `${s > 0 ? '+' : s < 0 ? '−' : ''}${Math.abs(s).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s`;
 
   $effect(() => {
     if (form && 'toast' in form && form.toast) toast.show(form.toast);
@@ -147,6 +150,34 @@
         </dd>
         <dt>Speicher belegt</dt>
         <dd>{zahl(z.speicher, '%')} <span class="sg-meta">Warnung über 90 %</span></dd>
+        <dt>Arbeitsspeicher</dt>
+        <dd>{zahl(z.ram, '%')}</dd>
+        <dt>Uhr</dt>
+        <dd>
+          {#if z.uhrAbweichungS === null}–{:else if Math.abs(z.uhrAbweichungS) <= v.uhrGrenze}
+            Synchron <span class="sg-meta">Abweichung {uhrText(z.uhrAbweichungS)}</span>
+          {:else}
+            <strong>Weicht um {uhrText(z.uhrAbweichungS)} ab</strong>
+            <span class="sg-meta">Zeitpläne und Zertifikate brauchen eine genaue Uhr</span>
+          {/if}
+        </dd>
+        <dt>Bildschirm-Signal</dt>
+        <dd>
+          {#if !z.hdmi}–{:else if z.hdmi.verbunden}
+            Verbunden{#if z.hdmi.modell}: {z.hdmi.modell}{/if}
+            {#if z.hdmi.modus}<span class="sg-meta">{z.hdmi.modus}</span>{/if}
+          {:else}
+            <strong>Kein Signal</strong>
+            <span class="sg-meta">Kabel, Eingang oder Strom am Bildschirm prüfen</span>
+          {/if}
+        </dd>
+        <dt>Letzter Start</dt>
+        <dd>
+          {#if z.start}
+            {datumZeit(z.start.zeit)}
+            <span class="sg-meta">{START_GRUND[z.start.grund] ?? z.start.grund}</span>
+          {:else}–{/if}
+        </dd>
         <dt>Auflösung</dt>
         <dd>{data.system.aufloesung}</dd>
         <dt>Montage</dt>
@@ -367,6 +398,9 @@
       <h2 id="fern-titel">Fernaktionen</h2>
       {#if data.darfSteuern}
         <form method="POST" action={`?reiter=${data.reiter}&/befehl`} class="knoepfe" use:enhance>
+          <button class="sg-btn sg-btn--secondary" name="befehl" value="selbsttest">
+            <Icon fuer="Selbsttest" />Selbsttest
+          </button>
           <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_laden">
             <Icon fuer="Seite neu laden" />Seite neu laden
           </button>
@@ -392,7 +426,8 @@
           {/if}
         </form>
         <p class="sg-meta">
-          Jede Aktion steht mit Person und Zeit im Protokoll.{#if !z.display.steuerbar}
+          Der Selbsttest prüft DNS, Uhr, Speicher, Bildschirm-Signal, Zertifikat und Inhalte; das
+          Ergebnis steht unter „Letzte Befehle“. Jede Aktion steht mit Person und Zeit im Protokoll.{#if !z.display.steuerbar}
             Display aus/an gibt es nur mit HDMI-CEC am Gerät.{/if}
         </p>
       {:else}

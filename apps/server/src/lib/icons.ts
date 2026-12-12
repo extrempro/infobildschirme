@@ -102,6 +102,7 @@ const REGELN: [RegExp, IconName][] = [
   [/koppeln|gerät tauschen/, 'link'],
   [/suchen/, 'search'],
   [/identifizieren/, 'target'],
+  [/selbsttest/, 'activity'],
   [/testbild/, 'image'],
   [/screenshot/, 'camera'],
   [/logs/, 'file'],

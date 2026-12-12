@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.69.0] – 2026-12-12
+
+### Neu
+
+- **Diagnose:** Grund des letzten Neustarts (durch die IT, normal, unerwartet, erster Start) – auch als Ereignis –, Uhr-Abweichung, Bildschirm-Signal (HDMI) mit Modell und Auflösung, Arbeitsspeicher.
+- **Selbsttest** als Fernaktion: prüft DNS, Uhr, Speicher, Bildschirm-Signal, Zertifikat und Inhalte und meldet eine Zeile mit ✓ und ✗.
+- Flotte warnt bei einer Uhr-Abweichung über 30 s und ohne Bildschirm-Signal (Agent 0.69.0).
+
 ## [0.68.0] – 2026-12-12
 
 ### Geändert

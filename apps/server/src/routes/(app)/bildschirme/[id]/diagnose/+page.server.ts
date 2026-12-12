@@ -11,6 +11,7 @@ import {
   messwertVerlauf,
   PRIORITAET_TEXT,
   type LogFilter,
+  UHR_GRENZE_S,
 } from '#lib/server/flotte.ts';
 import { BEFEHLE } from '#lib/server/gateway/protocol.ts';
 import { handelnd, mitKontext, requireRight, type Angemeldet } from '#lib/server/guard.ts';
@@ -117,6 +118,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
         latenz: v.latenz_ms,
       })),
       temperaturGrenze: TEMPERATUR_GRENZE_C,
+      uhrGrenze: UHR_GRENZE_S,
       signalGrenze: SIGNAL_GRENZE_DBM,
     },
     ereignisse: alle.slice(0, 50),

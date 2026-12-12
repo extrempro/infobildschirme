@@ -26,8 +26,13 @@ type Values struct {
 	// Netz and Wiedergabe are filled by the caller (diagnosis, spec 6.4).
 	Netz any `json:"netz,omitempty"`
 	// Display: whether it can be switched (HDMI-CEC) and is switched off by the IT.
-	Display    any `json:"display,omitempty"`
-	Wiedergabe any `json:"wiedergabe,omitempty"`
+	Display any `json:"display,omitempty"`
+	// From agent 0.69.0: why and when the agent started, its clock (the gateway compares it
+	// with its own) and the HDMI output.
+	Start      any   `json:"start,omitempty"`
+	UhrMs      int64 `json:"uhr_ms,omitempty"`
+	HDMI       any   `json:"hdmi,omitempty"`
+	Wiedergabe any   `json:"wiedergabe,omitempty"`
 }
 
 // Reader knows where to look; the roots can be replaced in tests.

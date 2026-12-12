@@ -348,3 +348,20 @@ func TestUpdateJetzt(t *testing.T) {
 		t.Fatalf("mit Updater: %v %q %d", ok, msg, aufrufe)
 	}
 }
+
+func TestSelbsttestUndNeustartMerker(t *testing.T) {
+	c, rec := newControl(t)
+	if ok, msg := c.Execute("id", "selbsttest"); ok || !strings.Contains(msg, "nicht eingerichtet") {
+		t.Fatalf("ohne Selbsttest: ok=%v %q", ok, msg)
+	}
+	c.Selbsttest = func() (bool, string) { return true, "✓ DNS ok" }
+	if ok, msg := c.Execute("id", "selbsttest"); !ok || msg != "✓ DNS ok" {
+		t.Fatalf("Selbsttest: ok=%v %q", ok, msg)
+	}
+	gemerkt := false
+	c.BeforeReboot = func() { gemerkt = true }
+	if ok, _ := c.Execute("id", "neu_starten"); !ok || !gemerkt {
+		t.Fatal("Neustart ohne Merker")
+	}
+	rec.wait(t, 1)
+}

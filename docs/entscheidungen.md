@@ -693,3 +693,9 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Neue Messwerte** (Agent 0.68.0): RAM- und CPU-Last in %, freier Speicher in GB; ältere Agents zeigen sie nicht.
 - **Seitenleiste der Liste entfällt;** Befehle bleiben auf der Seite des Bildschirms.
 
+## 2026-12 – Diagnose in Stufen (0.69.0 bis 0.72.0)
+
+- **Entscheidung:** Alle zehn Diagnose-Vorschläge werden umgesetzt, in vier PRs: Teil 1 (0.69.0: Neustartgrund, Uhr, HDMI, Selbsttest), 2a (Verlauf/Verfügbarkeit, Wiedergabe-Gesundheit), 2b (Netz, Sync, Hardware inkl. SSD), 2c (Schwellwerte und Alarm über Prometheus).
+- **Neustartgrund:** über Merker im Datenverzeichnis des Agents. Stromausfall und Absturz sind ohne zusätzliche Hardware nicht unterscheidbar und heißen gemeinsam „unerwartet“.
+- **Uhr-Abweichung** rechnet das Gateway gegen die eigene Uhr (halbe Latenz abgezogen); Hinweis ab 30 s.
+- **HDMI-Modell** nur mit eingeschränktem Zeichensatz; der Agent lässt andere Namen weg, damit der Heartbeat nicht am Schema scheitert.
