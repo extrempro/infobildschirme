@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { behalten } from '#lib/behalten.ts';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -45,7 +46,7 @@
 {:else}
   <section class="karte" aria-labelledby="grunddaten-titel">
     <h2 id="grunddaten-titel">Grunddaten</h2>
-    <form method="POST" class="spalte" use:enhance novalidate>
+    <form method="POST" class="spalte" use:enhance={behalten} novalidate>
       <div class="sg-field" class:sg-field--error={feld === 'name'}>
         <label class="sg-field__label" for="name">Name</label>
         <input

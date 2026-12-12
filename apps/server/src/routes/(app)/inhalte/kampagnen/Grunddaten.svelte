@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { behalten } from '#lib/behalten.ts';
   import Icon from '#lib/components/Icon.svelte';
   // Step 1 of the campaign assistant (spec 7.5): production and period.
   import { enhance } from '$app/forms';
@@ -43,7 +44,7 @@
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{fehler}</span></div>
 {/if}
 
-<form method="POST" class="karte formular" use:enhance novalidate>
+<form method="POST" class="karte formular" use:enhance={behalten} novalidate>
   {#if bereiche.length > 1}
     <div class="sg-field">
       <label class="sg-field__label" for="bereich">Bereich</label>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { lage } from '#lib/lage.ts';
   import Icon from '#lib/components/Icon.svelte';
   import ZeitBalken from '#lib/components/ZeitBalken.svelte';
   import ZeitLegende from '#lib/components/ZeitLegende.svelte';
@@ -109,7 +110,7 @@
             <th scope="col" class="verlauf">
               <span class="vh">Verlauf von 0 bis 24 Uhr</span>
               <span class="skala" aria-hidden="true">
-                {#each stunden as h (h)}<span style={`left: ${(h / 24) * 100}%`}>
+                {#each stunden as h (h)}<span use:lage={{ links: (h / 24) * 100 }}>
                     {String(h).padStart(2, '0')}
                   </span>{/each}
               </span>

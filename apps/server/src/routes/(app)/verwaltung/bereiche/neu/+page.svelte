@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { behalten } from '#lib/behalten.ts';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -39,7 +40,7 @@
 />
 <h1>Neuer Bereich</h1>
 
-<form method="POST" class="formular" use:enhance novalidate>
+<form method="POST" class="formular" use:enhance={behalten} novalidate>
   <section class="karte">
     <h2>Grunddaten</h2>
     <div class="zwei">

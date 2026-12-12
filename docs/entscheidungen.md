@@ -718,3 +718,8 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Entscheidung:** Die IT richtet Alarme selbst in Zabbix ein. Die App bekommt weder Grenzwert-Seite noch Mail/Push; sie liefert die Werte je Bildschirm über `/metrics` (Prometheus-Textformat, das Zabbix lesen kann).
 - **Fehlende Werte fehlen**, statt 0 zu sein, damit ein älterer Player keinen Fehlalarm auslöst.
 - **Behoben:** `/metrics` lief ohne Bereiche im Datenbank-Kontext; RLS zeigte keine Bildschirme, die Zähler standen immer auf 0.
+
+## 2026-12 – Keine Inline-Styles, gebundene Formulare nicht zurücksetzen (0.72.1)
+
+- **Inline-Styles:** Die CSP (`style-src 'self'`) verwirft `style="…"` im Server-HTML. Positionen und Größen zur Laufzeit nur über die Aktionen in `lib/lage.ts` (`lage`, `flaeche`, `stil`); ein Unit-Test verbietet `style=` und `style:` in `.svelte`-Dateien.
+- **Formulare mit `bind:`** speichern mit `use:enhance={behalten}` (`lib/behalten.ts`): Das Zurücksetzen von SvelteKit schrieb sonst den Stand beim Laden der Seite in die gebundenen Felder zurück.

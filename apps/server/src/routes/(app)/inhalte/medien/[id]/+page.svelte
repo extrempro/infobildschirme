@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { behalten } from '#lib/behalten.ts';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -113,7 +114,7 @@
 
 <section class="karte" aria-labelledby="angaben-titel">
   <h2 id="angaben-titel">{m.art === 'bild' ? 'Name und Fokuspunkt' : 'Name'}</h2>
-  <form method="POST" action="?/speichern" class="formular" use:enhance novalidate>
+  <form method="POST" action="?/speichern" class="formular" use:enhance={behalten} novalidate>
     <div class="sg-field" class:sg-field--error={feld === 'name'}>
       <label class="sg-field__label" for="name">Name</label>
       <input

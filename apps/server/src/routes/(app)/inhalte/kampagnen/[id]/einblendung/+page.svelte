@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { behalten } from '#lib/behalten.ts';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -48,7 +49,7 @@
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{fehler}</span></div>
 {/if}
 
-<form method="POST" class="karte formular" use:enhance novalidate>
+<form method="POST" class="karte formular" use:enhance={behalten} novalidate>
   <p class="sg-meta">Die Einblendung steht als Leiste unter dem Trailer, nie auf dem Bild.</p>
   <fieldset class="gruppe">
     <legend class="sg-field__label">Einblendung</legend>

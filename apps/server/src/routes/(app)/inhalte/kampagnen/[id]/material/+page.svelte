@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { behalten } from '#lib/behalten.ts';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -71,7 +72,7 @@
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{fehler}</span></div>
 {/if}
 
-<form method="POST" class="karte formular" use:enhance novalidate>
+<form method="POST" class="karte formular" use:enhance={behalten} novalidate>
   <fieldset class="gruppe">
     <legend><h2>Querformat</h2></legend>
     <div class="sg-field" class:sg-field--error={feld === 'quer'}>
