@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import StatusChip from '#lib/components/StatusChip.svelte';
@@ -290,7 +291,7 @@
       {#if data.darfSteuern}
         <form method="POST" action="?reiter=ereignisse&/befehl" class="knoepfe" use:enhance>
           <button class="sg-btn sg-btn--secondary" name="befehl" value="logs">
-            Logs der letzten Stunde anfordern
+            <Icon fuer="Logs der letzten Stunde anfordern" />Logs der letzten Stunde anfordern
           </button>
         </form>
       {/if}
@@ -345,7 +346,7 @@
       {#if data.darfSteuern}
         <form method="POST" action={`?reiter=${data.reiter}&/befehl`} class="knoepfe" use:enhance>
           <button class="sg-btn sg-btn--secondary" name="befehl" value="screenshot">
-            Neuen Screenshot anfordern
+            <Icon fuer="Neuen Screenshot anfordern" />Neuen Screenshot anfordern
           </button>
         </form>
       {/if}
@@ -356,23 +357,25 @@
       {#if data.darfSteuern}
         <form method="POST" action={`?reiter=${data.reiter}&/befehl`} class="knoepfe" use:enhance>
           <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_laden">
-            Seite neu laden
+            <Icon fuer="Seite neu laden" />Seite neu laden
           </button>
           <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_starten">
-            Player neu starten
+            <Icon fuer="Player neu starten" />Player neu starten
           </button>
           <button class="sg-btn sg-btn--secondary" name="befehl" value="identifizieren">
-            Identifizieren
+            <Icon fuer="Identifizieren" />Identifizieren
           </button>
-          <button class="sg-btn sg-btn--secondary" name="befehl" value="testbild">Testbild</button>
+          <button class="sg-btn sg-btn--secondary" name="befehl" value="testbild">
+            <Icon fuer="Testbild" /> Testbild
+          </button>
           {#if z.display.steuerbar}
             {#if z.display.aus}
               <button class="sg-btn sg-btn--secondary" name="befehl" value="display_an">
-                Display an
+                <Icon fuer="Display an" />Display an
               </button>
             {:else}
               <button class="sg-btn sg-btn--secondary" name="befehl" value="display_aus">
-                Display aus
+                <Icon fuer="Display aus" />Display aus
               </button>
             {/if}
           {/if}

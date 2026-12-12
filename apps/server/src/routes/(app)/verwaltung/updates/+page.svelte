@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { schutz } from '#lib/verlassen.svelte.ts';
   import { zeilenLinks } from '#lib/zeilen.ts';
   // Image updates (spec 6.6): upload with progress, check, release by ring, and the state of
@@ -317,7 +318,7 @@
       aria-controls="hochladen"
       onclick={() => (hochladenOffen = !hochladenOffen)}
     >
-      Paket hochladen
+      <Icon fuer="Paket hochladen" />Paket hochladen
     </button>
   {/if}
 </div>
@@ -406,10 +407,10 @@
             {/if}
           </div>
           {#if fortschritt === null}
-            <button class="sg-btn sg-btn--primary">Hochladen</button>
+            <button class="sg-btn sg-btn--primary"><Icon fuer="Hochladen" /> Hochladen</button>
           {:else}
             <button type="button" class="sg-btn sg-btn--secondary" onclick={abbrechen}>
-              Abbrechen
+              <Icon fuer="Abbrechen" />Abbrechen
             </button>
           {/if}
         </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { afterNavigate } from '$app/navigation';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
@@ -92,8 +93,10 @@
       <input type="hidden" name="gruppe" value={vorschau.eingabe.gruppe ?? ''} />
       <input type="hidden" name="vorlage" value={vorschau.eingabe.vorlage} />
       <input type="hidden" name="freitext" value={vorschau.eingabe.freitext ?? ''} />
-      <a class="sg-btn sg-btn--secondary" href="/notfall">Zurück</a>
-      <button class="sg-btn sg-btn--danger">Notfall jetzt auslösen</button>
+      <a class="sg-btn sg-btn--secondary" href="/notfall"><Icon fuer="Zurück" /> Zurück</a>
+      <button class="sg-btn sg-btn--danger">
+        <Icon fuer="Notfall jetzt auslösen" /> Notfall jetzt auslösen
+      </button>
     </form>
   {:else if data.auswahl.bereiche.length === 0}
     <p class="sg-meta">Kein Bereich, in dem du einen Notfall auslösen darfst.</p>
@@ -181,7 +184,9 @@
         </div>
       </fieldset>
       <div>
-        <button class="sg-btn sg-btn--primary">Weiter zur Prüfung</button>
+        <button class="sg-btn sg-btn--primary">
+          <Icon fuer="Weiter zur Prüfung" /> Weiter zur Prüfung
+        </button>
       </div>
     </form>
   {/if}

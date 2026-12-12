@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { kalenderText } from '#lib/inhalte-text.ts';
   import type { PageData } from './$types';
 
@@ -52,10 +53,14 @@
   <h2 id="woche-titel">Woche {kurz(data.montag)}–{kurz(sonntag)}</h2>
   <nav class="blaettern" aria-label="Woche wählen">
     {#if data.vorher}
-      <a class="sg-btn sg-btn--secondary" href={`?woche=${data.vorher}`}>Vorherige Woche</a>
+      <a class="sg-btn sg-btn--secondary" href={`?woche=${data.vorher}`}>
+        <Icon fuer="Vorherige Woche" /> Vorherige Woche
+      </a>
     {/if}
     {#if data.nachher}
-      <a class="sg-btn sg-btn--secondary" href={`?woche=${data.nachher}`}>Nächste Woche</a>
+      <a class="sg-btn sg-btn--secondary" href={`?woche=${data.nachher}`}>
+        <Icon fuer="Nächste Woche" /> Nächste Woche
+      </a>
     {/if}
   </nav>
   <ul class="legende" aria-label="Legende">
@@ -154,7 +159,7 @@
         </label>
       {/each}
     </fieldset>
-    <button class="sg-btn sg-btn--primary">Anzeigen</button>
+    <button class="sg-btn sg-btn--primary"><Icon fuer="Anzeigen" /> Anzeigen</button>
   </form>
   {#if data.reise.fehler}
     <div class="sg-notice sg-notice--error" role="alert" id="reise-fehler">

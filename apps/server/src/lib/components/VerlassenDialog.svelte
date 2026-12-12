@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   // The question before leaving a page with unsaved changes or a running upload (0.56.0).
   import { schutz } from '#lib/verlassen.svelte.ts';
 
@@ -20,11 +21,11 @@
   <p id="verlassen-text">{schutz.offen?.text}</p>
   <div class="knoepfe">
     <button type="button" class="sg-btn sg-btn--secondary" onclick={() => schutz.verlassen()}>
-      Verlassen
+      <Icon fuer="Verlassen" />Verlassen
     </button>
     <!-- svelte-ignore a11y_autofocus -->
     <button type="button" class="sg-btn sg-btn--primary" autofocus onclick={() => schutz.bleiben()}>
-      Bleiben
+      <Icon fuer="Bleiben" />Bleiben
     </button>
   </div>
 </dialog>

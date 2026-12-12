@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { goto } from '$app/navigation';
   import { startRegistration } from '@simplewebauthn/browser';
@@ -69,7 +70,7 @@
         onclick={passkeyEinrichten}
         disabled={laeuft}
       >
-        Passkey einrichten
+        <Icon fuer="Passkey einrichten" />Passkey einrichten
       </button>
       {#if passkeyFehler}
         <div class="sg-notice sg-notice--error" role="alert"><span>{passkeyFehler}</span></div>
@@ -113,7 +114,9 @@
             aria-describedby={form?.fehler ? 'code-fehler' : undefined}
           />
         </div>
-        <button class="sg-btn sg-btn--dark voll">Einrichten und anmelden</button>
+        <button class="sg-btn sg-btn--dark voll">
+          <Icon fuer="Einrichten und anmelden" /> Einrichten und anmelden
+        </button>
       </form>
     </section>
   </AuthCard>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { afterNavigate } from '$app/navigation';
   import Assistent from '#lib/components/Assistent.svelte';
   import { AUSRICHTUNG_TEXT, dauerText, eintragText } from '#lib/inhalte-text.ts';
@@ -80,8 +81,10 @@
 {/if}
 
 <div class="knoepfe">
-  <a class="sg-btn sg-btn--primary" href="/inhalte/playlists">Fertig</a>
-  <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}`}>Folien bearbeiten</a>
+  <a class="sg-btn sg-btn--primary" href="/inhalte/playlists"><Icon fuer="Fertig" /> Fertig</a>
+  <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}`}>
+    <Icon fuer="Folien bearbeiten" /> Folien bearbeiten
+  </a>
 </div>
 
 <style>

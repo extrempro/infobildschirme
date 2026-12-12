@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
   import { enhance } from '$app/forms';
   import LinkAnzeige from '#lib/components/LinkAnzeige.svelte';
@@ -97,7 +98,7 @@
           {#each data.bereiche as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
         </select>
       </div>
-      <button class="sg-btn sg-btn--primary">Einladen</button>
+      <button class="sg-btn sg-btn--primary"><Icon fuer="Einladen" /> Einladen</button>
     </div>
   </form>
 </section>
@@ -135,10 +136,11 @@
                 <form method="POST" action="?/widerrufen" use:enhance>
                   <input type="hidden" name="einladung" value={e.id} />
                   <button
-                    class="sg-btn sg-btn--ghost"
+                    class="sg-btn sg-btn--ghost sg-btn--symbol"
                     aria-label={`Einladung widerrufen: ${e.anzeigename}`}
+                    data-tip="Widerrufen"
                   >
-                    Widerrufen
+                    <Icon fuer="Widerrufen" />
                   </button>
                 </form>
               {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { MONTAGEN, MONTAGE_WERTE } from '#lib/montage.ts';
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
@@ -165,7 +166,9 @@
         </div>
         <form method="POST" action="/abmelden" class="oben">
           <input type="hidden" name="weiter" value={`/bildschirme/${b.id}`} />
-          <button class="sg-btn sg-btn--secondary">Neu anmelden</button>
+          <button class="sg-btn sg-btn--secondary">
+            <Icon fuer="Neu anmelden" /> Neu anmelden
+          </button>
         </form>
       {:else}
         {#if data.wartend}
@@ -218,7 +221,11 @@
               </span>
             {/if}
           </div>
-          <div><button class="sg-btn sg-btn--secondary">Gerät tauschen</button></div>
+          <div>
+            <button class="sg-btn sg-btn--secondary">
+              <Icon fuer="Gerät tauschen" /> Gerät tauschen
+            </button>
+          </div>
         </form>
       {/if}
     </section>
@@ -244,7 +251,7 @@
             Die Gruppe bestimmt, welche Zeitpläne der Bildschirm zeigt.
           </span>
         </div>
-        <button class="sg-btn sg-btn--primary">Speichern</button>
+        <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
       </form>
     </section>
   {/if}
@@ -274,7 +281,7 @@
               Wegweiser legt die Redaktion unter Inhalte › Wegweiser an.{/if}
           </span>
         </div>
-        <button class="sg-btn sg-btn--primary">Speichern</button>
+        <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
       </form>
     </section>
   {/if}
@@ -312,10 +319,11 @@
                     <form method="POST" action="?/mitnutzungEntfernen" use:enhance data-ohne-schutz>
                       <input type="hidden" name="id" value={m.id} />
                       <button
-                        class="sg-btn sg-btn--ghost"
+                        class="sg-btn sg-btn--ghost sg-btn--symbol"
                         aria-label={`Mitnutzung von ${m.bereich} (${m.playlist}) entfernen`}
+                        data-tip="Entfernen"
                       >
-                        Entfernen
+                        <Icon fuer="Entfernen" />
                       </button>
                     </form>
                   </td>
@@ -336,7 +344,7 @@
             aria-controls="mitnutzung-form"
             onclick={() => (mnOffen = !mnOffen)}
           >
-            Bereich hinzufügen
+            <Icon fuer="Bereich hinzufügen" />Bereich hinzufügen
           </button>
         </p>
         {#if mnOffen}
@@ -427,7 +435,9 @@
               {/each}
             </fieldset>
             <div>
-              <button class="sg-btn sg-btn--primary">Mitnutzung speichern</button>
+              <button class="sg-btn sg-btn--primary">
+                <Icon fuer="Mitnutzung speichern" /> Mitnutzung speichern
+              </button>
             </div>
           </form>
         {/if}
@@ -452,7 +462,7 @@
             wählen.
           </span>
         </fieldset>
-        <button class="sg-btn sg-btn--primary">Speichern</button>
+        <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
       </form>
     </section>
   {/if}
@@ -463,15 +473,17 @@
     <h2 id="befehle-titel">Befehle</h2>
     <form method="POST" action="?/befehl" class="knoepfe" use:enhance>
       <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_laden">
-        Seite neu laden
+        <Icon fuer="Seite neu laden" />Seite neu laden
       </button>
       <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_starten">
-        Player neu starten
+        <Icon fuer="Player neu starten" />Player neu starten
       </button>
       <button class="sg-btn sg-btn--secondary" name="befehl" value="identifizieren">
-        Identifizieren
+        <Icon fuer="Identifizieren" />Identifizieren
       </button>
-      <button class="sg-btn sg-btn--secondary" name="befehl" value="testbild">Testbild</button>
+      <button class="sg-btn sg-btn--secondary" name="befehl" value="testbild">
+        <Icon fuer="Testbild" /> Testbild
+      </button>
     </form>
   </section>
 {/if}

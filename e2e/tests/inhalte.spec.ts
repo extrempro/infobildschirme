@@ -85,8 +85,18 @@ test.describe('Inhalte und Zeitpläne', () => {
     await expect(zeilen.nth(1)).toContainText(a);
     await expect(zeilen.nth(2)).toContainText(b);
 
-    // Order with the arrow buttons
-    await page.getByRole('button', { name: `Folie 2 „${b}“ nach oben` }).click();
+    // Order with the arrow buttons: icon only, full name for screen readers, tooltip on
+    // focus (from 0.63.0)
+    const hoch = page.getByRole('button', { name: `Folie 2 „${b}“ nach oben` });
+    await expect(hoch).toHaveAttribute('data-tip', 'Nach oben');
+    await expect(hoch).toHaveText('');
+    await hoch.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect.poll(() => hoch.evaluate((e) => getComputedStyle(e, '::after').opacity)).toBe('1');
+    await page.keyboard.press('Escape');
+    await expect.poll(() => hoch.evaluate((e) => getComputedStyle(e, '::after').opacity)).toBe('0');
+    await hoch.click();
     await expect(zeilen.nth(1)).toContainText(b);
     await expect(zeilen.nth(2)).toContainText(a);
 

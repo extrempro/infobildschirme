@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { goto } from '$app/navigation';
   import { startAuthentication } from '@simplewebauthn/browser';
@@ -56,7 +57,9 @@
     <div class="sg-notice sg-notice--error" role="alert">
       <span>{form?.fehler ?? passkeyFehler}</span>
     </div>
-    <a class="sg-btn sg-btn--secondary" href="/anmelden?lokal=1">Zur Anmeldung</a>
+    <a class="sg-btn sg-btn--secondary" href="/anmelden?lokal=1">
+      <Icon fuer="Zur Anmeldung" /> Zur Anmeldung
+    </a>
   {:else}
     <p>Bestätige die Anmeldung mit deinem zweiten Faktor.</p>
 
@@ -67,7 +70,7 @@
         onclick={mitPasskey}
         disabled={laeuft}
       >
-        Mit Passkey bestätigen
+        <Icon fuer="Mit Passkey bestätigen" />Mit Passkey bestätigen
       </button>
       {#if passkeyFehler}
         <div class="sg-notice sg-notice--error" role="alert"><span>{passkeyFehler}</span></div>
@@ -99,7 +102,7 @@
             Sechs Ziffern, der Code wechselt alle 30 Sekunden.
           </span>
         </div>
-        <button class="sg-btn sg-btn--dark voll">Bestätigen</button>
+        <button class="sg-btn sg-btn--dark voll"><Icon fuer="Bestätigen" /> Bestätigen</button>
       </form>
     {/if}
     <a class="abbrechen" href="/anmelden?lokal=1">Abbrechen</a>

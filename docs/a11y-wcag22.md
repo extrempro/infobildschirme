@@ -96,5 +96,7 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 | Gruppierte Seitenleiste (Verwaltung) | `rechte.spec.ts`, Verwaltungs-Screens | `nav` mit Namen, Gruppenüberschriften, `aria-current`; schmal als `details`/`summary` |
 | Filter mit Anzahl | `updates.spec.ts`, `bildschirme.spec.ts` | native Knöpfe mit `aria-pressed`, Anzahl als Text |
 | Vollbild der Großansicht | `grossansicht.spec.ts` | eigener Knopf „Vollbild beenden“ zusätzlich zu Esc |
+| Icons auf Knöpfen (1.1.1, 2.5.3; ab 0.63.0) | alle Screens (axe) | Icons `aria-hidden`, das sichtbare Wort ist der Name |
+| Reine Icon-Knöpfe in Zeilen (1.1.1, 1.4.13, 2.5.3) | `bereiche.spec.ts`, `inhalte.spec.ts`, `tipp.test.ts` | `aria-label` mit vollem Namen („Folie 2 „…“ entfernen“), Tooltip mit dem Wort bei Maus und Fokus, Esc blendet ihn aus, er bleibt sichtbar, solange Maus darauf steht; 44 px Klickfläche |
 | Prüfsumme gekürzt | `updates.spec.ts` | ganzer Wert für Screenreader (`vh`), Knopf „Kopieren“ mit Namen, der mit dem sichtbaren Text beginnt (2.5.3) |
 

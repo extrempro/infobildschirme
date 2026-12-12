@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import type { Snippet } from 'svelte';
 
@@ -25,7 +26,7 @@
 </script>
 
 <button type="button" class="sg-btn sg-btn--secondary" onclick={() => dialog?.showModal()}>
-  {knopf}
+  <Icon fuer={knopf} />{knopf}
 </button>
 
 <dialog bind:this={dialog} aria-labelledby={`${id}-titel`} aria-describedby={`${id}-text`}>
@@ -43,9 +44,9 @@
   >
     {@render children?.()}
     <button type="button" class="sg-btn sg-btn--secondary" onclick={() => dialog?.close()}>
-      Abbrechen
+      <Icon fuer="Abbrechen" />Abbrechen
     </button>
-    <button class="sg-btn sg-btn--danger">{bestaetigen}</button>
+    <button class="sg-btn sg-btn--danger"><Icon fuer={bestaetigen} /> {bestaetigen}</button>
   </form>
 </dialog>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { toast } from '#lib/toast.svelte.ts';
   import type { ActionData, PageData } from './$types';
@@ -108,7 +109,7 @@
           </span>{/if}
       </div>
     {/if}
-    <button class="sg-btn sg-btn--primary">Hinzufügen</button>
+    <button class="sg-btn sg-btn--primary"><Icon fuer="Hinzufügen" /> Hinzufügen</button>
   </form>
 </section>
 
@@ -135,10 +136,11 @@
               <form method="POST" action="?/entfernen" use:enhance>
                 <input type="hidden" name="zuordnung" value={g.id} />
                 <button
-                  class="sg-btn sg-btn--ghost"
+                  class="sg-btn sg-btn--ghost sg-btn--symbol"
                   aria-label={`Zuordnung entfernen: ${g.gruppe}, ${g.rolle}`}
+                  data-tip="Entfernen"
                 >
-                  Entfernen
+                  <Icon fuer="Entfernen" />
                 </button>
               </form>
             </td>

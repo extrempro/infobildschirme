@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.63.0] – 2026-12-12
+
+### Geändert
+
+- **Icons auf Knöpfen und im Menü:** Jeder Knopf und Menüpunkt zeigt ein Icon und ein Wort, einheitlich in der ganzen Verwaltung.
+- Wiederkehrende Zeilen-Aktionen in Tabellen (Entfernen, Löschen, Nach oben/unten, Widerrufen) sind reine Icons mit Tooltip bei Maus und Fokus; Esc blendet den Tooltip aus.
+- Kopfleiste: unter 1.360 px entfallen Markenname und Kontoname, unter 1.100 px stehen die Hauptbereiche im Menü.
+
 ## [0.62.0] – 2026-12-12
 
 ### Hinzugefügt

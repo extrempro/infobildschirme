@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import LinkAnzeige from '#lib/components/LinkAnzeige.svelte';
@@ -75,7 +76,7 @@
             <form method="POST" action="?/rolleEntfernen" use:enhance>
               <input type="hidden" name="zuweisung" value={r.id} />
               <button class="sg-btn sg-btn--ghost" aria-label={`Rolle entfernen: ${r.text}`}>
-                Entfernen
+                <Icon fuer="Entfernen" />Entfernen
               </button>
             </form>
           {/if}
@@ -98,7 +99,9 @@
           {#each data.bereiche as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
         </select>
       </div>
-      <button class="sg-btn sg-btn--primary">Rolle hinzufügen</button>
+      <button class="sg-btn sg-btn--primary">
+        <Icon fuer="Rolle hinzufügen" /> Rolle hinzufügen
+      </button>
     </form>
   {:else}
     <p class="sg-meta">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   // Step 1 of the campaign assistant (spec 7.5): production and period.
   import { enhance } from '$app/forms';
   import { datum } from '#lib/format.ts';
@@ -129,8 +130,10 @@
   </div>
 
   <div class="knoepfe">
-    <button class="sg-btn sg-btn--primary">{knopf}</button>
-    <a data-verwerfen class="sg-btn sg-btn--secondary" href="/inhalte/kampagnen">Abbrechen</a>
+    <button class="sg-btn sg-btn--primary"><Icon fuer={knopf} /> {knopf}</button>
+    <a data-verwerfen class="sg-btn sg-btn--secondary" href="/inhalte/kampagnen">
+      <Icon fuer="Abbrechen" /> Abbrechen
+    </a>
   </div>
 </form>
 

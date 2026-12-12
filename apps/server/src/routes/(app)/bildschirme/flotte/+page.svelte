@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
   import { enhance } from '$app/forms';
   import { afterNavigate } from '$app/navigation';
@@ -46,9 +47,11 @@
   <h1>Flotte</h1>
   <div class="kopf-knoepfe">
     <a class="sg-btn sg-btn--secondary" href="/bildschirme/flotte/export" download>
-      Als Excel exportieren
+      <Icon fuer="Als Excel exportieren" />Als Excel exportieren
     </a>
-    <a class="sg-btn sg-btn--primary" href="/bildschirme/koppeln">Player koppeln</a>
+    <a class="sg-btn sg-btn--primary" href="/bildschirme/koppeln">
+      <Icon fuer="Player koppeln" /> Player koppeln
+    </a>
   </div>
 </div>
 <p class="einleitung">Technischer Zustand aller Player – für die IT.</p>
@@ -168,12 +171,14 @@
     <form method="POST" action="?/sammel" class="knoepfe" use:enhance>
       <input type="hidden" name="auswahl" value={data.sammel.auswahl} />
       <input type="hidden" name="aktion" value={data.sammel.aktion} />
-      <a data-verwerfen class="sg-btn sg-btn--secondary" href="/bildschirme/flotte">Abbrechen</a>
+      <a data-verwerfen class="sg-btn sg-btn--secondary" href="/bildschirme/flotte">
+        <Icon fuer="Abbrechen" /> Abbrechen
+      </a>
       {#if data.sammel.anzahl > 0}
         <button
           class={`sg-btn ${data.sammel.aktion === 'neu_starten' || data.sammel.aktion === 'update_jetzt' ? 'sg-btn--danger' : 'sg-btn--primary'}`}
         >
-          An {data.sammel.anzahl} Player senden
+          <Icon fuer="An Player senden" />An {data.sammel.anzahl} Player senden
         </button>
       {/if}
     </form>
@@ -197,7 +202,7 @@
           {/each}
         </select>
       </div>
-      <button class="sg-btn sg-btn--secondary">Weiter</button>
+      <button class="sg-btn sg-btn--secondary"><Icon fuer="Weiter" /> Weiter</button>
     </form>
     <p class="sg-meta">Vor dem Senden siehst du, wie viele Player den Befehl bekommen.</p>
   {/if}

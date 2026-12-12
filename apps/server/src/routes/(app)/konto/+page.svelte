@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import { startRegistration } from '@simplewebauthn/browser';
@@ -100,7 +101,7 @@
               <input type="hidden" name="art" value="passkey" />
               <input type="hidden" name="id" value={p.id} />
               <button class="sg-btn sg-btn--ghost" aria-label={`Passkey entfernen: ${p.name}`}>
-                Entfernen
+                <Icon fuer="Entfernen" />Entfernen
               </button>
             </form>
           </li>
@@ -126,7 +127,7 @@
         onclick={passkeyHinzufuegen}
         disabled={laeuft}
       >
-        Passkey hinzufügen
+        <Icon fuer="Passkey hinzufügen" />Passkey hinzufügen
       </button>
     </div>
     {#if passkeyFehler}
@@ -142,7 +143,7 @@
         <form method="POST" action="?/entfernen" use:enhance>
           <input type="hidden" name="art" value="totp" />
           <button class="sg-btn sg-btn--ghost" aria-label="Authenticator-App entfernen">
-            Entfernen
+            <Icon fuer="Entfernen" />Entfernen
           </button>
         </form>
       </div>
@@ -171,11 +172,13 @@
             required
           />
         </div>
-        <button class="sg-btn sg-btn--primary">Einrichten</button>
+        <button class="sg-btn sg-btn--primary"><Icon fuer="Einrichten" /> Einrichten</button>
       </form>
     {:else}
       <form method="POST" action="?/totpStarten" use:enhance>
-        <button class="sg-btn sg-btn--secondary">Authenticator-App einrichten</button>
+        <button class="sg-btn sg-btn--secondary">
+          <Icon fuer="Authenticator-App einrichten" /> Authenticator-App einrichten
+        </button>
       </form>
     {/if}
   </section>

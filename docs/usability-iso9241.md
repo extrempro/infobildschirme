@@ -88,3 +88,8 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Erwartungskonformität:** ganze Zeile klickbar wie in gängigen Anwendungen; Koppeln dort, wo neue Player erscheinen (Flotte).
 - **Steuerbarkeit:** Vollbild der Großansicht mit Esc oder Knopf beenden; Seitenleiste der Verwaltung gruppiert.
 
+## 0.63.0 – Icons auf Knöpfen und im Menü (12.12.2026, nach Mockup Variante A)
+
+- **Selbstbeschreibungsfähigkeit:** Icon und Wort zusammen; reine Icons nur, wo sie sich in jeder Zeile wiederholen, mit Tooltip.
+- **Erwartungskonformität:** gleiche Bedeutung, gleiches Icon in der ganzen App (zentrale Zuordnung); gängige Symbole (Papierkorb, Stift, Diskette, Pfeile).
+- **Lernförderlichkeit:** Das Wort bleibt, Icons werden nebenbei gelernt; Menüpunkte sind schneller zu finden.

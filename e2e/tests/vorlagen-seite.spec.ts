@@ -43,7 +43,7 @@ test.describe('Vorlagen durchspielen', () => {
     ).toBeVisible();
 
     // page on
-    await page.getByRole('link', { name: 'Nächste ›' }).click();
+    await page.getByRole('link', { name: 'Nächste', exact: true }).click();
     await expect(stelle).toContainText('2 von');
     await expect(rahmen.getByRole('heading', { level: 1 })).not.toHaveText(erster, {
       timeout: 15_000,

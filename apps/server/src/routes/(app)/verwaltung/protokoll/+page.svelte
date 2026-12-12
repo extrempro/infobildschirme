@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { datumZeit } from '#lib/format.ts';
   import { toast } from '#lib/toast.svelte.ts';
@@ -83,8 +84,10 @@
       <span class="sg-field__hint" id="suche-hinweis">Person, Aktion, Objekt, Details</span>
     </div>
     <div class="knoepfe">
-      <button class="sg-btn sg-btn--primary">Anzeigen</button>
-      <a class="sg-btn sg-btn--secondary" href="/verwaltung/protokoll">Zurücksetzen</a>
+      <button class="sg-btn sg-btn--primary"><Icon fuer="Anzeigen" /> Anzeigen</button>
+      <a class="sg-btn sg-btn--secondary" href="/verwaltung/protokoll">
+        <Icon fuer="Zurücksetzen" /> Zurücksetzen
+      </a>
     </div>
   </form>
 </section>
@@ -100,7 +103,7 @@
     href={`/verwaltung/protokoll/export?${data.exportQuery}`}
     download
   >
-    Als Excel exportieren
+    <Icon fuer="Als Excel exportieren" />Als Excel exportieren
   </a>
 </div>
 
@@ -154,13 +157,13 @@
   {#if data.seiten > 1}
     <nav class="seiten" aria-label="Seiten des Protokolls">
       {#if data.seite > 1}<a class="sg-btn sg-btn--secondary" href={seiteLink(data.seite - 1)}>
-          Neuere
+          <Icon fuer="Neuere" />Neuere
         </a>{/if}
       {#if data.seite < data.seiten}<a
           class="sg-btn sg-btn--secondary"
           href={seiteLink(data.seite + 1)}
         >
-          Ältere
+          <Icon fuer="Ältere" />Ältere
         </a>{/if}
     </nav>
   {/if}
@@ -193,7 +196,9 @@
         30 bis 3650 Tage. Mit dem Betriebsrat abstimmen.
       </span>
     </div>
-    <div class="knoepfe"><button class="sg-btn sg-btn--secondary">Speichern</button></div>
+    <div class="knoepfe">
+      <button class="sg-btn sg-btn--secondary"><Icon fuer="Speichern" /> Speichern</button>
+    </div>
   </form>
 </section>
 

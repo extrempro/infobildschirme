@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import { datumZeit } from '#lib/format.ts';
@@ -73,7 +74,7 @@
             abgeschaltet.{:else}Leer lassen und speichern schaltet den Abruf ab.{/if}
         </span>{/if}
     </div>
-    <button class="sg-btn sg-btn--primary">Speichern</button>
+    <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
   </form>
 </section>
 
@@ -107,7 +108,9 @@
             {fehler.fehler}
           </span>{/if}
       </div>
-      <button class="sg-btn sg-btn--secondary">Einlass speichern</button>
+      <button class="sg-btn sg-btn--secondary">
+        <Icon fuer="Einlass speichern" /> Einlass speichern
+      </button>
     </form>
   {/each}
 </section>
@@ -142,7 +145,7 @@
     </div>
   {/if}
   <form method="POST" action="?/abrufen" use:enhance class="aktion">
-    <button class="sg-btn sg-btn--secondary">Jetzt abrufen</button>
+    <button class="sg-btn sg-btn--secondary"><Icon fuer="Jetzt abrufen" /> Jetzt abrufen</button>
   </form>
 </section>
 
@@ -199,7 +202,7 @@
           {/each}
         </select>
       </div>
-      <button class="sg-btn sg-btn--secondary">Anzeigen</button>
+      <button class="sg-btn sg-btn--secondary"><Icon fuer="Anzeigen" /> Anzeigen</button>
     </form>
     {#if v}
       <dl class="daten" data-testid="vorschau">

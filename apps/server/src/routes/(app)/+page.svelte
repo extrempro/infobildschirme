@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { datum, datumZeit } from '#lib/format.ts';
   import { lage } from '#lib/lage.ts';
   import type { PageData } from './$types';
@@ -151,7 +152,7 @@
                   <p><strong>Spielplan-API prüfen</strong> <small>{s.spielplanWarnung}</small></p>
                 </div>
                 <a class="sg-btn sg-btn--secondary" href="/verwaltung/datenquelle">
-                  Zur Datenquelle
+                  <Icon fuer="Zur Datenquelle" />Zur Datenquelle
                 </a>
               </li>
             {/if}
@@ -169,7 +170,7 @@
                   </p>
                 </div>
                 <a class="sg-btn sg-btn--secondary" href={`/bildschirme/${g.id}`}>
-                  Bildschirm öffnen
+                  <Icon fuer="Bildschirm öffnen" />Bildschirm öffnen
                 </a>
               </li>
             {/each}
@@ -186,7 +187,7 @@
                     class={`sg-btn ${l.haupt ? 'sg-btn--primary' : 'sg-btn--secondary'}`}
                     href={l.href}
                   >
-                    {l.text}
+                    <Icon fuer={l.text} />{l.text}
                   </a>
                 {/each}
               </div>

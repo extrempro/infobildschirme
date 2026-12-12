@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -66,7 +67,7 @@
     <p class="sg-meta">{data.wegweiser.kuerzel} · {data.wegweiser.bereich}</p>
   </div>
   <a class="sg-btn sg-btn--secondary" href={`/inhalte/wegweiser/${data.wegweiser.id}/bearbeiten`}>
-    Aufbau bearbeiten
+    <Icon fuer="Aufbau bearbeiten" />Aufbau bearbeiten
   </a>
 </div>
 
@@ -87,7 +88,7 @@
           </option>
         {/each}
       </select>
-      <button class="sg-btn sg-btn--secondary">Anzeigen</button>
+      <button class="sg-btn sg-btn--secondary"><Icon fuer="Anzeigen" /> Anzeigen</button>
       <span class="sg-meta">
         {b
           ? `Gilt nur für „${b.name}“. „Wie alle“ nimmt die Abweichung zurück.`
@@ -187,7 +188,9 @@
         class="abstand-oben"
       >
         <input type="hidden" name="bildschirm" value={b.id} />
-        <button class="sg-btn sg-btn--secondary">„{b.name}“ angleichen</button>
+        <button class="sg-btn sg-btn--secondary">
+          <Icon fuer="„“ angleichen" /> „{b.name}“ angleichen
+        </button>
         <span class="sg-meta">Entfernt alle Abweichungen dieses Bildschirms.</span>
       </form>
     {/if}
@@ -236,7 +239,7 @@
                     class="sg-btn sg-btn--ghost"
                     aria-label={`Zeitplan „${r.text}“ von ${x.text} entfernen`}
                   >
-                    Entfernen
+                    <Icon fuer="Entfernen" />Entfernen
                   </button>
                 </form>
               </li>
@@ -256,7 +259,7 @@
         aria-controls="zeitplan-form"
         onclick={() => (zeitplanOffen = !zeitplanOffen)}
       >
-        Zeitplan hinzufügen
+        <Icon fuer="Zeitplan hinzufügen" />Zeitplan hinzufügen
       </button>
     </p>
     {#if zeitplanOffen}
@@ -386,7 +389,9 @@
           </div>
         {/if}
         <div class="knoepfe">
-          <button class="sg-btn sg-btn--primary">Zeitplan anlegen</button>
+          <button class="sg-btn sg-btn--primary">
+            <Icon fuer="Zeitplan anlegen" /> Zeitplan anlegen
+          </button>
         </div>
       </form>
     {/if}
@@ -478,7 +483,9 @@
       <div class="sg-notice sg-notice--error" role="alert"><span>{abForm.fehler}</span></div>
     {/if}
     <div class="knoepfe">
-      <button class="sg-btn sg-btn--primary">Abschaltzeit speichern</button>
+      <button class="sg-btn sg-btn--primary">
+        <Icon fuer="Abschaltzeit speichern" /> Abschaltzeit speichern
+      </button>
     </div>
   </form>
 </section>

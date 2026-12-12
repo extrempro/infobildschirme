@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import FunktionenWahl from '../FunktionenWahl.svelte';
   import type { ActionData, PageData } from './$types';
@@ -96,8 +97,10 @@
     <FunktionenWahl funktionen={data.funktionen} gewaehlt={form?.werte.funktionen ?? []} />
   </section>
   <div class="knoepfe">
-    <button class="sg-btn sg-btn--primary">Bereich anlegen</button>
-    <a class="sg-btn sg-btn--secondary" href="/verwaltung/bereiche" data-verwerfen>Abbrechen</a>
+    <button class="sg-btn sg-btn--primary"><Icon fuer="Bereich anlegen" /> Bereich anlegen</button>
+    <a class="sg-btn sg-btn--secondary" href="/verwaltung/bereiche" data-verwerfen>
+      <Icon fuer="Abbrechen" /> Abbrechen
+    </a>
   </div>
 </form>
 

@@ -1,12 +1,14 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { page } from '$app/state';
   import Disclosure from '#lib/components/Disclosure.svelte';
-  import { activeItem, currentSub, gruppiert } from '#lib/nav.ts';
+  import { activeItem, currentSub, gruppiert, navIcon } from '#lib/nav.ts';
   import { seiteBleiben } from '#lib/seite-bleiben.ts';
   import VerlassenDialog from '#lib/components/VerlassenDialog.svelte';
   import { verlassenSchuetzen } from '#lib/verlassen.svelte.ts';
   import { fehlerMelden } from '#lib/fehler-melden.svelte.ts';
-  import type { Snippet } from 'svelte';
+  import { tippSchliessbar } from '#lib/tipp.ts';
+  import { onMount, type Snippet } from 'svelte';
   import type { LayoutData } from './$types';
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
@@ -14,6 +16,7 @@
   seiteBleiben();
   verlassenSchuetzen();
   fehlerMelden();
+  onMount(() => tippSchliessbar());
 
   const pathname = $derived(page.url.pathname);
   const aktiv = $derived(activeItem(data.nav, pathname));
@@ -58,7 +61,7 @@
             href={item.href}
             aria-current={aktiv === item ? 'page' : undefined}
           >
-            {item.label}
+            <Icon name={navIcon(item.href)} />{item.label}
           </a>
         </li>
       {/each}
@@ -67,7 +70,7 @@
 
   <div class="nav-schmal">
     <Disclosure id="menue-hauptbereiche" align="start" buttonClass="sg-pill">
-      {#snippet button()}Menü{/snippet}
+      {#snippet button()}<Icon name="list" />Menü{/snippet}
       <nav aria-label="Hauptbereiche">
         <ul class="liste">
           {#each data.nav as item (item.href)}
@@ -77,7 +80,7 @@
                 href={item.href}
                 aria-current={aktiv === item ? 'page' : undefined}
               >
-                {item.label}
+                <Icon name={navIcon(item.href)} />{item.label}
               </a>
             </li>
           {/each}
@@ -93,7 +96,7 @@
         href="/notfall"
         aria-current={pathname === '/notfall' ? 'page' : undefined}
       >
-        Notfall
+        <Icon fuer="Notfall" />Notfall
       </a>
     {/if}
     {#if data.bereiche.length > 1}
@@ -164,12 +167,12 @@
             href="/konto"
             aria-current={pathname === '/konto' ? 'page' : undefined}
           >
-            Konto und Sicherheit
+            <Icon name="lock" />Konto und Sicherheit
           </a>
         </li>
         <li>
           <form method="POST" action="/abmelden">
-            <button class="eintrag">Abmelden</button>
+            <button class="eintrag"><Icon name="logout" />Abmelden</button>
           </form>
         </li>
       </ul>
@@ -187,7 +190,7 @@
             href={s.href}
             aria-current={currentSub(aktiv.sub, pathname) === s ? 'page' : undefined}
           >
-            {s.label}
+            <Icon name={navIcon(s.href)} />{s.label}
           </a>
         </li>
       {/each}
@@ -216,7 +219,7 @@
                 href={s.href}
                 aria-current={unterAktiv === s ? 'page' : undefined}
               >
-                {s.label}
+                <Icon name={navIcon(s.href)} />{s.label}
               </a>
             </li>
           {/each}
@@ -333,6 +336,7 @@
   .eintrag {
     display: flex;
     align-items: center;
+    gap: var(--space-2);
     width: 100%;
     min-height: var(--size-touch);
     padding: 0 var(--space-3);
@@ -447,6 +451,7 @@
   .leiste__eintrag {
     display: flex;
     align-items: center;
+    gap: var(--space-2);
     min-height: var(--size-touch);
     padding: 0 var(--space-3);
     border-radius: var(--radius-md);
@@ -490,13 +495,30 @@
   }
 
   /* Narrow screens: the bar becomes a menu button, it never scrolls sideways. */
-  @media (max-width: 760px) {
+  /* With icons the bar needs more room (from 0.63.0): first the brand text and account name
+     go, below 1.100 px the main areas move into the menu. */
+  @media (max-width: 1360px) {
+    .marke span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    :global(.konto-knopf) .konto-name {
+      display: none;
+    }
+  }
+  @media (max-width: 1100px) {
     .nav-breit {
       display: none;
     }
     .nav-schmal {
       display: block;
     }
+  }
+  @media (max-width: 760px) {
     /* Name stays for screen readers (the link needs an accessible name). */
     .marke span {
       position: absolute;
@@ -515,6 +537,11 @@
     }
     :global(.konto-knopf) .konto-name {
       display: none;
+    }
+    /* Very narrow: the buttons on the right may wrap instead of scrolling sideways. */
+    .rechts {
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
   }
 </style>

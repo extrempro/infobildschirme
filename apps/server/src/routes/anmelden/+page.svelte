@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import LoginArt from '#lib/components/LoginArt.svelte';
   import type { ActionData, PageData } from './$types';
@@ -99,7 +100,7 @@
           aria-controls="lokal"
           onclick={openLocal}
         >
-          Mit lokalem Konto anmelden
+          <Icon fuer="Mit lokalem Konto anmelden" />Mit lokalem Konto anmelden
         </button>
       {/if}
 
@@ -138,7 +139,7 @@
             aria-describedby={form?.fehler ? 'lokal-fehler' : undefined}
           />
         </div>
-        <button class="sg-btn sg-btn--dark weiter-knopf">Weiter</button>
+        <button class="sg-btn sg-btn--dark weiter-knopf"><Icon fuer="Weiter" /> Weiter</button>
         <p class="sg-login__hint">
           Danach bestätigst du mit Passkey oder Authenticator-App. Passwort vergessen? Die IT setzt
           deinen Zugang zurück.

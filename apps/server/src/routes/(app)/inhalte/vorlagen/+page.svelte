@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   // Templates played through with the real player UI (spec 7.4): settings as a GET form, the
   // frame shows one slide; paging and auto-advance change the address only.
   import { enhance } from '$app/forms';
@@ -222,7 +223,7 @@
         {/if}
       </div>
       <div class="knoepfe">
-        <button class="sg-btn sg-btn--primary">Anzeigen</button>
+        <button class="sg-btn sg-btn--primary"><Icon fuer="Anzeigen" /> Anzeigen</button>
       </div>
     </form>
 
@@ -254,7 +255,7 @@
                 data-sveltekit-noscroll
                 data-sveltekit-keepfocus
               >
-                ‹ Vorherige
+                <Icon fuer="Vorherige" />Vorherige
               </a>
             {/if}
             <p class="stelle" aria-live="polite">
@@ -273,7 +274,7 @@
                 data-sveltekit-keepfocus
                 data-sveltekit-replacestate={automatisch ? '' : 'off'}
               >
-                Nächste ›
+                <Icon fuer="Nächste" />Nächste
               </a>
               <button
                 type="button"
@@ -281,7 +282,9 @@
                 aria-pressed={automatisch}
                 onclick={umschalten}
               >
-                {automatisch ? 'Anhalten' : 'Automatisch weiter'}
+                <Icon fuer={automatisch ? 'Anhalten' : 'Automatisch weiter'} />{automatisch
+                  ? 'Anhalten'
+                  : 'Automatisch weiter'}
               </button>
             {/if}
           </div>
@@ -367,7 +370,10 @@
               </select>
             </div>
             <button class="sg-btn sg-btn--primary">
-              {data.art === 'fokus' ? `„${data.blatt?.titel}“ übernehmen` : 'Übernehmen'}
+              <Icon fuer={data.art === 'fokus' ? `„$“ übernehmen` : 'Übernehmen'} />{data.art ===
+              'fokus'
+                ? `„${data.blatt?.titel}“ übernehmen`
+                : 'Übernehmen'}
             </button>
           </form>
         {/if}

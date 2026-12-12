@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { MONTAGEN, MONTAGE_WERTE } from '#lib/montage.ts';
   import { enhance } from '$app/forms';
   import { datumZeit } from '#lib/format.ts';
@@ -67,7 +68,7 @@
           Groß- und Kleinschreibung egal, Leerzeichen werden ignoriert.
         </span>
       </div>
-      <button class="sg-btn sg-btn--primary">Gerät suchen</button>
+      <button class="sg-btn sg-btn--primary"><Icon fuer="Gerät suchen" /> Gerät suchen</button>
     </form>
   </section>
 {:else}
@@ -141,8 +142,12 @@
         </div>
       </div>
       <div class="knoepfe">
-        <a data-verwerfen class="sg-btn sg-btn--secondary" href="/bildschirme/koppeln">Abbrechen</a>
-        <button class="sg-btn sg-btn--primary" disabled={fehlt}>Koppeln</button>
+        <a data-verwerfen class="sg-btn sg-btn--secondary" href="/bildschirme/koppeln">
+          <Icon fuer="Abbrechen" /> Abbrechen
+        </a>
+        <button class="sg-btn sg-btn--primary" disabled={fehlt}>
+          <Icon fuer="Koppeln" /> Koppeln
+        </button>
       </div>
     </form>
   </section>

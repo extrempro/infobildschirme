@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { schutz } from '#lib/verlassen.svelte.ts';
   import { zeilenLinks } from '#lib/zeilen.ts';
   import { invalidateAll, afterNavigate } from '$app/navigation';
@@ -476,10 +477,10 @@
           {/if}
           {#if laeuft}
             <button type="button" class="sg-btn sg-btn--secondary" onclick={abbrechen}>
-              Abbrechen
+              <Icon fuer="Abbrechen" />Abbrechen
             </button>
           {:else}
-            <button class="sg-btn sg-btn--primary">{knopf}</button>
+            <button class="sg-btn sg-btn--primary"><Icon fuer={knopf} /> {knopf}</button>
           {/if}
         </div>
       </div>

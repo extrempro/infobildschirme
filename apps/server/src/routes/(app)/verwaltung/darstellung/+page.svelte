@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import { toast } from '#lib/toast.svelte.ts';
@@ -156,7 +157,9 @@
     </p>
   </section>
 
-  <div class="knoepfe"><button class="sg-btn sg-btn--primary">Speichern</button></div>
+  <div class="knoepfe">
+    <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
+  </div>
 </form>
 
 <section class="karte" aria-labelledby="logo-titel">
@@ -196,7 +199,7 @@
         aria-invalid={logoFeld ? 'true' : undefined}
       />
     </div>
-    <div><button class="sg-btn sg-btn--secondary">Hochladen</button></div>
+    <div><button class="sg-btn sg-btn--secondary"><Icon fuer="Hochladen" /> Hochladen</button></div>
   </form>
   {#if data.logo}
     <Bestaetigen
@@ -247,7 +250,9 @@
             aria-invalid={schriftFeld === art ? 'true' : undefined}
           />
         </div>
-        <div><button class="sg-btn sg-btn--secondary">Hochladen</button></div>
+        <div>
+          <button class="sg-btn sg-btn--secondary"><Icon fuer="Hochladen" /> Hochladen</button>
+        </div>
       </form>
       {#if s}
         <Bestaetigen

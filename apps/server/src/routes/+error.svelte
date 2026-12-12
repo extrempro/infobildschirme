@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { page } from '$app/state';
 
   const titel = $derived(
@@ -25,7 +26,9 @@
 <main class="fehler" id="inhalt">
   <h1>{titel}</h1>
   <p>{text}</p>
-  <p><a class="sg-btn sg-btn--secondary" href="/">Zur Übersicht</a></p>
+  <p>
+    <a class="sg-btn sg-btn--secondary" href="/"><Icon fuer="Zur Übersicht" /> Zur Übersicht</a>
+  </p>
 </main>
 
 <style>

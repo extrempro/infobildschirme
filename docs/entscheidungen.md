@@ -653,3 +653,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - TypeScript 6.0 statt 7.0: `typescript-eslint` unterstützt TypeScript 7 noch nicht.
 - SvelteKit 3: Konfiguration im Vite-Plugin (`vite.config.ts`), kein `svelte.config.js`; Pfad-Alias über Subpath-Imports (`#lib/*` in `package.json`), den auch Node direkt versteht (Worker).
 - Node 24 führt TypeScript-Dateien direkt aus (Type Stripping); in der Entwicklung brauchen Worker und Gateway keinen Build. Im Image sind sie gebündelt (Phase 4).
+
+## 2026-12 – Icons auf Knöpfen und im Menü (0.63.0)
+
+- **Entscheidung:** Jeder Knopf und Menüpunkt bekommt ein Icon **und** ein Wort (Mockup Variante A). Reine Icons nur für wiederkehrende Zeilen-Aktionen in Tabellen und für Schließen – mit Tooltip bei Maus und Fokus (Esc schließt) und vollem Namen für Screenreader.
+- **Warum nicht nur Icons:** Viele Aktionen haben kein eindeutiges Symbol (Angleichen, Zuweisen, Koppeln); Icons allein müssen gelernt werden und erschweren Bedienung und Spracheingabe (WCAG 2.5.3). Das Wort bleibt, das Icon hilft beim schnellen Finden.
+- **Icon-Set:** eigenes, kleines Set im Repo (`lib/icons.ts`, 24er-Raster, Linie 1,7, runde Enden) statt einer Bibliothek – keine neue Abhängigkeit, einheitlicher Strich, nur was gebraucht wird. Zuordnung Wort → Icon zentral (`iconFuer`), damit gleiche Bedeutung überall gleich aussieht.
+- **Kopfleiste:** Mit Icons braucht die Leiste mehr Platz: unter 1.360 px entfallen Markenname und Kontoname (bleiben für Screenreader), unter 1.100 px wandern die Hauptbereiche ins Menü.

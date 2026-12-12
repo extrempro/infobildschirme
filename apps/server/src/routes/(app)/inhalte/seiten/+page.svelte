@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -25,7 +26,9 @@
 
 {#if data.darfAnlegen}
   <p class="abstand">
-    <a class="sg-btn sg-btn--primary" href="/inhalte/seiten/neu">Seite anlegen</a>
+    <a class="sg-btn sg-btn--primary" href="/inhalte/seiten/neu">
+      <Icon fuer="Seite anlegen" /> Seite anlegen
+    </a>
   </p>
 {/if}
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -106,15 +107,15 @@
       </div>
       <div class="knoepfe">
         <button class="sg-btn sg-btn--primary" name="bestaetigt" value="1">
-          Trotzdem speichern
+          <Icon fuer="Trotzdem speichern" />Trotzdem speichern
         </button>
         <a class="sg-btn sg-btn--secondary" href={`/verwaltung/bereiche/${b.id}`} data-verwerfen>
-          Abbrechen
+          <Icon fuer="Abbrechen" />Abbrechen
         </a>
       </div>
     {:else}
       <div class="knoepfe">
-        <button class="sg-btn sg-btn--primary">Speichern</button>
+        <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
       </div>
     {/if}
   </form>
@@ -155,7 +156,9 @@
       {#if b.archiviert_am}
         <p class="sg-meta">Archiviert: niemand kann sich dafür anmelden, die Daten bleiben.</p>
         <form method="POST" action="?/reaktivieren" use:enhance data-ohne-schutz>
-          <button class="sg-btn sg-btn--secondary">Wieder aktivieren</button>
+          <button class="sg-btn sg-btn--secondary">
+            <Icon fuer="Wieder aktivieren" /> Wieder aktivieren
+          </button>
         </form>
         <p class="sg-meta">Löschen geht nur für einen Bereich, der nie benutzt wurde.</p>
         <Bestaetigen

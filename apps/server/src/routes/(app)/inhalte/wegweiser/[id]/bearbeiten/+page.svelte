@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -201,7 +202,7 @@
                 id={`e${i}_hoch`}
                 onclick={() => schieben(i, -1)}
               >
-                Nach oben
+                <Icon fuer="Nach oben" />Nach oben
               </button>
             {/if}
             {#if i < ebenen.length - 1}
@@ -211,12 +212,12 @@
                 id={`e${i}_runter`}
                 onclick={() => schieben(i, 1)}
               >
-                Nach unten
+                <Icon fuer="Nach unten" />Nach unten
               </button>
             {/if}
             {#if ebenen.length > 1}
               <button type="button" class="sg-btn sg-btn--ghost" onclick={() => entfernen(i)}>
-                Ebene entfernen
+                <Icon fuer="Ebene entfernen" />Ebene entfernen
               </button>
             {/if}
           </div>
@@ -227,7 +228,7 @@
   {#if ebenen.length < MAX}
     <p>
       <button type="button" class="sg-btn sg-btn--secondary" id="neue-ebene" onclick={neueEbene}>
-        Ebene hinzufügen
+        <Icon fuer="Ebene hinzufügen" />Ebene hinzufügen
       </button>
     </p>
   {:else}
@@ -235,13 +236,13 @@
   {/if}
 
   <div class="knoepfe">
-    <button class="sg-btn sg-btn--primary">Speichern</button>
+    <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
     <a
       class="sg-btn sg-btn--secondary"
       href={`/inhalte/wegweiser/${data.wegweiser.id}`}
       data-verwerfen
     >
-      Abbrechen
+      <Icon fuer="Abbrechen" />Abbrechen
     </a>
   </div>
 </form>
