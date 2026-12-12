@@ -13,7 +13,7 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
-import { InhaltFehler, namePruefen, playlistKuerzel } from './inhalte.ts';
+import { funktionPruefen, InhaltFehler, namePruefen, playlistKuerzel } from './inhalte.ts';
 
 export { RASTER, RASTER_ZONEN, type Raster };
 
@@ -391,6 +391,7 @@ export async function createSeite(
   ip: string | null,
 ): Promise<{ id: string }> {
   const name = namePruefen(e.name, 80);
+  await funktionPruefen(c, bereichId, 'seiten');
   await zonenPruefen(c, bereichId, e.zonen);
   const r = await c.query<{ id: string; nummer: number }>(
     `INSERT INTO seiten (bereich_id, name, raster, zonen, dauer_ms, erstellt_von)
@@ -489,6 +490,7 @@ export async function addSeite(
   );
   const pl = p.rows[0];
   if (!pl) throw new InhaltFehler('Diese Playlist gibt es nicht mehr.');
+  await funktionPruefen(c, pl.bereich_id, 'seiten');
   const s = await getSeite(c, seiteId);
   if (!s) throw new InhaltFehler('Diese Seite gibt es nicht mehr.');
   if (s.bereich_id !== pl.bereich_id) {

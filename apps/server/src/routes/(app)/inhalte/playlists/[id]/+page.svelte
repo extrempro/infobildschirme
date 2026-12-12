@@ -15,6 +15,12 @@
   import { toast } from '#lib/toast.svelte.ts';
   import type { ActionData, PageData } from './$types';
 
+  const VORLAGEN = [
+    ['fokus', 'Produktion im Fokus'],
+    ['auswahl', 'Produktionen im Fokus (automatisch)'],
+    ['monat', 'Monatsspielplan'],
+  ] as const;
+
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const p = $derived(data.playlist);
 
@@ -267,40 +273,54 @@
     </form>
   {/if}
 
-  <h3>Seite hinzufügen</h3>
-  <p class="sg-meta">Seiten mit Zonen für Bild, Text und Infos aus dem Spielplan.</p>
-  {#if data.seiten.length === 0}
-    <p class="sg-meta">
-      Noch keine Seiten in diesem Bereich. <a href="/inhalte/seiten/neu">Seite anlegen</a>
-    </p>
-  {:else}
-    <form method="POST" action="?/seite" class="formular-zeile" use:enhance>
-      <div class="sg-field">
-        <label class="sg-field__label" for="seite">Seite</label>
-        <select class="sg-field__input" id="seite" name="seite">
-          {#each data.seiten as s (s.id)}
-            <option value={s.id}>{s.name} ({s.raster}, {s.kuerzel})</option>
-          {/each}
-        </select>
-      </div>
-      <button class="sg-btn sg-btn--primary">Seite hinzufügen</button>
-    </form>
+  {#if data.funktionen.includes('seiten')}
+    <h3>Seite hinzufügen</h3>
+    <p class="sg-meta">Seiten mit Zonen für Bild, Text und Infos aus dem Spielplan.</p>
+    {#if data.seiten.length === 0}
+      <p class="sg-meta">
+        Noch keine Seiten in diesem Bereich. <a href="/inhalte/seiten/neu">Seite anlegen</a>
+      </p>
+    {:else}
+      <form method="POST" action="?/seite" class="formular-zeile" use:enhance>
+        <div class="sg-field">
+          <label class="sg-field__label" for="seite">Seite</label>
+          <select class="sg-field__input" id="seite" name="seite">
+            {#each data.seiten as s (s.id)}
+              <option value={s.id}>{s.name} ({s.raster}, {s.kuerzel})</option>
+            {/each}
+          </select>
+        </div>
+        <button class="sg-btn sg-btn--primary">Seite hinzufügen</button>
+      </form>
+    {/if}
   {/if}
 
-  <h3>Vorlage hinzufügen</h3>
-  <p class="sg-meta">Folien mit Daten aus dem Spielplan, für Quer- und Hochformat.</p>
-  <div class="knoepfe">
-    <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=fokus`}>
-      Produktion im Fokus
-    </a>
-    <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=auswahl`}>
-      Produktionen im Fokus (automatisch)
-    </a>
-    <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=monat`}>
-      Monatsspielplan
-    </a>
-  </div>
+  {#if VORLAGEN.some(([art]) => data.funktionen.includes(art))}
+    <h3>Vorlage hinzufügen</h3>
+    <p class="sg-meta">Folien mit Daten aus dem Spielplan, für Quer- und Hochformat.</p>
+    <div class="knoepfe">
+      {#each VORLAGEN.filter(([art]) => data.funktionen.includes(art)) as [art, name] (art)}
+        <a class="sg-btn sg-btn--secondary" href={`/inhalte/playlists/${p.id}/vorlage?art=${art}`}>
+          {name}
+        </a>
+      {/each}
+    </div>
+  {/if}
 </section>
+
+{#if data.mitnutzung.length > 0}
+  <section class="karte" aria-labelledby="mitnutzung-titel">
+    <h2 id="mitnutzung-titel">Läuft auch auf Bildschirmen anderer Bereiche</h2>
+    <p class="sg-meta">
+      Die IT hat diese Playlist dort freigegeben; sie läuft zwischen den Folien des Bildschirms.
+    </p>
+    <ul>
+      {#each data.mitnutzung as m, i (i)}
+        <li><strong>{m.bildschirm}</strong>: {m.text}</li>
+      {/each}
+    </ul>
+  </section>
+{/if}
 
 <section class="karte" aria-labelledby="zeitplan-titel">
   <h2 id="zeitplan-titel">Zeitplan</h2>

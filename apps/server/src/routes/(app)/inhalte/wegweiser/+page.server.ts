@@ -1,4 +1,4 @@
-import { inhaltsBereiche } from '#lib/server/auth/rights.ts';
+import { bereicheMit } from '#lib/server/auth/rights.ts';
 import { mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import { listWegweiser, symbolZustand, wegweiserKuerzel } from '#lib/server/wegweiser.ts';
 import type { PageServerLoad } from './$types';
@@ -24,7 +24,7 @@ export const load: PageServerLoad = async ({ locals }) => {
   });
   return {
     wegweiser,
-    darfAnlegen: inhaltsBereiche(a.zugriff).length > 0,
+    darfAnlegen: bereicheMit(a.zugriff, 'wegweiser').length > 0,
     mehrereBereiche: new Set(wegweiser.map((w) => w.bereich)).size > 1,
   };
 };

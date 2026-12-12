@@ -13,8 +13,10 @@ export interface NavRechte {
   verwaltung: boolean;
   bildschirme: boolean;
   inhalte: boolean;
-  /** Content rights in area „Öffentlich“ (campaigns, spec 7.5); default: with `inhalte`. */
+  /** Content rights in an area with the function (from 0.61.0); default: with `inhalte`. */
   kampagnen?: boolean;
+  seiten?: boolean;
+  wegweiser?: boolean;
 }
 
 export const MAX_HAUPTBEREICHE = 5;
@@ -35,8 +37,10 @@ export function buildNav(rechte: NavRechte): NavItem[] {
       label: 'Inhalte',
       sub: [
         { href: '/inhalte/medien', label: 'Medien' },
-        { href: '/inhalte/seiten', label: 'Seiten' },
-        { href: '/inhalte/wegweiser', label: 'Wegweiser' },
+        ...(rechte.seiten === false ? [] : [{ href: '/inhalte/seiten', label: 'Seiten' }]),
+        ...(rechte.wegweiser === false
+          ? []
+          : [{ href: '/inhalte/wegweiser', label: 'Wegweiser' }]),
         { href: '/inhalte/playlists', label: 'Playlists' },
         { href: '/inhalte/vorlagen', label: 'Vorlagen' },
         ...(rechte.kampagnen === false ? [] : [{ href: '/inhalte/kampagnen', label: 'Kampagnen' }]),
@@ -51,6 +55,7 @@ export function buildNav(rechte: NavRechte): NavItem[] {
       sub: [
         { href: '/verwaltung/benutzer', label: 'Benutzer', gruppe: 'Zugang' },
         { href: '/verwaltung/einladungen', label: 'Einladungen', gruppe: 'Zugang' },
+        { href: '/verwaltung/bereiche', label: 'Bereiche', gruppe: 'Zugang' },
         { href: '/verwaltung/gruppen', label: 'SSO-Gruppen', gruppe: 'Zugang' },
         { href: '/verwaltung/standorte', label: 'Standorte', gruppe: 'Haus' },
         { href: '/verwaltung/darstellung', label: 'Darstellung', gruppe: 'Haus' },

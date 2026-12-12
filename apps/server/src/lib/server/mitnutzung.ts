@@ -11,6 +11,17 @@ export class MitnutzungFehler extends Error {}
 
 export const HAEUFIGKEITEN = [2, 3, 5] as const;
 
+const TAG = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] as const;
+/** „täglich“, „Mo–Fr“ or „Mo, Mi“. */
+export function tageText(tage: readonly number[]): string {
+  const t = [...tage].sort((a, b) => a - b);
+  if (t.length === 7) return 'täglich';
+  if (t.length > 2 && t.every((x, i) => i === 0 || x === t[i - 1]! + 1)) {
+    return `${TAG[t[0]! - 1]}–${TAG[t.at(-1)! - 1]}`;
+  }
+  return t.map((x) => TAG[x - 1]).join(', ');
+}
+
 export interface MitnutzungZeile {
   id: string;
   bereich_id: string;

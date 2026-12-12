@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { EINBLENDUNG_MAX, endeGrund, letzterTag, ortsTag } from '@infobildschirme/manifest';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
-import { InhaltFehler } from './inhalte.ts';
+import { funktionPruefen, InhaltFehler } from './inhalte.ts';
 
 export type Hochformat = 'datei' | 'ausschnitt' | 'fokus' | 'keins';
 export type Einblendung = 'termine' | 'text' | 'keine';
@@ -26,7 +26,6 @@ export const TAGESZEIT_TEXT: Record<Tageszeit, string> = {
 };
 export const HAEUFIGKEITEN = [2, 3, 5] as const;
 /** Area that has campaigns (spec 7.5). */
-export const KAMPAGNEN_BEREICH = 'oeffentlich';
 
 export function kampagnenKuerzel(nummer: number): string {
   return `K-${String(nummer).padStart(2, '0')}`;
@@ -185,13 +184,8 @@ export async function kampagneAnlegen(
   von: Handelnd,
   ip: string | null,
 ): Promise<{ id: string }> {
-  // Campaigns belong to area „Öffentlich“ (spec 7.5).
-  const b = await c.query<{ kuerzel: string }>('SELECT kuerzel FROM bereiche WHERE id = $1', [
-    bereichId,
-  ]);
-  if (b.rows[0]?.kuerzel !== KAMPAGNEN_BEREICH) {
-    throw new InhaltFehler('Kampagnen gibt es nur im Bereich „Öffentlich“.');
-  }
+  // Campaigns only where the function is switched on (from 0.61.0; before: area „Öffentlich“).
+  await funktionPruefen(c, bereichId, 'kampagnen');
   await produktionPruefen(c, g.produktion);
   const r = await c.query<{ id: string; nummer: number; bereich_id: string }>(
     `INSERT INTO kampagnen (bereich_id, produktion_id, start, ende, erstellt_von)
