@@ -712,3 +712,9 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **SSD über smartmontools:** Ohne root gibt es keinen SMART-Zugriff (NVMe und SATA). Deshalb ein eigener, eng begrenzter Dienst als root ohne Netz, den der Agent nur starten darf; das Ergebnis liegt als Datei unter `/run`. `iw` für den WLAN-Kanal (iwd liefert ihn nicht ohne zusätzliche Rechte). Beide Pakete sind Debian-Standard.
 - **Drosselung** als Ereignis höchstens einmal je Stunde, damit ein heißes Gerät das Protokoll nicht flutet.
 - **Neuer Stand nicht übernommen** erst nach 24 Stunden als Hinweis: Große Videos laden im Nacht-Fenster.
+
+## 2026-12 – Alarme im Monitoring statt in der App (0.72.0)
+
+- **Entscheidung:** Die IT richtet Alarme selbst in Zabbix ein. Die App bekommt weder Grenzwert-Seite noch Mail/Push; sie liefert die Werte je Bildschirm über `/metrics` (Prometheus-Textformat, das Zabbix lesen kann).
+- **Fehlende Werte fehlen**, statt 0 zu sein, damit ein älterer Player keinen Fehlalarm auslöst.
+- **Behoben:** `/metrics` lief ohne Bereiche im Datenbank-Kontext; RLS zeigte keine Bildschirme, die Zähler standen immer auf 0.

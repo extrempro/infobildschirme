@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.72.0] – 2026-12-12
+
+### Neu
+
+- `/metrics` liefert die Diagnose **je Bildschirm** (Kürzel, Name, Gruppe) für Alarme im Monitoring, z. B. Zabbix; Anleitung in `deploy/README.md`.
+
+### Behoben
+
+- `/metrics` zeigte bei „Bildschirme online/offline“ immer 0.
+
 ## [0.71.0] – 2026-12-12
 
 ### Neu

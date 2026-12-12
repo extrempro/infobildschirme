@@ -1,7 +1,9 @@
 // Readings for the monitoring in Prometheus text format (spec 3.1, 6.1, 12.2): backup, device
-// certificates, screens, Spielplan-API. Only with the token METRICS_TOKEN.
+// certificates, screens, Spielplan-API and, from 0.72.0, the diagnosis of every screen (for
+// alarms in the monitoring, e.g. Zabbix). Only with the token METRICS_TOKEN.
 import { timingSafeEqual } from 'node:crypto';
 import type { PoolClient } from 'pg';
+import { type FlotteZeile, listFlotte } from './flotte.ts';
 import { geraeteMitHinweis } from './geraet.ts';
 
 export function tokenPasst(kopf: string | null, token: string | undefined): boolean {
@@ -36,6 +38,115 @@ export function textformat(werte: Wert[]): string {
   );
 }
 
+const b01 = (v: boolean) => (v ? 1 : 0);
+
+/**
+ * Readings per screen (from 0.72.0), labelled with the short code and name. A value the
+ * player does not report (older agent, no source) is left out, never sent as 0.
+ */
+export function bildschirmWerte(zeilen: readonly FlotteZeile[], now = Date.now()): Wert[] {
+  const def: [string, string, (z: FlotteZeile) => number | boolean | null | undefined][] = [
+    [
+      'online',
+      'Meldet sich (1) oder nicht (0) – Heartbeat in den letzten 5 Minuten',
+      (z) => z.status === 'online' || z.status === 'warnung',
+    ],
+    [
+      'letzte_meldung_sekunden',
+      'Sekunden seit der letzten Meldung',
+      (z) => (z.letzteMeldung ? Math.round((now - z.letzteMeldung.getTime()) / 1000) : null),
+    ],
+    ['hinweise', 'Zahl der aktiven Hinweise (wie in der Flotte)', (z) => z.hinweise.length],
+    [
+      'verfuegbarkeit_7t_prozent',
+      'Erreichbar in den letzten 7 Tagen (%)',
+      (z) => (z.verfuegbarkeit7 === null ? null : Math.round(z.verfuegbarkeit7 * 1000) / 10),
+    ],
+    ['display_aus_it', 'Display von der IT ausgeschaltet (1) oder nicht (0)', (z) => z.display.aus],
+    ['temperatur_celsius', 'Temperatur', (z) => z.temperatur],
+    ['speicher_belegt_prozent', 'Belegter Speicher (%)', (z) => z.speicher],
+    ['speicher_frei_gb', 'Freier Speicher (GB)', (z) => z.speicherFreiGb],
+    ['ram_prozent', 'Belegter Arbeitsspeicher (%)', (z) => z.ram],
+    ['cpu_prozent', 'CPU-Last (%)', (z) => z.cpu],
+    [
+      'drosselungen',
+      'Drosselungen der CPU durch Hitze seit dem Start',
+      (z) => z.hardware?.drosselungen,
+    ],
+    ['ssd_gesund', 'SSD laut SMART in Ordnung (1) oder nicht (0)', (z) => z.hardware?.ssd?.gesund],
+    [
+      'ssd_verschleiss_prozent',
+      'Verschleiß der SSD (%)',
+      (z) => z.hardware?.ssd?.verschleissProzent,
+    ],
+    ['ssd_medienfehler', 'Medienfehler der SSD', (z) => z.hardware?.ssd?.medienfehler],
+    ['io_fehler', 'Lese-/Schreibfehler der Datenträger', (z) => z.hardware?.ioFehler],
+    ['dateisystem_fehler', 'Fehler der Dateisysteme', (z) => z.hardware?.dateisystemFehler],
+    [
+      'system_schreibgeschuetzt',
+      'System schreibgeschützt (1) oder nicht (0)',
+      (z) => z.hardware?.wurzelSchreibgeschuetzt,
+    ],
+    ['latenz_ms', 'Latenz zum Gateway (ms)', (z) => z.latenzMs],
+    [
+      'paketverlust_prozent',
+      'Unbeantwortete Pings der letzten 10 Minuten (%)',
+      (z) => z.verlustProzent,
+    ],
+    ['abbrueche_24h', 'Verbindungsabbrüche in 24 Stunden', (z) => z.netzStand?.abbrueche24h],
+    [
+      'dns_ok',
+      'Namensauflösung des Servers in Ordnung (1) oder nicht (0)',
+      (z) => z.netzStand?.dnsOk,
+    ],
+    ['uhr_abweichung_sekunden', 'Abweichung der Uhr (s, + vorgehend)', (z) => z.uhrAbweichungS],
+    [
+      'hdmi_signal',
+      'Bildschirm-Signal (HDMI) verbunden (1) oder nicht (0)',
+      (z) => z.hdmi?.verbunden,
+    ],
+    [
+      'bild_gestoert',
+      'Bildprüfung: schwarz oder hängt (1), in Ordnung (0)',
+      (z) => (z.gesundheit?.bild ? z.gesundheit.bild.zustand !== 'ok' : null),
+    ],
+    [
+      'ui_neustarts',
+      'Neustarts der Oberfläche durch den Watchdog seit dem Start',
+      (z) => z.gesundheit?.uiNeustarts,
+    ],
+    [
+      'pruefsummenfehler',
+      'Verworfene Dateien (Prüfsumme) seit dem Start',
+      (z) => z.syncStand?.pruefsummenfehler,
+    ],
+    [
+      'neuer_stand_wartet_sekunden',
+      'Seit wann ein neuer Inhaltsstand nicht übernommen ist (s, 0 = aktuell)',
+      (z) =>
+        z.neuerStandSeit
+          ? Math.round((now - z.neuerStandSeit.getTime()) / 1000)
+          : z.sync === 'aktuell'
+            ? 0
+            : null,
+    ],
+  ];
+  return def.map(([name, hilfe, f]) => ({
+    name: `infobildschirme_bildschirm_${name}`,
+    hilfe,
+    werte: zeilen.flatMap((z) => {
+      const v = f(z);
+      if (v === null || v === undefined) return [];
+      return [
+        {
+          labels: { bildschirm: z.kuerzel, name: z.name, gruppe: z.gruppe ?? '' },
+          wert: typeof v === 'boolean' ? b01(v) : v,
+        },
+      ];
+    }),
+  }));
+}
+
 /** Collects the readings (needs full access). */
 export async function messwerte(c: PoolClient): Promise<string> {
   const s = await c.query<{
@@ -59,6 +170,7 @@ export async function messwerte(c: PoolClient): Promise<string> {
     "SELECT max(zeit) AS zeit FROM api_abrufe WHERE ergebnis = 'ok'",
   );
   const geraete = await geraeteMitHinweis(c);
+  const flotte = await listFlotte(c);
   const sek = (d: Date | null | undefined) => (d ? Math.floor(d.getTime() / 1000) : 0);
   const z = s.rows[0];
   return textformat([
@@ -98,5 +210,6 @@ export async function messwerte(c: PoolClient): Promise<string> {
       hilfe: 'Letzter erfolgreicher Abruf der Spielplan-API (Unix-Sekunden, 0 = keiner)',
       werte: [{ wert: sek(api.rows[0]?.zeit) }],
     },
+    ...bildschirmWerte(flotte),
   ]);
 }
