@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.55.0] – 2026-12-12
+
+### Geändert
+
+- **Seiten-Editor in einem Schritt:** „Seite anlegen“ öffnet gleich den Editor mit Name, Raster und Zonen – das Raster wählst du nur noch einmal. Gespeichert wird erst mit „Seite anlegen“.
+- **Live-Vorschau groß und sofort:** Die Vorschau steht groß neben dem Formular, bleibt beim Scrollen sichtbar und zeigt deinen Entwurf schon vor dem Speichern. Umschalten zwischen Quer und Hochkant. Noch nicht gefüllte Zonen erscheinen als „noch leer“; ein Klick auf eine Zone in der Vorschau öffnet ihre Felder.
+- Zonen lassen sich auf- und zuklappen und zeigen zugeklappt eine Kurzfassung; oben steht, ob es ungespeicherte Änderungen gibt.
+
 ## [0.54.0] – 2026-12-11
 
 ### Hinzugefügt

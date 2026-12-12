@@ -79,6 +79,38 @@ export function zonenGroesse(
   }));
 }
 
+/** Place of each zone as fractions of the screen (0–1): left, top, width, height. */
+export interface ZonenLage {
+  links: number;
+  oben: number;
+  breite: number;
+  hoehe: number;
+}
+
+/**
+ * Where the zones sit (the editor marks them on its preview). Upright, and with the foot
+ * only, the zones are stacked; „Haupt + Seite + Fuß“ has the two upper zones side by side.
+ */
+export function zonenLage(raster: Raster, ausrichtung: 'quer' | 'hoch'): ZonenLage[] {
+  const g = GROESSE[ausrichtung][raster];
+  const gestapelt = ausrichtung === 'hoch' || raster === 'fuss' || raster === 'vollbild';
+  let x = 0;
+  let y = 0;
+  return g.map(([breite, hoehe], i) => {
+    let l: ZonenLage;
+    if (gestapelt) {
+      l = { links: 0, oben: y, breite, hoehe };
+      y += hoehe;
+    } else if (raster === 'seite_fuss' && i === 2) {
+      l = { links: 0, oben: g[0]![1], breite, hoehe };
+    } else {
+      l = { links: x, oben: 0, breite, hoehe };
+      x += breite;
+    }
+    return l;
+  });
+}
+
 /** Orientation of a zone: which version of a medium fits it. */
 export function zonenAusrichtung(
   raster: Raster,

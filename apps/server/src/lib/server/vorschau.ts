@@ -139,6 +139,14 @@ export async function playlistManifest(
   return manifestPruefen(manifestFuer(bildschirm, bestand));
 }
 
+/** What a page preview shows: a saved page or a draft of the editor. */
+export interface SeiteStand {
+  bereich_id: string;
+  raster: SeitenBestand['seiten'][number]['raster'];
+  zonen: unknown;
+  dauer_ms: number;
+}
+
 /**
  * Manifest that shows one page all day (preview on the page editor, from 0.54.0): the saved
  * state of the page, with the performances of the display groups of all groups of its area.
@@ -148,21 +156,27 @@ export async function seiteManifest(
   seiteId: string,
   format: Format,
 ): Promise<Manifest | null> {
-  const r = await c.query<{
-    bereich_id: string;
-    raster: SeitenBestand['seiten'][number]['raster'];
-    zonen: unknown;
-    dauer_ms: number;
-    anzeigegruppen: string[] | null;
-  }>(
-    `SELECT s.bereich_id, s.raster, s.zonen, s.dauer_ms,
-            (SELECT array_agg(DISTINCT x) FROM gruppen g, unnest(g.anzeigegruppen) x
-              WHERE g.bereich_id = s.bereich_id) AS anzeigegruppen
-       FROM seiten s WHERE s.id = $1`,
+  const r = await c.query<SeiteStand>(
+    'SELECT s.bereich_id, s.raster, s.zonen, s.dauer_ms FROM seiten s WHERE s.id = $1',
     [seiteId],
   );
   const z = r.rows[0];
-  if (!z) return null;
+  return z ? seiteManifestAus(c, seiteId, z, format) : null;
+}
+
+/** The same for any state of a page, e.g. a draft that is not saved (from 0.55.0). */
+export async function seiteManifestAus(
+  c: PoolClient,
+  seiteId: string,
+  z: SeiteStand,
+  format: Format,
+): Promise<Manifest> {
+  const g = await c.query<{ anzeigegruppen: string[] | null }>(
+    `SELECT array_agg(DISTINCT x) AS anzeigegruppen FROM gruppen g, unnest(g.anzeigegruppen) x
+      WHERE g.bereich_id = $1`,
+    [z.bereich_id],
+  );
+  const anzeigegruppen = g.rows[0]?.anzeigegruppen ?? [];
   const pool = c as unknown as Pool;
   const eintrag: EintragZeile = {
     id: seiteId,
@@ -210,7 +224,7 @@ export async function seiteManifest(
     abschalt_bis: null,
     abschalt_wochenende: false,
     abschalt_verlaengern: false,
-    anzeigegruppen: z.anzeigegruppen ?? [],
+    anzeigegruppen,
     einlass_minuten: 60,
     player_version: 'infobildschirme-agent/dev',
     update_ring: 2,

@@ -1,83 +1,57 @@
-import { fail, redirect } from '@sveltejs/kit';
-import { z } from 'zod';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { inhaltsBereiche } from '#lib/server/auth/rights.ts';
 import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import { InhaltFehler } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
-import {
-  createSeite,
-  RASTER,
-  RASTER_TEXT,
-  RASTER_ZONEN,
-  SEITE_DAUER_MS,
-  type SeitenZone,
-} from '#lib/server/seiten.ts';
+import { editorDaten } from '#lib/server/seiten-editor.ts';
+import { createSeite, leereZone, SEITE_DAUER_MS, seiteLesen } from '#lib/server/seiten.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// New page, step 1 (from 0.54.0): name, area and grid; the zones follow on the next page.
+// New page (one step from 0.55.0): the same editor as for a saved page; nothing is stored
+// until „Seite anlegen“. Start: full screen with an empty text zone.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'inhalte');
   const ids = inhaltsBereiche(a.zugriff);
+  const bereiche = a.zugriff.bereiche
+    .filter((b) => ids.includes(b.id))
+    .map((b) => ({ id: b.id, name: b.name }));
+  if (bereiche.length === 0) error(403, 'In keinem Bereich darfst du Seiten anlegen.');
   return {
-    bereiche: a.zugriff.bereiche
-      .filter((b) => ids.includes(b.id))
-      .map((b) => ({ id: b.id, name: b.name })),
-    raster: RASTER.map((r) => ({ wert: r, text: RASTER_TEXT[r] })),
+    bereiche,
+    start: {
+      name: '',
+      raster: 'vollbild',
+      dauer_s: String(SEITE_DAUER_MS / 1000),
+      zonen: [leereZone('haupt')] as unknown as Record<string, unknown>[],
+    },
+    daten: await mitInhaltsKontext(a, (c) => editorDaten(c, ids)),
   };
 };
 
-const schema = z.object({
-  name: z.string().trim().min(1, 'Gib einen Namen ein.').max(80, 'Der Name ist zu lang.'),
-  raster: z.enum(RASTER, 'Wähle ein Raster.'),
-  bereich: z.uuid('Wähle einen Bereich.'),
-});
-
 export const actions: Actions = {
-  default: async (event) => {
+  anlegen: async (event) => {
     const a = requireRight(event.locals, 'inhalte');
-    const raw = Object.fromEntries(await event.request.formData());
-    const werte = { name: String(raw.name ?? ''), raster: String(raw.raster ?? 'vollbild') };
-    const parsed = schema.safeParse(raw);
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      return fail(400, {
-        werte,
-        feld: String(issue?.path[0] ?? ''),
-        fehler: issue?.message ?? 'Eingabe prüfen.',
-      });
-    }
-    if (!inhaltsBereiche(a.zugriff).includes(parsed.data.bereich)) {
+    const form = await event.request.formData();
+    const g = seiteLesen(form);
+    if (!g.ok) return fail(400, { werte: g.roh, feld: g.feld, fehler: g.fehler });
+    const bereich = String(form.get('bereich') ?? '');
+    if (!inhaltsBereiche(a.zugriff).includes(bereich)) {
       return fail(403, {
-        werte,
-        feld: 'bereich',
+        werte: g.roh,
+        feld: '',
         fehler: 'In diesem Bereich darfst du nichts anlegen.',
       });
     }
-    // Start: the name as title in the content zones, clock and logo in the foot.
-    const zonen: SeitenZone[] = RASTER_ZONEN[parsed.data.raster].map((id) =>
-      id === 'fuss'
-        ? { art: 'fuss', vorstellung: false, uhr: true, adresse: false, logo: true }
-        : { art: 'text', oberzeile: null, titel: parsed.data.name, text: null, hinweis: null },
-    );
     let id: string;
     try {
       ({ id } = await mitInhaltsKontext(a, (c) =>
-        createSeite(
-          c,
-          parsed.data.bereich,
-          {
-            name: parsed.data.name,
-            raster: parsed.data.raster,
-            dauer_s: SEITE_DAUER_MS / 1000,
-            zonen,
-          },
-          handelnd(a),
-          clientIp(event),
-        ),
+        createSeite(c, bereich, g.daten, handelnd(a), clientIp(event)),
       ));
     } catch (err) {
-      if (err instanceof InhaltFehler)
-        return fail(400, { werte, feld: 'name', fehler: err.message });
+      if (err instanceof InhaltFehler) {
+        const name = /Name/.test(err.message);
+        return fail(400, { werte: g.roh, feld: name ? 'name' : '', fehler: err.message });
+      }
       throw err;
     }
     redirect(303, `/inhalte/seiten/${id}?neu=1`);

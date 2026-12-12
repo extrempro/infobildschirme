@@ -2,6 +2,14 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Seiten-Editor in einem Schritt mit Live-Vorschau (0.55.0)
+
+- **Kein eigener erster Schritt:** Das Raster stand vorher auf „Neue Seite“ und im Editor noch einmal. Jetzt gibt es einen Editor für neue und gespeicherte Seiten; eine neue Seite entsteht erst mit „Seite anlegen“, verlassene Entwürfe hinterlassen nichts.
+- **Live-Vorschau des Entwurfs statt nur des gespeicherten Stands** (die Entscheidung aus 0.54.0 wird damit zurückgenommen): Der Entwurf wird mit demselben Schema und denselben Rechten geprüft wie beim Speichern, also gibt es keine zweite Prüflogik. Entwürfe liegen **nur im Speicher des Server-Prozesses** (je Person, 30 Minuten, höchstens 500), nicht in der Datenbank und nicht im Protokoll: sie sind kurzlebig und sollen nichts auslösen (kein Manifest, keine Benachrichtigung). Bei mehreren Server-Instanzen hinter einem Load Balancer bräuchte es Sticky Sessions – heute läuft eine Instanz.
+- **Nicht gefüllte Zonen als „noch leer“:** Sonst bliebe die Vorschau bei jeder neuen Zone leer, bis alles ausgefüllt ist.
+- **Vorschau rechts und mitlaufend (Variante B)**, auf schmalen Bildschirmen über dem Formular; Quer/Hochkant umschaltbar in voller Größe statt zwei kleiner Bilder.
+- Die Vorschau lädt neu über die Statusabfrage der Player-Oberfläche (alle 2 s); kein eigener Nachrichtenkanal in den Player.
+
 ## 2026-12 – Seiten (0.54.0)
 
 - **Eigene Sammlung je Bereich** (abgestimmt), nicht als Folie innerhalb einer Playlist: Eine Seite (z. B. „Garderobe“) läuft in mehreren Playlists, Änderungen wirken überall. In Playlists steht sie wie ein Medium; die Dauer gehört zur Seite.
