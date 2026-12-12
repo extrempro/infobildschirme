@@ -55,17 +55,23 @@ test.describe('Flotte & Diagnose', () => {
     const kennzahlen = page.getByRole('list', { name: 'Kennzahlen' });
     await expect(kennzahlen).toContainText('Player');
     await expect(kennzahlen).toContainText('Mit Hinweisen');
+    await expect(kennzahlen).toContainText('Update bereit');
+    // most urgent first (from 0.68.0)
+    await expect(page.getByRole('region', { name: 'Braucht Aufmerksamkeit' })).toContainText(
+      'Noch nie verbunden',
+    );
     const tabelle = page.getByRole('table', {
-      name: 'Player mit Status, Version und Messwerten',
+      name: 'Player mit Zustand, Software und Messwerten',
     });
     const zeile = tabelle.getByRole('row').filter({ hasText: name });
     await expect(zeile).toContainText('Noch nie verbunden');
     await expectNoSeriousA11yViolations(page);
 
     // Filter: a screen that never connected has a hint.
-    await page.getByRole('link', { name: /Nur mit Hinweisen/ }).click();
+    const filter = page.getByRole('navigation', { name: 'Player filtern' });
+    await filter.getByRole('link', { name: /^Mit Hinweisen/ }).click();
     await expect(page).toHaveURL(/filter=hinweise/);
-    await expect(page.getByRole('link', { name: /Nur mit Hinweisen/ })).toHaveAttribute(
+    await expect(filter.getByRole('link', { name: /^Mit Hinweisen/ })).toHaveAttribute(
       'aria-current',
       'true',
     );
@@ -144,22 +150,26 @@ test.describe('Flotte & Diagnose', () => {
     await expect(page.getByRole('button', { name: /^Display (aus|an)$/ })).toHaveCount(0);
     await expect(page.getByText('Display aus/an gibt es nur mit HDMI-CEC am Gerät.')).toBeVisible();
 
-    // Bulk action: choose group and action, confirm with the number, send.
+    // Bulk action (from 0.68.0): tick rows, choose the action, confirm with the number, send.
     await page.goto('/bildschirme/flotte');
-    const sammel = page.getByRole('region', { name: 'Sammelaktion' });
+    const haken = page.getByRole('checkbox', {
+      name: new RegExp(`^${name} \\(S-\\d+\\) auswählen$`),
+    });
+    const leiste = page.getByRole('group', { name: 'Sammelaktion' });
+    await expect(leiste.getByRole('button', { name: 'Weiter' })).toBeDisabled();
+    await haken.check();
+    await expect(leiste).toContainText('1 ausgewählt');
     // „Update jetzt“ only reaches players with an update waiting: none here.
-    await sammel.getByLabel('Player').selectOption({ label: `Gruppe „${gruppe}“` });
-    await sammel.getByLabel('Aktion').selectOption({ label: 'Update jetzt einspielen' });
-    await sammel.getByRole('button', { name: 'Weiter' }).click();
+    await leiste.getByLabel('Aktion').selectOption({ label: 'Update jetzt einspielen' });
+    await leiste.getByRole('button', { name: 'Weiter' }).click();
+    const sammel = page.getByRole('region', { name: 'Sammelaktion bestätigen' });
     await expect(sammel).toContainText('an 0 Player senden');
-    await expect(sammel).toContainText(
-      'Kein Player in dieser Auswahl hat ein freigegebenes Update',
-    );
+    await expect(sammel).toContainText('Kein ausgewählter Player hat ein freigegebenes Update');
     await expect(sammel.getByRole('button', { name: /senden/ })).toHaveCount(0);
     await sammel.getByRole('link', { name: 'Abbrechen' }).click();
-    await sammel.getByLabel('Player').selectOption({ label: `Gruppe „${gruppe}“` });
-    await sammel.getByLabel('Aktion').selectOption({ label: 'Identifizieren' });
-    await sammel.getByRole('button', { name: 'Weiter' }).click();
+    await haken.check();
+    await leiste.getByLabel('Aktion').selectOption({ label: 'Identifizieren' });
+    await leiste.getByRole('button', { name: 'Weiter' }).click();
     await expect(sammel).toContainText('„Identifizieren“ an 1 Player senden');
     await expect(sammel).toContainText(name);
     await expectNoSeriousA11yViolations(page);

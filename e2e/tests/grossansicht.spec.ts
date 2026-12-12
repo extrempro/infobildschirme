@@ -88,32 +88,20 @@ test.describe('Großansicht und Wand', () => {
     ).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
-    // List: selecting a row shows the side panel; a command from there
+    // List for the editors (from 0.68.0): tiles by group, state in words, no technics
     await page.goto('/bildschirme');
-    const zeile = page.getByRole('row').filter({ hasText: name });
-    await expect(zeile).toContainText('hochkant');
-    await zeile.getByRole('link', { name }).click();
-    await expect(page).toHaveURL(/sel=/);
-    await expect(zeile.getByRole('link', { name })).toHaveAttribute('aria-current', 'true');
-    const leiste2 = page.getByTestId('seitenleiste');
-    await expect(leiste2.getByRole('heading', { level: 2, name })).toBeVisible();
-    await expect(leiste2).toContainText('Letzter Stand · Hochformat');
-    await expect(leiste2).toContainText('Gerät und Zertifikat');
-    await expect(leiste2.getByRole('link', { name: 'Diagnose öffnen' })).toBeVisible();
-    await expect(leiste2.getByRole('link', { name: 'Alle Einstellungen ›' })).toHaveAttribute(
-      'href',
-      /\/bildschirme\/[0-9a-f-]+$/,
-    );
-    await expectNoSeriousA11yViolations(page);
-    await leiste2.getByRole('button', { name: 'Seite neu laden' }).click();
+    const kachel2 = page.getByRole('listitem').filter({ hasText: name });
+    await expect(kachel2).toContainText('Nicht eingerichtet');
+    await expect(kachel2).toContainText('Hochformat');
+    await expect(kachel2).not.toContainText('°C');
     await expect(
-      page.getByRole('status').filter({ hasText: `Befehl an ${name} gesendet.` }),
-    ).toBeVisible();
-    await leiste2.getByRole('button', { name: 'Player neu starten' }).click();
-    const dialog = page.getByRole('dialog', { name: `${name} neu starten?` });
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
-    await expect(dialog).toBeHidden();
+      kachel2.getByRole('link', { name: new RegExp(`Großansicht von ${name} öffnen$`) }),
+    ).toHaveAttribute('href', /\/gross/);
+    await expectNoSeriousA11yViolations(page);
+    await kachel2.getByRole('link', { name, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Diagnose öffnen' })).toBeVisible();
+    await page.goto('/bildschirme');
 
     // Wall: tiles in the screen's format, the whole tile opens the large view
     await page

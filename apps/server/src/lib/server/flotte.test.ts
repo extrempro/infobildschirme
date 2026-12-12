@@ -114,7 +114,7 @@ describe('kennzahlen', () => {
       flotteZeile(roh({ messwerte: { temperatur_c: 80 } }), now),
       flotteZeile(roh({ letzter_heartbeat: null }), now),
     ]);
-    expect(k).toEqual({ gesamt: 3, online: 2, mitHinweisen: 2, offline: 1 });
+    expect(k).toEqual({ gesamt: 3, online: 2, mitHinweisen: 2, offline: 1, update: 0 });
   });
 });
 

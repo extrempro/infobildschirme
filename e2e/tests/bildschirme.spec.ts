@@ -208,17 +208,13 @@ test.describe('Bildschirme koppeln und steuern', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
     await expect(page.getByRole('row', { name: /Identifizieren/ })).toBeVisible();
 
-    // List with group filter
+    // List by group (from 0.68.0): the name opens the screen
     await page.goto('/bildschirme');
-    await expect(page.getByRole('link', { name })).toBeVisible();
+    await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
-    // Lock: from the side panel to all settings
-    await page.getByRole('link', { name }).click();
-    await page
-      .getByTestId('seitenleiste')
-      .getByRole('link', { name: 'Alle Einstellungen ›' })
-      .click();
+    // Lock
+    await page.getByRole('link', { name, exact: true }).click();
     await page.getByRole('button', { name: 'Gerät sperren' }).click();
     await expect(page.getByRole('dialog', { name: 'Gerät sperren?' })).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Sperren' }).click();
@@ -234,7 +230,7 @@ test.describe('Bildschirme koppeln und steuern', () => {
     await expect(
       page.getByRole('status').filter({ hasText: 'Bildschirm ausgemustert.' }),
     ).toBeVisible();
-    await expect(page.getByRole('link', { name })).toHaveCount(0);
+    await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
     expect((await page.goto(detail))?.status()).toBe(404);
   });
 

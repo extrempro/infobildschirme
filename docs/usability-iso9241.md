@@ -113,3 +113,9 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Steuerbarkeit:** Jeder Schritt des Pfads ist erreichbar, nicht nur der vorige.
 - **Erwartungskonformität:** Verweise auf andere Seiten sehen überall gleich aus (Knopf „… öffnen“ in der Titelzeile).
 
+## 0.68.0 – Liste für die Redaktion, Flotte für die IT (12.12.2026)
+
+- **Aufgabenangemessenheit:** Die Liste zeigt, was die Bildschirme zeigen (nach Ort, mit Bild), die Flotte, ob die Technik stimmt – keine doppelten Angaben.
+- **Selbstbeschreibungsfähigkeit:** Status in Alltagssprache; Störungen sagen, wer sich kümmert.
+- **Fehlertoleranz / Steuerbarkeit:** Lücken im Zeitplan direkt mit „Eintrag hinzufügen“; Sammelaktionen über Haken mit Bestätigung.
+

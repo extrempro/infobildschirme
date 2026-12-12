@@ -52,6 +52,10 @@ const messwerteSchema = z
     speicher_belegt_prozent: z.number().min(0).max(100).optional(),
     signal_dbm: z.number().min(-120).max(0).optional(),
     laufzeit_s: z.number().int().min(0).optional(),
+    // from agent 0.68.0: free storage, memory and CPU load (Flotte)
+    speicher_frei_gb: z.number().min(0).max(100_000).optional(),
+    ram_belegt_prozent: z.number().min(0).max(100).optional(),
+    cpu_last_prozent: z.number().min(0).max(100).optional(),
     manifest_version: z.string().max(64).optional(),
     // Network summary and what the UI plays (diagnosis, spec 6.4; agent from 0.17.0).
     netz: z

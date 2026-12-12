@@ -19,6 +19,15 @@ import { handelnd, mitKontext, requireRight } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
 import { agentVersion } from '#lib/server/update/seite.ts';
 import { playerWebPfad } from '#lib/server/vorschau.ts';
+import { tagesVerlauf } from '@infobildschirme/schedule';
+import {
+  fenster,
+  gruppenPlan,
+  jetztDanach,
+  wochenTag,
+  ZEITZONE,
+} from '#lib/server/zeitplan-ansicht.ts';
+import { ortsMitternacht } from '@infobildschirme/schedule';
 import type { Actions, PageServerLoad } from './$types';
 
 /** Automatic renewal starts 30 days before expiry (spec 6.1). */
@@ -47,6 +56,23 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       ),
     );
     const jetzt = Date.now();
+    // what the schedule of each group says now and next (list for the editors, from 0.68.0)
+    const { heute } = fenster();
+    const minute = Math.floor((jetzt - ortsMitternacht(heute, ZEITZONE).getTime()) / 60_000);
+    const plaene = new Map<
+      string,
+      {
+        eintraege: number;
+        jetzt: { ebene: string; text: string; bis: string } | null;
+        danach: { ebene: string; text: string; ab: string } | null;
+      }
+    >();
+    for (const id of new Set(liste.map((b) => b.gruppe_id))) {
+      const gp = await gruppenPlan(c, id, heute, heute);
+      if (!gp) continue;
+      const jd = jetztDanach(gp, wochenTag(gp, tagesVerlauf(gp.plan, heute)), minute);
+      plaene.set(id, { eintraege: gp.eintraege.length, jetzt: jd.jetzt, danach: jd.danach });
+    }
     const bildschirme = liste.map((b) => {
       const st = bildschirmStatus(
         { letzterHeartbeat: b.letzter_heartbeat, messwerte: b.messwerte, gesperrt: b.gesperrt },
@@ -75,6 +101,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
         gruende: st.gruende,
         // What the UI reported last; offline it is the last state („Letzter Stand“).
         laeuft: w.playlist ?? w.zustand,
+        gruppeId: b.gruppe_id,
+        /** Raw state of the UI (playlist, wegweiser, rueckfall, aus, notfall, koppeln). */
+        zustand:
+          m.wiedergabe && typeof m.wiedergabe === 'object'
+            ? String((m.wiedergabe as Record<string, unknown>).zustand ?? '')
+            : '',
         folie:
           w.playlist && w.folie !== null && w.folien ? `Folie ${w.folie} von ${w.folien}` : null,
         notfall: meldet && w.zustand === 'Notfall-Meldung',
@@ -107,6 +139,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       };
     });
     return {
+      darfZeitplan: darf(a.zugriff, 'inhalte'),
+      plaene: Object.fromEntries(plaene),
       darfKoppeln: verwaltung,
       darfDiagnose: verwaltung,
       vorschau: playerWebPfad() !== null,
