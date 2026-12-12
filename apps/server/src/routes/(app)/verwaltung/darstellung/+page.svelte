@@ -90,7 +90,8 @@
     <h2 id="kopf-titel">Kopf je Sparte</h2>
     <p class="erklaerung">
       Oben steht das Logo zwischen zwei Wörtern. Die Zeile der Sparte einer Produktion gilt vor
-      „Allgemein“; ohne Eintrag erscheint nur das Logo. Die Sparten kommen aus dem Spielplan.
+      „Allgemein“; ohne Eintrag erscheint nur das Logo – dann auch breiter. Enthält dein Logo schon
+      Wörter, lass die Zeilen leer. Die Sparten kommen aus dem Spielplan.
     </p>
     <div class="tabelle-rahmen">
       <table>

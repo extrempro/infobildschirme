@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.66.1] – 2026-12-12
+
+### Behoben
+
+- Breite Logos ließen im Kopf von „Produktion im Fokus“ und „Monatsspielplan“ einen leeren Streifen; die Höhe folgt jetzt dem Bild, ohne Kopfwörter darf das Logo breiter sein.
+- Die Punkte von Ä, Ö und Ü über der ersten Titelzeile wurden in „Produktion im Fokus“ abgeschnitten.
+
 ## [0.66.0] – 2026-12-12
 
 ### Neu
