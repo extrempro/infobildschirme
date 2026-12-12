@@ -97,6 +97,11 @@ Browser (Verwaltung) ──HTTPS──▶ Server (SvelteKit) ──▶ PostgreSQ
 
 - **Leitplanke:** Inhalte aus dem Intranet laufen nur auf Bildschirmen im Bereich Intern. Der Server lehnt jede Zuweisung an andere Bereiche ab.
 - **Mandanten (Intern):** Ein interner Bildschirm zeigt die News seines Mandanten und die zentralen News „für alle“.
+- **Umgesetzt (0.61.0, Bereiche selbst anlegen, nach Mockup):** **Verwaltung › Bereiche** (nur IT): Liste (Funktionen, Bildschirme, SSO-Gruppen, Stand; Filter Aktiv/Archiviert), *Bereich anlegen* (Name, Kürzel – fest nach dem Anlegen, Vorschlag aus dem Namen –, Beschreibung, Funktionen), *Bereich bearbeiten*. Die drei Bereiche oben sind nur noch die Vorgabe beim ersten Start.
+  - **Funktionen je Bereich:** Medien und Playlists hat jeder Bereich; einschaltbar sind Seiten, Wegweiser, Kampagnen, „Produktion im Fokus“, „Produktionen im Fokus (automatisch)“ und Monatsspielplan. Menüs, Playlist-Seite und Anlegen zeigen nur Eingeschaltetes; der Server lehnt das Anlegen in einem Bereich ohne die Funktion ab. **Abschalten löscht nichts:** Die Inhalte bleiben, laufen aber nicht mehr (Manifest lässt sie aus); läuft etwas, fragt das Speichern mit der Liste nach. Bestehende Bereiche haben nach dem Update alle Funktionen, Kampagnen nur „Öffentlich“ (wie bisher). Intranet-News, Excel-Pläne und PDF sind noch nicht gebaut und deshalb noch keine Schalter. **Kein Farbschema je Bereich** (abgestimmt): Die Darstellung gilt für alle.
+  - **Anmeldung:** Der Bereich zeigt seine SSO-Gruppen (Pflege wie bisher unter Verwaltung › SSO-Gruppen); ohne Gruppe weist er darauf hin.
+  - **Archivieren** nur ohne Bildschirme: Der Bereich verschwindet aus Rechten, Auswahl und Menüs, seine Daten bleiben, er lässt sich wieder aktivieren. **Löschen** nur archiviert und nur, wenn er nie benutzt wurde (keine Inhalte, Gruppen, Protokolleinträge); SSO-Gruppen und Rollen des Bereichs gehen mit.
+- **Umgesetzt (0.61.0, Mitnutzung, abgestimmt):** Ein Bildschirm hat einen **Haupt-Bereich** (über seine Gruppe); der bestimmt Rechte, Zeitplan, Abschaltzeit und Notfall. Auf der Seite des Bildschirms erlaubt die Verwaltung anderen Bereichen, **eine Playlist im Zeitfenster mitlaufen zu lassen** (Tage, von–bis, jede 2., 3. oder 5. Folie zwischen den eigenen Folien; mehrere Bereiche möglich). Der Player mischt selbst, auch offline; außerhalb des Fensters, im Rückfall, im Wegweiser, im Notfall und in der Abschaltzeit läuft nichts davon. Die Redaktion des mitnutzenden Bereichs sieht an ihrer Playlist, auf welchen Bildschirmen sie mitläuft (nur Name und Zeit), ändert aber nichts am Bildschirm. Nur Player ab 0.61.0.
 
 ### 4.2 Rollen
 Rollen werden je Bereich vergeben. Personen mit Firmenkonto erhalten sie über Gruppen des Identity Providers, lokale Konten über die Einladung.
@@ -309,7 +314,7 @@ Bis 0.52.0 (entfallen):
 - **Umgesetzt (0.39.0, Seite „Inhalte › Vorlagen“):** Jede Vorlage mit der echten Player-Oberfläche durchspielen, ohne etwas zu speichern. Einstellungen wie in der Folie, dazu Ansicht (eine Gruppe oder alle Gruppen eines Bereichs – bestimmt die Termine) und Format. „Produktion im Fokus“ blättert durch alle Produktionen mit kommenden Vorstellungen (die der Ansicht zuerst, nach nächster Vorstellung), „automatisch“ durch das, was die Auswahl in der Ansicht findet; „Vorherige“/„Nächste“ und „Automatisch weiter“ (8 s). Hinweise je Produktion: aus den Daten (kein Bild, kein Bildnachweis, keine Termine in der Ansicht) und von der Player-Oberfläche gemessen (kleinste Titelstufe, Besetzung gekürzt, nicht alle Termine passen); Filter „nur mit Hinweisen“. „In Playlist übernehmen“ legt die Folie mit genau diesen Einstellungen in einer Playlist des Bereichs an.
 - **Umgesetzt (0.27.0, Warnung):** Eine Fokus-Folie bekommt nur Termine der Anzeigegruppen der Gruppe in den nächsten 30 Tagen; ohne solche wird sie übersprungen (oder erscheint ohne Termine). Die Prüfung der Gruppe, der Schritt „Prüfen“ des Assistenten und die Seite der Playlist nennen das je Gruppe, ebenso Gruppen ohne Anzeigegruppen, in denen Vorlagen-Folien laufen.
 
-### 7.5 Kampagnen (Bereich Öffentlich)
+### 7.5 Kampagnen (Bereich Öffentlich; ab 0.61.0 jeder Bereich mit der Funktion)
 Assistent in fünf Schritten:
 1. **Produktion** aus der Spielplan-API wählen (Hinweis, wenn es schon eine Kampagne gibt oder nur noch heute gespielt wird). **Start** und **Ende**; Vorschlag „bis zur letzten Vorstellung“ – verlängert sich, wenn Termine dazukommen.
 2. **Material:** Querformat (Pflicht) hochladen; Prüfung von Auflösung, Codec, Länge, Ton wird entfernt, Umrechnung ins Abspielformat. Hochformat: eigene Datei, Ausschnitt aus dem Querformat, Vorlage „Produktion im Fokus“ oder nicht zeigen (mit Liste der betroffenen Bildschirme). **Rechte bis** (Pflicht); Bildnachweis aus der API.
@@ -407,7 +412,7 @@ Für Bildschirm, Datum und Uhrzeit:
 3. Ausnahme am Datum mit „Displays aus“ → **aus**; mit „Nur Rückfall“ → **Rückfall**.
 4. In der Abschaltzeit (inkl. Wochenende, Verlängerung bei Vorstellungen) → **aus**.
 4a. Zeigt der Bildschirm einen **Wegweiser** (ab 0.57.0, Abschnitt 7.8) → der Wegweiser, dauerhaft statt der Schritte 5–7. Die Abschaltzeit in Schritt 4 ist dann die des Wegweisers, wenn er eine eigene oder keine hat (ab 0.58.0).
-5. Standard „aus dem Spielplan“ an einem Vorstellungstag im Fenster → diese Playlist.
+5. Standard „aus dem Spielplan“ an einem Vorstellungstag im Fenster → diese Playlist (ab 0.61.0 in Schritt 5 und 6 mit den Folien mitnutzender Bereiche in deren Zeitfenster).
 6. Standard mit fester Uhrzeit → diese Playlist.
 7. Sonst → **Rückfall** (Logo, Uhr, Datum).
 Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, die Server (Vorschau, Zeitreise) und Player nutzen.

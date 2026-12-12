@@ -38,9 +38,7 @@ export function buildNav(rechte: NavRechte): NavItem[] {
       sub: [
         { href: '/inhalte/medien', label: 'Medien' },
         ...(rechte.seiten === false ? [] : [{ href: '/inhalte/seiten', label: 'Seiten' }]),
-        ...(rechte.wegweiser === false
-          ? []
-          : [{ href: '/inhalte/wegweiser', label: 'Wegweiser' }]),
+        ...(rechte.wegweiser === false ? [] : [{ href: '/inhalte/wegweiser', label: 'Wegweiser' }]),
         { href: '/inhalte/playlists', label: 'Playlists' },
         { href: '/inhalte/vorlagen', label: 'Vorlagen' },
         ...(rechte.kampagnen === false ? [] : [{ href: '/inhalte/kampagnen', label: 'Kampagnen' }]),

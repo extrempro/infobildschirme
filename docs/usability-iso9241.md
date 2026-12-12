@@ -53,6 +53,13 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 | Effizienz: Notfall auslösen | unter 15 Sekunden | |
 | Zufriedenstellung: Fragebogen (z. B. SUS) | Wert ≥ 75 | |
 
+## 0.61.0 – Bereiche und Mitnutzung (12.12.2026, nach Mockup)
+
+- **Aufgabenangemessenheit:** Bereiche anlegen ohne Entwicklung; je Bereich nur die Funktionen, die er braucht – Menüs bleiben schlank.
+- **Fehlertoleranz:** Abschalten löscht nichts und fragt, wenn etwas läuft; Löschen nur nach dem Archivieren und nur unbenutzt; Kürzel-Vorschlag aus dem Namen.
+- **Selbstbeschreibungsfähigkeit:** Liste zeigt Funktionen, Bildschirme und fehlende SSO-Gruppe; die Playlist nennt, wo sie mitläuft.
+- **Erwartungskonformität:** Mitnutzung wie Kampagnen („jede n-te Folie“); Rechte, Abschaltzeit und Notfall bleiben beim Haupt-Bereich.
+
 ## 0.60.0 – Wegweiser kompakt schalten (12.12.2026, nach Mockup Variante A)
 
 - **Aufgabenangemessenheit:** ein Klick je Symbol statt drei Knöpfen; die ganze Haustafel passt auf einen Blick.

@@ -2,6 +2,15 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Bereiche selbst anlegen, Mitnutzung (0.61.0)
+
+- **Funktionen als Liste am Bereich** (`bereiche.funktionen`), nicht als feste Kürzel im Code: Die bisherige Regel „Kampagnen nur im Bereich Öffentlich“ wird zur Funktion „Kampagnen“, die die Migration diesem Bereich gibt. Medien und Playlists sind keine Funktion – ohne sie geht nichts.
+- **Abschalten löscht nichts**, sondern lässt aus dem Manifest weg: Ein versehentliches Abschalten ist so ohne Verlust rückgängig zu machen; die Rückfrage nennt, was gerade läuft.
+- **Archivieren statt Löschen** als Normalfall: Inhalte, Protokoll und Rollen hängen am Bereich. Löschen nur für archivierte, nie benutzte Bereiche (z. B. vertippt); Protokolleinträge zur Bereichsverwaltung tragen deshalb keinen Bereich. Archivieren nur ohne Bildschirme, damit kein Bildschirm ohne Rechte-Bereich dasteht.
+- **Kein Farbschema je Bereich** (abgestimmt): Darstellung bleibt eine für alle.
+- **Mitnutzung statt geteilter Bildschirme:** Ein Bildschirm gehört genau einem Bereich (Rechte, Notfall, Abschaltzeit bleiben eindeutig). Andere Bereiche bekommen nur Sendezeit: eine Playlist im Zeitfenster, jede n-te Folie – wie bei Kampagnen, damit der eigene Inhalt nicht verdrängt wird. Die IT gibt frei (eigene Tabelle mit RLS: IT schreibt, der Gast sieht nur seine Einträge); der Gast sieht nur den Namen des Bildschirms über eine eigene Funktion, nicht den Bildschirm selbst.
+- **Mischen im Player**, nicht im Server: Der Server schickt die Gast-Playlist und das Fenster, der Player mischt minutengenau – so wechselt der Bildschirm auch offline pünktlich, und das Manifest ändert sich nicht zu jedem Fensterbeginn. Jede Gast-Folie kommt einmal je Durchlauf (die eigenen Folien wiederholen sich dafür, höchstens 50 Runden).
+
 ## 2026-12 – Logo größer und ohne Rand (0.59.0)
 
 - **Rand abschneiden beim Umrechnen** statt einer Größen-Einstellung: Logos kamen oft mit viel transparentem Rand und wirkten dadurch noch kleiner. Abgeschnitten wird, was dieselbe Farbe wie die Ecke hat (sharp `trim`); ein Bild ohne Rand bleibt unverändert. SVG wird dafür in doppelter Größe gezeichnet, damit es nach dem Abschneiden scharf bleibt.
