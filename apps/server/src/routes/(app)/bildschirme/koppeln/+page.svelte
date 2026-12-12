@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { MONTAGEN, MONTAGE_WERTE } from '#lib/montage.ts';
   import { enhance } from '$app/forms';
@@ -15,6 +16,13 @@
   <title>Bildschirm koppeln – Infobildschirme</title>
 </svelte:head>
 
+<Pfad
+  teile={[
+    { text: 'Bildschirme', href: '/bildschirme' },
+    { text: 'Flotte', href: '/bildschirme/flotte' },
+    { text: 'Koppeln' },
+  ]}
+/>
 <h1>Bildschirm koppeln</h1>
 <p class="einleitung">
   Ein neuer Player zeigt auf dem Display einen Code mit 6 Zeichen. Gib ihn hier ein, prüfe das Gerät

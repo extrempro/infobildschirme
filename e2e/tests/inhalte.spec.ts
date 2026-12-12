@@ -317,7 +317,10 @@ test.describe('Inhalte und Zeitpläne', () => {
     // leaving with a half-filled form asks first
     await neu.getByLabel('Name').click();
     await neu.getByLabel('Name').fill(name);
-    await page.getByRole('link', { name: 'Zurück zu den Zeitplänen' }).click();
+    await page
+      .getByRole('navigation', { name: 'Pfad' })
+      .getByRole('link', { name: 'Zeitpläne' })
+      .click();
     await page
       .getByRole('dialog', { name: 'Seite verlassen?' })
       .getByRole('button', { name: 'Bleiben' })
@@ -377,7 +380,10 @@ test.describe('Inhalte und Zeitpläne', () => {
     await panel.getByLabel('Von').fill('07:00');
     await panel.getByLabel('Bis').fill('21:00');
     // the preview stays on the page; leaving it asks first
-    await page.getByRole('link', { name: 'Zurück zu den Zeitplänen' }).click();
+    await page
+      .getByRole('navigation', { name: 'Pfad' })
+      .getByRole('link', { name: 'Zeitpläne' })
+      .click();
     await page
       .getByRole('dialog', { name: 'Seite verlassen?' })
       .getByRole('button', { name: 'Bleiben' })

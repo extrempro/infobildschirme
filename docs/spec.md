@@ -469,6 +469,7 @@ Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, d
   - *Ganze Zeile klickbar* in Listen mit Detailseite (Bildschirme: Seitenleiste mit Vorschau); der Name bleibt der echte Link.
   - *Struktur statt Enge:* höchstens 5 Spalten mit zweizeiligen Zellen, Technisches gekürzt mit „Kopieren“, Sammelaktionen statt Auswahl + Knopf je Zeile, Wichtigstes zuerst, Filter mit Anzahl, Inhalt bis 1.400 px; die Verwaltung hat eine gruppierte Seitenleiste (Zugang, Haus, Technik), auf schmalen Bildschirmen aufklappbar.
   - *Großansicht eines Bildschirms* mit Knopf „Vollbild“ (Esc beendet). „Player koppeln“ steht in der Flotte; der Reiter „Koppeln“ entfällt.
+- **Navigation A ab 0.67.0** (Entscheidung 12/2026, Wortlaut in `CLAUDE.md`): Unterseiten zeigen über dem Titel einen *Pfad* (Hauptbereich › Liste › … › Seite; auf dem Handy nur „‹ Schritt darüber“) statt „Zurück zu …“-Links; Verweise auf andere Seiten stehen als Knopf mit Icon und „… öffnen“ in der Titelzeile, nicht im Untertitel.
 - Ein dunkles Farbschema ist in v1 nicht vorgesehen.
 
 ## 14. Qualität und Standards

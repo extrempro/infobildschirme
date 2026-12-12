@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { AUSNAHME_WIRKUNG_TEXT, kalenderText } from '#lib/inhalte-text.ts';
@@ -43,7 +44,7 @@
   <title>Ausnahmen – Zeitpläne – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck"><a href="/zeitplaene">Zurück zu den Zeitplänen</a></p>
+<Pfad teile={[{ text: 'Zeitpläne', href: '/zeitplaene' }, { text: 'Ausnahmen' }]} />
 <div class="kopfzeile">
   <div>
     <h1>Ausnahmen</h1>
@@ -218,9 +219,6 @@
 </section>
 
 <style>
-  .zurueck {
-    margin: 0 0 var(--space-2);
-  }
   .kopfzeile {
     display: flex;
     flex-wrap: wrap;

@@ -172,7 +172,7 @@ test.describe('Flotte & Diagnose', () => {
     // Detail page links to the diagnosis.
     await page.goto('/bildschirme/flotte');
     await page.getByRole('link', { name }).click();
-    await page.getByRole('link', { name: 'Zum Bildschirm' }).click();
+    await page.getByRole('link', { name: 'Bildschirm öffnen' }).click();
     await expect(page.getByRole('link', { name: 'Diagnose öffnen' })).toBeVisible();
   });
 });

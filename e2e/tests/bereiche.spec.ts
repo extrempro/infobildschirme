@@ -95,7 +95,10 @@ test.describe('Bereiche', () => {
     // focus first: the guard notes the state of the form on the first focus
     await page.getByLabel('Name', { exact: true }).click();
     await page.getByLabel('Name', { exact: true }).fill('Entwurf');
-    await page.getByRole('link', { name: 'Alle Bereiche' }).click();
+    await page
+      .getByRole('navigation', { name: 'Pfad' })
+      .getByRole('link', { name: 'Bereiche' })
+      .click();
     const dialog = page.getByRole('dialog', { name: 'Seite verlassen?' });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Bleiben' }).click();

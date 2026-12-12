@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import type { ActionData, PageData } from './$types';
@@ -21,9 +22,14 @@
   <title>{titel} – {data.playlist.name} – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck">
-  <a href={`/inhalte/playlists/${data.playlist.id}`}>Zurück zur Playlist „{data.playlist.name}“</a>
-</p>
+<Pfad
+  teile={[
+    { text: 'Inhalte', href: '/inhalte' },
+    { text: 'Playlists', href: '/inhalte/playlists' },
+    { text: data.playlist.name, href: `/inhalte/playlists/${data.playlist.id}` },
+    { text: 'Vorlage' },
+  ]}
+/>
 <h1>{titel}</h1>
 <p class="einleitung">
   {#if data.art === 'fokus'}
@@ -313,9 +319,6 @@
 </form>
 
 <style>
-  .zurueck {
-    margin: 0 0 var(--space-2);
-  }
   .abstand {
     margin-bottom: var(--space-4);
   }

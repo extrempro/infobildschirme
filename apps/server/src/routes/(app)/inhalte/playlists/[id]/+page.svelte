@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { invalidateAll, afterNavigate } from '$app/navigation';
@@ -66,7 +67,13 @@
   <title>{p.name} – Playlists – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck"><a href="/inhalte/playlists">Alle Playlists</a></p>
+<Pfad
+  teile={[
+    { text: 'Inhalte', href: '/inhalte' },
+    { text: 'Playlists', href: '/inhalte/playlists' },
+    { text: p.name },
+  ]}
+/>
 <h1>{p.name}</h1>
 {#if p.eintraege.length === 0}
   <Assistent schritt={2} playlistId={p.id} />
@@ -383,9 +390,6 @@
 </section>
 
 <style>
-  .zurueck {
-    margin: 0 0 var(--space-2);
-  }
   .abstand {
     margin-bottom: var(--space-4);
   }

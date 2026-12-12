@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import SeiteEditor from '#lib/components/SeiteEditor.svelte';
   import { untrack } from 'svelte';
   import type { ActionData, PageData } from './$types';
@@ -16,7 +17,13 @@
   <title>Neue Seite – Seiten – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck"><a href="/inhalte/seiten">Alle Seiten</a></p>
+<Pfad
+  teile={[
+    { text: 'Inhalte', href: '/inhalte' },
+    { text: 'Seiten', href: '/inhalte/seiten' },
+    { text: 'Neue Seite' },
+  ]}
+/>
 <h1>Neue Seite</h1>
 
 <SeiteEditor
@@ -32,9 +39,6 @@
 />
 
 <style>
-  .zurueck {
-    margin: 0 0 var(--space-2);
-  }
   h1 {
     margin-bottom: var(--space-4);
   }

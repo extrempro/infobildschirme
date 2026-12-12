@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Assistent from '#lib/components/Assistent.svelte';
   import { kampagnenSchritte } from '#lib/kampagnen-schritte.ts';
   import Grunddaten from '../Grunddaten.svelte';
@@ -11,7 +12,13 @@
   <title>Kampagne anlegen – Inhalte – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck"><a href="/inhalte/kampagnen">Zurück zu den Kampagnen</a></p>
+<Pfad
+  teile={[
+    { text: 'Inhalte', href: '/inhalte' },
+    { text: 'Kampagnen', href: '/inhalte/kampagnen' },
+    { text: 'Kampagne anlegen' },
+  ]}
+/>
 <h1>Kampagne anlegen</h1>
 <Assistent schritt={1} schritte={kampagnenSchritte(null)} />
 <Grunddaten
@@ -24,7 +31,4 @@
 />
 
 <style>
-  .zurueck {
-    margin: 0 0 var(--space-2);
-  }
 </style>

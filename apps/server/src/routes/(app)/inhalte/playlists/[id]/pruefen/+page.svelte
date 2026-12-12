@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { afterNavigate } from '$app/navigation';
   import Assistent from '#lib/components/Assistent.svelte';
@@ -18,7 +19,14 @@
   <title>Prüfen – {p.name} – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck"><a href={`/inhalte/playlists/${p.id}`}>Zurück zu „{p.name}“</a></p>
+<Pfad
+  teile={[
+    { text: 'Inhalte', href: '/inhalte' },
+    { text: 'Playlists', href: '/inhalte/playlists' },
+    { text: p.name, href: `/inhalte/playlists/${p.id}` },
+    { text: 'Prüfen' },
+  ]}
+/>
 <h1>{p.name}: prüfen</h1>
 <Assistent schritt={4} playlistId={p.id} />
 
@@ -88,9 +96,6 @@
 </div>
 
 <style>
-  .zurueck {
-    margin: 0 0 var(--space-2);
-  }
   .daten {
     display: grid;
     grid-template-columns: max-content 1fr;

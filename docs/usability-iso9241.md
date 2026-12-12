@@ -107,3 +107,9 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Fehlertoleranz:** Nur lesen; jede Änderung wird abgelehnt und erklärt.
 - **Selbstbeschreibungsfähigkeit:** Ein fester Balken sagt jederzeit, in wessen Ansicht man ist und wann sie endet.
 
+## 0.67.0 – Pfad statt Zurück-Links (12.12.2026)
+
+- **Selbstbeschreibungsfähigkeit:** Jede Unterseite zeigt, wo sie liegt; einheitliche Wörter statt „Zurück zu …“, „Alle …“, „Zur …“.
+- **Steuerbarkeit:** Jeder Schritt des Pfads ist erreichbar, nicht nur der vorige.
+- **Erwartungskonformität:** Verweise auf andere Seiten sehen überall gleich aus (Knopf „… öffnen“ in der Titelzeile).
+

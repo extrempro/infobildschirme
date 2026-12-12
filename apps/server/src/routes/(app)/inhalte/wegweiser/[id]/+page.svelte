@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { afterNavigate } from '$app/navigation';
@@ -60,7 +61,13 @@
   <title>{data.wegweiser.name} – Wegweiser – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck"><a href="/inhalte/wegweiser">Alle Wegweiser</a></p>
+<Pfad
+  teile={[
+    { text: 'Inhalte', href: '/inhalte' },
+    { text: 'Wegweiser', href: '/inhalte/wegweiser' },
+    { text: data.wegweiser.name },
+  ]}
+/>
 <div class="kopf">
   <div>
     <h1>{data.wegweiser.name}</h1>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import TageWahl from '#lib/components/TageWahl.svelte';
@@ -109,7 +110,7 @@
   <title>Zeitplan {data.gruppe.name} – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck"><a href="/zeitplaene">Zurück zu den Zeitplänen</a></p>
+<Pfad teile={[{ text: 'Zeitpläne', href: '/zeitplaene' }, { text: data.gruppe.name }]} />
 <div class="kopfzeile">
   <div>
     <h1>Zeitplan: {data.gruppe.name}</h1>
@@ -622,9 +623,6 @@
 {/if}
 
 <style>
-  .zurueck {
-    margin: 0 0 var(--space-2);
-  }
   .kopfzeile {
     display: flex;
     flex-wrap: wrap;

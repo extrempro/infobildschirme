@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import Assistent from '#lib/components/Assistent.svelte';
@@ -36,7 +37,13 @@
   <title>Prüfen – {k.titel} – Kampagnen – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck"><a href="/inhalte/kampagnen">Zurück zu den Kampagnen</a></p>
+<Pfad
+  teile={[
+    { text: 'Inhalte', href: '/inhalte' },
+    { text: 'Kampagnen', href: '/inhalte/kampagnen' },
+    { text: k.titel },
+  ]}
+/>
 <h1>Kampagne: {k.titel}</h1>
 <p class="sg-meta">{k.kuerzel} · {STATUS[k.status]}</p>
 {#if k.status !== 'beendet'}
@@ -165,9 +172,6 @@
 {/if}
 
 <style>
-  .zurueck {
-    margin: 0 0 var(--space-2);
-  }
   .abstand {
     margin-bottom: var(--space-4);
   }

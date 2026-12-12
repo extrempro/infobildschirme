@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.67.0] – 2026-12-12
+
+### Geändert
+
+- **Pfad statt Zurück-Links:** Unterseiten zeigen über dem Titel, wo sie liegen (z. B. „Inhalte › Playlists › Foyer › Prüfen“), jeder Schritt ist ein Link; auf dem Handy nur der Schritt darüber.
+- Verweise auf andere Seiten sind Knöpfe in der Titelzeile („Bildschirm öffnen“, „Diagnose öffnen“, „Großansicht öffnen“) statt Links im Untertitel.
+
 ## [0.66.1] – 2026-12-12
 
 ### Behoben

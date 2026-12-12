@@ -179,7 +179,7 @@ test.describe('Wegweiser', () => {
     // loaded anew (right after sending a form, its redirect may leave for a few seconds)
     await page.reload();
     await page.getByTestId('ebene').first().getByLabel('Titel', { exact: true }).fill('Parkett');
-    await page.getByRole('link', { name: 'Zurück zum Schalten' }).click();
+    await page.getByRole('navigation', { name: 'Pfad' }).getByRole('link').last().click();
     const dialog = page.getByRole('dialog', { name: 'Seite verlassen?' });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Verlassen' }).click();

@@ -44,7 +44,7 @@ test.describe('Großansicht und Wand', () => {
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
     // Large view from the detail page; the preview appears once the worker built the manifest.
-    await page.getByRole('link', { name: 'Großansicht' }).click();
+    await page.getByRole('link', { name: 'Großansicht öffnen' }).click();
     await expect(page).toHaveTitle(`Großansicht ${name} – Bildschirme – Infobildschirme`);
     const vorschau = page.locator(`iframe[title^="Vorschau von ${name}"]`);
     await expect(async () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import Assistent from '#lib/components/Assistent.svelte';
@@ -15,7 +16,13 @@
   <title>Wo und wie oft – {data.kampagne.titel} – Kampagnen – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck"><a href="/inhalte/kampagnen">Zurück zu den Kampagnen</a></p>
+<Pfad
+  teile={[
+    { text: 'Inhalte', href: '/inhalte' },
+    { text: 'Kampagnen', href: '/inhalte/kampagnen' },
+    { text: data.kampagne.titel },
+  ]}
+/>
 <h1>Kampagne: {data.kampagne.titel}</h1>
 <p class="sg-meta">{data.kampagne.kuerzel}</p>
 <Assistent schritt={4} schritte={kampagnenSchritte(data.kampagne.id)} />
@@ -94,9 +101,6 @@
 </form>
 
 <style>
-  .zurueck {
-    margin: 0 0 var(--space-2);
-  }
   .abstand {
     margin-bottom: var(--space-4);
   }

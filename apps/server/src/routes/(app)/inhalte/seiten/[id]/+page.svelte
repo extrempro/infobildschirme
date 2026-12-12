@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pfad from '#lib/components/Pfad.svelte';
   import { page } from '$app/state';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import SeiteEditor from '#lib/components/SeiteEditor.svelte';
@@ -33,7 +34,13 @@
   <title>{data.seite.name} – Seiten – Infobildschirme</title>
 </svelte:head>
 
-<p class="zurueck"><a href="/inhalte/seiten">Alle Seiten</a></p>
+<Pfad
+  teile={[
+    { text: 'Inhalte', href: '/inhalte' },
+    { text: 'Seiten', href: '/inhalte/seiten' },
+    { text: data.seite.name },
+  ]}
+/>
 <div class="kopf">
   <h1>{data.seite.name}</h1>
   <p class="sg-meta">
@@ -96,9 +103,6 @@
 {/key}
 
 <style>
-  .zurueck {
-    margin: 0 0 var(--space-2);
-  }
   .kopf {
     margin-bottom: var(--space-4);
   }

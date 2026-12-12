@@ -504,3 +504,11 @@
 .sg-toast {
   padding-right: var(--space-1);
 }
+
+/* Cross links of a page as buttons in the title row (navigation A, from 0.67.0) */
+.sg-titel-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
