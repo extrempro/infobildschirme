@@ -187,9 +187,9 @@ test.describe('Bildschirme koppeln und steuern', () => {
     ).toBeVisible();
     await expectNoSeriousA11yViolations(page);
     await page.goto('/zeitplaene');
-    await expect(page.getByRole('region', { name: zweite, exact: true })).toContainText(
-      `1 Bildschirm: ${name} (S-`,
-    );
+    await expect(page.getByRole('row', { name: new RegExp(zweite) })).toContainText('1 Bildschirm');
+    await page.getByRole('link', { name: zweite, exact: true }).click();
+    await expect(page.getByText(`${name} (S-`)).toBeVisible();
     await page.goto(detail);
 
     // The player fetches its certificate exactly once.

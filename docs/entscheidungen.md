@@ -660,3 +660,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Warum nicht nur Icons:** Viele Aktionen haben kein eindeutiges Symbol (Angleichen, Zuweisen, Koppeln); Icons allein müssen gelernt werden und erschweren Bedienung und Spracheingabe (WCAG 2.5.3). Das Wort bleibt, das Icon hilft beim schnellen Finden.
 - **Icon-Set:** eigenes, kleines Set im Repo (`lib/icons.ts`, 24er-Raster, Linie 1,7, runde Enden) statt einer Bibliothek – keine neue Abhängigkeit, einheitlicher Strich, nur was gebraucht wird. Zuordnung Wort → Icon zentral (`iconFuer`), damit gleiche Bedeutung überall gleich aussieht.
 - **Kopfleiste:** Mit Icons braucht die Leiste mehr Platz: unter 1.360 px entfallen Markenname und Kontoname (bleiben für Screenreader), unter 1.100 px wandern die Hauptbereiche ins Menü.
+
+## 2026-12 – Zeitpläne neu gegliedert (0.64.0)
+
+- **Entscheidung:** Zeitpläne zeigen einen Tag über alle Gruppen als Zeitleiste; jede Gruppe hat eine Seite mit Woche, Einträgen und Abschaltzeit; Ausnahmen eine eigene Seite (Mockups „Zeitplan A“).
+- **Bearbeiten:** Einträge lassen sich ändern (Art, Playlist, Tage, Zeiten). Gruppe bleibt fest – ein Umzug wäre Beenden und Neuanlegen in der anderen Gruppe. Kein „gilt ab Datum“ (nicht in der Spec).
+- **Vorschau:** Die Felder der Fläche stehen in der Adresse; der Server rechnet die Woche mit dem Entwurf wie der Player. Keine zweite Rechnung im Browser.
+- **Leave-Schutz:** Nach dem Senden eines Formulars endet die Freigabe zum Verlassen, sobald man per Link oder Zurück weitergeht (vorher bis zu 10 s ohne Rückfrage); Weiterleitungen und Neuladen nach dem Speichern bleiben frei.

@@ -2,6 +2,9 @@ import { tagesVerlauf, nachDatum } from '@infobildschirme/schedule';
 import { describe, expect, it } from 'vitest';
 import type { EintragZeile } from './inhalte.ts';
 import {
+  ENTWURF_ID,
+  jetztDanach,
+  mitEntwurf,
   pruefen,
   woche,
   wochenStart,
@@ -181,5 +184,36 @@ describe('Vorschau', () => {
   it('findet die gebaute Player-Oberfläche nur, wenn index.html da ist', async () => {
     const { playerWebPfad } = await import('./vorschau.ts');
     expect(playerWebPfad({ PLAYER_WEB_PFAD: '/gibt/es/nicht' })).toBeNull();
+  });
+});
+
+describe('Vorschau und Jetzt/Danach (0.64.0)', () => {
+  it('ein neuer Eintrag erscheint gestrichelt, ein geänderter ersetzt den alten', () => {
+    const g = gp([eintrag()]);
+    const neu = mitEntwurf(
+      g,
+      eintrag({ id: ENTWURF_ID, playlist: 'Abend', tage: [6], von: '22:00', bis: '23:00' }),
+    );
+    const sa = woche(neu, '2027-01-11', ENTWURF_ID)[5]!;
+    expect(sa.balken.filter((b) => b.entwurf).map((b) => [b.vonZeit, b.text])).toEqual([
+      ['22:00', '„Abend“'],
+    ]);
+    expect(woche(neu, '2027-01-11', ENTWURF_ID)[0]!.balken.some((b) => b.entwurf)).toBe(false);
+    const geaendert = mitEntwurf(g, eintrag({ von: '09:00' }));
+    expect(geaendert.eintraege).toHaveLength(1);
+    const mo = woche(geaendert, '2027-01-11', 'e1')[0]!;
+    expect(mo.balken.find((b) => b.entwurf)?.vonZeit).toBe('09:00');
+  });
+
+  it('was jetzt läuft, was danach kommt, Lücken', () => {
+    const g = gp([eintrag()]);
+    const tag = woche(g, '2027-01-11')[0]!;
+    expect(jetztDanach(g, tag, 8 * 60)).toEqual({
+      jetzt: { ebene: 'fest', text: '„Foyer“', bis: '22:00' },
+      danach: { ebene: 'rueckfall', text: 'Rückfall', ab: '22:00' },
+      luecken: 2,
+    });
+    expect(jetztDanach(g, tag, null)).toEqual({ jetzt: null, danach: null, luecken: 2 });
+    expect(jetztDanach(gp([]), woche(gp([]), '2027-01-11')[0]!, null).luecken).toBe(0);
   });
 });

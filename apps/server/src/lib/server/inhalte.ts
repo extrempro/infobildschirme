@@ -1014,6 +1014,36 @@ export async function createEintrag(
   von: Handelnd,
   ip: string | null,
 ): Promise<{ id: string; warnung: string | null }> {
+  return eintragSpeichern(c, e, von, ip, null);
+}
+
+/**
+ * Changes an entry (from 0.64.0): kind, playlist, days and times, with the same checks as a
+ * new entry (the entry itself does not count as an overlap). The group stays the same.
+ */
+export async function updateEintrag(
+  c: PoolClient,
+  id: string,
+  e: EintragOhneGruppe,
+  von: Handelnd,
+  ip: string | null,
+): Promise<{ id: string; warnung: string | null }> {
+  const r = await c.query<{ gruppe_id: string }>(
+    `SELECT gruppe_id FROM zeitplan_eintraege WHERE id = $1 FOR UPDATE`,
+    [id],
+  );
+  const alt = r.rows[0];
+  if (!alt) throw new InhaltFehler('Diesen Eintrag gibt es nicht mehr.');
+  return eintragSpeichern(c, { ...e, gruppeId: alt.gruppe_id } as NeuerEintrag, von, ip, id);
+}
+
+async function eintragSpeichern(
+  c: PoolClient,
+  e: NeuerEintrag,
+  von: Handelnd,
+  ip: string | null,
+  bisherId: string | null,
+): Promise<{ id: string; warnung: string | null }> {
   const g = await gruppeZeile(c, e.gruppeId);
   const p = await playlistZeile(c, e.playlistId);
   if (p.bereich_id !== g.bereich_id) {
@@ -1042,6 +1072,8 @@ export async function createEintrag(
       WHERE z.gruppe_id = $1 FOR UPDATE OF z`,
     [e.gruppeId],
   );
+  const bisher = bisherId ? vorhanden.rows.find((x) => x.id === bisherId) : undefined;
+  if (bisherId) vorhanden.rows = vorhanden.rows.filter((x) => x.id !== bisherId);
   const abschaltzeit =
     g.von && g.bis ? { aus_ab: g.von, an_um: g.bis, wochenende: g.wochenende } : null;
   let warnung: string | null = null;
@@ -1107,6 +1139,46 @@ export async function createEintrag(
     werte = { tage, von: e.von, bis: e.bis, datum: null };
   }
 
+  if (bisherId) {
+    await c.query(
+      `UPDATE zeitplan_eintraege
+          SET playlist_id = $2, art = $3, modus = $4, tage = $5, von = $6, bis = $7, datum = $8
+        WHERE id = $1`,
+      [
+        bisherId,
+        e.playlistId,
+        art === 'sonder' ? 'sonder' : 'standard',
+        art === 'spielplan' ? 'spielplan' : 'fest',
+        werte.tage,
+        werte.von,
+        werte.bis,
+        werte.datum,
+      ],
+    );
+    await writeAudit(c, {
+      benutzer: von,
+      bereichId: g.bereich_id,
+      modul: 'zeitplaene',
+      aktion: 'eintrag_geaendert',
+      objekt: g.name,
+      ergebnis: 'ok',
+      details: {
+        vorher: bisher
+          ? {
+              playlist: bisher.playlist,
+              art: bisher.art,
+              tage: bisher.tage,
+              von: bisher.von,
+              bis: bisher.bis,
+              datum: bisher.datum,
+            }
+          : null,
+        nachher: { playlist: playlistKuerzel(p.nummer), art, ...werte },
+      },
+      ip,
+    });
+    return { id: bisherId, warnung };
+  }
   const r = await c.query<{ id: string }>(
     `INSERT INTO zeitplan_eintraege
        (bereich_id, gruppe_id, playlist_id, art, modus, tage, von, bis, datum, erstellt_von)

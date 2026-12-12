@@ -1,11 +1,39 @@
-import { error } from '@sveltejs/kit';
-import { istDatum, istUhrzeit, nachDatum, ortszeit, tagesVerlauf } from '@infobildschirme/schedule';
+import { error, fail } from '@sveltejs/kit';
+import {
+  istDatum,
+  istUhrzeit,
+  nachDatum,
+  ortsMitternacht,
+  ortszeit,
+  tagesVerlauf,
+} from '@infobildschirme/schedule';
 import { z } from 'zod';
-import { mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
+import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
+import {
+  createEintrag,
+  deleteEintrag,
+  InhaltFehler,
+  listPlaylists,
+  setAbschaltzeit,
+  updateEintrag,
+  type NeuerEintrag,
+} from '#lib/server/inhalte.ts';
+import { clientIp } from '#lib/server/request.ts';
+import { playerWebPfad } from '#lib/server/vorschau.ts';
+import {
+  abschaltPruefen,
+  alsZeile,
+  eintragPruefen,
+  eintragWerte,
+  werteAusEintrag,
+  type EintragWerte,
+} from '#lib/server/zeitplan-formular.ts';
 import {
   EBENE_TEXT,
+  ENTWURF_ID,
   fenster,
   gruppenPlan,
+  mitEntwurf,
   pruefen,
   woche,
   wochenStart,
@@ -14,17 +42,19 @@ import {
   zeitreise,
   zeitpunkt,
 } from '#lib/server/zeitplan-ansicht.ts';
-import { playerWebPfad } from '#lib/server/vorschau.ts';
-import type { PageServerLoad } from './$types';
+import type { Actions, PageServerLoad } from './$types';
 
-// Week view, check and time travel of a group (spec 9.1).
+// A group's schedule (spec 9.1, layout from 0.64.0): the week as the main area, entries and
+// shutdown time beside it. Adding or changing an entry opens a panel above the week; its
+// fields are in the address, so the week shows the result dashed before saving.
 export const load: PageServerLoad = async ({ locals, params, url }) => {
   const a = requireRight(locals, 'inhalte');
   if (!z.uuid().safeParse(params.id).success) error(404, 'Diese Gruppe gibt es nicht.');
+  const q = url.searchParams;
   const { heute, ende } = fenster();
   const erste = wochenStart(heute);
   const letzte = nachDatum(erste, (WOCHEN_VORAUS - 1) * 7);
-  const gewuenscht = url.searchParams.get('woche');
+  const gewuenscht = q.get('woche');
   const montag =
     gewuenscht && istDatum(gewuenscht)
       ? [erste, wochenStart(gewuenscht), letzte].sort()[1]!
@@ -32,8 +62,11 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 
   const jetzt = ortszeit(new Date(), ZEITZONE);
   const jetztZeit = `${String(Math.floor(jetzt.minute / 60)).padStart(2, '0')}:${String(jetzt.minute % 60).padStart(2, '0')}`;
-  const rDatum = url.searchParams.get('datum');
-  const rZeit = url.searchParams.get('uhrzeit');
+  const jetztMinute = Math.floor(
+    (Date.now() - ortsMitternacht(heute, ZEITZONE).getTime()) / 60_000,
+  );
+  const rDatum = q.get('datum_reise');
+  const rZeit = q.get('uhrzeit');
   const reiseDatum =
     rDatum && istDatum(rDatum) && rDatum >= heute && rDatum <= ende ? rDatum : null;
   const reiseZeit = rZeit && istUhrzeit(rZeit) ? rZeit : null;
@@ -42,29 +75,85 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       ? `Wähle ein Datum von heute bis in ${WOCHEN_VORAUS} Wochen und eine Uhrzeit.`
       : null;
 
-  const gp = await mitInhaltsKontext(a, (c) => gruppenPlan(c, params.id, heute, ende));
+  const { gp, playlists } = await mitInhaltsKontext(a, async (c) => ({
+    gp: await gruppenPlan(c, params.id, heute, ende),
+    playlists: await listPlaylists(c),
+  }));
   if (!gp) error(404, 'Diese Gruppe gibt es nicht.');
-  const fGewuenscht = url.searchParams.get('format');
+  const eigene = playlists
+    .filter((p) => p.bereich_id === gp.gruppe.bereich_id)
+    .map((p) => ({ id: p.id, name: p.name }));
+
+  // Panel: „neu“ or „bearbeiten=<id>“; its fields come from the address (preview).
+  const bearbeitenId = q.get('bearbeiten');
+  const bearbeiten = gp.eintraege.find((e) => e.id === bearbeitenId) ?? null;
+  const offen = bearbeiten ? 'bearbeiten' : q.get('neu') === '1' ? 'neu' : null;
+  const vorschau = q.has('art');
+  let werte: EintragWerte | null = null;
+  let entwurfId: string | null = null;
+  let plan = gp;
+  if (offen) {
+    werte = vorschau
+      ? eintragWerte(q)
+      : bearbeiten
+        ? werteAusEintrag(bearbeiten)
+        : {
+            art: 'fest',
+            playlist: eigene.some((p) => p.id === q.get('playlist'))
+              ? q.get('playlist')!
+              : (eigene[0]?.id ?? ''),
+            tage_wahl: 'taeglich',
+            tage: [],
+            von: '07:00',
+            bis: '22:00',
+            datum: heute,
+          };
+    if (vorschau) {
+      const g = eintragPruefen(q);
+      const p = eigene.find((x) => x.id === werte!.playlist);
+      if (g.ok && p) {
+        entwurfId = bearbeiten?.id ?? ENTWURF_ID;
+        plan = mitEntwurf(gp, alsZeile(entwurfId, gp.gruppe.id, p.name, g.eintrag));
+      }
+    }
+  }
+
+  const tage = [];
+  for (let d = heute; d <= ende; d = nachDatum(d)) tage.push(tagesVerlauf(gp.plan, d));
+  const fGewuenscht = q.get('format');
   const format =
     fGewuenscht === 'quer' || fGewuenscht === 'hoch'
       ? fGewuenscht
       : (gp.bildschirme[0]?.ausrichtung ?? 'quer');
-  const tage = [];
-  for (let d = heute; d <= ende; d = nachDatum(d)) tage.push(tagesVerlauf(gp.plan, d));
+  const reiseOffen = rDatum !== null || rZeit !== null || q.get('reise') === '1';
 
   return {
     gruppe: gp.gruppe,
     bildschirme: gp.bildschirme,
+    abschaltzeit: gp.plan.abschaltzeit,
+    eintraege: gp.eintraege.filter((e) => e.art !== 'sonder' || (e.datum ?? '') >= heute),
+    playlists: eigene,
     montag,
     vorher: montag > erste ? nachDatum(montag, -7) : null,
     nachher: montag < letzte ? nachDatum(montag, 7) : null,
     heute,
     ende,
-    woche: woche(gp, montag),
+    jetztMinute,
+    woche: woche(plan, montag, entwurfId),
     hinweise: pruefen(gp, tage),
     ebenen: EBENE_TEXT,
+    panel: offen
+      ? {
+          art: offen,
+          id: bearbeiten?.id ?? null,
+          name: bearbeiten?.playlist ?? null,
+          werte: werte!,
+        }
+      : null,
+    entwurf: entwurfId !== null,
     vorschau: playerWebPfad() !== null,
     reise: {
+      offen: reiseOffen,
       datum: reiseDatum ?? heute,
       uhrzeit: reiseZeit ?? jetztZeit,
       format,
@@ -73,8 +162,94 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
         reiseDatum && reiseZeit
           ? zeitreise(gp, reiseDatum, reiseZeit)
           : zeitreise(gp, heute, jetztZeit),
-      gewaehlt: !!(reiseDatum && reiseZeit),
       fehler: reiseFehler,
     },
   };
+};
+
+function eintragFehler(err: unknown, werte: EintragWerte) {
+  if (err instanceof InhaltFehler) {
+    const feld = /Datum/.test(err.message) ? 'datum' : 'von';
+    return fail(400, { form: 'eintrag', werte, feld, fehler: err.message });
+  }
+  throw err;
+}
+
+export const actions: Actions = {
+  eintrag: async (event) => {
+    const a = requireRight(event.locals, 'inhalte');
+    const f = await event.request.formData();
+    const werte = eintragWerte(f);
+    const g = eintragPruefen(f);
+    if (!g.ok) return fail(400, { form: 'eintrag', werte, feld: g.feld, fehler: g.fehler });
+    try {
+      const r = await mitInhaltsKontext(a, (c) =>
+        createEintrag(
+          c,
+          { ...g.eintrag, gruppeId: event.params.id } as NeuerEintrag,
+          handelnd(a),
+          clientIp(event),
+        ),
+      );
+      return { toast: r.warnung ? `Eintrag angelegt. ${r.warnung}` : 'Eintrag angelegt.' };
+    } catch (err) {
+      return eintragFehler(err, werte);
+    }
+  },
+
+  bearbeiten: async (event) => {
+    const a = requireRight(event.locals, 'inhalte');
+    const f = await event.request.formData();
+    const id = String(f.get('eintrag') ?? '');
+    const werte = eintragWerte(f);
+    if (!z.uuid().safeParse(id).success) {
+      return fail(400, {
+        form: 'eintrag',
+        werte,
+        feld: '',
+        fehler: 'Diesen Eintrag gibt es nicht.',
+      });
+    }
+    const g = eintragPruefen(f);
+    if (!g.ok) return fail(400, { form: 'eintrag', werte, feld: g.feld, fehler: g.fehler });
+    try {
+      const r = await mitInhaltsKontext(a, (c) =>
+        updateEintrag(c, id, g.eintrag, handelnd(a), clientIp(event)),
+      );
+      return { toast: r.warnung ? `Eintrag gespeichert. ${r.warnung}` : 'Eintrag gespeichert.' };
+    } catch (err) {
+      return eintragFehler(err, werte);
+    }
+  },
+
+  beenden: async (event) => {
+    const a = requireRight(event.locals, 'inhalte');
+    const id = String((await event.request.formData()).get('eintrag') ?? '');
+    if (!z.uuid().safeParse(id).success)
+      return fail(400, { form: 'liste', fehler: 'Diesen Eintrag gibt es nicht.' });
+    try {
+      await mitInhaltsKontext(a, (c) => deleteEintrag(c, id, handelnd(a), clientIp(event)));
+    } catch (err) {
+      if (err instanceof InhaltFehler) return fail(400, { form: 'liste', fehler: err.message });
+      throw err;
+    }
+    return { toast: 'Eintrag beendet.' };
+  },
+
+  abschaltzeit: async (event) => {
+    const a = requireRight(event.locals, 'inhalte');
+    const r = abschaltPruefen(await event.request.formData());
+    if (!r.ok) return fail(400, { form: 'abschaltzeit', feld: r.feld, fehler: r.fehler });
+    try {
+      await mitInhaltsKontext(a, (c) =>
+        setAbschaltzeit(c, event.params.id, r.abschaltzeit, handelnd(a), clientIp(event)),
+      );
+    } catch (err) {
+      if (err instanceof InhaltFehler) {
+        return fail(400, { form: 'abschaltzeit', feld: 'aus_ab', fehler: err.message });
+      }
+      throw err;
+    }
+    return { toast: r.abschaltzeit ? 'Abschaltzeit gespeichert.' : 'Abschaltzeit entfernt.' };
+  },
 };

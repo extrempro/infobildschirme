@@ -144,11 +144,17 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
   const playlistUrl = page.url();
   await folieHinzufuegen(page, a);
   await page.getByRole('link', { name: 'Im Zeitplan zuweisen' }).click();
-  const bereich = page.getByRole('region', { name: gruppe });
-  await bereich.getByLabel('Von').fill('07:00');
-  await bereich.getByLabel('Bis').fill('22:00');
-  await bereich.getByRole('button', { name: 'Eintrag anlegen' }).click();
-  await expect(bereich.getByRole('row', { name: new RegExp(playlist) })).toBeVisible();
+  await page.getByRole('link', { name: gruppe, exact: true }).click();
+  const panel = page.getByRole('region', { name: 'Eintrag hinzufügen' });
+  await panel.getByLabel('Von').fill('07:00');
+  await panel.getByLabel('Bis').fill('22:00');
+  await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
+  await expect(
+    page
+      .getByRole('region', { name: 'Einträge' })
+      .getByRole('listitem')
+      .filter({ hasText: playlist }),
+  ).toBeVisible();
 
   // 5. The agent loads the signed manifest and the file; the player UI shows the slide.
   const folien = async () => {

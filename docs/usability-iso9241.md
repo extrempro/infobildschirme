@@ -93,3 +93,10 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Selbstbeschreibungsfähigkeit:** Icon und Wort zusammen; reine Icons nur, wo sie sich in jeder Zeile wiederholen, mit Tooltip.
 - **Erwartungskonformität:** gleiche Bedeutung, gleiches Icon in der ganzen App (zentrale Zuordnung); gängige Symbole (Papierkorb, Stift, Diskette, Pfeile).
 - **Lernförderlichkeit:** Das Wort bleibt, Icons werden nebenbei gelernt; Menüpunkte sind schneller zu finden.
+
+## 0.64.0 – Zeitpläne neu gegliedert, Einträge bearbeiten (12.12.2026)
+
+- **Aufgabenangemessenheit:** Die Startfrage „Was läuft gerade wo?“ beantwortet eine Zeitleiste über alle Gruppen; Formulare sind zu, bis man sie braucht.
+- **Selbstbeschreibungsfähigkeit:** Die Woche zeigt vor dem Speichern gestrichelt, was ein Eintrag wirklich bewirkt – auch, wenn er verdeckt würde.
+- **Steuerbarkeit / Fehlertoleranz:** Einträge lassen sich bearbeiten statt beenden und neu anlegen; Abbrechen schließt ohne Rückfrage, Verlassen mit Änderungen fragt nach.
+- **Erwartungskonformität:** Hinzufügen und Bearbeiten nutzen dieselbe Fläche mit denselben Feldern.
