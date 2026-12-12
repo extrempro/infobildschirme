@@ -311,6 +311,36 @@ describe('Wegweiser', () => {
       ),
     );
     expect(await zeit()).toEqual({ aus_ab: '23:30', an_um: '06:00', wochenende: true });
+    // „Bei Vorstellungen an“ names its venues (from 0.73.0)
+    const eigen = (spielstaetten: string[]) =>
+      inA((c) =>
+        setWegweiserAbschaltung(
+          c,
+          w.id,
+          {
+            modus: 'eigen',
+            aus_ab: '23:30',
+            an_um: '06:00',
+            wochenende: false,
+            verlaengern: true,
+            spielstaetten,
+          },
+          red,
+          null,
+        ),
+      );
+    await expect(eigen([' '])).rejects.toThrow(/mindestens eine Spielstätte/);
+    await eigen(['Spielstätte B', 'Spielstätte B']);
+    expect(await zeit('infobildschirme-agent/0.73.0')).toEqual({
+      aus_ab: '23:30',
+      an_um: '06:00',
+      wochenende: false,
+      verlaengern: true,
+      spielstaetten: ['Spielstätte B'],
+    });
+    expect((await inA((c) => getWegweiser(c, w.id)))!.abschalt_spielstaetten).toEqual([
+      'Spielstätte B',
+    ]);
     // older players without wayfinding view keep the group's time
     expect(await zeit('infobildschirme-agent/0.56.0')).toMatchObject({ aus_ab: '22:00' });
     expect((await inA((c) => getWegweiser(c, w.id)))!.abschalt_modus).toBe('eigen');

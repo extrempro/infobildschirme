@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
-import { logout, openNav, einzelstueck, ssoLogin } from './helpers.ts';
+import { logout, openNav, einzelstueck, ssoLogin, gruppeAnlegenSeite } from './helpers.ts';
 
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 
@@ -8,11 +8,7 @@ const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}
 async function gruppeAnlegen(page: Page, project: string): Promise<string> {
   const gruppe = `Gruppe ${project} ${rand()}`;
   await ssoLogin(page, 'it');
-  await page.goto('/bildschirme/gruppen');
-  await page.getByLabel('Name', { exact: true }).fill(gruppe);
-  await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
-  await page.getByRole('button', { name: 'Anlegen' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(gruppe) })).toBeVisible();
+  await gruppeAnlegenSeite(page, gruppe, 'Öffentlich');
   await logout(page);
   return gruppe;
 }
@@ -250,15 +246,19 @@ test.describe('Inhalte und Zeitpläne', () => {
     );
     await expect(panel.getByLabel('Datum', { exact: true })).toHaveValue('2099-12-24');
 
-    // From the performance schedule: no times; the group shows no display group yet.
+    // From the performance schedule: no times, at least one venue (from 0.73.0).
     await panel.getByText('Bei Vorstellung').click();
     await expect(panel.getByLabel('Von')).toHaveCount(0);
+    const orte = panel.getByRole('group', { name: 'Vorstellungen in' });
     await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
-    await expect(
-      page.getByRole('status').filter({ hasText: /Eintrag angelegt\..*keine Anzeigegruppe/ }),
-    ).toBeVisible();
-    const vorstellung = eintraege.getByRole('listitem').filter({ hasText: 'mit Vorstellung' });
-    await expect(vorstellung).toContainText('täglich mit Vorstellung · Einlass bis Ende');
+    await expect(orte).toContainText('Wähle mindestens eine Spielstätte.');
+    await orte.getByRole('checkbox', { name: 'Spielstätte A' }).check();
+    await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Eintrag angelegt.' })).toBeVisible();
+    const vorstellung = eintraege.getByRole('listitem').filter({ hasText: 'bei Vorstellung in' });
+    await expect(vorstellung).toContainText(
+      'täglich bei Vorstellung in Spielstätte A · Einlass bis Ende',
+    );
 
     // Edit: fixed times from 09:00, the week shows the change dashed before saving
     await vorstellung.getByRole('link', { name: `Eintrag „${name}“ bearbeiten` }).click();
@@ -282,7 +282,7 @@ test.describe('Inhalte und Zeitpläne', () => {
       eintraege.getByRole('listitem').filter({ hasText: '09:00–10:00 Uhr' }),
     ).toHaveCount(1);
     await expect(
-      eintraege.getByRole('listitem').filter({ hasText: 'mit Vorstellung' }),
+      eintraege.getByRole('listitem').filter({ hasText: 'bei Vorstellung in' }),
     ).toHaveCount(0);
 
     // Shutdown time, on during performances
@@ -292,12 +292,16 @@ test.describe('Inhalte und Zeitpläne', () => {
     await abschalt.getByLabel('Aus ab').fill('23:00');
     await abschalt.getByLabel('An um').fill('06:00');
     await abschalt.getByLabel('Bei Vorstellungen an').check();
+    await abschalt
+      .getByRole('group', { name: 'Vorstellungen in' })
+      .getByRole('checkbox', { name: 'Spielstätte A' })
+      .check();
     await abschalt.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: 'Abschaltzeit gespeichert.' }),
     ).toBeVisible();
     await page.reload();
-    await expect(abschalt).toContainText('bei Vorstellungen an');
+    await expect(abschalt).toContainText('bei Vorstellungen an (Spielstätte A)');
   });
 
   test('Ausnahmen: anlegen für alle Gruppen oder eine, Überschneidung, löschen', async ({

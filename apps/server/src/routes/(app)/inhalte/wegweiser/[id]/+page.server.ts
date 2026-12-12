@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { symbolAn, type Wegweiser } from '@infobildschirme/manifest';
 import { z } from 'zod';
+import { orteAusFormular } from '#lib/server/zeitplan-formular.ts';
 import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import { InhaltFehler } from '#lib/server/inhalte.ts';
 import { SPIELPLAN_TAGE, VORSTELLUNG_OHNE_ENDE_STUNDEN } from '#lib/server/manifest/bauen.ts';
@@ -63,10 +64,11 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
         an_um: string | null;
         wochenende: boolean;
         verlaengern: boolean;
+        spielstaetten: string[];
       }>(
         `SELECT DISTINCT g.name, to_char(g.abschalt_von, 'HH24:MI') AS aus_ab,
                 to_char(g.abschalt_bis, 'HH24:MI') AS an_um, g.abschalt_wochenende AS wochenende,
-                g.abschalt_verlaengern AS verlaengern
+                g.abschalt_verlaengern AS verlaengern, g.abschalt_spielstaetten AS spielstaetten
            FROM bildschirme b JOIN gruppen g ON g.id = b.gruppe_id
           WHERE b.wegweiser_id = $1 AND b.ausgemustert_am IS NULL ORDER BY g.name`,
         [id],
@@ -131,6 +133,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       an_um: w.abschalt_bis ?? '',
       wochenende: w.abschalt_wochenende,
       verlaengern: w.abschalt_verlaengern,
+      spielstaetten: w.abschalt_spielstaetten,
     },
     gruppen: d.gruppen.map((g) => ({
       name: g.name,
@@ -244,6 +247,7 @@ export const actions: Actions = {
       an_um: String(form.get('an_um') ?? ''),
       wochenende: form.get('wochenende') === 'on',
       verlaengern: form.get('verlaengern') === 'on',
+      spielstaetten: orteAusFormular(form, 'abschalt_spielstaette'),
     };
     const modus = z.enum(ABSCHALT_MODI).safeParse(werte.modus);
     if (!modus.success) {
@@ -266,6 +270,14 @@ export const actions: Actions = {
           });
         }
       }
+      if (werte.verlaengern && werte.spielstaetten.length === 0) {
+        return fail(400, {
+          form: 'abschaltzeit',
+          abWerte: werte,
+          feld: 'abschalt_spielstaette',
+          fehler: 'Wähle für „Bei Vorstellungen an“ mindestens eine Spielstätte.',
+        });
+      }
     }
     const a = requireRight(event.locals, 'inhalte');
     const r = await mit(event, (c) =>
@@ -279,6 +291,7 @@ export const actions: Actions = {
               an_um: werte.an_um,
               wochenende: werte.wochenende,
               verlaengern: werte.verlaengern,
+              spielstaetten: werte.spielstaetten,
             }
           : { modus: modus.data },
         handelnd(a),

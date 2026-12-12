@@ -14,6 +14,7 @@ export interface WegweiserDaten {
   abschalt_bis: string | null;
   abschalt_wochenende: boolean;
   abschalt_verlaengern: boolean;
+  abschalt_spielstaetten: string[];
   ebenen: {
     id: string;
     titel: string;
@@ -49,7 +50,8 @@ export async function wegweiserLaden(
   const w = await pool.query<Omit<WegweiserDaten, 'ebenen'>>(
     `SELECT id, kopf_links, kopf_rechts, abschalt_modus,
             to_char(abschalt_von, 'HH24:MI') AS abschalt_von,
-            to_char(abschalt_bis, 'HH24:MI') AS abschalt_bis, abschalt_wochenende, abschalt_verlaengern
+            to_char(abschalt_bis, 'HH24:MI') AS abschalt_bis, abschalt_wochenende, abschalt_verlaengern,
+            abschalt_spielstaetten
        FROM wegweiser WHERE id = ANY ($1::uuid[])`,
     [ids],
   );
@@ -210,7 +212,17 @@ export function wegweiserFuer(
 export function wegweiserAbschaltung(
   id: string,
   bestand: WegweiserBestand,
-): null | 'keine' | { von: string; bis: string; wochenende: boolean; verlaengern: boolean } {
+):
+  | null
+  | 'keine'
+  | {
+      von: string;
+      bis: string;
+      wochenende: boolean;
+      verlaengern: boolean;
+      /** Venues for „Bei Vorstellungen an“ (from 0.73.0). */
+      spielstaetten: string[];
+    } {
   const w = bestand.wegweiser.find((x) => x.id === id);
   if (!w || w.abschalt_modus === 'gruppe') return null;
   if (w.abschalt_modus === 'keine' || !w.abschalt_von || !w.abschalt_bis) return 'keine';
@@ -219,5 +231,6 @@ export function wegweiserAbschaltung(
     bis: w.abschalt_bis,
     wochenende: w.abschalt_wochenende,
     verlaengern: w.abschalt_verlaengern,
+    spielstaetten: w.abschalt_spielstaetten,
   };
 }

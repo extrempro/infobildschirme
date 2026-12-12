@@ -60,6 +60,14 @@ export function antwort(bildUrl = 'https://bilder.example.com/produktion-x.jpg')
           section: 'ballett',
           price: { min_price: '0.00', max_price: '' },
         }),
+        // Kind of performance that the IT hides in the E2E test (Datenquelle › Terminarten).
+        beispielTermin({
+          auff_nr: '202',
+          start: inTagen(25),
+          end: inTagen(25, 22),
+          section: 'ballett',
+          performance_type: 'Geschlossene Veranstaltung',
+        }),
       ],
     }),
   ]);

@@ -1,32 +1,70 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import ZeitBalken from '#lib/components/ZeitBalken.svelte';
   import { enhance } from '$app/forms';
+  import { page } from '$app/state';
   import { toast } from '#lib/toast.svelte.ts';
+  import { tick } from 'svelte';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
   $effect(() => {
-    if (form && 'toast' in form && form.toast) toast.show(form.toast);
+    if (page.url.searchParams.has('geloescht')) toast.show('Gruppe gelöscht.');
   });
   const feld = $derived(form && 'feld' in form ? form.feld : null);
   const werte = $derived((form && 'werte' in form ? form.werte : undefined) ?? { name: '' });
+  // svelte-ignore state_referenced_locally
+  let neuOffen = $state(!!form);
+  let bereich: string | null = $state(null);
+  const mehrereBereiche = $derived(new Set(data.gruppen.map((g) => g.bereich_id)).size > 1);
+  const bereiche = $derived(
+    data.bereiche
+      .map((b) => ({ ...b, anzahl: data.gruppen.filter((g) => g.bereich_id === b.id).length }))
+      .filter((b) => b.anzahl > 0),
+  );
+  const gezeigt = $derived(
+    bereich ? data.gruppen.filter((g) => g.bereich_id === bereich) : data.gruppen,
+  );
+
+  async function neuAufklappen() {
+    neuOffen = !neuOffen;
+    if (neuOffen) {
+      await tick();
+      document.getElementById('name')?.focus();
+    }
+  }
+  const bildschirmeText = (n: number) => (n === 1 ? '1 Bildschirm' : `${n} Bildschirme`);
 </script>
 
 <svelte:head>
   <title>Gruppen – Bildschirme – Infobildschirme</title>
 </svelte:head>
 
-<h1>Gruppen</h1>
+<div class="kopfzeile">
+  <h1>Gruppen</h1>
+  <div class="sg-titel-knoepfe">
+    <button
+      type="button"
+      class="sg-btn sg-btn--primary"
+      aria-expanded={neuOffen}
+      aria-controls="neu"
+      onclick={neuAufklappen}
+    >
+      <Icon fuer="Gruppe anlegen" />Gruppe anlegen
+    </button>
+  </div>
+</div>
 <p class="einleitung">
-  Bildschirme einer Gruppe zeigen dieselben Inhalte. Jede Gruppe gehört zu einem Bereich.
+  Bildschirme einer Gruppe haben denselben Zeitplan. Welche Termine eine Folie zeigt, stellst du an
+  der Folie ein.
 </p>
 
 {#if form && 'fehler' in form && form.fehler && !feld}
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{form.fehler}</span></div>
 {/if}
 
-<section class="karte" aria-labelledby="neu-titel">
+<section class="karte abstand" id="neu" aria-labelledby="neu-titel" hidden={!neuOffen}>
   <h2 id="neu-titel">Neue Gruppe</h2>
   <form method="POST" action="?/anlegen" class="formular-zeile" use:enhance novalidate>
     <div class="sg-field" class:sg-field--error={feld === 'name'}>
@@ -49,133 +87,110 @@
         {#each data.bereiche as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
       </select>
     </div>
-    <button class="sg-btn sg-btn--primary"><Icon fuer="Anlegen" /> Anlegen</button>
+    <button class="sg-btn sg-btn--primary"><Icon fuer="Anlegen" />Anlegen</button>
   </form>
 </section>
 
 {#if data.gruppen.length === 0}
   <div class="sg-notice sg-notice--info"><span>Noch keine Gruppen.</span></div>
 {:else}
-  <div class="tabelle-rahmen">
-    <table>
-      <caption class="vh">Gruppen mit Bereich und Anzahl der Bildschirme</caption>
-      <thead>
-        <tr>
-          <th scope="col">Gruppe</th><th scope="col">Bereich</th><th scope="col">Bildschirme</th><th
-            scope="col"
-          >
-            <span class="vh">Aktion</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each data.gruppen as g (g.id)}
-          <tr>
-            <th scope="row">{g.name}</th>
-            <td data-label="Bereich">{g.bereich}</td>
-            <td data-label="Bildschirme">{g.bildschirme}</td>
-            <td>
-              {#if g.bildschirme === 0}
-                <form method="POST" action="?/loeschen" use:enhance>
-                  <input type="hidden" name="gruppe" value={g.id} />
-                  <button
-                    class="sg-btn sg-btn--ghost sg-btn--symbol"
-                    aria-label={`Gruppe löschen: ${g.name}`}
-                    data-tip="Löschen"
-                  >
-                    <Icon fuer="Löschen" />
-                  </button>
-                </form>
-              {/if}
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  </div>
-{/if}
-
-{#if data.gruppen.length > 0}
-  <section class="spielplan" aria-labelledby="spielplan-titel">
-    <h2 id="spielplan-titel">Termine aus dem Spielplan</h2>
-    <p class="einleitung">
-      Welche Anzeigegruppen der Spielplan-API eine Gruppe zeigt. Ohne Auswahl erscheinen dort keine
-      Termine aus dem Spielplan.
-    </p>
-    {#if data.anzeigegruppen.length === 0}
-      <div class="sg-notice sg-notice--info">
-        <span>
-          Noch keine Anzeigegruppen bekannt. Sie erscheinen nach dem ersten Abruf (<a
-            href="/verwaltung/datenquelle"
-          >
-            Datenquelle
-          </a>).
-        </span>
-      </div>
-    {:else}
-      {#each data.gruppen as g (g.id)}
-        <form method="POST" action="?/anzeigegruppen" use:enhance class="karte auswahl">
-          <input type="hidden" name="gruppe" value={g.id} />
-          <fieldset>
-            <legend>{g.name} <span class="bereich">({g.bereich})</span></legend>
-            <div class="haken">
-              {#each data.anzeigegruppen as name (name)}
-                <label>
-                  <input
-                    type="checkbox"
-                    name="anzeigegruppe"
-                    value={name}
-                    checked={g.anzeigegruppen.includes(name)}
-                  />
-                  {name}
-                </label>
-              {/each}
-            </div>
-          </fieldset>
-          <button
-            class="sg-btn sg-btn--secondary"
-            aria-label={`Anzeigegruppen speichern: ${g.name}`}
-          >
-            <Icon fuer="Speichern" />Speichern
-          </button>
-        </form>
+  {#if mehrereBereiche}
+    <div class="filter abstand" role="group" aria-label="Nach Bereich filtern">
+      <button
+        type="button"
+        class="sg-pill"
+        aria-pressed={bereich === null}
+        onclick={() => (bereich = null)}
+      >
+        Alle <span class="sg-pill__count">{data.gruppen.length}</span>
+      </button>
+      {#each bereiche as b (b.id)}
+        <button
+          type="button"
+          class="sg-pill"
+          aria-pressed={bereich === b.id}
+          onclick={() => (bereich = b.id)}
+        >
+          {b.name} <span class="sg-pill__count">{b.anzahl}</span>
+        </button>
       {/each}
-    {/if}
-  </section>
+    </div>
+  {/if}
+  <ul class="karten">
+    {#each gezeigt as g (g.id)}
+      <li class="karte gruppe">
+        <h2><a href={`/bildschirme/gruppen/${g.id}`}>{g.name}</a></h2>
+        <p class="sg-meta">
+          {g.bereich} · {bildschirmeText(g.bildschirme)}{g.beschreibung
+            ? ` · ${g.beschreibung}`
+            : ''}
+        </p>
+        <ZeitBalken balken={g.balken} laenge={g.laenge} jetzt={data.minute} hoch={24} />
+        <p class="jetzt">
+          {#if g.jetzt}
+            <strong>Jetzt:</strong>
+            {g.jetzt.text} bis {g.jetzt.bis}{g.danach
+              ? ` · danach ${g.danach.text} ab ${g.danach.ab}`
+              : ''}
+          {:else}
+            <strong>Jetzt:</strong> nichts geplant
+          {/if}
+        </p>
+        <p class="sg-meta">
+          <strong>Abschaltzeit:</strong>
+          {g.abschaltzeit ?? 'keine'}
+        </p>
+        <div class="knoepfe">
+          <a class="sg-btn sg-btn--secondary" href={`/zeitplaene/${g.id}`}>
+            <Icon fuer="Zeitplan öffnen" />Zeitplan öffnen
+          </a>
+          <a class="sg-btn sg-btn--ghost" href={`/bildschirme/gruppen/${g.id}`}>
+            <Icon fuer="Gruppe öffnen" />Gruppe öffnen
+          </a>
+        </div>
+      </li>
+    {/each}
+  </ul>
 {/if}
 
 <style>
-  .spielplan {
-    margin-top: var(--space-6);
-  }
-  .auswahl {
-    margin-bottom: var(--space-4);
-  }
-  .auswahl fieldset {
-    border: 0;
-    margin: 0 0 var(--space-3);
-    padding: 0;
-  }
-  .auswahl legend {
-    font-weight: 600;
-    margin-bottom: var(--space-2);
-  }
-  .bereich {
-    color: var(--ink-muted);
-    font-weight: normal;
-  }
-  .haken {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-5);
-  }
-  .haken label {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-height: 44px;
-  }
   .abstand {
     margin-bottom: var(--space-4);
+  }
+  .filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .filter button[aria-pressed='true'] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--ink-inverse);
+  }
+  .karten {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+    gap: var(--space-4);
+  }
+  .gruppe {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .gruppe h2 {
+    margin: 0;
+  }
+  .gruppe p {
+    margin: 0;
+  }
+  .knoepfe {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: auto;
+    padding-top: var(--space-2);
   }
 </style>

@@ -9,6 +9,7 @@
   import LiveVorschau from '#lib/components/LiveVorschau.svelte';
   import SymbolIcon from '#lib/components/SymbolIcon.svelte';
   import TageWahl from '#lib/components/TageWahl.svelte';
+  import OrteWahl from '#lib/components/OrteWahl.svelte';
   import { toast } from '#lib/toast.svelte.ts';
   import type { ActionData, PageData } from './$types';
 
@@ -35,6 +36,8 @@
   const abWerte = $derived(
     (abForm && 'abWerte' in abForm ? abForm.abWerte : undefined) ?? data.abschaltung,
   );
+  // svelte-ignore state_referenced_locally
+  let abVerlaengern = $state(data.abschaltung.verlaengern);
   // svelte-ignore state_referenced_locally
   let art = $state(regelForm?.werte.art === 'vorstellung' ? 'vorstellung' : 'zeit');
   let zeitplanOffen = $state(false);
@@ -481,9 +484,20 @@
         Am Wochenende ganz aus
       </label>
       <label class="haken">
-        <input type="checkbox" name="verlaengern" checked={abWerte.verlaengern} />
+        <input type="checkbox" name="verlaengern" bind:checked={abVerlaengern} />
         Bei Vorstellungen an (ab Einlass bis 30 Minuten nach dem Ende)
       </label>
+      {#if abVerlaengern}
+        <OrteWahl
+          id="ab-orte"
+          name="abschalt_spielstaette"
+          legende="Vorstellungen in"
+          orte={[...new Set([...data.spielstaetten, ...abWerte.spielstaetten])].sort()}
+          gewaehlt={abWerte.spielstaetten}
+          hinweis="Nur Vorstellungen dieser Spielstätten schalten die Bildschirme ein."
+          fehler={abFeld === 'abschalt_spielstaette' ? abForm?.fehler : null}
+        />
+      {/if}
     {:else if abModus === 'keine'}
       <div class="sg-notice sg-notice--info">
         <span>

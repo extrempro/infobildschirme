@@ -1,6 +1,7 @@
 // Course of a day (spec 9.1 „Woche“, „Prüfung“, „Zeitreise“): what plays when, and which
 // level of the resolution (spec 9.2) decides. Same function as on the player (aufloesen).
 import {
+  zaehlt,
   aktiveAusnahme,
   aktiverEintrag,
   aktiverSonder,
@@ -88,7 +89,9 @@ export function zustand(plan: Plan, zeitpunkt: Date): Zustand {
       plan.abschaltzeit.verlaengern === true &&
       (plan.vorstellungen ?? []).some(
         (v) =>
-          t >= Date.parse(v.beginn) - einlass && t < Date.parse(v.ende) + NACHLAUF_MINUTEN * MINUTE,
+          zaehlt(v, plan.abschaltzeit!.spielstaetten) &&
+          t >= Date.parse(v.beginn) - einlass &&
+          t < Date.parse(v.ende) + NACHLAUF_MINUTEN * MINUTE,
       );
     abschaltzeit = verlaengert ? 'verlaengert' : 'aus';
   }

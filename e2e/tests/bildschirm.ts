@@ -1,6 +1,7 @@
 // Shared step for E2E tests: a location, a group in area „Öffentlich“ and a paired screen.
 import { expect, type Page } from '@playwright/test';
 import { simPlayer, zufallsCode } from '../../apps/server/tests/support/sim-player.ts';
+import { gruppeAnlegenSeite } from './helpers.ts';
 
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 
@@ -12,11 +13,7 @@ export async function bildschirmKoppeln(page: Page, request: Page['request'], pr
   await page.getByLabel('Kürzel').fill(`st-${rand()}`);
   await page.getByRole('button', { name: 'Anlegen' }).click();
   await expect(page.getByRole('row', { name: new RegExp(standort) })).toBeVisible();
-  await page.goto('/bildschirme/gruppen');
-  await page.getByLabel('Name', { exact: true }).fill(gruppe);
-  await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
-  await page.getByRole('button', { name: 'Anlegen' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(gruppe) })).toBeVisible();
+  await gruppeAnlegenSeite(page, gruppe, 'Öffentlich');
   const player = await simPlayer();
   const code = zufallsCode();
   const anfrage = await request.post('/api/player/v1/kopplung', {

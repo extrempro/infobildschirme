@@ -68,11 +68,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     const gewaehlt = q.get('z');
     const ziel =
       ziele.find((x) => x.id === gewaehlt) ??
-      ziele.find((x) => x.art === 'bereich' && x.anzeigegruppen.length > 0) ??
+      ziele.find((x) => x.art === 'bereich') ??
       ziele[0] ??
       null;
     let liste: Blatt[] = [];
-    if (ziel && art === 'fokus') liste = await fokusBlaetter(c, ziel);
+    if (ziel && art === 'fokus') liste = await fokusBlaetter(c, auswahl.spielstaetten);
     if (ziel && art === 'auswahl') {
       liste = await auswahlBlaetter(c, ziel, { ...auswahl, termine, bild, besetzung });
     }
@@ -96,8 +96,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   );
   const blatt = liste[index] ?? null;
   let konfig: Konfig | null = null;
-  if (art === 'monat') konfig = { v: 'monat' };
-  else if (blatt) konfig = { v: 'fokus', p: blatt.id, t: termine, b: bild, s: besetzung };
+  // Venues and divisions of the slide (from 0.73.0; the month also by division)
+  const o = auswahl.spielstaetten.length > 0 ? { o: auswahl.spielstaetten } : {};
+  const r = auswahl.sparten.length > 0 ? { r: auswahl.sparten } : {};
+  if (art === 'monat') konfig = { v: 'monat', ...o, ...r };
+  else if (blatt) konfig = { v: 'fokus', p: blatt.id, t: termine, b: bild, s: besetzung, ...o };
 
   /** Address of this page with other values (paging, auto-advance). */
   const mit = (werte: Record<string, string | null>) => {
@@ -123,9 +126,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     ziele: d.ziele.map((x) => ({
       id: x.id,
       name: x.art === 'bereich' ? `${x.bereich}: alle Gruppen` : `${x.bereich}: ${x.name}`,
-      ohneAnzeigegruppen: x.anzeigegruppen.length === 0,
     })),
-    ziel: d.ziel ? { id: d.ziel.id, ohneAnzeigegruppen: d.ziel.anzeigegruppen.length === 0 } : null,
+    ziel: d.ziel ? { id: d.ziel.id } : null,
     liste: liste.map((b) => ({ id: b.id, titel: b.titel, untertitel: b.untertitel })),
     anzahlGesamt: d.liste.length,
     index,

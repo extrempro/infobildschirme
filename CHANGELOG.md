@@ -4,6 +4,25 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.73.0] – 2026-12-12
+
+### Neu
+
+- **Gruppen sind nur noch Ort und Zeitplan:** Die Liste zeigt je Gruppe eine Karte mit dem, was jetzt läuft, und der Abschaltzeit; jede Gruppe hat eine eigene Seite mit heutigem Zeitplan, Bildschirmen, Abschaltzeit und dem, was zusätzlich wirkt (Ausnahmen, Kampagnen, Mitnutzung). Gruppen lassen sich umbenennen und beschreiben.
+- **Spielstätten an der Folie:** „Produktion im Fokus“, „Produktionen im Fokus (automatisch)“ und „Monatsspielplan“ wählen ihre Spielstätten (Auswahl und Monat auch Sparten); keine gewählt = alle. Neben jeder Spielstätte stehen ihre Termine.
+- **Spielstätten beim Einschalten:** Der Eintrag „Bei Vorstellung“ und „Bei Vorstellungen an“ (Abschaltzeit der Gruppe und eigene Zeit eines Wegweisers) nennen ihre Spielstätten – mindestens eine.
+- **Terminarten ausblenden:** Unter Verwaltung › Datenquelle lassen sich Terminarten (z. B. geschlossene Veranstaltungen) ausblenden; sie erscheinen dann nirgends.
+
+### Geändert
+
+- Die Anzeigegruppen der Spielplan-API steuern nichts mehr; die Häkchen „Termine aus dem Spielplan“ bei den Gruppen entfallen. Beim Update werden die bisherigen Spielstätten übernommen; Spielplan-Folien zeigen „Bitte prüfen“, bis sie gespeichert werden.
+- „Gruppe anlegen“ ist ein Knopf über der Liste; nach dem Anlegen öffnet sich die Seite der Gruppe. Löschen geht auf der Seite der Gruppe (nur ohne Bildschirme).
+- Player ab 0.73.0 filtern Folien und Vorstellungen selbst nach Spielstätte; ältere zeigen die Folien ohne Filter.
+
+### Behoben
+
+- Wer direkt nach dem Speichern auf derselben Seite weiter änderte, wurde beim Verlassen nicht mehr gefragt.
+
 ## [0.72.1] – 2026-12-12
 
 ### Behoben

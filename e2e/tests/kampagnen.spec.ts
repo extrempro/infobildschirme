@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
-import { einzelstueck, logout, ssoLogin } from './helpers.ts';
+import { einzelstueck, logout, ssoLogin, gruppeAnlegenSeite } from './helpers.ts';
 
 // Campaigns (spec 7.5) with the invented Spielplan-API (server/spielplan-api.ts):
 // „Produktion X“ with upcoming performances.
@@ -11,11 +11,7 @@ const inTagen = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString
 async function gruppeAnlegen(page: Page, project: string): Promise<string> {
   const gruppe = `Kampagnen ${project} ${rand()}`;
   await ssoLogin(page, 'it');
-  await page.goto('/bildschirme/gruppen');
-  await page.getByLabel('Name', { exact: true }).fill(gruppe);
-  await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
-  await page.getByRole('button', { name: 'Anlegen' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(gruppe) })).toBeVisible();
+  await gruppeAnlegenSeite(page, gruppe, 'Öffentlich');
   await logout(page);
   return gruppe;
 }

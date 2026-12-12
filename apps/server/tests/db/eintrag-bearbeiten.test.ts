@@ -91,7 +91,13 @@ describe('Eintrag bearbeiten', () => {
     x = (await eintraege()).find((z) => z.id === e.id)!;
     expect([x.playlist, x.tage, x.bis]).toEqual(['Abend', [6, 7], '23:00']);
     await inA((c) =>
-      updateEintrag(c, e.id, { playlistId: abend, art: 'spielplan', tage: [6, 7] }, red, null),
+      updateEintrag(
+        c,
+        e.id,
+        { playlistId: abend, art: 'spielplan', tage: [6, 7], spielstaetten: ['Spielstätte A'] },
+        red,
+        null,
+      ),
     );
     x = (await eintraege()).find((z) => z.id === e.id)!;
     expect([x.art, x.von, x.bis]).toEqual(['spielplan', null, null]);

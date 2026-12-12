@@ -25,9 +25,19 @@ describe('eintragPruefen', () => {
     });
     const s = eintragPruefen(q(`art=sonder&playlist=${P}&datum=2099-12-24&von=14:00&bis=00:00`));
     expect(s).toMatchObject({ ok: true, eintrag: { art: 'sonder', datum: '2099-12-24' } });
-    expect(eintragPruefen(q(`art=spielplan&playlist=${P}&tage_wahl=saso`))).toMatchObject({
+    expect(
+      eintragPruefen(
+        q(
+          `art=spielplan&playlist=${P}&tage_wahl=saso&spielstaette=A&spielstaette=B&spielstaette=A`,
+        ),
+      ),
+    ).toMatchObject({
       ok: true,
-      eintrag: { art: 'spielplan', tage: [6, 7] },
+      eintrag: { art: 'spielplan', tage: [6, 7], spielstaetten: ['A', 'B'] },
+    });
+    expect(eintragPruefen(q(`art=spielplan&playlist=${P}&tage_wahl=saso`))).toMatchObject({
+      ok: false,
+      feld: 'spielstaette',
     });
   });
   it('meldet das Feld', () => {
@@ -63,6 +73,7 @@ describe('Werte des Formulars', () => {
       datum: null,
       gueltig_ab: null,
       gueltig_bis: null,
+      spielstaetten: [],
       ...teil,
     });
     expect(werteAusEintrag(e({}))).toMatchObject({ tage_wahl: 'taeglich', bis: '00:00' });
@@ -83,10 +94,13 @@ describe('Werte des Formulars', () => {
         bis: '00:00',
       }),
     ).toMatchObject({ id: 'entwurf', art: 'sonder', tage: null, bis: '24:00' });
-    expect(alsZeile('x', 'g', 'Abend', { playlistId: P, art: 'spielplan' })).toMatchObject({
-      tage: [1, 2, 3, 4, 5, 6, 7],
-      von: null,
-    });
+    expect(
+      alsZeile('x', 'g', 'Abend', {
+        playlistId: P,
+        art: 'spielplan',
+        spielstaetten: ['Spielstätte A'],
+      }),
+    ).toMatchObject({ tage: [1, 2, 3, 4, 5, 6, 7], von: null, spielstaetten: ['Spielstätte A'] });
   });
 });
 
@@ -96,11 +110,18 @@ describe('abschaltPruefen', () => {
       ok: true,
       abschaltzeit: null,
     });
-    expect(
-      abschaltPruefen(fd({ modus: 'zeit', aus_ab: '23:00', an_um: '06:00', verlaengern: 'on' })),
-    ).toEqual({
+    const mitOrt = fd({ modus: 'zeit', aus_ab: '23:00', an_um: '06:00', verlaengern: 'on' });
+    expect(abschaltPruefen(mitOrt)).toMatchObject({ ok: false, feld: 'abschalt_spielstaette' });
+    mitOrt.append('abschalt_spielstaette', 'Spielstätte A');
+    expect(abschaltPruefen(mitOrt)).toEqual({
       ok: true,
-      abschaltzeit: { aus_ab: '23:00', an_um: '06:00', wochenende: false, verlaengern: true },
+      abschaltzeit: {
+        aus_ab: '23:00',
+        an_um: '06:00',
+        wochenende: false,
+        verlaengern: true,
+        spielstaetten: ['Spielstätte A'],
+      },
     });
     expect(abschaltPruefen(fd({ modus: 'zeit' }))).toMatchObject({ ok: false, feld: 'aus_ab' });
     expect(abschaltPruefen(fd({ modus: 'zeit', aus_ab: '23:00', an_um: 'x' }))).toMatchObject({

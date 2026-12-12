@@ -42,6 +42,9 @@ export const medienFolieSchema = z.strictObject({
   datei: sha256,
 });
 
+/** Venues or divisions a slide or entry is limited to (from 0.73.0). */
+const namen = z.array(z.string().min(1).max(200)).max(50);
+
 /** Most performances on a "Fokus" slide; the player shows as many as fit and „+N“. */
 export const TERMINE_MAX = 60;
 
@@ -63,6 +66,8 @@ export const fokusFolieSchema = z.strictObject({
   /** Own title and subtitle instead of the ones from the API. */
   titel: z.string().min(1).max(120).nullable(),
   untertitel: z.string().min(1).max(120).nullable(),
+  /** Only performances in these venues (from 0.73.0); missing or empty = all. */
+  spielstaetten: namen.optional(),
 });
 
 /** Spec 7.4: "Heute im Spielplan" – today's performances as a list. */
@@ -101,6 +106,9 @@ export const monatFolieSchema = z.strictObject({
   dauer_ms,
   /** Nothing to show: skip the slide or show a note. */
   leer: z.enum(['ueberspringen', 'hinweis']),
+  /** Only these venues and divisions (from 0.73.0); missing or empty = all. */
+  spielstaetten: namen.optional(),
+  sparten: namen.optional(),
 });
 
 export const vorlageFolieSchema = z.discriminatedUnion('vorlage', [
@@ -298,6 +306,8 @@ export const spielplanEintragSchema = z.strictObject({
     .refine((t) => new Set(t).size === t.length, 'Tage doppelt'),
   gueltig_ab: datum.nullable(),
   gueltig_bis: datum.nullable(),
+  /** Only performances in these venues count (from 0.73.0); missing = all. */
+  spielstaetten: namen.optional(),
 });
 
 /** Special entry on one date (from 0.21.0), also in the shutdown time. */
@@ -320,6 +330,8 @@ export const eintragSchema = z.union([
 export const vorstellungSchema = z.strictObject({
   beginn: z.iso.datetime({ offset: true }),
   ende: z.iso.datetime({ offset: true }),
+  /** Venue (from 0.73.0), for entries and shutdown times limited to venues. */
+  spielstaette: z.string().min(1).max(200).nullable().optional(),
 });
 
 /** Exception on whole days (from 0.22.0): closing day entered by hand. */
@@ -340,6 +352,8 @@ export const abschaltzeitSchema = z.strictObject({
   wochenende: z.boolean(),
   /** On during performances until 30 minutes after the end (from 0.21.0). */
   verlaengern: z.boolean().optional(),
+  /** Only performances in these venues extend it (from 0.73.0); missing = all. */
+  spielstaetten: namen.optional(),
 });
 
 /** Active emergency for the screen (spec 10); only for players from 0.20.0. */

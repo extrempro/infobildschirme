@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { simPlayer, zufallsCode } from '../../apps/server/tests/support/sim-player.ts';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
-import { openNav, ssoLogin } from './helpers.ts';
+import { openNav, ssoLogin, gruppeAnlegenSeite } from './helpers.ts';
 
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 
@@ -16,11 +16,7 @@ async function stammdaten(page: Page, project: string) {
   await expect(page.getByRole('row', { name: new RegExp(standort) })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
 
-  await page.goto('/bildschirme/gruppen');
-  await page.getByLabel('Name', { exact: true }).fill(gruppe);
-  await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
-  await page.getByRole('button', { name: 'Anlegen' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(gruppe) })).toBeVisible();
+  await gruppeAnlegenSeite(page, gruppe, 'Öffentlich');
   await expectNoSeriousA11yViolations(page);
   return { standort, gruppe };
 }
@@ -172,11 +168,7 @@ test.describe('Bildschirme koppeln und steuern', () => {
     // Group: the IT moves the screen; the schedule page lists it under the new group.
     const detail = page.url();
     const zweite = `${gruppe} B`;
-    await page.goto('/bildschirme/gruppen');
-    await page.getByLabel('Name', { exact: true }).fill(zweite);
-    await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
-    await page.getByRole('button', { name: 'Anlegen' }).click();
-    await expect(page.getByRole('row', { name: new RegExp(zweite) })).toBeVisible();
+    await gruppeAnlegenSeite(page, zweite, 'Öffentlich');
     await page.goto(detail);
     const bereichGruppe = page.getByRole('region', { name: 'Gruppe', exact: true });
     const wert = await bereichGruppe.locator('option', { hasText: zweite }).getAttribute('value');

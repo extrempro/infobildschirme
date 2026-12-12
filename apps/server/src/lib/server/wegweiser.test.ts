@@ -139,6 +139,7 @@ describe('Wegweiser (Server)', () => {
           abschalt_bis: null,
           abschalt_wochenende: false,
           abschalt_verlaengern: false,
+          abschalt_spielstaetten: [],
           ebenen: [
             {
               id: 'e',
@@ -181,15 +182,26 @@ describe('Wegweiser (Server)', () => {
       abschalt_von: '23:30',
       abschalt_bis: '06:00',
       abschalt_verlaengern: true,
+      abschalt_spielstaetten: ['Spielstätte A'],
     });
     expect(wegweiserAbschaltung('w', bestand)).toEqual({
       von: '23:30',
       bis: '06:00',
       wochenende: false,
       verlaengern: true,
+      spielstaetten: ['Spielstätte A'],
     });
     expect(
       abschaltText({ aus_ab: '23:30', an_um: '06:00', wochenende: true, verlaengern: true }),
     ).toBe('aus 23:30–06:00, am Wochenende aus, bei Vorstellungen an');
+    expect(
+      abschaltText({
+        aus_ab: '23:30',
+        an_um: '06:00',
+        wochenende: false,
+        verlaengern: true,
+        spielstaetten: ['Spielstätte A', 'Spielstätte B'],
+      }),
+    ).toBe('aus 23:30–06:00, bei Vorstellungen an (Spielstätte A, Spielstätte B)');
   });
 });

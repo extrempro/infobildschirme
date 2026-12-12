@@ -50,11 +50,11 @@ export async function vorschauManifest(
     abschalt_bis: string | null;
     abschalt_wochenende: boolean;
     abschalt_verlaengern: boolean;
-    anzeigegruppen: string[];
+    abschalt_spielstaetten: string[];
   }>(
     `SELECT to_char(abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(abschalt_bis, 'HH24:MI') AS abschalt_bis,
-            abschalt_wochenende, abschalt_verlaengern, anzeigegruppen
+            abschalt_wochenende, abschalt_verlaengern, abschalt_spielstaetten
        FROM gruppen WHERE id = $1`,
     [gruppeId],
   );
@@ -87,18 +87,15 @@ export async function vorschauManifest(
 
 /**
  * Manifest that plays one playlist all day (preview in the assistant, spec 7.2). Template
- * slides get the performances of the display groups of all groups of the area.
+ * slides show the performances of their own venues and divisions (from 0.73.0).
  */
 export async function playlistManifest(
   c: PoolClient,
   playlistId: string,
   format: Format,
 ): Promise<Manifest | null> {
-  const p = await c.query<{ bereich_id: string; anzeigegruppen: string[] | null }>(
-    `SELECT p.bereich_id,
-            (SELECT array_agg(DISTINCT x) FROM gruppen g, unnest(g.anzeigegruppen) x
-              WHERE g.bereich_id = p.bereich_id) AS anzeigegruppen
-       FROM playlists p WHERE p.id = $1`,
+  const p = await c.query<{ bereich_id: string }>(
+    `SELECT p.bereich_id FROM playlists p WHERE p.id = $1`,
     [playlistId],
   );
   const zeile = p.rows[0];
@@ -134,7 +131,7 @@ export async function playlistManifest(
     abschalt_bis: null,
     abschalt_wochenende: false,
     abschalt_verlaengern: false,
-    anzeigegruppen: zeile.anzeigegruppen ?? [],
+    abschalt_spielstaetten: [],
     einlass_minuten: 60,
     player_version: 'infobildschirme-agent/dev',
     update_ring: 2,
@@ -174,12 +171,6 @@ export async function seiteManifestAus(
   z: SeiteStand,
   format: Format,
 ): Promise<Manifest> {
-  const g = await c.query<{ anzeigegruppen: string[] | null }>(
-    `SELECT array_agg(DISTINCT x) AS anzeigegruppen FROM gruppen g, unnest(g.anzeigegruppen) x
-      WHERE g.bereich_id = $1`,
-    [z.bereich_id],
-  );
-  const anzeigegruppen = g.rows[0]?.anzeigegruppen ?? [];
   const pool = c as unknown as Pool;
   const eintrag: EintragZeile = {
     id: seiteId,
@@ -227,7 +218,7 @@ export async function seiteManifestAus(
     abschalt_bis: null,
     abschalt_wochenende: false,
     abschalt_verlaengern: false,
-    anzeigegruppen,
+    abschalt_spielstaetten: [],
     einlass_minuten: 60,
     player_version: 'infobildschirme-agent/dev',
     update_ring: 2,
@@ -278,7 +269,7 @@ export async function wegweiserManifest(
     abschalt_bis: null,
     abschalt_wochenende: false,
     abschalt_verlaengern: false,
-    anzeigegruppen: [],
+    abschalt_spielstaetten: [],
     einlass_minuten: 60,
     player_version: 'infobildschirme-agent/dev',
     update_ring: 2,

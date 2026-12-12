@@ -32,8 +32,9 @@ export interface GruppeKopf {
   name: string;
   bereich_id: string;
   bereich: string;
-  anzeigegruppen: string[];
   einlass_minuten: number;
+  /** Venues whose performances extend the shutdown time (from 0.73.0). */
+  abschalt_spielstaetten: string[];
 }
 
 export interface PlaylistInfo {
@@ -85,7 +86,7 @@ export async function gruppenPlan(
       verlaengern: boolean;
     }
   >(
-    `SELECT g.id, g.name, g.bereich_id, b.name AS bereich, g.anzeigegruppen, b.einlass_minuten,
+    `SELECT g.id, g.name, g.bereich_id, b.name AS bereich, g.abschalt_spielstaetten, b.einlass_minuten,
             to_char(g.abschalt_von, 'HH24:MI') AS aus_ab, to_char(g.abschalt_bis, 'HH24:MI') AS an_um,
             g.abschalt_wochenende AS wochenende, g.abschalt_verlaengern AS verlaengern
        FROM gruppen g JOIN bereiche b ON b.id = g.bereich_id WHERE g.id = $1`,
@@ -112,20 +113,21 @@ export async function gruppenPlan(
       [k.bereich_id, gruppeId, von, bis],
     )
   ).rows;
-  const vorstellungen =
-    k.anzeigegruppen.length === 0
-      ? []
-      : (
-          await c.query<{ beginn: Date; ende: Date }>(
-            `SELECT DISTINCT t.beginn, coalesce(t.ende, t.beginn + make_interval(hours => $4)) AS ende
-               FROM spielplan_termine t JOIN spielplan_produktionen p ON p.id = t.produktion_id
-              WHERE p.aktiv AND t.anzeigegruppen && $1::text[]
-                AND t.beginn >= ($2::date - 1)::timestamp AT TIME ZONE '${ZEITZONE}'
-                AND t.beginn < ($3::date + 2)::timestamp AT TIME ZONE '${ZEITZONE}'
-              ORDER BY t.beginn`,
-            [k.anzeigegruppen, von, bis, OHNE_ENDE_STUNDEN],
-          )
-        ).rows;
+  // All performances with their venue (from 0.73.0): each entry „Bei Vorstellung“ and the
+  // shutdown time count only their own venues (packages/schedule) – also for a draft entry
+  // that names other venues than the saved ones.
+  const vorstellungen = (
+    await c.query<{ beginn: Date; ende: Date; spielstaette: string }>(
+      `SELECT DISTINCT t.beginn, coalesce(t.ende, t.beginn + make_interval(hours => $3)) AS ende,
+              t.spielstaette
+         FROM spielplan_termine t JOIN spielplan_produktionen p ON p.id = t.produktion_id
+        WHERE p.aktiv AND t.spielstaette IS NOT NULL
+          AND t.beginn >= ($1::date - 1)::timestamp AT TIME ZONE '${ZEITZONE}'
+          AND t.beginn < ($2::date + 2)::timestamp AT TIME ZONE '${ZEITZONE}'
+        ORDER BY t.beginn`,
+      [von, bis, OHNE_ENDE_STUNDEN],
+    )
+  ).rows;
   const playlistIds = [...new Set(eintraege.map((e) => e.playlist_id))];
   const playlists = (
     await c.query<PlaylistInfo>(
@@ -154,12 +156,19 @@ export async function gruppenPlan(
     zeitzone: ZEITZONE,
     abschaltzeit:
       k.aus_ab && k.an_um
-        ? { aus_ab: k.aus_ab, an_um: k.an_um, wochenende: k.wochenende, verlaengern: k.verlaengern }
+        ? {
+            aus_ab: k.aus_ab,
+            an_um: k.an_um,
+            wochenende: k.wochenende,
+            verlaengern: k.verlaengern,
+            spielstaetten: k.abschalt_spielstaetten,
+          }
         : null,
     eintraege: eintraege.map(alsEintrag),
     vorstellungen: vorstellungen.map((v) => ({
       beginn: v.beginn.toISOString(),
       ende: v.ende.toISOString(),
+      spielstaette: v.spielstaette,
     })),
     einlass_minuten: k.einlass_minuten,
     ausnahmen: ausnahmen.map((a) => ({
@@ -176,8 +185,8 @@ export async function gruppenPlan(
       name: k.name,
       bereich_id: k.bereich_id,
       bereich: k.bereich,
-      anzeigegruppen: k.anzeigegruppen,
       einlass_minuten: k.einlass_minuten,
+      abschalt_spielstaetten: k.abschalt_spielstaetten,
     },
     plan,
     eintraege,
@@ -210,6 +219,7 @@ function alsEintrag(e: EintragZeile): Eintrag {
       tage: (e.tage ?? []) as Wochentag[],
       gueltig_ab: e.gueltig_ab,
       gueltig_bis: e.gueltig_bis,
+      spielstaetten: e.spielstaetten ?? [],
     };
   }
   return {
@@ -483,12 +493,12 @@ export function pruefen(gp: GruppenPlan, tage: Tag[]): Hinweis[] {
   // Entries from the performance schedule without performances.
   const ohneVorstellung = new Set<string>();
   for (const e of gp.eintraege.filter((x) => x.art === 'spielplan')) {
-    if (gp.gruppe.anzeigegruppen.length === 0) {
+    if ((e.spielstaetten ?? []).length === 0) {
       ohneVorstellung.add(e.id);
       h.push({
         art: 'spielplan',
         schwere: 'warnung',
-        text: `„${e.playlist}“ (aus dem Spielplan) läuft nie: Die Gruppe zeigt keine Anzeigegruppe der Spielplan-API. Die IT wählt sie unter „Bildschirme → Gruppen“.`,
+        text: `„${e.playlist}“ (Bei Vorstellung) läuft nie: Der Eintrag nennt keine Spielstätte. Wähle sie unter „Bearbeiten“.`,
       });
     } else if (!tage.some((t) => t.abschnitte.some((a) => a.zustand.spuren.spielplan === e.id))) {
       ohneVorstellung.add(e.id);

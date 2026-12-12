@@ -18,7 +18,7 @@ let db: TestDb;
 let bereichA: string;
 let bereichB: string;
 let gruppe: string;
-let ohneAnzeige: string;
+let kantine: string;
 let playlist: string;
 const ctx = (bereiche: string[], voll = false): DbContext => ({ bereiche, voll, standorte: [] });
 const inA = <T>(fn: Parameters<typeof withContext<T>>[2]) =>
@@ -39,12 +39,12 @@ beforeAll(async () => {
   bereichA = rows.find((r) => r.kuerzel === 'oeffentlich')!.id;
   bereichB = rows.find((r) => r.kuerzel === 'intern')!.id;
   const g = await db.owner.query<{ id: string; name: string }>(
-    `INSERT INTO gruppen (bereich_id, name, anzeigegruppen)
-     VALUES ($1, 'Foyer', '{Anzeigegruppe 1}'), ($1, 'Kantine', '{}') RETURNING id, name`,
+    `INSERT INTO gruppen (bereich_id, name)
+     VALUES ($1, 'Foyer'), ($1, 'Kantine') RETURNING id, name`,
     [bereichA],
   );
   gruppe = g.rows.find((r) => r.name === 'Foyer')!.id;
-  ohneAnzeige = g.rows.find((r) => r.name === 'Kantine')!.id;
+  kantine = g.rows.find((r) => r.name === 'Kantine')!.id;
   playlist = (
     await inA((c) =>
       createPlaylist(c, { bereichId: bereichA, name: 'Abend', ausrichtung: 'beides' }, red, null),
@@ -109,20 +109,51 @@ describe('Sonder-Einträge', () => {
 });
 
 describe('Einträge aus dem Spielplan', () => {
-  it('einer je Tag und Gruppe; ohne Anzeigegruppen eine Warnung', async () => {
-    const neu = (gruppeId: string) =>
-      inA((c) => createEintrag(c, { gruppeId, playlistId: playlist, art: 'spielplan' }, red, null));
-    expect((await neu(gruppe)).warnung).toBeNull();
-    await expect(neu(gruppe)).rejects.toThrow(/schon einen Eintrag aus dem Spielplan/);
-    expect((await neu(ohneAnzeige)).warnung).toMatch(/keine Anzeigegruppe/);
+  it('einer je Tag und Gruppe; mindestens eine Spielstätte (0.73.0)', async () => {
+    const neu = (gruppeId: string, spielstaetten: string[]) =>
+      inA((c) =>
+        createEintrag(
+          c,
+          { gruppeId, playlistId: playlist, art: 'spielplan', spielstaetten },
+          red,
+          null,
+        ),
+      );
+    expect((await neu(gruppe, ['Spielstätte A', ' Spielstätte A '])).warnung).toBeNull();
+    await expect(neu(gruppe, ['Spielstätte A'])).rejects.toThrow(
+      /schon einen Eintrag aus dem Spielplan/,
+    );
+    await expect(neu(kantine, [' '])).rejects.toThrow(/mindestens eine Spielstätte/);
+    const gespeichert = await db.owner.query<{ spielstaetten: string[] }>(
+      "SELECT spielstaetten FROM zeitplan_eintraege WHERE gruppe_id = $1 AND modus = 'spielplan'",
+      [gruppe],
+    );
+    expect(gespeichert.rows.map((r) => r.spielstaetten)).toEqual([['Spielstätte A']]);
   });
 
-  it('Manifest: Vorstellungen der Anzeigegruppen, ohne Ende 3 Stunden, Einlass und Verlängerung', async () => {
+  it('Manifest: Vorstellungen der Spielstätten, ohne Ende 3 Stunden, Einlass und Verlängerung', async () => {
+    await expect(
+      inA((c) =>
+        setAbschaltzeit(
+          c,
+          gruppe,
+          { aus_ab: '23:00', an_um: '06:00', wochenende: false, verlaengern: true },
+          red,
+          null,
+        ),
+      ),
+    ).rejects.toThrow(/mindestens eine Spielstätte/);
     await inA((c) =>
       setAbschaltzeit(
         c,
         gruppe,
-        { aus_ab: '23:00', an_um: '06:00', wochenende: false, verlaengern: true },
+        {
+          aus_ab: '23:00',
+          an_um: '06:00',
+          wochenende: false,
+          verlaengern: true,
+          spielstaetten: ['Spielstätte B'],
+        },
         red,
         null,
       ),
@@ -132,12 +163,12 @@ describe('Einträge aus dem Spielplan', () => {
        VALUES ('${'e'.repeat(32)}', 'Produktion X') RETURNING id`,
     );
     await db.owner.query(
-      `INSERT INTO spielplan_termine (auff_nr, produktion_id, beginn, ende, anzeigegruppen) VALUES
-         ('e1', $1, now() + interval '1 day', now() + interval '1 day 2 hours', '{Anzeigegruppe 1}'),
-         ('e2', $1, now() + interval '2 days', NULL, '{Anzeigegruppe 1}'),
-         ('e3', $1, now() + interval '2 days', NULL, '{Anzeigegruppe 2}'),
-         ('e4', $1, now() - interval '20 hours', NULL, '{Anzeigegruppe 1}'),
-         ('e5', $1, now() - interval '3 days', NULL, '{Anzeigegruppe 1}')`,
+      `INSERT INTO spielplan_termine (auff_nr, produktion_id, beginn, ende, spielstaette) VALUES
+         ('e1', $1, now() + interval '1 day', now() + interval '1 day 2 hours', 'Spielstätte A'),
+         ('e2', $1, now() + interval '2 days', NULL, 'Spielstätte B'),
+         ('e3', $1, now() + interval '2 days 1 hour', NULL, 'Spielstätte C'),
+         ('e4', $1, now() - interval '20 hours', NULL, 'Spielstätte A'),
+         ('e5', $1, now() - interval '3 days', NULL, 'Spielstätte A')`,
       [prod.rows[0]!.id],
     );
     const ort = await db.owner.query<{ id: string }>(
@@ -164,10 +195,16 @@ describe('Einträge aus dem Spielplan', () => {
     ]);
     expect(m.abschaltzeit).toMatchObject({ verlaengern: true });
     expect(m.einlass_minuten).toBe(45);
-    // e4 (yesterday or today, up to 20 hours ago) counts, e5 (3 days ago) and e3 (other
-    // display group) do not.
+    // e4 (yesterday or today, up to 20 hours ago) counts, e5 (3 days ago) and e3 (venue of
+    // neither the entry nor the shutdown time) do not. Players 0.73.0 and later get the venue.
     const v = m.vorstellungen!;
     expect(v).toHaveLength(3);
+    expect(v.some((x) => 'spielstaette' in x)).toBe(false);
+    zeile.player_version = 'infobildschirme-agent/0.73.0';
+    expect(
+      manifestPruefen(manifestFuer(zeile, bestand)).vorstellungen!.map((x) => x.spielstaette),
+    ).toEqual(['Spielstätte A', 'Spielstätte A', 'Spielstätte B']);
+    zeile.player_version = 'infobildschirme-agent/0.21.0';
     const dauer = v.map((x) => (Date.parse(x.ende) - Date.parse(x.beginn)) / 3_600_000);
     expect(dauer).toEqual([3, 2, 3]);
 

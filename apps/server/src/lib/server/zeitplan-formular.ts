@@ -43,6 +43,20 @@ export interface EintragWerte {
   von: string;
   bis: string;
   datum: string;
+  /** „Bei Vorstellung“: venues whose performances count (from 0.73.0). */
+  spielstaetten: string[];
+}
+
+/** Venues ticked in a form (field `spielstaette`), trimmed, without doubles. */
+export function orteAusFormular(f: FormData | URLSearchParams, name = 'spielstaette'): string[] {
+  return [
+    ...new Set(
+      f
+        .getAll(name)
+        .map((x) => String(x).trim())
+        .filter((x) => x !== '' && x.length <= 200),
+    ),
+  ].slice(0, 50);
 }
 
 const ARTEN = ['fest', 'spielplan', 'sonder'] as const;
@@ -60,6 +74,7 @@ export function eintragWerte(f: FormData | URLSearchParams): EintragWerte {
     von: String(f.get('von') ?? ''),
     bis: String(f.get('bis') ?? ''),
     datum: String(f.get('datum') ?? ''),
+    spielstaetten: orteAusFormular(f),
   };
 }
 
@@ -84,6 +99,7 @@ export function werteAusEintrag(e: EintragZeile): EintragWerte {
     von: e.von === '24:00' ? '00:00' : (e.von ?? ''),
     bis: e.bis === '24:00' ? '00:00' : (e.bis ?? ''),
     datum: e.datum ?? '',
+    spielstaetten: e.spielstaetten ?? [],
   };
 }
 
@@ -99,7 +115,11 @@ export function eintragPruefen(f: FormData | URLSearchParams): EintragGeprueft {
   const fd = f instanceof FormData ? f : alsFormData(f);
   const tage = tageAusFormular(fd);
   if ('fehler' in tage) return { ok: false, feld: 'tage', fehler: tage.fehler };
-  return { ok: true, eintrag: ohneGruppe(parsed.data, tage) };
+  const orte = orteAusFormular(f);
+  if (parsed.data.art === 'spielplan' && orte.length === 0) {
+    return { ok: false, feld: 'spielstaette', fehler: 'Wähle mindestens eine Spielstätte.' };
+  }
+  return { ok: true, eintrag: ohneGruppe(parsed.data, tage, orte) };
 }
 
 function alsFormData(p: URLSearchParams): FormData {
@@ -108,9 +128,13 @@ function alsFormData(p: URLSearchParams): FormData {
   return fd;
 }
 
-function ohneGruppe(d: z.infer<typeof eintragSchema>, tage: Wochentag[]): EintragOhneGruppe {
+function ohneGruppe(
+  d: z.infer<typeof eintragSchema>,
+  tage: Wochentag[],
+  spielstaetten: string[],
+): EintragOhneGruppe {
   const ids = { playlistId: d.playlist };
-  if (d.art === 'spielplan') return { ...ids, art: 'spielplan', tage };
+  if (d.art === 'spielplan') return { ...ids, art: 'spielplan', tage, spielstaetten };
   if (d.art === 'sonder') return { ...ids, art: 'sonder', datum: d.datum, von: d.von, bis: d.bis };
   return { ...ids, art: 'fest', tage, von: d.von, bis: d.bis };
 }
@@ -123,7 +147,13 @@ export function alsZeile(
   e: EintragOhneGruppe,
 ): EintragZeile {
   const art = e.art ?? 'fest';
-  const z = e as { von?: string; bis?: string; datum?: string; tage?: Wochentag[] };
+  const z = e as {
+    von?: string;
+    bis?: string;
+    datum?: string;
+    tage?: Wochentag[];
+    spielstaetten?: string[];
+  };
   const bis = z.bis === '00:00' && art === 'sonder' ? '24:00' : (z.bis ?? null);
   return {
     id,
@@ -137,6 +167,7 @@ export function alsZeile(
     datum: art === 'sonder' ? (z.datum ?? null) : null,
     gueltig_ab: null,
     gueltig_bis: null,
+    spielstaetten: art === 'spielplan' ? (z.spielstaetten ?? []) : [],
   };
 }
 
@@ -176,11 +207,26 @@ export function abschaltPruefen(f: FormData): AbschaltErgebnis {
         : 'Für „Bei Vorstellungen an“ gib auch die Uhrzeiten der Abschaltzeit ein.',
     };
   }
+  // „Bei Vorstellungen an“ names its venues (from 0.73.0).
+  const orte = verlaengern ? orteAusFormular(f, 'abschalt_spielstaette') : [];
+  if (!leer && verlaengern && orte.length === 0) {
+    return {
+      ok: false,
+      feld: 'abschalt_spielstaette',
+      fehler: 'Wähle für „Bei Vorstellungen an“ mindestens eine Spielstätte.',
+    };
+  }
   return {
     ok: true,
     abschaltzeit: leer
       ? null
-      : { aus_ab, an_um, wochenende: wochenende === 'on', verlaengern: verlaengern === 'on' },
+      : {
+          aus_ab,
+          an_um,
+          wochenende: wochenende === 'on',
+          verlaengern: verlaengern === 'on',
+          ...(verlaengern === 'on' ? { spielstaetten: orte } : {}),
+        },
   };
 }
 

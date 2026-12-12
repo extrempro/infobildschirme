@@ -2,6 +2,18 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Gruppen ohne Anzeigegruppen, Spielstätten an Folie und Eintrag (0.73.0)
+
+- Anlass: Die Anzeigegruppen der Spielplan-API stammen aus einem Altsystem und haben mit der Aufteilung der Bildschirme im Haus nichts zu tun (mit der Person abgestimmt). Sie entschieden bisher, welche Termine eine Gruppe zeigt und welche Vorstellungen einschalten – unsichtbar für die Redaktion.
+- **Was eine Folie zeigt, steht an der Folie:** Fokus, Auswahl und Monatsspielplan wählen Spielstätten (Auswahl und Monat auch Sparten); keine gewählt = alle. Die Spielstätte ist der Ort der Vorstellung, nicht der des Bildschirms – der Standort eines Bildschirms steuert nichts automatisch (abgestimmt: „per Hand bestimmen“).
+- **Was einschaltet, steht am Eintrag:** „Bei Vorstellung“ und „Bei Vorstellungen an“ (Gruppe, eigene Zeit eines Wegweisers) nennen ihre Spielstätten; hier heißt leer **keine**, deshalb ist mindestens eine Pflicht. Unterschiedliche Vorgaben (leer = alle an der Folie, leer = keine beim Einschalten) sind Absicht: Eine Folie ohne Filter ist harmlos, ein Bildschirm, der bei jeder Vorstellung im Haus angeht, nicht.
+- **Übernahme statt Neuanfang:** Die Migration setzt je Gruppe die Spielstätten, die sie über ihre Anzeigegruppen gezeigt hat, an ihre Einträge und die verlängerte Abschaltzeit, an Wegweiser mit eigener Zeit die ihrer Bildschirme, an Spielplan-Folien ohne eigene Auswahl die Vereinigung über die Gruppen, in denen ihre Playlist läuft. Diese Folien tragen „Bitte prüfen“, bis jemand sie speichert – die Vereinigung kann weiter sein als vorher je Gruppe.
+- **Ältere Player:** Die Manifeste sind streng; neue Felder (`spielstaetten`, `sparten`, Spielstätte je Vorstellung) bekommen nur Player ab 0.73.0 (`AB_VERSION.spielstaetten`). Ältere bekommen Folien ohne Filter und die Vorstellungen aller gewählten Spielstätten zusammen – sie zeigen also eher zu viel als zu wenig.
+- **Schnappschuss:** Der Server legt nur die Termine ins Manifest, die eine Folie des Bildschirms zeigen kann (Vereinigung der Filter), damit Bildschirme mit wenigen Spielstätten keine fremden Termine laden.
+- **Terminarten ausblenden** (abgestimmt: „mit einbauen“): An Stelle der Anzeigegruppen, die bisher nebenbei Termine versteckt haben, die nie erscheinen dürfen (z. B. geschlossene Veranstaltungen). Ausgeblendete Termine übernimmt der Abruf gar nicht, damit sie nirgends auftauchen (Folien, Einschalten, Vorschau, Kampagnen-Leiste). Die Darstellung je Terminart (normal, hervorgehoben, Hinweis) aus Spec 8.1 bleibt offen.
+- **Seite je Gruppe** statt Tabelle mit Häkchen: Was zu einer Gruppe gehört, steht an einem Ort; was andere Stellen festlegen (Ausnahmen, Kampagnen, Mitnutzung), nur lesend mit dem Hinweis, wo man es ändert. Löschen nur ohne Bildschirme, wie bisher.
+- Die Spalte `gruppen.anzeigegruppen` und das Feld je Termin bleiben vorerst (Rückweg, Abdeckung der API), werden aber nirgends mehr ausgewertet.
+
 ## 2026-12 – Bereiche selbst anlegen, Mitnutzung (0.61.0)
 
 - **Funktionen als Liste am Bereich** (`bereiche.funktionen`), nicht als feste Kürzel im Code: Die bisherige Regel „Kampagnen nur im Bereich Öffentlich“ wird zur Funktion „Kampagnen“, die die Migration diesem Bereich gibt. Medien und Playlists sind keine Funktion – ohne sie geht nichts.

@@ -97,8 +97,7 @@ export async function abdeckung(c: PoolClient): Promise<Abdeckung[]> {
             (SELECT count(*) FROM t WHERE reihe IS NOT NULL)::int AS reihe,
             (SELECT count(*) FROM t WHERE werbezeile IS NOT NULL)::int AS werbezeile,
             (SELECT count(*) FROM t WHERE preis_min IS NOT NULL)::int AS preis,
-            (SELECT count(*) FROM t WHERE einfuehrung IS NOT NULL)::int AS einfuehrung,
-            (SELECT count(*) FROM t WHERE cardinality(anzeigegruppen) > 0)::int AS anzeigegruppen`,
+            (SELECT count(*) FROM t WHERE einfuehrung IS NOT NULL)::int AS einfuehrung`,
   );
   const r = rows[0]!;
   const p = r.p ?? 0;
@@ -191,13 +190,6 @@ export async function abdeckung(c: PoolClient): Promise<Abdeckung[]> {
       vorhanden: r.einfuehrung ?? 0,
       von: t,
     },
-    {
-      feld: 'Termine: Anzeigegruppen',
-      pflicht: false,
-      genutzt: 'welche Bildschirmgruppe den Termin zeigt',
-      vorhanden: r.anzeigegruppen ?? 0,
-      von: t,
-    },
   ];
 }
 
@@ -247,6 +239,18 @@ export async function spielstaetten(c: PoolClient): Promise<string[]> {
   return rows.map((r) => r.name);
 }
 
+/** Upcoming performances per venue in the next `tage` days (choice of venues, 0.73.0). */
+export async function termineJeOrt(c: PoolClient, tage = 30): Promise<Record<string, number>> {
+  const { rows } = await c.query<{ name: string; n: number }>(
+    `SELECT spielstaette AS name, count(*)::int AS n FROM spielplan_termine
+      WHERE spielstaette IS NOT NULL AND beginn > now()
+        AND beginn < now() + make_interval(days => $1)
+      GROUP BY 1`,
+    [tage],
+  );
+  return Object.fromEntries(rows.map((r) => [r.name, r.n]));
+}
+
 export interface ProduktionVoll {
   id: string;
   titel: string;
@@ -268,7 +272,6 @@ export interface ProduktionVoll {
     spielstaette: string | null;
     terminart: string | null;
     kartenstatus: string | null;
-    anzeigegruppen: string[];
   }[];
 }
 
@@ -284,7 +287,7 @@ export async function produktionVorschau(
   );
   if (!rows[0]) return null;
   const termine = await c.query<ProduktionVoll['termine'][number]>(
-    `SELECT auff_nr, beginn, ende, spielstaette, terminart, kartenstatus, anzeigegruppen
+    `SELECT auff_nr, beginn, ende, spielstaette, terminart, kartenstatus
        FROM spielplan_termine WHERE produktion_id = $1 AND coalesce(ende, beginn) >= now()
       ORDER BY beginn LIMIT 10`,
     [id],
@@ -292,18 +295,18 @@ export async function produktionVorschau(
   return { ...rows[0], termine: termine.rows };
 }
 
-export interface Anzeigegruppe {
-  name: string;
+export interface Terminart {
+  terminart: string;
+  ausblenden: boolean;
+  /** Performances of the last fetch (hidden ones too). */
   termine: number;
 }
 
-/** Display groups of the API with the number of upcoming performances. */
-export async function anzeigegruppen(c: PoolClient): Promise<Anzeigegruppe[]> {
-  const { rows } = await c.query<Anzeigegruppe>(
-    `SELECT g AS name, count(*)::int AS termine
-       FROM spielplan_termine, unnest(anzeigegruppen) AS g
-      WHERE coalesce(ende, beginn) >= now()
-      GROUP BY g ORDER BY lower(g)`,
+/** Kinds of performance of the API (from 0.73.0): hidden ones are not taken over. */
+export async function terminarten(c: PoolClient): Promise<Terminart[]> {
+  const { rows } = await c.query<Terminart>(
+    `SELECT terminart, ausblenden, termine FROM terminarten
+      WHERE termine > 0 OR ausblenden ORDER BY termine DESC, lower(terminart)`,
   );
   return rows;
 }
@@ -327,36 +330,33 @@ export async function abrufAnfordern(
   });
 }
 
-export class AnzeigegruppenFehler extends Error {}
-
-/** Sets which display groups of the API a screen group shows (IT). */
-export async function gruppeAnzeigegruppenSetzen(
+/**
+ * Hides kinds of performance (IT, from 0.73.0); asks the worker for a fetch at once, which
+ * removes or brings back their performances.
+ */
+export async function terminartenSetzen(
   c: PoolClient,
-  gruppeId: string,
-  gruppen: readonly string[],
+  ausblenden: readonly string[],
   von: Handelnd,
   ip: string | null,
 ): Promise<void> {
-  const sauber = [...new Set(gruppen.map((g) => g.trim()).filter((g) => g !== ''))].sort();
-  if (sauber.length > 30 || sauber.some((g) => g.length > 120)) {
-    throw new AnzeigegruppenFehler('Zu viele oder zu lange Anzeigegruppen.');
-  }
-  const { rows } = await c.query<{ bereich_id: string; vorher: string[] }>(
-    `UPDATE gruppen g SET anzeigegruppen = $2
-       FROM (SELECT id, anzeigegruppen AS vorher FROM gruppen WHERE id = $1) alt
-      WHERE g.id = alt.id
-      RETURNING g.bereich_id, alt.vorher`,
-    [gruppeId, sauber],
+  const aus = [...new Set(ausblenden)].sort();
+  const { rows } = await c.query<{ terminart: string }>(
+    `UPDATE terminarten SET ausblenden = (terminart = ANY ($1::text[]))
+      WHERE ausblenden IS DISTINCT FROM (terminart = ANY ($1::text[]))
+     RETURNING terminart`,
+    [aus],
   );
-  if (!rows[0]) throw new AnzeigegruppenFehler('Diese Gruppe gibt es nicht.');
+  if (rows.length === 0) return;
   await writeAudit(c, {
     benutzer: von,
-    bereichId: rows[0].bereich_id,
-    modul: 'bildschirme',
-    aktion: 'gruppe_anzeigegruppen',
-    objekt: gruppeId,
+    bereichId: null,
+    modul: 'verwaltung',
+    aktion: 'terminarten',
+    objekt: null,
     ergebnis: 'ok',
-    details: { vorher: rows[0].vorher, nachher: sauber },
+    details: { ausgeblendet: aus },
     ip,
   });
+  await c.query('SELECT spielplan_abruf_anfordern()');
 }

@@ -35,7 +35,6 @@ export interface PremiereZeile {
   produktion: string;
   beginn: string;
   sparte: string | null;
-  anzeigegruppen: string[];
 }
 
 export interface SeitenBestand {
@@ -93,7 +92,7 @@ export async function seitenLadenFuer(pool: Pool, seiten: SeiteZeile[]): Promise
         await pool.query<PremiereZeile>(
           `SELECT t.produktion_id AS produktion,
                   to_char(t.beginn AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS beginn,
-                  coalesce(t.sparte, p.sparte) AS sparte, t.anzeigegruppen
+                  coalesce(t.sparte, p.sparte) AS sparte
              FROM spielplan_termine t JOIN spielplan_produktionen p ON p.id = t.produktion_id
             WHERE p.aktiv AND t.beginn > now()
               AND (t.terminart ILIKE '%premiere%' OR t.hinweis ILIKE '%premiere%')
@@ -126,18 +125,12 @@ export function seitenProduktionen(b: SeitenBestand): string[] {
 const gleich = (a: string | null | undefined, b: string | null | undefined) =>
   (a ?? '').trim().toLocaleLowerCase('de') === (b ?? '').trim().toLocaleLowerCase('de');
 
-/** Next premiere for the display groups of a screen, optionally of one section. */
+/** Next premiere, optionally of one section (from 0.73.0 no longer per display group). */
 export function naechstePremiere(
   premieren: readonly PremiereZeile[],
-  anzeigegruppen: readonly string[],
   sparte: string | null,
 ): PremiereZeile | null {
-  const gruppen = new Set(anzeigegruppen);
-  return (
-    premieren.find(
-      (p) => p.anzeigegruppen.some((g) => gruppen.has(g)) && (!sparte || gleich(p.sparte, sparte)),
-    ) ?? null
-  );
+  return premieren.find((p) => !sparte || gleich(p.sparte, sparte)) ?? null;
 }
 
 /** Zone for the manifest; null = the slide cannot be shown (medium missing). */
@@ -147,7 +140,6 @@ function zoneFuer(
   raster: Raster,
   ausrichtung: 'quer' | 'hoch',
   bestand: SeitenBestand,
-  anzeigegruppen: readonly string[],
   dateien: Map<string, Datei>,
 ): { zone: Zone; video_ms?: number } | null {
   switch (z.art) {
@@ -194,7 +186,7 @@ function zoneFuer(
             },
           };
         case 'premiere': {
-          const p = naechstePremiere(bestand.premieren, anzeigegruppen, z.sparte);
+          const p = naechstePremiere(bestand.premieren, z.sparte);
           return {
             zone: {
               art: 'baustein',
@@ -226,7 +218,7 @@ function zoneFuer(
 export function seiteFolie(
   s: SeiteZeile,
   bestand: SeitenBestand,
-  b: { ausrichtung: 'quer' | 'hoch'; anzeigegruppen: string[] },
+  b: { ausrichtung: 'quer' | 'hoch' },
   dateien: Map<string, Datei>,
   kann: { seiten: boolean; vorlagen: boolean },
 ): Folie | null {
@@ -254,7 +246,7 @@ export function seiteFolie(
   const fertig: Zone[] = [];
   let video = 0;
   for (const [i, z] of zonen.entries()) {
-    const r = zoneFuer(z, i, s.raster, b.ausrichtung, bestand, b.anzeigegruppen, neu);
+    const r = zoneFuer(z, i, s.raster, b.ausrichtung, bestand, neu);
     if (!r) return null;
     fertig.push(r.zone);
     video = Math.max(video, r.video_ms ?? 0);

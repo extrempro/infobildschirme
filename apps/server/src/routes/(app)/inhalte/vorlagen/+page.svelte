@@ -112,11 +112,13 @@
           >
             {#each data.ziele as z (z.id)}
               <option value={z.id}>
-                {z.name}{z.ohneAnzeigegruppen ? ' (keine Anzeigegruppen)' : ''}
+                {z.name}
               </option>
             {/each}
           </select>
-          <span class="sg-field__hint" id="z-hinweis">Bestimmt, welche Termine erscheinen.</span>
+          <span class="sg-field__hint" id="z-hinweis">
+            Bestimmt den Bereich (Playlists, Darstellung).
+          </span>
         </div>
         <fieldset class="gruppe">
           <legend class="sg-field__label">Format</legend>
@@ -141,39 +143,39 @@
           <input type="hidden" name="p" value={data.blatt.id} />
         {/if}
 
-        {#if data.art === 'auswahl'}
+        <fieldset class="gruppe">
+          <legend class="sg-field__label">Spielstätten</legend>
+          <span class="sg-meta">Keine gewählt = alle.</span>
+          {#each data.orte as o (o)}
+            <label class="haken">
+              <input
+                type="checkbox"
+                name="so"
+                value={o}
+                checked={auswahlGewaehlt(data.werte.auswahl.spielstaetten, o)}
+              />
+              {o}
+            </label>
+          {/each}
+        </fieldset>
+        {#if data.art !== 'fokus' && data.sparten.length > 0}
           <fieldset class="gruppe">
-            <legend class="sg-field__label">Spielstätten</legend>
+            <legend class="sg-field__label">Sparten</legend>
             <span class="sg-meta">Keine gewählt = alle.</span>
-            {#each data.orte as o (o)}
+            {#each data.sparten as s (s)}
               <label class="haken">
                 <input
                   type="checkbox"
-                  name="so"
-                  value={o}
-                  checked={auswahlGewaehlt(data.werte.auswahl.spielstaetten, o)}
+                  name="sp"
+                  value={s}
+                  checked={auswahlGewaehlt(data.werte.auswahl.sparten, s)}
                 />
-                {o}
+                {s}
               </label>
             {/each}
           </fieldset>
-          {#if data.sparten.length > 0}
-            <fieldset class="gruppe">
-              <legend class="sg-field__label">Sparten</legend>
-              <span class="sg-meta">Keine gewählt = alle.</span>
-              {#each data.sparten as s (s)}
-                <label class="haken">
-                  <input
-                    type="checkbox"
-                    name="sp"
-                    value={s}
-                    checked={auswahlGewaehlt(data.werte.auswahl.sparten, s)}
-                  />
-                  {s}
-                </label>
-              {/each}
-            </fieldset>
-          {/if}
+        {/if}
+        {#if data.art === 'auswahl'}
           <div class="sg-field">
             <label class="sg-field__label" for="n">Höchstens Produktionen</label>
             <input
@@ -349,17 +351,19 @@
               {#if data.werte.bild}<input type="hidden" name="bild" value="ja" />{/if}
               {#if data.werte.besetzung}<input type="hidden" name="besetzung" value="ja" />{/if}
             {/if}
-            {#if data.art === 'auswahl'}
-              {#each data.werte.auswahl.spielstaetten as o (o)}<input
-                  type="hidden"
-                  name="spielstaetten"
-                  value={o}
-                />{/each}
+            {#each data.werte.auswahl.spielstaetten as o (o)}<input
+                type="hidden"
+                name="spielstaetten"
+                value={o}
+              />{/each}
+            {#if data.art !== 'fokus'}
               {#each data.werte.auswahl.sparten as s (s)}<input
                   type="hidden"
                   name="sparten"
                   value={s}
                 />{/each}
+            {/if}
+            {#if data.art === 'auswahl'}
               <input type="hidden" name="anzahl" value={String(data.werte.auswahl.anzahl)} />
               <input type="hidden" name="tage" value={String(data.werte.auswahl.tage)} />
             {/if}

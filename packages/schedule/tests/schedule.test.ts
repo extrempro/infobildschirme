@@ -322,6 +322,23 @@ describe('aufloesen – step 5 entries from the performance schedule', () => {
     expect(aufloesen(abgelaufen, at('2027-01-13T19:00:00Z')).art).toBe('rueckfall');
   });
 
+  it('limited to venues (from 0.73.0): only their performances count', () => {
+    const v = [{ ...vorstellungen[0]!, spielstaette: 'Spielstätte B' }];
+    const nurA = plan({ eintraege: [sp({ spielstaetten: ['Spielstätte A'] })], vorstellungen: v });
+    expect(aufloesen(nurA, at('2027-01-13T19:00:00Z')).art).toBe('rueckfall');
+    const auchB = plan({
+      eintraege: [sp({ spielstaetten: ['Spielstätte A', 'Spielstätte B'] })],
+      vorstellungen: v,
+    });
+    expect(aufloesen(auchB, at('2027-01-13T19:00:00Z')).art).toBe('playlist');
+    // empty list: none count; no list (older server): all count
+    const leer = plan({ eintraege: [sp({ spielstaetten: [] })], vorstellungen: v });
+    expect(aufloesen(leer, at('2027-01-13T19:00:00Z')).art).toBe('rueckfall');
+    expect(
+      aufloesen(plan({ eintraege: [sp()], vorstellungen: v }), at('2027-01-13T19:00:00Z')).art,
+    ).toBe('playlist');
+  });
+
   it('no performances: no playlist', () => {
     expect(aufloesen(plan({ eintraege: [sp()] }), at('2027-01-13T19:00:00Z')).art).toBe(
       'rueckfall',
@@ -339,6 +356,20 @@ describe('aufloesen – step 4 extended during performances', () => {
     // 23:29 local: still on (no entry → fallback instead of off)
     expect(aufloesen(p, at('2027-01-13T22:29:00Z'))).toMatchObject({ art: 'rueckfall' });
     expect(aufloesen(p, at('2027-01-13T22:30:00Z'))).toEqual({ art: 'aus', grund: 'abschaltzeit' });
+  });
+
+  it('limited to venues (from 0.73.0)', () => {
+    const v = [{ ...vorstellungen[0]!, spielstaette: 'Spielstätte B' }];
+    const nurA = plan({
+      abschaltzeit: { ...abschaltzeit, spielstaetten: ['Spielstätte A'] },
+      vorstellungen: v,
+    });
+    expect(aufloesen(nurA, at('2027-01-13T22:29:00Z')).art).toBe('aus');
+    const b = plan({
+      abschaltzeit: { ...abschaltzeit, spielstaetten: ['Spielstätte B'] },
+      vorstellungen: v,
+    });
+    expect(aufloesen(b, at('2027-01-13T22:29:00Z')).art).toBe('rueckfall');
   });
 
   it('without the option off as usual', () => {
