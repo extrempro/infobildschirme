@@ -5,6 +5,7 @@ import { withContext } from '../../src/lib/server/db/context.ts';
 import { writeAudit } from '../../src/lib/server/audit.ts';
 import { diagnoseBereinigen, messwerteBereinigen } from '../../src/lib/server/jobs/auftraege.ts';
 import { ereignisse, listFlotte, messwertVerlauf } from '../../src/lib/server/flotte.ts';
+import { messwerte } from '../../src/lib/server/messwerte.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
 let db: TestDb;
@@ -319,5 +320,20 @@ describe('Hardware und Sync im Protokoll (Migration 0044)', () => {
     await heartbeat(m(5, 1));
     expect(await anzahl('gedrosselt')).toBe(1);
     expect(await anzahl('pruefsumme_falsch')).toBe(1);
+  });
+});
+
+describe('Messwerte je Bildschirm (0.72.0)', () => {
+  it('der Endpunkt liefert den Bildschirm mit Kürzel und seinen Werten', async () => {
+    await heartbeat({ temperatur_c: 47, start: { grund: 'sauber', zeit: '2026-12-04T08:00:00Z' } });
+    // the endpoint passes all areas (without them RLS shows no screens)
+    expect(await als([], (c) => messwerte(c), true)).not.toMatch(/bildschirm_online\{/);
+    const text = await als([oeffentlich, intern], (c) => messwerte(c), true);
+    expect(text).toMatch(
+      /infobildschirme_bildschirm_online\{bildschirm="S-\d+",name="Foyer",gruppe="Gruppe A"\} 1/,
+    );
+    expect(text).toMatch(
+      /infobildschirme_bildschirm_temperatur_celsius\{[^}]*name="Foyer"[^}]*\} 47/,
+    );
   });
 });

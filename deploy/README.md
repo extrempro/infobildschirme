@@ -2,7 +2,7 @@
 
 Server, Worker, Gateway und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
 
-> **Stand:** Version 0.71.0 (Etappen 1 bis 3) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Vorlagen, Kampagnen, Zeitplänen, Notfall, Updates und Hintergrundaufträgen. Datensicherung im Worker (ab 0.30.0). Player: `os-image/README.md`.
+> **Stand:** Version 0.72.0 (Etappen 1 bis 3) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Vorlagen, Kampagnen, Zeitplänen, Notfall, Updates und Hintergrundaufträgen. Datensicherung im Worker (ab 0.30.0). Player: `os-image/README.md`.
 
 ## Überblick
 
@@ -54,7 +54,7 @@ Mindestens anpassen:
 
 ```sh
 PUBLIC_URL=https://signage.example.com
-IMAGE=ghcr.io/extrempro/infobildschirme:0.71.0
+IMAGE=ghcr.io/extrempro/infobildschirme:0.72.0
 GATEWAY_URL=wss://gateway.signage.example.com:8443/v1/verbinden
 OIDC_ISSUER=…               # siehe „Anmeldung einrichten“
 OIDC_CLIENT_ID=…
@@ -113,7 +113,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | Variable | Bedeutung | Vorgabe |
 |---|---|---|
 | `PUBLIC_URL` | Öffentliche Adresse der Verwaltung (wird zu `ORIGIN`) | `http://localhost` |
-| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.71.0` oder `:latest` (siehe Tags) | lokal bauen |
+| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.72.0` oder `:latest` (siehe Tags) | lokal bauen |
 | `BIND`, `PORT` | Adresse und Port, an die der Server auf dem Host gebunden wird | `127.0.0.1` / `80` |
 | `OIDC_ISSUER` | Aussteller des Identity Providers (https); leer = nur lokale Konten | – |
 | `OIDC_CLIENT_ID` | Client-ID der App beim Identity Provider | – |
@@ -146,7 +146,7 @@ Einmalig, **auf einem vertrauenswürdigen Rechner** (nicht auf dem Server). Das 
 ```sh
 mkdir ca-einrichtung && chmod 700 ca-einrichtung
 ca() { docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/ca-einrichtung:/ca" \
-  ghcr.io/extrempro/infobildschirme:0.71.0 node build-dienste/ca-cli.js "$@"; }
+  ghcr.io/extrempro/infobildschirme:0.72.0 node build-dienste/ca-cli.js "$@"; }
 
 # 1. Wurzel-CA (10 Jahre). Den Schlüssel danach verschlüsselt und offline im Passwort-Tresor ablegen und hier löschen.
 ca wurzel /ca
@@ -179,7 +179,7 @@ Der Workflow `.github/workflows/image.yml` baut das Image und legt es in der Con
 
 | Stand im Repository | Image |
 |---|---|
-| Versions-Tag, z. B. `v0.71.0` | `ghcr.io/extrempro/infobildschirme:0.71.0` und `:0.5` |
+| Versions-Tag, z. B. `v0.72.0` | `ghcr.io/extrempro/infobildschirme:0.72.0` und `:0.5` |
 | Merge in `main` | `ghcr.io/extrempro/infobildschirme:main` und `:sha-<commit>` |
 
 Den Versions-Tag legt `.github/workflows/release.yml` selbst an: Steht nach einem Merge in `main` eine neue Version in `package.json`, entstehen Tag `v<Version>`, ein GitHub-Release mit dem Abschnitt aus `CHANGELOG.md` und das Image dazu. Neue Versionen stehen also unter **Releases** im Repository.
@@ -188,7 +188,7 @@ Tags in der Registry:
 
 | Tag | Inhalt | Für |
 |---|---|---|
-| `0.71.0` | genau diese Version | Produktion (empfohlen) |
+| `0.72.0` | genau diese Version | Produktion (empfohlen) |
 | `0.26` | neuester Patch dieser Version | Produktion mit Patches |
 | `latest` | neueste veröffentlichte Version | Test/Staging: beim Aktualisieren bleibt die `.env` gleich |
 | `main` | neuester Stand von `main`, unveröffentlicht | Entwicklung |
@@ -268,6 +268,34 @@ docker compose start server gateway
 `wiederherstellen` prüft alle Prüfsummen, ersetzt die Datenbank in einer Transaktion (`pg_restore --clean --single-transaction`) und entpackt die Dateien der Vollsicherung und der Läufe danach. Auf einem neuen Server: Compose-Dateien, Secrets und `.env` zurück, Volume `sicherung` (oder die Kopie aus dem Object Storage) einspielen, `docker compose up -d db worker`, dann wie oben. Einmal im Quartal auf der Staging-Instanz üben und unter Verwaltung › Datensicherung eintragen.
 
 `sicherung-cli.js jetzt` sichert sofort (ohne Kopie außer Haus).
+
+## Monitoring (z. B. Zabbix)
+
+Mit gesetztem `METRICS_TOKEN` liefert `https://signage.example.com/metrics` Werte im Prometheus-Textformat (Abfrage mit `Authorization: Bearer <Token>`, Antwort `no-store`). Ohne Token ist der Endpunkt aus (404). Die App alarmiert nicht selbst – Grenzen und Alarme legt das Monitoring fest.
+
+**Gesamt:** `infobildschirme_bildschirme{zustand="online|offline|nie"}`, `infobildschirme_geraete_aufmerksamkeit{grund=…}`, Sicherung (`infobildschirme_sicherung_*`), letzter Abruf der Spielplan-API.
+
+**Je Bildschirm** (ab 0.72.0) mit den Labels `bildschirm` (Kürzel, z. B. `S-03`), `name` und `gruppe`; Werte, die ein Player nicht meldet (ältere Version, keine Quelle), fehlen statt 0:
+
+| Wert (`infobildschirme_bildschirm_…`) | Bedeutung | Hinweis in der App ab |
+|---|---|---|
+| `online` | 1 = Heartbeat in den letzten 5 Minuten | 0 |
+| `letzte_meldung_sekunden` | Sekunden seit der letzten Meldung | – |
+| `hinweise` | Zahl der Hinweise wie in der Flotte | > 0 |
+| `verfuegbarkeit_7t_prozent` | erreichbar in 7 Tagen | < 95 |
+| `display_aus_it` | 1 = Display von der IT ausgeschaltet (HDMI-Alarm unterdrücken) | – |
+| `temperatur_celsius`, `speicher_belegt_prozent`, `speicher_frei_gb`, `ram_prozent`, `cpu_prozent` | Messwerte | Temperatur siehe Flotte, Speicher > 90 % |
+| `drosselungen` | Drosselungen durch Hitze seit dem Start (steigt) | Anstieg |
+| `ssd_gesund`, `ssd_verschleiss_prozent`, `ssd_medienfehler` | SMART | 0 / ≥ 80 / > 0 |
+| `io_fehler`, `dateisystem_fehler`, `system_schreibgeschuetzt` | Datenträger, System | > 0 / > 0 / 0 |
+| `latenz_ms`, `paketverlust_prozent`, `abbrueche_24h`, `dns_ok` | Netz | – / > 5 / ≥ 5 / 0 |
+| `uhr_abweichung_sekunden` | Uhr gegen den Server | Betrag > 30 |
+| `hdmi_signal` | 1 = Bildschirm verbunden | 0 (außer `display_aus_it` = 1) |
+| `bild_gestoert` | Bildprüfung: schwarz oder hängt | 1 |
+| `ui_neustarts`, `pruefsummenfehler` | seit dem Start des Agents (steigen) | Anstieg |
+| `neuer_stand_wartet_sekunden` | neuer Inhaltsstand nicht übernommen (0 = aktuell) | > 86 400 |
+
+**Zabbix, Vorschlag:** ein Item vom Typ *HTTP-Agent* auf `/metrics` (Header `Authorization: Bearer {$SIGNAGE_TOKEN}`, Intervall 1 Minute, Verlauf nicht speichern). Daraus eine *Low-Level-Discovery* über die Vorverarbeitung „Prometheus to JSON“ mit `infobildschirme_bildschirm_online` (Makros `{#BILDSCHIRM}` und `{#NAME}` aus den Labels) und abhängige Item-Prototypen je Wert mit „Prometheus pattern“, z. B. `infobildschirme_bildschirm_temperatur_celsius{bildschirm="{#BILDSCHIRM}"}`. Trigger-Prototypen nach der Tabelle oben; für steigende Zähler `change()` statt eines festen Werts. Offline-Bildschirme in der Abschaltzeit melden sich weiter (der Player bleibt an) – ein Ausfall ist also immer echt.
 
 ## Lokal ausprobieren (ohne Registry)
 
