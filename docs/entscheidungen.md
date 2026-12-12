@@ -2,6 +2,15 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Rolle „Wegweiser schalten“ (0.74.0)
+
+- Anlass: Wer vor Ort Garderobe, Bar oder Aufzug an- und ausschaltet (auch nach Zeitplan), soll keine Inhalte, Bildschirme oder Abschaltzeiten ändern können (mit der Person abgestimmt: „inkl. Zeitschalten“).
+- **Was zum Schalten gehört:** Symbol von Hand für alle Bildschirme und für einen Bildschirm (Abweichung), „angleichen“, Zeitpläne „zu festen Zeiten“ und „um Vorstellungen herum“ anlegen und entfernen. **Nicht:** Wegweiser anlegen, Aufbau (Ebenen, Symbole), Abschaltzeit, Zuordnung zu Bildschirmen, Löschen.
+- **Eigener Datenbank-Kontext** (`app.schalt_bereiche`) statt des Bereichs in `app.bereiche`: Sonst hätte die Rolle über die Richtlinien aller übrigen Tabellen (Medien, Playlists, Zeitpläne, Bildschirme …) Zugriff auf den Bereich, und die Grenze stünde nur im Server-Code. Neue Richtlinien geben genau das frei, was zum Schalten nötig ist; ein Trigger lässt am Symbol ohne Redaktionsrecht nur `hand` und `geschaltet_am` ändern (Spaltenrechte gelten für die ganze Datenbankrolle, nicht je Richtlinie).
+- Bildschirme sieht die Rolle nur, soweit sie einen Wegweiser zeigen (für „Gilt für“ und die Liste); Gruppen, Zeitpläne und Inhalte gar nicht.
+- **Nur Wegweiser im Menü** bei dieser Rolle allein; die Übersicht leitet zur Liste, damit niemand auf einer leeren Startseite landet. Zusammen mit anderen Rollen erscheinen die Wegweiser wie bisher unter Inhalte.
+- Ist im Kopf ein Bereich gewählt, gelten nur dessen Rechte; die Schalt-Bereiche erscheinen bei „Alle“.
+
 ## 2026-12 – Gruppen ohne Anzeigegruppen, Spielstätten an Folie und Eintrag (0.73.0)
 
 - Anlass: Die Anzeigegruppen der Spielplan-API stammen aus einem Altsystem und haben mit der Aufteilung der Bildschirme im Haus nichts zu tun (mit der Person abgestimmt). Sie entschieden bisher, welche Termine eine Gruppe zeigt und welche Vorstellungen einschalten – unsichtbar für die Redaktion.

@@ -113,6 +113,7 @@ Rollen werden je Bereich vergeben. Personen mit Firmenkonto erhalten sie über G
 | Bildschirme pflegen | je Standort | Bildschirme des Standorts steuern (Befehle, Display aus), Inhalte zuweisen. |
 | Redaktion / Marketing | je Bereich | Inhalte, Kampagnen, Playlists, Zeitpläne des Bereichs; Medien hochladen. |
 | Notfall auslösen | je Bereich | Nur den Notfall-Knopf für die Bildschirme des Bereichs. |
+| Wegweiser schalten (ab 0.74.0) | je Bereich | Nur die Wegweiser des Bereichs: Symbole von Hand schalten (für alle oder einen Bildschirm, angleichen) und ihre Zeitpläne pflegen. Kein Anlegen, kein Aufbau, keine Abschaltzeit, keine Zuordnung, kein Löschen. Auf dem Handy bedienbar. |
 | Lokale Redaktion (Bereich C, extern) | ein Bereich | Wie Redaktion, nur im eigenen Bereich; lokales Konto mit zweitem Faktor. |
 
 - Bearbeiten-Knöpfe erscheinen nur mit dem passenden Recht (weggelassen, nicht ausgegraut).
@@ -121,6 +122,8 @@ Rollen werden je Bereich vergeben. Personen mit Firmenkonto erhalten sie über G
 - **Ansicht als … (ab 0.65.0):** Die IT kann die App nur lesend so sehen, wie ein anderes Konto oder eine Rolle sie sieht (Verwaltung › Ansicht als …, oder auf der Seite eines Kontos). Zugriff, Navigation, Bereiche und Row Level Security kommen dann aus den Rollen des Ziels; jede Änderung (alles außer Lesen) lehnt der Server ab, nur „Ansicht beenden“, Abmelden und die Bereichswahl bleiben. Ein fester Balken oben nennt Ziel, Rollen, Bereiche und das Ende. Konten der IT und das eigene Konto lassen sich nicht so ansehen; Konten mit Firmenkonto zeigen die Rollen ihrer letzten Anmeldung. Die Ansicht hängt an der Sitzung, endet nach 30 Minuten, mit „Ansicht beenden“ oder beim Abmelden. Beginn und Ende stehen im Protokoll.
 
 ## 5. Anmeldung und Konten
+
+- **Umgesetzt (0.74.0, „Wegweiser schalten“):** Rolle je Bereich, auch über SSO-Gruppen, Einladung und „Ansicht als“. Wer nur diese Rolle hat, sieht im Menü nur „Wegweiser“ (die Übersicht leitet dorthin) und auf der Seite eines Wegweisers nur Schalten, Zeitpläne, Vorschau und Bildschirme. Geprüft auf dem Server je Aktion und in der Datenbank: eigener Kontext `app.schalt_bereiche`, der nur Wegweiser des Bereichs (mit der Funktion „Wegweiser“) und deren Bildschirme lesen lässt; schreiben nur den Schaltzustand eines Symbols (Trigger), Abweichungen je Bildschirm, Zeitpläne und die zugehörigen Protokolleinträge.
 
 ### 5.1 Firmenkonto (SSO)
 - OpenID Connect (Authorization Code mit PKCE) gegen den Identity Provider; Rollen und Bereiche aus Gruppenmitgliedschaften. Die Gruppen kommen aus einem Claim des ID-Tokens (Vorgabe `groups`, einstellbar), nicht über eine API des Identity Providers (Entscheidung 12/2026).

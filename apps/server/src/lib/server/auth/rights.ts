@@ -6,11 +6,17 @@ export const ROLLEN = [
   'redaktion',
   'notfall',
   'lokale_redaktion',
+  'wegweiser_schalten',
 ] as const;
 export type Rolle = (typeof ROLLEN)[number];
 
 /** Roles that apply to one area (spec 4.2). */
-export const BEREICHS_ROLLEN = ['redaktion', 'notfall', 'lokale_redaktion'] as const;
+export const BEREICHS_ROLLEN = [
+  'redaktion',
+  'notfall',
+  'lokale_redaktion',
+  'wegweiser_schalten',
+] as const;
 export type BereichsRolle = (typeof BEREICHS_ROLLEN)[number];
 
 export const ROLLEN_NAMEN: Record<Rolle, string> = {
@@ -19,6 +25,7 @@ export const ROLLEN_NAMEN: Record<Rolle, string> = {
   redaktion: 'Redaktion',
   notfall: 'Notfall auslösen',
   lokale_redaktion: 'Lokale Redaktion',
+  wegweiser_schalten: 'Wegweiser schalten',
 };
 
 export interface RollenZuweisung {
@@ -56,6 +63,11 @@ export interface Zugriff {
   auswahl: string | null;
   /** Locations of the role „Bildschirme pflegen“. */
   standorte: string[];
+  /**
+   * Areas of the role „Wegweiser schalten“ (from 0.74.0). Not in `bereiche`: the role sees
+   * nothing but the wayfinding views there (own database context, see schaltKontext).
+   */
+  schalten: Bereich[];
   /** Context for Row Level Security of this request. */
   kontext: DbContext;
 }
@@ -77,7 +89,17 @@ export function computeAccess(
   const voll = rollen.some((r) => r.rolle === 'verwaltung');
   const ids = new Set(
     rollen
-      .filter((r) => (BEREICHS_ROLLEN as readonly string[]).includes(r.rolle) && r.bereich_id)
+      .filter(
+        (r) =>
+          (BEREICHS_ROLLEN as readonly string[]).includes(r.rolle) &&
+          r.rolle !== 'wegweiser_schalten' &&
+          r.bereich_id,
+      )
+      .map((r) => r.bereich_id as string),
+  );
+  const schaltIds = new Set(
+    rollen
+      .filter((r) => r.rolle === 'wegweiser_schalten' && r.bereich_id)
       .map((r) => r.bereich_id as string),
   );
   const bereiche = voll ? [...alleBereiche] : alleBereiche.filter((b) => ids.has(b.id));
@@ -95,6 +117,7 @@ export function computeAccess(
     bereiche,
     auswahl: gueltigeAuswahl,
     standorte,
+    schalten: voll ? [] : alleBereiche.filter((b) => schaltIds.has(b.id)),
     kontext: {
       bereiche: gueltigeAuswahl ? [gueltigeAuswahl] : bereiche.map((b) => b.id),
       voll,
@@ -103,7 +126,8 @@ export function computeAccess(
   };
 }
 
-export type Recht = 'verwaltung' | 'angemeldet' | 'bildschirme' | 'inhalte' | 'notfall';
+export type Recht =
+  'verwaltung' | 'angemeldet' | 'bildschirme' | 'inhalte' | 'notfall' | 'wegweiser';
 
 /** Roles that edit contents of an area (spec 4.2). */
 export const REDAKTIONS_ROLLEN = ['redaktion', 'lokale_redaktion'] as const;
@@ -142,6 +166,39 @@ export function notfallBereiche(zugriff: Zugriff): string[] {
   return zugriff.bereiche.filter((b) => eigene.has(b.id)).map((b) => b.id);
 }
 
+/**
+ * Areas of the role „Wegweiser schalten“ (from 0.74.0) with the function „Wegweiser“, limited
+ * to the area chosen in the header – without those the person edits anyway.
+ */
+export function schaltBereiche(zugriff: Zugriff): string[] {
+  if (zugriff.voll || zugriff.auswahl) return [];
+  const redaktion = new Set(inhaltsBereiche(zugriff));
+  return zugriff.schalten
+    .filter((b) => b.funktionen.includes('wegweiser') && !redaktion.has(b.id))
+    .map((b) => b.id);
+}
+
+/**
+ * Database context for switching wayfinding views: the editor's areas as usual, the areas of
+ * „Wegweiser schalten“ only in `schalten` (RLS: read and switch wayfinding views there).
+ */
+export function schaltKontext(zugriff: Zugriff): DbContext {
+  return { ...inhaltsKontext(zugriff), schalten: schaltBereiche(zugriff) };
+}
+
+/**
+ * Whether the person may do nothing but switch wayfinding views (from 0.74.0): no editorial
+ * role, no screens, no administration. Navigation and overview then show only „Wegweiser“.
+ */
+export function nurSchalten(zugriff: Zugriff): boolean {
+  return (
+    darf(zugriff, 'wegweiser') &&
+    !darf(zugriff, 'inhalte') &&
+    !darf(zugriff, 'bildschirme') &&
+    !darf(zugriff, 'verwaltung')
+  );
+}
+
 /** Database context for contents: only the areas from inhaltsBereiche, no locations. */
 export function inhaltsKontext(zugriff: Zugriff): DbContext {
   return { bereiche: inhaltsBereiche(zugriff), voll: zugriff.voll, standorte: [] };
@@ -166,6 +223,11 @@ export function darf(zugriff: Zugriff | null | undefined, recht: Recht): boolean
       return (
         zugriff.voll ||
         zugriff.rollen.some((r) => (REDAKTIONS_ROLLEN as readonly string[]).includes(r.rolle))
+      );
+    case 'wegweiser':
+      // Switch wayfinding views (from 0.74.0): editors and the role „Wegweiser schalten“.
+      return (
+        darf(zugriff, 'inhalte') || zugriff.rollen.some((r) => r.rolle === 'wegweiser_schalten')
       );
   }
 }
