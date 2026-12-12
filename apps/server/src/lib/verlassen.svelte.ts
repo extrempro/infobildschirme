@@ -1,7 +1,7 @@
 // Protection against leaving (from 0.56.0): forms with unsaved changes and running uploads
 // ask before the page is left. Inside the app an own dialog („Bleiben“ / „Verlassen“); on
 // reload or closing the tab the browser asks (its text cannot be changed).
-import { beforeNavigate, goto } from '$app/navigation';
+import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 
 /** Returns the reason to stay (shown in the dialog), or null. */
 export type Grund = () => string | null;
@@ -35,6 +35,12 @@ class Schutz {
 
   freigeben(ms = 10_000): void {
     this.freiBis = Date.now() + ms;
+  }
+
+  /** The user moved on by link: the release after sending ends (fix 0.64.0 – before, the
+   * next page could be left without asking for up to 10 s). */
+  angekommen(): void {
+    this.freiBis = 0;
   }
 
   /** The save failed: the changes are not saved, leaving asks again. */
@@ -128,6 +134,11 @@ function formulareBeobachten(): () => void {
 /** Call once in the app layout. */
 export function verlassenSchuetzen(): void {
   $effect(() => formulareBeobachten());
+  // a link or back/forward the user chose ends the release after sending (redirects and
+  // reloads after saving do not)
+  afterNavigate((nav) => {
+    if (nav.type === 'link' || nav.type === 'popstate') schutz.angekommen();
+  });
   beforeNavigate((nav) => {
     // same page with other filters is no leaving
     if (nav.to && nav.from && nav.to.url.pathname === nav.from.url.pathname && nav.type !== 'leave')

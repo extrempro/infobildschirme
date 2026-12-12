@@ -4,6 +4,24 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.64.0] – 2026-12-12
+
+### Neu
+
+- **Zeitplan-Einträge bearbeiten:** Art, Playlist, Tage und Zeiten lassen sich ändern, mit denselben Prüfungen wie beim Anlegen.
+- **Vorschau in der Woche:** Beim Hinzufügen und Bearbeiten zeigt die Woche gestrichelt, was der Eintrag tatsächlich bewirkt.
+- **Zeitpläne als Tagesübersicht:** eine Zeitleiste über alle Gruppen mit „jetzt“-Linie, was läuft und was danach kommt; Heute, Morgen oder ein Datum.
+
+### Geändert
+
+- Gruppenseite neu: Woche als Hauptfläche, daneben Einträge und Abschaltzeit; Prüfung nur bei Hinweisen; Zeitreise per Knopf; die aufklappbaren „Ebenen“ je Tag entfallen.
+- Ausnahmen haben eine eigene Seite (Zeitpläne › Ausnahmen).
+- „Im Zeitplan zuweisen“ führt zur Auswahl der Gruppe und dann direkt zu „Eintrag hinzufügen“.
+
+### Behoben
+
+- Nach dem Speichern eines Formulars konnte man die nächste Seite bis zu 10 Sekunden lang ohne Rückfrage verlassen.
+
 ## [0.63.0] – 2026-12-12
 
 ### Geändert

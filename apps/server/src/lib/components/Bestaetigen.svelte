@@ -11,6 +11,7 @@
     text,
     bestaetigen,
     action,
+    symbol,
     children,
   }: {
     knopf: string;
@@ -18,6 +19,8 @@
     text: string;
     bestaetigen: string;
     action: string;
+    /** Icon only (repeating row action, from 0.64.0): full name for screen readers. */
+    symbol?: string;
     children?: Snippet;
   } = $props();
 
@@ -25,9 +28,21 @@
   const id = `dialog-${Math.random().toString(36).slice(2, 9)}`;
 </script>
 
-<button type="button" class="sg-btn sg-btn--secondary" onclick={() => dialog?.showModal()}>
-  <Icon fuer={knopf} />{knopf}
-</button>
+{#if symbol}
+  <button
+    type="button"
+    class="sg-btn sg-btn--ghost sg-btn--symbol"
+    aria-label={symbol}
+    data-tip={knopf}
+    onclick={() => dialog?.showModal()}
+  >
+    <Icon fuer={knopf} />
+  </button>
+{:else}
+  <button type="button" class="sg-btn sg-btn--secondary" onclick={() => dialog?.showModal()}>
+    <Icon fuer={knopf} />{knopf}
+  </button>
+{/if}
 
 <dialog bind:this={dialog} aria-labelledby={`${id}-titel`} aria-describedby={`${id}-text`}>
   <h2 id={`${id}-titel`}>{titel}</h2>

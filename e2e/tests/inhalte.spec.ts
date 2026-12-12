@@ -122,53 +122,56 @@ test.describe('Inhalte und Zeitpläne', () => {
       .getByRole('button', { name: 'Verlassen' })
       .click();
     await expect(page.getByRole('heading', { level: 1, name: 'Zeitpläne' })).toBeVisible();
-    const bereich = page.getByRole('region', { name: gruppe });
-    await expect(bereich.getByRole('combobox', { name: 'Playlist' })).toHaveValue(/[0-9a-f-]{36}/);
-    await expect(
-      bereich.getByRole('combobox', { name: 'Playlist' }).locator('option:checked'),
-    ).toHaveText(name);
-    await bereich.getByLabel('Von').fill('07:00');
-    await bereich.getByLabel('Bis').fill('22:00');
-    await bereich.getByRole('button', { name: 'Eintrag anlegen' }).click();
+    await expect(page.getByText(`Wähle die Gruppe, auf der „${name}“ laufen soll.`)).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await page.getByRole('link', { name: gruppe, exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Eintrag hinzufügen' });
+    await expect(panel.getByLabel('Playlist').locator('option:checked')).toHaveText(name);
+    await panel.getByLabel('Von').fill('07:00');
+    await panel.getByLabel('Bis').fill('22:00');
+    await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Eintrag angelegt.' })).toBeVisible();
-    await expect(bereich.getByRole('row', { name: new RegExp(name) })).toContainText('täglich');
-    await expect(bereich.getByRole('row', { name: new RegExp(name) })).toContainText(
-      '07:00–22:00 Uhr',
+    await expect(panel).toHaveCount(0);
+    const eintraege = page.getByRole('region', { name: 'Einträge' });
+    await expect(eintraege.getByRole('listitem').filter({ hasText: name })).toContainText(
+      'täglich · 07:00–22:00 Uhr',
     );
 
     // Overlap is refused and names the other entry.
-    await bereich.getByLabel('Von').fill('08:00');
-    await bereich.getByLabel('Bis').fill('09:00');
-    await bereich.getByRole('button', { name: 'Eintrag anlegen' }).click();
-    await expect(bereich.getByRole('alert')).toContainText(`Überschneidet sich mit „${name}“`);
+    await page.getByRole('link', { name: 'Eintrag hinzufügen' }).click();
+    await panel.getByLabel('Von').fill('08:00');
+    await panel.getByLabel('Bis').fill('09:00');
+    await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
+    await expect(panel.getByRole('alert')).toContainText(`Überschneidet sich mit „${name}“`);
+    await panel.getByRole('link', { name: 'Abbrechen' }).click();
+    await expect(panel).toHaveCount(0);
 
-    // Shutdown time: a new group has none; choosing fixed times shows the fields
-    await expect(bereich.getByLabel('Keine Abschaltzeit (immer an)')).toBeChecked();
-    await expect(bereich.getByLabel('Aus ab')).toHaveCount(0);
-    await bereich.getByLabel('Aus zu festen Zeiten').check();
-    await bereich.getByLabel('Aus ab').fill('23:00');
-    await bereich.getByLabel('An um').fill('06:00');
-    await bereich.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
+    // Shutdown time: a new group has none; „Ändern“ opens the form
+    const abschalt = page.getByRole('region', { name: 'Abschaltzeit' });
+    await expect(abschalt).toContainText('Keine Abschaltzeit');
+    await abschalt.getByRole('button', { name: 'Abschaltzeit ändern' }).click();
+    await expect(abschalt.getByLabel('Keine Abschaltzeit (immer an)')).toBeChecked();
+    await expect(abschalt.getByLabel('Aus ab')).toHaveCount(0);
+    await abschalt.getByLabel('Aus zu festen Zeiten').check();
+    await abschalt.getByLabel('Aus ab').fill('23:00');
+    await abschalt.getByLabel('An um').fill('06:00');
+    await abschalt.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: 'Abschaltzeit gespeichert.' }),
     ).toBeVisible();
-    await expect(bereich.getByLabel('Aus ab')).toHaveValue('23:00');
+    await expect(abschalt).toContainText('Aus 23:00 – 06:00 Uhr');
     await expectNoSeriousA11yViolations(page);
-    // switched off explicitly, then on again
-    await bereich.getByLabel('Keine Abschaltzeit (immer an)').check();
-    await bereich.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
+    // switched off explicitly
+    await abschalt.getByRole('button', { name: 'Abschaltzeit ändern' }).click();
+    await abschalt.getByLabel('Keine Abschaltzeit (immer an)').check();
+    await abschalt.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: 'Abschaltzeit entfernt.' }),
     ).toBeVisible();
-    await expect(bereich.getByLabel('Aus ab')).toHaveCount(0);
-    await bereich.getByLabel('Aus zu festen Zeiten').check();
-    await bereich.getByLabel('Aus ab').fill('23:00');
-    await bereich.getByLabel('An um').fill('06:00');
-    await bereich.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
-    await expect(bereich.getByLabel('Aus ab')).toHaveValue('23:00');
+    await expect(abschalt).toContainText('Keine Abschaltzeit');
 
     // Time travel with the player UI: the images of the playlist play in the frame.
-    await bereich.getByRole('link', { name: `Woche, Prüfung und Zeitreise für ${gruppe}` }).click();
+    await page.getByRole('link', { name: 'Zeitreise' }).click();
     const reise = page.getByRole('region', { name: 'Zeitreise' });
     await reise.getByLabel('Uhrzeit').fill('12:00');
     await reise.getByLabel('Querformat').check();
@@ -185,24 +188,28 @@ test.describe('Inhalte und Zeitpläne', () => {
           .catch(() => 0),
       )
       .toBe(1920);
+    const gruppenSeite = page.url().split('?')[0]!;
 
     // The playlist shows its assignment.
     await page.goto('/inhalte/playlists');
     await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('1 Eintrag');
 
-    // End the entry (with confirmation)
+    // The day overview shows the group with what plays; the row opens the group.
     await page.goto('/zeitplaene');
-    await bereich
-      .getByRole('row', { name: new RegExp(name) })
-      .getByRole('button', { name: 'Beenden' })
-      .click();
+    const zeile = page.getByRole('row', { name: new RegExp(gruppe) });
+    await expect(zeile).toContainText(name);
+    await expectNoSeriousA11yViolations(page);
+
+    // End the entry (icon in the row, with confirmation)
+    await page.goto(gruppenSeite);
+    await eintraege.getByRole('button', { name: `Eintrag „${name}“ beenden` }).click();
     await expect(page.getByRole('dialog', { name: 'Eintrag beenden?' })).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Beenden' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Eintrag beendet.' })).toBeVisible();
-    await expect(bereich.getByRole('row', { name: new RegExp(name) })).toHaveCount(0);
+    await expect(eintraege.getByRole('listitem').filter({ hasText: name })).toHaveCount(0);
   });
 
-  test('Sonder-Eintrag, Eintrag aus dem Spielplan und verlängerte Abschaltzeit', async ({
+  test('Sonder-Eintrag, Eintrag aus dem Spielplan, Bearbeiten mit Vorschau', async ({
     page,
   }, info) => {
     const gruppe = await gruppeAnlegen(page, info.project.name);
@@ -213,56 +220,84 @@ test.describe('Inhalte und Zeitpläne', () => {
     await page.getByRole('button', { name: 'Weiter: Folien' }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await page.getByRole('link', { name: 'Im Zeitplan zuweisen' }).click();
-    const bereich = page.getByRole('region', { name: gruppe });
+    await page.getByRole('link', { name: gruppe, exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Eintrag hinzufügen' });
+    const eintraege = page.getByRole('region', { name: 'Einträge' });
 
     // Special entry on a date
-    await bereich.getByRole('radio', { name: 'Sonder' }).check();
-    await expect(bereich.getByLabel('Datum')).toBeVisible();
-    await expect(bereich.locator('[id^="eintrag-hinweis"]')).toContainText(
-      'auch in der Abschaltzeit',
-    );
-    await bereich.getByLabel('Datum').fill('2099-12-24');
-    await bereich.getByLabel('Von').fill('14:00');
-    await bereich.getByLabel('Bis').fill('00:00');
-    await bereich.getByRole('button', { name: 'Eintrag anlegen' }).click();
+    await panel.getByText('Sonder (ein Datum)').click();
+    await expect(panel.getByLabel('Datum', { exact: true })).toBeVisible();
+    await expect(panel.locator('#eintrag-hinweis')).toContainText('auch in der Abschaltzeit');
+    await panel.getByLabel('Datum', { exact: true }).fill('2099-12-24');
+    await panel.getByLabel('Von').fill('14:00');
+    await panel.getByLabel('Bis').fill('00:00');
+    await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Eintrag angelegt.' })).toBeVisible();
-    const sonder = bereich.getByRole('row').filter({ hasText: 'Do, 24.12.2099' });
+    const sonder = eintraege.getByRole('listitem').filter({ hasText: '24.12.2099' });
     await expect(sonder).toContainText('Sonder');
     await expect(sonder).toContainText('14:00–24:00 Uhr');
 
-    // Overlap on the same date is refused.
-    await bereich.getByRole('radio', { name: 'Sonder' }).check();
-    await bereich.getByLabel('Datum').fill('2099-12-24');
-    await bereich.getByLabel('Von').fill('20:00');
-    await bereich.getByLabel('Bis').fill('21:00');
-    await bereich.getByRole('button', { name: 'Eintrag anlegen' }).click();
-    await expect(bereich.getByRole('alert')).toContainText(
+    // Overlap on the same date is refused, the values stay.
+    await page.getByRole('link', { name: 'Eintrag hinzufügen' }).click();
+    await panel.getByLabel('Playlist').selectOption({ label: name });
+    await panel.getByText('Sonder (ein Datum)').click();
+    await panel.getByLabel('Datum', { exact: true }).fill('2099-12-24');
+    await panel.getByLabel('Von').fill('20:00');
+    await panel.getByLabel('Bis').fill('21:00');
+    await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
+    await expect(panel.getByRole('alert')).toContainText(
       'Überschneidet sich mit dem Sonder-Eintrag',
     );
-    await expect(bereich.getByLabel('Datum')).toHaveValue('2099-12-24');
+    await expect(panel.getByLabel('Datum', { exact: true })).toHaveValue('2099-12-24');
 
     // From the performance schedule: no times; the group shows no display group yet.
-    await bereich.getByRole('radio', { name: 'Aus dem Spielplan' }).check();
-    await expect(bereich.getByLabel('Von')).toHaveCount(0);
-    await bereich.getByRole('button', { name: 'Eintrag anlegen' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Eintrag angelegt.' })).toBeVisible();
-    await expect(bereich.getByText(/zeigt noch keine Anzeigegruppe/).first()).toBeVisible();
+    await panel.getByText('Bei Vorstellung').click();
+    await expect(panel.getByLabel('Von')).toHaveCount(0);
+    await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
     await expect(
-      bereich.getByRole('row').filter({ hasText: 'Einlass bis Vorstellungsende' }),
-    ).toContainText('täglich mit Vorstellung');
+      page.getByRole('status').filter({ hasText: /Eintrag angelegt\..*keine Anzeigegruppe/ }),
+    ).toBeVisible();
+    const vorstellung = eintraege.getByRole('listitem').filter({ hasText: 'mit Vorstellung' });
+    await expect(vorstellung).toContainText('täglich mit Vorstellung · Einlass bis Ende');
+
+    // Edit: fixed times from 09:00, the week shows the change dashed before saving
+    await vorstellung.getByRole('link', { name: `Eintrag „${name}“ bearbeiten` }).click();
+    const bearbeiten = page.getByRole('region', { name: `Eintrag bearbeiten: ${name}` });
+    await expect(bearbeiten).toBeVisible();
+    await bearbeiten.getByText('Feste Uhrzeit').click();
+    await bearbeiten.getByLabel('Von').fill('09:00');
+    await bearbeiten.getByLabel('Bis').fill('10:00');
+    const woche = page.getByRole('region', { name: /^Woche / });
+    await expect(
+      woche.getByText(/09:00–10:00: „.*“ \(Feste Uhrzeit\), neu oder geändert/).first(),
+    ).toBeAttached();
+    await expect(page.getByText('Neu oder geändert', { exact: true })).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await bearbeiten.getByRole('button', { name: 'Speichern' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Eintrag gespeichert.' }),
+    ).toBeVisible();
+    await expect(bearbeiten).toHaveCount(0);
+    await expect(
+      eintraege.getByRole('listitem').filter({ hasText: '09:00–10:00 Uhr' }),
+    ).toHaveCount(1);
+    await expect(
+      eintraege.getByRole('listitem').filter({ hasText: 'mit Vorstellung' }),
+    ).toHaveCount(0);
 
     // Shutdown time, on during performances
-    await bereich.getByLabel('Aus zu festen Zeiten').check();
-    await bereich.getByLabel('Aus ab').fill('23:00');
-    await bereich.getByLabel('An um').fill('06:00');
-    await bereich.getByLabel('Bei Vorstellungen an').check();
-    await bereich.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
+    const abschalt = page.getByRole('region', { name: 'Abschaltzeit' });
+    await abschalt.getByRole('button', { name: 'Abschaltzeit ändern' }).click();
+    await abschalt.getByLabel('Aus zu festen Zeiten').check();
+    await abschalt.getByLabel('Aus ab').fill('23:00');
+    await abschalt.getByLabel('An um').fill('06:00');
+    await abschalt.getByLabel('Bei Vorstellungen an').check();
+    await abschalt.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: 'Abschaltzeit gespeichert.' }),
     ).toBeVisible();
     await page.reload();
-    await expect(bereich.getByLabel('Bei Vorstellungen an')).toBeChecked();
-    await expectNoSeriousA11yViolations(page);
+    await expect(abschalt).toContainText('bei Vorstellungen an');
   });
 
   test('Ausnahmen: anlegen für alle Gruppen oder eine, Überschneidung, löschen', async ({
@@ -271,49 +306,59 @@ test.describe('Inhalte und Zeitpläne', () => {
     const gruppe = await gruppeAnlegen(page, info.project.name);
     await ssoLogin(page, 'redaktion');
     await page.goto('/zeitplaene');
-    const bereich = page.getByRole('region', { name: 'Ausnahmen' });
+    await page.getByRole('link', { name: /^Ausnahmen \(\d+\)$/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Ausnahmen' })).toBeVisible();
+    await page.getByRole('button', { name: 'Ausnahme anlegen' }).click();
+    const neu = page.getByRole('region', { name: 'Ausnahme anlegen' });
+    const liste = page.getByRole('region', { name: 'Anstehende Ausnahmen' });
     // A year per project, so runs do not collide.
     const jahr = { desktop: 2097, tablet: 2098, handy: 2099 }[info.project.name] ?? 2096;
     const name = `Betriebsferien ${rand()}`;
-    await bereich.getByLabel('Name').fill(name);
-    await bereich.getByLabel('Gilt für').selectOption({ label: 'Alle Gruppen' });
-    await bereich.getByLabel('Erster Tag').fill(`${jahr}-07-20`);
-    await bereich.getByLabel('Letzter Tag').fill(`${jahr}-07-31`);
-    await bereich.getByLabel('An diesen Tagen').selectOption({ label: 'Displays aus' });
-    await bereich.getByRole('button', { name: 'Ausnahme anlegen' }).click();
+    // leaving with a half-filled form asks first
+    await neu.getByLabel('Name').click();
+    await neu.getByLabel('Name').fill(name);
+    await page.getByRole('link', { name: 'Zurück zu den Zeitplänen' }).click();
+    await page
+      .getByRole('dialog', { name: 'Seite verlassen?' })
+      .getByRole('button', { name: 'Bleiben' })
+      .click();
+    await expect(neu.getByLabel('Name')).toHaveValue(name);
+    await neu.getByLabel('Gilt für').selectOption({ label: 'Alle Gruppen' });
+    await neu.getByLabel('Erster Tag').fill(`${jahr}-07-20`);
+    await neu.getByLabel('Letzter Tag').fill(`${jahr}-07-31`);
+    await neu.getByLabel('An diesen Tagen').selectOption({ label: 'Displays aus' });
+    await neu.getByRole('button', { name: 'Ausnahme anlegen' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Ausnahme angelegt.' })).toBeVisible();
-    const zeile = bereich.getByRole('row', { name: new RegExp(name) });
+    const zeile = liste.getByRole('row', { name: new RegExp(name) });
     await expect(zeile).toContainText(`20.7.${jahr} –`);
     await expect(zeile).toContainText('Alle Gruppen');
     await expect(zeile).toContainText('Displays aus');
 
     // Same days for all groups again: refused, the values stay.
-    await bereich.getByLabel('Name').fill('Doppelt');
-    await bereich.getByLabel('Erster Tag').fill(`${jahr}-07-30`);
-    await bereich.getByLabel('Letzter Tag').fill(`${jahr}-08-02`);
-    await bereich.getByRole('button', { name: 'Ausnahme anlegen' }).click();
-    await expect(bereich.getByRole('alert')).toContainText(`Überschneidet sich mit „${name}“`);
-    await expect(bereich.getByLabel('Name')).toHaveValue('Doppelt');
+    await page.getByRole('button', { name: 'Ausnahme anlegen' }).click();
+    await neu.getByLabel('Name').fill('Doppelt');
+    await neu.getByLabel('Erster Tag').fill(`${jahr}-07-30`);
+    await neu.getByLabel('Letzter Tag').fill(`${jahr}-08-02`);
+    await neu.getByRole('button', { name: 'Ausnahme anlegen' }).click();
+    await expect(neu.getByRole('alert')).toContainText(`Überschneidet sich mit „${name}“`);
+    await expect(neu.getByLabel('Name')).toHaveValue('Doppelt');
 
     // For one group the weekly plan applies.
     const offen = `Kasse offen ${rand()}`;
-    await bereich.getByLabel('Name').fill(offen);
-    await bereich.getByLabel('Gilt für').selectOption({ label: gruppe });
-    await bereich.getByLabel('Erster Tag').fill(`${jahr}-07-20`);
-    await bereich.getByLabel('Letzter Tag').fill(`${jahr}-07-20`);
-    await bereich.getByLabel('An diesen Tagen').selectOption({ label: 'Wochenplan gilt' });
-    await bereich.getByRole('button', { name: 'Ausnahme anlegen' }).click();
+    await neu.getByLabel('Name').fill(offen);
+    await neu.getByLabel('Gilt für').selectOption({ label: gruppe });
+    await neu.getByLabel('Erster Tag').fill(`${jahr}-07-20`);
+    await neu.getByLabel('Letzter Tag').fill(`${jahr}-07-20`);
+    await neu.getByLabel('An diesen Tagen').selectOption({ label: 'Wochenplan gilt' });
+    await neu.getByRole('button', { name: 'Ausnahme anlegen' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Ausnahme angelegt.' })).toBeVisible();
-    await expect(bereich.getByRole('row', { name: new RegExp(offen) })).toContainText(gruppe);
+    await expect(liste.getByRole('row', { name: new RegExp(offen) })).toContainText(gruppe);
     await expectNoSeriousA11yViolations(page);
 
     for (const n of [name, offen]) {
-      await bereich
-        .getByRole('row', { name: new RegExp(n) })
-        .getByRole('button', { name: 'Löschen' })
-        .click();
+      await liste.getByRole('button', { name: `Ausnahme „${n}“ löschen` }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click();
-      await expect(bereich.getByRole('row', { name: new RegExp(n) })).toHaveCount(0);
+      await expect(liste.getByRole('row', { name: new RegExp(n) })).toHaveCount(0);
     }
   });
 
@@ -326,12 +371,20 @@ test.describe('Inhalte und Zeitpläne', () => {
     await page.getByRole('button', { name: 'Weiter: Folien' }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await page.getByRole('link', { name: 'Im Zeitplan zuweisen' }).click();
-    const karte = page.getByRole('region', { name: gruppe });
-    await karte.getByLabel('Von').fill('07:00');
-    await karte.getByLabel('Bis').fill('22:00');
-    await karte.getByRole('button', { name: 'Eintrag anlegen' }).click();
+    await page.getByRole('link', { name: gruppe, exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Eintrag hinzufügen' });
+    await panel.getByLabel('Von').click();
+    await panel.getByLabel('Von').fill('07:00');
+    await panel.getByLabel('Bis').fill('21:00');
+    // the preview stays on the page; leaving it asks first
+    await page.getByRole('link', { name: 'Zurück zu den Zeitplänen' }).click();
+    await page
+      .getByRole('dialog', { name: 'Seite verlassen?' })
+      .getByRole('button', { name: 'Bleiben' })
+      .click();
+    await panel.getByLabel('Bis').fill('22:00');
+    await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Eintrag angelegt.' })).toBeVisible();
-    await karte.getByRole('link', { name: `Woche, Prüfung und Zeitreise für ${gruppe}` }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: `Zeitplan: ${gruppe}` }),
     ).toBeVisible();
@@ -341,17 +394,16 @@ test.describe('Inhalte und Zeitpläne', () => {
     await expect(pruefung).toContainText(`„${name}“ hat keine Folien.`);
     await expect(pruefung).toContainText('Jeden Tag 00:00–07:00, 22:00–24:00 Uhr nur Rückfall');
 
-    // Week: seven days, levels can be opened
+    // Week: seven days
     const woche = page.getByRole('region', { name: /^Woche / });
     await expect(woche.getByRole('heading', { level: 3 })).toHaveCount(7);
     await expect(woche.getByText(`07:00–22:00: „${name}“ (Feste Uhrzeit)`).first()).toBeAttached();
-    await woche.getByText('Ebenen').first().click();
-    await expect(woche.getByText('Abschaltzeit', { exact: true }).first()).toBeVisible();
     await expectNoSeriousA11yViolations(page);
     await woche.getByRole('link', { name: 'Nächste Woche' }).click();
     await expect(page.getByRole('link', { name: 'Vorherige Woche' })).toBeVisible();
 
     // Time travel
+    await page.getByRole('link', { name: 'Zeitreise' }).click();
     const reise = page.getByRole('region', { name: 'Zeitreise' });
     await reise.getByLabel('Uhrzeit').fill('12:00');
     await reise.getByRole('button', { name: 'Anzeigen' }).click();

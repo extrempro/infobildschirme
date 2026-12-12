@@ -293,6 +293,8 @@ export interface Stueck {
   bisZeit: string;
   ebene: Ebene;
   text: string;
+  /** Comes from the entry being added or changed (dashed preview, from 0.64.0). */
+  entwurf?: boolean;
 }
 
 export interface WochenTag {
@@ -315,14 +317,18 @@ function stueck(a: Abschnitt, ebene: Ebene, text: string): Stueck {
   return { von: a.von, bis: a.bis, vonZeit: a.vonZeit, bisZeit: a.bisZeit, ebene, text };
 }
 
-export function wochenTag(gp: GruppenPlan, tag: Tag): WochenTag {
+export function wochenTag(gp: GruppenPlan, tag: Tag, entwurfId: string | null = null): WochenTag {
   return {
     datum: tag.datum,
     text: kalenderText(tag.datum).replace(/\.\d{4}$/, '.'),
     laenge: tag.laenge,
-    balken: zusammenfassen(tag, ergebnisSchluessel).map((a) =>
-      stueck(a, a.zustand.ebene, ergebnisText(gp, a.zustand)),
-    ),
+    balken: zusammenfassen(tag, ergebnisSchluessel).map((a) => {
+      const s = stueck(a, a.zustand.ebene, ergebnisText(gp, a.zustand));
+      const e = a.zustand.ergebnis;
+      return entwurfId && e.art === 'playlist' && e.eintrag_id === entwurfId
+        ? { ...s, entwurf: true }
+        : s;
+    }),
     spuren: SPUR_EBENEN.map((ebene) => ({
       ebene,
       stuecke: zusammenfassen(tag, (z) => spurText(gp, ebene, z) ?? '')
@@ -332,10 +338,48 @@ export function wochenTag(gp: GruppenPlan, tag: Tag): WochenTag {
   };
 }
 
-export function woche(gp: GruppenPlan, montag: string): WochenTag[] {
+export function woche(
+  gp: GruppenPlan,
+  montag: string,
+  entwurfId: string | null = null,
+): WochenTag[] {
   return Array.from({ length: 7 }, (_, i) =>
-    wochenTag(gp, tagesVerlauf(gp.plan, nachDatum(montag, i))),
+    wochenTag(gp, tagesVerlauf(gp.plan, nachDatum(montag, i)), entwurfId),
   );
+}
+
+/** Id of the entry being added in a preview. */
+export const ENTWURF_ID = 'entwurf';
+
+/**
+ * The plan with an entry added or (with the same id) replaced – for the dashed preview while
+ * adding or changing an entry (from 0.64.0). Pieces that come from it are marked „entwurf“.
+ */
+export function mitEntwurf(gp: GruppenPlan, e: EintragZeile): GruppenPlan {
+  const eintraege = [...gp.eintraege.filter((x) => x.id !== e.id), e];
+  return { ...gp, eintraege, plan: { ...gp.plan, eintraege: eintraege.map(alsEintrag) } };
+}
+
+export interface JetztDanach {
+  jetzt: { ebene: Ebene; text: string; bis: string } | null;
+  danach: { ebene: Ebene; text: string; ab: string } | null;
+  /** Parts of the day with fallback only, although the group has entries. */
+  luecken: number;
+}
+
+/** What plays at a minute of a day and what comes next (Zeitpläne overview, from 0.64.0). */
+export function jetztDanach(gp: GruppenPlan, tag: WochenTag, minute: number | null): JetztDanach {
+  const luecken =
+    gp.eintraege.length === 0 ? 0 : tag.balken.filter((b) => b.ebene === 'rueckfall').length;
+  if (minute === null) return { jetzt: null, danach: null, luecken };
+  const i = tag.balken.findIndex((b) => b.von <= minute && minute < b.bis);
+  const j = i >= 0 ? tag.balken[i]! : null;
+  const n = i >= 0 ? (tag.balken[i + 1] ?? null) : null;
+  return {
+    jetzt: j ? { ebene: j.ebene, text: j.text, bis: j.bisZeit } : null,
+    danach: n ? { ebene: n.ebene, text: n.text, ab: n.vonZeit } : null,
+    luecken,
+  };
 }
 
 // ---------------------------------------------------------------- Check
