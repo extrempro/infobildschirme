@@ -31,7 +31,14 @@
 </svelte:head>
 
 <p><a href="/verwaltung/benutzer">Zurück zu Benutzer</a></p>
-<h1>{data.konto.anzeigename}</h1>
+<div class="titelzeile">
+  <h1>{data.konto.anzeigename}</h1>
+  {#if data.ansichtMoeglich}
+    <a class="sg-btn sg-btn--secondary" href={`/verwaltung/ansicht?konto=${data.konto.id}`}>
+      <Icon name="eye" />Ansicht als {data.konto.anzeigename}
+    </a>
+  {/if}
+</div>
 
 {#if form && 'fehler' in form && form.fehler}
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{form.fehler}</span></div>
@@ -168,5 +175,16 @@
     .daten dd {
       margin-bottom: var(--space-2);
     }
+  }
+  .titelzeile {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+  .titelzeile h1 {
+    margin: 0;
   }
 </style>

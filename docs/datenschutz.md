@@ -48,6 +48,7 @@
 - Verschlüsselte Sicherungen (GnuPG, AES-256, ab 0.30.0; Passphrase getrennt im Passwort-Tresor), Geheimnisse als Docker-Secrets; Kopie außer Haus nur verschlüsselt (Auftragsverarbeitung mit dem Hoster)
 - Abgelaufene Sitzungen und Anmeldeschritte werden stündlich gelöscht (`anmeldung.aufraeumen`)
 - Hochgeladene Bilder werden neu kodiert; Metadaten (EXIF, z. B. Ort und Kamera) und bei Videos die Tonspur werden entfernt. Die Originale bleiben bis zum Löschen des Mediums in der Medienablage (für neue Zuschnitte)
+- „Ansicht als …“ (ab 0.65.0): Die IT sieht nur, was sie mit ihrer Rolle ohnehin sehen darf, aus Sicht eines Kontos (nur lesen, höchstens 30 Minuten, Beginn und Ende im Protokoll). Keine Einsicht in Zugangsdaten, Passkeys, zweite Faktoren oder Sitzungen des Kontos. Für die Vereinbarung mit dem Betriebsrat aufnehmen **[OFFEN]**
 - Keine Auswertung von Personen über Protokoll, Screenshots oder Logs (Vereinbarung mit dem Betriebsrat) **[OFFEN]**
 
 ## 4. Offene Punkte

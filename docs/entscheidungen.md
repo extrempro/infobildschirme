@@ -667,3 +667,11 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Bearbeiten:** Einträge lassen sich ändern (Art, Playlist, Tage, Zeiten). Gruppe bleibt fest – ein Umzug wäre Beenden und Neuanlegen in der anderen Gruppe. Kein „gilt ab Datum“ (nicht in der Spec).
 - **Vorschau:** Die Felder der Fläche stehen in der Adresse; der Server rechnet die Woche mit dem Entwurf wie der Player. Keine zweite Rechnung im Browser.
 - **Leave-Schutz:** Nach dem Senden eines Formulars endet die Freigabe zum Verlassen, sobald man per Link oder Zurück weitergeht (vorher bis zu 10 s ohne Rückfrage); Weiterleitungen und Neuladen nach dem Speichern bleiben frei.
+
+## 2026-12 – Ansicht als … (0.65.0)
+
+- **Entscheidung:** Die IT kann die App nur lesend aus Sicht eines Kontos oder einer Rolle sehen. Zugriff und RLS-Kontext werden aus den Rollen des Ziels berechnet (keine Nachbildung im Browser).
+- **Grenzen:** nur Rolle Verwaltung; nicht für Konten der IT oder das eigene; höchstens 30 Minuten; hängt an der Sitzung; jede Änderung wird serverseitig abgelehnt (außer Beenden, Abmelden, Bereichswahl).
+- **Firmenkonten:** Rollen wie bei der letzten Anmeldung (aus den gespeicherten Zuweisungen); der Balken nennt das Datum.
+- **Protokoll:** Beginn und Ende; Abmelden beendet die Ansicht mit der Sitzung.
+

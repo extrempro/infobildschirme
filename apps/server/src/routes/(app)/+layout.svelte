@@ -34,6 +34,29 @@
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
 <VerlassenDialog />
 
+{#if data.ansicht}
+  {@const bis = new Date(data.ansicht.bis).toLocaleTimeString('de-DE', {
+    timeZone: 'Europe/Berlin',
+    hour: '2-digit',
+    minute: '2-digit',
+  })}
+  <div class="ansicht" role="region" aria-label="Ansicht als">
+    <Icon name="eye" />
+    <p>
+      <strong>Du siehst die App als {data.ansicht.name}</strong>
+      <span>
+        {data.ansicht.rollen}{data.ansicht.bereiche ? ` · ${data.ansicht.bereiche}` : ''} · nur lesen
+        · endet um {bis} Uhr{data.ansicht.letzteAnmeldung
+          ? ` · Rollen-Stand der letzten Anmeldung am ${new Date(data.ansicht.letzteAnmeldung).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })}`
+          : ''}
+      </span>
+    </p>
+    <form method="POST" action="/ansicht/beenden" data-ohne-schutz>
+      <button class="sg-btn sg-btn--secondary"><Icon name="x" />Ansicht beenden</button>
+    </form>
+  </div>
+{/if}
+
 <header class="kopf">
   <a class="marke" href="/">
     <svg
@@ -543,5 +566,31 @@
       flex-wrap: wrap;
       justify-content: flex-end;
     }
+  }
+  /* „Ansicht als …“ (from 0.65.0): always visible, never covers the page. */
+  .ansicht {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    background: var(--ink);
+    color: var(--ink-inverse);
+  }
+  .ansicht p {
+    flex: 1 1 20rem;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+  }
+  .ansicht span {
+    font-size: var(--type-meta-size);
+  }
+  .ansicht form {
+    margin: 0;
   }
 </style>

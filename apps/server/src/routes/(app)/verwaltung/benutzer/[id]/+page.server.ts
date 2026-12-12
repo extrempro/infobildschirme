@@ -45,6 +45,11 @@ export const load: PageServerLoad = async ({ locals, params }) => {
         entfernbar: z.quelle !== 'sso',
         quelle: z.quelle,
       })),
+      // „Ansicht als …“ (from 0.65.0): not for the IT and not for oneself
+      ansichtMoeglich:
+        b.id !== a.sitzung.benutzer.id &&
+        zuweisungen.length > 0 &&
+        !zuweisungen.some((z) => z.rolle === 'verwaltung'),
       rollenAuswahl: BEREICHS_ROLLEN.map((r) => ({ wert: r, name: ROLLEN_NAMEN[r] })),
       bereiche: a.zugriff.bereiche.map((x) => ({ id: x.id, name: x.name })),
     };
