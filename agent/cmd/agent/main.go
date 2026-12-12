@@ -11,12 +11,16 @@ import (
 	"flag"
 	"fmt"
 	"github.com/extrempro/infobildschirme/agent/internal/bildpruefung"
+	"github.com/extrempro/infobildschirme/agent/internal/hardware"
 	"github.com/extrempro/infobildschirme/agent/internal/hdmi"
+	"github.com/extrempro/infobildschirme/agent/internal/netzpruefung"
 	"github.com/extrempro/infobildschirme/agent/internal/start"
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"sync"
@@ -373,6 +377,41 @@ func run(ctx context.Context, cfg *config.Config) error {
 	request()
 
 	reader := metrics.Reader{SysRoot: "/sys", ProcRoot: "/proc", DataDir: cfg.DataDir}
+	// Network, sync and hardware for the diagnosis (from 0.71.0).
+	np := &netzpruefung.Pruefer{IW: netzpruefung.IW}
+	hw := hardware.Reader{SysRoot: "/sys", ProcRoot: "/proc"}
+	go func() {
+		host := ""
+		if u, err := url.Parse(cfg.ServerURL); err == nil {
+			host = u.Hostname()
+		}
+		dns := time.NewTicker(5 * time.Minute)
+		defer dns.Stop()
+		// SMART report: at start and every 6 hours (root service, polkit)
+		smart := func() {
+			if err := exec.CommandContext(ctx, "systemctl", "start", "--no-block", "infobildschirme-smart.service").Run(); err != nil {
+				log.Printf("SMART-Bericht nicht angefordert: %v", err)
+			}
+		}
+		smart()
+		smartTakt := time.NewTicker(6 * time.Hour)
+		defer smartTakt.Stop()
+		if host != "" {
+			np.DNS(ctx, host)
+		}
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-dns.C:
+				if host != "" {
+					np.DNS(ctx, host)
+				}
+			case <-smartTakt.C:
+				smart()
+			}
+		}
+	}()
 	ctl.BeforeReboot = start.Markers{Dir: cfg.DataDir}.RebootOrdered
 	ctl.Selbsttest = func() (bool, string) {
 		return selbsttest(ctx, cfg, reader, p.Zertifikat, sy.ActiveVersion() != "")
@@ -394,6 +433,14 @@ func run(ctx context.Context, cfg *config.Config) error {
 			if w := ctl.Wiedergabe(time.Minute); w != nil {
 				v.Wiedergabe = w
 			}
+			n := sys.Netz()
+			wlan := ""
+			if n.Art == "wlan" {
+				wlan = n.Schnittstelle
+			}
+			v.Verbindung = np.Stand(ctx, wlan)
+			v.Hardware = hw.Read()
+			v.Sync = sy.Stand()
 			g := ctl.Gesundheit()
 			bildMu.Lock()
 			v.Gesundheit = gesundheitWerte{Gesundheit: g, Bild: bildStand}
@@ -407,6 +454,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 			}
 		},
 		OnConnected: func(on bool) {
+			np.Verbindung(on)
 			diag.SetConnected(on)
 			if on {
 				log.Printf("Mit dem Gateway verbunden")

@@ -34,6 +34,10 @@ type Values struct {
 	HDMI  any   `json:"hdmi,omitempty"`
 	// From agent 0.70.0: UI restarts, script errors, dropped frames, image check.
 	Gesundheit any `json:"gesundheit,omitempty"`
+	// From agent 0.71.0: connection, hardware and synchronisation.
+	Verbindung any `json:"verbindung,omitempty"`
+	Hardware   any `json:"hardware,omitempty"`
+	Sync       any `json:"sync,omitempty"`
 	Wiedergabe any `json:"wiedergabe,omitempty"`
 }
 

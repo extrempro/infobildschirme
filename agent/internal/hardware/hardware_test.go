@@ -1,0 +1,59 @@
+package hardware
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func schreiben(t *testing.T, root, pfad, inhalt string) {
+	t.Helper()
+	p := filepath.Join(root, pfad)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(inhalt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRead(t *testing.T) {
+	root := t.TempDir()
+	sys, proc := filepath.Join(root, "sys"), filepath.Join(root, "proc")
+	schreiben(t, sys, "devices/system/cpu/cpu0/thermal_throttle/core_throttle_count", "3\n")
+	schreiben(t, sys, "devices/system/cpu/cpu1/thermal_throttle/core_throttle_count", "2\n")
+	schreiben(t, sys, "devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", "800000\n")
+	schreiben(t, sys, "devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", "2000000\n")
+	schreiben(t, sys, "fs/ext4/sda3/errors_count", "0\n")
+	schreiben(t, sys, "block/sda/device/ioerr_cnt", "0x2\n")
+	schreiben(t, proc, "mounts", "/dev/sda2 / ext4 ro,relatime 0 0\n/dev/sda3 /var ext4 rw 0 0\n")
+	smart := filepath.Join(root, "smart.json")
+	schreiben(t, root, "smart.json", `{"smart_status":{"passed":true},"nvme_smart_health_information_log":{"percentage_used":7,"media_errors":0}}`)
+	s := Reader{SysRoot: sys, ProcRoot: proc, SmartPfad: smart}.Read()
+	if *s.Drosselungen != 5 || *s.TaktProzent != 40 || *s.DateisystemFehler != 0 || *s.IOFehler != 2 {
+		t.Fatalf("%+v", s)
+	}
+	if !*s.WurzelSchreibgeschuetzt {
+		t.Fatal("Wurzel nicht als schreibgeschützt erkannt")
+	}
+	if s.SSD == nil || !s.SSD.Gesund || *s.SSD.VerschleissProzent != 7 || s.SSD.Geprueft == "" {
+		t.Fatalf("SSD: %+v", s.SSD)
+	}
+	// nothing available: nothing guessed
+	leer := Reader{SysRoot: t.TempDir(), ProcRoot: t.TempDir(), SmartPfad: "/nicht/da"}.Read()
+	if leer.Drosselungen != nil || leer.SSD != nil || leer.WurzelSchreibgeschuetzt != nil {
+		t.Fatalf("%+v", leer)
+	}
+}
+
+func TestSmartATA(t *testing.T) {
+	s := Smart([]byte(`{"smart_status":{"passed":false},"ata_smart_attributes":{"table":[
+		{"id":5,"value":100,"raw":{"value":4}},{"id":231,"value":85,"raw":{"value":85}},
+		{"id":197,"value":100,"raw":{"value":1}}]}}`))
+	if s == nil || s.Gesund || *s.VerschleissProzent != 15 || *s.Medienfehler != 5 {
+		t.Fatalf("%+v", s)
+	}
+	if Smart([]byte(`{"device":{}}`)) != nil {
+		t.Fatal("ohne Status kein Ergebnis")
+	}
+}

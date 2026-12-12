@@ -1,0 +1,22 @@
+#!/bin/sh
+# Schreibt den SMART-Bericht des Systemdatenträgers als JSON (infobildschirme-smart.service, als
+# root, ohne Netz). Der Agent liest nur die Datei; erst vollständig unter ihrem Namen.
+set -eu
+ziel="${INFOBILDSCHIRME_SMART_DIR:-/run/infobildschirme-smart}"
+geraet="$(smartctl --scan-open | awk 'NR==1 {print $1}')"
+case "$geraet" in
+  /dev/[a-z]*) ;;
+  *) echo "Kein Datenträger mit SMART gefunden" >&2; exit 1 ;;
+esac
+case "$geraet" in
+  *[!a-z0-9/]*) echo "Unerwarteter Gerätename" >&2; exit 1 ;;
+esac
+# smartctl meldet Warnungen über den Rückgabewert; der Bericht ist trotzdem gültig.
+smartctl -j -a "$geraet" > "$ziel/.neu.json" || true
+if [ ! -s "$ziel/.neu.json" ]; then
+  rm -f "$ziel/.neu.json"
+  echo "Kein SMART-Bericht" >&2
+  exit 1
+fi
+chmod 0644 "$ziel/.neu.json"
+mv -f "$ziel/.neu.json" "$ziel/smart.json"

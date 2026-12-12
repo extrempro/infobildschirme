@@ -66,6 +66,16 @@ interface Verbindung {
   /** Time of the last ping and the round trip of the last pong (latency, diagnosis). */
   pingAm?: number;
   latenzMs?: number;
+  /** A pong came for the last ping; the last 40 pings answered or not (packet loss). */
+  pongDa?: boolean;
+  pings?: boolean[];
+}
+
+/** Share of unanswered pings in percent (from 4 pings on), else undefined. */
+export function verlustProzent(pings: readonly boolean[] | undefined): number | undefined {
+  if (!pings || pings.length < 4) return undefined;
+  const verloren = pings.filter((p) => !p).length;
+  return Math.round((verloren / pings.length) * 1000) / 10;
 }
 
 function reject(socket: import('node:stream').Duplex, status: number, text: string) {
@@ -350,6 +360,9 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
           const messwerte = {
             ...n.messwerte,
             ...(v.latenzMs === undefined ? {} : { latenz_ms: v.latenzMs }),
+            ...(verlustProzent(v.pings) === undefined
+              ? {}
+              : { verlust_prozent: verlustProzent(v.pings) }),
             ...(n.messwerte.uhr_ms === undefined
               ? {}
               : { uhr_abweichung_s: uhrAbweichung(n.messwerte.uhr_ms, Date.now(), v.latenzMs) }),
@@ -381,6 +394,7 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
     });
     ws.on('pong', () => {
       if (v.pingAm !== undefined) v.latenzMs = Math.min(Date.now() - v.pingAm, 60_000);
+      v.pongDa = true;
     });
     ws.on('close', () => {
       if (verbindungen.get(playerId) === v) verbindungen.delete(playerId);
@@ -396,6 +410,11 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
         if (jetzt - v.zuletzt > timeoutMs)
           v.ws.close(SCHLIESSEN.zeitueberschreitung, 'Zeitüberschreitung');
         else if (v.ws.readyState === WebSocket.OPEN) {
+          // the previous ping is judged when the next one goes out
+          if (v.pingAm !== undefined) {
+            v.pings = [...(v.pings ?? []), v.pongDa === true].slice(-40);
+          }
+          v.pongDa = false;
           v.pingAm = jetzt;
           v.ws.ping();
         }

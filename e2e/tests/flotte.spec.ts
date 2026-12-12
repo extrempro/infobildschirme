@@ -11,6 +11,9 @@ test.describe('Flotte & Diagnose', () => {
     page,
     request,
   }, info) => {
+    // a term of a description list with exactly this text
+    const begriff = (text: string) =>
+      page.getByText(text, { exact: true }).and(page.getByRole('term'));
     await ssoLogin(page, 'it');
     await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
 
@@ -96,10 +99,15 @@ test.describe('Flotte & Diagnose', () => {
     );
     await expect(page.getByText('Temperatur · 24 Std.')).toBeVisible();
     // from 0.69.0: clock, display signal, last start (never connected: no values yet)
-    for (const feld of ['Uhr', 'Bildschirm-Signal', 'Letzter Start']) {
-      await expect(
-        page.getByRole('term').filter({ hasText: new RegExp(`^${feld}$`) }),
-      ).toBeVisible();
+    for (const feld of [
+      'Uhr',
+      'Bildschirm-Signal',
+      'Letzter Start',
+      'Drosselung durch Hitze',
+      'SSD',
+      'Datenträger und System',
+    ]) {
+      await expect(begriff(feld)).toBeVisible();
     }
     await expect(page.getByText('Keine Werte in diesem Zeitraum.').first()).toBeVisible();
     // reachability and 7-day view (from 0.70.0)
@@ -117,14 +125,26 @@ test.describe('Flotte & Diagnose', () => {
 
     await bereiche.getByRole('link', { name: 'Netzwerk' }).click();
     await expect(page.getByText('Zertifikat gültig bis')).toBeVisible();
+    for (const feld of [
+      'Paketverlust',
+      'Verbindungsabbrüche',
+      'Namensauflösung (DNS)',
+      'WLAN-Kanal',
+    ]) {
+      await expect(begriff(feld)).toBeVisible();
+    }
     await expectNoSeriousA11yViolations(page);
 
     await bereiche.getByRole('link', { name: 'Wiedergabe' }).click();
     await expect(page.getByText('Manifest auf dem Player')).toBeVisible();
-    for (const feld of ['Letzter Folienwechsel', 'Bildprüfung', 'Oberfläche seit dem Start']) {
-      await expect(
-        page.getByRole('term').filter({ hasText: new RegExp(`^${feld}$`) }),
-      ).toBeVisible();
+    for (const feld of [
+      'Letzter Folienwechsel',
+      'Bildprüfung',
+      'Oberfläche seit dem Start',
+      'Letzter Abgleich',
+      'Prüfsummenfehler',
+    ]) {
+      await expect(begriff(feld)).toBeVisible();
     }
     // „Update jetzt“ only with a released, waiting update (not reported here).
     await expect(page.getByRole('button', { name: /jetzt einspielen/ })).toHaveCount(0);

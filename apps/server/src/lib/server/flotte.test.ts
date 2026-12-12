@@ -389,3 +389,70 @@ describe('Gesundheit und Erreichbarkeit (ab 0.70.0)', () => {
     expect(e('neu_gestartet', { grund: 'watchdog' }).text).toContain('Watchdog');
   });
 });
+
+describe('Netz, Hardware und Sync (ab 0.71.0)', () => {
+  const mit = (m: Record<string, unknown>, over: Partial<FlotteRoh> = {}) =>
+    flotteZeile(roh({ messwerte: { ...roh().messwerte, ...m }, ...over }), now);
+  it('Hinweise ab den Grenzen', () => {
+    const z = mit({
+      verlust_prozent: 12.5,
+      verbindung: { abbrueche_24h: 6, dns_ok: false },
+      hardware: {
+        io_fehler: 2,
+        dateisystem_fehler: 1,
+        wurzel_schreibgeschuetzt: false,
+        ssd: { gesund: false, verschleiss_prozent: 85, medienfehler: 3 },
+      },
+      sync: { offen_dateien: 0, offen_bytes: 0, pruefsummenfehler: 1 },
+    });
+    expect(z.hinweise).toEqual(
+      expect.arrayContaining([
+        'Paketverlust 12,5 %',
+        '6 Verbindungsabbrüche in 24 Std.',
+        'Namensauflösung (DNS) fehlgeschlagen',
+        'SSD meldet Fehler (SMART)',
+        'SSD zu 85 % verschlissen',
+        'SSD: 3 Medienfehler',
+        '2 Lese-/Schreibfehler am Datenträger',
+        'Dateisystem meldet Fehler',
+        'System nicht schreibgeschützt',
+        '1 Datei mit falscher Prüfsumme verworfen',
+      ]),
+    );
+  });
+  it('unter den Grenzen keine Hinweise', () => {
+    const z = mit({
+      verlust_prozent: 2.5,
+      verbindung: { abbrueche_24h: 1, dns_ok: true, dns_ms: 8, wlan_kanal: 36, wlan_mhz: 5180 },
+      hardware: {
+        io_fehler: 0,
+        wurzel_schreibgeschuetzt: true,
+        ssd: { gesund: true, verschleiss_prozent: 10 },
+      },
+      sync: { offen_dateien: 0, offen_bytes: 0, pruefsummenfehler: 0 },
+    });
+    expect(z.hinweise.join()).not.toMatch(/Paketverlust|Abbrüche|DNS|SSD|Datenträger|Prüfsumme/);
+    expect(z.netzStand).toMatchObject({ wlanKanal: 36, dnsMs: 8 });
+  });
+  it('wartender Inhaltsstand über 24 Std.', () => {
+    const z = mit(
+      { manifest_version: 'b'.repeat(32) },
+      { manifest_seit: new Date(now - 30 * 3600_000) },
+    );
+    expect(z.neuerStandSeit).not.toBeNull();
+    expect(z.hinweise).toContain('Neuer Inhaltsstand seit über 24 Std. nicht übernommen');
+  });
+  it('Ereignisse', () => {
+    const e = (aktion: string, details: Record<string, unknown>) =>
+      ereignis({
+        zeit: new Date(now),
+        anzeigename: null,
+        modul: 'bildschirme',
+        aktion,
+        ergebnis: 'fehler',
+        details,
+      });
+    expect(e('gedrosselt', {}).text).toBe('CPU wegen Hitze gedrosselt');
+    expect(e('pruefsumme_falsch', { datei: 'abcdef012345' }).text).toContain('abcdef012345');
+  });
+});

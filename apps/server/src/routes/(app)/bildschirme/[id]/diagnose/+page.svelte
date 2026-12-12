@@ -16,6 +16,9 @@
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const z = $derived(data.zeile);
+  const zahlDe = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+  const mb = (b: number) =>
+    b >= 1e9 ? `${zahlDe(b / 1e9)} GB` : `${zahlDe(Math.max(b / 1e6, b > 0 ? 0.1 : 0))} MB`;
   const uhrText = (s: number) =>
     `${s > 0 ? '+' : s < 0 ? '−' : ''}${Math.abs(s).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s`;
 
@@ -164,6 +167,41 @@
           {zahl(z.temperatur, '°C')}
           <span class="sg-meta">Warnung über {v.temperaturGrenze} °C</span>
         </dd>
+        <dt>Drosselung durch Hitze</dt>
+        <dd>
+          {#if z.hardware?.drosselungen === null || z.hardware?.drosselungen === undefined}–{:else}
+            {zahlDe(z.hardware.drosselungen)}× seit dem Start
+            {#if z.hardware.taktProzent !== null}<span class="sg-meta">
+                Takt jetzt {zahlDe(z.hardware.taktProzent)} %
+              </span>{/if}
+          {/if}
+        </dd>
+        <dt>SSD</dt>
+        <dd>
+          {#if z.hardware?.ssd}
+            {@const s = z.hardware.ssd}
+            {#if s.gesund}In Ordnung{:else}<strong>Meldet Fehler (SMART)</strong>{/if}
+            <span class="sg-meta block">
+              {#if s.verschleissProzent !== null}Verschleiß {zahlDe(s.verschleissProzent)} % ·
+              {/if}{zahlDe(s.medienfehler ?? 0)} Medienfehler{#if s.geprueft}
+                · geprüft {datumZeit(s.geprueft)}{/if}
+            </span>
+          {:else}–{/if}
+        </dd>
+        <dt>Datenträger und System</dt>
+        <dd>
+          {#if z.hardware}
+            {@const hw = z.hardware}
+            {#if hw.ioFehler}<strong>{zahlDe(hw.ioFehler)} Lese-/Schreibfehler</strong> ·
+            {/if}{#if hw.dateisystemFehler}<strong>Dateisystem meldet Fehler</strong> ·
+            {/if}{#if hw.wurzelSchreibgeschuetzt === false}<strong>
+                nicht schreibgeschützt
+              </strong>{:else if hw.wurzelSchreibgeschuetzt}schreibgeschützt{:else}–{/if}
+            {#if !hw.ioFehler && !hw.dateisystemFehler}<span class="sg-meta">
+                keine Fehler
+              </span>{/if}
+          {:else}–{/if}
+        </dd>
         <dt>Speicher belegt</dt>
         <dd>{zahl(z.speicher, '%')} <span class="sg-meta">Warnung über 90 %</span></dd>
         <dt>Arbeitsspeicher</dt>
@@ -259,6 +297,37 @@
         </dd>
         <dt>Latenz zum Gateway</dt>
         <dd>{z.latenzMs === null ? '–' : `${Math.round(z.latenzMs)} ms`}</dd>
+        <dt>Paketverlust</dt>
+        <dd>
+          {#if z.verlustProzent === null}–{:else if z.verlustProzent > 5}<strong>
+              {zahlDe(z.verlustProzent)} %
+            </strong>{:else}{zahlDe(z.verlustProzent)} %{/if}
+          <span class="sg-meta">letzte 10 Minuten, Warnung über 5 %</span>
+        </dd>
+        <dt>Verbindungsabbrüche</dt>
+        <dd>
+          {#if z.netzStand}{zahlDe(z.netzStand.abbrueche24h)}
+            <span class="sg-meta">in 24 Std.</span>{:else}–{/if}
+        </dd>
+        <dt>Namensauflösung (DNS)</dt>
+        <dd>
+          {#if z.netzStand?.dnsOk === true}In Ordnung{#if z.netzStand.dnsMs !== null}
+              <span class="sg-meta">{zahlDe(z.netzStand.dnsMs)} ms</span>{/if}
+          {:else if z.netzStand?.dnsOk === false}<strong>Fehlgeschlagen</strong>
+            <span class="sg-meta">Der Player findet den Server nicht über seinen Namen.</span>
+          {:else}–{/if}
+        </dd>
+        <dt>WLAN-Kanal</dt>
+        <dd>
+          {#if z.netzStand?.wlanKanal}{z.netzStand.wlanKanal}
+            <span class="sg-meta">
+              {(z.netzStand.wlanMhz ?? 0) >= 5900
+                ? '6 GHz'
+                : (z.netzStand.wlanMhz ?? 0) >= 5000
+                  ? '5 GHz'
+                  : '2,4 GHz'}
+            </span>{:else}–{/if}
+        </dd>
         <dt>Signal (WLAN)</dt>
         <dd>
           {z.signal === null ? 'kein WLAN' : `${z.signal} dBm`}
@@ -334,7 +403,31 @@
           {:else}–{/if}
         </dd>
         <dt>Inhalte</dt>
-        <dd>{SYNC[z.sync]}</dd>
+        <dd>
+          {SYNC[z.sync]}{#if z.neuerStandSeit}<span class="sg-meta block">
+              neuer Stand seit {datumZeit(z.neuerStandSeit)}
+            </span>{/if}
+        </dd>
+        <dt>Letzter Abgleich</dt>
+        <dd>
+          {#if z.syncStand?.letzterAbgleich}{datumZeit(z.syncStand.letzterAbgleich)}{:else}–{/if}
+          {#if z.syncStand && z.syncStand.offenDateien > 0}<span class="sg-meta block">
+              noch {zahlDe(z.syncStand.offenDateien)}
+              {z.syncStand.offenDateien === 1 ? 'Datei' : 'Dateien'} ({mb(z.syncStand.offenBytes)})
+              zu laden
+            </span>{/if}
+        </dd>
+        <dt>Prüfsummenfehler</dt>
+        <dd>
+          {#if z.syncStand}
+            {#if z.syncStand.pruefsummenfehler}<strong>
+                {zahlDe(z.syncStand.pruefsummenfehler)} verworfen
+              </strong>{#if z.syncStand.letzterFehler}<span class="sg-meta">
+                  zuletzt <code>{z.syncStand.letzterFehler}…</code>
+                </span>{/if}{:else}keine{/if}
+            <span class="sg-meta block">seit dem Start</span>
+          {:else}–{/if}
+        </dd>
         <dt>Manifest auf dem Server</dt>
         <dd><code>{kurz(data.wiedergabe.manifestServer)}</code></dd>
         <dt>Manifest auf dem Player</dt>

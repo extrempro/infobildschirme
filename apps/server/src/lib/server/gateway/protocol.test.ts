@@ -98,3 +98,39 @@ describe('Heartbeat mit Gesundheit (ab 0.70.0)', () => {
     expect(parseEingehend(hb(m))).toBeNull();
   });
 });
+
+describe('Heartbeat mit Verbindung, Hardware und Sync (ab 0.71.0)', () => {
+  const gut = {
+    verbindung: { abbrueche_24h: 2, dns_ok: true, dns_ms: 12, wlan_kanal: 36, wlan_mhz: 5180 },
+    hardware: {
+      drosselungen: 3,
+      takt_prozent: 40.5,
+      dateisystem_fehler: 0,
+      io_fehler: 0,
+      wurzel_schreibgeschuetzt: true,
+      ssd: {
+        gesund: true,
+        verschleiss_prozent: 7,
+        medienfehler: 0,
+        geprueft: '2026-12-12T08:00:00Z',
+      },
+    },
+    sync: {
+      letzter_abgleich: '2026-12-12T08:00:00Z',
+      offen_dateien: 1,
+      offen_bytes: 2048,
+      pruefsummenfehler: 1,
+      letzter_fehler: 'abcdef012345',
+    },
+  };
+  it('nimmt gültige Angaben an', () => {
+    expect(parseEingehend(hb(gut))?.typ).toBe('heartbeat');
+  });
+  it.each([
+    { ...gut, verbindung: { abbrueche_24h: -1 } },
+    { ...gut, sync: { ...gut.sync, letzter_fehler: '../etc' } },
+    { ...gut, hardware: { ssd: { verschleiss_prozent: 3 } } },
+  ])('lehnt ungültige ab (%#)', (m) => {
+    expect(parseEingehend(hb(m))).toBeNull();
+  });
+});

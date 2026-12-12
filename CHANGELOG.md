@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.71.0] – 2026-12-12
+
+### Neu
+
+- **Diagnose Netz:** Paketverlust, Verbindungsabbrüche in 24 Stunden, Namensauflösung (DNS) und WLAN-Kanal.
+- **Diagnose Inhalte:** letzter Abgleich, was noch zu laden ist, verworfene Dateien mit falscher Prüfsumme und seit wann ein neuer Stand wartet.
+- **Diagnose Hardware:** Drosselung durch Hitze, Zustand und Verschleiß der SSD, Lese-/Schreib- und Dateisystemfehler, Schreibschutz des Systems.
+- Die Flotte weist auf Probleme in diesen Bereichen hin (Agent 0.71.0, neues Player-Image mit smartmontools und iw).
+
 ## [0.70.0] – 2026-12-12
 
 ### Neu

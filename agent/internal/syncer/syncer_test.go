@@ -161,6 +161,9 @@ func TestSyncDownloadsVerifiesAndActivates(t *testing.T) {
 	if s.ActiveVersion() != env.Version {
 		t.Fatalf("aktiv %q, erwartet %q", s.ActiveVersion(), env.Version)
 	}
+	if st := s.Stand(); st.OffenDateien != 0 || st.OffenBytes != 0 || st.LetzterAbgleich == nil {
+		t.Fatalf("Stand nach Abgleich: %+v", st)
+	}
 	f, mime, ok := s.OpenFile(video.sha)
 	if !ok || mime != "video/mp4" {
 		t.Fatalf("OpenFile: %v %q", ok, mime)
@@ -240,6 +243,10 @@ func TestSyncRejectsWrongChecksumAndKeepsOldManifest(t *testing.T) {
 	}
 	if exists(s, neu.sha) || exists(s, neu.sha+".part") {
 		t.Fatal("falsche Datei liegt noch da")
+	}
+	if st := s.Stand(); st.Pruefsummenfehler != 1 || st.LetzterFehler != neu.sha[:12] ||
+		st.OffenDateien != 1 || st.LetzterAbgleich == nil {
+		t.Fatalf("Stand: %+v", st)
 	}
 
 	// A file longer than announced is rejected as well.
