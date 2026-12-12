@@ -283,6 +283,19 @@ describe('Vorlagen im Manifest', () => {
     return b;
   }
 
+  it('lässt Vorlagen weg, deren Funktion im Bereich abgeschaltet ist (0.61.0)', () => {
+    const b = mitVorlagen();
+    const art = (x: Bestand) =>
+      manifestFuer(x.bildschirme[0]!, x).playlists[0]!.folien.map((f) =>
+        f.art === 'vorlage' ? f.vorlage : f.art,
+      );
+    expect(art(b)).toContain('fokus');
+    b.funktionen = { [ID(90)]: ['seiten'] };
+    expect(art(b)).not.toContain('fokus');
+    b.funktionen = { [ID(90)]: ['fokus'] };
+    expect(art(b)).toContain('fokus');
+  });
+
   it('automatische Auswahl: nächste Produktionen des Bildschirms nach Kriterien', () => {
     const b = mitVorlagen();
     const v = (e: Record<string, unknown>) => ({
@@ -794,6 +807,7 @@ describe('Manifest je Player-Version', () => {
       logo = qr,
       seiten = logo,
       wegweiser = seiten,
+      mitnutzung = wegweiser,
     ) => ({
       vorlagen,
       drehung,
@@ -809,6 +823,7 @@ describe('Manifest je Player-Version', () => {
       logo,
       seiten,
       wegweiser,
+      mitnutzung,
     });
     expect(k(null)).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.6.0')).toEqual(f(false, false, false, false, false));
@@ -840,7 +855,10 @@ describe('Manifest je Player-Version', () => {
     expect(k('infobildschirme-agent/0.54.0')).toEqual(
       f(true, true, true, true, true, true, true, true, true, true, true, true, true, false),
     );
-    expect(k('infobildschirme-agent/0.57.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/0.57.0')).toEqual(
+      f(true, true, true, true, true, true, true, true, true, true, true, true, true, true, false),
+    );
+    expect(k('infobildschirme-agent/0.61.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/1.0.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/dev')).toEqual(f(true, true, true, true, true));
   });

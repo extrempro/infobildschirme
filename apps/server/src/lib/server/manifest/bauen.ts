@@ -1,6 +1,7 @@
 // Builds the manifest of every active screen (spec 6.5, 6.7). Runs in the worker with the
 // jobs role, which reads all areas. A manifest gets a new version only when its content
 // changes; the database then notifies the gateway (trigger manifest_melden).
+import type { Funktion } from '../auth/rights.ts';
 import { createHash } from 'node:crypto';
 import {
   seiteAlleTermine,
@@ -107,6 +108,20 @@ interface PlaylistZeile {
   id: string;
   name: string;
   ausrichtung: 'quer' | 'hoch' | 'beides';
+  /** Area of the playlist (from 0.61.0); missing = the screen's area. */
+  bereich_id?: string;
+}
+
+/** Another area sharing a screen (from 0.61.0). */
+export interface MitnutzungBestand {
+  id: string;
+  bildschirm_id: string;
+  bereich_id: string;
+  playlist_id: string;
+  tage: number[];
+  von: string;
+  bis: string;
+  haeufigkeit: 2 | 3 | 5;
 }
 
 interface VorlageZeile {
@@ -228,6 +243,10 @@ export interface Bestand {
   seiten?: SeitenBestand;
   /** Wayfinding views of the screens (from 0.57.0); missing = none. */
   wegweiser?: WegweiserBestand;
+  /** Functions switched on per area (from 0.61.0); missing = all functions everywhere. */
+  funktionen?: Record<string, readonly string[]>;
+  /** Other areas sharing screens (from 0.61.0); missing = none. */
+  mitnutzung?: MitnutzungBestand[];
 }
 
 export interface DarstellungBestand {
@@ -295,10 +314,33 @@ export async function bestandLaden(
         AND (datum IS NULL OR datum >= (now() AT TIME ZONE '${ZEITZONE}')::date - 1)
       ORDER BY gruppe_id, datum NULLS FIRST, von NULLS FIRST, id`,
       );
-  const ids = [...new Set(eintraege.rows.map((e) => e.playlist_id))];
+  // Other areas sharing a screen (from 0.61.0); archived areas no longer run as guests.
+  const mitnutzung = nur
+    ? { rows: [] as MitnutzungBestand[] }
+    : await pool.query<MitnutzungBestand>(
+        `SELECT m.id, m.bildschirm_id, m.bereich_id, m.playlist_id, m.tage::int[] AS tage,
+                to_char(m.von, 'HH24:MI') AS von,
+                CASE WHEN m.bis = '00:00' THEN '24:00' ELSE to_char(m.bis, 'HH24:MI') END AS bis,
+                m.haeufigkeit
+           FROM bildschirm_mitnutzung m JOIN bereiche x ON x.id = m.bereich_id
+          WHERE x.archiviert_am IS NULL ORDER BY m.bildschirm_id, m.von, m.id`,
+      );
+  const ids = [
+    ...new Set([
+      ...eintraege.rows.map((e) => e.playlist_id),
+      ...mitnutzung.rows.map((m) => m.playlist_id),
+    ]),
+  ];
   const playlists = await pool.query<PlaylistZeile>(
-    'SELECT id, name, ausrichtung FROM playlists WHERE id = ANY ($1::uuid[]) ORDER BY id',
+    'SELECT id, name, ausrichtung, bereich_id FROM playlists WHERE id = ANY ($1::uuid[]) ORDER BY id',
     [ids],
+  );
+  const funktionen = Object.fromEntries(
+    (
+      await pool.query<{ id: string; funktionen: string[] }>(
+        'SELECT id, funktionen FROM bereiche WHERE archiviert_am IS NULL',
+      )
+    ).rows.map((x) => [x.id, x.funktionen]),
   );
   const folien = await pool.query<FolieZeile>(
     `SELECT pf.playlist_id, pf.position, f.id, f.art, f.dauer_ms, v.art AS art_variante, v.sha256, d.mime,
@@ -331,6 +373,8 @@ export async function bestandLaden(
   );
   return {
     wegweiser,
+    funktionen,
+    mitnutzung: mitnutzung.rows,
     bildschirme: bildschirme.rows,
     eintraege: eintraege.rows,
     playlists: playlists.rows,
@@ -778,6 +822,8 @@ export const AB_VERSION = {
   seiten: [0, 54, 0],
   /** Wayfinding view instead of the playlists (from 0.57.0) */
   wegweiser: [0, 57, 0],
+  /** Other areas sharing the screen (from 0.61.0) */
+  mitnutzung: [0, 61, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -905,12 +951,23 @@ export function manifestFuer(
       e.gruppe_id === b.gruppe_id &&
       (kann.eintragsarten || (e.art === 'standard' && e.modus === 'fest')),
   );
-  const ids = new Set(eintraege.map((e) => e.playlist_id));
+  // Functions per area (from 0.61.0): what is switched off is left out, the data stays.
+  const kannBereich = (bereichId: string, f: Funktion) =>
+    !bestand.funktionen || (bestand.funktionen[bereichId] ?? []).includes(f);
+  // Guests on this screen (from 0.61.0): their playlists come along, the player mixes them in.
+  const gaeste = kann.mitnutzung
+    ? (bestand.mitnutzung ?? []).filter((m) => m.bildschirm_id === b.id)
+    : [];
+  const ids = new Set([
+    ...eintraege.map((e) => e.playlist_id),
+    ...gaeste.map((m) => m.playlist_id),
+  ]);
   const dateien = new Map<string, Datei>();
   // Campaigns of the group in this orientation (spec 7.5); older players know none.
-  const kampagnen = kann.kampagnen
-    ? kampagnenFuer(b, bestand.kampagnen ?? [], bestand.spielplan)
-    : [];
+  const kampagnen =
+    kann.kampagnen && kannBereich(b.bereich_id, 'kampagnen')
+      ? kampagnenFuer(b, bestand.kampagnen ?? [], bestand.spielplan)
+      : [];
   const mitKampagne = new Set(kampagnen.map((k) => k.zeile.produktion_id));
   // Places only in playlists of standard entries; special programmes come first (spec 7.5).
   const standard = new Set(eintraege.filter((e) => e.art === 'standard').map((e) => e.playlist_id));
@@ -918,6 +975,7 @@ export function manifestFuer(
     .filter((p) => ids.has(p.id))
     .map((p) => {
       const passt = p.ausrichtung === 'beides' || p.ausrichtung === b.ausrichtung;
+      const pb = p.bereich_id ?? b.bereich_id;
       const medien: [number, Folie][] = bestand.folien
         .filter((f) => f.playlist_id === p.id && f.art_variante === b.ausrichtung)
         .flatMap((f) => {
@@ -939,7 +997,12 @@ export function manifestFuer(
       // Templates exist in both formats.
       // Older players know no templates: left out (they would be skipped anyway).
       const vorlagen: [number, Folie][] = bestand.vorlagen
-        .filter((v) => kann.vorlagen && v.playlist_id === p.id)
+        .filter(
+          (v) =>
+            kann.vorlagen &&
+            v.playlist_id === p.id &&
+            (v.vorlage === 'heute' || kannBereich(pb, v.vorlage as Funktion)),
+        )
         .flatMap((v) => {
           if (v.vorlage === 'auswahl') {
             return auswahlFolien(v, bestand.spielplan, b.anzeigegruppen, mitKampagne).map(
@@ -956,7 +1019,7 @@ export function manifestFuer(
         });
       // Pages: zones with media in the fitting version and live blocks (from 0.54.0).
       const seiten: [number, Folie][] = (bestand.seiten?.seiten ?? [])
-        .filter((z) => z.playlist_id === p.id)
+        .filter((z) => z.playlist_id === p.id && kannBereich(pb, 'seiten'))
         .flatMap((z) => {
           const f = seiteFolie(z, bestand.seiten!, b, dateien, kann);
           return f ? [[z.position, f] as [number, Folie]] : [];
@@ -987,7 +1050,7 @@ export function manifestFuer(
   // player that can show it (also the fallback screen uses it).
   const mitLogo = kann.logo && !!bestand.darstellung?.logo;
   const wegweiser =
-    kann.wegweiser && b.wegweiser_id && bestand.wegweiser
+    kann.wegweiser && b.wegweiser_id && bestand.wegweiser && kannBereich(b.bereich_id, 'wegweiser')
       ? wegweiserFuer(b.wegweiser_id, b.id, bestand.wegweiser)
       : null;
   // A wayfinding view may set its own shutdown time or none (from 0.58.0)
@@ -1052,6 +1115,18 @@ export function manifestFuer(
     ...(kampagnen.length > 0 ? { kampagnen: kampagnen.map((k) => k.manifest) } : {}),
     ...(update ? { update } : {}),
     ...(wegweiser ? { wegweiser } : {}),
+    ...(gaeste.length > 0
+      ? {
+          mitnutzung: gaeste.map((m) => ({
+            id: m.id,
+            playlist: m.playlist_id,
+            tage: m.tage,
+            von: m.von,
+            bis: m.bis,
+            haeufigkeit: m.haeufigkeit,
+          })),
+        }
+      : {}),
     ...(notfall
       ? {
           notfall: {

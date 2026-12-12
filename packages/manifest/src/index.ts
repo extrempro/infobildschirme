@@ -2,8 +2,10 @@
 // The server builds one manifest per screen; the player computes from it what plays now.
 import { istDatum, istUhrzeit, type Plan } from '@infobildschirme/schedule';
 import { z } from 'zod';
+import { mitnutzungSchema } from './mitnutzung.ts';
 
 export * from './kampagne.ts';
+export * from './mitnutzung.ts';
 export * from './seite.ts';
 export * from './wegweiser.ts';
 import { seiteFolieSchema } from './seite.ts';
@@ -411,6 +413,8 @@ export const manifestSchema = z
     update: umschlagSchema.optional(),
     /** Wayfinding view shown instead of the playlists (from 0.57.0). */
     wegweiser: wegweiserSchema.optional(),
+    /** Other areas sharing the screen (from 0.61.0); their playlists are in `playlists`. */
+    mitnutzung: z.array(mitnutzungSchema).max(20).optional(),
   })
   .superRefine((m, ctx) => {
     const dateien = new Set(m.dateien.map((d) => d.sha256));
@@ -439,6 +443,15 @@ export const manifestSchema = z
     if (playlists.size !== m.playlists.length) {
       ctx.addIssue({ code: 'custom', path: ['playlists'], message: 'Playlist doppelt' });
     }
+    (m.mitnutzung ?? []).forEach((x, i) => {
+      if (!playlists.has(x.playlist)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['mitnutzung', i, 'playlist'],
+          message: 'Playlist fehlt in „playlists“',
+        });
+      }
+    });
     m.playlists.forEach((p, i) =>
       p.folien.forEach((f, j) => {
         if (f.art === 'kampagne') {
