@@ -167,7 +167,7 @@ describe('manifestPruefen', () => {
     const plan = planAus(m);
     expect(plan.abschaltzeit?.spielstaetten).toEqual(orte);
     expect(plan.eintraege[0]).toMatchObject({ spielstaetten: orte });
-    expect(plan.vorstellungen[0]!.spielstaette).toBe('Spielstätte A');
+    expect(plan.vorstellungen?.[0]?.spielstaette).toBe('Spielstätte A');
     // a list is bounded and holds no empty names
     expect(() =>
       manifestPruefen({
