@@ -126,9 +126,19 @@ export async function logoUmrechnen(
       eingabe = await readFile(eingabe);
       const meta = await sharp(eingabe, { failOn: 'error' }).metadata();
       if (!meta.width || !meta.height) throw new Error('ohne Größe');
-      density = Math.min(2400, Math.max(1, (72 * LOGO_PX) / Math.max(meta.width, meta.height)));
+      // twice the size, so the logo stays sharp after cutting off its margin
+      density = Math.min(2400, Math.max(1, (2 * 72 * LOGO_PX) / Math.max(meta.width, meta.height)));
     }
-    const { data, info } = await sharp(eingabe, { failOn: 'error', density })
+    // Transparent (or single-colour) margins are cut off first, so every logo fills the height
+    // the templates give it (from 0.59.0). An image without such a margin stays as it is.
+    const gerendert = await sharp(eingabe, { failOn: 'error', density }).png().toBuffer();
+    let beschnitten = gerendert;
+    try {
+      beschnitten = await sharp(gerendert).trim({ threshold: 1 }).png().toBuffer();
+    } catch {
+      // nothing to cut off (e.g. a uniform image)
+    }
+    const { data, info } = await sharp(beschnitten)
       .resize(LOGO_PX, LOGO_PX, { fit: 'inside', withoutEnlargement: !svg })
       .webp({ lossless: true })
       .toBuffer({ resolveWithObject: true });
