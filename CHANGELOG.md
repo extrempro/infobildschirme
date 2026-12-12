@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.74.0] – 2026-12-12
+
+### Neu
+
+- **Rolle „Wegweiser schalten“** je Bereich: sieht nur die Wegweiser des Bereichs, schaltet Symbole von Hand (für alle oder einen Bildschirm) und pflegt ihre Zeitpläne – kein Anlegen, kein Aufbau, keine Abschaltzeit, keine Zuordnung, kein Löschen. Zuweisbar über Benutzer, Einladung und SSO-Gruppen; mit dieser Rolle allein zeigt das Menü nur „Wegweiser“.
+
 ## [0.73.0] – 2026-12-12
 
 ### Neu

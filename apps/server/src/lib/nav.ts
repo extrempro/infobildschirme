@@ -19,11 +19,14 @@ export interface NavRechte {
   kampagnen?: boolean;
   seiten?: boolean;
   wegweiser?: boolean;
+  /** Only the role „Wegweiser schalten“ (from 0.74.0): one main item, nothing else. */
+  nurWegweiser?: boolean;
 }
 
 export const MAX_HAUPTBEREICHE = 5;
 
 export function buildNav(rechte: NavRechte): NavItem[] {
+  if (rechte.nurWegweiser) return [{ href: '/inhalte/wegweiser', label: 'Wegweiser' }];
   const items: NavItem[] = [{ href: '/', label: 'Übersicht' }];
   if (rechte.bildschirme) {
     const sub: NavItem[] = [{ href: '/bildschirme', label: 'Liste' }];

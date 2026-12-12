@@ -9,6 +9,9 @@ import {
   rolleText,
   bereicheMit,
   hatFunktion,
+  nurSchalten,
+  schaltBereiche,
+  schaltKontext,
   type Bereich,
   type RollenZuweisung,
 } from './rights.ts';
@@ -157,5 +160,63 @@ describe('Funktionen je Bereich', () => {
     expect(hatFunktion(z, B.id, 'seiten')).toBe(false);
     const it = computeAccess([r('verwaltung', null)], ALLE, null);
     expect(bereicheMit(it, 'seiten')).toEqual([A.id, B.id]);
+  });
+});
+
+describe('Wegweiser schalten (0.74.0)', () => {
+  const W: Bereich = { ...B, funktionen: ['wegweiser'] };
+  const X: Bereich = { ...C, funktionen: ['wegweiser'] };
+  const BEREICHE = [A, W, X];
+
+  it('nur schalten: kein Bereich im Kontext, nur die Schalt-Bereiche mit Wegweiser', () => {
+    const z = computeAccess(
+      [r('wegweiser_schalten', W.id), r('wegweiser_schalten', A.id)],
+      BEREICHE,
+      null,
+    );
+    expect(z.bereiche).toEqual([]);
+    expect(z.kontext.bereiche).toEqual([]);
+    expect(darf(z, 'wegweiser')).toBe(true);
+    expect(darf(z, 'inhalte')).toBe(false);
+    expect(darf(z, 'bildschirme')).toBe(false);
+    // area A has no wayfinding function
+    expect(schaltBereiche(z)).toEqual([W.id]);
+    expect(schaltKontext(z)).toEqual({
+      bereiche: [],
+      voll: false,
+      standorte: [],
+      schalten: [W.id],
+    });
+    expect(nurSchalten(z)).toBe(true);
+  });
+
+  it('mit Redaktion: deren Bereich normal, der andere nur zum Schalten', () => {
+    const z = computeAccess(
+      [r('redaktion', W.id), r('wegweiser_schalten', W.id), r('wegweiser_schalten', X.id)],
+      BEREICHE,
+      null,
+    );
+    expect(schaltKontext(z)).toEqual({
+      bereiche: [W.id],
+      voll: false,
+      standorte: [],
+      schalten: [X.id],
+    });
+    expect(nurSchalten(z)).toBe(false);
+    // a chosen area in the header limits to the editor's area
+    const gewaehlt = computeAccess(
+      [r('redaktion', W.id), r('wegweiser_schalten', X.id)],
+      BEREICHE,
+      W.id,
+    );
+    expect(schaltBereiche(gewaehlt)).toEqual([]);
+  });
+
+  it('Verwaltung braucht keinen Schalt-Kontext; ohne Rolle darf niemand schalten', () => {
+    const it = computeAccess([r('verwaltung')], BEREICHE, null);
+    expect(schaltBereiche(it)).toEqual([]);
+    expect(darf(it, 'wegweiser')).toBe(true);
+    expect(darf(computeAccess([r('notfall', W.id)], BEREICHE, null), 'wegweiser')).toBe(false);
+    expect(nurSchalten(computeAccess([r('notfall', W.id)], BEREICHE, null))).toBe(false);
   });
 });

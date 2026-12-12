@@ -197,4 +197,59 @@ test.describe('Wegweiser', () => {
       .click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   });
+
+  test('Rolle „Wegweiser schalten“: nur Wegweiser, schalten und Zeitpläne (0.74.0)', async ({
+    page,
+  }) => {
+    await ssoLogin(page, 'redaktion');
+    const name = `Schalten ${rand()}`;
+    await page.goto('/inhalte/wegweiser/neu');
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    const bereich = page.getByRole('combobox', { name: 'Bereich' });
+    if (await bereich.count()) await bereich.selectOption({ label: 'Öffentlich' });
+    await page.getByRole('button', { name: 'Weiter zum Aufbau' }).click();
+    await toast(page, 'Wegweiser angelegt.');
+    const aufbau = page.url();
+    await page.context().clearCookies();
+
+    // the IT looks at the app as the role (read-only view)
+    await ssoLogin(page, 'it');
+    await page.goto('/verwaltung/ansicht');
+    const rolle = page.getByRole('region', { name: 'Als Rolle' });
+    await rolle.getByLabel('Rolle').selectOption({ label: 'Wegweiser schalten' });
+    await rolle.getByLabel('Bereich').selectOption({ label: 'Öffentlich' });
+    await rolle.getByRole('button', { name: 'Ansicht starten' }).click();
+
+    // the overview leads straight to the wayfinding views; the menu has nothing else
+    await expect(page).toHaveURL(/\/inhalte\/wegweiser$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Wegweiser' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Wegweiser anlegen' })).toHaveCount(0);
+    for (const n of ['Übersicht', 'Bildschirme', 'Inhalte', 'Zeitpläne', 'Verwaltung']) {
+      await expect(page.getByRole('link', { name: n, exact: true })).toHaveCount(0);
+    }
+    await expectNoSeriousA11yViolations(page);
+
+    await page.getByRole('link', { name }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Zeitpläne' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Aufbau bearbeiten' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Abschaltzeit' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Wegweiser löschen' })).toHaveCount(0);
+    await expect(
+      page.getByRole('navigation', { name: 'Pfad' }).getByRole('link', { name: 'Inhalte' }),
+    ).toHaveCount(0);
+    await expectNoSeriousA11yViolations(page);
+
+    // everything else is closed on the server
+    for (const pfad of [
+      aufbau,
+      '/inhalte/medien',
+      '/inhalte/playlists',
+      '/zeitplaene',
+      '/bildschirme',
+    ]) {
+      const r = await page.goto(pfad);
+      expect(r?.status(), pfad).toBe(403);
+    }
+  });
 });

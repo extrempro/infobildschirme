@@ -8,6 +8,11 @@ export interface DbContext {
   voll: boolean;
   /** Locations of the role „Bildschirme pflegen“: their screens, whatever the area. */
   standorte?: readonly string[];
+  /**
+   * Areas of the role „Wegweiser schalten“ (from 0.74.0): read wayfinding views there and
+   * switch them, nothing else (own setting, so the policies of other tables do not apply).
+   */
+  schalten?: readonly string[];
 }
 
 export const NO_ACCESS: DbContext = Object.freeze({
@@ -38,12 +43,13 @@ export async function withContext<T>(
 ): Promise<T> {
   const bereiche = toUuidArrayLiteral(ctx.bereiche);
   const standorte = toUuidArrayLiteral(ctx.standorte ?? []);
+  const schalten = toUuidArrayLiteral(ctx.schalten ?? []);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await client.query(
-      "SELECT set_config('app.bereiche', $1, true), set_config('app.voll', $2, true), set_config('app.standorte', $3, true)",
-      [bereiche, ctx.voll ? 'on' : 'off', standorte],
+      "SELECT set_config('app.bereiche', $1, true), set_config('app.voll', $2, true), set_config('app.standorte', $3, true), set_config('app.schalt_bereiche', $4, true)",
+      [bereiche, ctx.voll ? 'on' : 'off', standorte, schalten],
     );
     const result = await fn(client);
     await client.query('COMMIT');

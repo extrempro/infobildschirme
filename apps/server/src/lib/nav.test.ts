@@ -102,3 +102,16 @@ describe('gruppiert', () => {
     expect(gruppiert(nav.find((i) => i.label === 'Inhalte')!.sub!)).toEqual([]);
   });
 });
+
+describe('Wegweiser schalten (0.74.0)', () => {
+  it('nur ein Hauptbereich „Wegweiser“, keine Übersicht', () => {
+    const items = buildNav({
+      verwaltung: false,
+      bildschirme: false,
+      inhalte: false,
+      nurWegweiser: true,
+    });
+    expect(items).toEqual([{ href: '/inhalte/wegweiser', label: 'Wegweiser' }]);
+    expect(activeItem(items, '/inhalte/wegweiser/abc')?.label).toBe('Wegweiser');
+  });
+});

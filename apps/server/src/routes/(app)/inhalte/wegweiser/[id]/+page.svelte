@@ -67,7 +67,7 @@
 
 <Pfad
   teile={[
-    { text: 'Inhalte', href: '/inhalte' },
+    ...(data.nurSchalten ? [] : [{ text: 'Inhalte', href: '/inhalte' }]),
     { text: 'Wegweiser', href: '/inhalte/wegweiser' },
     { text: data.wegweiser.name },
   ]}
@@ -77,9 +77,11 @@
     <h1>{data.wegweiser.name}</h1>
     <p class="sg-meta">{data.wegweiser.kuerzel} · {data.wegweiser.bereich}</p>
   </div>
-  <a class="sg-btn sg-btn--secondary" href={`/inhalte/wegweiser/${data.wegweiser.id}/bearbeiten`}>
-    <Icon fuer="Aufbau bearbeiten" />Aufbau bearbeiten
-  </a>
+  {#if data.darfBearbeiten}
+    <a class="sg-btn sg-btn--secondary" href={`/inhalte/wegweiser/${data.wegweiser.id}/bearbeiten`}>
+      <Icon fuer="Aufbau bearbeiten" />Aufbau bearbeiten
+    </a>
+  {/if}
 </div>
 
 {#if fehler}
@@ -109,7 +111,11 @@
 
     {#if data.leer}
       <div class="sg-notice sg-notice--info">
-        <span>Noch keine Symbole. Lege sie unter „Aufbau bearbeiten“ an.</span>
+        <span>
+          Noch keine Symbole.{data.darfBearbeiten
+            ? ' Lege sie unter „Aufbau bearbeiten“ an.'
+            : ' Die Redaktion legt sie an.'}
+        </span>
       </div>
     {:else}
       <div class="tabelle-rahmen">
@@ -414,108 +420,111 @@
   {/if}
 </section>
 
-<section class="karte" aria-labelledby="abschaltzeit-titel">
-  <h2 id="abschaltzeit-titel">Abschaltzeit</h2>
-  <p class="sg-meta">
-    Gilt für alle Bildschirme, die diesen Wegweiser zeigen. Ein Notfall schaltet sie auch dann ein.
-  </p>
-  <form method="POST" action={aktion('abschaltzeit')} class="regel-form" use:enhance={behalten}>
-    <fieldset class="art">
-      <legend class="sg-field__label">Wann sind die Bildschirme aus?</legend>
-      <label class="haken">
-        <input type="radio" name="modus" value="gruppe" bind:group={abModus} />
-        Wie die Gruppe
-      </label>
-      {#if abModus === 'gruppe'}
-        <p class="sg-meta einrueck" data-testid="abschalt-gruppen">
-          {#if data.gruppen.length === 0}
-            Noch kein Bildschirm zeigt diesen Wegweiser.
-          {:else}
-            {#each data.gruppen as g, i (g.name)}{i > 0 ? ' · ' : ''}{g.name}: {g.text}{/each}
-          {/if}
-        </p>
-      {/if}
-      <label class="haken">
-        <input type="radio" name="modus" value="eigen" bind:group={abModus} />
-        Eigene Zeit
-      </label>
-      <label class="haken">
-        <input type="radio" name="modus" value="keine" bind:group={abModus} />
-        Keine Abschaltzeit (immer an)
-      </label>
-    </fieldset>
-    {#if abModus === 'eigen'}
-      <div class="zeiten">
-        <div class="sg-field" class:sg-field--error={abFeld === 'aus_ab'}>
-          <label class="sg-field__label" for="ab-aus">Aus ab</label>
-          <input
-            class="sg-field__input"
-            type="time"
-            id="ab-aus"
-            name="aus_ab"
-            required
-            value={abWerte.aus_ab || '23:00'}
-            aria-invalid={abFeld === 'aus_ab' ? 'true' : undefined}
-            aria-describedby={abFeld === 'aus_ab' ? 'fehler-ab-aus' : undefined}
-          />
-          {#if abFeld === 'aus_ab'}<span class="sg-field__hint" id="fehler-ab-aus">
-              {abForm?.fehler}
-            </span>{/if}
+{#if data.darfBearbeiten}
+  <section class="karte" aria-labelledby="abschaltzeit-titel">
+    <h2 id="abschaltzeit-titel">Abschaltzeit</h2>
+    <p class="sg-meta">
+      Gilt für alle Bildschirme, die diesen Wegweiser zeigen. Ein Notfall schaltet sie auch dann
+      ein.
+    </p>
+    <form method="POST" action={aktion('abschaltzeit')} class="regel-form" use:enhance={behalten}>
+      <fieldset class="art">
+        <legend class="sg-field__label">Wann sind die Bildschirme aus?</legend>
+        <label class="haken">
+          <input type="radio" name="modus" value="gruppe" bind:group={abModus} />
+          Wie die Gruppe
+        </label>
+        {#if abModus === 'gruppe'}
+          <p class="sg-meta einrueck" data-testid="abschalt-gruppen">
+            {#if data.gruppen.length === 0}
+              Noch kein Bildschirm zeigt diesen Wegweiser.
+            {:else}
+              {#each data.gruppen as g, i (g.name)}{i > 0 ? ' · ' : ''}{g.name}: {g.text}{/each}
+            {/if}
+          </p>
+        {/if}
+        <label class="haken">
+          <input type="radio" name="modus" value="eigen" bind:group={abModus} />
+          Eigene Zeit
+        </label>
+        <label class="haken">
+          <input type="radio" name="modus" value="keine" bind:group={abModus} />
+          Keine Abschaltzeit (immer an)
+        </label>
+      </fieldset>
+      {#if abModus === 'eigen'}
+        <div class="zeiten">
+          <div class="sg-field" class:sg-field--error={abFeld === 'aus_ab'}>
+            <label class="sg-field__label" for="ab-aus">Aus ab</label>
+            <input
+              class="sg-field__input"
+              type="time"
+              id="ab-aus"
+              name="aus_ab"
+              required
+              value={abWerte.aus_ab || '23:00'}
+              aria-invalid={abFeld === 'aus_ab' ? 'true' : undefined}
+              aria-describedby={abFeld === 'aus_ab' ? 'fehler-ab-aus' : undefined}
+            />
+            {#if abFeld === 'aus_ab'}<span class="sg-field__hint" id="fehler-ab-aus">
+                {abForm?.fehler}
+              </span>{/if}
+          </div>
+          <div class="sg-field" class:sg-field--error={abFeld === 'an_um'}>
+            <label class="sg-field__label" for="ab-an">An um</label>
+            <input
+              class="sg-field__input"
+              type="time"
+              id="ab-an"
+              name="an_um"
+              required
+              value={abWerte.an_um || '07:00'}
+              aria-invalid={abFeld === 'an_um' ? 'true' : undefined}
+              aria-describedby={abFeld === 'an_um' ? 'fehler-ab-an' : undefined}
+            />
+            {#if abFeld === 'an_um'}<span class="sg-field__hint" id="fehler-ab-an">
+                {abForm?.fehler}
+              </span>{/if}
+          </div>
         </div>
-        <div class="sg-field" class:sg-field--error={abFeld === 'an_um'}>
-          <label class="sg-field__label" for="ab-an">An um</label>
-          <input
-            class="sg-field__input"
-            type="time"
-            id="ab-an"
-            name="an_um"
-            required
-            value={abWerte.an_um || '07:00'}
-            aria-invalid={abFeld === 'an_um' ? 'true' : undefined}
-            aria-describedby={abFeld === 'an_um' ? 'fehler-ab-an' : undefined}
+        <label class="haken">
+          <input type="checkbox" name="wochenende" checked={abWerte.wochenende} />
+          Am Wochenende ganz aus
+        </label>
+        <label class="haken">
+          <input type="checkbox" name="verlaengern" bind:checked={abVerlaengern} />
+          Bei Vorstellungen an (ab Einlass bis 30 Minuten nach dem Ende)
+        </label>
+        {#if abVerlaengern}
+          <OrteWahl
+            id="ab-orte"
+            name="abschalt_spielstaette"
+            legende="Vorstellungen in"
+            orte={[...new Set([...data.spielstaetten, ...abWerte.spielstaetten])].sort()}
+            gewaehlt={abWerte.spielstaetten}
+            hinweis="Nur Vorstellungen dieser Spielstätten schalten die Bildschirme ein."
+            fehler={abFeld === 'abschalt_spielstaette' ? abForm?.fehler : null}
           />
-          {#if abFeld === 'an_um'}<span class="sg-field__hint" id="fehler-ab-an">
-              {abForm?.fehler}
-            </span>{/if}
+        {/if}
+      {:else if abModus === 'keine'}
+        <div class="sg-notice sg-notice--info">
+          <span>
+            Rund um die Uhr an kostet Strom und Lebensdauer; bei festen Bildern kann sich das Bild
+            je nach Display einbrennen.
+          </span>
         </div>
-      </div>
-      <label class="haken">
-        <input type="checkbox" name="wochenende" checked={abWerte.wochenende} />
-        Am Wochenende ganz aus
-      </label>
-      <label class="haken">
-        <input type="checkbox" name="verlaengern" bind:checked={abVerlaengern} />
-        Bei Vorstellungen an (ab Einlass bis 30 Minuten nach dem Ende)
-      </label>
-      {#if abVerlaengern}
-        <OrteWahl
-          id="ab-orte"
-          name="abschalt_spielstaette"
-          legende="Vorstellungen in"
-          orte={[...new Set([...data.spielstaetten, ...abWerte.spielstaetten])].sort()}
-          gewaehlt={abWerte.spielstaetten}
-          hinweis="Nur Vorstellungen dieser Spielstätten schalten die Bildschirme ein."
-          fehler={abFeld === 'abschalt_spielstaette' ? abForm?.fehler : null}
-        />
       {/if}
-    {:else if abModus === 'keine'}
-      <div class="sg-notice sg-notice--info">
-        <span>
-          Rund um die Uhr an kostet Strom und Lebensdauer; bei festen Bildern kann sich das Bild je
-          nach Display einbrennen.
-        </span>
+      {#if abForm && !abFeld}
+        <div class="sg-notice sg-notice--error" role="alert"><span>{abForm.fehler}</span></div>
+      {/if}
+      <div class="knoepfe">
+        <button class="sg-btn sg-btn--primary">
+          <Icon fuer="Abschaltzeit speichern" /> Abschaltzeit speichern
+        </button>
       </div>
-    {/if}
-    {#if abForm && !abFeld}
-      <div class="sg-notice sg-notice--error" role="alert"><span>{abForm.fehler}</span></div>
-    {/if}
-    <div class="knoepfe">
-      <button class="sg-btn sg-btn--primary">
-        <Icon fuer="Abschaltzeit speichern" /> Abschaltzeit speichern
-      </button>
-    </div>
-  </form>
-</section>
+    </form>
+  </section>
+{/if}
 
 <section class="karte" aria-labelledby="bildschirme-titel">
   <h2 id="bildschirme-titel">Bildschirme</h2>
@@ -541,17 +550,19 @@
   {/if}
 </section>
 
-<section class="karte" aria-labelledby="loeschen-titel">
-  <h2 id="loeschen-titel">Wegweiser löschen</h2>
-  <p class="sg-meta">Geht nur, wenn kein Bildschirm ihn mehr zeigt.</p>
-  <Bestaetigen
-    knopf="Wegweiser löschen"
-    titel="Wegweiser löschen?"
-    text={`„${data.wegweiser.name}“ mit allen Ebenen und Zeitplänen wird gelöscht.`}
-    bestaetigen="Löschen"
-    action="?/loeschen"
-  />
-</section>
+{#if data.darfBearbeiten}
+  <section class="karte" aria-labelledby="loeschen-titel">
+    <h2 id="loeschen-titel">Wegweiser löschen</h2>
+    <p class="sg-meta">Geht nur, wenn kein Bildschirm ihn mehr zeigt.</p>
+    <Bestaetigen
+      knopf="Wegweiser löschen"
+      titel="Wegweiser löschen?"
+      text={`„${data.wegweiser.name}“ mit allen Ebenen und Zeitplänen wird gelöscht.`}
+      bestaetigen="Löschen"
+      action="?/loeschen"
+    />
+  </section>
+{/if}
 
 <style>
   .zurueck {

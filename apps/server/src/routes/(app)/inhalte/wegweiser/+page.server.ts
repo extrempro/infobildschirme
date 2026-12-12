@@ -1,12 +1,13 @@
 import { bereicheMit } from '#lib/server/auth/rights.ts';
-import { mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
+import { mitSchaltKontext, requireRight } from '#lib/server/guard.ts';
 import { listWegweiser, symbolZustand, wegweiserKuerzel } from '#lib/server/wegweiser.ts';
 import type { PageServerLoad } from './$types';
 
 // Inhalte › Wegweiser (from 0.57.0): wayfinding views of the areas.
 export const load: PageServerLoad = async ({ locals }) => {
-  const a = requireRight(locals, 'inhalte');
-  const liste = await mitInhaltsKontext(a, (c) => listWegweiser(c));
+  // From 0.74.0 also the role „Wegweiser schalten“ (its areas only, no creating).
+  const a = requireRight(locals, 'wegweiser');
+  const liste = await mitSchaltKontext(a, (c) => listWegweiser(c));
   const wegweiser = liste.map((w) => {
     const symbole = w.ebenen.flatMap((e) => e.symbole);
     return {

@@ -2,7 +2,8 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { symbolAn, type Wegweiser } from '@infobildschirme/manifest';
 import { z } from 'zod';
 import { orteAusFormular } from '#lib/server/zeitplan-formular.ts';
-import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
+import { inhaltsBereiche, nurSchalten } from '#lib/server/auth/rights.ts';
+import { handelnd, mitInhaltsKontext, mitSchaltKontext, requireRight } from '#lib/server/guard.ts';
 import { InhaltFehler } from '#lib/server/inhalte.ts';
 import { SPIELPLAN_TAGE, VORSTELLUNG_OHNE_ENDE_STUNDEN } from '#lib/server/manifest/bauen.ts';
 import { wegweiserFuer, wegweiserLaden } from '#lib/server/manifest/wegweiser.ts';
@@ -40,9 +41,10 @@ function wegweiserId(params: { id: string }): string {
 }
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
-  const a = requireRight(locals, 'inhalte');
+  // From 0.74.0 also the role „Wegweiser schalten“: switching and schedules only.
+  const a = requireRight(locals, 'wegweiser');
   const id = wegweiserId(params);
-  const d = await mitInhaltsKontext(a, async (c) => {
+  const d = await mitSchaltKontext(a, async (c) => {
     const w = await getWegweiser(c, id);
     if (!w) return null;
     const bestand = await wegweiserLaden(
@@ -101,6 +103,9 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       name: w.name,
       bereich: w.bereich,
     },
+    // Layout, shutdown time and deleting: editors of the area only (else left out).
+    darfBearbeiten: inhaltsBereiche(a.zugriff).includes(w.bereich_id),
+    nurSchalten: nurSchalten(a.zugriff),
     bildschirme: w.bildschirme.map((b) => ({
       ...b,
       abweichungen: w.abweichungen.filter((x) => x.bildschirm_id === b.id).length,
@@ -145,6 +150,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   };
 };
 
+/** Editing (layout, shutdown time, deleting): editors of the area. */
 async function mit<T>(
   event: Parameters<Actions[string]>[0],
   fn: Parameters<typeof mitInhaltsKontext<T>>[1],
@@ -152,6 +158,20 @@ async function mit<T>(
   const a = requireRight(event.locals, 'inhalte');
   try {
     return { ok: true as const, wert: await mitInhaltsKontext(a, fn) };
+  } catch (err) {
+    if (err instanceof InhaltFehler) return { ok: false as const, fehler: err.message };
+    throw err;
+  }
+}
+
+/** Switching and schedules (from 0.74.0): editors and the role „Wegweiser schalten“. */
+async function schalt<T>(
+  event: Parameters<Actions[string]>[0],
+  fn: Parameters<typeof mitSchaltKontext<T>>[1],
+) {
+  const a = requireRight(event.locals, 'wegweiser');
+  try {
+    return { ok: true as const, wert: await mitSchaltKontext(a, fn) };
   } catch (err) {
     if (err instanceof InhaltFehler) return { ok: false as const, fehler: err.message };
     throw err;
@@ -168,8 +188,8 @@ export const actions: Actions = {
     if (!symbol.success || !wert.success || (b !== '' && !uuid.safeParse(b).success)) {
       return fail(400, { fehler: 'Unbekannte Schaltung.' });
     }
-    const a = requireRight(event.locals, 'inhalte');
-    const r = await mit(event, (c) =>
+    const a = requireRight(event.locals, 'wegweiser');
+    const r = await schalt(event, (c) =>
       schalten(c, id, symbol.data, wert.data, b || null, handelnd(a), clientIp(event)),
     );
     if (!r.ok) return fail(400, { fehler: r.fehler });
@@ -180,8 +200,8 @@ export const actions: Actions = {
     const id = wegweiserId(event.params);
     const b = uuid.safeParse((await event.request.formData()).get('bildschirm'));
     if (!b.success) return fail(400, { fehler: 'Wähle einen Bildschirm.' });
-    const a = requireRight(event.locals, 'inhalte');
-    const r = await mit(event, (c) => angleichen(c, id, b.data, handelnd(a), clientIp(event)));
+    const a = requireRight(event.locals, 'wegweiser');
+    const r = await schalt(event, (c) => angleichen(c, id, b.data, handelnd(a), clientIp(event)));
     if (!r.ok) return fail(400, { fehler: r.fehler });
     return { toast: 'Angeglichen. Der Bildschirm zeigt den Wegweiser wieder wie alle anderen.' };
   },
@@ -217,8 +237,8 @@ export const actions: Actions = {
       const i = g.error.issues[0]!;
       return fail(400, { form: 'regel', werte, feld: String(i.path[0] ?? ''), fehler: i.message });
     }
-    const a = requireRight(event.locals, 'inhalte');
-    const r = await mit(event, (c) =>
+    const a = requireRight(event.locals, 'wegweiser');
+    const r = await schalt(event, (c) =>
       addRegel(c, id, symbol.data, g.data, handelnd(a), clientIp(event)),
     );
     if (!r.ok) {
@@ -232,8 +252,10 @@ export const actions: Actions = {
     const id = wegweiserId(event.params);
     const regel = uuid.safeParse((await event.request.formData()).get('regel'));
     if (!regel.success) return fail(400, { fehler: 'Diesen Zeitplan gibt es nicht mehr.' });
-    const a = requireRight(event.locals, 'inhalte');
-    const r = await mit(event, (c) => deleteRegel(c, id, regel.data, handelnd(a), clientIp(event)));
+    const a = requireRight(event.locals, 'wegweiser');
+    const r = await schalt(event, (c) =>
+      deleteRegel(c, id, regel.data, handelnd(a), clientIp(event)),
+    );
     if (!r.ok) return fail(400, { fehler: r.fehler });
     return { toast: 'Zeitplan entfernt.' };
   },
