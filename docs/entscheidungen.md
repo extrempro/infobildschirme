@@ -699,3 +699,9 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Neustartgrund:** über Merker im Datenverzeichnis des Agents. Stromausfall und Absturz sind ohne zusätzliche Hardware nicht unterscheidbar und heißen gemeinsam „unerwartet“.
 - **Uhr-Abweichung** rechnet das Gateway gegen die eigene Uhr (halbe Latenz abgezogen); Hinweis ab 30 s.
 - **HDMI-Modell** nur mit eingeschränktem Zeichensatz; der Agent lässt andere Namen weg, damit der Heartbeat nicht am Schema scheitert.
+
+## 2026-12 – Diagnose 2a (0.70.0)
+
+- **Erreichbarkeit:** aus den vorhandenen Stichproben (alle 5 Minuten), Lücke ab 12 Minuten, gezählt ab Kopplung des aktiven Geräts; Hinweis in der Flotte unter 95 % in 7 Tagen, erst nach einem Tag Beobachtung. Keine neue Tabelle.
+- **Bildprüfung auf dem Player:** alle 10 Minuten über den vorhandenen Screenshot-Dienst; nur das Ergebnis geht an den Server (Datenschutz, Bandbreite). Schwarz: kein Feld eines 8×8-Rasters heller als 16/255. Hängt: neue Folie gemeldet, Bild gleich – oder 30 Minuten kein Wechsel bei mehreren Folien.
+- **Startgrund „Update“** nur, wenn nach dem Neustart eine andere Version läuft (ein gescheitertes Update hinterlässt sonst einen falschen Merker). **„Watchdog“** über den Boot-Status des Hardware-Watchdogs, wo der Treiber ihn liefert.

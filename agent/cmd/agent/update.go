@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"github.com/extrempro/infobildschirme/agent/internal/start"
 	"io"
 	"log"
 	"os"
@@ -84,6 +85,9 @@ func newUpdater(cfg *config.Config, sy *syncer.Syncer) *update.Updater {
 		Dir: cfg.UpdateDir, StatePath: filepath.Join(cfg.DataDir, "update-stand.json"),
 		Running: version.Version, HTTP: sy.HTTP, BaseURL: sy.BaseURL, Log: log.Printf,
 		Start: func(ctx context.Context) error {
+			// the next start reports „update“ (diagnosis, from 0.70.0)
+			// (counts only if a different version starts, see start.Begin)
+			start.Markers{Dir: cfg.DataDir}.UpdateStarted(version.Version)
 			// Writes the free partition and reboots; returns only when it failed.
 			return exec.CommandContext(ctx, "systemctl", "start", "infobildschirme-update.service").Run()
 		},

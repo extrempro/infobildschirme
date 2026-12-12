@@ -1,4 +1,10 @@
 <script lang="ts">
+  import {
+    bilderPruefen,
+    fehlerZaehlen,
+    quittieren,
+    stand as gesundheitStand,
+  } from './lib/gesundheit.ts';
   // Player UI (spec 3.3): asks the agent on localhost for status and manifest and works
   // out every second what to show. When the agent does not answer, the last state
   // keeps playing.
@@ -120,7 +126,13 @@
   );
 
   function melden() {
-    void lebenszeichen(zustand, stand).catch(() => undefined);
+    bilderPruefen(document.querySelectorAll('video'));
+    const g = gesundheitStand();
+    void lebenszeichen(zustand, stand, g)
+      .then((ok) => {
+        if (ok) quittieren(g);
+      })
+      .catch(() => undefined);
   }
 
   // Tell the agent at once when the state changes (display off at the shutdown time).
@@ -133,6 +145,7 @@
   });
 
   onMount(() => {
+    fehlerZaehlen();
     // The start screen (index.html) stays until the agent has answered once – or not:
     // then the fallback shows instead of an endless "Anzeige startet".
     void abfragen().finally(() => document.getElementById('start')?.remove());

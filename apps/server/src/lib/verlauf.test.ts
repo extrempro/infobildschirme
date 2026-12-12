@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { dauerText, kurve, luecken, stundenWerte } from './verlauf.ts';
+import {
+  dauerText,
+  erreichbarkeit,
+  kurve,
+  luecken,
+  stundenWerte,
+  tagesWerte,
+  verfuegbarkeit,
+} from './verlauf.ts';
 
 const t = (min: number) => new Date(Date.UTC(2027, 0, 13, 0, min));
 
@@ -103,5 +111,40 @@ describe('stundenWerte', () => {
 
   it('lässt Stichproben ohne Wert weg', () => {
     expect(stundenWerte([{ zeit: um(11, 9, 0), wert: null }], bis)).toEqual([]);
+  });
+});
+
+describe('Verfügbarkeit (ab 0.70.0)', () => {
+  const ab = new Date('2026-12-05T00:00:00Z');
+  const bis = new Date('2026-12-05T10:00:00Z');
+  // a sample every 5 minutes, except 2 hours without heartbeat (04:00–06:00)
+  const zeiten: Date[] = [];
+  for (let t = ab.getTime() + 300_000; t <= bis.getTime(); t += 300_000) {
+    const h = new Date(t).getUTCHours();
+    if (h >= 4 && h < 6) continue;
+    zeiten.push(new Date(t));
+  }
+  it('zählt nur Lücken über 12 Minuten', () => {
+    expect(verfuegbarkeit(zeiten, ab, bis)).toBeCloseTo(1 - 7_500_000 / 36_000_000, 3);
+    expect(verfuegbarkeit([], ab, bis)).toBe(0);
+    expect(verfuegbarkeit(zeiten, ab, new Date(ab.getTime() + 1_800_000))).toBeNull();
+  });
+  it('je Stunde, vor Beginn der Beobachtung leer', () => {
+    const e = erreichbarkeit(zeiten, ab, bis, 3600_000, new Date('2026-12-05T01:00:00Z'));
+    expect(e).toHaveLength(10);
+    expect(e[0]!.anteil).toBeNull();
+    expect(e[1]!.anteil).toBe(1);
+    expect(e[4]!.anteil).toBe(0);
+  });
+  it('Werte je Tag', () => {
+    const t = tagesWerte([
+      { zeit: new Date('2026-12-04T12:00:00Z'), wert: 40 },
+      { zeit: new Date('2026-12-05T12:00:00Z'), wert: 50 },
+      { zeit: new Date('2026-12-05T13:00:00Z'), wert: 60 },
+    ]);
+    expect(t.map((x) => [x.ab, x.mittel, x.max])).toEqual([
+      ['5.12.', 55, 60],
+      ['4.12.', 40, 40],
+    ]);
   });
 });

@@ -234,3 +234,61 @@ describe('Neustart im Protokoll (Migration 0042)', () => {
     ).resolves.toBeTruthy();
   });
 });
+
+describe('Gesundheit im Protokoll (Migration 0043)', () => {
+  const letzte = async (aktion: string) =>
+    (
+      await db.owner.query<{ ergebnis: string; details: Record<string, unknown> }>(
+        'SELECT ergebnis, details FROM audit_log WHERE aktion = $1 AND objekt = $2 ORDER BY id DESC',
+        [aktion, bildschirm],
+      )
+    ).rows;
+  const start = { grund: 'watchdog', zeit: '2026-12-03T08:00:00Z' };
+  const g = (ui: number, bild?: string) => ({
+    ui_neustarts: ui,
+    ui_fehler: 0,
+    bilder_verworfen: 0,
+    ...(bild ? { bild: { zustand: bild, geprueft: '2026-12-03T09:00:00Z' } } : {}),
+  });
+
+  it('Watchdog-Start als Fehler, Neustarts der Oberfläche und Bildwechsel', async () => {
+    await heartbeat({ start, gesundheit: g(0) });
+    expect((await letzte('neu_gestartet'))[0]).toMatchObject({
+      ergebnis: 'fehler',
+      details: { grund: 'watchdog' },
+    });
+    await heartbeat({ start, gesundheit: g(2, 'ok') });
+    await heartbeat({ start, gesundheit: g(2, 'ok') });
+    expect(await letzte('oberflaeche_neu_gestartet')).toHaveLength(1);
+    expect((await letzte('oberflaeche_neu_gestartet'))[0]!.details).toEqual({ anzahl: 2 });
+    expect(await letzte('bild_geprueft')).toHaveLength(0);
+    await heartbeat({ start, gesundheit: g(2, 'schwarz') });
+    await heartbeat({ start, gesundheit: g(2, 'schwarz') });
+    await heartbeat({ start, gesundheit: g(2, 'ok') });
+    const bild = await letzte('bild_geprueft');
+    expect(bild.map((b) => b.details.zustand)).toEqual(['ok', 'schwarz']);
+    expect(bild.map((b) => b.ergebnis)).toEqual(['ok', 'fehler']);
+  });
+});
+
+describe('Erreichbarkeit über 7 Tage (0.70.0)', () => {
+  it('rechnet Lücken über 12 Minuten wie die Diagnose', async () => {
+    await db.owner.query(
+      "UPDATE player SET gekoppelt_am = now() - interval '8 days' WHERE id = $1",
+      [player],
+    );
+    await db.owner.query('DELETE FROM player_messwerte WHERE bildschirm_id = $1', [bildschirm]);
+    // a sample every 5 minutes over 7 days, except one day (24 h) without
+    await db.owner.query(
+      `INSERT INTO player_messwerte (bildschirm_id, zeit)
+       SELECT $1, t FROM generate_series(now() - interval '7 days' + interval '1 minute', now(), interval '5 minutes') t
+        WHERE t NOT BETWEEN now() - interval '3 days' AND now() - interval '2 days'`,
+      [bildschirm],
+    );
+    const zeilen = await als([oeffentlich], (c) => listFlotte(c));
+    const z = zeilen.find((x) => x.id === bildschirm)!;
+    expect(z.verfuegbarkeit7).toBeGreaterThan(0.84);
+    expect(z.verfuegbarkeit7).toBeLessThan(0.86);
+    expect(z.hinweise.join()).toMatch(/erreichbar in 7 Tagen/);
+  });
+});

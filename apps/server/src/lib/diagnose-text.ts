@@ -4,4 +4,9 @@ export const START_GRUND: Record<string, string> = {
   sauber: 'Normaler Neustart',
   unerwartet: 'Unerwarteter Neustart (Absturz oder Stromausfall)',
   erststart: 'Erster Start',
+  update: 'Neustart nach Update',
+  watchdog: 'Neustart durch den Watchdog (System reagierte nicht)',
 };
+
+/** Result of the image check (agent from 0.70.0). */
+export const BILD_TEXT = { ok: 'In Ordnung', schwarz: 'Bild schwarz', haengt: 'Bild hängt' };

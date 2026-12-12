@@ -189,6 +189,7 @@ describe('Netz und Wiedergabe aus dem Heartbeat', () => {
       playlist: null,
       folie: null,
       folien: null,
+      folieSeit: null,
     });
   });
 
@@ -197,7 +198,13 @@ describe('Netz und Wiedergabe aus dem Heartbeat', () => {
       wiedergabeAus({
         wiedergabe: { zustand: 'playlist', playlist: 'Foyer', folie: 2, folien: 5 },
       }),
-    ).toEqual({ zustand: 'spielt eine Playlist', playlist: 'Foyer', folie: 2, folien: 5 });
+    ).toEqual({
+      zustand: 'spielt eine Playlist',
+      playlist: 'Foyer',
+      folie: 2,
+      folien: 5,
+      folieSeit: null,
+    });
   });
 });
 
@@ -339,5 +346,46 @@ describe('Uhr, HDMI und Start (ab 0.69.0)', () => {
     });
     expect(e).toMatchObject({ art: 'Gerät', fehler: true });
     expect(e.text).toContain('Unerwarteter Neustart');
+  });
+});
+
+describe('Gesundheit und Erreichbarkeit (ab 0.70.0)', () => {
+  const mit = (m: Record<string, unknown>, over: Partial<FlotteRoh> = {}) =>
+    flotteZeile(roh({ messwerte: { ...roh().messwerte, ...m }, ...over }), now);
+  it('Bildprüfung als Hinweis', () => {
+    const g = (zustand: string) => ({
+      gesundheit: {
+        ui_neustarts: 1,
+        ui_fehler: 0,
+        bilder_verworfen: 4,
+        bild: { zustand, geprueft: '2026-12-12T08:00:00Z' },
+      },
+    });
+    expect(mit(g('schwarz')).hinweise).toContain('Bild schwarz');
+    expect(mit(g('haengt')).hinweise).toContain('Bild hängt');
+    const ok = mit(g('ok'));
+    expect(ok.hinweise).not.toContain('Bild schwarz');
+    expect(ok.gesundheit).toMatchObject({ uiNeustarts: 1, bilderVerworfen: 4 });
+  });
+  it('Erreichbarkeit: Hinweis unter 95 % erst nach einem Tag', () => {
+    const z = mit({}, { gesamt_s: 7 * 86_400, ausfall_s: 7 * 86_400 * 0.1 });
+    expect(z.verfuegbarkeit7).toBeCloseTo(0.9);
+    expect(z.hinweise).toContain('Nur 90,0 % erreichbar in 7 Tagen');
+    expect(mit({}, { gesamt_s: 7200, ausfall_s: 3600 }).hinweise.join()).not.toMatch(/erreichbar/);
+    expect(mit({}, { gesamt_s: 1800, ausfall_s: 0 }).verfuegbarkeit7).toBeNull();
+  });
+  it('Ereignisse der Oberfläche und der Bildprüfung', () => {
+    const e = (aktion: string, details: Record<string, unknown>) =>
+      ereignis({
+        zeit: new Date(now),
+        anzeigename: null,
+        modul: 'bildschirme',
+        aktion,
+        ergebnis: 'fehler',
+        details,
+      });
+    expect(e('oberflaeche_neu_gestartet', { anzahl: 2 }).text).toContain('(2×)');
+    expect(e('bild_geprueft', { zustand: 'schwarz' }).text).toBe('Bild schwarz erkannt');
+    expect(e('neu_gestartet', { grund: 'watchdog' }).text).toContain('Watchdog');
   });
 });

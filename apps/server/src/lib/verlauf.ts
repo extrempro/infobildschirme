@@ -163,3 +163,82 @@ export function stundenWerte(punkte: readonly Stichprobe[], bis: Date): StundenW
       };
     });
 }
+
+/** Mean and maximum per day (Europe/Berlin), newest first: table of the 7-day view. */
+export function tagesWerte(punkte: readonly Stichprobe[]): StundenWert[] {
+  const gruppen = new Map<string, { erste: Date; werte: number[] }>();
+  for (const p of punkte) {
+    if (p.wert === null) continue;
+    const zeit = new Date(p.zeit);
+    const tag = BERLIN_TAG.format(zeit);
+    const g = gruppen.get(tag) ?? { erste: zeit, werte: [] };
+    g.werte.push(p.wert);
+    gruppen.set(tag, g);
+  }
+  return [...gruppen.entries()]
+    .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+    .map(([tag, g]) => ({
+      stunde: Number(tag.replaceAll('-', '')),
+      ab: BERLIN_DATUM.format(g.erste),
+      mittel: g.werte.reduce((s, x) => s + x, 0) / g.werte.length,
+      max: Math.max(...g.werte),
+    }));
+}
+
+/**
+ * Share of [ab, bis] with heartbeats: gaps longer than `grenzeMs` between samples, before the
+ * first and after the last count as unreachable (the SQL of the fleet does the same).
+ * Null if the window is shorter than an hour.
+ */
+export function verfuegbarkeit(
+  zeiten: readonly Date[],
+  ab: Date,
+  bis: Date,
+  grenzeMs = LUECKE_MS,
+): number | null {
+  if (bis.getTime() - ab.getTime() < 3600_000) return null;
+  return anteil(zeiten, ab, bis, grenzeMs);
+}
+
+function anteil(zeiten: readonly Date[], ab: Date, bis: Date, grenzeMs = LUECKE_MS): number {
+  const gesamt = bis.getTime() - ab.getTime();
+  const sortiert = zeiten
+    .map((z) => new Date(z).getTime())
+    .filter((t) => t > ab.getTime() && t <= bis.getTime())
+    .sort((a, b) => a - b);
+  let ausfall = 0;
+  let vorher = ab.getTime();
+  for (const t of [...sortiert, bis.getTime()]) {
+    if (t - vorher > grenzeMs) ausfall += t - vorher;
+    vorher = t;
+  }
+  return Math.max(0, Math.min(1, 1 - ausfall / gesamt));
+}
+
+export interface Erreichbar {
+  /** Start of the slot (hour or day). */
+  ab: Date;
+  /** Share reachable in the slot (0…1), null before observation began. */
+  anteil: number | null;
+}
+
+/** Reachability per slot of `slotMs` over [von, bis] (strip in the diagnosis). */
+export function erreichbarkeit(
+  zeiten: readonly Date[],
+  von: Date,
+  bis: Date,
+  slotMs: number,
+  beobachtetAb: Date,
+): Erreichbar[] {
+  const ergebnis: Erreichbar[] = [];
+  for (let t = von.getTime(); t < bis.getTime(); t += slotMs) {
+    const ab = new Date(Math.max(t, beobachtetAb.getTime()));
+    const ende = new Date(Math.min(t + slotMs, bis.getTime()));
+    if (ende.getTime() - ab.getTime() <= 0) {
+      ergebnis.push({ ab: new Date(t), anteil: null });
+      continue;
+    }
+    ergebnis.push({ ab: new Date(t), anteil: anteil(zeiten, ab, ende) });
+  }
+  return ergebnis;
+}
