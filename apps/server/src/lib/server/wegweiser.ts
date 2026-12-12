@@ -26,6 +26,8 @@ export const SEITE_TEXT: Record<Seite, string> = {
 };
 export const TAG_TEXT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] as const;
 export const MAX_EBENEN = 12;
+export const ABSCHALT_MODI = ['gruppe', 'eigen', 'keine'] as const;
+export type AbschaltModus = (typeof ABSCHALT_MODI)[number];
 
 export function wegweiserKuerzel(nummer: number): string {
   return `W-${String(nummer).padStart(2, '0')}`;
@@ -68,6 +70,12 @@ export interface WegweiserZeile {
   name: string;
   kopf_links: string | null;
   kopf_rechts: string | null;
+  /** Shutdown time (from 0.58.0): like the group, an own time or none (always on). */
+  abschalt_modus: AbschaltModus;
+  abschalt_von: string | null;
+  abschalt_bis: string | null;
+  abschalt_wochenende: boolean;
+  abschalt_verlaengern: boolean;
   ebenen: EbeneZeile[];
   /** Screens that show this wayfinding view. */
   bildschirme: { id: string; name: string; nummer: number }[];
@@ -107,7 +115,10 @@ export function symbolZustand(s: Pick<SymbolZeile, 'hand' | 'regeln'>): 'an' | '
 // ---------------------------------------------------------------- reading
 
 const SELECT = `
-  SELECT w.id, w.nummer, w.bereich_id, b.name AS bereich, w.name, w.kopf_links, w.kopf_rechts
+  SELECT w.id, w.nummer, w.bereich_id, b.name AS bereich, w.name, w.kopf_links, w.kopf_rechts,
+         w.abschalt_modus, to_char(w.abschalt_von, 'HH24:MI') AS abschalt_von,
+         to_char(w.abschalt_bis, 'HH24:MI') AS abschalt_bis, w.abschalt_wochenende,
+         w.abschalt_verlaengern
     FROM wegweiser w JOIN bereiche b ON b.id = w.bereich_id`;
 
 async function ergaenzen(
@@ -584,4 +595,56 @@ export async function setBildschirmWegweiser(
     ip,
   });
   return name;
+}
+
+// ---------------------------------------------------------------- shutdown time
+
+export type WegweiserAbschaltung =
+  | { modus: 'gruppe' | 'keine' }
+  | { modus: 'eigen'; aus_ab: string; an_um: string; wochenende: boolean; verlaengern: boolean };
+
+/** Text of the shutdown time, e.g. „aus 23:00–07:00, am Wochenende aus“. */
+export function abschaltText(a: {
+  aus_ab: string;
+  an_um: string;
+  wochenende: boolean;
+  verlaengern: boolean;
+}): string {
+  return [
+    `aus ${a.aus_ab}–${a.an_um}`,
+    ...(a.wochenende ? ['am Wochenende aus'] : []),
+    ...(a.verlaengern ? ['bei Vorstellungen an'] : []),
+  ].join(', ');
+}
+
+/** Sets the shutdown time of all screens that show the wayfinding view. */
+export async function setWegweiserAbschaltung(
+  c: PoolClient,
+  wegweiserId: string,
+  a: WegweiserAbschaltung,
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const w = await zeile(c, wegweiserId);
+  if (a.modus === 'eigen' && a.aus_ab === a.an_um) {
+    throw new InhaltFehler('„Aus ab“ und „An um“ müssen sich unterscheiden.');
+  }
+  const eigen = a.modus === 'eigen' ? a : null;
+  await c.query(
+    `UPDATE wegweiser SET abschalt_modus = $2, abschalt_von = $3, abschalt_bis = $4,
+            abschalt_wochenende = $5, abschalt_verlaengern = $6, geaendert_am = now()
+      WHERE id = $1`,
+    [
+      wegweiserId,
+      a.modus,
+      eigen?.aus_ab ?? null,
+      eigen?.an_um ?? null,
+      eigen?.wochenende ?? false,
+      eigen?.verlaengern ?? false,
+    ],
+  );
+  await protokoll(c, w, 'wegweiser_abschaltzeit', von, ip, {
+    modus: a.modus,
+    ...(eigen ? { zeit: abschaltText(eigen) } : {}),
+  });
 }

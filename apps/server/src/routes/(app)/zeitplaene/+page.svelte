@@ -49,6 +49,10 @@
   type Art = 'fest' | 'spielplan' | 'sonder';
   /** Chosen kind of a new entry per group. */
   let artWahl: Record<string, Art> = $state({});
+  // shutdown time per group: „keine“ (always on) or fixed times (explicit since 0.58.0)
+  let abschaltWahl: Record<string, 'keine' | 'zeit'> = $state({});
+  const abschaltModus = (g: { id: string; abschaltzeit: unknown }) =>
+    abschaltWahl[g.id] ?? (g.abschaltzeit ? 'zeit' : 'keine');
   $effect(() => {
     if (f?.form === 'eintrag' && werte && ['fest', 'spielplan', 'sonder'].includes(werte.art)) {
       artWahl[f.gruppe] = werte.art as Art;
@@ -447,43 +451,73 @@
     <h3>Abschaltzeit</h3>
     <form method="POST" action="?/abschaltzeit" class="formular-zeile" use:enhance novalidate>
       <input type="hidden" name="gruppe" value={g.id} />
-      <div class="sg-field" class:sg-field--error={fehlerBei(g.id, 'abschaltzeit', 'aus_ab')}>
-        <label class="sg-field__label" for={`aus-${g.id}`}>Aus ab</label>
-        <input
-          class="sg-field__input"
-          id={`aus-${g.id}`}
-          name="aus_ab"
-          type="time"
-          value={g.abschaltzeit?.aus_ab ?? ''}
-          aria-invalid={fehlerBei(g.id, 'abschaltzeit', 'aus_ab') ? 'true' : undefined}
-          aria-describedby={afehler ? `abschalt-fehler-${g.id}` : `abschalt-hinweis-${g.id}`}
-        />
-      </div>
-      <div class="sg-field" class:sg-field--error={fehlerBei(g.id, 'abschaltzeit', 'an_um')}>
-        <label class="sg-field__label" for={`an-${g.id}`}>An um</label>
-        <input
-          class="sg-field__input"
-          id={`an-${g.id}`}
-          name="an_um"
-          type="time"
-          value={g.abschaltzeit?.an_um ?? ''}
-          aria-invalid={fehlerBei(g.id, 'abschaltzeit', 'an_um') ? 'true' : undefined}
-          aria-describedby={afehler ? `abschalt-fehler-${g.id}` : `abschalt-hinweis-${g.id}`}
-        />
-      </div>
-      <label class="haken">
-        <input type="checkbox" name="wochenende" checked={g.abschaltzeit?.wochenende ?? false} />
-        Am Wochenende aus
-      </label>
-      <label class="haken">
-        <input type="checkbox" name="verlaengern" checked={g.abschaltzeit?.verlaengern ?? false} />
-        Bei Vorstellungen an
-      </label>
+      <fieldset class="abschalt-wahl">
+        <legend class="vh">Abschaltzeit für {g.name}</legend>
+        <label class="haken">
+          <input
+            type="radio"
+            name="modus"
+            value="keine"
+            checked={abschaltModus(g) === 'keine'}
+            onchange={() => (abschaltWahl[g.id] = 'keine')}
+          />
+          Keine Abschaltzeit (immer an)
+        </label>
+        <label class="haken">
+          <input
+            type="radio"
+            name="modus"
+            value="zeit"
+            checked={abschaltModus(g) === 'zeit'}
+            onchange={() => (abschaltWahl[g.id] = 'zeit')}
+          />
+          Aus zu festen Zeiten
+        </label>
+      </fieldset>
+      {#if abschaltModus(g) === 'zeit'}
+        <div class="sg-field" class:sg-field--error={fehlerBei(g.id, 'abschaltzeit', 'aus_ab')}>
+          <label class="sg-field__label" for={`aus-${g.id}`}>Aus ab</label>
+          <input
+            class="sg-field__input"
+            id={`aus-${g.id}`}
+            name="aus_ab"
+            type="time"
+            value={g.abschaltzeit?.aus_ab ?? ''}
+            aria-invalid={fehlerBei(g.id, 'abschaltzeit', 'aus_ab') ? 'true' : undefined}
+            aria-describedby={afehler ? `abschalt-fehler-${g.id}` : `abschalt-hinweis-${g.id}`}
+          />
+        </div>
+        <div class="sg-field" class:sg-field--error={fehlerBei(g.id, 'abschaltzeit', 'an_um')}>
+          <label class="sg-field__label" for={`an-${g.id}`}>An um</label>
+          <input
+            class="sg-field__input"
+            id={`an-${g.id}`}
+            name="an_um"
+            type="time"
+            value={g.abschaltzeit?.an_um ?? ''}
+            aria-invalid={fehlerBei(g.id, 'abschaltzeit', 'an_um') ? 'true' : undefined}
+            aria-describedby={afehler ? `abschalt-fehler-${g.id}` : `abschalt-hinweis-${g.id}`}
+          />
+        </div>
+        <label class="haken">
+          <input type="checkbox" name="wochenende" checked={g.abschaltzeit?.wochenende ?? false} />
+          Am Wochenende aus
+        </label>
+        <label class="haken">
+          <input
+            type="checkbox"
+            name="verlaengern"
+            checked={g.abschaltzeit?.verlaengern ?? false}
+          />
+          Bei Vorstellungen an
+        </label>
+      {/if}
       <button class="sg-btn sg-btn--secondary">Abschaltzeit speichern</button>
     </form>
     <p class="sg-meta" id={`abschalt-hinweis-${g.id}`}>
-      In der Abschaltzeit sind die Bildschirme aus. Beide Felder leer: keine Abschaltzeit. „Bei
-      Vorstellungen an“: ab Einlass bis 30 Minuten nach Vorstellungsende bleiben sie an.
+      In der Abschaltzeit sind die Bildschirme aus. „Bei Vorstellungen an“: ab Einlass bis 30
+      Minuten nach Vorstellungsende bleiben sie an. Ein Wegweiser kann eine eigene Abschaltzeit
+      haben.
     </p>
     {#if afehler}
       <div class="sg-notice sg-notice--error" role="alert" id={`abschalt-fehler-${g.id}`}>
@@ -494,6 +528,15 @@
 {/each}
 
 <style>
+  .abschalt-wahl {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    flex-basis: 100%;
+  }
   .abstand {
     margin-bottom: var(--space-4);
   }

@@ -144,6 +144,28 @@ test.describe('Wegweiser', () => {
       .first()
       .click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+
+    // shutdown time: like the group (shown), none, own
+    const ab = page.getByRole('region', { name: 'Abschaltzeit' });
+    await expect(ab.getByLabel('Wie die Gruppe')).toBeChecked();
+    await expect(ab.getByTestId('abschalt-gruppen')).toContainText('keine Abschaltzeit');
+    await ab.getByLabel('Keine Abschaltzeit (immer an)').check();
+    await expect(ab.getByText('kostet Strom und Lebensdauer')).toBeVisible();
+    await ab.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
+    await toast(page, 'immer an');
+    await ab.getByLabel('Eigene Zeit').check();
+    await ab.getByLabel('Aus ab').fill('23:00');
+    await ab.getByLabel('An um').fill('23:00');
+    await ab.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
+    await expect(ab.getByText('müssen sich unterscheiden')).toBeVisible();
+    await ab.getByLabel('An um').fill('06:30');
+    await ab.getByLabel('Am Wochenende ganz aus').check();
+    await ab.getByRole('button', { name: 'Abschaltzeit speichern' }).click();
+    await toast(page, 'Abschaltzeit gespeichert.');
+    await page.reload();
+    await expect(ab.getByLabel('Eigene Zeit')).toBeChecked();
+    await expect(ab.getByLabel('An um')).toHaveValue('06:30');
+    await expectNoSeriousA11yViolations(page);
     await page
       .getByRole('navigation', { name: 'Gilt für' })
       .getByRole('link', { name: bildschirm.name })

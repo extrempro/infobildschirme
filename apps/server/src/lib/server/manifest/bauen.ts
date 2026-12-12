@@ -11,7 +11,12 @@ import {
   seitenProduktionen,
   type SeitenBestand,
 } from './seiten.ts';
-import { wegweiserFuer, wegweiserLaden, type WegweiserBestand } from './wegweiser.ts';
+import {
+  wegweiserAbschaltung,
+  wegweiserFuer,
+  wegweiserLaden,
+  type WegweiserBestand,
+} from './wegweiser.ts';
 import {
   kampagnenPlaetze,
   kanonisch,
@@ -376,7 +381,8 @@ export async function bestandLaden(
     ).rows,
     vorstellungen:
       eintraege.rows.some((e) => e.modus === 'spielplan') ||
-      bildschirme.rows.some((b) => b.abschalt_verlaengern)
+      bildschirme.rows.some((b) => b.abschalt_verlaengern) ||
+      wegweiser.wegweiser.some((w) => w.abschalt_modus === 'eigen' && w.abschalt_verlaengern)
         ? await vorstellungenLaden(pool)
         : [],
   };
@@ -984,6 +990,20 @@ export function manifestFuer(
     kann.wegweiser && b.wegweiser_id && bestand.wegweiser
       ? wegweiserFuer(b.wegweiser_id, b.id, bestand.wegweiser)
       : null;
+  // A wayfinding view may set its own shutdown time or none (from 0.58.0)
+  const eigen =
+    wegweiser && b.wegweiser_id && bestand.wegweiser
+      ? wegweiserAbschaltung(b.wegweiser_id, bestand.wegweiser)
+      : null;
+  const ab =
+    eigen === 'keine'
+      ? { von: null, bis: null, wochenende: false, verlaengern: false }
+      : (eigen ?? {
+          von: b.abschalt_von,
+          bis: b.abschalt_bis,
+          wochenende: b.abschalt_wochenende,
+          verlaengern: b.abschalt_verlaengern,
+        });
   const darstellung =
     kann.darstellung && (spielplan || mitLogo || wegweiser)
       ? darstellungFuer(bestand.darstellung, dateien, kann.qr, kann.logo)
@@ -992,7 +1012,7 @@ export function manifestFuer(
   // player decides whether it is newer than its own.
   const update = kann.update ? (zielFuer(bestand.updates, b.update_ring)?.umschlag ?? null) : null;
   const notfall = kann.notfall ? notfallFuer(b, bestand.notfaelle ?? []) : null;
-  const verlaengern = kann.eintragsarten && b.abschalt_verlaengern;
+  const verlaengern = kann.eintragsarten && ab.verlaengern;
   const ausnahmen = kann.ausnahmen ? ausnahmenFuer(b, bestand.ausnahmen ?? []) : [];
   const vorstellungen =
     kann.eintragsarten && (verlaengern || eintraege.some((e) => e.modus === 'spielplan'))
@@ -1014,11 +1034,11 @@ export function manifestFuer(
     // Players 0.47.0–0.52.0 require the field (zones per group, removed in 0.53.0).
     layout: LAYOUT_VOLLBILD,
     abschaltzeit:
-      b.abschalt_von && b.abschalt_bis
+      ab.von && ab.bis
         ? {
-            aus_ab: b.abschalt_von,
-            an_um: b.abschalt_bis,
-            wochenende: b.abschalt_wochenende,
+            aus_ab: ab.von,
+            an_um: ab.bis,
+            wochenende: ab.wochenende,
             ...(verlaengern ? { verlaengern: true } : {}),
           }
         : null,

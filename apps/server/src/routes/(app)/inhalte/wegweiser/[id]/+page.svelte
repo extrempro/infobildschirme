@@ -17,9 +17,20 @@
     if (page.url.searchParams.has('gespeichert')) toast.show('Aufbau gespeichert.');
   });
 
-  const regelForm = $derived(form && 'form' in form && form.form === 'regel' ? form : null);
+  const regelForm = $derived(
+    form && 'form' in form && form.form === 'regel' && 'werte' in form && form.werte
+      ? { ...form, werte: form.werte }
+      : null,
+  );
   const feld = $derived(regelForm?.feld ?? null);
-  const fehler = $derived(form && 'fehler' in form && !regelForm ? form.fehler : null);
+  const abForm = $derived(form && 'form' in form && form.form === 'abschaltzeit' ? form : null);
+  const abFeld = $derived(abForm?.feld ?? null);
+  const fehler = $derived(form && 'fehler' in form && !regelForm && !abForm ? form.fehler : null);
+  // svelte-ignore state_referenced_locally
+  let abModus = $state(data.abschaltung.modus);
+  const abWerte = $derived(
+    (abForm && 'abWerte' in abForm ? abForm.abWerte : undefined) ?? data.abschaltung,
+  );
   // svelte-ignore state_referenced_locally
   let art = $state(regelForm?.werte.art === 'vorstellung' ? 'vorstellung' : 'zeit');
   let zeitplanOffen = $state(false);
@@ -400,6 +411,96 @@
   {/if}
 </section>
 
+<section class="karte" aria-labelledby="abschaltzeit-titel">
+  <h2 id="abschaltzeit-titel">Abschaltzeit</h2>
+  <p class="sg-meta">
+    Gilt für alle Bildschirme, die diesen Wegweiser zeigen. Ein Notfall schaltet sie auch dann ein.
+  </p>
+  <form method="POST" action={aktion('abschaltzeit')} class="regel-form" use:enhance>
+    <fieldset class="art">
+      <legend class="sg-field__label">Wann sind die Bildschirme aus?</legend>
+      <label class="haken">
+        <input type="radio" name="modus" value="gruppe" bind:group={abModus} />
+        Wie die Gruppe
+      </label>
+      {#if abModus === 'gruppe'}
+        <p class="sg-meta einrueck" data-testid="abschalt-gruppen">
+          {#if data.gruppen.length === 0}
+            Noch kein Bildschirm zeigt diesen Wegweiser.
+          {:else}
+            {#each data.gruppen as g, i (g.name)}{i > 0 ? ' · ' : ''}{g.name}: {g.text}{/each}
+          {/if}
+        </p>
+      {/if}
+      <label class="haken">
+        <input type="radio" name="modus" value="eigen" bind:group={abModus} />
+        Eigene Zeit
+      </label>
+      <label class="haken">
+        <input type="radio" name="modus" value="keine" bind:group={abModus} />
+        Keine Abschaltzeit (immer an)
+      </label>
+    </fieldset>
+    {#if abModus === 'eigen'}
+      <div class="zeiten">
+        <div class="sg-field" class:sg-field--error={abFeld === 'aus_ab'}>
+          <label class="sg-field__label" for="ab-aus">Aus ab</label>
+          <input
+            class="sg-field__input"
+            type="time"
+            id="ab-aus"
+            name="aus_ab"
+            required
+            value={abWerte.aus_ab || '23:00'}
+            aria-invalid={abFeld === 'aus_ab' ? 'true' : undefined}
+            aria-describedby={abFeld === 'aus_ab' ? 'fehler-ab-aus' : undefined}
+          />
+          {#if abFeld === 'aus_ab'}<span class="sg-field__hint" id="fehler-ab-aus">
+              {abForm?.fehler}
+            </span>{/if}
+        </div>
+        <div class="sg-field" class:sg-field--error={abFeld === 'an_um'}>
+          <label class="sg-field__label" for="ab-an">An um</label>
+          <input
+            class="sg-field__input"
+            type="time"
+            id="ab-an"
+            name="an_um"
+            required
+            value={abWerte.an_um || '07:00'}
+            aria-invalid={abFeld === 'an_um' ? 'true' : undefined}
+            aria-describedby={abFeld === 'an_um' ? 'fehler-ab-an' : undefined}
+          />
+          {#if abFeld === 'an_um'}<span class="sg-field__hint" id="fehler-ab-an">
+              {abForm?.fehler}
+            </span>{/if}
+        </div>
+      </div>
+      <label class="haken">
+        <input type="checkbox" name="wochenende" checked={abWerte.wochenende} />
+        Am Wochenende ganz aus
+      </label>
+      <label class="haken">
+        <input type="checkbox" name="verlaengern" checked={abWerte.verlaengern} />
+        Bei Vorstellungen an (ab Einlass bis 30 Minuten nach dem Ende)
+      </label>
+    {:else if abModus === 'keine'}
+      <div class="sg-notice sg-notice--info">
+        <span>
+          Rund um die Uhr an kostet Strom und Lebensdauer; bei festen Bildern kann sich das Bild je
+          nach Display einbrennen.
+        </span>
+      </div>
+    {/if}
+    {#if abForm && !abFeld}
+      <div class="sg-notice sg-notice--error" role="alert"><span>{abForm.fehler}</span></div>
+    {/if}
+    <div class="knoepfe">
+      <button class="sg-btn sg-btn--primary">Abschaltzeit speichern</button>
+    </div>
+  </form>
+</section>
+
 <section class="karte" aria-labelledby="bildschirme-titel">
   <h2 id="bildschirme-titel">Bildschirme</h2>
   {#if data.bildschirme.length === 0}
@@ -577,6 +678,9 @@
   }
   .fehler {
     margin: 0;
+  }
+  .einrueck {
+    margin: 0 0 var(--space-2) var(--space-6);
   }
   .knoepfe {
     display: flex;

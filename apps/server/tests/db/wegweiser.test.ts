@@ -14,6 +14,7 @@ import {
   listWegweiser,
   schalten,
   setBildschirmWegweiser,
+  setWegweiserAbschaltung,
   updateAufbau,
   type Aufbau,
 } from '../../src/lib/server/wegweiser.ts';
@@ -263,5 +264,60 @@ describe('Wegweiser', () => {
       'wegweiser_regel_angelegt',
       'wegweiser_regel_geloescht',
     ]);
+  });
+  it('Abschaltzeit: wie die Gruppe, eigene oder keine', async () => {
+    const w = await inA((c) => createWegweiser(c, a, 'Nachtfoyer', red, null));
+    await voll((c) => setBildschirmWegweiser(c, bildschirm1, w.id, red, null));
+    await db.owner.query(
+      `UPDATE gruppen SET abschalt_von = '22:00', abschalt_bis = '07:00'
+        WHERE id = (SELECT gruppe_id FROM bildschirme WHERE id = $1)`,
+      [bildschirm1],
+    );
+    const zeit = async (version = 'infobildschirme-agent/0.58.0') => {
+      const bestand = await bestandLaden(db.jobsPool);
+      const b = {
+        ...bestand.bildschirme.find((x) => x.id === bildschirm1)!,
+        player_version: version,
+      };
+      return manifestFuer(b, bestand).abschaltzeit;
+    };
+    expect(await zeit()).toMatchObject({ aus_ab: '22:00', an_um: '07:00' });
+    await inA((c) => setWegweiserAbschaltung(c, w.id, { modus: 'keine' }, red, null));
+    expect(await zeit()).toBeNull();
+    await expect(
+      inA((c) =>
+        setWegweiserAbschaltung(
+          c,
+          w.id,
+          {
+            modus: 'eigen',
+            aus_ab: '23:00',
+            an_um: '23:00',
+            wochenende: false,
+            verlaengern: false,
+          },
+          red,
+          null,
+        ),
+      ),
+    ).rejects.toThrow(InhaltFehler);
+    await inA((c) =>
+      setWegweiserAbschaltung(
+        c,
+        w.id,
+        { modus: 'eigen', aus_ab: '23:30', an_um: '06:00', wochenende: true, verlaengern: false },
+        red,
+        null,
+      ),
+    );
+    expect(await zeit()).toEqual({ aus_ab: '23:30', an_um: '06:00', wochenende: true });
+    // older players without wayfinding view keep the group's time
+    expect(await zeit('infobildschirme-agent/0.56.0')).toMatchObject({ aus_ab: '22:00' });
+    expect((await inA((c) => getWegweiser(c, w.id)))!.abschalt_modus).toBe('eigen');
+    // other areas cannot change it
+    await expect(
+      inB((c) => setWegweiserAbschaltung(c, w.id, { modus: 'keine' }, red, null)),
+    ).rejects.toThrow(InhaltFehler);
+    await voll((c) => setBildschirmWegweiser(c, bildschirm1, null, red, null));
   });
 });

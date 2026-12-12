@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Self-drawn pictograms of the wayfinding view (simple line drawings, no external
-  // icon set). Off: faded and struck through, so the state never depends on colour only.
+  // Self-drawn line pictograms of the wayfinding view (from 0.58.0 in the style of the house
+  // signs: black lines on white, no background). Off: faded and struck through, so the state
+  // never depends on colour only.
   import type { Symbol } from '@infobildschirme/manifest';
 
   let { art, an }: { art: Symbol; an: boolean } = $props();
@@ -24,29 +25,32 @@
   data-an={an}
 >
   <svg viewBox="0 0 100 100" aria-hidden="true">
-    <rect class="grund" x="2" y="2" width="96" height="96" rx="14" />
     <g class="linie">
       {#if art === 'garderobe'}
-        <path d="M50 30 a7 7 0 1 1 7 7 c-4 0 -7 3 -7 6 v3 L18 68 h64 L50 46" />
+        <!-- hanger -->
+        <path d="M43 24 a7 7 0 1 1 7 7 v8" />
+        <path d="M50 39 C30 39 14 52 12 68 q-1 4 3 4 h70 q4 0 3 -4 C86 52 70 39 50 39 Z" />
       {:else if art === 'gastronomie'}
-        <path d="M34 20 v24 M26 20 v16 a8 8 0 0 0 16 0 v-16 M34 44 v36" />
-        <path d="M66 80 v-60 c-9 6 -12 18 -12 30 h12" />
+        <!-- fork and knife -->
+        <path d="M28 16 v26 q0 8 8 8 h0 q8 0 8 -8 v-26 M36 16 v70" />
+        <path d="M68 86 v-70 q-12 4 -12 30 v12 h12" />
       {:else if art === 'bar'}
-        <path d="M24 22 h52 L50 52 Z M50 52 v24 M36 78 h28" />
+        <!-- wine glass -->
+        <path d="M37 14 h26 q5 14 4 24 q-2 16 -17 16 q-15 0 -17 -16 q-1 -10 4 -24 Z" />
+        <path d="M33 36 h34 M50 54 v28 M37 84 h26" />
       {:else if art === 'information'}
-        <circle cx="50" cy="50" r="32" />
-        <path d="M50 44 v22" />
-        <circle class="punkt" cx="50" cy="33" r="3.5" />
+        <circle cx="50" cy="50" r="36" />
+        <path d="M50 46 v24" />
+        <circle class="punkt" cx="50" cy="33" r="4" />
       {:else if art === 'wc'}
-        <circle class="punkt" cx="32" cy="24" r="6" />
-        <path d="M24 36 h16 v20 h-3 v24 h-10 v-24 h-3 Z" />
-        <circle class="punkt" cx="68" cy="24" r="6" />
-        <path d="M62 36 h12 l8 26 h-8 v18 h-12 v-18 h-8 Z" />
-        <path d="M50 20 v62" />
+        <circle class="punkt" cx="31" cy="22" r="6" />
+        <path d="M24 34 h14 v22 M24 34 v22 M27 56 v26 M35 56 v26" />
+        <circle class="punkt" cx="69" cy="22" r="6" />
+        <path d="M63 34 h12 l7 28 h-26 Z M65 62 v20 M73 62 v20" />
+        <path d="M50 14 v72" />
       {:else if art === 'aufzug'}
-        <rect x="24" y="16" width="52" height="68" rx="4" />
-        <path class="voll" d="M50 26 l9 12 h-18 Z M50 74 l9 -12 h-18 Z" />
-        <path d="M50 44 v12" />
+        <rect x="22" y="12" width="56" height="76" rx="4" />
+        <path class="punkt" d="M50 24 l10 13 h-20 Z M50 76 l10 -13 h-20 Z" />
       {/if}
     </g>
     {#if !an}<line class="strich" x1="10" y1="90" x2="90" y2="10" />{/if}
@@ -64,27 +68,23 @@
     width: 100%;
     height: 100%;
   }
-  .grund {
-    fill: var(--screen-ink);
-  }
   .linie {
     fill: none;
-    stroke: var(--screen-ground);
-    stroke-width: 6;
+    stroke: var(--screen-ink);
+    stroke-width: 5;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .punkt,
-  .voll {
-    fill: var(--screen-ground);
+  .punkt {
+    fill: var(--screen-ink);
     stroke: none;
   }
-  .aus .grund {
-    opacity: 0.35;
+  .aus .linie {
+    opacity: 0.3;
   }
   .strich {
     stroke: var(--screen-emergency);
-    stroke-width: 9;
+    stroke-width: 7;
     stroke-linecap: round;
   }
 </style>
