@@ -40,3 +40,24 @@ describe('Heartbeat mit Netz und Wiedergabe', () => {
     expect(parseEingehend(hb({ wiedergabe: { zustand: 'wegweiser' } }))).not.toBeNull();
   });
 });
+
+describe('Heartbeat mit Start, Uhr und HDMI (ab 0.69.0)', () => {
+  it('nimmt gültige Angaben an', () => {
+    const n = parseEingehend(
+      hb({
+        start: { grund: 'unerwartet', zeit: '2026-12-12T08:00:00Z' },
+        uhr_ms: 1797000000000,
+        hdmi: { verbunden: true, modell: 'Modell A', modus: '1920x1080' },
+      }),
+    );
+    expect(n?.typ).toBe('heartbeat');
+  });
+  it.each([
+    { start: { grund: 'irgendwas', zeit: '2026-12-12T08:00:00Z' } },
+    { hdmi: { verbunden: true, modell: '<script>' } },
+    { hdmi: { verbunden: true, modell: 'x'.repeat(14) } },
+    { uhr_ms: -1 },
+  ])('lehnt %j ab', (m) => {
+    expect(parseEingehend(hb(m))).toBeNull();
+  });
+});

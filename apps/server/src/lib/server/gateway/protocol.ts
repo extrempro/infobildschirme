@@ -17,6 +17,7 @@ export const UPDATE_ZUSTAENDE = [
 ] as const;
 
 export const BEFEHLE = [
+  'selbsttest',
   'neu_laden',
   'neu_starten',
   'identifizieren',
@@ -96,6 +97,27 @@ const messwerteSchema = z
       .strict()
       .optional(),
     display: z.object({ steuerbar: z.boolean(), aus: z.boolean() }).strict().optional(),
+    // from agent 0.69.0: why and when it started, its clock, the HDMI output
+    start: z
+      .strictObject({
+        grund: z.enum(['befehl', 'sauber', 'unerwartet', 'erststart']),
+        zeit: z.iso.datetime({ offset: true }),
+      })
+      .optional(),
+    uhr_ms: z.number().int().min(0).optional(),
+    hdmi: z
+      .strictObject({
+        verbunden: z.boolean(),
+        modell: z
+          .string()
+          .regex(/^[A-Za-z0-9 ._-]{1,13}$/)
+          .optional(),
+        modus: z
+          .string()
+          .regex(/^[0-9a-zA-Z@x.]{1,20}$/)
+          .optional(),
+      })
+      .optional(),
     wiedergabe: z
       .object({
         zustand: z.enum(['playlist', 'wegweiser', 'rueckfall', 'aus', 'koppeln', 'notfall']),

@@ -107,6 +107,10 @@ type Control struct {
 	// UpdateJetzt asks for the released image update at once (command „update_jetzt“);
 	// nil = not available on this device.
 	UpdateJetzt func() (bool, string)
+	// Selbsttest checks DNS, time, storage, display, certificate and contents (diagnosis,
+	// from 0.69.0); BeforeReboot notes a restart ordered by the IT. Both may be nil.
+	Selbsttest   func() (bool, string)
+	BeforeReboot func()
 
 	mu            sync.Mutex
 	zustand       string
@@ -319,9 +323,17 @@ func (c *Control) Execute(id, befehl string) (ok bool, meldung string) {
 		c.identifyUntil = c.Now().Add(IdentifyFor)
 		c.mu.Unlock()
 		return true, ""
+	case "selbsttest":
+		if c.Selbsttest == nil {
+			return false, "Selbsttest ist auf diesem Gerät nicht eingerichtet"
+		}
+		return c.Selbsttest()
 	case "neu_starten":
 		if !c.On.Reboot {
 			return false, "Neustart ist auf diesem Gerät nicht eingerichtet"
+		}
+		if c.BeforeReboot != nil {
+			c.BeforeReboot()
 		}
 		go func() {
 			time.Sleep(c.RebootDelay)

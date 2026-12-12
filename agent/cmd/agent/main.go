@@ -10,6 +10,8 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/extrempro/infobildschirme/agent/internal/hdmi"
+	"github.com/extrempro/infobildschirme/agent/internal/start"
 	"log"
 	"net"
 	"net/http"
@@ -53,7 +55,13 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	// why this start happened (diagnosis): the markers of the last run tell it
+	marker := start.Markers{Dir: cfg.DataDir}
+	startInfo = marker.Begin(time.Now())
+	log.Printf("Start: %s", startInfo.Grund)
 	err = run(ctx, cfg)
+	// a stop by systemd or a planned restart is clean; a crash never gets here
+	marker.Stopped()
 	if errors.Is(err, errNeustart) {
 		// systemd starts the agent again (Restart=always) with the new certificate.
 		log.Printf("Agent startet neu")
@@ -63,6 +71,9 @@ func main() {
 		log.Fatalf("Agent: %v", err)
 	}
 }
+
+// startInfo is sent with every heartbeat (the server logs a new start once).
+var startInfo start.Info
 
 // errNeustart: new certificate (renewed or paired again); start over with it.
 var errNeustart = errors.New("Neustart mit neuem Zertifikat")
@@ -319,11 +330,20 @@ func run(ctx context.Context, cfg *config.Config) error {
 	request()
 
 	reader := metrics.Reader{SysRoot: "/sys", ProcRoot: "/proc", DataDir: cfg.DataDir}
+	ctl.BeforeReboot = start.Markers{Dir: cfg.DataDir}.RebootOrdered
+	ctl.Selbsttest = func() (bool, string) {
+		return selbsttest(ctx, cfg, reader, p.Zertifikat, sy.ActiveVersion() != "")
+	}
 	gw := &gateway.Client{
 		URL: p.Gateway, TLS: tlsCfg, Version: version.String(), Image: cfg.Image,
 		Metrics: func() metrics.Values {
 			v := reader.Read()
 			v.ManifestVersion = sy.ActiveVersion()
+			v.Start = startInfo
+			v.UhrMs = time.Now().UnixMilli()
+			if h := hdmi.Read("/sys"); h != nil {
+				v.HDMI = h
+			}
 			v.Netz = sys.Netz()
 			steuerbar, aus := ctl.Display()
 			v.Display = map[string]bool{"steuerbar": steuerbar, "aus": aus}

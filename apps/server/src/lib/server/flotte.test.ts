@@ -305,3 +305,39 @@ describe('versionHinweisText', () => {
     );
   });
 });
+
+describe('Uhr, HDMI und Start (ab 0.69.0)', () => {
+  const mit = (m: Record<string, unknown>) =>
+    flotteZeile(roh({ messwerte: { ...roh().messwerte, ...m } }), now);
+  it('Hinweis erst ab 30 s Abweichung', () => {
+    expect(mit({ uhr_abweichung_s: 12 }).hinweise).not.toContain('Uhr weicht um 12 s ab');
+    expect(mit({ uhr_abweichung_s: -95.4 }).hinweise).toContain('Uhr weicht um 95 s ab');
+  });
+  it('kein HDMI-Signal nur, wenn das Display nicht von der IT aus ist', () => {
+    expect(mit({ hdmi: { verbunden: false } }).hinweise).toContain('Kein Bildschirm-Signal (HDMI)');
+    expect(
+      mit({ hdmi: { verbunden: false }, display: { steuerbar: true, aus: true } }).hinweise,
+    ).not.toContain('Kein Bildschirm-Signal (HDMI)');
+  });
+  it('liest HDMI und Start', () => {
+    const z = mit({
+      hdmi: { verbunden: true, modell: 'Modell A', modus: '1920x1080' },
+      start: { grund: 'befehl', zeit: '2026-12-12T08:00:00Z' },
+    });
+    expect(z.hdmi).toEqual({ verbunden: true, modell: 'Modell A', modus: '1920x1080' });
+    expect(z.start?.grund).toBe('befehl');
+    expect(mit({ start: { grund: 'befehl', zeit: 'kaputt' } }).start).toBeNull();
+  });
+  it('Ereignis „neu_gestartet“ mit Grund', () => {
+    const e = ereignis({
+      zeit: new Date(now),
+      anzeigename: null,
+      modul: 'bildschirme',
+      aktion: 'neu_gestartet',
+      ergebnis: 'fehler',
+      details: { grund: 'unerwartet' },
+    });
+    expect(e).toMatchObject({ art: 'Gerät', fehler: true });
+    expect(e.text).toContain('Unerwarteter Neustart');
+  });
+});

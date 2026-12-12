@@ -281,6 +281,27 @@ describe('Gateway mit mTLS', () => {
     expect(m.wiedergabe).toMatchObject({ playlist: 'Foyer', folie: 1 });
     expect(typeof m.latenz_ms).toBe('number');
     expect(m.latenz_ms as number).toBeGreaterThanOrEqual(0);
+
+    // Clock (agent 0.69.0): the gateway stores the offset against its own clock.
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        typ: 'heartbeat',
+        messwerte: { temperatur_c: 50, uhr_ms: Date.now() + 120_000 },
+      }),
+    );
+    const u = await warten(
+      async () =>
+        (
+          await db.owner.query<{ messwerte: Record<string, unknown> }>(
+            'SELECT messwerte FROM bildschirme WHERE id = $1',
+            [p.bildschirmId],
+          )
+        ).rows[0]!.messwerte,
+      (r) => r.temperatur_c === 50,
+    );
+    expect(u.uhr_abweichung_s as number).toBeGreaterThan(115);
+    expect(u.uhr_abweichung_s as number).toBeLessThan(125);
     ws.close();
   });
 

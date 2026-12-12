@@ -345,9 +345,15 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
             if (m && ws.readyState === WebSocket.OPEN) ws.send(manifestNachricht(m.version));
           }
         } else if (n.typ === 'heartbeat') {
-          // The latency is measured here (ping/pong), never taken from the player.
-          const messwerte =
-            v.latenzMs === undefined ? n.messwerte : { ...n.messwerte, latenz_ms: v.latenzMs };
+          // The latency is measured here (ping/pong), never taken from the player; the clock
+          // offset is the player's clock against this server (from agent 0.69.0).
+          const messwerte = {
+            ...n.messwerte,
+            ...(v.latenzMs === undefined ? {} : { latenz_ms: v.latenzMs }),
+            ...(n.messwerte.uhr_ms === undefined
+              ? {}
+              : { uhr_abweichung_s: uhrAbweichung(n.messwerte.uhr_ms, Date.now(), v.latenzMs) }),
+          };
           const r = await opts.pool.query('SELECT gateway_heartbeat($1, $2) AS ok', [
             playerId,
             JSON.stringify(messwerte),
@@ -483,4 +489,10 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
       await listen?.end().catch(() => undefined);
     },
   };
+}
+
+/** Seconds the player's clock is ahead (+) or behind (−), half the latency taken off. */
+export function uhrAbweichung(spielerMs: number, jetztMs: number, latenzMs?: number): number {
+  const lauf = (latenzMs ?? 0) / 2;
+  return Math.round((spielerMs + lauf - jetztMs) / 100) / 10;
 }
