@@ -1,36 +1,23 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
-  import { zeilenLinks } from '#lib/zeilen.ts';
-  import { enhance } from '$app/forms';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import LiveVorschau from '#lib/components/LiveVorschau.svelte';
   import StatusChip from '#lib/components/StatusChip.svelte';
-  import { datum, datumZeit } from '#lib/format.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  /** Link with the group filter, the view and the selected screen. */
-  function link(
-    gruppe: string | null,
-    ansicht = data.ansicht,
-    sel: string | null = data.gewaehlt,
-  ): string {
+  /** Link with the group filter and the view. */
+  function link(gruppe: string | null, ansicht = data.ansicht): string {
     const p: string[] = [];
     if (gruppe) p.push(`gruppe=${gruppe}`);
     if (ansicht === 'wand') p.push('ansicht=wand');
-    else if (sel) p.push(`sel=${sel}`);
     return `/bildschirme${p.length ? `?${p.join('&')}` : ''}`;
   }
   const gross = (id: string) =>
     `/bildschirme/${id}/gross${data.gruppe ? `?gruppe=${data.gruppe}` : ''}`;
-  const sel = $derived(data.bildschirme.find((b) => b.id === data.gewaehlt) ?? null);
-  // The action keeps filter and selection in the address (else the panel jumps back).
-  const aktion = $derived(`${link(data.gruppe, 'liste', sel?.id ?? null)}&/befehl`);
-  const zahl = (n: number) => Math.round(n).toLocaleString('de-DE');
   const format = (a: string) => (a === 'hoch' ? 'Hochformat' : 'Querformat');
   /** Label above the content in the dark frame. */
   const rahmen = (b: PageData['bildschirme'][number]) =>
@@ -57,22 +44,127 @@
     if (form && 'toast' in form && form.toast) toast.show(form.toast);
   });
 
-  // Status filter of the list (from 0.56.0)
+  // List for the editors (from 0.68.0): grouped by group, state in everyday words, no technics.
   type Zeile = (typeof data.bildschirme)[number];
-  const STATUS_FILTER: { wert: string; text: string; passt: (b: Zeile) => boolean }[] = [
-    { wert: 'alle', text: 'Alle', passt: () => true },
-    { wert: 'online', text: 'Online', passt: (b) => b.status === 'online' },
-    { wert: 'hinweis', text: 'Mit Hinweis', passt: (b) => b.status === 'warnung' },
-    {
-      wert: 'offline',
-      text: 'Offline',
-      passt: (b) => b.status === 'offline' || b.status === 'nie_verbunden',
-    },
-  ];
-  let statusFilter = $state('alle');
-  const sichtbar = $derived(
-    data.bildschirme.filter(STATUS_FILTER.find((f) => f.wert === statusFilter)!.passt),
-  );
+  type Plan = NonNullable<(typeof data.plaene)[string]>;
+  const uhr = (t: string) => t;
+  const planText = (p: Plan) =>
+    `${p.jetzt!.text.replace(/^„|“$/g, '')} bis ${uhr(p.jetzt!.bis)}${p.danach ? `, dann ${p.danach.text.replace(/^„|“$/g, '')}` : ''}`;
+  /** State of a screen in everyday words (status never by colour alone). */
+  function alltag(b: Zeile): {
+    wort: string;
+    chip: string;
+    playlist: string | null;
+    zeile: string;
+    hinweis: string | null;
+    problem: boolean;
+    eintragKnopf: boolean;
+  } {
+    const plan = data.plaene[b.gruppeId];
+    const danach = plan?.danach
+      ? `Danach: ${plan.danach.ebene === 'abschaltzeit' ? 'aus' : plan.danach.text.replace(/^„|“$/g, '')} ab ${plan.danach.ab}`
+      : null;
+    const basis = { playlist: null, hinweis: danach, problem: false, eintragKnopf: false };
+    if (b.status === 'gesperrt') {
+      return {
+        ...basis,
+        wort: 'Gesperrt',
+        chip: 'sg-chip--off',
+        zeile: 'Das Gerät ist gesperrt.',
+        hinweis: 'Die IT kümmert sich darum.',
+        problem: true,
+      };
+    }
+    if (b.status === 'nie_verbunden') {
+      return {
+        ...basis,
+        wort: 'Nicht eingerichtet',
+        chip: 'sg-chip--idle',
+        zeile: 'Noch nie verbunden.',
+        hinweis: null,
+      };
+    }
+    if (!b.meldet) {
+      const seit = b.letzteMeldung
+        ? new Date(b.letzteMeldung).toLocaleTimeString('de-DE', {
+            timeZone: 'Europe/Berlin',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        : null;
+      return {
+        ...basis,
+        wort: 'Gestört',
+        chip: 'sg-chip--off',
+        zeile: seit ? `Zeigt seit ${seit} Uhr nichts Neues.` : 'Meldet sich nicht.',
+        hinweis: 'Die IT sieht die Störung in der Flotte.',
+        problem: true,
+      };
+    }
+    if (b.notfall)
+      return {
+        ...basis,
+        wort: 'Notfall',
+        chip: 'sg-chip--off',
+        zeile: 'Zeigt die Notfall-Meldung.',
+      };
+    if (b.display.aus) {
+      return { ...basis, wort: 'Aus', chip: 'sg-chip--idle', zeile: 'Von der IT ausgeschaltet.' };
+    }
+    if (b.zustand === 'aus') {
+      return {
+        ...basis,
+        wort: 'Aus',
+        chip: 'sg-chip--idle',
+        zeile: plan?.jetzt
+          ? `Aus bis ${plan.jetzt.bis} Uhr (Abschaltzeit).`
+          : 'Aus (Abschaltzeit).',
+      };
+    }
+    if (b.zustand === 'rueckfall') {
+      const mitEintraegen = (plan?.eintraege ?? 0) > 0;
+      return {
+        ...basis,
+        wort: 'Nur Logo',
+        chip: 'sg-chip--warn',
+        zeile: plan?.jetzt
+          ? `Kein Eintrag bis ${plan.jetzt.bis} Uhr.`
+          : 'Kein Eintrag im Zeitplan.',
+        hinweis: mitEintraegen
+          ? 'Lücke im Zeitplan – lege einen Eintrag an.'
+          : 'Diese Gruppe hat noch keinen Zeitplan-Eintrag.',
+        problem: true,
+        eintragKnopf: data.darfZeitplan,
+      };
+    }
+    if (b.zustand === 'wegweiser')
+      return {
+        ...basis,
+        wort: 'Zeigt Wegweiser',
+        chip: 'sg-chip--ok',
+        zeile: 'Zeigt den Wegweiser.',
+      };
+    return {
+      ...basis,
+      wort: 'Zeigt Inhalte',
+      chip: 'sg-chip--ok',
+      playlist: b.laeuft,
+      zeile: b.laeuft ?? 'Zeigt Inhalte.',
+    };
+  }
+  let nurProbleme = $state(false);
+  const probleme = $derived(data.bildschirme.filter((b) => alltag(b).problem).length);
+  const gruppenListe = $derived.by(() => {
+    const liste: { id: string; name: string; bildschirme: Zeile[] }[] = [];
+    for (const b of data.bildschirme) {
+      if (nurProbleme && !alltag(b).problem) continue;
+      const id = b.gruppe ? b.gruppeId : 'ohne';
+      let g = liste.find((x) => x.id === id);
+      if (!g) liste.push((g = { id, name: b.gruppe ?? 'Ohne Gruppe', bildschirme: [] }));
+      g.bildschirme.push(b);
+    }
+    return liste;
+  });
 </script>
 
 <svelte:head>
@@ -106,7 +198,7 @@
       <nav class="filter" aria-label="Nach Gruppe filtern">
         <a
           class="sg-pill"
-          href={link(null, data.ansicht, null)}
+          href={link(null)}
           aria-current={data.gruppe === null ? 'true' : undefined}
         >
           Alle
@@ -114,7 +206,7 @@
         {#each data.gruppen as g (g.id)}
           <a
             class="sg-pill"
-            href={link(g.id, data.ansicht, null)}
+            href={link(g.id)}
             aria-current={data.gruppe === g.id ? 'true' : undefined}
           >
             {g.name} <span class="sg-pill__count">{g.anzahl}</span>
@@ -123,18 +215,15 @@
       </nav>
     {/if}
     {#if data.bildschirme.length > 0 && data.ansicht === 'liste'}
-      <div class="filter" role="group" aria-label="Nach Status filtern">
-        {#each STATUS_FILTER as f (f.wert)}
-          <button
-            type="button"
-            class="sg-pill"
-            aria-pressed={statusFilter === f.wert}
-            onclick={() => (statusFilter = f.wert)}
-          >
-            {f.text} <span class="sg-pill__count">{data.bildschirme.filter(f.passt).length}</span>
-          </button>
-        {/each}
-      </div>
+      <button
+        type="button"
+        class="sg-pill"
+        aria-pressed={nurProbleme}
+        onclick={() => (nurProbleme = !nurProbleme)}
+      >
+        <Icon name="alert" groesse={16} />Nur mit Problem
+        <span class="sg-pill__count">{probleme}</span>
+      </button>
     {/if}
     {#if data.bildschirme.length > 0}
       <nav class="filter" aria-label="Darstellung">
@@ -198,174 +287,62 @@
     {/each}
   </ul>
 {:else}
-  <div class="raster">
-    <div class="tabelle-rahmen liste">
-      <table use:zeilenLinks>
-        <caption class="vh">Bildschirme mit Gruppe, Status, Inhalt und Verbindung</caption>
-        <thead>
-          <tr>
-            <th scope="col">Bildschirm</th>
-            <th scope="col">Gruppe</th>
-            <th scope="col">Status</th>
-            <th scope="col">Läuft gerade</th>
-            <th scope="col">Verbindung</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each sichtbar as b (b.id)}
-            <tr class:gewaehlt={b.id === data.gewaehlt}>
-              <th scope="row">
-                <a
-                  href={link(data.gruppe, 'liste', b.id)}
-                  aria-current={b.id === data.gewaehlt ? 'true' : undefined}
-                  data-sveltekit-replacestate
-                >
-                  {b.name}
-                </a>
-                <span class="sg-meta block">
-                  {b.kuerzel} · {b.standort} · {b.ausrichtung === 'hoch' ? 'hochkant' : 'quer'}
-                </span>
-              </th>
-              <td data-label="Gruppe">{b.gruppe ?? '–'}</td>
-              <td data-label="Status">
-                <StatusChip status={b.status} text={b.statusText} />
-                {#if b.gruende.length}<span class="sg-meta block">{b.gruende.join(', ')}</span>{/if}
-                <!-- temperature only when it matters (from 0.56.0) -->
-                {#if b.meldet && b.heiss && b.temperatur !== null}<span class="sg-meta block heiss">
-                    Warm: {zahl(b.temperatur)} °C
-                  </span>{/if}
-              </td>
-              <td data-label="Läuft gerade">
-                {#if b.meldet && b.laeuft}{b.laeuft}{#if b.folie}<span class="sg-meta block">
-                      {b.folie}
-                    </span>{/if}{:else}–{/if}
-              </td>
-              <td data-label="Verbindung">{b.meldet ? (b.verbindung ?? '–') : '–'}</td>
-            </tr>
-          {:else}
-            <tr><td colspan="5" class="sg-meta">Kein Bildschirm passt zum Filter.</td></tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-
-    {#if sel}
-      <aside class="karte seite" aria-labelledby="sel-titel" data-testid="seitenleiste">
-        <StatusChip status={sel.status} text={sel.statusText} />
-        <h2 id="sel-titel">{sel.name}</h2>
-        <p class="sg-meta">{sel.kuerzel} · {sel.standort} · {sel.gruppe ?? 'ohne Gruppe'}</p>
-        <div class="vorschau">
-          {#if live(sel)}
-            <div class="live-rahmen" class:hoch={sel.ausrichtung === 'hoch'}>
-              {#key sel.id}
-                <LiveVorschau id={sel.id} ausrichtung={sel.ausrichtung} name={sel.name} />
-              {/key}
-            </div>
-            <p class="live-text">
-              <span class="anzeige-label">{rahmen(sel)} · {format(sel.ausrichtung)}</span>
-              {sel.laeuft ?? 'Keine Meldung'}{#if sel.folie}<span class="sg-meta">
-                  · {sel.folie}
-                </span>{/if}
-            </p>
-          {:else}
-            {@render anzeige(sel, true)}
-          {/if}
-        </div>
-        <dl class="fakten">
-          <dt>Auflösung</dt>
-          <dd>{sel.aufloesung}</dd>
-          <dt>Verbindung</dt>
-          <dd>{sel.verbindung ?? '–'}</dd>
-          <dt>Temperatur</dt>
-          <dd class:heiss={sel.heiss}>
-            {sel.temperatur !== null ? `${zahl(sel.temperatur)} °C` : '–'}
-          </dd>
-          <dt>Speicher</dt>
-          <dd>{sel.speicher !== null ? `${zahl(sel.speicher)} % belegt` : '–'}</dd>
-          <dt>Letzte Meldung</dt>
-          <dd>{datumZeit(sel.letzteMeldung)}</dd>
-          <dt>Version</dt>
-          <dd>{sel.version ?? '–'}</dd>
-        </dl>
-        <div class="knoepfe">
-          <a class="sg-btn sg-btn--primary" href={gross(sel.id)}>
-            <Icon fuer="Großansicht" /> Großansicht
+  {#each gruppenListe as g (g.id)}
+    {@const plan = data.plaene[g.id]}
+    <section class="karte gruppe" aria-labelledby={`gruppe-${g.id}`}>
+      <div class="gruppen-kopf">
+        <h2 id={`gruppe-${g.id}`}>
+          {g.name}
+          <small>
+            {g.bildschirme.length === 1
+              ? '1 Bildschirm'
+              : `${g.bildschirme.length} Bildschirme`}{plan?.jetzt ? ` · ${planText(plan)}` : ''}
+          </small>
+        </h2>
+        {#if data.darfZeitplan && g.id !== 'ohne'}
+          <a class="sg-btn sg-btn--secondary" href={`/zeitplaene/${g.id}`}>
+            <Icon name="calendar" />Zeitplan öffnen
           </a>
-          {#if sel.darfSteuern}
-            <form method="POST" action={aktion} use:enhance class="inline">
-              <input type="hidden" name="bildschirm" value={sel.id} />
-              <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_laden">
-                <Icon fuer="Seite neu laden" />Seite neu laden
-              </button>
-            </form>
-            <Bestaetigen
-              knopf="Player neu starten"
-              titel={`${sel.name} neu starten?`}
-              text={`Der Player von ${sel.name} (${sel.kuerzel}) startet neu. Der Bildschirm ist dabei etwa eine Minute aus.`}
-              bestaetigen="Neu starten"
-              action={aktion}
-            >
-              <input type="hidden" name="bildschirm" value={sel.id} />
-              <input type="hidden" name="befehl" value="neu_starten" />
-            </Bestaetigen>
-          {/if}
-          {#if sel.display.steuerbar}
-            {#if sel.display.aus}
-              <form method="POST" action={aktion} use:enhance class="inline">
-                <input type="hidden" name="bildschirm" value={sel.id} />
-                <button class="sg-btn sg-btn--secondary" name="befehl" value="display_an">
-                  <Icon fuer="Display an" />Display an
-                </button>
-              </form>
-            {:else}
-              <Bestaetigen
-                knopf="Display aus"
-                titel={`Display von ${sel.name} ausschalten?`}
-                text={`Das Display von ${sel.name} (${sel.kuerzel}) geht aus, bis du es wieder einschaltest oder die Abschaltzeit endet.`}
-                bestaetigen="Ausschalten"
-                action={aktion}
-              >
-                <input type="hidden" name="bildschirm" value={sel.id} />
-                <input type="hidden" name="befehl" value="display_aus" />
-              </Bestaetigen>
-            {/if}
-          {/if}
-          {#if data.darfDiagnose}
-            <a class="sg-btn sg-btn--secondary" href={`/bildschirme/${sel.id}/diagnose`}>
-              <Icon fuer="Diagnose öffnen" />Diagnose öffnen
-            </a>
-          {/if}
-        </div>
-        {#if sel.zertifikat}
-          <div class="geraet">
-            <h3>Gerät und Zertifikat</h3>
-            <dl class="fakten">
-              <dt>Zertifikat</dt>
-              <dd>
-                {sel.zertifikat.gueltigBis ? `gültig bis ${datum(sel.zertifikat.gueltigBis)}` : '–'}
-              </dd>
-              <dt>Erneuerung</dt>
-              <dd>
-                {sel.zertifikat.erneuerungAb
-                  ? `automatisch ab ${datum(sel.zertifikat.erneuerungAb)}`
-                  : '–'}
-              </dd>
-              <dt>Gekoppelt</dt>
-              <dd>{sel.zertifikat.gekoppeltAm ? datum(sel.zertifikat.gekoppeltAm) : '–'}</dd>
-            </dl>
-          </div>
-        {:else}
-          <p class="sg-meta geraet">Kein aktives Gerät.</p>
         {/if}
-        <p class="einstellungen">
-          <a href={`/bildschirme/${sel.id}`}>Alle Einstellungen ›</a>
-          <span class="sg-meta block">
-            Gruppe, Montage, Neu koppeln, Gerät tauschen, Ausmustern, Befehlsverlauf
-          </span>
-        </p>
-      </aside>
-    {/if}
-  </div>
+      </div>
+      <ul class="kacheln">
+        {#each g.bildschirme as b (b.id)}
+          {@const z = alltag(b)}
+          <li class="kachel2">
+            <a class="bild" href={gross(b.id)}>
+              {#if live(b)}
+                <span class="kachel-live" class:hoch={b.ausrichtung === 'hoch'}>
+                  <LiveVorschau id={b.id} ausrichtung={b.ausrichtung} name={b.name} standbild />
+                  <span class="kachel-label">{rahmen(b)}</span>
+                </span>
+              {:else}
+                {@render anzeige(b, false)}
+              {/if}
+              <span class="vh">: Großansicht von {b.name} öffnen</span>
+            </a>
+            <div class="text">
+              <div class="zeile">
+                <a class="name" href={`/bildschirme/${b.id}`}>{b.name}</a>
+                <span class={`sg-chip ${z.chip}`}>{z.wort}</span>
+              </div>
+              <small>{b.kuerzel} · {format(b.ausrichtung)}</small>
+              <span>
+                {#if z.playlist}Läuft: <b>{z.playlist}</b>{b.folie
+                    ? ` · ${b.folie}`
+                    : ''}{:else}{z.zeile}{/if}
+              </span>
+              {#if z.hinweis}<small>{z.hinweis}</small>{/if}
+              {#if z.eintragKnopf}
+                <a class="sg-btn sg-btn--secondary klein" href={`/zeitplaene/${b.gruppeId}?neu=1`}>
+                  <Icon name="plus" />Eintrag hinzufügen
+                </a>
+              {/if}
+            </div>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/each}
 {/if}
 
 <style>
@@ -409,18 +386,9 @@
     flex: 1 1 20rem;
     min-width: 0;
   }
-  tr.gewaehlt > * {
-    background: var(--surface-selected);
-  }
   .heiss {
     color: var(--warning);
     font-weight: 700;
-  }
-  .seite h2 {
-    margin: var(--space-2) 0 0;
-  }
-  .seite > p {
-    margin: 0;
   }
   .vorschau {
     margin-top: var(--space-4);
@@ -434,13 +402,6 @@
     gap: var(--space-2) var(--space-4);
     margin: var(--space-4) 0;
   }
-  .fakten dt {
-    color: var(--ink-muted);
-  }
-  .fakten dd {
-    margin: 0;
-    font-weight: 500;
-  }
   .knoepfe {
     display: flex;
     flex-wrap: wrap;
@@ -453,13 +414,6 @@
     margin-top: var(--space-4);
     padding-top: var(--space-4);
     border-top: 1px solid var(--line);
-  }
-  .geraet h3 {
-    margin: 0;
-    font-size: var(--type-label-size);
-  }
-  .geraet .fakten {
-    margin-bottom: 0;
   }
   .einstellungen {
     margin-top: var(--space-4);
@@ -582,10 +536,6 @@
   .live-text {
     margin: var(--space-2) 0 0;
   }
-  .live-text .anzeige-label {
-    display: block;
-    color: var(--ink-muted);
-  }
   .kachel-flaeche {
     display: flex;
     align-items: center;
@@ -602,5 +552,68 @@
     justify-content: space-between;
     align-items: center;
     gap: var(--space-2);
+  }
+  .gruppe {
+    margin-bottom: var(--space-4);
+  }
+  .gruppen-kopf {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin-bottom: var(--space-3);
+  }
+  .gruppen-kopf h2 {
+    margin: 0;
+  }
+  .gruppen-kopf small {
+    margin-left: var(--space-2);
+    font-family: var(--font-sans);
+    font-size: var(--type-meta-size);
+    font-weight: 400;
+    color: var(--ink-secondary);
+  }
+  .kacheln {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-3);
+  }
+  .kachel2 {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: var(--surface-card);
+  }
+  .kachel2 .bild {
+    display: block;
+  }
+  .kachel2 .text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3);
+  }
+  .kachel2 .zeile {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .kachel2 .name {
+    font-weight: 700;
+  }
+  .kachel2 small {
+    color: var(--ink-secondary);
+    font-size: var(--type-meta-size);
+  }
+  .kachel2 .klein {
+    align-self: flex-start;
+    margin-top: var(--space-1);
   }
 </style>

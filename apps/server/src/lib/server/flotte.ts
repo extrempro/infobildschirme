@@ -59,6 +59,10 @@ export interface FlotteZeile {
   laufzeitS: number | null;
   temperatur: number | null;
   speicher: number | null;
+  /** From agent 0.68.0. */
+  speicherFreiGb: number | null;
+  ram: number | null;
+  cpu: number | null;
   signal: number | null;
   latenzMs: number | null;
   /** „Kabel“, „WLAN“ or null (agent before 0.17.0 or no route). */
@@ -159,6 +163,9 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     laufzeitS: zahl(m.laufzeit_s),
     temperatur: zahl(m.temperatur_c),
     speicher: zahl(m.speicher_belegt_prozent),
+    speicherFreiGb: zahl(m.speicher_frei_gb),
+    ram: zahl(m.ram_belegt_prozent),
+    cpu: zahl(m.cpu_last_prozent),
     signal: zahl(m.signal_dbm),
     latenzMs: zahl(m.latenz_ms),
     verbindung: netzAus(m).art,
@@ -193,6 +200,8 @@ export interface Kennzahlen {
   online: number;
   mitHinweisen: number;
   offline: number;
+  /** Released update waiting (installable at once). */
+  update: number;
 }
 
 export function kennzahlen(zeilen: readonly FlotteZeile[]): Kennzahlen {
@@ -201,6 +210,7 @@ export function kennzahlen(zeilen: readonly FlotteZeile[]): Kennzahlen {
     online: zeilen.filter((z) => z.status === 'online' || z.status === 'warnung').length,
     mitHinweisen: zeilen.filter((z) => z.hinweise.length > 0).length,
     offline: zeilen.filter((z) => z.status === 'offline' || z.status === 'nie_verbunden').length,
+    update: zeilen.filter((z) => z.updateJetzt !== null).length,
   };
 }
 
@@ -571,6 +581,11 @@ export function sammelZiele(
 ): FlotteZeile[] {
   const aktiv = zeilen.filter((z) => z.aktiv && (aktion !== 'update_jetzt' || !!z.updateJetzt));
   if (auswahl === 'alle') return aktiv;
+  // chosen rows (from 0.68.0): „ids:<uuid>,<uuid>,…“
+  if (auswahl.startsWith('ids:')) {
+    const ids = new Set(auswahl.slice(4).split(','));
+    return aktiv.filter((z) => ids.has(z.id));
+  }
   if (auswahl === 'hinweise') return aktiv.filter((z) => z.hinweise.length > 0);
   const m = /^gruppe:([0-9a-f-]{36})$/.exec(auswahl);
   return m ? aktiv.filter((z) => z.gruppeId === m[1]) : [];

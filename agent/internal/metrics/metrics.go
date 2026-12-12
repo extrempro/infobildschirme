@@ -17,8 +17,12 @@ type Values struct {
 	TemperaturC           *float64 `json:"temperatur_c,omitempty"`
 	SpeicherBelegtProzent *float64 `json:"speicher_belegt_prozent,omitempty"`
 	SignalDBm             *float64 `json:"signal_dbm,omitempty"`
-	LaufzeitS             *int64   `json:"laufzeit_s,omitempty"`
-	ManifestVersion       string   `json:"manifest_version,omitempty"`
+	// From agent 0.68.0: free storage in GB, used memory and CPU load in percent.
+	SpeicherFreiGB   *float64 `json:"speicher_frei_gb,omitempty"`
+	RAMBelegtProzent *float64 `json:"ram_belegt_prozent,omitempty"`
+	CPULastProzent   *float64 `json:"cpu_last_prozent,omitempty"`
+	LaufzeitS        *int64   `json:"laufzeit_s,omitempty"`
+	ManifestVersion  string   `json:"manifest_version,omitempty"`
 	// Netz and Wiedergabe are filled by the caller (diagnosis, spec 6.4).
 	Netz any `json:"netz,omitempty"`
 	// Display: whether it can be switched (HDMI-CEC) and is switched off by the IT.
@@ -43,6 +47,15 @@ func (r Reader) Read() Values {
 	}
 	if p, ok := r.storage(); ok {
 		v.SpeicherBelegtProzent = &p
+	}
+	if g, ok := r.storageFree(); ok {
+		v.SpeicherFreiGB = &g
+	}
+	if m, ok := r.memory(); ok {
+		v.RAMBelegtProzent = &m
+	}
+	if c, ok := r.cpuLoad(); ok {
+		v.CPULastProzent = &c
 	}
 	if s, ok := r.signal(); ok {
 		v.SignalDBm = &s
@@ -85,6 +98,88 @@ func (r Reader) storage() (float64, bool) {
 	}
 	used := float64(st.Blocks-st.Bavail) / float64(st.Blocks) * 100
 	return float64(int(used*10+0.5)) / 10, true
+}
+
+// storageFree is the space left for the agent in GB (one decimal).
+func (r Reader) storageFree() (float64, bool) {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(r.DataDir, &st); err != nil || st.Blocks == 0 {
+		return 0, false
+	}
+	gb := float64(st.Bavail) * float64(st.Bsize) / 1e9
+	return float64(int(gb*10+0.5)) / 10, true
+}
+
+// memory is the used share of the RAM from /proc/meminfo (MemTotal − MemAvailable).
+func (r Reader) memory() (float64, bool) {
+	f, err := os.Open(filepath.Join(r.ProcRoot, "meminfo"))
+	if err != nil {
+		return 0, false
+	}
+	defer f.Close()
+	var total, avail float64
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		fields := strings.Fields(sc.Text())
+		if len(fields) < 2 {
+			continue
+		}
+		v, err := strconv.ParseFloat(fields[1], 64)
+		if err != nil {
+			continue
+		}
+		switch fields[0] {
+		case "MemTotal:":
+			total = v
+		case "MemAvailable:":
+			avail = v
+		}
+	}
+	if total <= 0 || avail < 0 || avail > total {
+		return 0, false
+	}
+	used := (total - avail) / total * 100
+	return float64(int(used*10+0.5)) / 10, true
+}
+
+// cpuLoad is the load of the last minute relative to the number of CPUs, at most 100 %.
+func (r Reader) cpuLoad() (float64, bool) {
+	raw, err := os.ReadFile(filepath.Join(r.ProcRoot, "loadavg"))
+	if err != nil {
+		return 0, false
+	}
+	fields := strings.Fields(string(raw))
+	if len(fields) == 0 {
+		return 0, false
+	}
+	load, err := strconv.ParseFloat(fields[0], 64)
+	if err != nil || load < 0 {
+		return 0, false
+	}
+	cpus := r.cpus()
+	if cpus <= 0 {
+		return 0, false
+	}
+	p := load / float64(cpus) * 100
+	if p > 100 {
+		p = 100
+	}
+	return float64(int(p + 0.5)), true
+}
+
+// cpus counts the processors in /proc/cpuinfo.
+func (r Reader) cpus() int {
+	raw, err := os.ReadFile(filepath.Join(r.ProcRoot, "cpuinfo"))
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(line, "processor") {
+			n++
+		}
+	}
+	return n
 }
 
 // signal reads the level of the first wireless interface from /proc/net/wireless.

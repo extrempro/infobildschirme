@@ -242,17 +242,20 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
   );
   await page.goto(bildschirmUrl);
 
-  // 7b2. Live preview of the reporting screen: in the side panel (moving) and on the wall
-  // (videos still), only while on screen.
+  // 7b2. Live preview of the reporting screen: in the list (from 0.68.0) and on the wall,
+  // videos still, only while on screen; the list says what plays.
   const bid = new URL(page.url()).pathname.split('/').pop()!;
-  await page.goto(`/bildschirme?sel=${bid}`);
-  const live = page
-    .getByTestId('seitenleiste')
-    .locator(`iframe[title="Live-Vorschau von ${name}"]`);
-  await expect(live).toHaveAttribute('src', `/vorschau/bildschirm/${bid}/quer/index.html`);
+  await page.goto('/bildschirme');
+  const tile = page.getByRole('listitem').filter({ hasText: name });
+  await tile.scrollIntoViewIfNeeded();
+  await expect(tile.locator(`iframe[title="Live-Vorschau von ${name}"]`)).toHaveAttribute(
+    'src',
+    `/vorschau/bildschirm/${bid}/quer/index.html?standbild`,
+  );
   await expect(
     page.frameLocator(`iframe[title="Live-Vorschau von ${name}"]`).getByTestId('wiedergabe'),
   ).toBeVisible({ timeout: 15_000 });
+  await expect(tile).toContainText('Zeigt Inhalte');
   await page.goto('/bildschirme?ansicht=wand');
   const kachel = page.getByRole('listitem').filter({ hasText: name });
   await expect(kachel.locator('iframe')).toHaveAttribute('src', /\?standbild$/);

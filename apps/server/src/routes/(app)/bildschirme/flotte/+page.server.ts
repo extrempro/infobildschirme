@@ -9,6 +9,7 @@ import {
   sammelZiele,
   type FlotteZeile,
 } from '#lib/server/flotte.ts';
+import { SPEICHER_GRENZE_PROZENT, TEMPERATUR_GRENZE_C } from '#lib/server/bildschirm-status.ts';
 import { handelnd, mitKontext, requireRight } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -16,7 +17,34 @@ import type { Actions, PageServerLoad } from './$types';
 const auswahlSchema = z.union([
   z.enum(['alle', 'hinweise']),
   z.string().regex(/^gruppe:[0-9a-f-]{36}$/),
+  // chosen rows (from 0.68.0)
+  z.string().regex(/^ids:[0-9a-f-]{36}(,[0-9a-f-]{36}){0,499}$/),
 ]);
+
+const FILTER = ['alle', 'offline', 'hinweise', 'update'] as const;
+type Filter = (typeof FILTER)[number];
+const passt: Record<Filter, (z: FlotteZeile) => boolean> = {
+  alle: () => true,
+  offline: (z) => z.status === 'offline' || z.status === 'nie_verbunden',
+  hinweise: (z) => z.hinweise.length > 0,
+  update: (z) => z.updateJetzt !== null,
+};
+
+/** Most urgent first: offline, then other hints (at most 5 on the page). */
+function aufmerksamkeit(alle: readonly FlotteZeile[]) {
+  const rang = (z: FlotteZeile) => (passt.offline(z) ? 0 : 1);
+  return alle
+    .filter((z) => z.hinweise.length > 0)
+    .sort((a, b) => rang(a) - rang(b) || a.kuerzel.localeCompare(b.kuerzel))
+    .map((z) => ({
+      id: z.id,
+      name: z.name,
+      kuerzel: z.kuerzel,
+      offline: passt.offline(z),
+      hinweise: z.hinweise,
+      letzteMeldung: z.letzteMeldung,
+    }));
+}
 
 function gruppenAus(alle: readonly FlotteZeile[]) {
   const map = new Map<string, string>();
@@ -30,17 +58,34 @@ function gruppenAus(alle: readonly FlotteZeile[]) {
 export const load: PageServerLoad = async ({ locals, url }) => {
   const a = requireRight(locals, 'verwaltung');
   const alle = await mitKontext(a, (c) => listFlotte(c));
-  const nurHinweise = url.searchParams.get('filter') === 'hinweise';
+  const f = url.searchParams.get('filter');
+  const filter: Filter = (FILTER as readonly string[]).includes(f ?? '') ? (f as Filter) : 'alle';
+  const standorte = [...new Set(alle.map((z) => z.standort))].sort((x, y) =>
+    x.localeCompare(y, 'de'),
+  );
+  const s = url.searchParams.get('standort');
+  const standort = s && standorte.includes(s) ? s : null;
+  const imStandort = standort ? alle.filter((z) => z.standort === standort) : alle;
   // Bulk action, step 2: confirm with the number of players (spec 6.3).
-  const auswahl = auswahlSchema.safeParse(url.searchParams.get('sammel'));
+  const ids = url.searchParams.getAll('id');
+  const auswahl = auswahlSchema.safeParse(
+    ids.length > 0 ? `ids:${ids.join(',')}` : url.searchParams.get('sammel'),
+  );
   const aktion = z.enum(SAMMEL_BEFEHLE).safeParse(url.searchParams.get('aktion'));
   const ziele =
     auswahl.success && aktion.success ? sammelZiele(alle, auswahl.data, aktion.data) : null;
   return {
     kennzahlen: kennzahlen(alle),
-    nurHinweise,
-    player: nurHinweise ? alle.filter((z) => z.hinweise.length > 0) : alle,
+    filter,
+    anzahl: Object.fromEntries(
+      FILTER.map((x) => [x, imStandort.filter(passt[x]).length]),
+    ) as Record<Filter, number>,
+    standorte,
+    standort,
+    aufmerksamkeit: aufmerksamkeit(alle),
+    player: imStandort.filter(passt[filter]),
     gruppen: gruppenAus(alle),
+    grenzen: { temperatur: TEMPERATUR_GRENZE_C, speicher: SPEICHER_GRENZE_PROZENT },
     sammel:
       ziele && auswahl.success && aktion.success
         ? {

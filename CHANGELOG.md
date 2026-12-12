@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.68.0] – 2026-12-12
+
+### Geändert
+
+- **Bildschirme für die Redaktion:** Kacheln je Gruppe mit Bild, was läuft und was danach kommt, Status in Alltagssprache; bei einer Lücke direkt „Eintrag hinzufügen“. Technische Werte und die Seitenleiste entfallen.
+- **Flotte für die IT:** „Braucht Aufmerksamkeit“ zuerst, Filter (Offline, Mit Hinweisen, Update bereit, Standort), Messwerte als Balken, Sammelaktion über Haken in der Tabelle.
+
+### Neu
+
+- Player melden RAM- und CPU-Last sowie freien Speicher in GB (Agent 0.68.0).
+
 ## [0.67.0] – 2026-12-12
 
 ### Geändert

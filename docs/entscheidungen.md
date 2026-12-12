@@ -686,3 +686,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Warum nicht Zurück-Knopf (B):** zeigt nur eine Ebene; bei tiefen Seiten (Playlist › Prüfen) fehlt der Überblick.
 - **Handy:** nur der Schritt darüber, damit der Pfad nicht umbricht.
 
+## 2026-12 – Liste und Flotte getrennt (0.68.0)
+
+- **Entscheidung:** Bildschirme-Liste für die Redaktion (Kacheln je Gruppe, Alltagssprache, keine Technik), Flotte für die IT (Aufmerksamkeit zuerst, Messwerte, Sammelaktion über Haken). Mockups „Bildschirme-Redaktion“, „Bildschirme-Flotte“.
+- **Gestört:** Der Text sagt „Die IT sieht die Störung in der Flotte.“ statt „Die IT ist informiert“, solange es keine Meldung ans Monitoring gibt.
+- **Neue Messwerte** (Agent 0.68.0): RAM- und CPU-Last in %, freier Speicher in GB; ältere Agents zeigen sie nicht.
+- **Seitenleiste der Liste entfällt;** Befehle bleiben auf der Seite des Bildschirms.
+

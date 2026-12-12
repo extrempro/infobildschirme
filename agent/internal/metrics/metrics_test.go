@@ -52,3 +52,26 @@ func TestReadWithoutSourcesOmitsFields(t *testing.T) {
 		t.Fatalf("JSON = %s", raw)
 	}
 }
+
+func TestReadMemoryCPUAndFreeStorage(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "proc/meminfo"), "MemTotal:        4000000 kB\nMemFree:  100 kB\nMemAvailable:    1000000 kB\n")
+	write(t, filepath.Join(root, "proc/loadavg"), "1.50 1.00 0.50 1/100 1234\n")
+	write(t, filepath.Join(root, "proc/cpuinfo"), "processor\t: 0\nmodel name\t: x\n\nprocessor\t: 1\n\nprocessor\t: 2\n\nprocessor\t: 3\n")
+	v := Reader{SysRoot: filepath.Join(root, "sys"), ProcRoot: filepath.Join(root, "proc"), DataDir: root}.Read()
+	if v.RAMBelegtProzent == nil || *v.RAMBelegtProzent != 75 {
+		t.Errorf("RAM = %v", v.RAMBelegtProzent)
+	}
+	if v.CPULastProzent == nil || *v.CPULastProzent != 38 {
+		t.Errorf("CPU = %v", v.CPULastProzent)
+	}
+	if v.SpeicherFreiGB == nil || *v.SpeicherFreiGB < 0 {
+		t.Errorf("frei = %v", v.SpeicherFreiGB)
+	}
+	// overload is capped at 100 %
+	write(t, filepath.Join(root, "proc/loadavg"), "9.00 1.00 0.50 1/100 1234\n")
+	v = Reader{SysRoot: filepath.Join(root, "sys"), ProcRoot: filepath.Join(root, "proc"), DataDir: root}.Read()
+	if *v.CPULastProzent != 100 {
+		t.Errorf("CPU gekappt = %v", *v.CPULastProzent)
+	}
+}
