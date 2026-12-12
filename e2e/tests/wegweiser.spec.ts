@@ -96,13 +96,14 @@ test.describe('Wegweiser', () => {
     await expectNoSeriousA11yViolations(page);
 
     const garderobe = page.getByTestId('symbol-Eingang-garderobe');
-    await garderobe.getByRole('button', { name: 'Aus' }).click();
+    const garderobeKipp = garderobe.getByRole('button', {
+      name: 'Garderobe (Eingang, links)',
+      exact: true,
+    });
+    await expect(garderobeKipp).toHaveAttribute('aria-pressed', 'true');
+    await garderobeKipp.click();
     await toast(page, /Garderobe \(Eingang, links\): aus/);
-    await expect(garderobe.getByRole('button', { name: 'Aus' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(garderobe).toContainText('jetzt aus');
+    await expect(garderobeKipp).toHaveAttribute('aria-pressed', 'false');
     // the preview only runs while it is on screen (on the phone it is far up)
     await page.getByTestId('live-vorschau').scrollIntoViewIfNeeded();
     await expect(vorschau.getByTestId('wegweiser-garderobe')).toHaveAttribute('data-an', 'false', {
@@ -121,9 +122,16 @@ test.describe('Wegweiser', () => {
     await page.getByRole('button', { name: 'Zeitplan anlegen' }).click();
     await toast(page, 'Zeitplan angelegt.');
     await expect(page.getByText('täglich 18:00–24:00')).toBeVisible();
-    await expect(
-      page.getByTestId('symbol-2. Rang-bar').getByRole('button', { name: 'Zeitplan' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    const bar = page.getByTestId('symbol-2. Rang-bar');
+    await expect(bar).toContainText('· Zeitplan');
+    await expect(bar.getByRole('button', { name: /Zeitplan folgen/ })).toHaveCount(0);
+    // by hand: the schedule is left until „Zeitplan folgen“
+    await bar.getByRole('button', { name: /^Bar · Zeitplan \(2\. Rang, links\)$/ }).click();
+    await toast(page, /Bar \(2\. Rang, links\): (an|aus)/);
+    await expect(bar).not.toContainText('· Zeitplan');
+    await bar.getByRole('button', { name: /Zeitplan folgen/ }).click();
+    await toast(page, 'folgt dem Zeitplan');
+    await expect(bar).toContainText('· Zeitplan');
 
     // the screen shows the wayfinding view (Verwaltung)
     await page.goto(bildschirm.url);
@@ -166,24 +174,24 @@ test.describe('Wegweiser', () => {
     await expect(ab.getByLabel('Eigene Zeit')).toBeChecked();
     await expect(ab.getByLabel('An um')).toHaveValue('06:30');
     await expectNoSeriousA11yViolations(page);
-    await page
-      .getByRole('navigation', { name: 'Gilt für' })
-      .getByRole('link', { name: bildschirm.name })
-      .click();
+    await page.getByRole('combobox', { name: 'Gilt für' }).selectOption({ label: bildschirm.name });
+    await page.getByRole('button', { name: 'Anzeigen' }).click();
+    await expect(
+      page.getByText(`So zeigt „${bildschirm.name}“ den Wegweiser jetzt.`),
+    ).toBeVisible();
     const wc = page.getByTestId('symbol-2. Rang-wc');
-    await expect(wc.getByRole('button', { name: 'Wie alle' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await wc.getByRole('button', { name: 'Aus' }).click();
+    const wcKipp = wc.getByRole('button', { name: 'WC (2. Rang, rechts)', exact: true });
+    await expect(wcKipp).toHaveAttribute('aria-pressed', 'true');
+    await expect(wc.getByRole('button', { name: /wie alle/i })).toHaveCount(0);
+    await wcKipp.click();
     await toast(page, new RegExp(`WC \\(2\\. Rang, rechts\\) auf „${bildschirm.name}“: aus`));
     await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `/tmp/kompakt-${info.project.name}.png`, fullPage: true });
+    await expect(wcKipp).toHaveAttribute('aria-pressed', 'false');
+    await expect(wc.getByRole('button', { name: /wie alle/i })).toBeVisible();
     await page.getByRole('button', { name: `„${bildschirm.name}“ angleichen` }).click();
     await toast(page, 'Angeglichen.');
-    await expect(wc.getByRole('button', { name: 'Wie alle' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await expect(wcKipp).toHaveAttribute('aria-pressed', 'true');
 
     // in use: not deletable
     await page.getByRole('button', { name: 'Wegweiser löschen' }).click();

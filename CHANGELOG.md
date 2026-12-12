@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.60.0] – 2026-12-12
+
+### Geändert
+
+- **Wegweiser schalten kompakter und ruhiger:** je Symbol ein Kippschalter mit Piktogramm statt drei Knöpfen und farbiger Marke; „Zeitplan folgen“ und „Wie alle“ nur, wo nötig; Vorschau rechts daneben.
+
 ## [0.59.0] – 2026-12-12
 
 ### Geändert

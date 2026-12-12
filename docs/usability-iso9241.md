@@ -53,6 +53,12 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 | Effizienz: Notfall auslösen | unter 15 Sekunden | |
 | Zufriedenstellung: Fragebogen (z. B. SUS) | Wert ≥ 75 | |
 
+## 0.60.0 – Wegweiser kompakt schalten (12.12.2026, nach Mockup Variante A)
+
+- **Aufgabenangemessenheit:** ein Klick je Symbol statt drei Knöpfen; die ganze Haustafel passt auf einen Blick.
+- **Selbstbeschreibungsfähigkeit:** Zustand am Schalter, Piktogramm und Text, Legende unter der Tabelle; Farbe nur ergänzend.
+- **Steuerbarkeit:** „Zeitplan folgen“ und „Wie alle“ erscheinen nur, wo es etwas zurückzunehmen gibt.
+
 ## 0.58.0 – Abschaltzeit am Wegweiser (12.12.2026, selbst)
 
 - **Selbstbeschreibungsfähigkeit:** „Keine Abschaltzeit (immer an)“ als eigene Wahl statt leerer Felder; „Wie die Gruppe“ nennt die geltende Zeit der Gruppen.
