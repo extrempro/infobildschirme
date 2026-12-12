@@ -53,6 +53,14 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 | Effizienz: Notfall auslösen | unter 15 Sekunden | |
 | Zufriedenstellung: Fragebogen (z. B. SUS) | Wert ≥ 75 | |
 
+## 0.57.0 – Wegweiser (12.12.2026, selbst, nach Mockup)
+
+- **Aufgabenangemessenheit:** Schalten auf einer Seite: Ebene × Links/Mitte/Rechts wie auf dem Schild, je Symbol drei Knöpfe; feste Symbolliste statt freier Gestaltung.
+- **Selbstbeschreibungsfähigkeit:** „jetzt an/aus“ je Symbol, Live-Vorschau mit dem gewählten Bildschirm, Hinweis unter „Gilt für“, was die Knöpfe bewirken; Zeitpläne als Satz („Mo–Fr 18:00–23:00“, „bei Vorstellungen …“).
+- **Steuerbarkeit:** von Hand bis zum Zurückschalten; „Zeitplan“ bzw. „Wie alle“ und „Angleichen“ machen jede Abweichung rückgängig.
+- **Fehlertoleranz:** Ende vor Anfang wird abgelehnt (Fokus ins Feld); ein Wegweiser in Benutzung lässt sich nicht löschen; ungespeicherter Aufbau fragt vor dem Verlassen.
+- **Erwartungskonformität:** Aufbau wie der Seiten-Editor (Formular, Speichern, Abbrechen), Zuordnung am Bildschirm wie Gruppe und Montage.
+
 ## 0.56.0 – Bedienregeln und Struktur (12.12.2026, selbst, nach Mockup)
 
 - **Selbstbeschreibungsfähigkeit:** Erfolg und Fehler immer sichtbar als Toast; Rollout-Karte zeigt den Stand je Ring ohne Suchen in der Tabelle.
