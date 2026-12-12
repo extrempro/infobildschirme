@@ -11,6 +11,7 @@ import {
   seitenProduktionen,
   type SeitenBestand,
 } from './seiten.ts';
+import { wegweiserFuer, wegweiserLaden, type WegweiserBestand } from './wegweiser.ts';
 import {
   kampagnenPlaetze,
   kanonisch,
@@ -59,6 +60,8 @@ export interface BildschirmZeile {
   player_version: string | null;
   /** Ring for image updates (0 staging, 1 pilot, 2 all). */
   update_ring: number;
+  /** Wayfinding view shown all the time (from 0.57.0); null = playlists by schedule. */
+  wegweiser_id?: string | null;
 }
 
 export interface EintragZeile {
@@ -218,6 +221,8 @@ export interface Bestand {
   kampagnen?: KampagneZeile[];
   /** Slides „Seite“ (from 0.54.0); missing = none. */
   seiten?: SeitenBestand;
+  /** Wayfinding views of the screens (from 0.57.0); missing = none. */
+  wegweiser?: WegweiserBestand;
 }
 
 export interface DarstellungBestand {
@@ -267,7 +272,7 @@ export async function bestandLaden(
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(g.abschalt_bis, 'HH24:MI') AS abschalt_bis,
             g.abschalt_wochenende, g.abschalt_verlaengern, g.anzeigegruppen,
-            p.version AS player_version, b.update_ring, be.einlass_minuten
+            p.version AS player_version, b.update_ring, be.einlass_minuten, b.wegweiser_id
        FROM bildschirme b JOIN gruppen g ON g.id = b.gruppe_id
        JOIN bereiche be ON be.id = b.bereich_id
        LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
@@ -310,7 +315,17 @@ export async function bestandLaden(
   );
   const kampagnen = nur ? [] : await kampagnenLaden(pool);
   const seiten = await seitenLaden(pool, ids);
+  const wegweiserIds = [
+    ...new Set(bildschirme.rows.flatMap((b) => (b.wegweiser_id ? [b.wegweiser_id] : []))),
+  ];
+  const wegweiser = await wegweiserLaden(
+    pool,
+    wegweiserIds,
+    SPIELPLAN_TAGE,
+    VORSTELLUNG_OHNE_ENDE_STUNDEN,
+  );
   return {
+    wegweiser,
     bildschirme: bildschirme.rows,
     eintraege: eintraege.rows,
     playlists: playlists.rows,
@@ -337,7 +352,8 @@ export async function bestandLaden(
     darstellung:
       vorlagen.rows.length > 0 ||
       kampagnen.some((k) => k.hochformat === 'fokus') ||
-      seiten.seiten.length > 0
+      seiten.seiten.length > 0 ||
+      wegweiserIds.length > 0
         ? await darstellungBestand(pool)
         : undefined,
     seiten,
@@ -754,6 +770,8 @@ export const AB_VERSION = {
   logo: [0, 51, 0],
   /** Slides „Seite“ with zones (Heute only as the former template before) */
   seiten: [0, 54, 0],
+  /** Wayfinding view instead of the playlists (from 0.57.0) */
+  wegweiser: [0, 57, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -957,8 +975,12 @@ export function manifestFuer(
   // The look comes with template slides; with a logo from the Verwaltung for every
   // player that can show it (also the fallback screen uses it).
   const mitLogo = kann.logo && !!bestand.darstellung?.logo;
+  const wegweiser =
+    kann.wegweiser && b.wegweiser_id && bestand.wegweiser
+      ? wegweiserFuer(b.wegweiser_id, b.id, bestand.wegweiser)
+      : null;
   const darstellung =
-    kann.darstellung && (spielplan || mitLogo)
+    kann.darstellung && (spielplan || mitLogo || wegweiser)
       ? darstellungFuer(bestand.darstellung, dateien, kann.qr, kann.logo)
       : null;
   // Image update (spec 6.6): the highest version released for the screen's ring. The
@@ -1004,6 +1026,7 @@ export function manifestFuer(
     ...(darstellung ? { darstellung } : {}),
     ...(kampagnen.length > 0 ? { kampagnen: kampagnen.map((k) => k.manifest) } : {}),
     ...(update ? { update } : {}),
+    ...(wegweiser ? { wegweiser } : {}),
     ...(notfall
       ? {
           notfall: {
