@@ -109,6 +109,10 @@ test.describe('Seiten', () => {
     const zeile = page.getByRole('row', { name: new RegExp(name) });
     await expect(zeile).toContainText('Haupt + Seite + Fuß');
     await expect(zeile).toContainText('Nicht verwendet');
+    // the whole row opens the page, not only its name (from 0.56.0)
+    await zeile.getByText('Haupt + Seite + Fuß').click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await page.goBack();
 
     // into a playlist
     const liste = `Mit Seite ${rand()}`;

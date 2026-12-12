@@ -22,6 +22,7 @@ import { VORLAGEN } from '#lib/server/vorlagen.ts';
 import { addSeite, listSeiten, RASTER_TEXT, seitenKuerzel } from '#lib/server/seiten.ts';
 import { vorlagenHinweise, vorlagenZeilen } from '#lib/server/vorlagen-pruefung.ts';
 import type { RequestEvent } from '@sveltejs/kit';
+import { FOKUS_FRIST_TAGE } from '#lib/server/jobs/auftraege.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function vorlageName(f: FolieZeile): string {
@@ -38,9 +39,23 @@ function vorlageName(f: FolieZeile): string {
   return `${VORLAGEN.fokus}: ${f.produktion ?? 'Produktion fehlt'}`;
 }
 
+const tagFmt = new Intl.DateTimeFormat('de-DE', {
+  day: 'numeric',
+  month: 'numeric',
+  year: 'numeric',
+  timeZone: 'Europe/Berlin',
+});
+
 /** Warnings at a "Fokus" slide; the player skips or shows less. */
 function vorlageHinweise(f: FolieZeile): string[] {
   if (f.vorlage !== 'fokus') return [];
+  const weg = f.ohne_termine_seit
+    ? `Wird am ${tagFmt.format(new Date(f.ohne_termine_seit.getTime() + (FOKUS_FRIST_TAGE + 1) * 864e5))} automatisch entfernt, wenn bis dahin keine Termine kommen.`
+    : null;
+  return [...vorlageHinweiseOhne(f), ...(weg ? [weg] : [])];
+}
+
+function vorlageHinweiseOhne(f: FolieZeile): string[] {
   if (f.produktion === null) {
     return ['Die Produktion ist nicht mehr im Spielplan. Die Folie wird übersprungen.'];
   }

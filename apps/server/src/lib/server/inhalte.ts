@@ -340,6 +340,8 @@ export interface FolieZeile {
   produktion_termine: number;
   /** Template "Fokus": an image of the API is ready. */
   produktion_bild: boolean;
+  /** Template "Fokus": since when the production has no dates (removed after a while). */
+  ohne_termine_seit: Date | null;
 }
 
 export interface PlaylistDetail extends PlaylistZeile {
@@ -355,7 +357,7 @@ export async function getPlaylist(c: PoolClient, id: string): Promise<PlaylistDe
     `SELECT f.id, pf.position, f.art, coalesce(f.dauer_ms, se.dauer_ms) AS dauer_ms,
             se.id AS seite_id, se.name AS seite, se.nummer AS seite_nummer, se.raster AS seite_raster,
             m.id AS medium_id, m.nummer AS medium_nummer,
-            m.name AS medium, m.status, f.vorlage, f.einstellungen,
+            m.name AS medium, m.status, f.vorlage, f.einstellungen, f.ohne_termine_seit,
             EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'vorschau') AS vorschau,
             (f.art IN ('vorlage', 'seite') OR EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'hoch')) AS hochformat,
             (f.art IN ('vorlage', 'seite') OR EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'quer')) AS querformat,

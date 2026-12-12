@@ -12,7 +12,6 @@ import { gruppenPlan, pruefen, wochenTag, ZEITZONE, type Stueck } from './zeitpl
 export const LEISTE_VON = 6 * 60;
 export const LEISTE_BIS = 24 * 60;
 /** How long a production counts as new in the API (decision 12/2026). */
-export const NEU_TAGE = 7;
 /** Groups on the timeline before „Alle Gruppen“. */
 export const MAX_GRUPPEN = 8;
 
@@ -117,7 +116,7 @@ export interface GruppeHeute {
 }
 
 export interface Aufmerksamkeit {
-  art: 'offline' | 'warnung' | 'neu' | 'zeitplan';
+  art: 'offline' | 'warnung' | 'zeitplan';
   /** Word shown with the colour (status never by colour alone). */
   marke: string;
   titel: string;
@@ -142,7 +141,6 @@ export interface Uebersicht {
     kampagnen: number;
     folien: number;
     playlists: number;
-    neu: number | null;
   };
   aufmerksamkeit: Aufmerksamkeit[];
   gruppen: GruppeHeute[];
@@ -159,12 +157,11 @@ export function ortsJetzt(jetzt: Date): { heute: string; minute: number } {
 
 /**
  * Loads the overview in the context of the person (RLS limits groups, playlists and campaigns
- * to their areas). `it` adds players and the status of the devices; `spielplan` the hint
- * „Neu in der API“ (only for those who work with the performance schedule).
+ * to their areas). `it` adds players and the status of the devices.
  */
 export async function uebersichtLaden(
   c: PoolClient,
-  opt: { it: boolean; spielplan: boolean },
+  opt: { it: boolean },
   jetzt = new Date(),
 ): Promise<Uebersicht> {
   const { heute, minute } = ortsJetzt(jetzt);
@@ -222,20 +219,6 @@ export async function uebersichtLaden(
   }
   geraete.sort((a, b) => (a.art === b.art ? 0 : a.art === 'offline' ? -1 : 1));
 
-  const neu = opt.spielplan ? await neueProduktionen(c, jetzt) : [];
-  const neuHinweise: Aufmerksamkeit[] = neu.map((p) => ({
-    art: 'neu',
-    marke: 'Neu in der API',
-    titel: p.titel,
-    text: p.naechster
-      ? `seit ${kurzDatum(p.erstmals)} · nächster Termin am ${kurzDatum(p.naechster)}`
-      : `seit ${kurzDatum(p.erstmals)}`,
-    links: [
-      { text: 'Fokus-Folie anlegen', href: `/inhalte/playlists?fokus=${p.id}`, haupt: true },
-      { text: 'Kampagne anlegen', href: `/inhalte/kampagnen/neu?produktion=${p.id}` },
-    ],
-  }));
-
   const k = await c.query<{
     id: string;
     titel: string;
@@ -277,45 +260,13 @@ export async function uebersichtLaden(
       kampagnen: k.rows.filter((r) => r.aktiv).length,
       folien: f.rows[0]?.folien ?? 0,
       playlists: f.rows[0]?.playlists ?? 0,
-      neu: opt.spielplan ? neu.length : null,
     },
-    aufmerksamkeit: [...geraete, ...neuHinweise, ...aufmerksamkeit],
+    aufmerksamkeit: [...geraete, ...aufmerksamkeit],
     gruppen,
     weitereGruppen: Math.max(0, gruppenZeilen.length - gruppen.length),
     kampagnen: k.rows.filter((r) => r.aktiv).map(kurz),
     geplant: k.rows.filter((r) => !r.aktiv).map(kurz),
   };
-}
-
-export interface NeueProduktion {
-  id: string;
-  titel: string;
-  erstmals: string;
-  naechster: string | null;
-}
-
-/**
- * Productions that came from the API in the last NEU_TAGE days and have neither a focus slide
- * nor a campaign yet (decision 12/2026), with their next date.
- */
-export async function neueProduktionen(
-  c: PoolClient,
-  jetzt = new Date(),
-): Promise<NeueProduktion[]> {
-  const { rows } = await c.query<NeueProduktion>(
-    `SELECT p.id, p.titel, to_char(p.erstmals_am AT TIME ZONE $3, 'YYYY-MM-DD') AS erstmals,
-            (SELECT to_char(min(t.beginn) AT TIME ZONE $3, 'YYYY-MM-DD') FROM spielplan_termine t
-              WHERE t.produktion_id = p.id AND t.beginn >= $1) AS naechster
-       FROM spielplan_produktionen p
-      WHERE p.aktiv AND p.erstmals_am >= $1::timestamptz - make_interval(days => $2)
-        AND NOT EXISTS (SELECT 1 FROM folien f
-                         WHERE f.vorlage = 'fokus' AND f.einstellungen ->> 'produktion' = p.id::text)
-        AND NOT EXISTS (SELECT 1 FROM kampagnen k WHERE k.produktion_id = p.id)
-      ORDER BY p.erstmals_am DESC, p.titel
-      LIMIT 20`,
-    [jetzt, NEU_TAGE, ZEITZONE],
-  );
-  return rows;
 }
 
 /** „23.1.“ from „2027-01-23“. */

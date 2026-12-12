@@ -1,17 +1,25 @@
 <script lang="ts">
   import { page } from '$app/state';
   import Disclosure from '#lib/components/Disclosure.svelte';
-  import { activeItem, currentSub } from '#lib/nav.ts';
+  import { activeItem, currentSub, gruppiert } from '#lib/nav.ts';
   import { seiteBleiben } from '#lib/seite-bleiben.ts';
+  import VerlassenDialog from '#lib/components/VerlassenDialog.svelte';
+  import { verlassenSchuetzen } from '#lib/verlassen.svelte.ts';
+  import { fehlerMelden } from '#lib/fehler-melden.svelte.ts';
   import type { Snippet } from 'svelte';
   import type { LayoutData } from './$types';
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
   seiteBleiben();
+  verlassenSchuetzen();
+  fehlerMelden();
 
   const pathname = $derived(page.url.pathname);
   const aktiv = $derived(activeItem(data.nav, pathname));
+  // Verwaltung: sub items grouped in a side bar instead of a row (from 0.56.0)
+  const gruppen = $derived(aktiv?.sub ? gruppiert(aktiv.sub) : []);
+  const unterAktiv = $derived(aktiv?.sub ? currentSub(aktiv.sub, pathname) : undefined);
   const bereichName = $derived(
     data.bereichAuswahl
       ? (data.bereiche.find((b) => b.id === data.bereichAuswahl)?.name ?? 'Alle Bereiche')
@@ -21,6 +29,7 @@
 </script>
 
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
+<VerlassenDialog />
 
 <header class="kopf">
   <a class="marke" href="/">
@@ -168,7 +177,7 @@
   </div>
 </header>
 
-{#if aktiv?.sub}
+{#if aktiv?.sub && gruppen.length === 0}
   <nav class="unter" aria-label={`Unterbereiche: ${aktiv.label}`}>
     <ul class="sg-subnav">
       {#each aktiv.sub as s (s.href)}
@@ -194,15 +203,52 @@
   </div>
 {/if}
 
-<main id="inhalt" tabindex="-1">
-  {@render children()}
-</main>
+{#if aktiv?.sub && gruppen.length > 0}
+  <div class="mit-leiste">
+    {#snippet gruppenListe()}
+      {#each gruppen as g (g.titel)}
+        <h2 class="leiste__titel">{g.titel}</h2>
+        <ul class="leiste__liste">
+          {#each g.items as s (s.href)}
+            <li>
+              <a
+                class="leiste__eintrag"
+                href={s.href}
+                aria-current={unterAktiv === s ? 'page' : undefined}
+              >
+                {s.label}
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/each}
+    {/snippet}
+    <nav class="leiste leiste--breit" aria-label={`Unterbereiche: ${aktiv.label}`}>
+      {@render gruppenListe()}
+    </nav>
+    <details class="leiste leiste--schmal">
+      <summary>{aktiv.label}{unterAktiv ? `: ${unterAktiv.label}` : ''}</summary>
+      <nav aria-label={`Unterbereiche: ${aktiv.label}`}>{@render gruppenListe()}</nav>
+    </details>
+    <main id="inhalt" tabindex="-1">
+      {@render children()}
+    </main>
+  </div>
+{:else}
+  <main id="inhalt" tabindex="-1">
+    {@render children()}
+  </main>
+{/if}
 
 <footer class="fuss">
   <p class="sg-meta">Infobildschirme {data.version}</p>
 </footer>
 
 <style>
+  :global(:root) {
+    /* content up to 1,400 px wide (from 0.56.0, was 1,200) */
+    --inhalt-breite: 1400px;
+  }
   .skip {
     position: absolute;
     left: var(--space-3);
@@ -271,7 +317,7 @@
   }
   .unter {
     padding: 0 var(--space-5);
-    max-width: 1200px;
+    max-width: var(--inhalt-breite);
     margin: 0 auto;
   }
   .sg-subnav {
@@ -325,7 +371,7 @@
     white-space: nowrap;
   }
   main {
-    max-width: 1200px;
+    max-width: var(--inhalt-breite);
     margin: 0 auto;
     padding: var(--space-4) var(--space-5) var(--space-16);
   }
@@ -348,12 +394,99 @@
     margin-left: var(--space-2);
   }
   .fuss {
-    max-width: 1200px;
+    max-width: var(--inhalt-breite);
     margin: 0 auto;
     padding: 0 var(--space-5) var(--space-6);
   }
   .fuss p {
     margin: 0;
+  }
+  /* grouped side bar (Verwaltung) */
+  .mit-leiste {
+    max-width: var(--inhalt-breite);
+    margin: 0 auto;
+    padding: var(--space-4) var(--space-5) 0;
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+  }
+  .mit-leiste main {
+    max-width: none;
+    margin: 0;
+    padding: 0 0 var(--space-16);
+    min-width: 0;
+  }
+  .leiste--breit {
+    position: sticky;
+    top: var(--space-4);
+    background: var(--surface-card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xl);
+    padding: var(--space-3) var(--space-2);
+  }
+  .leiste--schmal {
+    display: none;
+  }
+  .leiste__titel {
+    margin: var(--space-3) var(--space-3) var(--space-1);
+    font-size: var(--type-meta-size);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  .leiste__titel:first-child {
+    margin-top: var(--space-1);
+  }
+  .leiste__liste {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .leiste__eintrag {
+    display: flex;
+    align-items: center;
+    min-height: var(--size-touch);
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-md);
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .leiste__eintrag:hover {
+    background: var(--surface-subtle);
+  }
+  .leiste__eintrag[aria-current='page'] {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  @media (max-width: 64rem) {
+    .mit-leiste {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+    .leiste--breit {
+      display: none;
+    }
+    .leiste--schmal {
+      display: block;
+      background: var(--surface-card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      padding: 0 var(--space-2) var(--space-2);
+    }
+    .leiste--schmal summary {
+      min-height: var(--size-touch);
+      display: flex;
+      align-items: center;
+      padding: 0 var(--space-3);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .leiste--schmal:not([open]) {
+      padding-bottom: 0;
+    }
   }
 
   /* Narrow screens: the bar becomes a menu button, it never scrolls sideways. */

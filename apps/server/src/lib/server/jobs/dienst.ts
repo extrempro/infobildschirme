@@ -6,6 +6,7 @@ import { PgBoss } from 'pg-boss';
 import pg from 'pg';
 import {
   anmeldungAufraeumen,
+  fokusAufraeumen,
   dateienAufraeumen,
   kopplungenAufraeumen,
   liegengebliebeneMedien,
@@ -52,6 +53,8 @@ export const QUEUES = {
   'sicherung.pruefen': { expireInSeconds: 6 * 60 * 60, retryLimit: 0, retryDelay: 0 },
   // Campaigns end after their last day (spec 7.5, hourly)
   'kampagnen.beenden': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 300 },
+  // Single focus slides of productions without dates, after FOKUS_FRIST_TAGE (0.56.0)
+  'fokus.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 600 },
 } as const;
 export type QueueName = keyof typeof QUEUES;
 
@@ -67,6 +70,7 @@ const ZEITPLAENE: [QueueName, string][] = [
   ['manifest.bauen', '5 0 * * *'],
   ['sicherung.pruefen', '* * * * *'],
   ['kampagnen.beenden', '2 * * * *'],
+  ['fokus.aufraeumen', '20 4 * * *'],
 ];
 
 /** Seconds in which changes are collected before manifests are built. */
@@ -193,6 +197,10 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
   await boss.work('kampagnen.beenden', async () => {
     const n = await kampagnenBeenden(pool);
     if (n > 0) log(`Kampagnen beendet: ${n}`);
+  });
+  await boss.work('fokus.aufraeumen', async () => {
+    const n = await fokusAufraeumen(pool);
+    if (n > 0) log(`Fokus-Folien ohne Termine entfernt: ${n}`);
   });
   await boss.work('dateien.aufraeumen', async () => {
     if (root) await dateienAufraeumen(pool, root);

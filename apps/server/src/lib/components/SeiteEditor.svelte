@@ -625,7 +625,9 @@
           {geaendert ? 'Ungespeicherte Änderungen' : 'Alles gespeichert'}
         </span>
         <div class="knoepfe">
-          <a class="sg-btn sg-btn--secondary" href={abbrechen.href}>{abbrechen.text}</a>
+          <a data-verwerfen class="sg-btn sg-btn--secondary" href={abbrechen.href}>
+            {abbrechen.text}
+          </a>
           <button class="sg-btn sg-btn--primary">{knopf}</button>
         </div>
       </div>

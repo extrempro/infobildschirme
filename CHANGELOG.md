@@ -4,6 +4,28 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.56.0] – 2026-12-12
+
+### Hinzugefügt
+
+- **Vollbild** in der Großansicht eines Bildschirms (Esc beendet).
+- **Ganze Zeile klickbar** in allen Listen mit Detailseite; in der Bildschirme-Liste öffnet die Zeile die Seitenleiste mit Vorschau.
+- **Schutz vor dem Verlassen:** Ungespeicherte Änderungen und laufende Uploads fragen, bevor du die Seite verlässt.
+- **Fehler als Toast:** Klappt das Speichern nicht, sagt ein Toast das, und der Cursor springt ins erste markierte Feld.
+- **Fokus-Folien ohne Termine** werden nach 14 Tagen automatisch entfernt; die Playlist kündigt das mit Datum an.
+- Bildschirme-Liste mit Filter nach Status.
+
+### Geändert
+
+- **Verwaltung** mit Seitenleiste in Gruppen (Zugang, Haus, Technik) statt Reitern in zwei Zeilen; mehr Breite für den Inhalt.
+- **Updates** neu aufgebaut: „Paket hochladen“ als Knopf, Karte „Im Rollout“ mit dem Stand je Ring live (mit Prozent beim Laden), Versionen kompakt mit gekürzter Prüfsumme und „Kopieren“, Stand je Bildschirm mit Filtern und „Ring ändern“ für mehrere Bildschirme auf einmal.
+- Bildschirme-Liste mit 5 statt 7 Spalten; Temperatur nur noch, wenn auffällig.
+- **„Player koppeln“** steht jetzt in der Flotte; der Reiter „Koppeln“ entfällt.
+
+### Entfernt
+
+- Hinweis **„Neu in der API“** auf der Übersicht – neue Produktionen nimmt die „Automatische Auswahl“ auf.
+
 ## [0.55.0] – 2026-12-12
 
 ### Geändert

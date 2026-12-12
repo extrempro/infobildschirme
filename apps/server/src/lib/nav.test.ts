@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_HAUPTBEREICHE, activeItem, buildNav, currentSub, isCurrent } from './nav.ts';
+import {
+  MAX_HAUPTBEREICHE,
+  activeItem,
+  buildNav,
+  currentSub,
+  gruppiert,
+  isCurrent,
+} from './nav.ts';
 
 describe('Navigation', () => {
   it('zeigt Bereiche nur mit dem Recht (weglassen statt ausgrauen)', () => {
@@ -30,7 +37,7 @@ describe('Navigation', () => {
     const red = buildNav({ verwaltung: false, bildschirme: true, inhalte: false })[1]!;
     expect(red.sub?.map((s) => s.label)).toEqual(['Liste']);
     const it = buildNav({ verwaltung: true, bildschirme: true, inhalte: true })[1]!;
-    expect(it.sub?.map((s) => s.label)).toEqual(['Liste', 'Gruppen', 'Koppeln', 'Flotte']);
+    expect(it.sub?.map((s) => s.label)).toEqual(['Liste', 'Gruppen', 'Flotte']);
   });
 
   it('markiert den passendsten Unterbereich', () => {
@@ -65,5 +72,18 @@ describe('Kampagnen im Menü', () => {
         .sub!.map((i) => i.label);
     expect(sub(true)).toContain('Kampagnen');
     expect(sub(false)).not.toContain('Kampagnen');
+  });
+});
+
+describe('gruppiert', () => {
+  it('fasst die Verwaltung in Gruppen, sonst nichts', () => {
+    const nav = buildNav({ verwaltung: true, bildschirme: true, inhalte: true });
+    const v = nav.find((i) => i.label === 'Verwaltung')!;
+    expect(gruppiert(v.sub!).map((g) => [g.titel, g.items.length])).toEqual([
+      ['Zugang', 3],
+      ['Haus', 3],
+      ['Technik', 4],
+    ]);
+    expect(gruppiert(nav.find((i) => i.label === 'Inhalte')!.sub!)).toEqual([]);
   });
 });

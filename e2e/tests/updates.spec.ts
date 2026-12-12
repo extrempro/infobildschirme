@@ -38,6 +38,12 @@ function paket(version: string): { pfad: string; sha256: string } {
   return { pfad, sha256: execFileSync('sha256sum', [pfad]).toString().slice(0, 64) };
 }
 
+/** The upload is a panel behind „Paket hochladen“ (from 0.56.0). */
+async function hochladenOeffnen(page: import('@playwright/test').Page) {
+  const k = page.getByRole('button', { name: 'Paket hochladen' });
+  if ((await k.getAttribute('aria-expanded')) !== 'true') await k.click();
+}
+
 const VERSION: Record<string, string> = { desktop: '0.90.1', tablet: '0.90.2', handy: '0.90.3' };
 
 test.describe('Verwaltung › Updates', () => {
@@ -50,6 +56,7 @@ test.describe('Verwaltung › Updates', () => {
     await page.goto('/verwaltung/updates');
     await expect(page).toHaveTitle('Updates – Verwaltung – Infobildschirme');
     await expectNoSeriousA11yViolations(page);
+    await hochladenOeffnen(page);
 
     // Wrong file: error at the field
     await page.getByLabel('Datei auswählen').setInputFiles({
@@ -57,14 +64,14 @@ test.describe('Verwaltung › Updates', () => {
       mimeType: 'image/png',
       buffer: Buffer.from('x'),
     });
-    await page.getByRole('button', { name: 'Hochladen' }).click();
+    await page.getByRole('button', { name: 'Hochladen', exact: true }).click();
     await expect(page.locator('#paket-fehler')).toContainText('infobildschirme-update_');
     await expect(page.getByLabel('Datei auswählen')).toHaveAttribute('aria-invalid', 'true');
 
     await expect(page.getByTestId('live')).toHaveText(/Live/);
     await page.getByLabel('Datei auswählen').setInputFiles(p.pfad);
     await expect(page.getByTestId('paket')).toContainText(`Version ${version}`);
-    await page.getByRole('button', { name: 'Hochladen' }).click();
+    await page.getByRole('button', { name: 'Hochladen', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Hochgeladen.' })).toBeVisible();
     // The check follows live (Server-Sent Events), without reloading the page.
     await expect(page.getByTestId('pruefung-schritte')).toContainText(
@@ -121,6 +128,7 @@ test.describe('Verwaltung › Updates', () => {
   test('ein kaputtes Paket wird bei der Prüfung abgelehnt', async ({ page }, info) => {
     await ssoLogin(page, 'it');
     await page.goto('/verwaltung/updates');
+    await hochladenOeffnen(page);
     // Own name per run: rows of earlier runs must not be mistaken for this one.
     const datei = `kaputt-${info.project.name}-${Date.now().toString(36)}.tar`;
     await page.getByLabel('Datei auswählen').setInputFiles({
@@ -128,7 +136,7 @@ test.describe('Verwaltung › Updates', () => {
       mimeType: 'application/x-tar',
       buffer: Buffer.alloc(4096, 1),
     });
-    await page.getByRole('button', { name: 'Hochladen' }).click();
+    await page.getByRole('button', { name: 'Hochladen', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Hochgeladen.' })).toBeVisible();
     const zeile = page
       .getByRole('table', { name: 'Hochgeladene Pakete mit Prüfsumme und Ergebnis der Prüfung' })

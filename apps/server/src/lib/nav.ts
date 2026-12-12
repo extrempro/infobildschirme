@@ -5,6 +5,8 @@ export interface NavItem {
   href: string;
   label: string;
   sub?: NavItem[];
+  /** Heading of the sub item in a grouped side bar (Verwaltung, from 0.56.0). */
+  gruppe?: string;
 }
 
 export interface NavRechte {
@@ -23,7 +25,6 @@ export function buildNav(rechte: NavRechte): NavItem[] {
     const sub: NavItem[] = [{ href: '/bildschirme', label: 'Liste' }];
     if (rechte.verwaltung) {
       sub.push({ href: '/bildschirme/gruppen', label: 'Gruppen' });
-      sub.push({ href: '/bildschirme/koppeln', label: 'Koppeln' });
       sub.push({ href: '/bildschirme/flotte', label: 'Flotte' });
     }
     items.push({ href: '/bildschirme', label: 'Bildschirme', sub });
@@ -47,16 +48,16 @@ export function buildNav(rechte: NavRechte): NavItem[] {
       href: '/verwaltung',
       label: 'Verwaltung',
       sub: [
-        { href: '/verwaltung/benutzer', label: 'Benutzer' },
-        { href: '/verwaltung/einladungen', label: 'Einladungen' },
-        { href: '/verwaltung/gruppen', label: 'SSO-Gruppen' },
-        { href: '/verwaltung/standorte', label: 'Standorte' },
-        { href: '/verwaltung/datenquelle', label: 'Datenquelle' },
-        { href: '/verwaltung/updates', label: 'Updates' },
-        { href: '/verwaltung/notfall-texte', label: 'Notfall-Texte' },
-        { href: '/verwaltung/darstellung', label: 'Darstellung' },
-        { href: '/verwaltung/datensicherung', label: 'Datensicherung' },
-        { href: '/verwaltung/protokoll', label: 'Protokoll' },
+        { href: '/verwaltung/benutzer', label: 'Benutzer', gruppe: 'Zugang' },
+        { href: '/verwaltung/einladungen', label: 'Einladungen', gruppe: 'Zugang' },
+        { href: '/verwaltung/gruppen', label: 'SSO-Gruppen', gruppe: 'Zugang' },
+        { href: '/verwaltung/standorte', label: 'Standorte', gruppe: 'Haus' },
+        { href: '/verwaltung/darstellung', label: 'Darstellung', gruppe: 'Haus' },
+        { href: '/verwaltung/notfall-texte', label: 'Notfall-Texte', gruppe: 'Haus' },
+        { href: '/verwaltung/datenquelle', label: 'Datenquelle', gruppe: 'Technik' },
+        { href: '/verwaltung/updates', label: 'Updates', gruppe: 'Technik' },
+        { href: '/verwaltung/datensicherung', label: 'Datensicherung', gruppe: 'Technik' },
+        { href: '/verwaltung/protokoll', label: 'Protokoll', gruppe: 'Technik' },
       ],
     });
   }
@@ -81,4 +82,16 @@ export function currentSub(items: readonly NavItem[], pathname: string): NavItem
 
 export function isCurrent(item: NavItem, pathname: string): boolean {
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
+}
+
+/** Sub items by their group heading, in order (empty if the items have no groups). */
+export function gruppiert(items: readonly NavItem[]): { titel: string; items: NavItem[] }[] {
+  const g: { titel: string; items: NavItem[] }[] = [];
+  for (const i of items) {
+    if (!i.gruppe) return [];
+    const letzte = g.at(-1);
+    if (letzte?.titel === i.gruppe) letzte.items.push(i);
+    else g.push({ titel: i.gruppe, items: [i] });
+  }
+  return g;
 }

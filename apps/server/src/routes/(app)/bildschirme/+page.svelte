@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { zeilenLinks } from '#lib/zeilen.ts';
   import { enhance } from '$app/forms';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -54,6 +55,23 @@
   $effect(() => {
     if (form && 'toast' in form && form.toast) toast.show(form.toast);
   });
+
+  // Status filter of the list (from 0.56.0)
+  type Zeile = (typeof data.bildschirme)[number];
+  const STATUS_FILTER: { wert: string; text: string; passt: (b: Zeile) => boolean }[] = [
+    { wert: 'alle', text: 'Alle', passt: () => true },
+    { wert: 'online', text: 'Online', passt: (b) => b.status === 'online' },
+    { wert: 'hinweis', text: 'Mit Hinweis', passt: (b) => b.status === 'warnung' },
+    {
+      wert: 'offline',
+      text: 'Offline',
+      passt: (b) => b.status === 'offline' || b.status === 'nie_verbunden',
+    },
+  ];
+  let statusFilter = $state('alle');
+  const sichtbar = $derived(
+    data.bildschirme.filter(STATUS_FILTER.find((f) => f.wert === statusFilter)!.passt),
+  );
 </script>
 
 <svelte:head>
@@ -76,9 +94,6 @@
 
 <div class="kopfzeile">
   <h1>Bildschirme</h1>
-  {#if data.darfKoppeln}
-    <a class="sg-btn sg-btn--primary" href="/bildschirme/koppeln">Bildschirm koppeln</a>
-  {/if}
 </div>
 {#if data.bildschirme.length > 0}
   <p class="einleitung">{zusammenfassung}</p>
@@ -105,6 +120,20 @@
           </a>
         {/each}
       </nav>
+    {/if}
+    {#if data.bildschirme.length > 0 && data.ansicht === 'liste'}
+      <div class="filter" role="group" aria-label="Nach Status filtern">
+        {#each STATUS_FILTER as f (f.wert)}
+          <button
+            type="button"
+            class="sg-pill"
+            aria-pressed={statusFilter === f.wert}
+            onclick={() => (statusFilter = f.wert)}
+          >
+            {f.text} <span class="sg-pill__count">{data.bildschirme.filter(f.passt).length}</span>
+          </button>
+        {/each}
+      </div>
     {/if}
     {#if data.bildschirme.length > 0}
       <nav class="filter" aria-label="Darstellung">
@@ -135,7 +164,8 @@
   <div class="sg-notice sg-notice--info">
     <span>
       {#if data.darfKoppeln}Noch keine Bildschirme. Starte einen Player und gib den Code vom Display
-        unter „Bildschirm koppeln“ ein.{:else}Noch keine Bildschirme in deinem Bereich.{/if}
+        ein: <a href="/bildschirme/koppeln">Player koppeln</a> (auch in der Flotte).{:else}Noch
+        keine Bildschirme in deinem Bereich.{/if}
     </span>
   </div>
 {:else if data.ansicht === 'wand'}
@@ -169,21 +199,19 @@
 {:else}
   <div class="raster">
     <div class="tabelle-rahmen liste">
-      <table>
-        <caption class="vh">Bildschirme mit Status, Inhalt, Temperatur und Verbindung</caption>
+      <table use:zeilenLinks>
+        <caption class="vh">Bildschirme mit Gruppe, Status, Inhalt und Verbindung</caption>
         <thead>
           <tr>
             <th scope="col">Bildschirm</th>
             <th scope="col">Gruppe</th>
-            <th scope="col">Format</th>
             <th scope="col">Status</th>
             <th scope="col">Läuft gerade</th>
-            <th scope="col">Temperatur</th>
             <th scope="col">Verbindung</th>
           </tr>
         </thead>
         <tbody>
-          {#each data.bildschirme as b (b.id)}
+          {#each sichtbar as b (b.id)}
             <tr class:gewaehlt={b.id === data.gewaehlt}>
               <th scope="row">
                 <a
@@ -193,20 +221,28 @@
                 >
                   {b.name}
                 </a>
-                <span class="sg-meta block">{b.kuerzel} · {b.standort}</span>
+                <span class="sg-meta block">
+                  {b.kuerzel} · {b.standort} · {b.ausrichtung === 'hoch' ? 'hochkant' : 'quer'}
+                </span>
               </th>
               <td data-label="Gruppe">{b.gruppe ?? '–'}</td>
-              <td data-label="Format">{b.ausrichtung === 'hoch' ? 'Hoch' : 'Quer'}</td>
               <td data-label="Status">
                 <StatusChip status={b.status} text={b.statusText} />
                 {#if b.gruende.length}<span class="sg-meta block">{b.gruende.join(', ')}</span>{/if}
+                <!-- temperature only when it matters (from 0.56.0) -->
+                {#if b.meldet && b.heiss && b.temperatur !== null}<span class="sg-meta block heiss">
+                    Warm: {zahl(b.temperatur)} °C
+                  </span>{/if}
               </td>
-              <td data-label="Läuft gerade">{b.meldet ? (b.laeuft ?? '–') : '–'}</td>
-              <td data-label="Temperatur" class="zahl" class:heiss={b.heiss}>
-                {b.meldet && b.temperatur !== null ? `${zahl(b.temperatur)} °C` : '–'}
+              <td data-label="Läuft gerade">
+                {#if b.meldet && b.laeuft}{b.laeuft}{#if b.folie}<span class="sg-meta block">
+                      {b.folie}
+                    </span>{/if}{:else}–{/if}
               </td>
               <td data-label="Verbindung">{b.meldet ? (b.verbindung ?? '–') : '–'}</td>
             </tr>
+          {:else}
+            <tr><td colspan="5" class="sg-meta">Kein Bildschirm passt zum Filter.</td></tr>
           {/each}
         </tbody>
       </table>
@@ -372,9 +408,6 @@
   }
   tr.gewaehlt > * {
     background: var(--surface-selected);
-  }
-  .zahl {
-    font-variant-numeric: tabular-nums;
   }
   .heiss {
     color: var(--warning);

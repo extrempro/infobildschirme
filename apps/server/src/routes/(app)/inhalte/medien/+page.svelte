@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { schutz } from '#lib/verlassen.svelte.ts';
+  import { zeilenLinks } from '#lib/zeilen.ts';
   import { invalidateAll, afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { onDestroy } from 'svelte';
@@ -62,6 +64,17 @@
   });
 
   const offen = $derived(liste.filter((e) => e.status === 'wartet'));
+  // Leaving asks while files are chosen or uploading (0.56.0).
+  $effect(() =>
+    schutz.hinzufuegen(() => {
+      const fertig = liste.filter((e) => e.status === 'fertig').length;
+      if (laeuft)
+        return `Upload läuft noch (${fertig} von ${liste.length}). Beim Verlassen bricht er ab.`;
+      return offen.length > 0
+        ? `${offen.length === 1 ? '1 Datei ist' : `${offen.length} Dateien sind`} ausgewählt, aber noch nicht hochgeladen.`
+        : null;
+    }),
+  );
   const doppelte = $derived(liste.filter((e) => e.status === 'doppelt').length);
   const fehlerhafte = $derived(liste.filter((e) => e.status === 'fehler').length);
   const knopf = $derived(offen.length > 1 ? `${offen.length} Dateien hochladen` : 'Hochladen');
@@ -486,7 +499,7 @@
   <div class="sg-notice sg-notice--info"><span>Noch keine Medien.</span></div>
 {:else}
   <div class="tabelle-rahmen">
-    <table>
+    <table use:zeilenLinks>
       <caption class="vh">Medien mit Art, Formaten, Status und Datum</caption>
       <thead>
         <tr>

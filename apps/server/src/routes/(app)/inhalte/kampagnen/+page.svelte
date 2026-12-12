@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { zeilenLinks } from '#lib/zeilen.ts';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { datum } from '#lib/format.ts';
@@ -44,7 +45,7 @@
   <div class="sg-notice sg-notice--info"><span>Noch keine Kampagnen.</span></div>
 {:else}
   <div class="tabelle-rahmen">
-    <table>
+    <table use:zeilenLinks>
       <caption class="vh">Kampagnen mit Zeitraum, Fassungen, Rechten und Stand</caption>
       <thead>
         <tr>

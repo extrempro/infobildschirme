@@ -54,6 +54,13 @@ test.describe('Großansicht und Wand', () => {
     await expect(
       page.frameLocator(`iframe[title^="Vorschau von ${name}"]`).getByTestId('rueckfall'),
     ).toBeVisible();
+    // full screen of the frame and back (from 0.56.0)
+    await page.getByRole('button', { name: 'Vollbild', exact: true }).click();
+    await expect
+      .poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('data-testid')))
+      .toBe('vollbild-flaeche');
+    await page.getByRole('button', { name: 'Vollbild beenden' }).click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
     // The UI renders at 1080 × 1920 and is scaled into the frame.
     await expect(async () => {
       const f = (await vorschau.boundingBox())!;
@@ -84,7 +91,7 @@ test.describe('Großansicht und Wand', () => {
     // List: selecting a row shows the side panel; a command from there
     await page.goto('/bildschirme');
     const zeile = page.getByRole('row').filter({ hasText: name });
-    await expect(zeile).toContainText('Hoch');
+    await expect(zeile).toContainText('hochkant');
     await zeile.getByRole('link', { name }).click();
     await expect(page).toHaveURL(/sel=/);
     await expect(zeile.getByRole('link', { name })).toHaveAttribute('aria-current', 'true');

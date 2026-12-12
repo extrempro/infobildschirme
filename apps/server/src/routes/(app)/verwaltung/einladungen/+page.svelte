@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { zeilenLinks } from '#lib/zeilen.ts';
   import { enhance } from '$app/forms';
   import LinkAnzeige from '#lib/components/LinkAnzeige.svelte';
   import { datum, datumZeit } from '#lib/format.ts';
@@ -106,7 +107,7 @@
   <div class="sg-notice sg-notice--info"><span>Noch keine Einladungen.</span></div>
 {:else}
   <div class="tabelle-rahmen">
-    <table>
+    <table use:zeilenLinks>
       <caption class="vh">Einladungen und Links zum Zurücksetzen</caption>
       <thead>
         <tr>

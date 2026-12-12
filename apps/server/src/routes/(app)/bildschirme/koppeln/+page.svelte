@@ -141,7 +141,7 @@
         </div>
       </div>
       <div class="knoepfe">
-        <a class="sg-btn sg-btn--secondary" href="/bildschirme/koppeln">Abbrechen</a>
+        <a data-verwerfen class="sg-btn sg-btn--secondary" href="/bildschirme/koppeln">Abbrechen</a>
         <button class="sg-btn sg-btn--primary" disabled={fehlt}>Koppeln</button>
       </div>
     </form>

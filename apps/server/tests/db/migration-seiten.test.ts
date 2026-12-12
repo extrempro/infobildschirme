@@ -1,15 +1,22 @@
 // Migration 0035: slides of the former template „Heute im Spielplan“ become pages with the
 // block „Heute“ in the same place of their playlist; the down migration runs too.
+import { readdirSync } from 'node:fs';
 import { runner } from 'node-pg-migrate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MIGRATIONS_DIR, migrate } from '../../src/lib/server/db/migrate.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
 let db: TestDb;
+/** 0035 and every migration after it: rolled back together, then applied again. */
+const spaeter = readdirSync(MIGRATIONS_DIR)
+  .filter((f) => f.endsWith('.sql') && f >= '0035')
+  .map((f) => f.replace(/\.sql$/, ''))
+  .sort();
 let url: string;
 
 beforeAll(async () => {
   db = await createTestDb();
+  // Down to before 0035 (0036 is newer), then up again.
   const r = await db.owner.query<{ db: string }>('SELECT current_database() AS db');
   const u = new URL(process.env.TEST_DATABASE_ADMIN_URL!);
   u.pathname = `/${r.rows[0]!.db}`;
@@ -27,7 +34,7 @@ describe('Migration 0035', () => {
       dir: MIGRATIONS_DIR,
       direction: 'down',
       migrationsTable: 'pgmigrations',
-      count: 1,
+      count: spaeter.length,
       log: () => undefined,
     });
     const bereich = (
@@ -50,7 +57,7 @@ describe('Migration 0035', () => {
       [p.rows[0]!.id, f.rows[0]!.id, f.rows[1]!.id, bereich],
     );
 
-    expect(await migrate(url)).toEqual(['0035_seiten']);
+    expect(await migrate(url)).toEqual(spaeter);
 
     const folien = await db.owner.query<{ id: string; art: string; vorlage: string | null }>(
       `SELECT f.id, f.art, f.vorlage FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id
