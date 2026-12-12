@@ -4,6 +4,7 @@
   import { page } from '$app/state';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import LiveVorschau from '#lib/components/LiveVorschau.svelte';
+  import SymbolIcon from '#lib/components/SymbolIcon.svelte';
   import TageWahl from '#lib/components/TageWahl.svelte';
   import { toast } from '#lib/toast.svelte.ts';
   import type { ActionData, PageData } from './$types';
@@ -48,7 +49,6 @@
       ),
     ),
   );
-  const ZUSTAND = { an: 'An', aus: 'Aus', plan: 'Zeitplan' } as const;
   // keeps „Gilt für“ after an action (the query of the action URL replaces the page's)
   const aktion = (name: string) => (b ? `?bildschirm=${b.id}&/${name}` : `?/${name}`);
   const link = (id: string | null) =>
@@ -75,54 +75,25 @@
 {/if}
 
 <div class="raster">
-  <section class="vorschau-spalte" aria-labelledby="vorschau-titel">
-    <h2 id="vorschau-titel">Vorschau</h2>
-    <p class="sg-meta">
-      {b ? `So zeigt „${b.name}“ den Wegweiser jetzt.` : 'So sieht der Wegweiser jetzt aus.'}
-    </p>
-    <div class="vorschau">
-      <LiveVorschau
-        id={`${data.wegweiser.id}/${b?.id ?? 'alle'}`}
-        ausrichtung="hoch"
-        name={data.wegweiser.name}
-        quelle="wegweiser"
-      />
-    </div>
-  </section>
-
-  <section class="schalt-spalte" aria-labelledby="schalten-titel">
-    <h2 id="schalten-titel">Symbole schalten</h2>
-    <nav class="gilt" aria-label="Gilt für">
-      <span class="sg-field__label">Gilt für</span>
-      <ul>
-        <li>
-          <a href={link(null)} aria-current={b ? undefined : 'page'} data-sveltekit-noscroll>
-            Alle Bildschirme
-          </a>
-        </li>
+  <section class="karte schalt-spalte" aria-labelledby="schalten-titel">
+    <h2 id="schalten-titel" class="vh">Symbole schalten</h2>
+    <form method="GET" class="gilt" data-ohne-schutz>
+      <label class="sg-field__label" for="gilt-fuer">Gilt für</label>
+      <select class="sg-field__input" id="gilt-fuer" name="bildschirm">
+        <option value="" selected={!b}>Alle Bildschirme</option>
         {#each data.bildschirme as x (x.id)}
-          <li>
-            <a
-              href={link(x.id)}
-              aria-current={b?.id === x.id ? 'page' : undefined}
-              data-sveltekit-noscroll
-            >
-              {x.name}{#if x.abweichungen > 0}<span class="sg-meta">
-                  &nbsp;· {x.abweichungen} abweichend
-                </span>{/if}
-            </a>
-          </li>
+          <option value={x.id} selected={b?.id === x.id}>
+            {x.name}{x.abweichungen > 0 ? ` · ${x.abweichungen} abweichend` : ''}
+          </option>
         {/each}
-      </ul>
-    </nav>
-    <p class="sg-meta hinweis">
-      {#if b}
-        Gilt nur für „{b.name}“, bis du „Wie alle“ wählst oder angleichst.
-      {:else}
-        „An“ und „Aus“ gelten sofort, bis du zurückschaltest. „Zeitplan“ folgt wieder den
-        Zeitplänen.
-      {/if}
-    </p>
+      </select>
+      <button class="sg-btn sg-btn--secondary">Anzeigen</button>
+      <span class="sg-meta">
+        {b
+          ? `Gilt nur für „${b.name}“. „Wie alle“ nimmt die Abweichung zurück.`
+          : 'Ein Klick schaltet sofort, bis du zurückschaltest.'}
+      </span>
+    </form>
 
     {#if data.leer}
       <div class="sg-notice sg-notice--info">
@@ -131,7 +102,9 @@
     {:else}
       <div class="tabelle-rahmen">
         <table class="schalt">
-          <caption class="vh">Symbole je Ebene und Seite mit Zustand</caption>
+          <caption class="vh">
+            Symbole je Ebene und Seite; der Schalter zeigt, ob das Symbol jetzt an ist
+          </caption>
           <thead>
             <tr>
               <th scope="col">Ebene</th>
@@ -147,6 +120,9 @@
                 {#each e.seiten as s (s.seite)}
                   <td data-label={s.text}>
                     {#each s.symbole as x (x.id)}
+                      {@const zurueck = b
+                        ? x.abweichung !== null
+                        : x.zustand !== 'plan' && x.regeln.length > 0}
                       <form
                         method="POST"
                         action={aktion('schalten')}
@@ -159,48 +135,34 @@
                       >
                         <input type="hidden" name="symbol" value={x.id} />
                         <input type="hidden" name="bildschirm" value={b?.id ?? ''} />
-                        <span class="name">
-                          {x.text}
-                          <span class={`sg-chip ${x.an ? 'sg-chip--ok' : 'sg-chip--off'}`}>
-                            {x.an ? 'jetzt an' : 'jetzt aus'}
-                          </span>
-                        </span>
-                        <span
-                          class="wahl"
-                          role="group"
-                          aria-label={`${x.text} (${e.titel}, ${s.text.toLowerCase()})`}
+                        <button
+                          class="kipp"
+                          class:aus={!x.an}
+                          name="wert"
+                          value={x.an ? 'aus' : 'an'}
+                          aria-pressed={x.an}
                         >
-                          {#if b}
-                            {#each [['an', 'An'], ['aus', 'Aus'], ['plan', 'Wie alle']] as [w, t] (w)}
-                              {@const aktiv = w === (x.abweichung ?? 'plan')}
-                              <button
-                                class={`sg-btn ${aktiv ? 'sg-btn--primary' : 'sg-btn--ghost'}`}
-                                name="wert"
-                                value={w}
-                                aria-pressed={aktiv}
-                              >
-                                {t}
-                              </button>
-                            {/each}
-                          {:else}
-                            {#each ['an', 'aus', 'plan'] as const as w (w)}
-                              {#if w !== 'plan' || x.regeln.length > 0 || x.zustand === 'plan'}
-                                {@const aktiv = w === x.zustand}
-                                <button
-                                  class={`sg-btn ${aktiv ? 'sg-btn--primary' : 'sg-btn--ghost'}`}
-                                  name="wert"
-                                  value={w}
-                                  aria-pressed={aktiv}
-                                >
-                                  {ZUSTAND[w]}
-                                </button>
-                              {/if}
-                            {/each}
+                          <SymbolIcon art={x.art} aus={!x.an} />
+                          <span class="name">{x.text}</span>
+                          {#if x.zustand === 'plan' && !(b && x.abweichung)}
+                            <span class="zp">· Zeitplan</span>
                           {/if}
-                        </span>
+                          <span class="vh">({e.titel}, {s.text.toLowerCase()})</span>
+                          <span class="sw" aria-hidden="true"></span>
+                        </button>
+                        {#if zurueck}
+                          <button
+                            class="zurueck"
+                            name="wert"
+                            value="plan"
+                            aria-label={`${x.text} (${e.titel}, ${s.text.toLowerCase()}): ${b ? 'Wie alle' : 'Zeitplan folgen'}`}
+                          >
+                            {b ? 'Wie alle' : 'Zeitplan folgen'}
+                          </button>
+                        {/if}
                       </form>
                     {:else}
-                      <span class="sg-meta">–</span>
+                      <span class="leer" aria-label="kein Symbol">–</span>
                     {/each}
                   </td>
                 {/each}
@@ -209,6 +171,11 @@
           </tbody>
         </table>
       </div>
+      <p class="legende">
+        <span>Schalter rechts = an</span>
+        <span>Blass und durchgestrichen = aus</span>
+        <span>„· Zeitplan“ = folgt dem Zeitplan; ein Klick schaltet von Hand</span>
+      </p>
     {/if}
 
     {#if b && data.bildschirme.find((x) => x.id === b.id)?.abweichungen}
@@ -224,6 +191,21 @@
         <span class="sg-meta">Entfernt alle Abweichungen dieses Bildschirms.</span>
       </form>
     {/if}
+  </section>
+
+  <section class="karte vorschau-spalte" aria-labelledby="vorschau-titel">
+    <h2 id="vorschau-titel">Vorschau</h2>
+    <p class="sg-meta">
+      {b ? `So zeigt „${b.name}“ den Wegweiser jetzt.` : 'So sieht der Wegweiser jetzt aus.'}
+    </p>
+    <div class="vorschau">
+      <LiveVorschau
+        id={`${data.wegweiser.id}/${b?.id ?? 'alle'}`}
+        ausrichtung="hoch"
+        name={data.wegweiser.name}
+        quelle="wegweiser"
+      />
+    </div>
   </section>
 </div>
 
@@ -564,18 +546,14 @@
   }
   .raster {
     display: grid;
-    grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
-    gap: var(--space-6);
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem);
+    gap: var(--space-5);
     align-items: start;
-    margin-bottom: var(--space-6);
+    margin-bottom: var(--space-5);
   }
   @media (max-width: 56rem) {
     .raster {
       grid-template-columns: minmax(0, 1fr);
-    }
-    /* on small screens the switches come first, the preview below them */
-    .vorschau-spalte {
-      order: 2;
     }
     .vorschau {
       max-width: 12rem;
@@ -588,56 +566,114 @@
     margin-top: var(--space-2);
   }
   .gilt {
-    margin: var(--space-2) 0;
-  }
-  .gilt ul {
-    list-style: none;
-    margin: var(--space-1) 0 0;
-    padding: 0;
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-  .gilt a {
-    display: inline-flex;
     align-items: center;
-    min-height: var(--size-touch);
-    padding: 0 var(--space-3);
-    border: 1px solid var(--line-control);
-    border-radius: var(--radius-pill);
-    text-decoration: none;
-    color: inherit;
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-3);
   }
-  .gilt a[aria-current='page'] {
-    background: var(--surface-selected);
-    border-color: var(--accent);
-    font-weight: 600;
+  .gilt select {
+    width: auto;
+    min-width: 14rem;
   }
-  .hinweis {
-    margin: 0 0 var(--space-3);
+  .schalt {
+    width: 100%;
+    border-collapse: collapse;
   }
+  .schalt th,
   .schalt td {
-    vertical-align: top;
+    padding: var(--space-1) var(--space-2);
+    border-top: 1px solid var(--line);
+    vertical-align: middle;
+    text-align: left;
+  }
+  .schalt thead th {
+    border-top: 0;
+    font-size: var(--type-label-size);
+    font-weight: 600;
+    color: var(--ink-secondary);
+  }
+  @media (min-width: 641px) {
+    .schalt tbody th {
+      white-space: nowrap;
+      width: 1%;
+      padding-right: var(--space-4);
+    }
   }
   .symbol {
-    display: grid;
-    gap: var(--space-1);
-    padding: var(--space-2) 0;
-  }
-  .symbol + .symbol {
-    border-top: 1px solid var(--line);
-  }
-  .name {
-    display: flex;
+    display: inline-flex;
+    align-items: center;
     flex-wrap: wrap;
+    margin: 2px var(--space-1) 2px 0;
+  }
+  .kipp {
+    display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    font-weight: 600;
+    min-height: 44px;
+    padding: 0 var(--space-2) 0 var(--space-1);
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: none;
+    font: inherit;
+    color: var(--ink);
+    cursor: pointer;
   }
-  .wahl {
+  .kipp:hover {
+    background: var(--surface-subtle);
+  }
+  .kipp.aus .name {
+    color: var(--ink-muted);
+  }
+  .zp {
+    font-size: var(--type-meta-size);
+    color: var(--accent-strong);
+  }
+  .sw {
+    width: 32px;
+    height: 18px;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    position: relative;
+    flex: none;
+  }
+  .sw::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 16px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--ink-inverse);
+  }
+  .kipp.aus .sw {
+    background: var(--line-control);
+  }
+  .kipp.aus .sw::after {
+    left: 2px;
+  }
+  .zurueck {
+    min-height: 44px;
+    padding: 0 var(--space-2);
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: var(--type-meta-size);
+    color: var(--accent-strong);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .leer {
+    color: var(--line-control);
+  }
+  .legende {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1);
+    gap: var(--space-1) var(--space-4);
+    margin: var(--space-2) 0 0;
+    font-size: var(--type-meta-size);
+    color: var(--ink-secondary);
   }
   .karte {
     margin-bottom: var(--space-4);
