@@ -141,6 +141,8 @@ export interface Uebersicht {
     kampagnen: number;
     folien: number;
     playlists: number;
+    /** Groups with entries that show only the fallback later today (from 0.66.0). */
+    luecken: { anzahl: number; erste: { id: string; gruppe: string; ab: string } | null };
   };
   aufmerksamkeit: Aufmerksamkeit[];
   gruppen: GruppeHeute[];
@@ -177,11 +179,25 @@ export async function uebersichtLaden(
 
   const gruppen: GruppeHeute[] = [];
   const aufmerksamkeit: Aufmerksamkeit[] = [];
+  const luecken: { id: string; gruppe: string; ab: string; von: number }[] = [];
   for (const g of gruppenZeilen) {
     const gp = await gruppenPlan(c, g.id, heute, heute);
     if (!gp) continue;
     const tag = tagesVerlauf(gp.plan, heute);
     const wt = wochenTag(gp, tag);
+    // gap still to come today: fallback only, although the group has entries
+    const luecke =
+      gp.eintraege.length > 0
+        ? wt.balken.find((b) => b.ebene === 'rueckfall' && b.bis > minute)
+        : undefined;
+    if (luecke) {
+      luecken.push({
+        id: g.id,
+        gruppe: g.name,
+        ab: luecke.von <= minute ? 'jetzt' : `ab ${luecke.vonZeit}`,
+        von: Math.max(luecke.von, minute),
+      });
+    }
     if (gruppen.length < MAX_GRUPPEN) {
       gruppen.push({
         id: g.id,
@@ -281,6 +297,13 @@ export async function uebersichtLaden(
       kampagnen: k.rows.filter((r) => r.aktiv).length,
       folien: f.rows[0]?.folien ?? 0,
       playlists: f.rows[0]?.playlists ?? 0,
+      luecken: {
+        anzahl: luecken.length,
+        erste:
+          luecken
+            .sort((a, b) => a.von - b.von)
+            .map(({ id, gruppe, ab }) => ({ id, gruppe, ab }))[0] ?? null,
+      },
     },
     aufmerksamkeit: [...geraete, ...bereiche, ...aufmerksamkeit],
     gruppen,

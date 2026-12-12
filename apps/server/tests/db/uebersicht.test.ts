@@ -76,4 +76,30 @@ describe('Übersicht', () => {
     expect(u.aufmerksamkeit.map((h) => h.titel)).not.toContain('Produktion Neu');
     expect(u.zahlen).not.toHaveProperty('neu');
   });
+
+  it('Lücken heute: nur Gruppen mit Einträgen, die erste zuerst', async () => {
+    const leer = await withContext(db.appPool, ctx([bereichA]), (c) =>
+      uebersichtLaden(c, { it: false }),
+    );
+    expect(leer.zahlen.luecken).toEqual({ anzahl: 0, erste: null });
+    const p = await db.owner.query<{ id: string }>(
+      `INSERT INTO playlists (bereich_id, name) VALUES ($1, 'Abend') RETURNING id`,
+      [bereichA],
+    );
+    const g = await db.owner.query<{ id: string }>("SELECT id FROM gruppen WHERE name = 'Foyer'");
+    // 00:00–00:01 only: the rest of the day is a gap
+    await db.owner.query(
+      `INSERT INTO zeitplan_eintraege (bereich_id, gruppe_id, playlist_id, tage, von, bis)
+       VALUES ($1, $2, $3, '{1,2,3,4,5,6,7}', '00:00', '00:01')`,
+      [bereichA, g.rows[0]!.id, p.rows[0]!.id],
+    );
+    const mittag = new Date('2027-01-12T11:00:00Z'); // 12:00 in Berlin
+    const u = await withContext(db.appPool, ctx([bereichA]), (c) =>
+      uebersichtLaden(c, { it: false }, mittag),
+    );
+    expect(u.zahlen.luecken).toEqual({
+      anzahl: 1,
+      erste: { id: g.rows[0]!.id, gruppe: 'Foyer', ab: 'jetzt' },
+    });
+  });
 });

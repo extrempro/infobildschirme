@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.66.0] – 2026-12-12
+
+### Neu
+
+- **Übersicht: Lücken heute.** Neue Kennzahl mit der Zahl der Gruppen, die heute noch eine Lücke im Zeitplan haben, und einem Link zur nächsten („Foyer: ab 14:00“).
+
 ## [0.65.0] – 2026-12-12
 
 ### Neu
