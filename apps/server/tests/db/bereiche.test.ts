@@ -24,6 +24,7 @@ import {
   moeglicheGaeste,
   removeMitnutzung,
 } from '../../src/lib/server/mitnutzung.ts';
+import { uebersichtLaden } from '../../src/lib/server/uebersicht.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
 const it_ = { id: '00000000-0000-4000-8000-000000000009', anzeigename: '[Name IT]' };
@@ -145,6 +146,17 @@ describe('Bereiche', () => {
     expect((await loadBereiche(db.appPool)).find((b) => b.id === id)?.funktionen).toEqual([
       'wegweiser',
     ]);
+    // overview (IT): the new area has no SSO group yet
+    const hinweise = async () =>
+      (await voll((c) => uebersichtLaden(c, { it: true }))).aufmerksamkeit
+        .filter((x) => x.art === 'bereich')
+        .map((x) => x.titel);
+    expect(await hinweise()).toContain('Bereich D');
+    await db.owner.query(
+      "INSERT INTO sso_gruppen (gruppe, rolle, bereich_id) VALUES ('grp-d', 'redaktion', $1)",
+      [id],
+    );
+    expect(await hinweise()).not.toContain('Bereich D');
     await voll((c) =>
       updateBereich(
         c,

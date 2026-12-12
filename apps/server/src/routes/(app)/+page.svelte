@@ -30,6 +30,7 @@
     offline: 'sg-chip--off',
     warnung: 'sg-chip--warn',
     zeitplan: 'sg-chip--warn',
+    bereich: 'sg-chip--warn',
   };
 
   const jetzt = $derived(new Date(data.jetzt));
