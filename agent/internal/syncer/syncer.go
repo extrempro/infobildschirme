@@ -58,6 +58,40 @@ type Syncer struct {
 	mu      sync.RWMutex
 	active  *manifest.Envelope
 	content *manifest.Content
+	stand   Stand
+}
+
+// Stand of the synchronisation for the diagnosis (from 0.71.0).
+type Stand struct {
+	// LetzterAbgleich: last time the gateway answered (new manifest or unchanged).
+	LetzterAbgleich *time.Time `json:"letzter_abgleich,omitempty"`
+	// OffenDateien/OffenBytes: still to load for the newest manifest (0 when complete).
+	OffenDateien int   `json:"offen_dateien"`
+	OffenBytes   int64 `json:"offen_bytes"`
+	// Pruefsummenfehler since the agent started; LetzterFehler: start of the hash of the
+	// last file that failed (12 characters).
+	Pruefsummenfehler int    `json:"pruefsummenfehler"`
+	LetzterFehler     string `json:"letzter_fehler,omitempty"`
+}
+
+// ErrPruefsumme: a downloaded file had the wrong size or hash and was discarded.
+var ErrPruefsumme = errors.New("Prüfsumme oder Größe stimmt nicht, Datei verworfen")
+
+// Stand returns the state of the synchronisation.
+func (s *Syncer) Stand() Stand {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.stand
+}
+
+func (s *Syncer) setOffen(files []manifest.File) {
+	var n int64
+	for _, f := range files {
+		n += f.Groesse
+	}
+	s.mu.Lock()
+	s.stand.OffenDateien, s.stand.OffenBytes = len(files), n
+	s.mu.Unlock()
 }
 
 func (s *Syncer) now() time.Time {
@@ -138,6 +172,12 @@ func (s *Syncer) Sync(ctx context.Context) (bool, error) {
 	defer s.run.Unlock()
 
 	env, err := s.fetchManifest(ctx)
+	if err == nil {
+		t := s.now().UTC().Truncate(time.Second)
+		s.mu.Lock()
+		s.stand.LetzterAbgleich = &t
+		s.mu.Unlock()
+	}
 	if err != nil || env == nil {
 		return false, err
 	}
@@ -154,16 +194,24 @@ func (s *Syncer) Sync(ctx context.Context) (bool, error) {
 			missing = append(missing, f)
 		}
 	}
+	s.setOffen(missing)
 	if s.deferred(missing) {
 		return false, ErrDeferred
 	}
-	for _, f := range missing {
+	for i, f := range missing {
 		if err := s.ensureSpace(f, content); err != nil {
 			return false, err
 		}
 		if err := s.download(ctx, f); err != nil {
+			if errors.Is(err, ErrPruefsumme) {
+				s.mu.Lock()
+				s.stand.Pruefsummenfehler++
+				s.stand.LetzterFehler = f.SHA256[:12]
+				s.mu.Unlock()
+			}
 			return false, fmt.Errorf("Datei %s…: %w", f.SHA256[:12], err)
 		}
+		s.setOffen(missing[i+1:])
 	}
 	// Everything is complete and checked: switch.
 	raw, err := json.Marshal(env)
@@ -273,7 +321,7 @@ func Download(ctx context.Context, client *http.Client, baseURL string, f manife
 	}
 	if size != f.Groesse || sum != f.SHA256 {
 		_ = os.Remove(part)
-		return errors.New("Prüfsumme oder Größe stimmt nicht, Datei verworfen")
+		return ErrPruefsumme
 	}
 	return os.Rename(part, final)
 }

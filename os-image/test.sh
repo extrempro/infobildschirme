@@ -201,7 +201,7 @@ enthaelt "$quelle/container/bauen.sh" "--frisch) frisch=1; continue"
 enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "/var/lib/infobildschirme-update"
 regeln="$quelle/dateien/etc/polkit-1/rules.d/50-infobildschirme.rules"
 enthaelt "$regeln" 'action.lookup("unit") === "infobildschirme-update.service"'
-[ "$(grep -c 'action.lookup("verb") === "start"' "$regeln")" = 2 ] || fehler "polkit: start nur für Update- und Screenshot-Dienst"
+[ "$(grep -c 'action.lookup("verb") === "start"' "$regeln")" = 3 ] || fehler "polkit: start nur für Update-, Screenshot- und SMART-Dienst"
 enthaelt "$regeln" 'action.lookup("unit") === "infobildschirme-screenshot.service"'
 # Diagnose (Spec 6.3): Bildschirmfoto als Kiosk-Benutzer, Logs über die Journal-Gruppe.
 bild="$quelle/dateien/etc/systemd/system/infobildschirme-screenshot.service"
@@ -214,6 +214,14 @@ fehlt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "/dev/c
 # shellcheck disable=SC2016 # gesucht wird der Text mit $$ (systemd gibt $ an die Shell)
 enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" 'cec-ctl -d "$$d" --playback'
 enthaelt "$quelle/mkosi.conf" "    grim"
+# SMART-Bericht (0.71.0): root ohne Netz, nur Rohzugriff; der Agent darf ihn nur starten.
+enthaelt "$regeln" 'action.lookup("unit") === "infobildschirme-smart.service"'
+smartdienst="$quelle/dateien/etc/systemd/system/infobildschirme-smart.service"
+enthaelt "$smartdienst" "PrivateNetwork=yes"
+enthaelt "$smartdienst" "CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN"
+enthaelt "$smartdienst" "RuntimeDirectory=infobildschirme-smart"
+enthaelt "$quelle/mkosi.conf" "    smartmontools"
+enthaelt "$quelle/mkosi.conf" "    iw"
 enthaelt "$quelle/dateien/etc/infobildschirme/agent.env" "INFOBILDSCHIRME_UPDATE_SOFORT=0"
 
 # 2. Mit lokalen Einstellungen und VPN-Client.
@@ -717,5 +725,26 @@ aufnehmen
 [ "$(cat "$schuss/bild/screenshot.jpg")" = jpeg ] || fehler "Bildschirmfoto fehlt"
 test ! -e "$schuss/bild/.neu.jpg" || fehler "Zwischendatei bleibt liegen"
 [ "$(stat -c %a "$schuss/bild/screenshot.jpg")" = 644 ] || fehler "Bildschirmfoto nicht lesbar für den Agent"
+
+# SMART-Bericht: erstes Gerät aus dem Scan, JSON erst vollständig, seltsame Namen abgelehnt.
+smart="$tmp/smart"
+mkdir -p "$smart/bin" "$smart/ziel"
+cat > "$smart/bin/smartctl" <<'STUB'
+#!/bin/sh
+if [ "$1" = "--scan-open" ]; then echo "$SMART_GERAET -d nvme # $SMART_GERAET, NVMe device"; exit 0; fi
+echo "$*" > "$SMART_AUFRUF"
+echo '{"smart_status":{"passed":true}}'
+exit 4
+STUB
+chmod +x "$smart/bin/smartctl"
+smart_lauf() {
+  PATH="$smart/bin:$PATH" SMART_AUFRUF="$smart/aufruf" SMART_GERAET="$1" \
+    INFOBILDSCHIRME_SMART_DIR="$smart/ziel" sh "$quelle/dateien/usr/local/bin/infobildschirme-smart"
+}
+smart_lauf /dev/nvme0
+[ "$(cat "$smart/aufruf")" = "-j -a /dev/nvme0" ] || fehler "smartctl: $(cat "$smart/aufruf")"
+grep -q '"passed":true' "$smart/ziel/smart.json" || fehler "SMART-Bericht fehlt"
+[ "$(stat -c %a "$smart/ziel/smart.json")" = 644 ] || fehler "SMART-Bericht nicht lesbar für den Agent"
+if smart_lauf '/dev/x;rm' 2> /dev/null; then fehler "Gerätename nicht geprüft"; fi
 
 echo "os-image/test.sh: alles in Ordnung"

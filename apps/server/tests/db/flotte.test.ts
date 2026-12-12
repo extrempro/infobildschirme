@@ -292,3 +292,32 @@ describe('Erreichbarkeit über 7 Tage (0.70.0)', () => {
     expect(z.hinweise.join()).toMatch(/erreichbar in 7 Tagen/);
   });
 });
+
+describe('Hardware und Sync im Protokoll (Migration 0044)', () => {
+  const anzahl = async (aktion: string) =>
+    (
+      await db.owner.query<{ n: number }>(
+        'SELECT count(*)::int AS n FROM audit_log WHERE aktion = $1 AND objekt = $2',
+        [aktion, bildschirm],
+      )
+    ).rows[0]!.n;
+  it('Drosselung höchstens einmal je Stunde, Prüfsummenfehler je Anstieg', async () => {
+    const start = { grund: 'sauber', zeit: '2026-12-04T08:00:00Z' };
+    const m = (drossel: number, pruef: number) => ({
+      start,
+      hardware: { drosselungen: drossel, takt_prozent: 40 },
+      sync: {
+        offen_dateien: 0,
+        offen_bytes: 0,
+        pruefsummenfehler: pruef,
+        letzter_fehler: 'abcdef012345',
+      },
+    });
+    await heartbeat(m(0, 0));
+    await heartbeat(m(2, 0));
+    await heartbeat(m(5, 1));
+    await heartbeat(m(5, 1));
+    expect(await anzahl('gedrosselt')).toBe(1);
+    expect(await anzahl('pruefsumme_falsch')).toBe(1);
+  });
+});

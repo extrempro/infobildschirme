@@ -130,3 +130,8 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Aufgabenangemessenheit:** 7 Tage zeigen schleichende Probleme; die Erreichbarkeit in % fasst den Zustand in einer Zahl zusammen, die Zeiten mit Ausfall stehen in der Tabelle.
 - **Selbstbeschreibungsfähigkeit:** „Bild schwarz“ / „Bild hängt“ als Hinweis und Ereignis, mit Zeit der letzten Prüfung.
 - **Steuerbarkeit:** Zeitraum per Umschalter, die Wahl steht in der Adresse (teilbar, Zurück funktioniert).
+
+## 0.71.0 – Diagnose 2b (12.12.2026)
+
+- **Aufgabenangemessenheit:** Netz, Inhalte und Hardware stehen in dem Reiter, in dem die IT danach sucht; Grenzwerte stehen neben dem Wert.
+- **Selbstbeschreibungsfähigkeit:** Fehler sagen, was sie bedeuten („Der Player findet den Server nicht über seinen Namen“); „seit dem Start“ macht klar, worauf sich Zähler beziehen.

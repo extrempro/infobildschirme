@@ -145,6 +145,45 @@ const messwerteSchema = z
           .optional(),
       })
       .optional(),
+    // from agent 0.71.0: connection, hardware and synchronisation
+    verbindung: z
+      .strictObject({
+        abbrueche_24h: z.number().int().min(0).max(100000),
+        dns_ok: z.boolean().optional(),
+        dns_ms: z.number().int().min(0).max(60000).optional(),
+        wlan_kanal: z.number().int().min(1).max(233).optional(),
+        wlan_mhz: z.number().int().min(2400).max(7200).optional(),
+      })
+      .optional(),
+    hardware: z
+      .strictObject({
+        drosselungen: z.number().int().min(0).optional(),
+        takt_prozent: z.number().min(0).max(200).optional(),
+        dateisystem_fehler: z.number().int().min(0).optional(),
+        io_fehler: z.number().int().min(0).optional(),
+        wurzel_schreibgeschuetzt: z.boolean().optional(),
+        ssd: z
+          .strictObject({
+            gesund: z.boolean(),
+            verschleiss_prozent: z.number().int().min(0).max(255).optional(),
+            medienfehler: z.number().int().min(0).optional(),
+            geprueft: z.iso.datetime({ offset: true }).optional(),
+          })
+          .optional(),
+      })
+      .optional(),
+    sync: z
+      .strictObject({
+        letzter_abgleich: z.iso.datetime({ offset: true }).optional(),
+        offen_dateien: z.number().int().min(0).max(100000),
+        offen_bytes: z.number().int().min(0),
+        pruefsummenfehler: z.number().int().min(0).max(1e9),
+        letzter_fehler: z
+          .string()
+          .regex(/^[0-9a-f]{12}$/)
+          .optional(),
+      })
+      .optional(),
   })
   .strict();
 export type Messwerte = z.infer<typeof messwerteSchema>;

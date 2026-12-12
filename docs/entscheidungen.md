@@ -705,3 +705,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Erreichbarkeit:** aus den vorhandenen Stichproben (alle 5 Minuten), Lücke ab 12 Minuten, gezählt ab Kopplung des aktiven Geräts; Hinweis in der Flotte unter 95 % in 7 Tagen, erst nach einem Tag Beobachtung. Keine neue Tabelle.
 - **Bildprüfung auf dem Player:** alle 10 Minuten über den vorhandenen Screenshot-Dienst; nur das Ergebnis geht an den Server (Datenschutz, Bandbreite). Schwarz: kein Feld eines 8×8-Rasters heller als 16/255. Hängt: neue Folie gemeldet, Bild gleich – oder 30 Minuten kein Wechsel bei mehreren Folien.
 - **Startgrund „Update“** nur, wenn nach dem Neustart eine andere Version läuft (ein gescheitertes Update hinterlässt sonst einen falschen Merker). **„Watchdog“** über den Boot-Status des Hardware-Watchdogs, wo der Treiber ihn liefert.
+
+## 2026-12 – Diagnose 2b (0.71.0)
+
+- **Paketverlust misst das Gateway** (unbeantwortete Pings), nicht der Player – wie die Latenz.
+- **SSD über smartmontools:** Ohne root gibt es keinen SMART-Zugriff (NVMe und SATA). Deshalb ein eigener, eng begrenzter Dienst als root ohne Netz, den der Agent nur starten darf; das Ergebnis liegt als Datei unter `/run`. `iw` für den WLAN-Kanal (iwd liefert ihn nicht ohne zusätzliche Rechte). Beide Pakete sind Debian-Standard.
+- **Drosselung** als Ereignis höchstens einmal je Stunde, damit ein heißes Gerät das Protokoll nicht flutet.
+- **Neuer Stand nicht übernommen** erst nach 24 Stunden als Hinweis: Große Videos laden im Nacht-Fenster.

@@ -35,6 +35,8 @@ export interface FlotteRoh {
   /** Reachability over 7 days (seconds observed and without heartbeat); null without device. */
   gesamt_s?: number | null;
   ausfall_s?: number | null;
+  /** Since when the server's manifest is current (from 0.71.0: age of a waiting stand). */
+  manifest_seit?: Date | null;
 }
 
 export type Sync = 'aktuell' | 'laedt' | 'unbekannt';
@@ -77,6 +79,13 @@ export interface FlotteZeile {
   verfuegbarkeit7: number | null;
   /** From agent 0.70.0: playback health. */
   gesundheit: GesundheitStand | null;
+  /** From agent 0.71.0: connection, hardware, synchronisation; packet loss from the gateway. */
+  netzStand: VerbindungStand | null;
+  verlustProzent: number | null;
+  hardware: HardwareStand | null;
+  syncStand: SyncStand | null;
+  /** The server has a newer stand the player has not taken over since … (null if current). */
+  neuerStandSeit: Date | null;
   signal: number | null;
   latenzMs: number | null;
   /** „Kabel“, „WLAN“ or null (agent before 0.17.0 or no route). */
@@ -102,6 +111,143 @@ export interface GesundheitStand {
   uiFehler: number;
   bilderVerworfen: number;
   bild: { zustand: 'ok' | 'schwarz' | 'haengt'; geprueft: Date } | null;
+}
+
+export interface VerbindungStand {
+  abbrueche24h: number;
+  dnsOk: boolean | null;
+  dnsMs: number | null;
+  wlanKanal: number | null;
+  wlanMhz: number | null;
+}
+
+export interface HardwareStand {
+  drosselungen: number | null;
+  taktProzent: number | null;
+  dateisystemFehler: number | null;
+  ioFehler: number | null;
+  wurzelSchreibgeschuetzt: boolean | null;
+  ssd: {
+    gesund: boolean;
+    verschleissProzent: number | null;
+    medienfehler: number | null;
+    geprueft: Date | null;
+  } | null;
+}
+
+export interface SyncStand {
+  letzterAbgleich: Date | null;
+  offenDateien: number;
+  offenBytes: number;
+  pruefsummenfehler: number;
+  letzterFehler: string | null;
+}
+
+/** Limits of the hints (from 0.71.0). */
+export const GRENZEN_2B = {
+  verlustProzent: 5,
+  abbrueche24h: 5,
+  ssdVerschleiss: 80,
+  standStunden: 24,
+} as const;
+
+const objekt = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
+const wahr = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null);
+
+function verbindungAus(v: unknown): VerbindungStand | null {
+  const o = objekt(v);
+  if (!o || zahl(o.abbrueche_24h) === null) return null;
+  return {
+    abbrueche24h: zahl(o.abbrueche_24h) ?? 0,
+    dnsOk: wahr(o.dns_ok),
+    dnsMs: zahl(o.dns_ms),
+    wlanKanal: zahl(o.wlan_kanal),
+    wlanMhz: zahl(o.wlan_mhz),
+  };
+}
+
+function hardwareAus(v: unknown): HardwareStand | null {
+  const o = objekt(v);
+  if (!o) return null;
+  const s = objekt(o.ssd);
+  return {
+    drosselungen: zahl(o.drosselungen),
+    taktProzent: zahl(o.takt_prozent),
+    dateisystemFehler: zahl(o.dateisystem_fehler),
+    ioFehler: zahl(o.io_fehler),
+    wurzelSchreibgeschuetzt: wahr(o.wurzel_schreibgeschuetzt),
+    ssd:
+      s && typeof s.gesund === 'boolean'
+        ? {
+            gesund: s.gesund,
+            verschleissProzent: zahl(s.verschleiss_prozent),
+            medienfehler: zahl(s.medienfehler),
+            geprueft: datumOderNull(s.geprueft),
+          }
+        : null,
+  };
+}
+
+function syncAus(v: unknown): SyncStand | null {
+  const o = objekt(v);
+  if (!o || zahl(o.offen_dateien) === null) return null;
+  return {
+    letzterAbgleich: datumOderNull(o.letzter_abgleich),
+    offenDateien: zahl(o.offen_dateien) ?? 0,
+    offenBytes: zahl(o.offen_bytes) ?? 0,
+    pruefsummenfehler: zahl(o.pruefsummenfehler) ?? 0,
+    letzterFehler: textOderNull(o.letzter_fehler),
+  };
+}
+
+/** Hints of connection, hardware and synchronisation (from 0.71.0). */
+export function hinweise2b(z: {
+  online: boolean;
+  verbindung: VerbindungStand | null;
+  verlustProzent: number | null;
+  hardware: HardwareStand | null;
+  sync: SyncStand | null;
+  neuerStandSeit: Date | null;
+  now: number;
+}): string[] {
+  const h: string[] = [];
+  const de = (n: number) => n.toLocaleString('de-DE');
+  if (z.online) {
+    if (z.verlustProzent !== null && z.verlustProzent > GRENZEN_2B.verlustProzent) {
+      h.push(`Paketverlust ${de(z.verlustProzent)} %`);
+    }
+    if (z.verbindung && z.verbindung.abbrueche24h >= GRENZEN_2B.abbrueche24h) {
+      h.push(`${de(z.verbindung.abbrueche24h)} Verbindungsabbrüche in 24 Std.`);
+    }
+    if (z.verbindung?.dnsOk === false) h.push('Namensauflösung (DNS) fehlgeschlagen');
+    if (
+      z.neuerStandSeit &&
+      z.now - z.neuerStandSeit.getTime() > GRENZEN_2B.standStunden * 3600_000
+    ) {
+      h.push('Neuer Inhaltsstand seit über 24 Std. nicht übernommen');
+    }
+  }
+  const hw = z.hardware;
+  if (hw) {
+    if (hw.ssd && !hw.ssd.gesund) h.push('SSD meldet Fehler (SMART)');
+    if (
+      hw.ssd?.verschleissProzent != null &&
+      hw.ssd.verschleissProzent >= GRENZEN_2B.ssdVerschleiss
+    ) {
+      h.push(`SSD zu ${de(hw.ssd.verschleissProzent)} % verschlissen`);
+    }
+    if (hw.ssd?.medienfehler) h.push(`SSD: ${de(hw.ssd.medienfehler)} Medienfehler`);
+    if (hw.ioFehler) h.push(`${de(hw.ioFehler)} Lese-/Schreibfehler am Datenträger`);
+    if (hw.dateisystemFehler) h.push('Dateisystem meldet Fehler');
+    if (hw.wurzelSchreibgeschuetzt === false) h.push('System nicht schreibgeschützt');
+  }
+  if (z.sync?.pruefsummenfehler) {
+    h.push(
+      `${de(z.sync.pruefsummenfehler)} ${z.sync.pruefsummenfehler === 1 ? 'Datei' : 'Dateien'} mit falscher Prüfsumme verworfen`,
+    );
+  }
+  return h;
 }
 
 /** Below this share over 7 days the fleet shows a hint (only after a day of observation). */
@@ -238,6 +384,25 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
   ) {
     hinweise.push(`Nur ${prozentText(verfuegbarkeit7)} erreichbar in 7 Tagen`);
   }
+  const verbindung = verbindungAus(m.verbindung);
+  const verlustProzent = zahl(m.verlust_prozent);
+  const hardware = hardwareAus(m.hardware);
+  const sync = syncAus(m.sync);
+  const neuerStandSeit =
+    syncStand(r.manifest_version, m.manifest_version) === 'laedt'
+      ? (r.manifest_seit ?? null)
+      : null;
+  hinweise.push(
+    ...hinweise2b({
+      online: s.status === 'online' || s.status === 'warnung',
+      verbindung,
+      verlustProzent,
+      hardware,
+      sync,
+      neuerStandSeit,
+      now,
+    }),
+  );
   if (s.status === 'online' || s.status === 'warnung') {
     if (uhr !== null && Math.abs(uhr) > UHR_GRENZE_S) {
       hinweise.push(`Uhr weicht um ${Math.round(Math.abs(uhr)).toLocaleString('de-DE')} s ab`);
@@ -274,6 +439,11 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     start: startAus(m.start),
     verfuegbarkeit7,
     gesundheit,
+    netzStand: verbindung,
+    verlustProzent,
+    hardware,
+    syncStand: sync,
+    neuerStandSeit,
     signal: zahl(m.signal_dbm),
     latenzMs: zahl(m.latenz_ms),
     verbindung: netzAus(m).art,
@@ -289,7 +459,7 @@ const SELECT_FLOTTE = `
          us.version AS update_version, us.zustand AS update_zustand, m.version AS manifest_version,
          m.version_hinweis,
          (p.id IS NULL AND EXISTS (SELECT 1 FROM player x WHERE x.bildschirm_id = b.id AND x.gesperrt_am IS NOT NULL)) AS gesperrt,
-         v.gesamt_s, v.ausfall_s
+         v.gesamt_s, v.ausfall_s, m.erstellt_am AS manifest_seit
     FROM bildschirme b
     JOIN standorte s ON s.id = b.standort_id
     JOIN bereiche br ON br.id = b.bereich_id
@@ -504,6 +674,18 @@ export function ereignis(r: EreignisRoh): Ereignis {
         text: `Oberfläche neu gestartet, weil sie nicht mehr reagierte${n}`,
       };
     }
+    case 'gedrosselt':
+      return {
+        ...basis,
+        art: 'Gerät',
+        text: 'CPU wegen Hitze gedrosselt',
+      };
+    case 'pruefsumme_falsch':
+      return {
+        ...basis,
+        art: 'Inhalte',
+        text: `Datei mit falscher Prüfsumme verworfen${text(d.datei) ? ` (${text(d.datei)}…)` : ''}`,
+      };
     case 'bild_geprueft': {
       const z = text(d.zustand);
       return {

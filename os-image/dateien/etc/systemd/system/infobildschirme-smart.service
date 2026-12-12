@@ -1,0 +1,25 @@
+# SMART-Bericht des Systemdatenträgers für die Diagnose (ab 0.71.0): Verschleiß, Medienfehler,
+# Gesamtzustand. smartctl braucht root und Rohzugriff auf das Gerät; der Agent startet den
+# Dienst per polkit (alle 6 Stunden) und liest nur /run/infobildschirme-smart/smart.json.
+[Unit]
+Description=Infobildschirme SMART-Bericht
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/infobildschirme-smart
+TimeoutStartSec=60
+RuntimeDirectory=infobildschirme-smart
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+SystemCallArchitectures=native

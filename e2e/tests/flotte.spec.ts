@@ -96,7 +96,14 @@ test.describe('Flotte & Diagnose', () => {
     );
     await expect(page.getByText('Temperatur · 24 Std.')).toBeVisible();
     // from 0.69.0: clock, display signal, last start (never connected: no values yet)
-    for (const feld of ['Uhr', 'Bildschirm-Signal', 'Letzter Start']) {
+    for (const feld of [
+      'Uhr',
+      'Bildschirm-Signal',
+      'Letzter Start',
+      'Drosselung durch Hitze',
+      'SSD',
+      'Datenträger und System',
+    ]) {
       await expect(
         page.getByRole('term').filter({ hasText: new RegExp(`^${feld}$`) }),
       ).toBeVisible();
@@ -117,11 +124,29 @@ test.describe('Flotte & Diagnose', () => {
 
     await bereiche.getByRole('link', { name: 'Netzwerk' }).click();
     await expect(page.getByText('Zertifikat gültig bis')).toBeVisible();
+    for (const feld of [
+      'Paketverlust',
+      'Verbindungsabbrüche',
+      'Namensauflösung (DNS)',
+      'WLAN-Kanal',
+    ]) {
+      await expect(
+        page
+          .getByRole('term')
+          .filter({ hasText: new RegExp(`^${feld.replace(/[()]/g, '\\$&')}$`) }),
+      ).toBeVisible();
+    }
     await expectNoSeriousA11yViolations(page);
 
     await bereiche.getByRole('link', { name: 'Wiedergabe' }).click();
     await expect(page.getByText('Manifest auf dem Player')).toBeVisible();
-    for (const feld of ['Letzter Folienwechsel', 'Bildprüfung', 'Oberfläche seit dem Start']) {
+    for (const feld of [
+      'Letzter Folienwechsel',
+      'Bildprüfung',
+      'Oberfläche seit dem Start',
+      'Letzter Abgleich',
+      'Prüfsummenfehler',
+    ]) {
       await expect(
         page.getByRole('term').filter({ hasText: new RegExp(`^${feld}$`) }),
       ).toBeVisible();
