@@ -1,4 +1,4 @@
-import { inhaltsBereiche } from '#lib/server/auth/rights.ts';
+import { bereicheMit } from '#lib/server/auth/rights.ts';
 import { mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import {
   fassungsHinweise,
@@ -12,7 +12,7 @@ import type { PageServerLoad } from './$types';
 // Inhalte › Seiten (from 0.54.0): the collection of pages with zones of the areas.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'inhalte');
-  const ids = inhaltsBereiche(a.zugriff);
+  const ids = bereicheMit(a.zugriff, 'seiten');
   const seiten = await mitInhaltsKontext(a, async (c) => {
     const liste = await listSeiten(c);
     const namen = new Map(

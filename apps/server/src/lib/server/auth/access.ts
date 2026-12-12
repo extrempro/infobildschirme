@@ -3,7 +3,9 @@ import { computeAccess, type Bereich, type RollenZuweisung, type Zugriff } from 
 
 /** All areas, read via a definer function (the table itself is behind RLS). */
 export async function loadBereiche(pool: Pool): Promise<Bereich[]> {
-  const { rows } = await pool.query<Bereich>('SELECT id, kuerzel, name FROM bereiche_liste()');
+  const { rows } = await pool.query<Bereich>(
+    'SELECT id, kuerzel, name, funktionen FROM bereiche_liste()',
+  );
   return rows;
 }
 

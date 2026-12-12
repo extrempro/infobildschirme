@@ -23,6 +23,7 @@ import { addSeite, listSeiten, RASTER_TEXT, seitenKuerzel } from '#lib/server/se
 import { vorlagenHinweise, vorlagenZeilen } from '#lib/server/vorlagen-pruefung.ts';
 import type { RequestEvent } from '@sveltejs/kit';
 import { FOKUS_FRIST_TAGE } from '#lib/server/jobs/auftraege.ts';
+import { mitnutzungDerPlaylist, tageText } from '#lib/server/mitnutzung.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function vorlageName(f: FolieZeile): string {
@@ -80,16 +81,15 @@ function id(params: { id: string }): string {
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   const a = requireRight(locals, 'inhalte');
-  const { p, medien, seiten, gruppenHinweise, versionHinweise } = await mitInhaltsKontext(
-    a,
-    async (c) => ({
+  const { p, medien, seiten, gruppenHinweise, versionHinweise, mitnutzung } =
+    await mitInhaltsKontext(a, async (c) => ({
       p: await getPlaylist(c, id(params)),
       medien: await listMedien(c),
       seiten: await listSeiten(c),
       gruppenHinweise: vorlagenHinweise(await vorlagenZeilen(c, [params.id])),
       versionHinweise: await playlistVersionHinweise(c, id(params)),
-    }),
-  );
+      mitnutzung: await mitnutzungDerPlaylist(c, id(params)),
+    }));
   if (!p) error(404, 'Diese Playlist gibt es nicht.');
   return {
     playlist: {
@@ -135,6 +135,13 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       })),
       eintraege: p.eintraege,
     },
+    // functions of the playlist's area (from 0.61.0): only these can be added
+    funktionen: a.zugriff.bereiche.find((b) => b.id === p.bereich_id)?.funktionen ?? [],
+    // screens of other areas on which this playlist also runs (from 0.61.0)
+    mitnutzung: mitnutzung.map((m) => ({
+      ...m,
+      text: `${tageText(m.tage)} ${m.von}–${m.bis}, jede ${m.haeufigkeit}. Folie`,
+    })),
     gruppenHinweise: gruppenHinweise.filter((h) => h.folie_id === null).map((h) => h.text),
     versionHinweise,
     medien: medien

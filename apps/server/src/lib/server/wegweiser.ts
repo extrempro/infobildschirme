@@ -7,7 +7,7 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
-import { InhaltFehler, namePruefen } from './inhalte.ts';
+import { funktionPruefen, InhaltFehler, namePruefen } from './inhalte.ts';
 
 export { SEITEN, SYMBOLE, type Seite, type Symbol };
 
@@ -292,6 +292,7 @@ export async function createWegweiser(
   ip: string | null,
 ): Promise<{ id: string }> {
   const name = namePruefen(nameRoh, 80);
+  await funktionPruefen(c, bereichId, 'wegweiser');
   const r = await c.query<{ id: string; nummer: number }>(
     `INSERT INTO wegweiser (bereich_id, name, erstellt_von) VALUES ($1, $2, $3) RETURNING id, nummer`,
     [bereichId, name, von.id],

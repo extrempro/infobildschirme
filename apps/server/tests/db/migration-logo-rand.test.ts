@@ -1,5 +1,6 @@
 // Migration 0039: an already converted logo is converted once more (the worker then cuts off
 // transparent margins); the original stays.
+import { readdirSync } from 'node:fs';
 import { runner } from 'node-pg-migrate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MIGRATIONS_DIR } from '../../src/lib/server/db/migrate.ts';
@@ -8,6 +9,8 @@ import { createTestDb, type TestDb } from './setup.ts';
 let db: TestDb;
 let url: string;
 const sha = (c: string) => c.repeat(64);
+/** 0039 and every migration after it. */
+const spaeter = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql') && f >= '0039').length;
 
 beforeAll(async () => {
   db = await createTestDb();
@@ -27,7 +30,7 @@ const schritt = (direction: 'up' | 'down') =>
     dir: MIGRATIONS_DIR,
     direction,
     migrationsTable: 'pgmigrations',
-    count: 1,
+    count: spaeter,
     log: () => undefined,
   });
 

@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.61.0] – 2026-12-12
+
+### Hinzugefügt
+
+- **Verwaltung › Bereiche:** Bereiche selbst anlegen, umbenennen, archivieren und (unbenutzt) löschen.
+- **Funktionen je Bereich:** Seiten, Wegweiser, Kampagnen und die Spielplan-Vorlagen lassen sich je Bereich ein- und ausschalten. Abgeschaltetes verschwindet aus Menüs und läuft nicht mehr, bleibt aber gespeichert.
+- **Mitnutzung:** Andere Bereiche können auf einem Bildschirm in einem Zeitfenster eine eigene Playlist mitlaufen lassen (jede 2., 3. oder 5. Folie). Der Bildschirm behält seinen Bereich mit Rechten, Abschaltzeit und Notfall.
+- Die Playlist zeigt, auf welchen Bildschirmen anderer Bereiche sie mitläuft.
+
+### Geändert
+
+- Kampagnen gibt es in jedem Bereich mit der Funktion „Kampagnen“ (bisher fest im Bereich „Öffentlich“).
+
 ## [0.60.0] – 2026-12-12
 
 ### Geändert

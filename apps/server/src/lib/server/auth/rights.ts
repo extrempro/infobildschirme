@@ -27,10 +27,23 @@ export interface RollenZuweisung {
   standort_id: string | null;
 }
 
+/** Functions an area can have besides media and playlists (from 0.61.0, per area). */
+export const FUNKTIONEN = [
+  'seiten',
+  'wegweiser',
+  'kampagnen',
+  'fokus',
+  'auswahl',
+  'monat',
+] as const;
+export type Funktion = (typeof FUNKTIONEN)[number];
+
 export interface Bereich {
   id: string;
   kuerzel: string;
   name: string;
+  /** Functions switched on for the area (Verwaltung › Bereiche). */
+  funktionen: readonly string[];
 }
 
 export interface Zugriff {
@@ -107,6 +120,17 @@ export function inhaltsBereiche(zugriff: Zugriff): string[] {
       .map((r) => r.bereich_id as string),
   );
   return zugriff.kontext.bereiche.filter((b) => eigene.has(b));
+}
+
+/** Content areas (see inhaltsBereiche) that have a function switched on. */
+export function bereicheMit(zugriff: Zugriff, f: Funktion): string[] {
+  const mit = new Set(zugriff.bereiche.filter((b) => b.funktionen.includes(f)).map((b) => b.id));
+  return inhaltsBereiche(zugriff).filter((id) => mit.has(id));
+}
+
+/** Whether the area has the function (unknown areas: no). */
+export function hatFunktion(zugriff: Zugriff, bereichId: string, f: Funktion): boolean {
+  return zugriff.bereiche.some((b) => b.id === bereichId && b.funktionen.includes(f));
 }
 
 /** Areas in which the person may trigger an emergency (IT: all; else role „Notfall“). */

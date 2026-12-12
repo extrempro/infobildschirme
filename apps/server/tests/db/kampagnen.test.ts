@@ -156,12 +156,12 @@ describe('Kampagnen', () => {
     ).rejects.toThrow(/row-level security/);
   });
 
-  it('gibt es nur im Bereich „Öffentlich“', async () => {
+  it('gibt es nur in Bereichen mit der Funktion Kampagnen', async () => {
     await expect(
       im(intern, (c) =>
         kampagneAnlegen(c, intern, { produktion, start: heute(), ende: null }, red, null),
       ),
-    ).rejects.toThrow(/nur im Bereich „Öffentlich“/);
+    ).rejects.toThrow(/gibt es Kampagnen nicht/);
   });
 
   it('prüft die Formate: Hochformat-Video nicht als Querformat und umgekehrt', async () => {

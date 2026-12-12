@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { inhaltsBereiche } from '#lib/server/auth/rights.ts';
+import { bereicheMit, inhaltsBereiche } from '#lib/server/auth/rights.ts';
 import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import { InhaltFehler } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
@@ -11,7 +11,7 @@ import type { Actions, PageServerLoad } from './$types';
 // until „Seite anlegen“. Start: full screen with an empty text zone.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'inhalte');
-  const ids = inhaltsBereiche(a.zugriff);
+  const ids = bereicheMit(a.zugriff, 'seiten');
   const bereiche = a.zugriff.bereiche
     .filter((b) => ids.includes(b.id))
     .map((b) => ({ id: b.id, name: b.name }));

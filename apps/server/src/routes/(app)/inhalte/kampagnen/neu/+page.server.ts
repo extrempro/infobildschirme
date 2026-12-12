@@ -1,9 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { inhaltsBereiche } from '#lib/server/auth/rights.ts';
+import { bereicheMit, inhaltsBereiche } from '#lib/server/auth/rights.ts';
 import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import { alsFormFehler } from '#lib/server/kampagnen-seite.ts';
 import {
-  KAMPAGNEN_BEREICH,
   grunddatenSchema,
   kampagneAnlegen,
   produktionenFuerKampagne,
@@ -15,13 +14,13 @@ import type { Actions, PageServerLoad } from './$types';
 // Campaign assistant, step 1 for a new campaign (spec 7.5).
 export const load: PageServerLoad = async ({ locals, url }) => {
   const a = requireRight(locals, 'inhalte');
-  const ids = inhaltsBereiche(a.zugriff);
+  const ids = bereicheMit(a.zugriff, 'kampagnen');
   const produktionen = await mitInhaltsKontext(a, produktionenFuerKampagne);
   const p = url.searchParams.get('produktion') ?? '';
   return {
     produktionen,
     bereiche: a.zugriff.bereiche
-      .filter((b) => ids.includes(b.id) && b.kuerzel === KAMPAGNEN_BEREICH)
+      .filter((b) => ids.includes(b.id))
       .map((b) => ({ id: b.id, name: b.name })),
     werte: {
       produktion: produktionen.some((x) => x.id === p) ? p : '',

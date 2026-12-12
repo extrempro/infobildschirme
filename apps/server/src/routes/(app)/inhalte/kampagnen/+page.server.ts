@@ -1,4 +1,4 @@
-import { inhaltsBereiche } from '#lib/server/auth/rights.ts';
+import { bereicheMit } from '#lib/server/auth/rights.ts';
 import { mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import {
   HOCHFORMAT_TEXT,
@@ -43,5 +43,5 @@ export const load: PageServerLoad = async ({ locals }) => {
       }),
     );
   });
-  return { kampagnen, darfAnlegen: inhaltsBereiche(a.zugriff).length > 0 };
+  return { kampagnen, darfAnlegen: bereicheMit(a.zugriff, 'kampagnen').length > 0 };
 };

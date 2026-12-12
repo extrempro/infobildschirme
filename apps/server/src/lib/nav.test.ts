@@ -65,8 +65,22 @@ describe('Navigation', () => {
   });
 });
 
-describe('Kampagnen im Menü', () => {
-  it('nur mit Inhaltsrecht im Bereich „Öffentlich“', () => {
+describe('Funktionen im Menü', () => {
+  it('Seiten und Wegweiser nur, wenn ein Bereich sie hat', () => {
+    const sub = buildNav({
+      verwaltung: false,
+      bildschirme: false,
+      inhalte: true,
+      seiten: false,
+      wegweiser: false,
+    })
+      .find((i) => i.label === 'Inhalte')!
+      .sub!.map((i) => i.label);
+    expect(sub).not.toContain('Seiten');
+    expect(sub).not.toContain('Wegweiser');
+  });
+
+  it('Kampagnen nur mit Inhaltsrecht in einem Bereich mit Kampagnen', () => {
     const sub = (kampagnen?: boolean) =>
       buildNav({ verwaltung: false, bildschirme: false, inhalte: true, kampagnen })
         .find((i) => i.label === 'Inhalte')!
@@ -81,7 +95,7 @@ describe('gruppiert', () => {
     const nav = buildNav({ verwaltung: true, bildschirme: true, inhalte: true });
     const v = nav.find((i) => i.label === 'Verwaltung')!;
     expect(gruppiert(v.sub!).map((g) => [g.titel, g.items.length])).toEqual([
-      ['Zugang', 3],
+      ['Zugang', 4],
       ['Haus', 3],
       ['Technik', 4],
     ]);

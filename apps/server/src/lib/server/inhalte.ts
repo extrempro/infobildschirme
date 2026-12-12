@@ -127,6 +127,30 @@ export async function variantenDatei(
   return z ? { sha256: z.sha256, mime: z.mime, groesse: Number(z.groesse) } : null;
 }
 
+const FUNKTION_NAME: Record<string, string> = {
+  seiten: 'Seiten',
+  wegweiser: 'Wegweiser',
+  kampagnen: 'Kampagnen',
+  fokus: '„Produktion im Fokus“',
+  auswahl: '„Produktionen im Fokus (automatisch)“',
+  monat: 'den Monatsspielplan',
+};
+
+/** Refuses a function that is switched off for the area (from 0.61.0, Verwaltung › Bereiche). */
+export async function funktionPruefen(c: PoolClient, bereichId: string, f: string): Promise<void> {
+  const r = await c.query<{ name: string; funktionen: string[] }>(
+    'SELECT name, funktionen FROM bereiche WHERE id = $1',
+    [bereichId],
+  );
+  const b = r.rows[0];
+  if (!b) throw new InhaltFehler('Diesen Bereich gibt es nicht.');
+  if (!b.funktionen.includes(f)) {
+    throw new InhaltFehler(
+      `Im Bereich „${b.name}“ gibt es ${FUNKTION_NAME[f] ?? f} nicht. Die IT schaltet das unter Verwaltung › Bereiche ein.`,
+    );
+  }
+}
+
 export function namePruefen(name: string, max: number): string {
   const n = name.trim().replace(/\s+/g, ' ');
   if (n.length === 0) throw new InhaltFehler('Gib einen Namen ein.');
@@ -607,6 +631,7 @@ export async function addVorlage(
   ip: string | null,
 ): Promise<{ id: string }> {
   const p = await playlistZeile(c, playlistId);
+  await funktionPruefen(c, p.bereich_id, e.vorlage);
   await produktionPruefen(c, e);
   const f = await c.query<{ id: string }>(
     `INSERT INTO folien (bereich_id, art, vorlage, einstellungen, dauer_ms)

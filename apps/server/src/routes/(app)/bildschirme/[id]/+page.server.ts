@@ -32,6 +32,16 @@ import { handelnd, mitKontext, requireRight, type Angemeldet } from '#lib/server
 import { clientIp } from '#lib/server/request.ts';
 import { InhaltFehler } from '#lib/server/inhalte.ts';
 import { setBildschirmWegweiser } from '#lib/server/wegweiser.ts';
+import {
+  addMitnutzung,
+  listMitnutzung,
+  mitnutzungSchema,
+  MitnutzungFehler,
+  moeglicheGaeste,
+  removeMitnutzung,
+  tageText,
+} from '#lib/server/mitnutzung.ts';
+import { tageAusFormular } from '#lib/tage.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const uuid = z.uuid();
@@ -64,6 +74,19 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const mehrereBereiche = new Set(gruppen.map((g) => g.bereich_id)).size > 1;
   const wartend = verwaltung ? await mitKontext(a, (c) => wartetAufNeuKoppeln(c, b.id)) : null;
   // Display (from 0.57.0): schedules of the group or a wayfinding view of the same area
+  // Other areas sharing the screen (from 0.61.0, Verwaltung)
+  const mitnutzung = verwaltung
+    ? await mitKontext(a, async (c) => ({
+        liste: (await listMitnutzung(c, b.id)).map((m) => ({
+          id: m.id,
+          bereich: m.bereich,
+          playlist: m.playlist,
+          wann: `${tageText(m.tage)} ${m.von}–${m.bis}`,
+          haeufigkeit: m.haeufigkeit,
+        })),
+        gaeste: await moeglicheGaeste(c, b.id),
+      }))
+    : null;
   const anzeige = verwaltung
     ? await mitKontext(a, async (c) => ({
         aktuell:
@@ -138,6 +161,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     darfSperren: darf(a.zugriff, 'verwaltung') && !!b.player_id,
     darfMontage: darf(a.zugriff, 'verwaltung'),
     anzeige,
+    mitnutzung,
     darfAusmustern: darf(a.zugriff, 'verwaltung'),
     darfDiagnose: darf(a.zugriff, 'verwaltung'),
     darfGeraet: verwaltung && settings().ca !== null,
@@ -201,6 +225,65 @@ export const actions: Actions = {
     return {
       toast: `Gespeichert. Der Bildschirm zeigt mit dem nächsten Manifest die Zeitpläne von „${name}“.`,
     };
+  },
+
+  mitnutzung: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const b = await laden(a, event.params.id);
+    const form = await event.request.formData();
+    const [bereich = '', playlist = ''] = String(form.get('playlist') ?? '').split(':');
+    const werte = {
+      playlist: String(form.get('playlist') ?? ''),
+      von: String(form.get('von') ?? ''),
+      bis: String(form.get('bis') ?? ''),
+      haeufigkeit: String(form.get('haeufigkeit') ?? ''),
+      tage_wahl: String(form.get('tage_wahl') ?? 'taeglich'),
+    };
+    const tage = tageAusFormular(form);
+    if ('fehler' in tage) {
+      return fail(400, { form: 'mitnutzung', werte, feld: 'tage', fehler: tage.fehler });
+    }
+    const g = mitnutzungSchema.safeParse({
+      bereich,
+      playlist,
+      tage,
+      von: werte.von,
+      bis: werte.bis === '00:00' ? '24:00' : werte.bis,
+      haeufigkeit: werte.haeufigkeit,
+    });
+    if (!g.success) {
+      const i = g.error.issues[0]!;
+      const f = String(i.path[0] ?? '');
+      return fail(400, {
+        form: 'mitnutzung',
+        werte,
+        feld: f === 'bereich' ? 'playlist' : f,
+        fehler: i.message,
+      });
+    }
+    try {
+      await mitKontext(a, (c) => addMitnutzung(c, b.id, g.data, handelnd(a), clientIp(event)));
+    } catch (err) {
+      if (err instanceof MitnutzungFehler) {
+        return fail(400, { form: 'mitnutzung', werte, feld: 'playlist', fehler: err.message });
+      }
+      throw err;
+    }
+    return { toast: 'Gespeichert. Die Playlist läuft mit dem nächsten Manifest mit.' };
+  },
+
+  mitnutzungEntfernen: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const b = await laden(a, event.params.id);
+    const id = z.uuid().safeParse((await event.request.formData()).get('id'));
+    if (!id.success) return fail(400, { fehler: 'Diese Mitnutzung gibt es nicht mehr.' });
+    try {
+      await mitKontext(a, (c) => removeMitnutzung(c, b.id, id.data, handelnd(a), clientIp(event)));
+    } catch (err) {
+      if (err instanceof MitnutzungFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    return { toast: 'Mitnutzung entfernt.' };
   },
 
   anzeige: async (event) => {

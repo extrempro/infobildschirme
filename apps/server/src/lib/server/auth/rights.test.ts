@@ -7,6 +7,8 @@ import {
   inhaltsKontext,
   notfallBereiche,
   rolleText,
+  bereicheMit,
+  hatFunktion,
   type Bereich,
   type RollenZuweisung,
 } from './rights.ts';
@@ -15,13 +17,20 @@ const A: Bereich = {
   id: '11111111-1111-4111-8111-111111111111',
   kuerzel: 'oeffentlich',
   name: 'Öffentlich',
+  funktionen: ['seiten', 'kampagnen'],
 };
 const B: Bereich = {
   id: '22222222-2222-4222-8222-222222222222',
   kuerzel: 'intern',
   name: 'Intern',
+  funktionen: ['seiten'],
 };
-const C: Bereich = { id: '33333333-3333-4333-8333-333333333333', kuerzel: 'c', name: 'Bereich C' };
+const C: Bereich = {
+  id: '33333333-3333-4333-8333-333333333333',
+  kuerzel: 'c',
+  name: 'Bereich C',
+  funktionen: [],
+};
 const ALLE = [A, B, C];
 const S = '44444444-4444-4444-8444-444444444444';
 
@@ -136,5 +145,17 @@ describe('Notfall', () => {
     const red = computeAccess([r('redaktion', A.id)], ALLE, null);
     expect(darf(red, 'notfall')).toBe(false);
     expect(notfallBereiche(red)).toEqual([]);
+  });
+});
+
+describe('Funktionen je Bereich', () => {
+  it('bereicheMit und hatFunktion', () => {
+    const z = computeAccess([r('redaktion', A.id), r('redaktion', C.id)], ALLE, null);
+    expect(bereicheMit(z, 'kampagnen')).toEqual([A.id]);
+    expect(bereicheMit(z, 'seiten')).toEqual([A.id]);
+    expect(hatFunktion(z, A.id, 'kampagnen')).toBe(true);
+    expect(hatFunktion(z, B.id, 'seiten')).toBe(false);
+    const it = computeAccess([r('verwaltung', null)], ALLE, null);
+    expect(bereicheMit(it, 'seiten')).toEqual([A.id, B.id]);
   });
 });
