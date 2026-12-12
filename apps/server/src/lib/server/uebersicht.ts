@@ -116,7 +116,7 @@ export interface GruppeHeute {
 }
 
 export interface Aufmerksamkeit {
-  art: 'offline' | 'warnung' | 'zeitplan';
+  art: 'offline' | 'warnung' | 'zeitplan' | 'bereich';
   /** Word shown with the colour (status never by colour alone). */
   marke: string;
   titel: string;
@@ -219,6 +219,27 @@ export async function uebersichtLaden(
   }
   geraete.sort((a, b) => (a.art === b.art ? 0 : a.art === 'offline' ? -1 : 1));
 
+  // areas without SSO group (IT, from 0.62.0): nobody but the IT can sign in for them
+  const bereiche: Aufmerksamkeit[] = opt.it
+    ? (
+        await c.query<{ id: string; name: string }>(
+          `SELECT b.id, b.name FROM bereiche b
+            WHERE b.archiviert_am IS NULL
+              AND NOT EXISTS (SELECT 1 FROM sso_gruppen s WHERE s.bereich_id = b.id)
+            ORDER BY b.name`,
+        )
+      ).rows.map((b) => ({
+        art: 'bereich' as const,
+        marke: 'Anmeldung',
+        titel: b.name,
+        text: 'Keine SSO-Gruppe – außer der IT kann sich niemand für diesen Bereich anmelden.',
+        links: [
+          { text: 'SSO-Gruppe hinzufügen', href: '/verwaltung/gruppen', haupt: true },
+          { text: 'Bereich öffnen', href: `/verwaltung/bereiche/${b.id}` },
+        ],
+      }))
+    : [];
+
   const k = await c.query<{
     id: string;
     titel: string;
@@ -261,7 +282,7 @@ export async function uebersichtLaden(
       folien: f.rows[0]?.folien ?? 0,
       playlists: f.rows[0]?.playlists ?? 0,
     },
-    aufmerksamkeit: [...geraete, ...aufmerksamkeit],
+    aufmerksamkeit: [...geraete, ...bereiche, ...aufmerksamkeit],
     gruppen,
     weitereGruppen: Math.max(0, gruppenZeilen.length - gruppen.length),
     kampagnen: k.rows.filter((r) => r.aktiv).map(kurz),

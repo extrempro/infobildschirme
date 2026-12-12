@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.62.0] – 2026-12-12
+
+### Hinzugefügt
+
+- **Übersicht:** „Braucht Aufmerksamkeit“ nennt der IT Bereiche ohne SSO-Gruppe – für sie kann sich sonst niemand anmelden.
+
 ## [0.61.0] – 2026-12-12
 
 ### Hinzugefügt

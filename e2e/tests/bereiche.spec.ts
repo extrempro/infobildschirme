@@ -31,6 +31,13 @@ test.describe('Bereiche', () => {
     await expect(page.getByText('Noch keine SSO-Gruppe')).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
+    // the overview names it under „Braucht Aufmerksamkeit“
+    await page.goto('/');
+    const hinweis = page.getByTestId('aufmerksamkeit').locator('li', { hasText: name });
+    await expect(hinweis).toContainText('Keine SSO-Gruppe');
+    await hinweis.getByRole('link', { name: 'Bereich öffnen' }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+
     // the same short name again: error at the field
     await page.goto('/verwaltung/bereiche/neu');
     await page.getByLabel('Name', { exact: true }).fill(`${name} x`);
