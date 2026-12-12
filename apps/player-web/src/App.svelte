@@ -3,7 +3,7 @@
   // out every second what to show. When the agent does not answer, the last state
   // keeps playing.
   import { schriftenSetzen } from './lib/schriften.ts';
-  import type { Manifest } from '@infobildschirme/manifest';
+  import type { Manifest, Playlist } from '@infobildschirme/manifest';
   import { onMount } from 'svelte';
   import Identifizieren from './komponenten/Identifizieren.svelte';
   import Testbild from './komponenten/Testbild.svelte';
@@ -22,7 +22,7 @@
     type Status,
   } from './lib/api.ts';
   import { jetzt as uhrJetzt } from './lib/uhr.ts';
-  import { anzeigeFuer, logoQuelle, playlistSchluessel } from './lib/wiedergabe.ts';
+  import { anzeigeFuer, logoQuelle, mitGaesten, playlistSchluessel } from './lib/wiedergabe.ts';
 
   const STATUS_MS = 2000;
   const LEBENSZEICHEN_MS = 15_000;
@@ -42,9 +42,23 @@
   const anzeige = $derived(anzeigeFuer(manifest, jetzt));
   const koppeln = $derived(status?.zustand === 'koppeln');
   const logo = $derived(logoQuelle(manifest, status?.logo ?? false));
-  const playlist = $derived(
-    anzeige.art === 'playlist' && jetzt.getTime() >= leerBis ? anzeige.playlist : null,
-  );
+  // the own playlist with the slides of other areas sharing the screen (from 0.61.0); the
+  // windows are exact to the minute, the mixed list is kept while it stays the same
+  const minute = $derived(Math.floor(jetzt.getTime() / 60_000));
+  let gemischt: { schluessel: string; playlist: Playlist } | null = null;
+  const playlist = $derived.by(() => {
+    if (anzeige.art !== 'playlist' || jetzt.getTime() < leerBis) return null;
+    if (!manifest?.mitnutzung) return anzeige.playlist;
+    const p = mitGaesten(
+      anzeige.playlist,
+      manifest,
+      new Date(minute * 60_000),
+      manifest.bildschirm.zeitzone ?? ZEITZONE,
+    );
+    const schluessel = playlistSchluessel(p);
+    if (gemischt?.schluessel !== schluessel) gemischt = { schluessel, playlist: p };
+    return gemischt.playlist;
+  });
   const zustand: Lebenszeichen = $derived(
     koppeln
       ? 'koppeln'

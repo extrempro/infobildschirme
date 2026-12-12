@@ -5,12 +5,24 @@
   import { page } from '$app/state';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import StatusChip from '#lib/components/StatusChip.svelte';
+  import TageWahl from '#lib/components/TageWahl.svelte';
   import { datum, datumZeit } from '#lib/format.ts';
   import { BEFEHL_TEXT } from '#lib/befehle.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
+
+  const mnForm = $derived(
+    form && 'form' in form && form.form === 'mitnutzung' && 'werte' in form && form.werte
+      ? { ...form, werte: form.werte }
+      : null,
+  );
+  const mnFeld = $derived(mnForm && 'feld' in mnForm ? mnForm.feld : null);
+  let mnOffen = $state(false);
+  $effect(() => {
+    if (mnForm) mnOffen = true;
+  });
   const b = $derived(data.bildschirm);
 
   $effect(() => {
@@ -267,6 +279,162 @@
     </section>
   {/if}
 
+  {#if data.mitnutzung}
+    <section class="karte" aria-labelledby="mitnutzung-titel">
+      <h2 id="mitnutzung-titel">Mitnutzung durch andere Bereiche</h2>
+      <p class="sg-meta">
+        Der Bildschirm gehört zum Bereich seiner Gruppe; der bestimmt Rechte, Abschaltzeit und
+        Notfall. Andere Bereiche dürfen hier zusätzlich eine Playlist zeigen – zwischen den Folien
+        des Bildschirms.
+      </p>
+      {#if data.mitnutzung.liste.length > 0}
+        <div class="tabelle-rahmen">
+          <table>
+            <caption class="vh">Bereiche, die den Bildschirm mitnutzen</caption>
+            <thead>
+              <tr>
+                <th scope="col">Bereich</th>
+                <th scope="col">Wann</th>
+                <th scope="col">Anteil</th>
+                <th scope="col"><span class="vh">Aktion</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each data.mitnutzung.liste as m (m.id)}
+                <tr>
+                  <th scope="row">
+                    {m.bereich}
+                    <span class="sg-meta block">Playlist „{m.playlist}“</span>
+                  </th>
+                  <td data-label="Wann">{m.wann}</td>
+                  <td data-label="Anteil">jede {m.haeufigkeit}. Folie</td>
+                  <td>
+                    <form method="POST" action="?/mitnutzungEntfernen" use:enhance data-ohne-schutz>
+                      <input type="hidden" name="id" value={m.id} />
+                      <button
+                        class="sg-btn sg-btn--ghost"
+                        aria-label={`Mitnutzung von ${m.bereich} (${m.playlist}) entfernen`}
+                      >
+                        Entfernen
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
+      {#if data.mitnutzung.gaeste.every((g) => g.playlists.length === 0)}
+        <p class="sg-meta">Kein anderer Bereich hat bisher eine Playlist.</p>
+      {:else}
+        <p>
+          <button
+            type="button"
+            class="sg-btn sg-btn--secondary"
+            aria-expanded={mnOffen}
+            aria-controls="mitnutzung-form"
+            onclick={() => (mnOffen = !mnOffen)}
+          >
+            Bereich hinzufügen
+          </button>
+        </p>
+        {#if mnOffen}
+          <form
+            method="POST"
+            action="?/mitnutzung"
+            id="mitnutzung-form"
+            class="mn-form"
+            use:enhance
+          >
+            <div class="sg-field" class:sg-field--error={mnFeld === 'playlist'}>
+              <label class="sg-field__label" for="mn-playlist">Bereich und Playlist</label>
+              <select
+                class="sg-field__input"
+                id="mn-playlist"
+                name="playlist"
+                required
+                aria-invalid={mnFeld === 'playlist' ? 'true' : undefined}
+                aria-describedby={mnFeld === 'playlist' ? 'mn-fehler-playlist' : undefined}
+              >
+                {#each data.mitnutzung.gaeste.filter((g) => g.playlists.length > 0) as g (g.id)}
+                  <optgroup label={g.name}>
+                    {#each g.playlists as p (p.id)}
+                      <option
+                        value={`${g.id}:${p.id}`}
+                        selected={mnForm?.werte.playlist === `${g.id}:${p.id}`}
+                      >
+                        {p.name}
+                      </option>
+                    {/each}
+                  </optgroup>
+                {/each}
+              </select>
+              {#if mnFeld === 'playlist'}
+                <span class="sg-field__hint" id="mn-fehler-playlist">{mnForm?.fehler}</span>
+              {/if}
+            </div>
+            <TageWahl id="mn" wert={mnForm?.werte.tage_wahl || 'mofr'} />
+            {#if mnFeld === 'tage'}<p class="sg-field__hint">{mnForm?.fehler}</p>{/if}
+            <div class="zeiten">
+              <div class="sg-field" class:sg-field--error={mnFeld === 'von'}>
+                <label class="sg-field__label" for="mn-von">Von</label>
+                <input
+                  class="sg-field__input"
+                  type="time"
+                  id="mn-von"
+                  name="von"
+                  required
+                  value={mnForm?.werte.von || '08:00'}
+                  aria-invalid={mnFeld === 'von' ? 'true' : undefined}
+                  aria-describedby={mnFeld === 'von' ? 'mn-fehler-von' : undefined}
+                />
+                {#if mnFeld === 'von'}
+                  <span class="sg-field__hint" id="mn-fehler-von">{mnForm?.fehler}</span>
+                {/if}
+              </div>
+              <div class="sg-field" class:sg-field--error={mnFeld === 'bis'}>
+                <label class="sg-field__label" for="mn-bis">Bis</label>
+                <input
+                  class="sg-field__input"
+                  type="time"
+                  id="mn-bis"
+                  name="bis"
+                  required
+                  value={mnForm?.werte.bis || '16:00'}
+                  aria-invalid={mnFeld === 'bis' ? 'true' : undefined}
+                  aria-describedby={mnFeld === 'bis' ? 'mn-fehler-bis' : 'mn-hilfe-bis'}
+                />
+                {#if mnFeld === 'bis'}
+                  <span class="sg-field__hint" id="mn-fehler-bis">{mnForm?.fehler}</span>
+                {:else}
+                  <span class="sg-field__hint" id="mn-hilfe-bis">00:00 heißt bis Mitternacht.</span>
+                {/if}
+              </div>
+            </div>
+            <fieldset class="haeufigkeit">
+              <legend class="sg-field__label">Anteil</legend>
+              {#each [2, 3, 5] as n (n)}
+                <label class="haken">
+                  <input
+                    type="radio"
+                    name="haeufigkeit"
+                    value={n}
+                    checked={(mnForm?.werte.haeufigkeit || '3') === String(n)}
+                  />
+                  jede {n}. Folie
+                </label>
+              {/each}
+            </fieldset>
+            <div>
+              <button class="sg-btn sg-btn--primary">Mitnutzung speichern</button>
+            </div>
+          </form>
+        {/if}
+      {/if}
+    </section>
+  {/if}
+
   {#if data.darfMontage}
     <section class="karte" aria-labelledby="montage-titel">
       <h2 id="montage-titel">Montage</h2>
@@ -354,6 +522,33 @@
 {/if}
 
 <style>
+  .mn-form {
+    display: grid;
+    gap: var(--space-3);
+    max-width: 40rem;
+  }
+  .mn-form .zeiten {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--space-3);
+  }
+  .haeufigkeit {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+  }
+  .haeufigkeit .haken {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+  }
+  .block {
+    display: block;
+  }
   .abstand {
     margin-bottom: var(--space-4);
   }

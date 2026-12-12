@@ -157,6 +157,14 @@
         <form method="POST" action="?/reaktivieren" use:enhance data-ohne-schutz>
           <button class="sg-btn sg-btn--secondary">Wieder aktivieren</button>
         </form>
+        <p class="sg-meta">Löschen geht nur für einen Bereich, der nie benutzt wurde.</p>
+        <Bestaetigen
+          knopf="Bereich löschen"
+          titel="Bereich löschen?"
+          text={`„${b.name}“ wird endgültig gelöscht, mit seinen SSO-Gruppen und Rollen.`}
+          bestaetigen="Löschen"
+          action="?/loeschen"
+        />
       {:else}
         <p class="sg-meta">
           Archivieren geht nur ohne Bildschirme. Danach kann sich niemand mehr dafür anmelden; die
@@ -170,14 +178,6 @@
           action="?/archivieren"
         />
       {/if}
-      <p class="sg-meta">Löschen geht nur für einen Bereich, der nie benutzt wurde.</p>
-      <Bestaetigen
-        knopf="Bereich löschen"
-        titel="Bereich löschen?"
-        text={`„${b.name}“ wird endgültig gelöscht.`}
-        bestaetigen="Löschen"
-        action="?/loeschen"
-      />
     </section>
   </div>
 </div>

@@ -163,12 +163,19 @@ describe('Bereiche', () => {
     ).not.toBeNull();
     await voll((c) => reaktivieren(c, id, it_, null));
     expect((await loadBereiche(db.appPool)).some((b) => b.id === id)).toBe(true);
+    // only archived areas can be deleted
+    await expect(voll((c) => loeschen(c, id, it_, null))).rejects.toThrow(/zuerst/);
+    await voll((c) => archivieren(c, id, it_, null));
     // never used: can be deleted
     await voll((c) => loeschen(c, id, it_, null));
     expect(await voll((c) => getBereich(c, id))).toBeNull();
     // used (screens, contents): neither archived nor deleted
     await expect(voll((c) => archivieren(c, oe, it_, null))).rejects.toThrow(/Bildschirm/);
     await expect(voll((c) => loeschen(c, oe, it_, null))).rejects.toBeInstanceOf(BereichFehler);
+    // archived but used (contents, entries): stays
+    await db.owner.query('UPDATE bereiche SET archiviert_am = now() WHERE id = $1', [intern]);
+    await expect(voll((c) => loeschen(c, intern, it_, null))).rejects.toThrow(/schon benutzt/);
+    await db.owner.query('UPDATE bereiche SET archiviert_am = NULL WHERE id = $1', [intern]);
     expect((await voll((c) => getBereich(c, oe)))?.name).toBeTruthy();
   });
 

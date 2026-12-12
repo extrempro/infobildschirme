@@ -5,6 +5,7 @@ import {
   codeGruppen,
   datumLang,
   logoQuelle,
+  mitGaesten,
   playlistSchluessel,
   uhrzeit,
 } from './wiedergabe.ts';
@@ -126,5 +127,50 @@ describe('logoQuelle', () => {
     expect(logoQuelle(null, true)).toBe('logo');
     expect(logoQuelle(null, false)).toBeNull();
     expect(logoQuelle({ darstellung: null }, false)).toBeNull();
+  });
+});
+
+describe('mitGaesten', () => {
+  it('mischt die Playlist eines anderen Bereichs im Zeitfenster', () => {
+    const eigene = {
+      id: '00000000-0000-4000-8000-000000000501',
+      name: 'Eigene',
+      folien: [1, 2, 3, 4].map((n) => ({
+        id: `00000000-0000-4000-8000-00000000060${n}`,
+        art: 'bild' as const,
+        dauer_ms: 8000,
+        datei: 'a'.repeat(64),
+      })),
+    };
+    const gast = {
+      id: '00000000-0000-4000-8000-000000000502',
+      name: 'Gast',
+      folien: [
+        {
+          id: '00000000-0000-4000-8000-000000000701',
+          art: 'bild' as const,
+          dauer_ms: 8000,
+          datei: 'b'.repeat(64),
+        },
+      ],
+    };
+    const m = {
+      playlists: [eigene, gast],
+      mitnutzung: [
+        {
+          id: '00000000-0000-4000-8000-000000000801',
+          playlist: gast.id,
+          tage: [3],
+          von: '08:00',
+          bis: '16:00',
+          haeufigkeit: 3 as const,
+        },
+      ],
+    };
+    // Wednesday 13.01.2027 10:00 in Berlin
+    const p = mitGaesten(eigene, m, new Date('2027-01-13T09:00:00Z'), 'Europe/Berlin');
+    expect(p.folien.map((f) => f.id.slice(-3))).toEqual(['601', '602', '701', '603', '604', '701']);
+    // outside the window: unchanged, same object
+    expect(mitGaesten(eigene, m, new Date('2027-01-13T17:00:00Z'), 'Europe/Berlin')).toBe(eigene);
   });
 });

@@ -270,8 +270,8 @@ export async function reaktivieren(
 }
 
 /**
- * Deletes an area that was never used (no contents, groups, entries in the log). Its group
- * mappings and roles go with it. Otherwise: archive it.
+ * Deletes an archived area that was never used (no contents, groups, entries in the log).
+ * Its group mappings and roles go with it. Otherwise it stays archived.
  */
 export async function loeschen(
   c: PoolClient,
@@ -281,6 +281,8 @@ export async function loeschen(
 ): Promise<void> {
   const b = await getBereich(c, id);
   if (!b) throw new BereichFehler('Diesen Bereich gibt es nicht mehr.');
+  // two steps on purpose: only an archived area can be deleted
+  if (!b.archiviert_am) throw new BereichFehler('Archiviere den Bereich zuerst.');
   await c.query('SAVEPOINT bereich_loeschen');
   try {
     await c.query('DELETE FROM sso_gruppen WHERE bereich_id = $1', [id]);

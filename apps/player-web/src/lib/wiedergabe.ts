@@ -1,5 +1,12 @@
 // What the screen shows at a given moment, computed from the local manifest (spec 9.2).
-import { planAus, type Manifest, type Playlist, type Wegweiser } from '@infobildschirme/manifest';
+import {
+  gaesteMischen,
+  mitnutzungAktiv,
+  planAus,
+  type Manifest,
+  type Playlist,
+  type Wegweiser,
+} from '@infobildschirme/manifest';
 import { aufloesen } from '@infobildschirme/schedule';
 
 export type Anzeige =
@@ -31,6 +38,25 @@ export function anzeigeFuer(manifest: Manifest | null, jetzt: Date): Anzeige {
 }
 
 /** Changes when the slides of a playlist change; the playback then starts over. */
+/**
+ * The playlist with the slides of other areas that share the screen right now (from
+ * 0.61.0): every n-th slide in their time window, evaluated on the player (also offline).
+ */
+export function mitGaesten(
+  p: Playlist,
+  m: Pick<Manifest, 'mitnutzung' | 'playlists'>,
+  jetzt: Date,
+  zeitzone: string,
+): Playlist {
+  let folien = p.folien;
+  for (const x of m.mitnutzung ?? []) {
+    if (!mitnutzungAktiv(x, jetzt, zeitzone)) continue;
+    const gast = m.playlists.find((q) => q.id === x.playlist);
+    if (gast && gast.id !== p.id) folien = gaesteMischen(folien, gast.folien, x.haeufigkeit);
+  }
+  return folien === p.folien ? p : { ...p, folien };
+}
+
 export function playlistSchluessel(p: Playlist): string {
   return `${p.id}:${p.folien
     .map((f) =>
