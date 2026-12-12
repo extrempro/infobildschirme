@@ -102,6 +102,20 @@
       </li>
     {/if}
     <li class="sg-stat">
+      <span class="sg-stat__label">Lücken heute</span>
+      <span class="sg-stat__value" data-testid="zahl-luecken">{zahl(u.zahlen.luecken.anzahl)}</span>
+      {#if u.zahlen.luecken.erste}
+        {@const l = u.zahlen.luecken.erste}
+        <a class="sg-stat__hint sg-stat__hint--warn" href={`/zeitplaene/${l.id}`}>
+          {l.gruppe}: {l.ab}{u.zahlen.luecken.anzahl > 1
+            ? ` · +${u.zahlen.luecken.anzahl - 1} weitere`
+            : ''}
+        </a>
+      {:else}
+        <a class="sg-stat__hint" href="/zeitplaene">Alles geplant</a>
+      {/if}
+    </li>
+    <li class="sg-stat">
       <span class="sg-stat__label">Kampagnen aktiv</span>
       <span class="sg-stat__value" data-testid="zahl-kampagnen">{zahl(u.zahlen.kampagnen)}</span>
       <a class="sg-stat__hint" href="/inhalte/kampagnen">Kampagnen</a>
