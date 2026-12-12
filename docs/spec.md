@@ -330,6 +330,15 @@ Assistent in fünf Schritten:
 - **PDF:** wird je Seite in ein Bild umgewandelt, mit Gültigkeitszeitraum.
 - Später möglich: überwachter Cloud-Ordner statt Upload.
 
+
+### 7.8 Wegweiser (ab 0.57.0)
+- **Umgesetzt (0.57.0, nach Mockup abgestimmt):** Eigene Sammlung **Inhalte › Wegweiser** je Bereich (Kürzel `W-xx`), für einzelne Bildschirme eines bestehenden Bereichs – kein eigener Rechte-Bereich. Ein Wegweiser hat einen Namen, eine optionale Kopfzeile links/rechts (z. B. „Ebene“ / „Level“) und 1–12 **Ebenen** von oben nach unten (Titel bis 60 Zeichen, optional auf Englisch). Je Ebene Symbole **links**, **Mitte** oder **rechts**: Garderobe, Gastronomie, Bar, Information, WC, Aufzug (eigene Piktogramme). Links und rechts zeigt ein Pfeil die Richtung.
+- **Anzeige:** Die Verwaltung wählt auf der Seite des Bildschirms unter „Anzeige“ *Zeitpläne der Gruppe* oder einen Wegweiser desselben Bereichs. Ein Wegweiser läuft **dauerhaft, ohne Folienwechsel**, statt der Playlists. **Notfall und Abschaltzeit gehen weiter vor** (Abschnitt 9.2).
+- **Schalten** (Recht Inhalte im Bereich): je Symbol *An* oder *Aus* sofort, bis jemand zurückschaltet (schlägt den Zeitplan), oder *Zeitplan* (folgt wieder den Zeitplänen). **Gilt für** alle Bildschirme des Wegweisers oder einen Bildschirm: Abweichungen je Bildschirm (*An*, *Aus*, *Wie alle*) schlagen alles andere; **„Angleichen“** entfernt alle Abweichungen eines Bildschirms. Ein abgeschaltetes Symbol steht **blass und durchgestrichen** da (nicht nur Farbe).
+- **Zeitpläne** je Symbol (mehrere möglich, eins genügt): *zu festen Zeiten* (Tage, von–bis, „00:00“ = bis Mitternacht) oder *um Vorstellungen herum* (Spielstätte oder alle, Minuten vor Beginn und nach Ende; ohne Ende 3 Stunden). Ohne Zeitplan und ohne Schaltung ist ein Symbol an. Der Server rechnet Vorstellungen der nächsten 30 Tage in Zeitfenster um; der Player entscheidet damit **offline** in der Zeitzone des Bildschirms, auf die Minute.
+- Schaltseite mit Live-Vorschau (hochkant, die echte Player-Oberfläche; bei einem gewählten Bildschirm mit dessen Abweichungen), Tabelle Ebene × Links/Mitte/Rechts mit „jetzt an/aus“, Zeitplänen und Liste der Bildschirme mit Abweichungen. Ein Wegweiser, den ein Bildschirm zeigt, lässt sich nicht löschen. Alles im Protokoll.
+- Nur Player ab 0.57.0; ältere spielen weiter ihre Zeitpläne, Flotte und Diagnose nennen den Hinweis. Der Player meldet den Zustand „zeigt den Wegweiser“.
+
 ## 8. Datenquellen
 
 ### 8.1 Spielplan-API
@@ -393,6 +402,7 @@ Für Bildschirm, Datum und Uhrzeit:
 2. Sonder-Eintrag am Datum, Uhrzeit im Fenster → **Sonder-Playlist** (auch in der Abschaltzeit).
 3. Ausnahme am Datum mit „Displays aus“ → **aus**; mit „Nur Rückfall“ → **Rückfall**.
 4. In der Abschaltzeit (inkl. Wochenende, Verlängerung bei Vorstellungen) → **aus**.
+4a. Zeigt der Bildschirm einen **Wegweiser** (ab 0.57.0, Abschnitt 7.8) → der Wegweiser, dauerhaft statt der Schritte 5–7.
 5. Standard „aus dem Spielplan“ an einem Vorstellungstag im Fenster → diese Playlist.
 6. Standard mit fester Uhrzeit → diese Playlist.
 7. Sonst → **Rückfall** (Logo, Uhr, Datum).

@@ -2,6 +2,16 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Wegweiser (0.57.0)
+
+- **Eigene Ansicht in den bestehenden Bereichen**, kein neuer Rechte-Bereich (abgestimmt): Wer Inhalte des Bereichs pflegt, schaltet die Symbole; welcher Bildschirm einen Wegweiser zeigt, legt die Verwaltung fest (wie Gruppe und Montage).
+- **Dauerhaft statt der Playlists**, ohne Folienwechsel (abgestimmt); Notfall und Abschaltzeit bleiben vorn. Sonder-Einträge und Ausnahmen der Gruppe wirken auf einen Bildschirm mit Wegweiser nicht – er ist bewusst aus dem Programm genommen.
+- **Vorrang beim Schalten:** Abweichung des Bildschirms > Schaltung von Hand > Zeitplan > an. Von Hand gilt, „bis jemand zurückschaltet“ (abgestimmt), nicht bis zum nächsten Zeitfenster – so bleibt eine gesperrte Garderobe sicher zu.
+- **Vorstellungen als Zeitfenster vom Server:** Der Player kennt die Spielstätten-Regeln nicht, sondern bekommt fertige Fenster (höchstens 150 je Symbol, 30 Tage). Feste Zeiten rechnet er selbst; beides offline. Die Regeln liegen dafür im Manifest-Paket, damit Server (Anzeige „jetzt an/aus“) und Player gleich rechnen.
+- **Aus = blass und durchgestrichen** (abgestimmt) statt ausgeblendet: Besucher sehen, dass es die Garderobe gibt, sie aber gerade zu ist; der rote Strich trägt die Information nicht allein (blass + Strich + Name „geschlossen“).
+- **Piktogramme selbst gezeichnet** (einfache Linien, ohne Fremdbibliothek), damit keine Abhängigkeit und keine Lizenzfrage entsteht; austauschbar, falls das Haus eigene Piktogramme hat.
+- Unter **Inhalte** (nicht Bildschirme) wie im Mockup die Schaltseite, weil die Redaktion schaltet; die Zuordnung zum Bildschirm steht auf dessen Seite.
+
 ## 2026-12 – Bedienregeln, Struktur, Aufräumen der Fokus-Folien (0.56.0)
 
 - **„Neu in der API“ entfällt** auf der Übersicht: Der Hinweis rief dazu auf, für jede neue Produktion von Hand eine Fokus-Folie anzulegen; das deckt die „Automatische Auswahl“ ab, die neue Produktionen selbst aufnimmt und gespielte fallen lässt. Nach dem ersten Abruf der API waren zudem alle Produktionen eine Woche lang „neu“.

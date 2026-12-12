@@ -793,6 +793,7 @@ describe('Manifest je Player-Version', () => {
       qr = monat,
       logo = qr,
       seiten = logo,
+      wegweiser = seiten,
     ) => ({
       vorlagen,
       drehung,
@@ -807,6 +808,7 @@ describe('Manifest je Player-Version', () => {
       qr,
       logo,
       seiten,
+      wegweiser,
     });
     expect(k(null)).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.6.0')).toEqual(f(false, false, false, false, false));
@@ -835,7 +837,10 @@ describe('Manifest je Player-Version', () => {
     expect(k('infobildschirme-agent/0.51.0')).toEqual(
       f(true, true, true, true, true, true, true, true, true, true, true, true, false),
     );
-    expect(k('infobildschirme-agent/0.54.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/0.54.0')).toEqual(
+      f(true, true, true, true, true, true, true, true, true, true, true, true, true, false),
+    );
+    expect(k('infobildschirme-agent/0.57.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/1.0.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/dev')).toEqual(f(true, true, true, true, true));
   });

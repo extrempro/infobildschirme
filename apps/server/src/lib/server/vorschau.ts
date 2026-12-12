@@ -11,10 +11,13 @@ import {
   darstellungBestand,
   manifestFuer,
   spielplanLaden,
+  SPIELPLAN_TAGE,
+  VORSTELLUNG_OHNE_ENDE_STUNDEN,
   type BildschirmZeile,
   type EintragZeile,
 } from './manifest/bauen.ts';
 import { seitenLadenFuer, seitenProduktionen, type SeitenBestand } from './manifest/seiten.ts';
+import { wegweiserLaden } from './manifest/wegweiser.ts';
 import { fenster, gruppenPlan } from './zeitplan-ansicht.ts';
 
 export type Format = 'quer' | 'hoch';
@@ -228,6 +231,58 @@ export async function seiteManifestAus(
     einlass_minuten: 60,
     player_version: 'infobildschirme-agent/dev',
     update_ring: 2,
+  };
+  return manifestPruefen(manifestFuer(bildschirm, bestand));
+}
+
+/**
+ * Preview of a wayfinding view (from 0.57.0): as on a screen of its area, for all screens
+ * (`bildschirmId` null) or with the differences of one screen. Without shutdown time.
+ */
+export async function wegweiserManifest(
+  c: PoolClient,
+  wegweiserId: string,
+  bildschirmId: string | null,
+  format: Format,
+): Promise<Manifest | null> {
+  const w = await c.query<{ bereich_id: string }>(
+    'SELECT bereich_id FROM wegweiser WHERE id = $1',
+    [wegweiserId],
+  );
+  if (!w.rows[0]) return null;
+  const pool = c as unknown as Pool;
+  const bestand = await bestandLaden(pool, { eintraege: [] });
+  bestand.notfaelle = [];
+  bestand.updates = [];
+  bestand.ausnahmen = [];
+  bestand.playlists = [];
+  bestand.wegweiser = await wegweiserLaden(
+    pool,
+    [wegweiserId],
+    SPIELPLAN_TAGE,
+    VORSTELLUNG_OHNE_ENDE_STUNDEN,
+  );
+  bestand.darstellung = await darstellungBestand(pool);
+  const id = bildschirmId ?? wegweiserId;
+  const bildschirm: BildschirmZeile = {
+    id,
+    bereich_id: w.rows[0].bereich_id,
+    standort_id: id,
+    nummer: 0,
+    name: 'Vorschau',
+    ausrichtung: format,
+    drehung: 0,
+    aufloesung: '1920x1080',
+    gruppe_id: id,
+    abschalt_von: null,
+    abschalt_bis: null,
+    abschalt_wochenende: false,
+    abschalt_verlaengern: false,
+    anzeigegruppen: [],
+    einlass_minuten: 60,
+    player_version: 'infobildschirme-agent/dev',
+    update_ring: 2,
+    wegweiser_id: wegweiserId,
   };
   return manifestPruefen(manifestFuer(bildschirm, bestand));
 }

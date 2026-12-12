@@ -30,6 +30,8 @@ import { tauschLimit } from '#lib/server/ratelimit.ts';
 import { settings, type CaSettings } from '#lib/server/settings.ts';
 import { handelnd, mitKontext, requireRight, type Angemeldet } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
+import { InhaltFehler } from '#lib/server/inhalte.ts';
+import { setBildschirmWegweiser } from '#lib/server/wegweiser.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const uuid = z.uuid();
@@ -61,6 +63,25 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const gruppen = verwaltung ? await mitKontext(a, (c) => listGruppenMitAnzahl(c)) : [];
   const mehrereBereiche = new Set(gruppen.map((g) => g.bereich_id)).size > 1;
   const wartend = verwaltung ? await mitKontext(a, (c) => wartetAufNeuKoppeln(c, b.id)) : null;
+  // Display (from 0.57.0): schedules of the group or a wayfinding view of the same area
+  const anzeige = verwaltung
+    ? await mitKontext(a, async (c) => ({
+        aktuell:
+          (
+            await c.query<{ wegweiser_id: string | null }>(
+              'SELECT wegweiser_id FROM bildschirme WHERE id = $1',
+              [b.id],
+            )
+          ).rows[0]?.wegweiser_id ?? null,
+        wegweiser: (
+          await c.query<{ id: string; name: string }>(
+            `SELECT w.id, w.name FROM wegweiser w JOIN bildschirme b ON b.bereich_id = w.bereich_id
+              WHERE b.id = $1 ORDER BY w.name`,
+            [b.id],
+          )
+        ).rows,
+      }))
+    : null;
   const stand = b.player_id ? zertifikatStand(b.zertifikat_gueltig_bis) : null;
   const s = bildschirmStatus({
     letzterHeartbeat: b.letzter_heartbeat,
@@ -116,6 +137,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     darfSteuern: darfSteuern(a.zugriff, b) && !!b.player_id,
     darfSperren: darf(a.zugriff, 'verwaltung') && !!b.player_id,
     darfMontage: darf(a.zugriff, 'verwaltung'),
+    anzeige,
     darfAusmustern: darf(a.zugriff, 'verwaltung'),
     darfDiagnose: darf(a.zugriff, 'verwaltung'),
     darfGeraet: verwaltung && settings().ca !== null,
@@ -178,6 +200,35 @@ export const actions: Actions = {
     }
     return {
       toast: `Gespeichert. Der Bildschirm zeigt mit dem nächsten Manifest die Zeitpläne von „${name}“.`,
+    };
+  },
+
+  anzeige: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const b = await laden(a, event.params.id);
+    const wert = String((await event.request.formData()).get('anzeige') ?? '');
+    if (wert !== 'zeitplan' && !uuid.safeParse(wert).success) {
+      return fail(400, { fehler: 'Wähle, was der Bildschirm zeigt.' });
+    }
+    let name: string | null;
+    try {
+      name = await mitKontext(a, (c) =>
+        setBildschirmWegweiser(
+          c,
+          b.id,
+          wert === 'zeitplan' ? null : wert,
+          handelnd(a),
+          clientIp(event),
+        ),
+      );
+    } catch (err) {
+      if (err instanceof InhaltFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    return {
+      toast: name
+        ? `Gespeichert. Der Bildschirm zeigt mit dem nächsten Manifest dauerhaft den Wegweiser „${name}“.`
+        : 'Gespeichert. Der Bildschirm zeigt mit dem nächsten Manifest wieder die Zeitpläne seiner Gruppe.',
     };
   },
 

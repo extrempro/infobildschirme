@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.57.0] – 2026-12-12
+
+### Hinzugefügt
+
+- **Wegweiser** unter Inhalte: Ebenen mit Symbolen (Garderobe, Gastronomie, Bar, Information, WC, Aufzug) links, in der Mitte und rechts, auf ausgewählten Bildschirmen dauerhaft statt der Playlists. Notfall und Abschaltzeit gelten weiter.
+- **Symbole schalten:** an oder aus sofort (bis du zurückschaltest), nach Zeitplan (feste Zeiten oder um Vorstellungen herum) und für einzelne Bildschirme abweichend – mit „Angleichen“. Ein abgeschaltetes Symbol erscheint blass und durchgestrichen.
+- Schaltseite mit Live-Vorschau und „jetzt an/aus“ je Symbol.
+- Auf der Seite eines Bildschirms wählt die Verwaltung unter **„Anzeige“** die Zeitpläne der Gruppe oder einen Wegweiser.
+- Flotte und Großansicht zeigen, wenn ein Bildschirm den Wegweiser zeigt.
+
 ## [0.56.0] – 2026-12-12
 
 ### Hinzugefügt

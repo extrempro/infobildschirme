@@ -13,6 +13,7 @@
   import Notfall from './komponenten/Notfall.svelte';
   import Rueckfall from './komponenten/Rueckfall.svelte';
   import Wiedergabe from './komponenten/Wiedergabe.svelte';
+  import Wegweiser from './komponenten/wegweiser/Wegweiser.svelte';
   import {
     lebenszeichen,
     manifestHolen,
@@ -51,9 +52,11 @@
         ? 'notfall'
         : anzeige.art === 'aus'
           ? 'aus'
-          : playlist
-            ? 'playlist'
-            : 'rueckfall',
+          : anzeige.art === 'wegweiser'
+            ? 'wegweiser'
+            : playlist
+              ? 'playlist'
+              : 'rueckfall',
   );
   const testbild = $derived(
     !!status?.testbild_bis && new Date(status.testbild_bis).getTime() > jetzt.getTime(),
@@ -143,6 +146,12 @@
 {:else if anzeige.art === 'aus'}
   <!-- Shutdown time: nothing; the agent switches the display off. -->
   <div class="aus" data-testid="aus"></div>
+{:else if anzeige.art === 'wegweiser'}
+  <Wegweiser
+    wegweiser={anzeige.wegweiser}
+    {jetzt}
+    zeitzone={manifest?.bildschirm.zeitzone ?? ZEITZONE}
+  />
 {:else if playlist}
   {#key `${playlistSchluessel(playlist)}#${versuch}`}
     <Wiedergabe

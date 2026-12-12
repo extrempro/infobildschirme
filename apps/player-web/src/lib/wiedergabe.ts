@@ -1,12 +1,13 @@
 // What the screen shows at a given moment, computed from the local manifest (spec 9.2).
-import { planAus, type Manifest, type Playlist } from '@infobildschirme/manifest';
+import { planAus, type Manifest, type Playlist, type Wegweiser } from '@infobildschirme/manifest';
 import { aufloesen } from '@infobildschirme/schedule';
 
 export type Anzeige =
   | { art: 'notfall'; text: string }
   | { art: 'aus' }
   | { art: 'rueckfall' }
-  | { art: 'playlist'; playlist: Playlist };
+  | { art: 'playlist'; playlist: Playlist }
+  | { art: 'wegweiser'; wegweiser: Wegweiser };
 
 /**
  * Shutdown time → off; a scheduled playlist with slides → that playlist; otherwise the
@@ -17,6 +18,9 @@ export function anzeigeFuer(manifest: Manifest | null, jetzt: Date): Anzeige {
   const ergebnis = aufloesen(planAus(manifest), jetzt);
   if (ergebnis.art === 'notfall') return { art: 'notfall', text: ergebnis.text };
   if (ergebnis.art === 'aus') return { art: 'aus' };
+  // A wayfinding view replaces the playlists all the time (from 0.57.0); emergency and
+  // shutdown time keep their precedence.
+  if (manifest.wegweiser) return { art: 'wegweiser', wegweiser: manifest.wegweiser };
   if (ergebnis.art === 'playlist') {
     const playlist = manifest.playlists.find((p) => p.id === ergebnis.playlist_id);
     // Slides without a version for this orientation are left out by the server; a

@@ -5,7 +5,9 @@ import { z } from 'zod';
 
 export * from './kampagne.ts';
 export * from './seite.ts';
+export * from './wegweiser.ts';
 import { seiteFolieSchema } from './seite.ts';
+import { wegweiserSchema } from './wegweiser.ts';
 
 export const MANIFEST_SCHEMA = 1;
 
@@ -407,6 +409,8 @@ export const manifestSchema = z
      * checks it against the root CA in its image. Only for players that know updates.
      */
     update: umschlagSchema.optional(),
+    /** Wayfinding view shown instead of the playlists (from 0.57.0). */
+    wegweiser: wegweiserSchema.optional(),
   })
   .superRefine((m, ctx) => {
     const dateien = new Set(m.dateien.map((d) => d.sha256));

@@ -68,6 +68,31 @@ describe('anzeigeFuer', () => {
     m.playlists[0]!.folien = [];
     expect(anzeigeFuer(m, new Date('2027-01-13T10:00:00Z'))).toEqual({ art: 'rueckfall' });
   });
+  it('Wegweiser ersetzt Playlist und Rückfall, nicht Abschaltzeit und Notfall', () => {
+    const m = manifest();
+    m.wegweiser = {
+      id: '00000000-0000-4000-8000-000000000401',
+      kopf_links: null,
+      kopf_rechts: null,
+      ebenen: [
+        {
+          id: '00000000-0000-4000-8000-000000000402',
+          titel: 'Eingang',
+          titel_en: null,
+          symbole: [],
+        },
+      ],
+    };
+    expect(anzeigeFuer(m, new Date('2027-01-13T10:00:00Z')).art).toBe('wegweiser');
+    expect(anzeigeFuer(m, new Date('2027-01-13T05:30:00Z')).art).toBe('wegweiser');
+    expect(anzeigeFuer(m, new Date('2027-01-13T22:30:00Z'))).toEqual({ art: 'aus' });
+    m.notfall = {
+      id: '00000000-0000-4000-8000-000000000403',
+      text: 'Bitte ruhig bleiben.',
+      seit: '2027-01-13T09:00:00.000Z',
+    };
+    expect(anzeigeFuer(m, new Date('2027-01-13T10:00:00Z')).art).toBe('notfall');
+  });
 });
 
 describe('Hilfen', () => {
