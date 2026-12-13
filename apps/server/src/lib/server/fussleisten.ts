@@ -398,7 +398,7 @@ export async function setPlaylistFussleiste(
     }
   }
   await c.query(
-    `UPDATE playlists SET fussleiste_id = $2, fussleiste_pruefen = false, geaendert_am = now()
+    `UPDATE playlists SET fussleiste_id = $2, geaendert_am = now()
       WHERE id = $1`,
     [playlistId, fussleisteId],
   );

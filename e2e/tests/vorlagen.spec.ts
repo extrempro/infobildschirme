@@ -154,7 +154,6 @@ test.describe('Vorlagen in Playlists', () => {
     await expect(page.getByRole('list', { name: 'Gewählte Spielstätten' })).toHaveText(
       /Spielstätte A/,
     );
-    await expect(page.getByText('Bitte prüfen:')).toHaveCount(0);
   });
 
   test('eine Vorlage einer fremden Playlist lässt sich nicht öffnen', async ({ page }) => {

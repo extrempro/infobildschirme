@@ -614,17 +614,6 @@
 
     <section class="karte" aria-labelledby="einstellungen-titel">
       <h2 id="einstellungen-titel">Einstellungen</h2>
-      {#if p.fussleistePruefen}
-        <div class="sg-notice sg-notice--warn pruefen" role="status">
-          <span>
-            <strong>Bitte Fußleiste prüfen.</strong> Beim Update von den Seiten dieser Playlist übernommen;
-            sie hatten verschiedene Fußleisten. Wähle unten eine andere oder bestätige die Wahl.
-          </span>
-          <form method="POST" action="?/fussleiste_passt" use:enhance data-ohne-schutz>
-            <button class="sg-btn sg-btn--secondary"><Icon fuer="Bestätigen" />Passt so</button>
-          </form>
-        </div>
-      {/if}
       <form method="POST" action="?/speichern" class="einstellungen" use:enhance novalidate>
         <div class="sg-field">
           <label class="sg-field__label" for="name">Name</label>
@@ -988,14 +977,6 @@
     width: 20px;
     height: 20px;
     accent-color: var(--accent);
-  }
-  .pruefen {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-3);
-    margin-bottom: var(--space-3);
   }
   @media (max-width: 1100px) {
     .zweispaltig {

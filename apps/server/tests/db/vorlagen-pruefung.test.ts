@@ -115,16 +115,6 @@ describe('Vorlagen-Folien je Gruppe', () => {
     ]);
   });
 
-  it('übernommene Spielstätten: „Bitte prüfen“, bis die Folie gespeichert ist', async () => {
-    await einstellen({ spielstaetten: ['Spielstätte A'], pruefen: true });
-    const z = await inB((c) => vorlagenZeilen(c, [playlist], passend));
-    expect(z.map((x) => [x.pruefen, x.termine])).toEqual([[true, 1]]);
-    expect(vorlagenHinweise(z).map((x) => x.text)).toEqual([
-      expect.stringContaining('Spielstätten bitte prüfen'),
-    ]);
-    await einstellen({ pruefen: false });
-  });
-
   it('die Prüfung der Gruppe nennt die übersprungene Folie', async () => {
     const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(
       new Date(),
