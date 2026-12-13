@@ -54,8 +54,37 @@ describe('zonenAusFormular', () => {
         ...leererBaustein('termine'),
         spielstaette: 'Spielstätte A',
       },
-      { art: 'fuss', vorstellung: false, uhr: true, adresse: false, logo: true },
+      {
+        art: 'fuss',
+        vorstellung: false,
+        uhr: true,
+        adresse: false,
+        logo: true,
+        verteilung: 'links',
+      },
     ]);
+    // alignment (from 0.86.0)
+    const a = pruefen(
+      'fuss',
+      zonenAusFormular(
+        'fuss',
+        formular({
+          z0_art: 'text',
+          z0_titel: 'T',
+          z0_ausrichtung: 'mitte',
+          z0_senkrecht: 'unten',
+          z1_uhr: 'ja',
+          z1_verteilung: 'verteilt',
+        }),
+      ),
+    );
+    expect(a.data!.zonen[0]).toMatchObject({ ausrichtung: 'mitte', senkrecht: 'unten' });
+    expect(a.data!.zonen[1]).toMatchObject({ verteilung: 'verteilt' });
+    const falsch = pruefen(
+      'fuss',
+      zonenAusFormular('fuss', formular({ z0_titel: 'T', z0_ausrichtung: 'block', z1_uhr: 'ja' })),
+    );
+    expect(falsch.success).toBe(false);
   });
 
   it('nimmt Text als Vorgabe und leert leere Felder', () => {
@@ -69,6 +98,8 @@ describe('zonenAusFormular', () => {
       titel: 'Hinweis',
       text: null,
       hinweis: null,
+      ausrichtung: 'links',
+      senkrecht: 'mitte',
     });
   });
 });
@@ -131,7 +162,14 @@ describe('zonenText', () => {
         [
           { art: 'medium', medium: M },
           leererBaustein('premiere'),
-          { art: 'fuss', vorstellung: true, uhr: true, adresse: false, logo: false },
+          {
+            art: 'fuss',
+            vorstellung: true,
+            uhr: true,
+            adresse: false,
+            logo: false,
+            verteilung: 'links',
+          },
         ],
         new Map([[M, 'Plakat']]),
       ),

@@ -6,6 +6,7 @@ import type {
   Manifest,
   SeiteFolie,
   SpielplanTermin,
+  Zone,
 } from '@infobildschirme/manifest';
 import {
   fokusDaten,
@@ -184,12 +185,29 @@ export function premiereDaten(m: Manifest, z: Premiere, jetzt: Date): PremiereDa
 }
 
 /** Next performance today (foot strip). */
-export function naechsteHeute(m: Manifest, jetzt: Date): ListenTermin | null {
+export function naechsteHeute(
+  m: Manifest,
+  jetzt: Date,
+  /** From 0.86.0: productions another zone of the page shows – their performance is left out. */
+  ohne: readonly string[] = [],
+): ListenTermin | null {
   const heute = iso(jetzt, m.bildschirm.zeitzone);
   const t = kommende(m, jetzt).find(
     (x) => iso(new Date(x.beginn), m.bildschirm.zeitzone) === heute,
   );
-  return t ? zeile(m, t, true, false) : null;
+  if (!t || ohne.includes(t.produktion)) return null;
+  return zeile(m, t, true, false);
+}
+
+/** Productions shown by the blocks of a page (production, its dates, next premiere). */
+export function seitenProduktionen(zonen: readonly Zone[]): string[] {
+  return zonen.flatMap((z) =>
+    z.art === 'baustein' &&
+    (z.baustein === 'produktion' || z.baustein === 'termine' || z.baustein === 'premiere') &&
+    z.produktion
+      ? [z.produktion]
+      : [],
+  );
 }
 
 /**

@@ -2,8 +2,11 @@
 // medium, text or a live block from the performance schedule. Kept as a collection per area
 // and put into playlists like a medium. Runs inside the content context (RLS per area).
 import {
+  AUSRICHTUNGEN,
   RASTER,
   RASTER_ZONEN,
+  SENKRECHT,
+  VERTEILUNGEN,
   zonenAusrichtung,
   zonenLage,
   type Raster,
@@ -89,6 +92,9 @@ export const zoneSchema = z.discriminatedUnion('art', [
       .max(120, 'Titel: höchstens 120 Zeichen.'),
     text: optText(400, 'Text'),
     hinweis: optText(120, 'Hinweiszeile'),
+    // from 0.86.0; stored zones without them read as before
+    ausrichtung: z.enum(AUSRICHTUNGEN).default('links'),
+    senkrecht: z.enum(SENKRECHT).default('mitte'),
   }),
   z.object({
     art: z.literal('baustein'),
@@ -107,6 +113,8 @@ export const zoneSchema = z.discriminatedUnion('art', [
     uhr: z.boolean(),
     adresse: z.boolean(),
     logo: z.boolean(),
+    // from 0.86.0; stored strips without it stay left-aligned as before
+    verteilung: z.enum(VERTEILUNGEN).default('links'),
   }),
 ]);
 export type SeitenZone = z.infer<typeof zoneSchema>;
@@ -197,8 +205,23 @@ export function seiteLesen(form: FormData): SeiteGelesen {
 /** Default content of a zone: text in content zones, clock and logo in the foot. */
 export function leereZone(id: string): SeitenZone {
   if (id === 'fuss')
-    return { art: 'fuss', vorstellung: false, uhr: true, adresse: false, logo: true };
-  return { art: 'text', oberzeile: null, titel: '', text: null, hinweis: null };
+    return {
+      art: 'fuss',
+      vorstellung: false,
+      uhr: true,
+      adresse: false,
+      logo: true,
+      verteilung: 'verteilt',
+    };
+  return {
+    art: 'text',
+    oberzeile: null,
+    titel: '',
+    text: null,
+    hinweis: null,
+    ausrichtung: 'links',
+    senkrecht: 'mitte',
+  };
 }
 
 /** Default values of a block (fields of other blocks stay neutral). */
@@ -228,6 +251,7 @@ export function zonenAusFormular(raster: Raster, form: FormData): unknown[] {
         uhr: an(`${p}uhr`),
         adresse: an(`${p}adresse`),
         logo: an(`${p}logo`),
+        verteilung: wert(`${p}verteilung`) || undefined,
       };
     }
     const art = wert(`${p}art`);
@@ -251,6 +275,8 @@ export function zonenAusFormular(raster: Raster, form: FormData): unknown[] {
       titel: wert(`${p}titel`),
       text: wert(`${p}text`),
       hinweis: wert(`${p}hinweis`),
+      ausrichtung: wert(`${p}ausrichtung`) || undefined,
+      senkrecht: wert(`${p}senkrecht`) || undefined,
     };
   });
 }

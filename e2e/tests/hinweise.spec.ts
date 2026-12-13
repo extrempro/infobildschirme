@@ -50,6 +50,16 @@ test.describe('Hinweise', () => {
     await page.getByLabel('Titel').fill(titel);
     await page.getByLabel('Text (freiwillig)').fill('Bitte die untere Garderobe nutzen.');
     await page.getByRole('radio', { name: 'Garderobe' }).check();
+    // alignment (from 0.86.0)
+    await page
+      .getByRole('group', { name: 'Ausrichtung' })
+      .getByRole('radio', { name: 'Mitte' })
+      .check();
+    await page
+      .getByRole('group', { name: 'Senkrecht' })
+      .getByRole('radio', { name: 'Unten' })
+      .check();
+    await expectNoSeriousA11yViolations(page);
     await page.getByRole('button', { name: 'Anlegen' }).click();
     await expect(page).toHaveURL(/\/inhalte\/hinweise\?gespeichert=neu$/);
     await toast(page, 'Hinweis angelegt.');
@@ -64,6 +74,12 @@ test.describe('Hinweise', () => {
     await page.getByRole('link', { name: `Hinweis: ${titel}` }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Hinweis bearbeiten' })).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Garderobe' })).toBeChecked();
+    await expect(
+      page.getByRole('group', { name: 'Ausrichtung' }).getByRole('radio', { name: 'Mitte' }),
+    ).toBeChecked();
+    await expect(
+      page.getByRole('group', { name: 'Senkrecht' }).getByRole('radio', { name: 'Unten' }),
+    ).toBeChecked();
     await expectNoSeriousA11yViolations(page);
     await page.getByLabel('Text (freiwillig)').fill('Geändert');
     await page

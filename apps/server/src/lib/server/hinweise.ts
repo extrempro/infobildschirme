@@ -3,9 +3,13 @@
 // as template slides `hinweis`. Works in the content context of editors and in the context of
 // the role „Hinweise schreiben“ (RLS: released playlists and notes only).
 import {
+  AUSRICHTUNGEN,
   HINWEIS_TEXT_MAX,
   HINWEIS_TITEL_MAX,
+  SENKRECHT,
   SYMBOLE,
+  type Ausrichtung,
+  type Senkrecht,
   type Symbol,
 } from '@infobildschirme/manifest';
 import type { PoolClient } from 'pg';
@@ -34,6 +38,9 @@ export const hinweisSchema = z.object({
   text: z.string().min(1).max(HINWEIS_TEXT_MAX).nullable(),
   symbol: z.enum(SYMBOLE).nullable(),
   bis: z.iso.date(),
+  // from 0.86.0; stored notes without them read as before
+  ausrichtung: z.enum(AUSRICHTUNGEN).default('links'),
+  senkrecht: z.enum(SENKRECHT).default('mitte'),
 });
 export type Hinweis = z.infer<typeof hinweisSchema>;
 
@@ -49,7 +56,14 @@ export function plusTage(datum: string, tage: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export type HinweisWerte = { titel: string; text: string; symbol: string; bis: string };
+export type HinweisWerte = {
+  titel: string;
+  text: string;
+  symbol: string;
+  bis: string;
+  ausrichtung: string;
+  senkrecht: string;
+};
 
 /** Checks the form; errors name the field and say what to do. */
 export function hinweisPruefen(
@@ -63,6 +77,8 @@ export function hinweisPruefen(
     text: String(form.get('text') ?? '').trim(),
     symbol: String(form.get('symbol') ?? ''),
     bis: String(form.get('bis') ?? ''),
+    ausrichtung: String(form.get('ausrichtung') ?? 'links'),
+    senkrecht: String(form.get('senkrecht') ?? 'mitte'),
   };
   const fehler = (feld: keyof HinweisWerte, text: string) =>
     ({ ok: false, feld, fehler: text, werte }) as const;
@@ -80,6 +96,12 @@ export function hinweisPruefen(
     return fehler('bis', 'Gib an, bis wann der Hinweis gilt.');
   }
   if (werte.bis < heute) return fehler('bis', '„Gilt bis“ darf nicht vor heute liegen.');
+  if (!(AUSRICHTUNGEN as readonly string[]).includes(werte.ausrichtung)) {
+    return fehler('ausrichtung', 'Wähle eine Ausrichtung.');
+  }
+  if (!(SENKRECHT as readonly string[]).includes(werte.senkrecht)) {
+    return fehler('senkrecht', 'Wähle eine Ausrichtung.');
+  }
   if (werte.bis > plusTage(heute, HINWEIS_TAGE_MAX)) {
     return fehler('bis', 'Ein Hinweis gilt höchstens ein Jahr.');
   }
@@ -90,6 +112,8 @@ export function hinweisPruefen(
       text: werte.text || null,
       symbol: (werte.symbol || null) as Symbol | null,
       bis: werte.bis,
+      ausrichtung: werte.ausrichtung as Ausrichtung,
+      senkrecht: werte.senkrecht as Senkrecht,
     },
   };
 }

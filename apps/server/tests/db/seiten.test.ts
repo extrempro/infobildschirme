@@ -18,6 +18,7 @@ import {
   listSeiten,
   updateSeite,
   type SeiteEingabe,
+  type SeitenZone,
 } from '../../src/lib/server/seiten.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
@@ -35,7 +36,7 @@ const text = (titel: string): SeiteEingabe => ({
   name: titel,
   raster: 'fuss',
   dauer_s: 12,
-  zonen: [{ art: 'text', oberzeile: null, titel, text: null, hinweis: null }, leereZone('fuss')],
+  zonen: [{ ...leereZone('haupt'), titel } as SeitenZone, leereZone('fuss')],
 });
 
 beforeAll(async () => {

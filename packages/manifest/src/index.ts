@@ -8,7 +8,7 @@ export * from './kampagne.ts';
 export * from './mitnutzung.ts';
 export * from './seite.ts';
 export * from './wegweiser.ts';
-import { seiteFolieSchema } from './seite.ts';
+import { AUSRICHTUNGEN, SENKRECHT, seiteFolieSchema } from './seite.ts';
 import { SYMBOLE, wegweiserSchema } from './wegweiser.ts';
 
 export const MANIFEST_SCHEMA = 1;
@@ -129,6 +129,9 @@ export const hinweisFolieSchema = z.strictObject({
   text: z.string().min(1).max(HINWEIS_TEXT_MAX).nullable(),
   symbol: z.enum(SYMBOLE).nullable(),
   bis: z.iso.date(),
+  /** From 0.86.0; missing = left, centred vertically (as before). */
+  ausrichtung: z.enum(AUSRICHTUNGEN).optional(),
+  senkrecht: z.enum(SENKRECHT).optional(),
 });
 
 export const vorlageFolieSchema = z.discriminatedUnion('vorlage', [

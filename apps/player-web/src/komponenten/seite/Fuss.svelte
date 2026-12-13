@@ -12,12 +12,21 @@
     zone,
     jetzt,
     logo,
-  }: { manifest: Manifest; zone: FussZone; jetzt: Date; logo: string | null } = $props();
+    ohne = [],
+  }: {
+    manifest: Manifest;
+    zone: FussZone;
+    jetzt: Date;
+    logo: string | null;
+    ohne?: readonly string[];
+  } = $props();
 
   const tz = $derived(manifest.bildschirm.zeitzone);
   const minute = $derived(Math.floor(jetzt.getTime() / 60_000));
   const naechste = $derived.by(() =>
-    zone.vorstellung ? (void minute, naechsteHeute(manifest, new Date(minute * 60_000))) : null,
+    zone.vorstellung
+      ? (void minute, naechsteHeute(manifest, new Date(minute * 60_000), ohne))
+      : null,
   );
   const datumKurz = $derived(
     new Intl.DateTimeFormat('de-DE', {
@@ -31,7 +40,12 @@
   const web = $derived(zone.adresse ? (manifest.darstellung?.fuss ?? null) : null);
 </script>
 
-<footer class="fuss" class:hoch data-testid="seite-fuss">
+<footer
+  class={`fuss verteilung-${zone.verteilung ?? 'links'}`}
+  class:hoch
+  data-testid="seite-fuss"
+  data-verteilung={zone.verteilung ?? 'links'}
+>
   {#if zone.logo && logo}<span class="logo"><Zeichen quelle={logo} /></span>{/if}
   {#if zone.uhr}
     <p class="uhr" data-testid="fuss-uhr">
@@ -99,6 +113,30 @@
     column-gap: calc(14 * var(--px));
     min-width: 0;
     flex: 1 1 0;
+  }
+  /* Arrangement (from 0.86.0): „links“ as before; otherwise the next performance takes only
+     its own width, so the parts can sit in the middle, on the right or spread out. */
+  .verteilung-mitte {
+    justify-content: center;
+  }
+  .verteilung-rechts {
+    justify-content: flex-end;
+  }
+  .verteilung-verteilt {
+    justify-content: space-between;
+  }
+  .verteilung-mitte .naechste,
+  .verteilung-rechts .naechste,
+  .verteilung-verteilt .naechste {
+    flex: 0 1 auto;
+  }
+  .verteilung-mitte .naechste {
+    justify-content: center;
+    text-align: center;
+  }
+  /* a single part spread out stands in the middle */
+  .verteilung-verteilt:has(> :only-child) {
+    justify-content: center;
   }
   .label {
     font-weight: 700;

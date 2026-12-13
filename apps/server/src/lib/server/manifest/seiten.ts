@@ -146,6 +146,9 @@ function zoneFuer(
   ausrichtung: 'quer' | 'hoch',
   bestand: SeitenBestand,
   dateien: Map<string, Datei>,
+  kann: { ausrichtung?: boolean } = {},
+  /** The page lists today's performances in another zone („Heute“, „Woche“). */
+  mitTagesliste = false,
 ): { zone: Zone; video_ms?: number } | null {
   switch (z.art) {
     case 'text':
@@ -156,10 +159,21 @@ function zoneFuer(
           titel: z.titel,
           text: z.text,
           hinweis: z.hinweis,
+          ...(kann.ausrichtung ? { ausrichtung: z.ausrichtung, senkrecht: z.senkrecht } : {}),
         },
       };
     case 'fuss':
-      return { zone: { ...z } };
+      return {
+        zone: {
+          art: 'fuss',
+          // from 0.86.0: left out when another zone lists today's performances anyway
+          vorstellung: z.vorstellung && !mitTagesliste,
+          uhr: z.uhr,
+          adresse: z.adresse,
+          logo: z.logo,
+          ...(kann.ausrichtung ? { verteilung: z.verteilung } : {}),
+        },
+      };
     case 'medium': {
       const passend = zonenAusrichtung(raster, ausrichtung, index);
       const varianten = bestand.medien.filter((m) => m.medium_id === z.medium);
@@ -225,7 +239,7 @@ export function seiteFolie(
   bestand: SeitenBestand,
   b: { ausrichtung: 'quer' | 'hoch' },
   dateien: Map<string, Datei>,
-  kann: { seiten: boolean; vorlagen: boolean },
+  kann: { seiten: boolean; vorlagen: boolean; ausrichtung?: boolean },
 ): Folie | null {
   const zonen = zonenLesen(s.raster, s.zonen);
   if (!kann.seiten) {
@@ -247,11 +261,14 @@ export function seiteFolie(
     }
     return null;
   }
+  const mitTagesliste = zonen.some(
+    (z) => z.art === 'baustein' && (z.baustein === 'heute' || z.baustein === 'woche'),
+  );
   const neu = new Map<string, Datei>();
   const fertig: Zone[] = [];
   let video = 0;
   for (const [i, z] of zonen.entries()) {
-    const r = zoneFuer(z, i, s.raster, b.ausrichtung, bestand, neu);
+    const r = zoneFuer(z, i, s.raster, b.ausrichtung, bestand, neu, kann, mitTagesliste);
     if (!r) return null;
     fertig.push(r.zone);
     video = Math.max(video, r.video_ms ?? 0);

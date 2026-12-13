@@ -170,6 +170,51 @@ test.describe('Seiten', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
+  test('Ausrichtung von Text und Fußleiste; Vorstellung fehlt bei gleicher Produktion (0.86.0)', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    await starten(
+      page,
+      z,
+      manifest(ausrichtung, [
+        seite(7, 'fuss', [
+          { ...text('Garderobe im Erdgeschoss'), ausrichtung: 'mitte', senkrecht: 'unten' },
+          {
+            art: 'fuss',
+            vorstellung: true,
+            uhr: true,
+            adresse: false,
+            logo: false,
+            verteilung: 'mitte',
+          },
+        ]),
+      ]),
+    );
+    const t = page.getByTestId('zone-text');
+    await expect(t).toHaveAttribute('data-ausrichtung', 'mitte');
+    await expect(t).toHaveCSS('text-align', 'center');
+    // the title sits at the bottom of the zone
+    const zone = await box(page, 'zone-haupt');
+    const titel = await t.getByRole('heading').boundingBox();
+    expect(titel!.y + titel!.height).toBeGreaterThan(zone.y + zone.height * 0.6);
+    const fuss = page.getByTestId('seite-fuss');
+    await expect(fuss).toHaveCSS('justify-content', 'center');
+    await expect(page.getByTestId('fuss-vorstellung')).toContainText('Produktion Y');
+    await expectNoSeriousA11yViolations(page);
+
+    // the production of today's performance is on the page: the foot leaves it out
+    z.manifest = manifest(ausrichtung, [
+      seite(8, 'fuss', [
+        { art: 'baustein', baustein: 'produktion', produktion: Y },
+        { art: 'fuss', vorstellung: true, uhr: true, adresse: false, logo: false },
+      ]),
+    ]);
+    await page.goto('/');
+    await expect(page.getByTestId('fuss-uhr')).toBeVisible();
+    await expect(page.getByTestId('fuss-vorstellung')).toHaveCount(0);
+  });
+
   test('Heute im Vollbild wie bisher; „überspringen“ lässt die leere Seite aus', async ({
     page,
   }) => {

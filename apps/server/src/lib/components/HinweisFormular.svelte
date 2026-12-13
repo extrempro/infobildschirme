@@ -3,6 +3,8 @@
   // the values after saving come from the server.
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
+  import AusrichtungWahl from '#lib/components/AusrichtungWahl.svelte';
+  import { QUER_OPTIONEN, SENKRECHT_OPTIONEN } from '#lib/ausrichtung.ts';
 
   let {
     werte,
@@ -16,7 +18,14 @@
     knopf,
     abbrechen,
   }: {
-    werte: { titel: string; text: string; symbol: string; bis: string };
+    werte: {
+      titel: string;
+      text: string;
+      symbol: string;
+      bis: string;
+      ausrichtung: string;
+      senkrecht: string;
+    };
     feld: string | null;
     fehler: string | null;
     symbole: Record<string, string>;
@@ -29,6 +38,9 @@
   } = $props();
 
   const fehlerVon = (f: string) => (feld === f ? fehler : null);
+  // alignment (from 0.86.0): follows the values from the server after saving
+  let ausrichtung = $derived(werte.ausrichtung || 'links');
+  let senkrecht = $derived(werte.senkrecht || 'mitte');
 </script>
 
 <form method="POST" class="karte formular" use:enhance novalidate>
@@ -83,6 +95,20 @@
     {/each}
     {#if fehlerVon('symbol')}<p class="fehlertext" id="symbol-fehler">{fehler}</p>{/if}
   </fieldset>
+  <div class="ausrichtung">
+    <AusrichtungWahl
+      name="ausrichtung"
+      legende="Ausrichtung"
+      optionen={QUER_OPTIONEN}
+      bind:wert={ausrichtung}
+    />
+    <AusrichtungWahl
+      name="senkrecht"
+      legende="Senkrecht"
+      optionen={SENKRECHT_OPTIONEN}
+      bind:wert={senkrecht}
+    />
+  </div>
   <div class="sg-field" class:sg-field--error={feld === 'bis'}>
     <label class="sg-field__label" for="bis">Gilt bis</label>
     <input
@@ -144,6 +170,11 @@
   }
   .datum {
     max-width: 14rem;
+  }
+  .ausrichtung {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-6);
   }
   .knoepfe {
     display: flex;
