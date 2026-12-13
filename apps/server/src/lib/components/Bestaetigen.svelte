@@ -12,6 +12,8 @@
     bestaetigen,
     action,
     symbol,
+    art = 'gefahr',
+    warnung,
     children,
   }: {
     knopf: string;
@@ -21,6 +23,13 @@
     action: string;
     /** Icon only (repeating row action, from 0.64.0): full name for screen readers. */
     symbol?: string;
+    /**
+     * „gefahr“ (default): red confirm button for deleting, restarting …; „normal“ for saving a
+     * choice (from 0.82.0, design rule: red only for what is dangerous).
+     */
+    art?: 'gefahr' | 'normal';
+    /** Warning shown above the buttons (from 0.82.0), e.g. depending on a choice in the dialog. */
+    warnung?: string;
     children?: Snippet;
   } = $props();
 
@@ -50,18 +59,27 @@
   <form
     method="POST"
     {action}
-    class="knoepfe"
     use:enhance={() =>
       async ({ update }) => {
         dialog?.close();
         await update();
       }}
   >
-    {@render children?.()}
-    <button type="button" class="sg-btn sg-btn--secondary" onclick={() => dialog?.close()}>
-      <Icon fuer="Abbrechen" />Abbrechen
-    </button>
-    <button class="sg-btn sg-btn--danger"><Icon fuer={bestaetigen} /> {bestaetigen}</button>
+    <!-- Fields of the dialog stand above the buttons, never in their row (from 0.82.0). -->
+    <div class="felder">{@render children?.()}</div>
+    {#if warnung}
+      <div class="sg-notice sg-notice--warn warnung" role="status">
+        <span><strong>Achtung:</strong> {warnung}</span>
+      </div>
+    {/if}
+    <div class="knoepfe">
+      <button type="button" class="sg-btn sg-btn--secondary" onclick={() => dialog?.close()}>
+        <Icon fuer="Abbrechen" />Abbrechen
+      </button>
+      <button class={`sg-btn ${art === 'gefahr' ? 'sg-btn--danger' : 'sg-btn--primary'}`}>
+        <Icon fuer={bestaetigen} />{bestaetigen}
+      </button>
+    </div>
   </form>
 </dialog>
 
@@ -82,6 +100,18 @@
   p {
     margin: 0 0 var(--space-4);
     color: var(--ink-secondary);
+  }
+  .felder:not(:has(> :not(input[type='hidden']))) {
+    display: none;
+  }
+  .felder {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+  .warnung {
+    margin: 0 0 var(--space-4);
   }
   .knoepfe {
     display: flex;

@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.82.0] – 2026-12-13
+
+### Geändert
+
+- **Rückfragen mit Auswahl aufgeräumt:** Felder stehen über den Knöpfen statt in derselben Zeile, „Abbrechen“ wird nicht mehr gestreckt. Rot ist nur noch der Knopf für Gefährliches (Löschen, Neustart …); Speichern und Freigeben sind blau.
+- **Freigabe ändern (Updates):** Unter der Auswahl steht, was passiert; eine Warnung erscheint passend zum gewählten Ring, der Knopf heißt dann „Trotzdem speichern“ bzw. „Trotzdem freigeben“.
+- **Großansicht größer:** Titel, Format, Umschalter Vorschau/Screenshot, Vollbild und „Bildschirm öffnen“ stehen in einer Zeile, die Seitenleiste ist schmaler. Die Vorschau bekommt dadurch spürbar mehr Höhe (im Hochformat bei 900 px Fensterhöhe etwa 370 statt 320 px breit), im Querformat die ganze Spalte.
+- **Vorlagen:** Die Vorschau steht wie die Bildschirme im Display-Rahmen.
+
 ## [0.81.0] – 2026-12-13
 
 ### Neu
