@@ -5,6 +5,7 @@ import type {
   FokusFolie,
   Folie,
   HeuteFolie,
+  HinweisFolie,
   Manifest,
   MonatFolie,
   SpielplanTermin,
@@ -446,10 +447,22 @@ function verteilen(
 }
 
 /** Whether a slide has something to show now (media slides always). */
+/**
+ * A note shows up to and including its day `bis` in the screen's time zone (from 0.76.0),
+ * also offline.
+ */
+export function hinweisAktiv(f: HinweisFolie, jetzt: Date, zeitzone: string): boolean {
+  const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: zeitzone }).format(jetzt);
+  return heute <= f.bis;
+}
+
 export function zeigbar(m: Manifest | null, f: Folie, jetzt: Date): boolean {
   if (f.art === 'seite') return m !== null && seiteZeigbar(m, f, jetzt);
   if (f.art !== 'vorlage' && f.art !== 'kampagne') return true;
   if (!m) return false;
+  if (f.art === 'vorlage' && f.vorlage === 'hinweis') {
+    return hinweisAktiv(f, jetzt, m.bildschirm.zeitzone);
+  }
   if (f.art === 'kampagne') return kampagnenDaten(m, f, jetzt) !== null;
   if (f.vorlage === 'monat') return monatDaten(m, f, jetzt) !== null;
   return f.vorlage === 'fokus'

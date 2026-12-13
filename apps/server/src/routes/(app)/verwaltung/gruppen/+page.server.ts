@@ -21,6 +21,7 @@ const GRUPPEN_ROLLEN = [
   'redaktion',
   'notfall',
   'wegweiser_schalten',
+  'hinweise_schreiben',
 ] as const satisfies readonly Rolle[];
 
 export const load: PageServerLoad = async ({ locals }) => {

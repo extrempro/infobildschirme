@@ -10,6 +10,9 @@ import {
   bereicheMit,
   hatFunktion,
   nurSchalten,
+  nurSchmal,
+  hinweisBereiche,
+  hinweisKontext,
   schaltBereiche,
   schaltKontext,
   type Bereich,
@@ -218,5 +221,50 @@ describe('Wegweiser schalten (0.74.0)', () => {
     expect(darf(it, 'wegweiser')).toBe(true);
     expect(darf(computeAccess([r('notfall', W.id)], BEREICHE, null), 'wegweiser')).toBe(false);
     expect(nurSchalten(computeAccess([r('notfall', W.id)], BEREICHE, null))).toBe(false);
+  });
+});
+
+describe('Hinweise schreiben (0.76.0)', () => {
+  const H: Bereich = { ...B, funktionen: ['hinweise'] };
+  const BEREICHE = [A, H];
+
+  it('nur Hinweise: kein Bereich im Kontext, nur die Bereiche mit der Funktion', () => {
+    const z = computeAccess(
+      [r('hinweise_schreiben', H.id), r('hinweise_schreiben', A.id)],
+      BEREICHE,
+      null,
+    );
+    expect(z.bereiche).toEqual([]);
+    expect(darf(z, 'hinweise')).toBe(true);
+    expect(darf(z, 'inhalte')).toBe(false);
+    expect(darf(z, 'wegweiser')).toBe(false);
+    expect(hinweisBereiche(z)).toEqual([H.id]);
+    expect(hinweisKontext(z)).toEqual({
+      bereiche: [],
+      voll: false,
+      standorte: [],
+      hinweise: [H.id],
+    });
+    expect(nurSchmal(z)).toEqual({ wegweiser: false, hinweise: true });
+    expect(nurSchalten(z)).toBe(true);
+  });
+
+  it('beide schmalen Rollen zusammen; mit Redaktion keine schmale Ansicht', () => {
+    const W: Bereich = { ...C, funktionen: ['wegweiser'] };
+    const beide = computeAccess(
+      [r('hinweise_schreiben', H.id), r('wegweiser_schalten', W.id)],
+      [A, H, W],
+      null,
+    );
+    expect(nurSchmal(beide)).toEqual({ wegweiser: true, hinweise: true });
+    const red = computeAccess(
+      [r('redaktion', H.id), r('hinweise_schreiben', H.id)],
+      BEREICHE,
+      null,
+    );
+    expect(nurSchmal(red)).toBeNull();
+    expect(hinweisBereiche(red)).toEqual([]);
+    expect(darf(red, 'hinweise')).toBe(true);
+    expect(rolleText(r('hinweise_schreiben', H.id), BEREICHE)).toContain('Hinweise schreiben');
   });
 });

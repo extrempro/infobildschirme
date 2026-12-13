@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.76.0] – 2026-12-13
+
+### Neu
+
+- **Hinweise vom Personal:** kurze Folien mit Titel, Text, Symbol und „gilt bis“ unter Inhalte › Hinweise. Die Redaktion gibt dafür eine Playlist frei („Für Hinweise freigeben“); neue Hinweise laufen am Ende dieser Playlist zwischen den übrigen Folien und verschwinden nach „gilt bis“ von selbst – auch ohne Netz. Braucht Player 0.76.0.
+- **Rolle „Hinweise schreiben“** je Bereich (auch über SSO-Gruppen): nur Hinweise in freigegebenen Playlists, sonst nichts; auf dem Handy bedienbar.
+- Neue Funktion „Hinweise“ je Bereich (bei bestehenden Bereichen eingeschaltet).
+
 ## [0.75.0] – 2026-12-13
 
 ### Neu

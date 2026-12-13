@@ -2,6 +2,15 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Hinweise vom Personal (0.76.0)
+
+- Anlass: Das Personal vor Ort soll auf Bildschirmen im Vorderhaus eigene Textfolien zeigen können, dazwischen laufen die Folien des Marketings. Abgestimmt: Text + Symbol, ohne Freigabe, über die Playlist.
+- **Über die Playlist statt eigener Zone oder eigenem Zeitplan:** Die Redaktion bestimmt mit der Freigabe einer Playlist, wo Hinweise laufen können; Zeitplan, Bildschirme und Reihenfolge bleiben bei ihr. Neue Hinweise kommen ans Ende.
+- **Als Vorlage „Hinweis“ mit festen Feldern** statt freier Seite: Das Personal kann nichts gestalten, die Gestaltungsregeln (Sicherheitsrand, Mindestschrift, Titel abstufen, kein Text auf Bildern) gelten von selbst. Symbole aus dem Satz der Wegweiser (gleiche Bedeutung = gleiches Zeichen); ein Symbol „Einlass“ gibt es dort nicht.
+- **„Gilt bis“ ist Pflicht** und wird im Player geprüft (Datum des Bildschirms): Kein vergessener Hinweis läuft ewig, und das gilt auch offline. Der Eintrag bleibt in der Liste stehen (als „abgelaufen“), damit er wiederverwendet oder bewusst gelöscht wird.
+- **Ohne Freigabe:** Hinweise sind kurz, auf eigene Playlists begrenzt und im Protokoll (wer, was, vorher/nachher); eine Freigabe würde die Zeitnähe kosten, um die es geht.
+- **Eigener Datenbank-Kontext** (`app.hinweis_bereiche`) wie bei „Wegweiser schalten“: Die Rolle sieht nur freigegebene Playlists und schreibt nur Hinweis-Folien. Weil sie Positionen anderer Folien nicht ändern darf, schließt eine Funktion mit Eigentümerrechten nach dem Löschen nur die Lücke.
+
 ## 2026-12 – In anderen Bereich kopieren und verschieben (0.75.0)
 
 - Anlass: Inhalte im falschen Bereich angelegt oder in einem zweiten Bereich gebraucht. Abgestimmt: nur die IT, kein echtes Teilen.

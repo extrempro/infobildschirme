@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { darf, nurSchalten } from '#lib/server/auth/rights.ts';
+import { darf, nurSchmal } from '#lib/server/auth/rights.ts';
 import { zertifikatsWarnungen } from '#lib/server/ca/stand.ts';
 import { kuerzel } from '#lib/server/bildschirme.ts';
 import { geraeteMitHinweis } from '#lib/server/geraet.ts';
@@ -13,8 +13,9 @@ import type { PageServerLoad } from './$types';
 // areas and no technical figures; roles without contents only their hints.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireLogin(locals);
-  // „Wegweiser schalten“ alone has nothing else to see (from 0.74.0).
-  if (nurSchalten(a.zugriff)) redirect(303, '/inhalte/wegweiser');
+  // Narrow roles alone have nothing else to see (from 0.74.0).
+  const schmal = nurSchmal(a.zugriff);
+  if (schmal) redirect(303, schmal.hinweise ? '/inhalte/hinweise' : '/inhalte/wegweiser');
   const it = darf(a.zugriff, 'verwaltung');
   const inhalte = darf(a.zugriff, 'inhalte');
 

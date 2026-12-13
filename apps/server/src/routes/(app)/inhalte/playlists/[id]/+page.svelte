@@ -161,7 +161,9 @@
                 {/if}
               </td>
               <th scope="row">
-                {#if f.art === 'vorlage'}
+                {#if f.art === 'vorlage' && f.vorlage === 'hinweis'}
+                  <a href={`/inhalte/hinweise/${f.id}`}>{f.medium}</a>
+                {:else if f.art === 'vorlage'}
                   <a href={`/inhalte/playlists/${p.id}/vorlage?folie=${f.id}`}>{f.medium}</a>
                 {:else if f.art === 'seite'}
                   <a href={`/inhalte/seiten/${f.seite_id}`}>{f.medium}</a>
@@ -375,6 +377,22 @@
         {/each}
       </select>
     </div>
+    {#if data.funktionen.includes('hinweise')}
+      <input type="hidden" name="hinweise_feld" value="1" />
+      <label class="haken-hinweise">
+        <input
+          type="checkbox"
+          name="hinweise"
+          checked={p.hinweise}
+          aria-describedby="hinweise-hinweis"
+        />
+        Für Hinweise freigeben
+      </label>
+      <span class="sg-meta" id="hinweise-hinweis">
+        Wer die Rolle „Hinweise schreiben“ hat, kann hier eigene Hinweise einstellen – sie laufen
+        zwischen den anderen Folien.
+      </span>
+    {/if}
     <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
   </form>
   {#if p.eintraege.length === 0}
@@ -446,5 +464,16 @@
   .liste {
     margin: 0 0 var(--space-3);
     padding-left: var(--space-5);
+  }
+  .haken-hinweise {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--size-touch);
+  }
+  .haken-hinweise input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent);
   }
 </style>

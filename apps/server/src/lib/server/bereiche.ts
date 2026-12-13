@@ -20,6 +20,11 @@ export const FUNKTION_TEXT: Record<Funktion, { name: string; text: string; grupp
     text: 'Ebenen mit Symbolen, dauerhaft auf ausgewählten Bildschirmen.',
     gruppe: 'Inhalte',
   },
+  hinweise: {
+    name: 'Hinweise',
+    text: 'Kurze Texte mit Symbol und Ablaufdatum, die das Personal selbst in freigegebene Playlists stellt.',
+    gruppe: 'Inhalte',
+  },
   kampagnen: {
     name: 'Kampagnen',
     text: 'Trailer zu Produktionen mit Assistent, in den Standard-Playlists.',
@@ -94,6 +99,7 @@ export async function inBenutzung(
   const fokus = await folien(`f.art = 'vorlage' AND f.vorlage = 'fokus'`);
   const auswahl = await folien(`f.art = 'vorlage' AND f.vorlage = 'auswahl'`);
   const monat = await folien(`f.art = 'vorlage' AND f.vorlage = 'monat'`);
+  const hinweise = await folien(`f.art = 'vorlage' AND f.vorlage = 'hinweis'`);
   const wegweiser = await zahl(
     `SELECT count(*)::int AS n FROM bildschirme
       WHERE bereich_id = $1 AND wegweiser_id IS NOT NULL AND ausgemustert_am IS NULL`,
@@ -108,6 +114,7 @@ export async function inBenutzung(
     fokus: fokus ? { anzahl: fokus, text: folienText(fokus, 'Fokus') } : null,
     auswahl: auswahl ? { anzahl: auswahl, text: folienText(auswahl, 'Auswahl') } : null,
     monat: monat ? { anzahl: monat, text: folienText(monat, 'Monatsplan') } : null,
+    hinweise: hinweise ? { anzahl: hinweise, text: folienText(hinweise, 'Hinweis') } : null,
     wegweiser: wegweiser
       ? {
           anzahl: wegweiser,

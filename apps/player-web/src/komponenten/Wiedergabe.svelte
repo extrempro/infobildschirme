@@ -9,6 +9,7 @@
   import { fokusDaten, heuteDaten, monatDaten, zeigbar } from '../lib/vorlagen.ts';
   import { jetzt, standbild } from '../lib/uhr.ts';
   import { medienUrl } from '../lib/wiedergabe.ts';
+  import Hinweis from './vorlagen/Hinweis.svelte';
   import Fokus from './vorlagen/Fokus.svelte';
   import Heute from './vorlagen/Heute.svelte';
   import Monat from './vorlagen/Monat.svelte';
@@ -149,6 +150,7 @@
   /** Data of a template slide at the moment `uhr`; null = nothing to show. */
   function daten(folie: Folie) {
     if (folie.art !== 'vorlage') return null;
+    if (folie.vorlage === 'hinweis') return { art: 'hinweis' as const, d: folie };
     if (folie.vorlage === 'monat') {
       return { art: 'monat' as const, d: monatDaten(manifest, folie, uhr), dauer: folie.dauer_ms };
     }
@@ -257,6 +259,8 @@
               dauer_ms={v.dauer}
               onseiten={(n) => seitenGemeldet(s.nr, n)}
             />
+          {:else if v?.art === 'hinweis'}
+            <Hinweis folie={v.d} {hoch} />
           {:else if v?.art === 'heute' && v.d}
             <Heute daten={v.d} {hoch} zeitzone={zone} dauer_ms={v.dauer} />
           {/if}
