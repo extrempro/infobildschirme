@@ -1,4 +1,4 @@
-// Whole table rows clickable (from 0.56.0): a click anywhere in a row opens the link of its
+// Whole table rows clickable: a click anywhere in a row opens the link of its
 // row heading (`th scope="row"`). The link stays the real target for keyboard, screen readers
 // and „open in new tab“; buttons, fields and other links in the row stay their own targets,
 // and selecting text does not open anything.
@@ -51,7 +51,7 @@ export function zeilenLinks(table: HTMLTableElement) {
   };
 }
 
-// Whole cards clickable (from 0.74.1): like rows, for lists of cards (`li[data-karte]`). The
+// Whole cards clickable: like rows, for lists of cards (`li[data-karte]`). The
 // link marked `data-karten-link` (the name) is the target; buttons and other links in the card,
 // such as the large view on the image, stay their own targets.
 

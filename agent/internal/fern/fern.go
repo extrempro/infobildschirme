@@ -97,7 +97,7 @@ func (d *Diagnose) Screenshot(ctx context.Context, id string) error {
 }
 
 // Bild takes a new picture of the screen (JPEG) without uploading it; also used by the
-// image check of the diagnosis (black or frozen picture, from 0.70.0).
+// image check of the diagnosis (black or frozen picture).
 func (d *Diagnose) Bild(ctx context.Context) ([]byte, error) {
 	d.bild.Lock()
 	defer d.bild.Unlock()

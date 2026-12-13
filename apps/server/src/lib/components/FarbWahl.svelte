@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A colour with contrast check (from 0.90.0): browser colour picker and #rrggbb side by side,
+  // A colour with contrast check: browser colour picker and #rrggbb side by side,
   // the contrast against white as words, and for a colour that is too light a darker one of the
   // same hue to take over with one click.
   import Icon from '#lib/components/Icon.svelte';

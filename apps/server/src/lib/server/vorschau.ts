@@ -86,7 +86,7 @@ export async function vorschauManifest(
 
 /**
  * Manifest that plays one playlist all day (preview in the assistant, spec 7.2). Template
- * slides show the performances of their own venues and divisions (from 0.73.0).
+ * slides show the performances of their own venues and divisions.
  */
 export async function playlistManifest(
   c: PoolClient,
@@ -146,7 +146,7 @@ export interface SeiteStand {
 }
 
 /**
- * Manifest that shows one page all day (preview on the page editor, from 0.54.0): the saved
+ * Manifest that shows one page all day (preview on the page editor): the saved
  * state of the page, with the performances of the display groups of all groups of its area.
  */
 export async function seiteManifest(
@@ -162,7 +162,7 @@ export async function seiteManifest(
   return z ? seiteManifestAus(c, seiteId, z, format) : null;
 }
 
-/** The same for any state of a page, e.g. a draft that is not saved (from 0.55.0). */
+/** The same for any state of a page, e.g. a draft that is not saved. */
 export async function seiteManifestAus(
   c: PoolClient,
   seiteId: string,
@@ -224,7 +224,7 @@ export async function seiteManifestAus(
 }
 
 /**
- * Preview of a wayfinding view (from 0.57.0): as on a screen of its area, for all screens
+ * Preview of a wayfinding view: as on a screen of its area, for all screens
  * (`bildschirmId` null) or with the differences of one screen. Without shutdown time.
  */
 export async function wegweiserManifest(

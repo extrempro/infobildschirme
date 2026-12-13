@@ -63,7 +63,7 @@
   let formular: HTMLFormElement | undefined = $state();
   let warten: ReturnType<typeof setTimeout> | undefined;
   let laufend: Promise<void> = Promise.resolve();
-  /** Shows the entry dashed in the week while typing (from 0.64.0). */
+  /** Shows the entry dashed in the week while typing. */
   function vorschauNachladen() {
     clearTimeout(warten);
     warten = setTimeout(() => {

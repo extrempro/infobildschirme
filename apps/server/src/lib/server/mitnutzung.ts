@@ -1,4 +1,4 @@
-// Sharing screens (from 0.61.0, decision 12/2026): a screen belongs to its main area (via its
+// Sharing screens (decision 12/2026): a screen belongs to its main area (via its
 // group). The IT lets another area run one of its playlists there in a time window, as every
 // n-th slide between the screen's own slides. Rights, shutdown time and emergency stay with
 // the main area.

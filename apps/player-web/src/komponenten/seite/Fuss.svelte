@@ -114,7 +114,7 @@
     min-width: 0;
     flex: 1 1 0;
   }
-  /* Arrangement (from 0.86.0): „links“ as before; otherwise the next performance takes only
+  /* Arrangement: „links“ as before; otherwise the next performance takes only
      its own width, so the parts can sit in the middle, on the right or spread out. */
   .verteilung-mitte {
     justify-content: center;

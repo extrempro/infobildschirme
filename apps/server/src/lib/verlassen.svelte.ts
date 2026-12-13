@@ -1,4 +1,4 @@
-// Protection against leaving (from 0.56.0): forms with unsaved changes and running uploads
+// Protection against leaving: forms with unsaved changes and running uploads
 // ask before the page is left. Inside the app an own dialog („Bleiben“ / „Verlassen“); on
 // reload or closing the tab the browser asks (its text cannot be changed).
 import { afterNavigate, beforeNavigate, goto } from '$app/navigation';

@@ -1,4 +1,4 @@
-// Package start finds out why the agent started (diagnosis, from 0.69.0): after a restart
+// Package start finds out why the agent started (diagnosis): after a restart
 // ordered by the IT, after a clean stop (shutdown) or unexpectedly (power cut, crash,
 // watchdog). Marker files in the data directory carry the answer from one run to the next.
 package start
@@ -17,7 +17,7 @@ const (
 	Sauber     = "sauber"
 	Unerwartet = "unerwartet"
 	Erststart  = "erststart"
-	// From 0.70.0: restart into a new image, reset by the hardware watchdog.
+	// restart into a new image, reset by the hardware watchdog.
 	Update   = "update"
 	Watchdog = "watchdog"
 )

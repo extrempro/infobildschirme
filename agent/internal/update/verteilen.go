@@ -40,7 +40,7 @@ type Stand struct {
 	Version string `json:"version"`
 	Zustand string `json:"zustand"`
 	Meldung string `json:"meldung,omitempty"`
-	// Bytes and Gesamt: progress while loading (from 0.41.0).
+	// Bytes and Gesamt: progress while loading.
 	Bytes  int64 `json:"bytes,omitempty"`
 	Gesamt int64 `json:"gesamt,omitempty"`
 }

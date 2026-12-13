@@ -7,7 +7,7 @@ import { fail } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { Actions, PageServerLoad } from './$types';
 
-// Notes (from 0.76.0): released playlists with their notes; editors and „Hinweise schreiben“.
+// Notes: released playlists with their notes; editors and „Hinweise schreiben“.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'hinweise');
   const playlists = await mitHinweisKontext(a, (c) => hinweisPlaylists(c));

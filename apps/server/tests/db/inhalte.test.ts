@@ -424,7 +424,7 @@ describe('Vorlagen-Folien', () => {
       'monat',
     ]);
     expect(m.playlists[0]!.folien[0]).toMatchObject({ titel: 'Eigener Titel', dauer_ms: 15_000 });
-    // all dates of the focus production (no venue chosen = all, from 0.73.0)
+    // all dates of the focus production (no venue chosen = all)
     expect(m.spielplan!.termine.map((t) => [t.id, t.kartenstatus])).toEqual([
       ['v1', 'Ausverkauft'],
       ['v2', null],

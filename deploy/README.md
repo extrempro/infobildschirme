@@ -2,7 +2,7 @@
 
 Server, Worker, Gateway und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
 
-> **Stand:** Version 0.92.1 (Etappen 1 bis 3) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Vorlagen, Kampagnen, Zeitplänen, Notfall, Updates und Hintergrundaufträgen. Datensicherung im Worker (ab 0.30.0). Player: `os-image/README.md`.
+> **Stand:** Version 0.92.1 (Etappen 1 bis 3) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Vorlagen, Kampagnen, Zeitplänen, Notfall, Updates und Hintergrundaufträgen. Datensicherung im Worker. Player: `os-image/README.md`.
 
 ## Überblick
 
@@ -132,7 +132,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_PRAEFIX` | Bucket, Region (Vorgabe `us-east-1`; bei vielen Hostern der Standort aus der Adresse des Endpunkts) und Präfix der Schlüssel | – |
 | `BACKUP_S3_ADRESSIERUNG` | `virtuell` = `<bucket>.<endpoint>/<datei>` (so beschreiben es manche Hoster), sonst Pfad-Stil `<endpoint>/<bucket>/<datei>` | Pfad-Stil |
 | `METRICS_TOKEN` | Token für `/metrics` (Prometheus, `Authorization: Bearer …`); leer = aus | leer |
-| `BAU_IMAGE` | Image des Bau-Dienstes, **gleiche Version wie `IMAGE`**, z. B. `ghcr.io/extrempro/infobildschirme-bau:0.84.0` | lokal bauen |
+| `BAU_IMAGE` | Image des Bau-Dienstes, **gleiche Version wie `IMAGE`**, z. B. `ghcr.io/extrempro/infobildschirme-bau:0.92.1` | lokal bauen |
 
 ## Anmeldung einrichten
 
@@ -211,23 +211,11 @@ docker compose --profile gateway up -d
 
 Der Worker wendet neue Migrationen beim Start an; der Server startet parallel. Eine Migration hält eine Sperre, mehrfache Starts sind unkritisch.
 
-### Ältere Installation (Datenbank vor Version 0.1.0 eingerichtet)
-
-Nur wenn die Datenbank schon mit einem Entwicklungsstand **vor** Etappe 1, Phase 4 angelegt wurde: Dort fehlt die Worker-Rolle, weil die Datenbank ihre Rollen nur beim ersten Start anlegt. Einmalig als Eigentümer nachholen und dasselbe Passwort in `deploy/secrets/db_worker_password` eintragen:
-
-```sql
-CREATE ROLE signage_wk LOGIN PASSWORD '…';
-GRANT signage_jobs TO signage_wk;
-GRANT CONNECT ON DATABASE signage TO signage_wk;
-```
-
-Bei einer neuen Installation ist das nicht nötig.
-
 ## Image-Updates für die Player
 
 Hochladen, Freigeben in Ringen und den Stand je Bildschirm gibt es unter **Verwaltung › Updates** (nur IT; Paket `infobildschirme-update_<Version>.tar` aus `build.sh --update`, Grenze `UPDATE_MAX_MB`, Vorgabe 4.096). Ohne Browser geht dasselbe mit `update-cli` im Worker-Container, siehe [`os-image/README.md`](../os-image/README.md#image-update-über-das-gateway-ab-0120). Die Pakete liegen danach im Volume `medien`. Server vor den Playern aktualisieren.
 
-### Bau-Dienst: Update und Stick aus der Verwaltung (ab 0.84.0)
+### Bau-Dienst: Update und Stick aus der Verwaltung
 
 Statt `build.sh` auf einem eigenen Rechner kann die IT Update-Paket und Installations-Stick unter **Verwaltung › Updates › Image bauen** bauen. Gebaut wird immer die Version des Servers: Der Bau-Dienst bringt den Quellstand seiner Version mit und lehnt einen Auftrag für eine andere Version ab.
 
@@ -290,7 +278,7 @@ Mit gesetztem `METRICS_TOKEN` liefert `https://signage.example.com/metrics` Wert
 
 **Gesamt:** `infobildschirme_bildschirme{zustand="online|offline|nie"}`, `infobildschirme_geraete_aufmerksamkeit{grund=…}`, Sicherung (`infobildschirme_sicherung_*`), letzter Abruf der Spielplan-API.
 
-**Je Bildschirm** (ab 0.72.0) mit den Labels `bildschirm` (Kürzel, z. B. `S-03`), `name` und `gruppe`; Werte, die ein Player nicht meldet (ältere Version, keine Quelle), fehlen statt 0:
+**Je Bildschirm** mit den Labels `bildschirm` (Kürzel, z. B. `S-03`), `name` und `gruppe`; Werte, die ein Player nicht meldet (ältere Version, keine Quelle), fehlen statt 0:
 
 | Wert (`infobildschirme_bildschirm_…`) | Bedeutung | Hinweis in der App ab |
 |---|---|---|

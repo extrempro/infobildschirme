@@ -4,7 +4,7 @@ import { inhaltText, listFussleisten, wichtigBis } from '#lib/server/fussleisten
 import { heuteBerlin } from '#lib/server/inhalte.ts';
 import type { PageServerLoad } from './$types';
 
-// Inhalte › Fußleisten (from 0.88.0): foot strips of the areas and where they run.
+// Inhalte › Fußleisten: foot strips of the areas and where they run.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'inhalte');
   const leisten = await mitInhaltsKontext(a, listFussleisten);

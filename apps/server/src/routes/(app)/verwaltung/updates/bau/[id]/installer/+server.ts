@@ -1,4 +1,4 @@
-// Download of a built installation stick (from 0.84.0): only the IT, only with a login from
+// Download of a built installation stick: only the IT, only with a login from
 // the last 15 minutes (the stick carries the VPN and WLAN keys), only within 24 hours; every
 // download is in the audit log.
 import { error, redirect } from '@sveltejs/kit';

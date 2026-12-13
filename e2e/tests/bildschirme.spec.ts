@@ -196,7 +196,7 @@ test.describe('Bildschirme koppeln und steuern', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
     await expect(page.getByRole('row', { name: /Identifizieren/ })).toBeVisible();
 
-    // List by group (from 0.68.0): the name opens the screen
+    // List by group: the name opens the screen
     await page.goto('/bildschirme');
     await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
     await expectNoSeriousA11yViolations(page);

@@ -320,7 +320,7 @@ describe('umschlagSchema', () => {
   });
 });
 
-describe('Darstellung (ab 0.28.0)', () => {
+describe('Darstellung', () => {
   it('Schriften müssen als font/woff2 in „dateien“ stehen; Farben nur #rrggbb', () => {
     const m = beispiel() as unknown as Record<string, unknown> & {
       dateien: { sha256: string; groesse: number; mime: string }[];
@@ -339,7 +339,7 @@ describe('Darstellung (ab 0.28.0)', () => {
     expect(() => manifestPruefen(m)).toThrow();
   });
 
-  it('Logo (ab 0.51.0) muss als Bild (image/webp) in „dateien“ stehen', () => {
+  it('Logo muss als Bild (image/webp) in „dateien“ stehen', () => {
     const m = beispiel() as unknown as Record<string, unknown> & {
       dateien: { sha256: string; groesse: number; mime: string }[];
     };
@@ -445,7 +445,7 @@ describe('Vorlagen und Spielplan', () => {
   });
 });
 
-describe('Kampagnen (ab 0.38.0)', () => {
+describe('Kampagnen', () => {
   const K = '00000000-0000-4000-8000-000000000901';
   function mitKampagne(inhalt: Record<string, unknown>): unknown {
     const m = beispiel();

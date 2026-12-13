@@ -3,7 +3,7 @@ import { FUNKTION_TEXT, listBereiche } from '#lib/server/bereiche.ts';
 import { ROLLEN_NAMEN, type Rolle } from '#lib/server/auth/rights.ts';
 import type { PageServerLoad } from './$types';
 
-// Verwaltung › Bereiche (from 0.61.0): areas with their functions, screens and sign-in groups.
+// Verwaltung › Bereiche: areas with their functions, screens and sign-in groups.
 export const load: PageServerLoad = async ({ locals, url }) => {
   const a = requireRight(locals, 'verwaltung');
   const liste = await mitKontext(a, (c) => listBereiche(c));

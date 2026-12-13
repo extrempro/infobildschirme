@@ -1,5 +1,5 @@
 // Package prozesse finds the processes that use the most memory and CPU on the player
-// (diagnosis, from 0.81.0): on demand as the command „prozesse“ and once on its own when the
+// (diagnosis): on demand as the command „prozesse“ and once on its own when the
 // load stays high. Processes of the same program are added up (Chromium runs many).
 package prozesse
 

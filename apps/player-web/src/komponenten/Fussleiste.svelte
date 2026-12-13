@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Foot strip of the playlist (from 0.88.0): three places – left, middle, right – that stay
+  // Foot strip of the playlist: three places – left, middle, right – that stay
   // while the slides change. No wrapping, no motion. From 0.89.0 texts: in a place or over the
   // whole strip (clock small on the right), changing by the clock; an important text stands
   // alone as a band in the colour „wichtig“.

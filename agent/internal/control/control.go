@@ -107,11 +107,11 @@ type Control struct {
 	// UpdateJetzt asks for the released image update at once (command „update_jetzt“);
 	// nil = not available on this device.
 	UpdateJetzt func() (bool, string)
-	// Selbsttest checks DNS, time, storage, display, certificate and contents (diagnosis,
-	// from 0.69.0); BeforeReboot notes a restart ordered by the IT. Both may be nil.
+	// Selbsttest checks DNS, time, storage, display, certificate and contents (diagnosis);
+	// BeforeReboot notes a restart ordered by the IT. Both may be nil.
 	Selbsttest   func() (bool, string)
 	BeforeReboot func()
-	// Prozesse lists the programs using the most memory and CPU (from 0.81.0); may be nil.
+	// Prozesse lists the programs using the most memory and CPU; may be nil.
 	Prozesse func() (bool, string)
 
 	mu            sync.Mutex
@@ -126,7 +126,7 @@ type Control struct {
 	lastUI     time.Time
 	displayOn  *bool
 	wiedergabe Wiedergabe
-	// health of the UI since the agent started (diagnosis, from 0.70.0)
+	// health of the UI since the agent started (diagnosis)
 	gesundheit Gesundheit
 }
 
@@ -139,7 +139,7 @@ type Gesundheit struct {
 }
 
 // Lebenszeichen is the body of the UI's life sign: playback plus new problems since the
-// last life sign (from 0.70.0).
+// last life sign.
 type Lebenszeichen struct {
 	Wiedergabe
 	Fehler    int `json:"fehler,omitempty"`
@@ -155,7 +155,7 @@ type Wiedergabe struct {
 	// Folie is the position of the shown slide (from 1), Folien the number of slides.
 	Folie  int `json:"folie,omitempty"`
 	Folien int `json:"folien,omitempty"`
-	// FolieSeit: when the shown slide last changed (set by the agent, from 0.70.0).
+	// FolieSeit: when the shown slide last changed (set by the agent).
 	FolieSeit *time.Time `json:"folie_seit,omitempty"`
 }
 

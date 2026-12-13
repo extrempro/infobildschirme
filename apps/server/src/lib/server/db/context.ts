@@ -9,12 +9,12 @@ export interface DbContext {
   /** Locations of the role „Bildschirme pflegen“: their screens, whatever the area. */
   standorte?: readonly string[];
   /**
-   * Areas of the role „Wegweiser schalten“ (from 0.74.0): read wayfinding views there and
+   * Areas of the role „Wegweiser schalten“: read wayfinding views there and
    * switch them, nothing else (own setting, so the policies of other tables do not apply).
    */
   schalten?: readonly string[];
   /**
-   * Areas of the role „Hinweise schreiben“ (from 0.76.0): read playlists released for notes
+   * Areas of the role „Hinweise schreiben“: read playlists released for notes
    * there and write notes, nothing else.
    */
   hinweise?: readonly string[];

@@ -1,4 +1,4 @@
-// Media overview and details (from 0.85.0, spec 7.1): search, filters with counts, sorting
+// Media overview and details (spec 7.1): search, filters with counts, sorting
 // and paging on the server, usage in playlists, pages and campaigns, file facts and hints.
 import type { PoolClient } from 'pg';
 import { medienKuerzel, type MedienStatus } from './inhalte.ts';

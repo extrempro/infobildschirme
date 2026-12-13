@@ -1,4 +1,4 @@
-// Foot strip of a playlist (from 0.88.0): stands under all slides and stays during the
+// Foot strip of a playlist: stands under all slides and stays during the
 // change. Pure functions; the player works them out itself, also offline.
 import {
   fussTextPruefen,
@@ -73,7 +73,7 @@ export function fussVorstellung(
   return null;
 }
 
-// ---- Texts of the foot strip (from 0.89.0) ----
+// ---- Texts of the foot strip ----
 
 /** Texts still valid on `heute` (local date, inclusive „bis“). */
 export function aktiveTexte(texte: readonly FussText[] | undefined, heute: string): FussText[] {

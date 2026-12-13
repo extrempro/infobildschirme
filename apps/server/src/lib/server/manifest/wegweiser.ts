@@ -1,4 +1,4 @@
-// Wayfinding view in the manifest (from 0.57.0): the server applies the switching by hand and
+// Wayfinding view in the manifest: the server applies the switching by hand and
 // the differences per screen; rules „around performances“ become time windows for the next
 // days, so the player decides offline with times only.
 import type { Wegweiser, WegweiserRegel } from '@infobildschirme/manifest';
@@ -206,7 +206,7 @@ export function wegweiserFuer(
 }
 
 /**
- * Shutdown time of a screen with a wayfinding view (from 0.58.0): null = like the group,
+ * Shutdown time of a screen with a wayfinding view: null = like the group,
  * otherwise the own time or „keine“ (always on).
  */
 export function wegweiserAbschaltung(
@@ -220,7 +220,7 @@ export function wegweiserAbschaltung(
       bis: string;
       wochenende: boolean;
       verlaengern: boolean;
-      /** Venues for „Bei Vorstellungen an“ (from 0.73.0). */
+      /** Venues for „Bei Vorstellungen an“. */
       spielstaetten: string[];
     } {
   const w = bestand.wegweiser.find((x) => x.id === id);

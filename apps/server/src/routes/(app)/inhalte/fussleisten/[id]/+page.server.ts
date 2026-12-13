@@ -16,7 +16,7 @@ import { heuteBerlin, InhaltFehler, playlistKuerzel } from '#lib/server/inhalte.
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// One foot strip (from 0.88.0): places, where it runs, copy and delete.
+// One foot strip: places, where it runs, copy and delete.
 export const load: PageServerLoad = async ({ locals, params }) => {
   const a = requireRight(locals, 'inhalte');
   if (!z.uuid().safeParse(params.id).success) error(404, 'Nicht gefunden.');

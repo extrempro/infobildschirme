@@ -56,7 +56,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       ),
     );
     const jetzt = Date.now();
-    // what the schedule of each group says now and next (list for the editors, from 0.68.0)
+    // what the schedule of each group says now and next (list for the editors)
     const { heute } = fenster();
     const minute = Math.floor((jetzt - ortsMitternacht(heute, ZEITZONE).getTime()) / 60_000);
     const plaene = new Map<

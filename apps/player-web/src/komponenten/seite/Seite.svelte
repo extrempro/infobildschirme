@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Slide „Seite“ (from 0.54.0): a fixed grid of zones. On portrait screens the zones stand
+  // Slide „Seite“: a fixed grid of zones. On portrait screens the zones stand
   // one under the other. Every zone is a size container; blocks adapt to it (narrow: list,
   // wide: with image). Text keeps the screen's scale (minimum size after reading distance).
   import type { Manifest, SeiteFolie } from '@infobildschirme/manifest';

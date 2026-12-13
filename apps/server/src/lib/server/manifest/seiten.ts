@@ -1,4 +1,4 @@
-// Slides „Seite“ in the manifest (from 0.54.0): zones with media in the version fitting the
+// Slides „Seite“ in the manifest: zones with media in the version fitting the
 // zone, text, live blocks from the performance schedule and the foot strip.
 import {
   zonenAusrichtung,
@@ -130,7 +130,7 @@ export function seitenProduktionen(b: SeitenBestand): string[] {
 const gleich = (a: string | null | undefined, b: string | null | undefined) =>
   (a ?? '').trim().toLocaleLowerCase('de') === (b ?? '').trim().toLocaleLowerCase('de');
 
-/** Next premiere, optionally of one section (from 0.73.0 no longer per display group). */
+/** Next premiere, optionally of one section. */
 export function naechstePremiere(
   premieren: readonly PremiereZeile[],
   sparte: string | null,

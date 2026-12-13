@@ -1,7 +1,7 @@
 <script lang="ts">
   import { stil } from '#lib/lage.ts';
   // One day as a bar (spec 9.1): what actually plays, coloured by the deciding level.
-  // Pieces from an entry being added or changed are dashed (from 0.64.0). Decorative: the
+  // Pieces from an entry being added or changed are dashed. Decorative: the
   // caller gives the same content as text for screen readers.
   type Stueck = {
     von: number;

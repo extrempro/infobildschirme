@@ -1,4 +1,4 @@
-// Wayfinding view („Wegweiser“, from 0.57.0): levels of a building with symbols left, centre
+// Wayfinding view („Wegweiser“): levels of a building with symbols left, centre
 // and right. Selected screens show it all the time (emergency and shutdown time still apply).
 // The server resolves manual switching and differences per screen; schedules stay rules the
 // player checks itself, so they also work without network.

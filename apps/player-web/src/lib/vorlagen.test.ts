@@ -403,7 +403,7 @@ describe('Monatsspielplan', () => {
 
 describe('titelText', () => {
   it('hält eine Zahl am Anfang beim nächsten Wort', () => {
-    expect(titelText('6. Philharmonisches Konzert')).toBe('6.\u00a0Philharmonisches Konzert');
+    expect(titelText('6. Sinfoniekonzert')).toBe('6.\u00a0Sinfoniekonzert');
     expect(titelText('Sinfoniekonzert 3 Mahler')).toBe('Sinfoniekonzert 3\u00a0Mahler');
     expect(titelText('Kammerkonzert der Orchesterakademie')).toBe(
       'Kammerkonzert der Orchesterakademie',

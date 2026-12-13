@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [
     sveltekit({
       adapter: adapter(),
-      // From 0.83.0: open pages notice a new release (hint „Neu laden“, NeueVersion.svelte).
+      // open pages notice a new release (hint „Neu laden“, NeueVersion.svelte).
       // The name stays the build time: /_app/version.json is public, a release number for
       // strangers would tell which known weaknesses might fit.
       version: { pollInterval: 60_000 },

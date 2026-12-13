@@ -1,4 +1,4 @@
-// „Ansicht als …“ (from 0.65.0): only views of non-IT accounts or roles, bound to the
+// „Ansicht als …“: only views of non-IT accounts or roles, bound to the
 // session, ends after 30 minutes or on request, logged.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {

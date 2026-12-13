@@ -1,4 +1,4 @@
-// Package bildpruefung checks the picture on the screen (diagnosis, from 0.70.0): a black
+// Package bildpruefung checks the picture on the screen (diagnosis): a black
 // picture while content should run, or a frozen one – the picture stays the same although
 // the UI reports new slides, or the UI reports no new slide for a long time. The pictures
 // stay on the player; only the result goes to the server.

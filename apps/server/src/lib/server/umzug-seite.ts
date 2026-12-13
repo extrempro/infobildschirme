@@ -1,4 +1,4 @@
-// Page side of moving and copying to another area (from 0.75.0): data for the card on the
+// Page side of moving and copying to another area: data for the card on the
 // detail pages and the two actions. IT only (right „verwaltung“), checked here on the server.
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';

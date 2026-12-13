@@ -1,4 +1,4 @@
-// Pages („Seiten“, from 0.54.0, decision 12/2026): a slide with a fixed grid of zones – a
+// Pages („Seiten“, decision 12/2026): a slide with a fixed grid of zones – a
 // medium, text or a live block from the performance schedule. Kept as a collection per area
 // and put into playlists like a medium. Runs inside the content context (RLS per area).
 import {
@@ -92,7 +92,7 @@ export const zoneSchema = z.discriminatedUnion('art', [
       .max(120, 'Titel: höchstens 120 Zeichen.'),
     text: optText(400, 'Text'),
     hinweis: optText(120, 'Hinweiszeile'),
-    // from 0.86.0; stored zones without them read as before
+    // stored zones without alignment read as left
     ausrichtung: z.enum(AUSRICHTUNGEN).default('links'),
     senkrecht: z.enum(SENKRECHT).default('mitte'),
   }),
@@ -113,7 +113,7 @@ export type SeitenZone = z.infer<typeof zoneSchema>;
 export const seiteSchema = z
   .object({
     name: z.string(),
-    // from 0.88.0 without the foot grids: the foot strip belongs to the playlist
+    // no foot grids: the foot strip belongs to the playlist
     raster: z.enum(SEITEN_RASTER, 'Wähle ein Raster.'),
     dauer_s: z.coerce
       .number('Gib die Dauer in Sekunden an.')
@@ -286,7 +286,7 @@ export async function getSeite(c: PoolClient, id: string): Promise<SeiteZeile | 
 
 /** Media of the zones must exist in the area of the page (RLS hides others anyway). */
 /**
- * For the live preview of the editor (from 0.55.0): a zone that is not filled yet (no title,
+ * For the live preview of the editor: a zone that is not filled yet (no title,
  * no medium, no production) shows as „… – noch leer“, so the rest can be seen already.
  * `offen` names the first such zone and what is missing; other problems stay errors.
  */

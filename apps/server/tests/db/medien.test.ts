@@ -1,4 +1,4 @@
-// Media overview and details (migration 0051, from 0.85.0): search and filters with counts,
+// Media overview and details (migration 0051): search and filters with counts,
 // usage, file facts, replacing the file, and „usable until“ in the manifest.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withContext, type DbContext } from '../../src/lib/server/db/context.ts';

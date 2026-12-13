@@ -97,7 +97,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   );
   const blatt = liste[index] ?? null;
   let konfig: Konfig | null = null;
-  // Venues and divisions of the slide (from 0.73.0; the month also by division)
+  // Venues and divisions of the slide (the month also by division)
   const o = auswahl.spielstaetten.length > 0 ? { o: auswahl.spielstaetten } : {};
   const r = auswahl.sparten.length > 0 ? { r: auswahl.sparten } : {};
   if (art === 'monat') konfig = { v: 'monat', ...o, ...r };

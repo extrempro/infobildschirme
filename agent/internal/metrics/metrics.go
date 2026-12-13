@@ -17,11 +17,11 @@ type Values struct {
 	TemperaturC           *float64 `json:"temperatur_c,omitempty"`
 	SpeicherBelegtProzent *float64 `json:"speicher_belegt_prozent,omitempty"`
 	SignalDBm             *float64 `json:"signal_dbm,omitempty"`
-	// From agent 0.68.0: free storage in GB, used memory and CPU load in percent.
+	// free storage in GB, used memory and CPU load in percent.
 	SpeicherFreiGB   *float64 `json:"speicher_frei_gb,omitempty"`
 	RAMBelegtProzent *float64 `json:"ram_belegt_prozent,omitempty"`
 	CPULastProzent   *float64 `json:"cpu_last_prozent,omitempty"`
-	// From agent 0.79.0: size of the RAM in MB and the number of CPUs (diagnosis shows
+	// size of the RAM in MB and the number of CPUs (diagnosis shows
 	// absolute values beside the percentages).
 	RAMGesamtMB     *int64 `json:"ram_gesamt_mb,omitempty"`
 	CPUKerne        *int64 `json:"cpu_kerne,omitempty"`
@@ -31,19 +31,19 @@ type Values struct {
 	Netz any `json:"netz,omitempty"`
 	// Display: whether it can be switched (HDMI-CEC) and is switched off by the IT.
 	Display any `json:"display,omitempty"`
-	// From agent 0.69.0: why and when the agent started, its clock (the gateway compares it
+	// why and when the agent started, its clock (the gateway compares it
 	// with its own) and the HDMI output.
 	Start any   `json:"start,omitempty"`
 	UhrMs int64 `json:"uhr_ms,omitempty"`
 	HDMI  any   `json:"hdmi,omitempty"`
-	// From agent 0.70.0: UI restarts, script errors, dropped frames, image check.
+	// UI restarts, script errors, dropped frames, image check.
 	Gesundheit any `json:"gesundheit,omitempty"`
-	// From agent 0.71.0: connection, hardware and synchronisation.
+	// connection, hardware and synchronisation.
 	Verbindung any `json:"verbindung,omitempty"`
 	Hardware   any `json:"hardware,omitempty"`
 	Sync       any `json:"sync,omitempty"`
 	Wiedergabe any `json:"wiedergabe,omitempty"`
-	// From agent 0.81.0: the largest programs, once, after memory or CPU stayed high.
+	// the largest programs, once, after memory or CPU stayed high.
 	Prozesse string `json:"prozesse,omitempty"`
 }
 

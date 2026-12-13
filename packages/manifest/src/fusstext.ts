@@ -1,4 +1,4 @@
-// Length of foot texts (from 0.89.0): one estimate shared by the editor (live), the server
+// Length of foot texts: one estimate shared by the editor (live), the server
 // (saving is refused when a text does not fit) and the player (time of a running text). Texts
 // never wrap: they get smaller in three steps down to the minimum size for the reading
 // distance; longer ones may run where the foot strip allows it, otherwise they do not fit.

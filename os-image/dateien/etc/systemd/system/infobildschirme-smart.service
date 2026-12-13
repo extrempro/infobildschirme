@@ -1,4 +1,4 @@
-# SMART-Bericht des Systemdatenträgers für die Diagnose (ab 0.71.0): Verschleiß, Medienfehler,
+# SMART-Bericht des Systemdatenträgers für die Diagnose: Verschleiß, Medienfehler,
 # Gesamtzustand. smartctl braucht root und Rohzugriff auf das Gerät; der Agent startet den
 # Dienst per polkit (alle 6 Stunden) und liest nur /run/infobildschirme-smart/smart.json.
 [Unit]

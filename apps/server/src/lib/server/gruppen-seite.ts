@@ -1,4 +1,4 @@
-// Groups as place plus schedule (from 0.73.0): cards for the list and one page per group with
+// Groups as place plus schedule: cards for the list and one page per group with
 // today's schedule, screens, shutdown time and what else applies (read-only).
 import type { PoolClient } from 'pg';
 import { ortsMitternacht, tagesVerlauf } from '@infobildschirme/schedule';

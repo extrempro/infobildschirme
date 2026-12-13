@@ -1,6 +1,6 @@
 // Look of the template slides (decision 12/2026), set by the IT under Verwaltung › Darstellung:
 // accent colours, brand line in the head per section, web address at the foot, own fonts and
-// the logo (from 0.51.0; converted by the worker).
+// the logo (converted by the worker).
 // Stored in `einstellungen` (key „darstellung“); a change rebuilds all manifests.
 // Nothing of it belongs in the repository: names, brand and fonts come in at runtime.
 import type { PoolClient } from 'pg';
@@ -11,7 +11,7 @@ import { farbVorschlag, kontrastText, kontrastZuWeiss } from '../farben.ts';
 export const SCHLUESSEL = 'darstellung';
 /** Token screen-accent: the colour until the IT sets its own. */
 export const STANDARD_FARBE = '#2f5bd3';
-/** Token screen-important: band of important foot texts (from 0.89.0), white text on it. */
+/** Token screen-important: band of important foot texts, white text on it. */
 export const STANDARD_WICHTIG = '#b4530b';
 export const MAX_FARBEN = 8;
 export const MAX_KOPF = 20;
@@ -78,9 +78,9 @@ export interface Darstellung {
   farben: string[];
   kopf: { sparte: string | null; links: string; rechts: string }[];
   fuss: string | null;
-  /** QR code beside the web address (from 0.45.0) */
+  /** QR code beside the web address */
   qr: boolean;
-  /** Colour of important foot texts (from 0.89.0); null = the token screen-important. */
+  /** Colour of important foot texts; null = the token screen-important. */
   wichtig: string | null;
   schriften: Record<SchriftArt, string | null>;
   logo: Logo | null;

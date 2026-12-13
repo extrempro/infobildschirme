@@ -1,4 +1,4 @@
-// Replace the file of a medium (from 0.85.0): raw body like the upload, recognised by content,
+// Replace the file of a medium: raw body like the upload, recognised by content,
 // same kind only; the medium keeps its name and usages, the worker converts the new file.
 import { error, json } from '@sveltejs/kit';
 import { unlink } from 'node:fs/promises';

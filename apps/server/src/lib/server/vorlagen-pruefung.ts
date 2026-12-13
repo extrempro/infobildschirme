@@ -1,5 +1,5 @@
 // Check of template slides per group (decision 12/2026): a "Fokus" slide gets only the
-// performances in its venues (from 0.73.0, before: the display groups of the screen's group),
+// performances in its venues (before: the display groups of the screen's group),
 // within the snapshot window. Without any it is skipped (or shown without dates) – this says
 // so before the screens show only the fallback.
 import type { PoolClient } from 'pg';

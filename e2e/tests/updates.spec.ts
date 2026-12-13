@@ -38,7 +38,7 @@ function paket(version: string): { pfad: string; sha256: string } {
   return { pfad, sha256: execFileSync('sha256sum', [pfad]).toString().slice(0, 64) };
 }
 
-/** The upload is a panel behind „Paket hochladen“ (from 0.56.0). */
+/** The upload is a panel behind „Paket hochladen“. */
 async function hochladenOeffnen(page: import('@playwright/test').Page) {
   const k = page.getByRole('button', { name: 'Paket hochladen' });
   if ((await k.getAttribute('aria-expanded')) !== 'true') await k.click();
@@ -97,7 +97,7 @@ test.describe('Verwaltung › Updates', () => {
     await u.getByRole('button', { name: 'Freigabe ändern' }).click();
     const dialog = page.getByRole('dialog', { name: `Freigabe von ${version} ändern?` });
     await expect(dialog).toBeVisible();
-    // Effect and warning follow the chosen ring (from 0.82.0); saving is not red.
+    // Effect and warning follow the chosen ring; saving is not red.
     await dialog.getByLabel('Freigeben für').selectOption({ label: 'bis Ring 1 (Pilot)' });
     await expect(dialog).toContainText('Ring 0 (Staging) hat diese Version noch nicht bekommen');
     await expect(dialog).toContainText('Die Player in Ring 0 bis 1 laden das Update');

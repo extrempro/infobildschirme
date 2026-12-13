@@ -9,7 +9,7 @@ declare global {
       sitzung: Sitzung | null;
       zugriff: Zugriff | null;
       sitzungsToken: string | null;
-      /** „Ansicht als …“ of the IT (from 0.65.0): zugriff is then the target's. */
+      /** „Ansicht als …“ of the IT: zugriff is then the target's. */
       ansicht: Ansicht | null;
     }
     interface Error {

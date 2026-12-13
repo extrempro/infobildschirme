@@ -7,7 +7,7 @@ export interface NavItem {
   href: string;
   label: string;
   sub?: NavItem[];
-  /** Heading of the sub item in a grouped side bar (Verwaltung, from 0.56.0). */
+  /** Heading of the sub item in a grouped side bar (Verwaltung). */
   gruppe?: string;
 }
 
@@ -15,13 +15,13 @@ export interface NavRechte {
   verwaltung: boolean;
   bildschirme: boolean;
   inhalte: boolean;
-  /** Content rights in an area with the function (from 0.61.0); default: with `inhalte`. */
+  /** Content rights in an area with the function; default: with `inhalte`. */
   kampagnen?: boolean;
   seiten?: boolean;
   wegweiser?: boolean;
-  /** Only narrow roles (from 0.74.0): their items, nothing else. */
+  /** Only narrow roles: their items, nothing else. */
   schmal?: { wegweiser: boolean; hinweise: boolean } | null;
-  /** Notes in the contents menu (from 0.76.0). */
+  /** Notes in the contents menu. */
   hinweise?: boolean;
 }
 
@@ -115,7 +115,7 @@ export function gruppiert(items: readonly NavItem[]): { titel: string; items: Na
   return g;
 }
 
-/** Icon per menu item (from 0.63.0): same meaning, same icon everywhere. */
+/** Icon per menu item: same meaning, same icon everywhere. */
 const NAV_ICON: Record<string, IconName> = {
   '/': 'home',
   '/bildschirme': 'monitor',

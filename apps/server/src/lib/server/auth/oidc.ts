@@ -108,7 +108,7 @@ export function graphScope(s: OidcSettings): string {
   return `${s.gruppensuche.origin}${s.gruppensuche.pathname.replace(/\/$/, '')}/GroupMember.Read.All`;
 }
 
-/** Asks the identity provider for a short-lived token to search groups (from 0.78.0). */
+/** Asks the identity provider for a short-lived token to search groups. */
 export async function startGraph(s: OidcSettings): Promise<SsoStart> {
   const config = await getConfiguration(s);
   const codeVerifier = client.randomPKCECodeVerifier();

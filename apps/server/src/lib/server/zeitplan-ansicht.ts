@@ -33,7 +33,7 @@ export interface GruppeKopf {
   bereich_id: string;
   bereich: string;
   einlass_minuten: number;
-  /** Venues whose performances extend the shutdown time (from 0.73.0). */
+  /** Venues whose performances extend the shutdown time. */
   abschalt_spielstaetten: string[];
 }
 
@@ -113,7 +113,7 @@ export async function gruppenPlan(
       [k.bereich_id, gruppeId, von, bis],
     )
   ).rows;
-  // All performances with their venue (from 0.73.0): each entry „Bei Vorstellung“ and the
+  // All performances with their venue: each entry „Bei Vorstellung“ and the
   // shutdown time count only their own venues (packages/schedule) – also for a draft entry
   // that names other venues than the saved ones.
   const vorstellungen = (
@@ -303,7 +303,7 @@ export interface Stueck {
   bisZeit: string;
   ebene: Ebene;
   text: string;
-  /** Comes from the entry being added or changed (dashed preview, from 0.64.0). */
+  /** Comes from the entry being added or changed (dashed preview). */
   entwurf?: boolean;
 }
 
@@ -363,7 +363,7 @@ export const ENTWURF_ID = 'entwurf';
 
 /**
  * The plan with an entry added or (with the same id) replaced – for the dashed preview while
- * adding or changing an entry (from 0.64.0). Pieces that come from it are marked „entwurf“.
+ * adding or changing an entry. Pieces that come from it are marked „entwurf“.
  */
 export function mitEntwurf(gp: GruppenPlan, e: EintragZeile): GruppenPlan {
   const eintraege = [...gp.eintraege.filter((x) => x.id !== e.id), e];
@@ -377,7 +377,7 @@ export interface JetztDanach {
   luecken: number;
 }
 
-/** What plays at a minute of a day and what comes next (Zeitpläne overview, from 0.64.0). */
+/** What plays at a minute of a day and what comes next (Zeitpläne overview). */
 export function jetztDanach(gp: GruppenPlan, tag: WochenTag, minute: number | null): JetztDanach {
   const luecken =
     gp.eintraege.length === 0 ? 0 : tag.balken.filter((b) => b.ebene === 'rueckfall').length;

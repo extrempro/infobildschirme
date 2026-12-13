@@ -1,4 +1,4 @@
-// Notes („Hinweise“, from 0.76.0): short texts with an optional symbol and a last day, which
+// Notes („Hinweise“): short texts with an optional symbol and a last day, which
 // the staff put into playlists the editors released for it – between the other slides. Stored
 // as template slides `hinweis`. Works in the content context of editors and in the context of
 // the role „Hinweise schreiben“ (RLS: released playlists and notes only).
@@ -38,7 +38,7 @@ export const hinweisSchema = z.object({
   text: z.string().min(1).max(HINWEIS_TEXT_MAX).nullable(),
   symbol: z.enum(SYMBOLE).nullable(),
   bis: z.iso.date(),
-  // from 0.86.0; stored notes without them read as before
+  // stored notes without alignment read as left
   ausrichtung: z.enum(AUSRICHTUNGEN).default('links'),
   senkrecht: z.enum(SENKRECHT).default('mitte'),
 });

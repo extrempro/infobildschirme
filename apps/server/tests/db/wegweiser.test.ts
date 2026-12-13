@@ -303,7 +303,7 @@ describe('Wegweiser', () => {
       ),
     );
     expect(await zeit()).toEqual({ aus_ab: '23:30', an_um: '06:00', wochenende: true });
-    // „Bei Vorstellungen an“ names its venues (from 0.73.0)
+    // „Bei Vorstellungen an“ names its venues
     const eigen = (spielstaetten: string[]) =>
       inA((c) =>
         setWegweiserAbschaltung(

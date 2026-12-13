@@ -14,7 +14,7 @@ import { settings } from '#lib/server/settings.ts';
 import type { RequestHandler } from './$types';
 
 interface SsoDaten {
-  /** Second use (from 0.78.0): token for the group search instead of a login. */
+  /** Second use: token for the group search instead of a login. */
   zweck?: 'gruppensuche';
   state: string;
   nonce: string;

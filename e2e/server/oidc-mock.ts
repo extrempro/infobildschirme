@@ -45,7 +45,7 @@ export async function startOidcMock(opts: {
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const jwk = { ...(await exportJWK(publicKey)), kid: 'test', alg: 'RS256', use: 'sig' };
   const codes = new Map<string, Pending>();
-  // access tokens handed out, for the group search (from 0.78.0)
+  // access tokens handed out, for the group search
   const zugaenge = new Set<string>();
 
   const server = createServer(async (req, res) => {

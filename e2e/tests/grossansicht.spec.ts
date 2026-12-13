@@ -39,7 +39,7 @@ test.describe('Großansicht und Wand', () => {
     await page.getByRole('link', { name: 'Großansicht öffnen' }).click();
     await expect(page).toHaveTitle(`Großansicht ${name} – Bildschirme – Infobildschirme`);
     const seite = page.url().replace(/\/gross.*$/, '');
-    // back to the screen as a button in the title row (from 0.74.1)
+    // back to the screen as a button in the title row
     await expect(page.getByRole('link', { name: 'Bildschirm öffnen' })).toHaveAttribute(
       'href',
       new URL(seite).pathname,
@@ -52,11 +52,11 @@ test.describe('Großansicht und Wand', () => {
     await expect(
       page.frameLocator(`iframe[title^="Vorschau von ${name}"]`).getByTestId('rueckfall'),
     ).toBeVisible();
-    // display frame around the preview (from 0.80.0), not in full screen
+    // display frame around the preview, not in full screen
     const geraet = page.getByTestId('geraet');
     await expect(geraet).toBeVisible();
     expect(await geraet.evaluate((e) => getComputedStyle(e).boxShadow)).not.toBe('none');
-    // full screen of the frame and back (from 0.56.0)
+    // full screen of the frame and back
     await page.getByRole('button', { name: 'Vollbild', exact: true }).click();
     await expect
       .poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('data-testid')))
@@ -91,11 +91,11 @@ test.describe('Großansicht und Wand', () => {
     ).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
-    // List for the editors (from 0.68.0): tiles by group, state in words, no technics
+    // List for the editors: tiles by group, state in words, no technics
     await page.goto('/bildschirme');
     const kachel2 = page.getByRole('listitem').filter({ hasText: name });
     await expect(kachel2).toContainText('Nicht eingerichtet');
-    // format as icon with word (from 0.87.0)
+    // format as icon with word
     await expect(kachel2.locator('[data-format="hoch"]')).toHaveText('Hoch');
     await expect(kachel2).not.toContainText('°C');
     const grossKnopf = kachel2.getByRole('link', {
@@ -103,7 +103,7 @@ test.describe('Großansicht und Wand', () => {
     });
     await expect(grossKnopf).toHaveAttribute('href', /\/gross/);
     await expectNoSeriousA11yViolations(page);
-    // from 0.74.1 a click anywhere on the card (also the image) opens the screen …
+    // a click anywhere on the card (also the image) opens the screen …
     await kachel2.locator('.bild').click({ position: { x: 10, y: 10 } });
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Diagnose öffnen' })).toBeVisible();

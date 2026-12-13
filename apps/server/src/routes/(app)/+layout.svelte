@@ -21,7 +21,7 @@
 
   const pathname = $derived(page.url.pathname);
   const aktiv = $derived(activeItem(data.nav, pathname));
-  // Verwaltung: sub items grouped in a side bar instead of a row (from 0.56.0)
+  // Verwaltung: sub items grouped in a side bar instead of a row
   const gruppen = $derived(aktiv?.sub ? gruppiert(aktiv.sub) : []);
   const unterAktiv = $derived(aktiv?.sub ? currentSub(aktiv.sub, pathname) : undefined);
   const bereichName = $derived(
@@ -275,7 +275,7 @@
 
 <style>
   :global(:root) {
-    /* content up to 1,400 px wide (from 0.56.0, was 1,200) */
+    /* content up to 1,400 px wide (was 1,200) */
     --inhalt-breite: 1400px;
   }
   .skip {
@@ -521,7 +521,7 @@
   }
 
   /* Narrow screens: the bar becomes a menu button, it never scrolls sideways. */
-  /* With icons the bar needs more room (from 0.63.0): first the brand text and account name
+  /* With icons the bar needs more room: first the brand text and account name
      go, below 1.100 px the main areas move into the menu. */
   @media (max-width: 1360px) {
     .marke span {
@@ -570,7 +570,7 @@
       justify-content: flex-end;
     }
   }
-  /* „Ansicht als …“ (from 0.65.0): always visible, never covers the page. */
+  /* „Ansicht als …“: always visible, never covers the page. */
   .ansicht {
     position: sticky;
     top: 0;

@@ -230,7 +230,7 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
     });
   }).toPass({ timeout: 45_000 });
   await page.goto(`${bildschirmUrl}/diagnose?reiter=netzwerk`);
-  // latency measured by the gateway (from 0.79.0 as mean over 24 hours once samples exist)
+  // latency measured by the gateway (as mean over 24 hours once samples exist)
   await expect(
     page.getByText('Latenz zum Gateway', { exact: true }).locator('xpath=following-sibling::dd[1]'),
   ).toHaveText(/^\d+ ms/);
@@ -245,7 +245,7 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
   );
   await page.goto(bildschirmUrl);
 
-  // 7b2. Live preview of the reporting screen: in the list (from 0.68.0) and on the wall,
+  // 7b2. Live preview of the reporting screen: in the list and on the wall,
   // videos still, only while on screen; the list says what plays.
   const bid = new URL(page.url()).pathname.split('/').pop()!;
   await page.goto('/bildschirme');

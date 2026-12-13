@@ -32,9 +32,9 @@
     bis: Date;
     schwelle?: number;
     schwelleText?: string;
-    /** Fixed scale, e.g. [0, 100] for percentages (from 0.79.0). */
+    /** Fixed scale, e.g. [0, 100] for percentages. */
     bereich?: [number, number];
-    /** 24 hours (table per hour) or 7 days (table per day), from 0.70.0. */
+    /** 24 hours (table per hour) or 7 days (table per day). */
     zeitraum?: '24h' | '7t';
   } = $props();
   const sieben = $derived(zeitraum === '7t');

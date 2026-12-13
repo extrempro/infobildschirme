@@ -1,4 +1,4 @@
-// Download of the original file of a medium (from 0.85.0), with its name as file name.
+// Download of the original file of a medium, with its name as file name.
 import { error } from '@sveltejs/kit';
 import { createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';

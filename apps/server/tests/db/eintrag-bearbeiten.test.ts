@@ -1,4 +1,4 @@
-// Changing a schedule entry (from 0.64.0): same checks as a new one, the entry itself does
+// Changing a schedule entry: same checks as a new one, the entry itself does
 // not count as an overlap, another area sees nothing, the log has before and after.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withContext, type DbContext } from '../../src/lib/server/db/context.ts';

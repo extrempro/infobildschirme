@@ -1,4 +1,4 @@
-// Health of the UI for the diagnosis (from 0.70.0): script errors and dropped video frames
+// Health of the UI for the diagnosis: script errors and dropped video frames
 // since the last life sign. The agent adds them up; nothing here leaves the player except
 // these two numbers.
 

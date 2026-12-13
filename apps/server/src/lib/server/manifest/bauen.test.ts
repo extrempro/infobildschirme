@@ -307,7 +307,7 @@ describe('Vorlagen im Manifest', () => {
     expect(wahl({ ausschliessen: [PROD] })).toEqual([ANDERE]);
     expect(wahl({ anzahl: 1 })).toEqual([PROD]);
     expect(wahl({ tage: 1 })).toEqual([PROD]);
-    // the venues of the selection go to its focus slides (from 0.73.0)
+    // the venues of the selection go to its focus slides
     const [f] = auswahlFolien(v({ spielstaetten: ['Großes Haus'] }), b.spielplan);
     expect(f).toMatchObject({ vorlage: 'fokus', spielstaetten: ['Großes Haus'] });
     expect(auswahlFolien(v({}), null)).toEqual([]);

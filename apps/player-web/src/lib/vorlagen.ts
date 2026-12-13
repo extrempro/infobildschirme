@@ -34,7 +34,7 @@ export interface FokusDaten {
   spielstaette: string | null;
   /** Leading team as blocks „Rolle“ / „Namen“. */
   leitung: { rolle: string; namen: string }[];
-  /** Cast as one line „Mit …“ (from 0.28.0, when the slide shows it). */
+  /** Cast as one line „Mit …“ (when the slide shows it). */
   besetzung: string | null;
   termine: TerminAnzeige[];
   bild: { url: string; nachweis: string | null; alt: string } | null;
@@ -44,11 +44,11 @@ export interface FokusDaten {
   kopf: { links: string; rechts: string } | null;
   /** Web address at the foot. */
   fuss: string | null;
-  /** QR code beside the web address (from 0.45.0). */
+  /** QR code beside the web address. */
   qr: boolean;
-  /** Series above the title (from 0.33.0). */
+  /** Series above the title. */
   reihe: string | null;
-  /** „Störer“: promotional line as a badge in the dates column (from 0.33.0). */
+  /** „Störer“: promotional line as a badge in the dates column. */
   stoerer: string | null;
 }
 
@@ -105,7 +105,7 @@ export function kommende(m: Manifest, jetzt: Date): SpielplanTermin[] {
 }
 
 /**
- * Filter of a slide (from 0.73.0): without a list or with an empty one everything counts,
+ * Filter of a slide: without a list or with an empty one everything counts,
  * otherwise only the listed names.
  */
 export function passt(liste: readonly string[] | undefined, wert: string | null | undefined) {
@@ -248,7 +248,7 @@ export interface MonatDaten {
   bis: string;
   kopf: { links: string; rechts: string } | null;
   fuss: string | null;
-  /** QR code beside the web address (from 0.45.0) */
+  /** QR code beside the web address */
   qr: boolean;
 }
 
@@ -448,7 +448,7 @@ function verteilen(
 
 /** Whether a slide has something to show now (media slides always). */
 /**
- * A note shows up to and including its day `bis` in the screen's time zone (from 0.76.0),
+ * A note shows up to and including its day `bis` in the screen's time zone,
  * also offline.
  */
 export function hinweisAktiv(f: HinweisFolie, jetzt: Date, zeitzone: string): boolean {
@@ -502,7 +502,7 @@ export function titelStufe(messen: (px: number) => { zeilen: number; woerter: bo
   return TITEL_NOTSTUFEN[1];
 }
 
-/** Keeps a leading number with the next word: „6. Philharmonisches Konzert“ never leaves „6.“ alone. */
+/** Keeps a leading number with the next word: „6. Sinfoniekonzert“ never leaves „6.“ alone. */
 export function titelText(titel: string): string {
   return titel.replace(/(^|\s)(\d+\.?)\s+(?=\S)/g, '$1$2\u00a0');
 }

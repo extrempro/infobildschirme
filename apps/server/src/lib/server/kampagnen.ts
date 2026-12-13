@@ -184,7 +184,7 @@ export async function kampagneAnlegen(
   von: Handelnd,
   ip: string | null,
 ): Promise<{ id: string }> {
-  // Campaigns only where the function is switched on (from 0.61.0; before: area „Öffentlich“).
+  // Campaigns only where the function is switched on (before: area „Öffentlich“).
   await funktionPruefen(c, bereichId, 'kampagnen');
   await produktionPruefen(c, g.produktion);
   const r = await c.query<{ id: string; nummer: number; bereich_id: string }>(

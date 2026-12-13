@@ -1,4 +1,4 @@
-// What the page editor needs to choose from (from 0.55.0): media of the areas, productions,
+// What the page editor needs to choose from: media of the areas, productions,
 // venues, sections, grids with the places of their zones, blocks.
 import type { PoolClient } from 'pg';
 import { listMedien, medienKuerzel } from './inhalte.ts';

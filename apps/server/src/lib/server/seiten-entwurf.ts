@@ -1,4 +1,4 @@
-// Drafts of the page editor (from 0.55.0): the editor sends its form while you work; the
+// Drafts of the page editor: the editor sends its form while you work; the
 // preview shows the draft without saving it. Kept in the memory of this server process only,
 // per person, for 30 minutes; nothing is written to the database or the audit log.
 import { limitFromEnv, RateLimiter } from './ratelimit.ts';

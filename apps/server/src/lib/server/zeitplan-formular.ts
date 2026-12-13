@@ -1,5 +1,5 @@
 // Form parsing of the schedule pages (spec 9.1): entries, shutdown time, exceptions.
-// Shared by the group page and the exceptions page (from 0.64.0).
+// Shared by the group page and the exceptions page.
 import { istUhrzeit, type Abschaltzeit, type Wochentag } from '@infobildschirme/schedule';
 import { z } from 'zod';
 import { tageAusFormular } from '../tage.ts';
@@ -43,7 +43,7 @@ export interface EintragWerte {
   von: string;
   bis: string;
   datum: string;
-  /** „Bei Vorstellung“: venues whose performances count (from 0.73.0). */
+  /** „Bei Vorstellung“: venues whose performances count. */
   spielstaetten: string[];
 }
 
@@ -176,7 +176,7 @@ export function alsZeile(
 export type AbschaltErgebnis =
   { ok: true; abschaltzeit: Abschaltzeit | null } | { ok: false; feld: string; fehler: string };
 
-/** „Keine Abschaltzeit“ ignores the hidden fields (explicit choice since 0.58.0). */
+/** „Keine Abschaltzeit“ ignores the hidden fields (explicit choice). */
 export function abschaltPruefen(f: FormData): AbschaltErgebnis {
   const modus = String(f.get('modus') ?? '');
   const aus_ab = String(f.get('aus_ab') ?? '');
@@ -207,7 +207,7 @@ export function abschaltPruefen(f: FormData): AbschaltErgebnis {
         : 'Für „Bei Vorstellungen an“ gib auch die Uhrzeiten der Abschaltzeit ein.',
     };
   }
-  // „Bei Vorstellungen an“ names its venues (from 0.73.0).
+  // „Bei Vorstellungen an“ names its venues.
   const orte = verlaengern ? orteAusFormular(f, 'abschalt_spielstaette') : [];
   if (!leer && verlaengern && orte.length === 0) {
     return {

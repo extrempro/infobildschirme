@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
 import { ssoLogin } from './helpers.ts';
 
-// Foot strips (from 0.88.0, spec 7.6): own collection per area; a playlist picks one, which
+// Foot strips (spec 7.6): own collection per area; a playlist picks one, which
 // stands under all its slides. Pages have no foot zone any more.
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 const toast = (page: import('@playwright/test').Page, text: string) =>

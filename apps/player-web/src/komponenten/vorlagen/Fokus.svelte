@@ -359,7 +359,7 @@
     text-align: right;
   }
   .logo {
-    /* from 0.66.0 the height follows the image (at most 100 px): a wide logo no longer leaves
+    /* the height follows the image (at most 100 px): a wide logo no longer leaves
        an empty strip; without head words it may use more width */
     height: auto;
     max-height: calc(100 * var(--px));
@@ -386,7 +386,7 @@
     gap: calc(28 * var(--px));
     min-width: 0;
     /* clip instead of hidden, with a margin: accents of capitals (Ä, Ö, Ü) stand above the
-       line box of the title and were cut off (from 0.66.0); the layout stays the same */
+       line box of the title and were cut off; the layout stays the same */
     overflow: clip;
     overflow-clip-margin: 1em;
     color: var(--farbe);

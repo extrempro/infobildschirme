@@ -29,7 +29,7 @@
 
   let { data }: { data: PageData } = $props();
 
-  // Overview (from 0.85.0): search, filters, sorting and paging live in the address.
+  // Overview: search, filters, sorting and paging live in the address.
   const FILTER = [
     ['alle', 'Alle'],
     ['bilder', 'Bilder'],
@@ -47,7 +47,7 @@
     ['raster', 'Raster'],
     ['liste', 'Liste'],
   ] as const;
-  // open while nothing is there yet or files are chosen (from 0.85.0 behind a button)
+  // open while nothing is there yet or files are chosen (behind a button)
   let hochladenOffen = $state(false);
   $effect(() => {
     if (data.gesamt === 0 || liste.length > 0) hochladenOffen = true;

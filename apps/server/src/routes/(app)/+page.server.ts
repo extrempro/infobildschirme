@@ -13,7 +13,7 @@ import type { PageServerLoad } from './$types';
 // areas and no technical figures; roles without contents only their hints.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireLogin(locals);
-  // Narrow roles alone have nothing else to see (from 0.74.0).
+  // Narrow roles alone have nothing else to see.
   const schmal = nurSchmal(a.zugriff);
   if (schmal) redirect(303, schmal.hinweise ? '/inhalte/hinweise' : '/inhalte/wegweiser');
   const it = darf(a.zugriff, 'verwaltung');

@@ -322,7 +322,7 @@ describe('aufloesen – step 5 entries from the performance schedule', () => {
     expect(aufloesen(abgelaufen, at('2027-01-13T19:00:00Z')).art).toBe('rueckfall');
   });
 
-  it('limited to venues (from 0.73.0): only their performances count', () => {
+  it('limited to venues: only their performances count', () => {
     const v = [{ ...vorstellungen[0]!, spielstaette: 'Spielstätte B' }];
     const nurA = plan({ eintraege: [sp({ spielstaetten: ['Spielstätte A'] })], vorstellungen: v });
     expect(aufloesen(nurA, at('2027-01-13T19:00:00Z')).art).toBe('rueckfall');
@@ -358,7 +358,7 @@ describe('aufloesen – step 4 extended during performances', () => {
     expect(aufloesen(p, at('2027-01-13T22:30:00Z'))).toEqual({ art: 'aus', grund: 'abschaltzeit' });
   });
 
-  it('limited to venues (from 0.73.0)', () => {
+  it('limited to venues', () => {
     const v = [{ ...vorstellungen[0]!, spielstaette: 'Spielstätte B' }];
     const nurA = plan({
       abschaltzeit: { ...abschaltzeit, spielstaetten: ['Spielstätte A'] },

@@ -21,7 +21,7 @@ async function gruppeAnlegen(page: Page, project: string): Promise<string> {
   return gruppe;
 }
 
-/** Opens the upload area (from 0.85.0 behind „Dateien hochladen“ in the title bar). */
+/** Opens the upload area (behind „Dateien hochladen“ in the title bar). */
 async function uploadOeffnen(page: Page): Promise<void> {
   const knopf = page.getByRole('button', { name: 'Dateien hochladen' });
   if ((await knopf.getAttribute('aria-expanded')) !== 'true') await knopf.click();
@@ -69,7 +69,7 @@ test.describe('Inhalte und Zeitpläne', () => {
     // Medium: focal point and both crops
     await page.getByRole('link', { name: a }).click();
     await expect(page.getByRole('heading', { level: 1, name: a })).toBeVisible();
-    // from 0.85.0: one format at a time in the display frame, focal point as third view
+    // one format at a time in the display frame, focal point as third view
     await expect(page.getByRole('img', { name: `${a}, Querformat` })).toBeVisible();
     await expect(page.getByText('Querformat · 1920 × 1080 Pixel', { exact: true })).toBeVisible();
     const ansicht = page.getByRole('group', { name: 'Ansicht' });
@@ -119,7 +119,7 @@ test.describe('Inhalte und Zeitpläne', () => {
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'Playlist angelegt.' })).toBeVisible();
 
-    // several media at once in the add panel (from 0.91.0)
+    // several media at once in the add panel
     await page.getByRole('button', { name: 'Folien hinzufügen', exact: true }).click();
     await expectNoSeriousA11yViolations(page);
     await folienHinzufuegen(page, [a, b]);
@@ -131,7 +131,7 @@ test.describe('Inhalte und Zeitpläne', () => {
     await expect(zeilen.nth(1)).toContainText(b);
 
     // Order with the arrow buttons: icon only, full name for screen readers, tooltip on
-    // focus (from 0.63.0); from 0.91.0 saved together with the durations
+    // focus; saved together with the durations
     const hoch = page.getByRole('button', { name: `Folie 2 „${b}“ nach oben` });
     await expect(hoch).toHaveAttribute('data-tip', 'Nach oben');
     await expect(hoch).toHaveText('');
@@ -340,7 +340,7 @@ test.describe('Inhalte und Zeitpläne', () => {
     );
     await expect(panel.getByLabel('Datum', { exact: true })).toHaveValue('2099-12-24');
 
-    // From the performance schedule: no times, at least one venue (from 0.73.0).
+    // From the performance schedule: no times, at least one venue.
     await panel.getByText('Bei Vorstellung').click();
     await expect(panel.getByLabel('Von', { exact: true })).toHaveCount(0);
     const orte = panel.getByRole('group', { name: 'Vorstellungen in' });

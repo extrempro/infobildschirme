@@ -62,7 +62,7 @@
     border-left: calc(6 * var(--px)) solid var(--screen-accent);
     padding-left: calc(18 * var(--px));
   }
-  /* Alignment (from 0.86.0): across and from top to bottom; missing = left, middle. */
+  /* Alignment: across and from top to bottom; missing = left, middle. */
   .hoch-oben {
     justify-content: flex-start;
   }

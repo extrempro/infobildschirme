@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
-  // A checksum, shortened (from 0.56.0): start and end visible, the whole value for screen
+  // A checksum, shortened: start and end visible, the whole value for screen
   // readers and on „Kopieren“.
   import { toast } from '#lib/toast.svelte.ts';
 

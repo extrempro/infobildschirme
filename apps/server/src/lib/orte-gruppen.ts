@@ -1,4 +1,4 @@
-// Venues grouped by house (from 0.77.0): names like „Haus A, Großer Saal“ belong to „Haus A“.
+// Venues grouped by house: names like „Haus A, Großer Saal“ belong to „Haus A“.
 // A house needs at least two rooms; everything else goes to „Einzelne Spielorte“. Without any
 // house the list stays flat (one group without name).
 

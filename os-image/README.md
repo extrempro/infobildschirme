@@ -2,18 +2,18 @@
 
 Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kiosk-Modus, Agent als systemd-Dienst, Systempartition schreibgeschützt, automatische Updates nachts.
 
-> **Stand:** Etappe 1. Die Image-Definition ist geschrieben, aber **noch nie gebaut und nie auf Hardware gestartet** – in der Entwicklungsumgebung gibt es weder Docker noch Root-Rechte für `mkosi`. Geprüft ist nur der Zusammenbau des Dateibaums (`test.sh`, in der CI mit shellcheck). Der erste Bau und der Test am Mini-PC stehen aus (Abschnitt „Test am Mini-PC“). Agent und Oberfläche selbst sind getestet (`agent/`, `e2e/player`, `e2e/tests/zusammenspiel.spec.ts`).
+> **Stand:** Im Betrieb auf allen Playern. Gebaut wird über den Bau-Dienst aus der Verwaltung (Verwaltung › Updates › „Image bauen“) oder lokal mit `build.sh`; `test.sh` prüft den Dateibaum (in der CI mit shellcheck). Agent und Oberfläche sind eigens getestet (`agent/`, `e2e/player`, `e2e/tests/zusammenspiel.spec.ts`).
 
 ## Aufbau
 
 | Teil | Umsetzung |
 |---|---|
-| A/B-Aufteilung (ab 0.10.0) | Per Installations-Stick mit „Gerät behalten“ aufspielen. `lsblk -o NAME,SIZE,PARTLABEL`: ESP 1 GB, `infobildschirme-system-<Version>` und `_empty` je 6 GB, `infobildschirme-var` mit dem Rest. `findmnt /` zeigt die Partition mit der Version. `apt-mark showhold` listet die Kernel-Pakete. `systemctl status infobildschirme-gesund`: „Keine gezählten Startversuche – nichts zu prüfen.“; `ls /run/infobildschirme/gesund` existiert, sobald die Anzeige läuft |
-| Image-Update (ab 0.11.0) | Update-Paket bauen, signieren und per SSH einspielen (siehe „Image-Update von Hand“). Danach startet der Player neu in der neuen Version: `findmnt /` und `cat /proc/cmdline` zeigen `infobildschirme-system-<neue Version>`, `journalctl -u infobildschirme-gesund -b` „Gesund nach … s.“; `lsblk -o NAME,PARTLABEL` zeigt die vorige Version auf der anderen Systempartition. Fehlerfall: ein Update, dessen Oberfläche nicht startet → drei Neustarts, dann wieder die vorige Version |
+| A/B-Aufteilung | Per Installations-Stick mit „Gerät behalten“ aufspielen. `lsblk -o NAME,SIZE,PARTLABEL`: ESP 1 GB, `infobildschirme-system-<Version>` und `_empty` je 6 GB, `infobildschirme-var` mit dem Rest. `findmnt /` zeigt die Partition mit der Version. `apt-mark showhold` listet die Kernel-Pakete. `systemctl status infobildschirme-gesund`: „Keine gezählten Startversuche – nichts zu prüfen.“; `ls /run/infobildschirme/gesund` existiert, sobald die Anzeige läuft |
+| Image-Update | Update-Paket bauen, signieren und per SSH einspielen (siehe „Image-Update von Hand“). Danach startet der Player neu in der neuen Version: `findmnt /` und `cat /proc/cmdline` zeigen `infobildschirme-system-<neue Version>`, `journalctl -u infobildschirme-gesund -b` „Gesund nach … s.“; `lsblk -o NAME,PARTLABEL` zeigt die vorige Version auf der anderen Systempartition. Fehlerfall: ein Update, dessen Oberfläche nicht startet → drei Neustarts, dann wieder die vorige Version |
 | Drehung | Display hochkant, Bildschirm in der Verwaltung auf „Hochformat, um 90° gedreht“: nach dem nächsten Manifest startet der Kiosk neu und zeigt hochkant; Kopfstand → „270°“. `Strg+Alt+I` zeigt „Drehung 90°“. Video im Hochformat ruckelfrei? |
 | Installations-Stick | optional (`--installer`): eigenes kleines Debian-Image aus `installer/`, bringt das Player-Image gepackt mit und schreibt es nach Bestätigung auf den eingebauten Datenträger (siehe „Installations-Stick“) |
 | Bau | [`mkosi`](https://github.com/systemd/mkosi) aus `mkosi.conf`, Partitionen aus `repart/` (`build.sh` setzt die Version in den Namen der Systempartition und in `root=PARTLABEL=…`), Dateien aus `dateien/` und lokal aus `lokal/`; `build.sh` baut vorher Agent und Oberfläche aus diesem Repository |
-| Initrd (ab 0.77.1) | Eigenes Teil-Image `mkosi.images/initrd` (Stick: `installer/mkosi.images/initrd`) mit dem Inhalt der eingebauten Initrd von mkosi (`Include=mkosi-initrd`), aber ohne das Entfernen von `dpkg` am Ende. Grund: Mit den aktuellen Debian-13-Paketen brach der Bau dort ab („kmod.prerm: dpkg-maintscript-helper: not found“). Wird vor dem Image gebaut und liegt als `initrd.cpio.zst` neben ihm; im Bau-Log steht „Building initrd image“ statt „Building default initrd“ |
+| Initrd | Eigenes Teil-Image `mkosi.images/initrd` (Stick: `installer/mkosi.images/initrd`) mit dem Inhalt der eingebauten Initrd von mkosi (`Include=mkosi-initrd`), aber ohne das Entfernen von `dpkg` am Ende. Grund: Mit den aktuellen Debian-13-Paketen brach der Bau dort ab („kmod.prerm: dpkg-maintscript-helper: not found“). Wird vor dem Image gebaut und liegt als `initrd.cpio.zst` neben ihm; im Bau-Log steht „Building initrd image“ statt „Building default initrd“ |
 | Partitionen | A/B (Spec 6.6): ESP (1 GB, Bootmenü und je Version ein Kernel-Paket), System A (6 GB, ext4, **schreibgeschützt eingehängt**, Name `infobildschirme-system-<Version>`), System B (6 GB, leer für das nächste Update, Name `_empty`), Daten `/var` (Partitionsname `infobildschirme-var`, über `/etc/fstab` eingehängt; `systemd-repart` vergrößert sie beim Start auf den Rest des Datenträgers, `x-systemd.growfs` das Dateisystem) |
 | Updates | `unattended-upgrades` zwischen 2 und 3 Uhr, Neustart 3:30 Uhr. Für die Dauer von `dpkg` hängt apt die Systempartition schreibbar ein (`apt.conf.d/05infobildschirme-readonly`) |
 | Anzeige | `infobildschirme-kiosk.service`: `cage` auf tty1 startet Chromium (`--kiosk`, Wayland, VA-API) auf `http://127.0.0.1:8173/`; Profil im flüchtigen Laufzeitverzeichnis. Drehung laut Montage in der Verwaltung: Der Agent schreibt sie nach `/var/lib/infobildschirme-anzeige/drehung`, das Startskript dreht die Ausgänge mit `wlr-randr` |
@@ -117,7 +117,7 @@ Kabel und WLAN dürfen gleichzeitig verbunden sein; Verkehr geht dann übers Kab
 
 ### Logo
 
-**Einfacher ab 0.51.0:** Das Logo unter **Verwaltung › Darstellung** hochladen. Es kommt mit dem nächsten Abgleich auf alle Player ab 0.51.0 und gilt dort vor dem Logo des Geräts – nur das Startbild nimmt weiter das Logo aus dem Image. Die folgenden Schritte braucht es nur noch für das Startbild und für ältere Player.
+**Einfacher:** Das Logo unter **Verwaltung › Darstellung** hochladen. Es kommt mit dem nächsten Abgleich auf alle Player und gilt dort vor dem Logo des Geräts – nur das Startbild nimmt weiter das Logo aus dem Image. Die folgenden Schritte braucht es nur für das Startbild.
 
 Das Logo erscheint auf dem Startbild, auf der Rückfall-Anzeige (wenn gerade nichts anderes läuft), im Kopf der Vorlagen „Produktion im Fokus“ und „Monatsspielplan“ und in der Fußleiste der Layouts; auf der Rückfall-Anzeige mittig über Uhrzeit und Datum auf **weißem Hintergrund**, etwa ein Fünftel der kürzeren Bildschirmseite hoch (bei 1080p rund 200 px) und höchstens 60 % breit, proportional eingepasst. Ohne Logo zeigt der Player ein neutrales Zeichen.
 
@@ -140,7 +140,7 @@ Voraussetzung ist nur Docker: unter Linux die Docker Engine, unter Windows WSL2 
 os-image/build-im-container.sh 0.1.0
 ```
 
-Unter Windows den Befehl in WSL ausführen (Repository innerhalb von WSL auschecken, nicht unter `/mnt/c` – das ist deutlich schneller). Das Skript baut einmalig die Bau-Umgebung (`os-image/container/`: Debian 13 mit Node 24, Go und mkosi) und startet sie mit `--privileged` – mkosi braucht Root-Rechte für die Partitionen. Im Container wird der **eingecheckte Stand** gebaut (lokale Änderungen an versionierten Dateien zählen nicht), dazu `os-image/lokal/`. Ergebnis: `os-image/ausgabe/infobildschirme-player_0.1.0.raw`. Pakete, Werkzeuge und – ab dem zweiten Bau – der Stand von Player und Stick direkt nach der Paketinstallation (mkosi `Incremental`) liegen im Docker-Volume `infobildschirme-image-cache`; ein zweiter Bau geht deutlich schneller. Eigene Dateien, Agent, Oberfläche und Skripte kommen bei jedem Bau neu dazu. Damit Pakete, vor allem der Kernel (der kommt nur mit neuen Images), nicht veralten, baut der Container den Zwischenspeicher nach spätestens **7 Tagen** neu auf; sofort mit `--frisch` (z. B. vor einem Release nach einer Sicherheitsmeldung zum Kernel). Ändert sich die Paketliste (`mkosi.conf`, `VPN_PAKETE`, WLAN), baut mkosi ihn ohnehin neu.
+Unter Windows den Befehl in WSL ausführen (Repository innerhalb von WSL auschecken, nicht unter `/mnt/c` – das ist deutlich schneller). Das Skript baut einmalig die Bau-Umgebung (`os-image/container/`: Debian 13 mit Node 24, Go und mkosi) und startet sie mit `--privileged` – mkosi braucht Root-Rechte für die Partitionen. Im Container wird der **eingecheckte Stand** gebaut (lokale Änderungen an versionierten Dateien zählen nicht), dazu `os-image/lokal/`. Ergebnis: `os-image/ausgabe/infobildschirme-player_<Version>.raw`. Pakete, Werkzeuge und – ab dem zweiten Bau – der Stand von Player und Stick direkt nach der Paketinstallation (mkosi `Incremental`) liegen im Docker-Volume `infobildschirme-image-cache`; ein zweiter Bau geht deutlich schneller. Eigene Dateien, Agent, Oberfläche und Skripte kommen bei jedem Bau neu dazu. Damit Pakete, vor allem der Kernel (der kommt nur mit neuen Images), nicht veralten, baut der Container den Zwischenspeicher nach spätestens **7 Tagen** neu auf; sofort mit `--frisch` (z. B. vor einem Release nach einer Sicherheitsmeldung zum Kernel). Ändert sich die Paketliste (`mkosi.conf`, `VPN_PAKETE`, WLAN), baut mkosi ihn ohnehin neu.
 
 Nach jedem Bau prüft `uki-pruefen.sh`, dass in der Startpartition genau ein Kernel-Paket (UKI) unter `EFI/Linux` liegt – ohne startet das Image nicht. Scheitert der Bau, legt der Container das Image zur Fehlersuche als `…_fehlerhaft.raw` in `os-image/ausgabe/` ab (**nicht aufspielen**). Bau ohne Container: `build.sh` braucht dafür `mtools` und `python3`.
 
@@ -168,7 +168,7 @@ Auf Debian 13 (oder in einem Container mit Root-Rechten) mit `mkosi` ≥ 25, `go
 sudo os-image/build.sh 0.1.0
 ```
 
-Ergebnis: `os-image/infobildschirme-player_0.1.0.raw`.
+Ergebnis: `os-image/infobildschirme-player_<Version>.raw`.
 
 Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE_DATE_EPOCH` aus dem letzten Commit, Agent mit `-trimpath`). Bitgleiche Images setzen zusätzlich einen festen Paketstand voraus (Snapshot-Spiegel) – offen.
 
@@ -195,11 +195,11 @@ Am Gerät startet ein Assistent statt einer Anmeldung:
 
 Der Stick wird nie verändert und lässt sich für beliebig viele Geräte nutzen. Er enthält dasselbe wie das Player-Image – **auch den VPN-Anmeldeschlüssel und ggf. den WLAN-Schlüssel**: wie das Image behandeln und nach dem Ausrollen löschen. Mit „Neu einrichten“ meldet sich ein Gerät beim ersten Start neu an und muss gekoppelt werden; mit „Gerät behalten“ nicht. Fällt zwischen Schreiben und Übernahme der Strom aus, ist die Identität verloren (dann neu koppeln und im VPN neu anmelden).
 
-### Image-Update über das Gateway (ab 0.12.0)
+### Image-Update über das Gateway
 
-Ab 0.84.0 geht das Bauen auch ohne eigenen Rechner direkt aus der Verwaltung (Verwaltung › Updates › „Image bauen“, Bau-Dienst siehe [`deploy/README.md`](../deploy/README.md#bau-dienst-update-und-stick-aus-der-verwaltung-ab-0840)); `build.sh` bleibt für Tests und ohne Bau-Dienst.
+Das Bauen geht auch ohne eigenen Rechner direkt aus der Verwaltung (Verwaltung › Updates › „Image bauen“, Bau-Dienst siehe [`deploy/README.md`](../deploy/README.md#bau-dienst-update-und-stick-aus-der-verwaltung)); `build.sh` bleibt für Tests und ohne Bau-Dienst.
 
-Ab Agent 0.12.0 holt sich der Player freigegebene Updates selbst. `build.sh --update` legt dafür zusätzlich `infobildschirme-update_<Version>.tar` an und gibt dessen Prüfsumme aus. Dieses Paket in der Verwaltung unter **Verwaltung › Updates** hochladen: Der Server prüft und signiert es, die Prüfsumme steht zum Abgleich daneben. Dort auch freigeben (erst Ring 0, dann 1 und 2), Ring je Bildschirm setzen und den Stand sehen.
+Der Player holt sich freigegebene Updates selbst. `build.sh --update` legt dafür zusätzlich `infobildschirme-update_<Version>.tar` an und gibt dessen Prüfsumme aus. Dieses Paket in der Verwaltung unter **Verwaltung › Updates** hochladen: Der Server prüft und signiert es, die Prüfsumme steht zum Abgleich daneben. Dort auch freigeben (erst Ring 0, dann 1 und 2), Ring je Bildschirm setzen und den Stand sehen.
 
 Ohne Browser geht dasselbe im Worker-Container auf dem Server (im Ordner mit `docker-compose.yml`; der Paketordner liegt z. B. unter `/opt/infobildschirme-updates/`):
 
@@ -212,26 +212,26 @@ cli stand                                              # Ring, Version und Rück
 cli freigeben 0.12.1 zurueck                           # Freigabe zurückziehen
 ```
 
-Der Player lädt und spielt nachts zwischen 1 und 3 Uhr ein (vor dem nächtlichen Neustart). Für das Staging-Gerät in `lokal/etc/infobildschirme/agent.env` `INFOBILDSCHIRME_UPDATE_SOFORT=1` setzen: dann sofort. Ab Agent 0.26.0 geht es auch einzeln aus der Verwaltung: Diagnose › Wiedergabe › „Update … jetzt einspielen“ oder Flotte › Sammelaktion „Update jetzt einspielen“. Die Verwaltung bzw. `cli stand` zeigt je Bildschirm `wartet`, `laedt`, `bereit`, `einspielen`, `aktuell`, `fehler` (mit Meldung) oder `zurueckgesetzt`. Eine Version, die fehlschlug oder zurückgesetzt wurde, versucht der Player nicht noch einmal – Fehler beheben und eine neue Version bauen.
+Der Player lädt und spielt nachts zwischen 1 und 3 Uhr ein (vor dem nächtlichen Neustart). Für das Staging-Gerät in `lokal/etc/infobildschirme/agent.env` `INFOBILDSCHIRME_UPDATE_SOFORT=1` setzen: dann sofort. Es geht auch einzeln aus der Verwaltung: Diagnose › Wiedergabe › „Update … jetzt einspielen“ oder Flotte › Sammelaktion „Update jetzt einspielen“. Die Verwaltung bzw. `cli stand` zeigt je Bildschirm `wartet`, `laedt`, `bereit`, `einspielen`, `aktuell`, `fehler` (mit Meldung) oder `zurueckgesetzt`. Eine Version, die fehlschlug oder zurückgesetzt wurde, versucht der Player nicht noch einmal – Fehler beheben und eine neue Version bauen.
 
-### Image-Update von Hand (Geräte mit A/B-Aufteilung, ab 0.11.0)
+### Image-Update von Hand
 
-Ohne Gateway (z. B. Geräte mit Agent 0.11.x) spielt die IT ein Update von Hand ein. Das Gerät muss schon ein Image ab 0.11.0 mit `update-wurzel.pem` haben (einmal per Installations-Stick mit „Gerät behalten“).
+Ohne Gateway (z. B. ein Gerät, das das Gateway nicht erreicht) spielt die IT ein Update von Hand per SSH ein.
 
 1. **Bauen** (Version höher als auf dem Gerät, höchstens 13 Zeichen):
    ```sh
-   os-image/build-im-container.sh 0.11.1 --update
+   os-image/build-im-container.sh <Version> --update
    ```
-   Ergebnis: Ordner `os-image/ausgabe/infobildschirme-update_0.11.1/` mit `system.raw.zst`, `kernel.efi` und `inhalt.json` (Prüfsummen, noch nicht signiert). Ohne `/var` – also ohne VPN-Anmelde- und WLAN-Schlüssel.
+   Ergebnis: Ordner `os-image/ausgabe/infobildschirme-update_<Version>/` mit `system.raw.zst`, `kernel.efi` und `inhalt.json` (Prüfsummen, noch nicht signiert). Ohne `/var` – also ohne VPN-Anmelde- und WLAN-Schlüssel.
 2. **Signieren** auf dem Server, im Worker-Container (dort liegt das Manifest-Zertifikat). Den Ordner auf den Server kopieren, dann im Ordner mit `docker-compose.yml`:
    ```sh
-   docker compose run --rm --no-deps -T -v /pfad/infobildschirme-update_0.11.1:/update:ro \
-     worker node build-dienste/update-cli.js signieren /update > /pfad/infobildschirme-update_0.11.1/update.json
+   docker compose run --rm --no-deps -T -v /pfad/infobildschirme-update_<Version>:/update:ro \
+     worker node build-dienste/update-cli.js signieren /update > /pfad/infobildschirme-update_<Version>/update.json
    ```
-   Das prüft Prüfsummen und das entpackte System und gibt „Signiert: Update 0.11.1 …“ aus. Ohne gültige Prüfsummen wird nichts signiert.
+   Das prüft Prüfsummen und das entpackte System und gibt „Signiert: Update <Version> …“ aus. Ohne gültige Prüfsummen wird nichts signiert.
 3. **Aufs Gerät** (per SSH als IT-Konto über das VPN):
    ```sh
-   tar -C /pfad/infobildschirme-update_0.11.1 -cf - update.json system.raw.zst kernel.efi \
+   tar -C /pfad/infobildschirme-update_<Version> -cf - update.json system.raw.zst kernel.efi \
      | ssh it@player-1f3e 'sudo tar -C /var/lib/infobildschirme-update -xf -'
    ssh it@player-1f3e 'sudo infobildschirme-agent update-pruefen && sudo systemctl start infobildschirme-update'
    ```
@@ -240,9 +240,9 @@ Ohne Gateway (z. B. Geräte mit Agent 0.11.x) spielt die IT ein Update von Hand 
 
 Abgelehnt wird: falsche Signatur oder fremde Wurzel, veränderte Dateien, dieselbe Version wie die laufende, ein Gerät ohne A/B-Aufteilung, und solange die laufende Version noch nicht bestätigt ist (Gesundheitsprüfung nach dem letzten Update läuft).
 
-## Test am Mini-PC
+## Prüfliste für neue Hardware
 
-1. Image auf einen USB-Stick oder direkt auf die SSD schreiben: `sudo dd if=infobildschirme-player_0.1.0.raw of=/dev/sdX bs=4M conv=fsync status=progress` (oder zuerst in einer VM: `mkosi qemu`). Unter Windows mit einem Werkzeug, das Abbilder 1:1 schreibt, z. B. balenaEtcher.
+1. Image auf einen USB-Stick oder direkt auf die SSD schreiben: `sudo dd if=infobildschirme-player_<Version>.raw of=/dev/sdX bs=4M conv=fsync status=progress` (oder zuerst in einer VM: `mkosi qemu`). Unter Windows mit einem Werkzeug, das Abbilder 1:1 schreibt, z. B. balenaEtcher.
 2. Mini-PC per LAN und HDMI anschließen, starten. **Erwartet:** nach dem Start erscheint ohne Anmeldung der Kopplungscode (sechs Zeichen).
 3. In der Verwaltung unter „Bildschirme → Koppeln“ den Code eingeben. **Erwartet:** der Code verschwindet, Logo/Uhr/Datum erscheinen; in der Verwaltung wird der Bildschirm „Online“.
 4. Bild und Video hochladen, Playlist zuweisen. **Erwartet:** Inhalte laufen nach kurzer Zeit; Video ruckelfrei.
@@ -273,11 +273,10 @@ Abgelehnt wird: falsche Signatur oder fremde Wurzel, veränderte Dateien, diesel
 
 ## Bericht: reicht `cage` aus Debian?
 
-Debian 13 liefert `cage` 0.2.0 (mit wlroots 0.18). Für den Kiosk wird nur gebraucht: ein Fenster bildschirmfüllend, kein Cursor, Start aus einem systemd-Dienst – das kann diese Version. Ein eigener Bau ist nach jetzigem Stand **nicht nötig**. Am Gerät zu bestätigen: Ausgabe in 1080p auf 4K-Panels (cage nimmt die bevorzugte Auflösung des Displays; falls nötig per Kernel-Parameter `video=HDMI-A-1:1920x1080@60` festlegen) und Hochformat (Drehung per `wlr-randr` oder am Display).
+Debian 13 liefert `cage` 0.2.0 (mit wlroots 0.18). Für den Kiosk wird nur gebraucht: ein Fenster bildschirmfüllend, kein Cursor, Start aus einem systemd-Dienst – das kann diese Version. Ein eigener Bau ist **nicht nötig**; der Kiosk läuft im Betrieb damit. Bei neuen Displays prüfen: Ausgabe in 1080p auf 4K-Panels (cage nimmt die bevorzugte Auflösung des Displays; falls nötig per Kernel-Parameter `video=HDMI-A-1:1920x1080@60` festlegen).
 
-## Offen (nicht in dieser Phase)
+## Offen
 
 - **TPM:** Der Geräteschlüssel liegt als Datei in `/var/lib/infobildschirme/schluessel` (Modus 0600, eigenes Konto). Die TPM-Anbindung folgt mit echter Hardware; die Schnittstelle steht (`agent/internal/keystore`).
 - Secure Boot, verschlüsselter Datenträger, USB- und BIOS-Sperre (Spec 3.3) – brauchen die Zielgeräte.
-- WLAN (Spec 20: später), Updates von Agent und Oberfläche in Ringen (Etappe 3), Screenshots (`grim`, Etappe 3).
 - Gleiche Maschinen-ID auf allen Geräten vermeiden: Das Image wird ohne `/etc/machine-id` ausgeliefert; bei schreibgeschützter Wurzel vergibt systemd sie je Start neu. Am Gerät prüfen, ob eine feste Kennung auf der Datenpartition nötig ist.

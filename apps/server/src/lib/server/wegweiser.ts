@@ -1,4 +1,4 @@
-// Wayfinding („Wegweiser“, from 0.57.0, decision 12/2026): levels with symbols left, centre
+// Wayfinding („Wegweiser“, decision 12/2026): levels with symbols left, centre
 // and right, shown all the time on selected screens. Symbols are switched by hand (until
 // switched back), by rules (times of day or around performances) and per screen. Runs inside
 // the content context (RLS per area); assigning a screen needs the right „Verwaltung“.
@@ -70,13 +70,13 @@ export interface WegweiserZeile {
   name: string;
   kopf_links: string | null;
   kopf_rechts: string | null;
-  /** Shutdown time (from 0.58.0): like the group, an own time or none (always on). */
+  /** Shutdown time: like the group, an own time or none (always on). */
   abschalt_modus: AbschaltModus;
   abschalt_von: string | null;
   abschalt_bis: string | null;
   abschalt_wochenende: boolean;
   abschalt_verlaengern: boolean;
-  /** Venues whose performances switch on (from 0.73.0). */
+  /** Venues whose performances switch on. */
   abschalt_spielstaetten: string[];
   ebenen: EbeneZeile[];
   /** Screens that show this wayfinding view. */
@@ -610,7 +610,7 @@ export type WegweiserAbschaltung =
       an_um: string;
       wochenende: boolean;
       verlaengern: boolean;
-      /** Venues for „Bei Vorstellungen an“, at least one (from 0.73.0). */
+      /** Venues for „Bei Vorstellungen an“, at least one. */
       spielstaetten?: string[];
     };
 

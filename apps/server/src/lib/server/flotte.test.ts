@@ -275,7 +275,7 @@ describe('Display und Sammelaktion', () => {
   });
 });
 
-describe('Uhr, HDMI und Start (ab 0.69.0)', () => {
+describe('Uhr, HDMI und Start', () => {
   const mit = (m: Record<string, unknown>) =>
     flotteZeile(roh({ messwerte: { ...roh().messwerte, ...m } }), now);
   it('Hinweis erst ab 30 s Abweichung', () => {
@@ -311,7 +311,7 @@ describe('Uhr, HDMI und Start (ab 0.69.0)', () => {
   });
 });
 
-describe('Gesundheit und Erreichbarkeit (ab 0.70.0)', () => {
+describe('Gesundheit und Erreichbarkeit', () => {
   const mit = (m: Record<string, unknown>, over: Partial<FlotteRoh> = {}) =>
     flotteZeile(roh({ messwerte: { ...roh().messwerte, ...m }, ...over }), now);
   it('Bildprüfung als Hinweis', () => {
@@ -352,7 +352,7 @@ describe('Gesundheit und Erreichbarkeit (ab 0.70.0)', () => {
   });
 });
 
-describe('Netz, Hardware und Sync (ab 0.71.0)', () => {
+describe('Netz, Hardware und Sync', () => {
   const mit = (m: Record<string, unknown>, over: Partial<FlotteRoh> = {}) =>
     flotteZeile(roh({ messwerte: { ...roh().messwerte, ...m }, ...over }), now);
   it('Hinweise ab den Grenzen', () => {

@@ -56,7 +56,7 @@ beforeAll(async () => {
       ],
     )
   ).rows[0].id;
-  // with a foot strip of its area (from 0.88.0): it stays behind when copied away
+  // with a foot strip of its area: it stays behind when copied away
   const fuss = await q(
     `INSERT INTO fussleisten (bereich_id, name, plaetze) VALUES ($1, 'Foyer', '["logo","leer","uhr"]') RETURNING id`,
     [a],

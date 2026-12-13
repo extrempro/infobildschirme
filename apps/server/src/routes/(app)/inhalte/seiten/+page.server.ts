@@ -9,7 +9,7 @@ import {
 } from '#lib/server/seiten.ts';
 import type { PageServerLoad } from './$types';
 
-// Inhalte › Seiten (from 0.54.0): the collection of pages with zones of the areas.
+// Inhalte › Seiten: the collection of pages with zones of the areas.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'inhalte');
   const ids = bereicheMit(a.zugriff, 'seiten');

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Venues of a template slide (from 0.77.0): on the page only the summary and a button; the
+  // Venues of a template slide: on the page only the summary and a button; the
   // list opens in a dialog, grouped by house, with search. The choice lives in hidden fields of
   // the surrounding form, so saving and the leave guard work as before.
   import Icon from '#lib/components/Icon.svelte';

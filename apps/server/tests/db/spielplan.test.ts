@@ -1,5 +1,5 @@
 // Spielplan-API (migration 0007): the worker stores, checks and logs; the app only reads,
-// may ask for a fetch and hides kinds of performance (from 0.73.0).
+// may ask for a fetch and hides kinds of performance.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withContext } from '../../src/lib/server/db/context.ts';
 import {

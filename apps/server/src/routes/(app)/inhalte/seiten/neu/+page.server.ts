@@ -7,7 +7,7 @@ import { editorDaten } from '#lib/server/seiten-editor.ts';
 import { createSeite, leereZone, SEITE_DAUER_MS, seiteLesen } from '#lib/server/seiten.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// New page (one step from 0.55.0): the same editor as for a saved page; nothing is stored
+// New page (one step): the same editor as for a saved page; nothing is stored
 // until „Seite anlegen“. Start: full screen with an empty text zone.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'inhalte');

@@ -19,7 +19,7 @@ export function isPublicPath(pathname: string): boolean {
     pathname.startsWith('/anmelden/') ||
     pathname.startsWith('/einladung/') ||
     pathname.startsWith('/api/player/') ||
-    // build service (from 0.84.0): own bearer token, checked in the route
+    // build service: own bearer token, checked in the route
     pathname.startsWith('/api/bau/') ||
     pathname.startsWith('/_app/') ||
     pathname === '/favicon.svg' ||
@@ -31,7 +31,7 @@ export function isPublicPath(pathname: string): boolean {
 export const UPLOAD_PFAD = '/inhalte/medien/hochladen';
 /** Image update packages (Verwaltung › Updates), streamed like media uploads. */
 export const UPDATE_UPLOAD_PFAD = '/verwaltung/updates/hochladen';
-/** Replacing the file of a medium (from 0.85.0): /inhalte/medien/<uuid>/ersetzen. */
+/** Replacing the file of a medium: /inhalte/medien/<uuid>/ersetzen. */
 const ERSETZEN_PFAD = /^\/inhalte\/medien\/[0-9a-f-]{36}\/ersetzen$/;
 const FORM_MAX_BYTES = 1024 * 1024;
 

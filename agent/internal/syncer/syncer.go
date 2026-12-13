@@ -61,7 +61,7 @@ type Syncer struct {
 	stand   Stand
 }
 
-// Stand of the synchronisation for the diagnosis (from 0.71.0).
+// Stand of the synchronisation for the diagnosis.
 type Stand struct {
 	// LetzterAbgleich: last time the gateway answered (new manifest or unchanged).
 	LetzterAbgleich *time.Time `json:"letzter_abgleich,omitempty"`

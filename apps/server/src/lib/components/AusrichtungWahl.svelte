@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Choice of an alignment (from 0.86.0): native radio buttons as a segmented row, each with
+  // Choice of an alignment: native radio buttons as a segmented row, each with
   // icon and word. Works with `bind:wert` (page editor) and as plain form field (notes).
   import Icon from '#lib/components/Icon.svelte';
   import type { IconName } from '#lib/icons.ts';

@@ -33,7 +33,7 @@ export interface FlotteRoh {
   /** Reachability over 7 days (seconds observed and without heartbeat); null without device. */
   gesamt_s?: number | null;
   ausfall_s?: number | null;
-  /** Since when the server's manifest is current (from 0.71.0: age of a waiting stand). */
+  /** Since when the server's manifest is current (age of a waiting stand). */
   manifest_seit?: Date | null;
 }
 
@@ -46,11 +46,11 @@ export interface FlotteZeile {
   /** Has an active device (commands can be sent). */
   aktiv: boolean;
   /**
-   * Released update the IT can install at once (command „update_jetzt“, agent from 0.26.0):
+   * Released update the IT can install at once (command „update_jetzt“):
    * newer than the running version, waiting for the night window; null otherwise.
    */
   updateJetzt: string | null;
-  /** Display: switchable by HDMI-CEC, switched off by the IT (agent from 0.19.0). */
+  /** Display: switchable by HDMI-CEC, switched off by the IT. */
   display: { steuerbar: boolean; aus: boolean };
   kuerzel: string;
   name: string;
@@ -68,19 +68,19 @@ export interface FlotteZeile {
   speicherFreiGb: number | null;
   ram: number | null;
   cpu: number | null;
-  /** From agent 0.79.0: size of the RAM (MB) and number of CPUs. */
+  /** size of the RAM (MB) and number of CPUs. */
   ramGesamtMb: number | null;
   cpuKerne: number | null;
-  /** From agent 0.69.0: seconds the player's clock is off (+ ahead), HDMI output. */
+  /** seconds the player's clock is off (+ ahead), HDMI output. */
   uhrAbweichungS: number | null;
   hdmi: HdmiStand | null;
-  /** Last start of the agent with its reason (agent from 0.69.0). */
+  /** Last start of the agent with its reason. */
   start: { grund: string; zeit: Date } | null;
   /** Share reachable over the last 7 days (0…1), null if observed less than an hour. */
   verfuegbarkeit7: number | null;
-  /** From agent 0.70.0: playback health. */
+  /** playback health. */
   gesundheit: GesundheitStand | null;
-  /** From agent 0.71.0: connection, hardware, synchronisation; packet loss from the gateway. */
+  /** connection, hardware, synchronisation; packet loss from the gateway. */
   netzStand: VerbindungStand | null;
   verlustProzent: number | null;
   hardware: HardwareStand | null;
@@ -144,7 +144,7 @@ export interface SyncStand {
   letzterFehler: string | null;
 }
 
-/** Limits of the hints (from 0.71.0). */
+/** Limits of the hints. */
 export const GRENZEN_2B = {
   verlustProzent: 5,
   abbrueche24h: 5,
@@ -202,7 +202,7 @@ function syncAus(v: unknown): SyncStand | null {
   };
 }
 
-/** Hints of connection, hardware and synchronisation (from 0.71.0). */
+/** Hints of connection, hardware and synchronisation. */
 export function hinweise2b(z: {
   online: boolean;
   verbindung: VerbindungStand | null;
@@ -489,7 +489,7 @@ export function kennzahlen(zeilen: readonly FlotteZeile[]): Kennzahlen {
   };
 }
 
-// ---------- Network and playback from the heartbeat (agent from 0.17.0) ----------
+// ---------- Network and playback from the heartbeat ----------
 
 const VPN_TEXT: Record<string, string> = {
   verbunden: 'verbunden',
@@ -536,7 +536,7 @@ export interface WiedergabeStand {
   playlist: string | null;
   folie: number | null;
   folien: number | null;
-  /** When the shown slide last changed (agent from 0.70.0). */
+  /** When the shown slide last changed. */
   folieSeit: Date | null;
 }
 
@@ -579,7 +579,7 @@ export interface MesswertZeile {
   speicher_belegt_prozent: number | null;
   signal_dbm: number | null;
   latenz_ms: number | null;
-  /** From 0.79.0 (agent from 0.68.0 reports them). */
+  /** From 0.79.0. */
   ram_belegt_prozent: number | null;
   cpu_last_prozent: number | null;
 }
@@ -905,7 +905,7 @@ export function sammelZiele(
 ): FlotteZeile[] {
   const aktiv = zeilen.filter((z) => z.aktiv && (aktion !== 'update_jetzt' || !!z.updateJetzt));
   if (auswahl === 'alle') return aktiv;
-  // chosen rows (from 0.68.0): „ids:<uuid>,<uuid>,…“
+  // chosen rows: „ids:<uuid>,<uuid>,…“
   if (auswahl.startsWith('ids:')) {
     const ids = new Set(auswahl.slice(4).split(','));
     return aktiv.filter((z) => ids.has(z.id));

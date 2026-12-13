@@ -29,7 +29,7 @@ export interface Abschaltzeit {
    * missing = no.
    */
   verlaengern?: boolean;
-  /** Only performances in these venues extend it (from 0.73.0); missing = all. */
+  /** Only performances in these venues extend it; missing = all. */
   spielstaetten?: string[];
 }
 
@@ -60,7 +60,7 @@ export interface SpielplanEintrag {
   tage: Wochentag[];
   gueltig_ab: string | null;
   gueltig_bis: string | null;
-  /** Only performances in these venues count (from 0.73.0); missing = all. */
+  /** Only performances in these venues count; missing = all. */
   spielstaetten?: string[];
 }
 
@@ -83,11 +83,11 @@ export interface Vorstellung {
   beginn: string;
   /** End; the server fills in 3 hours after the start when the API has none. */
   ende: string;
-  /** Venue (from 0.73.0); needed when entries or the shutdown time name venues. */
+  /** Venue; needed when entries or the shutdown time name venues. */
   spielstaette?: string | null;
 }
 
-/** Whether a performance counts for a list of venues (missing list = all, from 0.73.0). */
+/** Whether a performance counts for a list of venues (missing list = all). */
 export function zaehlt(v: Vorstellung, spielstaetten: readonly string[] | undefined): boolean {
   return (
     spielstaetten === undefined || (!!v.spielstaette && spielstaetten.includes(v.spielstaette))

@@ -16,7 +16,7 @@ import { handelnd, mitKontext, requireRight } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
-// One area (from 0.61.0): name, description, functions, sign-in groups, archive/delete.
+// One area: name, description, functions, sign-in groups, archive/delete.
 function bereichId(params: { id: string }): string {
   if (!z.uuid().safeParse(params.id).success) error(404, 'Diesen Bereich gibt es nicht.');
   return params.id;

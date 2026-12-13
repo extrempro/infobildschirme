@@ -210,12 +210,12 @@ test.describe('Vorlagen', () => {
     await starten(
       page,
       z,
-      manifest(ausrichtung, [fokus({ termine: 5 })], { titel: '6. Philharmonisches Konzert' }),
+      manifest(ausrichtung, [fokus({ termine: 5 })], { titel: '6. Sinfoniekonzert' }),
     );
     await expect(
       page.getByTestId('vorlage-fokus').getByRole('heading', { level: 1 }),
     ).toBeVisible();
-    expect(await zeilenVon('6.\u00a0Philharmonisches')).toBe(1);
+    expect(await zeilenVon('6.\u00a0Sinfoniekonzert')).toBe(1);
 
     const z2 = await agent(page, ausrichtung);
     const lang = 'Kammerkonzert der Orchesterakademie';
@@ -372,7 +372,7 @@ test.describe('Vorlagen', () => {
     const f = page.getByTestId('vorlage-fokus');
     await expect(f.getByTestId('kopf')).toHaveText(/Haus\s*Sparte A/);
     await expect(f.locator('img.logo')).toBeVisible();
-    // the logo is about 1.6 times the head text (from 0.59.0): 100 px on a 1080 short side
+    // the logo is about 1.6 times the head text: 100 px on a 1080 short side
     const logoBox = (await f.locator('img.logo').boundingBox())!;
     const kurz = Math.min(page.viewportSize()!.width, page.viewportSize()!.height);
     expect(Math.abs(logoBox.height - (100 * kurz) / 1080)).toBeLessThanOrEqual(2);

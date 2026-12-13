@@ -1,4 +1,4 @@
-// One icon set for buttons and menus (from 0.63.0, decision 12/2026): line icons on a 24 grid,
+// One icon set for buttons and menus (decision 12/2026): line icons on a 24 grid,
 // stroke in the text colour. One icon per meaning, everywhere the same. Drawn here, no
 // external icon set or font.
 export const ICONS = {
@@ -70,17 +70,17 @@ export const ICONS = {
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2ZM10 21h4"/>',
   note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8 9h8M8 12h5"/>',
   activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
-  // alignment of text and the foot strip (from 0.86.0)
+  // alignment of text and the foot strip
   alignleft: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>',
   aligncenter: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>',
   alignright: '<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>',
   aligntop: '<path d="M4 4h16"/><rect x="7" y="7" width="10" height="7" rx="1"/>',
   alignmiddle: '<path d="M4 12h3M17 12h3"/><rect x="7" y="8.5" width="10" height="7" rx="1"/>',
   alignbottom: '<path d="M4 20h16"/><rect x="7" y="10" width="10" height="7" rx="1"/>',
-  // foot strip of a playlist (from 0.88.0)
+  // foot strip of a playlist
   fussleiste:
     '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18M6 17.5h3M11 17.5h7"/>',
-  // screen format (from 0.87.0): the shape of the screen
+  // screen format: the shape of the screen
   formatquer: '<rect x="3" y="6.5" width="18" height="11" rx="2"/>',
   formathoch: '<rect x="6.5" y="3" width="11" height="18" rx="2"/>',
   formatbeides:

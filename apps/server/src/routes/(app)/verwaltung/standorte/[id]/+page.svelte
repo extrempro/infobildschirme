@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One location (from 0.91.0, after the agreed mockup): screens by group with their state,
+  // One location (after the agreed mockup): screens by group with their state,
   // move a selection to another location; on the right name and short code, who may look
   // after it, delete when empty.
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';

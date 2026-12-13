@@ -1,6 +1,6 @@
 // Notfall (spec 10): full-screen message on all screens of a target until someone ends it.
 // The worker puts the active emergency into the manifests (trigger on notfaelle); players
-// from 0.20.0 show it above everything.
+// show it above everything.
 import type { PoolClient } from 'pg';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';

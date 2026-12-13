@@ -1,4 +1,4 @@
-// Sharing a screen (from 0.61.0): another area runs one of its playlists on the screen in a
+// Sharing a screen: another area runs one of its playlists on the screen in a
 // time window, as every n-th slide between the screen's own slides. The server sends the
 // guest playlist in `playlists` and the window in `mitnutzung`; the player mixes the slides
 // itself, so the window also works offline.

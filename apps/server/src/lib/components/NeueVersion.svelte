@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Hint after a new release (from 0.83.0): SvelteKit asks the server every minute for its
+  // Hint after a new release: SvelteKit asks the server every minute for its
   // version (`version.pollInterval`). Never reloads on its own – open forms would lose their
   // input; „Neu laden“ goes through the browser's leave check if something is unsaved. The
   // next click on a link loads the page in full anyway (SvelteKit does that once updated).

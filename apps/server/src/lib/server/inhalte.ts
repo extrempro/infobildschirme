@@ -137,7 +137,7 @@ const FUNKTION_NAME: Record<string, string> = {
   hinweise: 'Hinweise',
 };
 
-/** Refuses a function that is switched off for the area (from 0.61.0, Verwaltung › Bereiche). */
+/** Refuses a function that is switched off for the area (Verwaltung › Bereiche). */
 export async function funktionPruefen(c: PoolClient, bereichId: string, f: string): Promise<void> {
   const r = await c.query<{ name: string; funktionen: string[] }>(
     'SELECT name, funktionen FROM bereiche WHERE id = $1',
@@ -227,7 +227,7 @@ export async function updateMedium(
   e: {
     name: string;
     fokus?: { x: number; y: number };
-    /** From 0.85.0: credit and „usable until“ (YYYY-MM-DD); undefined = unchanged. */
+    /** credit and „usable until“ (YYYY-MM-DD); undefined = unchanged. */
     nachweis?: string | null;
     nutzbarBis?: string | null;
   },
@@ -282,7 +282,7 @@ export async function updateMedium(
 }
 
 /**
- * Replaces the file of a medium (from 0.85.0): same kind only, usages stay; the worker makes
+ * Replaces the file of a medium: same kind only, usages stay; the worker makes
  * new versions (status „neu“), the focal point goes back to the middle.
  */
 export async function mediumErsetzen(
@@ -326,7 +326,7 @@ export async function mediumErsetzen(
   });
 }
 
-/** Original file of a medium (download for the editors, from 0.85.0). */
+/** Original file of a medium (download for the editors). */
 export async function originalDatei(
   c: PoolClient,
   id: string,
@@ -411,9 +411,9 @@ export interface PlaylistZeile {
   folien: number;
   dauer_ms: number;
   zuweisungen: number;
-  /** Released for notes of the staff (from 0.76.0). */
+  /** Released for notes of the staff. */
   hinweise: boolean;
-  /** Foot strip under all slides (from 0.88.0) and whether the update asks to check it. */
+  /** Foot strip under all slides and whether the update asks to check it. */
   fussleiste_id: string | null;
 }
 
@@ -891,7 +891,7 @@ export class FolienFehler extends InhaltFehler {
 }
 
 /**
- * Order and display times of a playlist in one step (from 0.91.0, one „Speichern“ on the
+ * Order and display times of a playlist in one step (one „Speichern“ on the
  * page): `reihenfolge` holds every slide once; `dauern` the seconds of images and templates.
  */
 export async function folienOrdnen(
@@ -984,7 +984,7 @@ export interface EintragZeile {
   datum: string | null;
   gueltig_ab: string | null;
   gueltig_bis: string | null;
-  /** Entries „Bei Vorstellung“: venues whose performances count (from 0.73.0). */
+  /** Entries „Bei Vorstellung“: venues whose performances count. */
   spielstaetten: string[];
 }
 
@@ -1091,7 +1091,7 @@ export async function setAbschaltzeit(
   if (a && a.aus_ab === a.an_um) {
     throw new InhaltFehler('„Aus ab“ und „An um“ müssen sich unterscheiden.');
   }
-  // „Bei Vorstellungen an“ names its venues (from 0.73.0).
+  // „Bei Vorstellungen an“ names its venues.
   const orte = a?.verlaengern ? [...new Set(a.spielstaetten ?? [])] : [];
   if (a?.verlaengern && orte.length === 0) {
     throw new InhaltFehler('Wähle für „Bei Vorstellungen an“ mindestens eine Spielstätte.');
@@ -1193,7 +1193,7 @@ export async function createEintrag(
 }
 
 /**
- * Changes an entry (from 0.64.0): kind, playlist, days and times, with the same checks as a
+ * Changes an entry: kind, playlist, days and times, with the same checks as a
  * new entry (the entry itself does not count as an overlap). The group stays the same.
  */
 export async function updateEintrag(
@@ -1291,7 +1291,7 @@ async function eintragSpeichern(
         `Die Gruppe hat schon einen Eintrag aus dem Spielplan („${konflikt.playlist}“, ${tageText(konflikt.tage ?? [])}). Beende ihn zuerst.`,
       );
     }
-    // Venues whose performances count (from 0.73.0): at least one.
+    // Venues whose performances count: at least one.
     orte = [...new Set(e.spielstaetten.map((o) => o.trim()).filter((o) => o !== ''))];
     if (orte.length === 0) throw new InhaltFehler('Wähle mindestens eine Spielstätte.');
     if (orte.length > 50 || orte.some((o) => o.length > 200)) {

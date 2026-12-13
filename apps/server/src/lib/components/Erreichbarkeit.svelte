@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Reachability of a player as a strip of slots (diagnosis, from 0.70.0): the height of each
+  // Reachability of a player as a strip of slots (diagnosis): the height of each
   // bar is the share with heartbeats. The numbers are in the caption and the table below, the
   // bars are decoration (never the only carrier of the information).
   import { prozentText } from '#lib/prozent.ts';

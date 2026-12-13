@@ -1,5 +1,5 @@
 // Choices for the alignment of text zones and notes and the arrangement of the foot strip
-// (from 0.86.0). Values as in the manifest.
+//. Values as in the manifest.
 import type { IconName } from './icons.ts';
 
 type Option = { wert: string; text: string; icon: IconName };

@@ -1,4 +1,4 @@
-// Connect the group search (from 0.78.0): the IT person signs in once more at the identity
+// Connect the group search: the IT person signs in once more at the identity
 // provider and grants a short-lived token for reading groups (delegated, variant A).
 import { error, redirect } from '@sveltejs/kit';
 import { setVorgangCookie } from '#lib/server/auth/login.ts';

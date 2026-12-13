@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Path above the title (navigation A, from 0.67.0): where the page lies, every step a link
+  // Path above the title (navigation A): where the page lies, every step a link
   // except the page itself. Replaces „Zurück zu …“ links. On narrow screens only the step
   // above („‹ Flotte“) is shown.
   import Icon from '#lib/components/Icon.svelte';

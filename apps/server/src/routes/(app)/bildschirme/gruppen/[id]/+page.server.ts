@@ -18,7 +18,7 @@ import { clientIp } from '#lib/server/request.ts';
 import { fenster, gruppenPlan, jetztDanach, wochenTag } from '#lib/server/zeitplan-ansicht.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// Page of a group (from 0.73.0): today's schedule, screens, shutdown time and what else applies
+// Page of a group: today's schedule, screens, shutdown time and what else applies
 // (exceptions, campaigns, sharing – read-only); rename and description.
 function gruppeId(params: { id: string }): string {
   if (!z.uuid().safeParse(params.id).success) error(404, 'Diese Gruppe gibt es nicht.');
