@@ -4,7 +4,6 @@
 // Einstellungen der IT (SSH-Schlüssel, VPN, WLAN, Update-Zertifikat) kommen aus /lokal.
 // Er nimmt keine Verbindungen an, sondern fragt alle 15 s mit dem Token BAU_TOKEN nach.
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as warten } from 'node:timers/promises';
@@ -14,10 +13,11 @@ const VERSION = process.env.BAU_VERSION ?? '';
 const AUSGABE = process.env.AUSGABE ?? '/ausgabe';
 const ABSTAND_MS = Number(process.env.BAU_ABSTAND_MS ?? 15_000);
 
+// Das Token kommt als Umgebungsvariable; das Startskript liest es aus dem Docker-Secret
+// (BAU_TOKEN_FILE), damit es nicht im Image oder in der Compose-Datei steht.
 function token() {
-  const datei = process.env.BAU_TOKEN_FILE;
-  const t = datei ? readFileSync(datei, 'utf8').trim() : (process.env.BAU_TOKEN ?? '');
-  if (!t) throw new Error('BAU_TOKEN oder BAU_TOKEN_FILE fehlt');
+  const t = process.env.BAU_TOKEN ?? '';
+  if (!t) throw new Error('BAU_TOKEN fehlt (Docker-Secret bau_token leer?)');
   return t;
 }
 

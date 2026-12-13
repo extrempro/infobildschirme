@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
 import { ssoLogin } from './helpers.ts';
@@ -9,7 +9,7 @@ import paket from '../../apps/server/package.json' with { type: 'json' };
 // Build from the admin UI (from 0.84.0). The test plays the build service: same token and
 // output folder as e2e/server/start.ts.
 const TOKEN = 'e2e-bau-token-nur-fuer-tests';
-const AUSGABE = join(tmpdir(), 'signage-e2e-bau');
+const AUSGABE = fileURLToPath(new URL('../.bau-ausgabe/', import.meta.url));
 const version = paket.version;
 
 test('IT startet einen Bau, der Bau-Dienst liefert den Stick, die IT lädt ihn herunter', async ({

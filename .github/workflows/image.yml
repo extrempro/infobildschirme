@@ -151,7 +151,7 @@ jobs:
           erster="${TAGS%% *}"
           tag="$IMAGE-bau:${erster##*:}"
           docker run --rm --entrypoint sh "$tag" -c \
-            'test -f /usr/local/lib/infobildschirme/bau-dienst.mjs && test -x /usr/local/bin/infobildschirme-bauen && test -f /src/os-image/build.sh && test ! -e /src/os-image/lokal && command -v mkosi'
+            'test -f /usr/local/lib/infobildschirme/bau-dienst.mjs && test -x /usr/local/bin/infobildschirme-bau-dienst && test -x /usr/local/bin/infobildschirme-bauen && test -f /src/os-image/build.sh && test ! -e /src/os-image/lokal && command -v mkosi'
 
       - name: Anmelden und hochladen
         if: github.event_name != 'pull_request'

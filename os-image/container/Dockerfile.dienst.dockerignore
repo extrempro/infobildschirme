@@ -23,3 +23,4 @@ os-image/installer/mkosi.output
 os-image/*.efi
 os-image/mkosi.cache
 os-image/mkosi.builddir
+e2e/.bau-ausgabe

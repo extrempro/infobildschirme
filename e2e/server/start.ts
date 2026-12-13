@@ -81,7 +81,7 @@ const zertifikate = await mkdtemp(join(tmpdir(), 'signage-e2e-zertifikate-'));
 const gatewayUrl = `wss://localhost:${gatewayPort}/v1/verbinden`;
 // Build from the admin UI (0.84.0): tests/bau.spec.ts plays the build service with this
 // token and writes its files to this folder (same names in the test).
-const bauAusgabe = join(tmpdir(), 'signage-e2e-bau');
+const bauAusgabe = fileURLToPath(new URL('../.bau-ausgabe/', import.meta.url));
 await rm(bauAusgabe, { recursive: true, force: true });
 await mkdir(bauAusgabe, { recursive: true });
 

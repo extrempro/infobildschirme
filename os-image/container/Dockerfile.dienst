@@ -16,6 +16,7 @@ RUN apt-get update \
 
 COPY os-image/container/bauen.sh /usr/local/bin/infobildschirme-bauen
 COPY os-image/container/bau-dienst.mjs /usr/local/lib/infobildschirme/bau-dienst.mjs
+COPY os-image/container/bau-dienst-starten.sh /usr/local/bin/infobildschirme-bau-dienst
 COPY . /src
 
 ARG BAU_VERSION=dev
@@ -25,4 +26,4 @@ ENV BAU_VERSION=$BAU_VERSION SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH
 
 # Läuft bewusst als root: mkosi braucht Root-Rechte für Partitionen und Dateieigentümer.
 # nosemgrep: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
-ENTRYPOINT ["node", "/usr/local/lib/infobildschirme/bau-dienst.mjs"]
+ENTRYPOINT ["/usr/local/bin/infobildschirme-bau-dienst"]
