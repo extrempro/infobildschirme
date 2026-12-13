@@ -5,6 +5,7 @@
   // zone in the preview opens its fields. Used for new pages and for saved ones.
   import { enhance } from '$app/forms';
   import LiveVorschau from '#lib/components/LiveVorschau.svelte';
+  import Geraet from '#lib/components/Geraet.svelte';
   import RasterBild from '#lib/components/RasterBild.svelte';
   import { flaeche, type Flaeche } from '#lib/lage.ts';
   import { toast } from '#lib/toast.svelte.ts';
@@ -666,12 +667,14 @@
         </div>
       {:else}
         <div class={`buehne buehne--${ausrichtung}`} bind:clientWidth={buehnenBreite}>
-          <LiveVorschau
-            id={entwurf}
-            {ausrichtung}
-            name={ausrichtung === 'quer' ? 'Entwurf, quer' : 'Entwurf, hochkant'}
-            quelle="entwurf"
-          />
+          <Geraet>
+            <LiveVorschau
+              id={entwurf}
+              {ausrichtung}
+              name={ausrichtung === 'quer' ? 'Entwurf, quer' : 'Entwurf, hochkant'}
+              quelle="entwurf"
+            />
+          </Geraet>
           {#each lagen as l, i (`${raster}-${ausrichtung}-${i}`)}
             <button
               type="button"
@@ -968,7 +971,7 @@
   .buehne,
   .leer {
     position: relative;
-    margin: 0 auto;
+    margin: var(--space-2) auto;
   }
   .buehne--hoch,
   .leer--hoch {

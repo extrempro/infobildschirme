@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Geraet from '#lib/components/Geraet.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { afterNavigate } from '$app/navigation';
@@ -74,13 +75,15 @@
     <div class="vorschauen">
       {#each data.formate as f (f)}
         <figure>
-          <div class={`vorschau vorschau--${f}`}>
-            <iframe
-              title={`Vorschau ${f === 'quer' ? 'Querformat' : 'Hochformat'}: ${p.name}`}
-              src={`/vorschau/playlist/${p.id}/${f}/index.html`}
-              tabindex="-1"
-            ></iframe>
-          </div>
+          <Geraet passend>
+            <div class={`vorschau vorschau--${f}`}>
+              <iframe
+                title={`Vorschau ${f === 'quer' ? 'Querformat' : 'Hochformat'}: ${p.name}`}
+                src={`/vorschau/playlist/${p.id}/${f}/index.html`}
+                tabindex="-1"
+              ></iframe>
+            </div>
+          </Geraet>
           <figcaption class="sg-meta">{f === 'quer' ? 'Querformat' : 'Hochformat'}</figcaption>
         </figure>
       {/each}

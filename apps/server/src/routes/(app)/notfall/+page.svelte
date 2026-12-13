@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Geraet from '#lib/components/Geraet.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { afterNavigate } from '$app/navigation';
@@ -69,8 +70,12 @@
   <h2 id="ausloesen-titel">Notfall auslösen</h2>
   {#if vorschau}
     <p>So erscheint die Meldung auf den Bildschirmen:</p>
-    <div class="vorschau" role="img" aria-label={`Vorschau der Meldung: ${vorschau.text}`}>
-      <p>{vorschau.text}</p>
+    <div class="vorschau-rahmen">
+      <Geraet>
+        <div class="vorschau" role="img" aria-label={`Vorschau der Meldung: ${vorschau.text}`}>
+          <p>{vorschau.text}</p>
+        </div>
+      </Geraet>
     </div>
     <div class="sg-notice sg-notice--warn abstand" role="status">
       <span>
@@ -243,9 +248,12 @@
   .einzug {
     margin-left: calc(20px + var(--space-2));
   }
+  .vorschau-rahmen {
+    max-width: 560px;
+    margin: var(--space-4) var(--space-2);
+  }
   .vorschau {
     aspect-ratio: 16 / 9;
-    max-width: 560px;
     background: var(--screen-emergency);
     color: var(--ink-inverse);
     border-radius: var(--radius-md);
@@ -253,7 +261,6 @@
     align-items: center;
     justify-content: center;
     padding: 5%;
-    margin: var(--space-3) 0;
   }
   .vorschau p {
     margin: 0;

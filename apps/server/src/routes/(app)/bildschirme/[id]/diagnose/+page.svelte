@@ -13,6 +13,7 @@
   import { dauerText } from '#lib/verlauf.ts';
   import { BILD_TEXT, START_GRUND } from '#lib/diagnose-text.ts';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
+  import Geraet from '#lib/components/Geraet.svelte';
   import {
     AB_AGENT,
     fehltGrund,
@@ -823,11 +824,15 @@
       <h2 id="shot-titel">Screenshot</h2>
       <p class="sg-meta">Was der Bildschirm tatsächlich zeigt.</p>
       {#if data.screenshot}
-        <img
-          class="screenshot"
-          src={`/bildschirme/${z.id}/diagnose/screenshot/${data.screenshot.id}`}
-          alt={`Screenshot von ${z.name}, ${datumZeit(data.screenshot.zeit)}`}
-        />
+        <div class="screenshot-rahmen">
+          <Geraet meldet={z.status === 'online' || z.status === 'warnung'}>
+            <img
+              class="screenshot"
+              src={`/bildschirme/${z.id}/diagnose/screenshot/${data.screenshot.id}`}
+              alt={`Screenshot von ${z.name}, ${datumZeit(data.screenshot.zeit)}`}
+            />
+          </Geraet>
+        </div>
         <p class="sg-meta">Aufgenommen {datumZeit(data.screenshot.zeit)} · 30 Tage gespeichert</p>
       {:else}
         <p class="sg-meta">Noch kein Screenshot.</p>
@@ -1123,13 +1128,14 @@
   .seite .karte {
     margin-bottom: 0;
   }
+  .screenshot-rahmen {
+    padding: var(--space-4) var(--space-2);
+  }
   .screenshot {
     display: block;
     width: 100%;
     height: auto;
-    border-radius: var(--radius-md);
     background: var(--preview-ground);
-    margin: var(--space-2) 0;
   }
   .logs {
     list-style: none;

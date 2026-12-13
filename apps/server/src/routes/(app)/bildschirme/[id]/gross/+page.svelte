@@ -174,11 +174,15 @@
       {/if}
     {:else}
       {#if data.screenshot}
-        <img
-          class={`rahmen rahmen--${b.ausrichtung} bild`}
-          src={`/bildschirme/${b.id}/diagnose/screenshot/${data.screenshot.id}`}
-          alt={`Screenshot von ${b.name}, ${datumZeit(data.screenshot.zeit)}`}
-        />
+        <div class={`kasten kasten--${b.ausrichtung} ist`}>
+          <Geraet gross meldet={b.status === 'online' || b.status === 'warnung'}>
+            <img
+              class={`rahmen rahmen--${b.ausrichtung} bild`}
+              src={`/bildschirme/${b.id}/diagnose/screenshot/${data.screenshot.id}`}
+              alt={`Screenshot von ${b.name}, ${datumZeit(data.screenshot.zeit)}`}
+            />
+          </Geraet>
+        </div>
         <p class="sg-meta">Ist: aufgenommen {datumZeit(data.screenshot.zeit)}</p>
       {:else}
         <div class="sg-notice sg-notice--info"><span>Noch kein Screenshot.</span></div>
@@ -360,6 +364,9 @@
   .bild {
     height: auto;
     object-fit: contain;
+  }
+  .ist {
+    padding: var(--space-3) 0 var(--space-4);
   }
   .rahmen iframe {
     position: absolute;

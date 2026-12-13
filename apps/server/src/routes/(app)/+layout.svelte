@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NeueVersion from '#lib/components/NeueVersion.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { page } from '$app/state';
   import Disclosure from '#lib/components/Disclosure.svelte';
@@ -265,6 +266,8 @@
     {@render children()}
   </main>
 {/if}
+
+<NeueVersion />
 
 <footer class="fuss">
   <p class="sg-meta">Infobildschirme {data.version}</p>
