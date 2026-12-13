@@ -14,6 +14,8 @@
     symbol,
     art = 'gefahr',
     warnung,
+    gesperrt = false,
+    fertig,
     children,
   }: {
     knopf: string;
@@ -30,6 +32,10 @@
     art?: 'gefahr' | 'normal';
     /** Warning shown above the buttons (from 0.82.0), e.g. depending on a choice in the dialog. */
     warnung?: string;
+    /** Opening button disabled (from 0.85.0), e.g. nothing in the selection can be deleted. */
+    gesperrt?: boolean;
+    /** Called with the result before the page updates (from 0.85.0), e.g. for a toast. */
+    fertig?: (r: { type: string; data?: Record<string, unknown> }) => void;
     children?: Snippet;
   } = $props();
 
@@ -48,7 +54,12 @@
     <Icon fuer={knopf} />
   </button>
 {:else}
-  <button type="button" class="sg-btn sg-btn--secondary" onclick={() => dialog?.showModal()}>
+  <button
+    type="button"
+    class="sg-btn sg-btn--secondary"
+    disabled={gesperrt}
+    onclick={() => dialog?.showModal()}
+  >
     <Icon fuer={knopf} />{knopf}
   </button>
 {/if}
@@ -60,8 +71,9 @@
     method="POST"
     {action}
     use:enhance={() =>
-      async ({ update }) => {
+      async ({ result, update }) => {
         dialog?.close();
+        fertig?.(result);
         await update();
       }}
   >

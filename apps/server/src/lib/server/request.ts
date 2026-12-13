@@ -31,6 +31,8 @@ export function isPublicPath(pathname: string): boolean {
 export const UPLOAD_PFAD = '/inhalte/medien/hochladen';
 /** Image update packages (Verwaltung › Updates), streamed like media uploads. */
 export const UPDATE_UPLOAD_PFAD = '/verwaltung/updates/hochladen';
+/** Replacing the file of a medium (from 0.85.0): /inhalte/medien/<uuid>/ersetzen. */
+const ERSETZEN_PFAD = /^\/inhalte\/medien\/[0-9a-f-]{36}\/ersetzen$/;
 const FORM_MAX_BYTES = 1024 * 1024;
 
 /** 413/411 for oversized or unsized bodies outside the upload (BODY_SIZE_LIMIT is raised for uploads). */
@@ -38,7 +40,8 @@ export function bodyPruefen(request: Request, path: string): Response | null {
   if (
     ['GET', 'HEAD', 'OPTIONS'].includes(request.method) ||
     path === UPLOAD_PFAD ||
-    path === UPDATE_UPLOAD_PFAD
+    path === UPDATE_UPLOAD_PFAD ||
+    ERSETZEN_PFAD.test(path)
   )
     return null;
   const laenge = request.headers.get('content-length');

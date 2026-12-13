@@ -50,6 +50,7 @@
 - IP-Adressen im Protokoll und in Sitzungen nur gekürzt
 - Verschlüsselte Sicherungen (GnuPG, AES-256, ab 0.30.0; Passphrase getrennt im Passwort-Tresor), Geheimnisse als Docker-Secrets; Kopie außer Haus nur verschlüsselt (Auftragsverarbeitung mit dem Hoster)
 - Abgelaufene Sitzungen und Anmeldeschritte werden stündlich gelöscht (`anmeldung.aufraeumen`)
+- Der **Bildnachweis** eines Mediums (ab 0.85.0, optional) kann den Namen einer Fotografin oder eines Fotografen enthalten. Er dient dem Nachweis der Nutzungsrechte (berechtigtes Interesse/Vertrag), ist nur für Berechtigte des Bereichs sichtbar, geht nicht auf die Bildschirme und wird mit dem Medium gelöscht. Wer ein Medium ersetzt, steht im Protokoll.
 - Hochgeladene Bilder werden neu kodiert; Metadaten (EXIF, z. B. Ort und Kamera) und bei Videos die Tonspur werden entfernt. Die Originale bleiben bis zum Löschen des Mediums in der Medienablage (für neue Zuschnitte)
 - „Ansicht als …“ (ab 0.65.0): Die IT sieht nur, was sie mit ihrer Rolle ohnehin sehen darf, aus Sicht eines Kontos (nur lesen, höchstens 30 Minuten, Beginn und Ende im Protokoll). Keine Einsicht in Zugangsdaten, Passkeys, zweite Faktoren oder Sitzungen des Kontos. Für die Vereinbarung mit dem Betriebsrat aufnehmen **[OFFEN]**
 - Keine Auswertung von Personen über Protokoll, Screenshots oder Logs (Vereinbarung mit dem Betriebsrat) **[OFFEN]**

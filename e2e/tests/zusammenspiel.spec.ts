@@ -52,11 +52,19 @@ interface AgentStatus {
 
 async function hochladen(page: Page, datei: string, name: string): Promise<void> {
   await page.goto('/inhalte/medien');
+  const oeffnen = page.getByRole('button', { name: 'Dateien hochladen' });
+  if ((await oeffnen.getAttribute('aria-expanded')) !== 'true') await oeffnen.click();
   await page.getByLabel('Dateien auswählen').setInputFiles(einzelstueck(datei));
   await page.getByLabel(`Name für „${datei}“`).fill(name);
   await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
-  await page.getByRole('button', { name: 'Hochladen' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(name) }).getByText('Fertig')).toBeVisible({
+  await page.getByRole('button', { name: 'Hochladen', exact: true }).click();
+  await expect(
+    page
+      .getByRole('list', { name: 'Medien' })
+      .getByRole('listitem')
+      .filter({ hasText: name })
+      .getByText('Unbenutzt'),
+  ).toBeVisible({
     timeout: 30_000,
   });
 }

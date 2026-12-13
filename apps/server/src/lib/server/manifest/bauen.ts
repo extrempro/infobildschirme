@@ -350,6 +350,9 @@ export async function bestandLaden(
             d.groesse::text AS groesse, d.dauer_ms AS datei_dauer_ms
        FROM playlist_folien pf
        JOIN folien f ON f.id = pf.folie_id
+       -- from 0.85.0: media past „nutzbar bis“ are left out (spec 17)
+       JOIN medien m ON m.id = f.medium_id
+            AND (m.nutzbar_bis IS NULL OR m.nutzbar_bis >= (now() AT TIME ZONE '${ZEITZONE}')::date)
        JOIN medien_varianten v ON v.medium_id = f.medium_id AND v.art IN ('quer', 'hoch')
        JOIN dateien d ON d.sha256 = v.sha256
       WHERE pf.playlist_id = ANY ($1::uuid[])
@@ -452,17 +455,20 @@ export async function kampagnenLaden(pool: Pool): Promise<KampagneZeile[]> {
                                       'art', m.art, 'dauer_ms', d.dauer_ms)
                FROM medien m JOIN medien_varianten v ON v.medium_id = m.id AND v.art = 'quer'
                JOIN dateien d ON d.sha256 = v.sha256
-              WHERE m.id = k.quer_medium_id AND m.status = 'fertig') AS quer,
+              WHERE m.id = k.quer_medium_id AND m.status = 'fertig'
+                AND (m.nutzbar_bis IS NULL OR m.nutzbar_bis >= (now() AT TIME ZONE '${ZEITZONE}')::date)) AS quer,
             (SELECT json_build_object('sha256', d.sha256, 'groesse', d.groesse, 'mime', d.mime,
                                       'art', m.art, 'dauer_ms', d.dauer_ms)
                FROM medien m JOIN medien_varianten v ON v.medium_id = m.id AND v.art = 'hoch'
                JOIN dateien d ON d.sha256 = v.sha256
-              WHERE m.id = k.quer_medium_id AND m.status = 'fertig') AS quer_hoch,
+              WHERE m.id = k.quer_medium_id AND m.status = 'fertig'
+                AND (m.nutzbar_bis IS NULL OR m.nutzbar_bis >= (now() AT TIME ZONE '${ZEITZONE}')::date)) AS quer_hoch,
             (SELECT json_build_object('sha256', d.sha256, 'groesse', d.groesse, 'mime', d.mime,
                                       'art', m.art, 'dauer_ms', d.dauer_ms)
                FROM medien m JOIN medien_varianten v ON v.medium_id = m.id AND v.art = 'hoch'
                JOIN dateien d ON d.sha256 = v.sha256
-              WHERE m.id = k.hoch_medium_id AND m.status = 'fertig') AS hoch,
+              WHERE m.id = k.hoch_medium_id AND m.status = 'fertig'
+                AND (m.nutzbar_bis IS NULL OR m.nutzbar_bis >= (now() AT TIME ZONE '${ZEITZONE}')::date)) AS hoch,
             coalesce((SELECT json_agg(json_build_object(
                                 'beginn', to_char(t.beginn AT TIME ZONE 'UTC', ${UTC_ISO}),
                                 'terminart', t.terminart, 'kartenstatus', t.kartenstatus)

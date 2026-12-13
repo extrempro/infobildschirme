@@ -11,6 +11,12 @@ import {
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
 import { umzugAktion, umzugDaten } from '#lib/server/umzug-seite.ts';
+import {
+  dateiFakten,
+  medienHinweise,
+  mediumVerwendung,
+  zuschnitt,
+} from '#lib/server/medien-liste.ts';
 
 function id(params: { id: string }): string {
   if (!z.uuid().safeParse(params.id).success) error(404, 'Dieses Medium gibt es nicht.');
@@ -19,8 +25,13 @@ function id(params: { id: string }): string {
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   const a = requireRight(locals, 'inhalte');
-  const m = await mitInhaltsKontext(a, (c) => getMedium(c, id(params)));
-  if (!m) error(404, 'Dieses Medium gibt es nicht.');
+  const [m, verwendung, datei] = await mitInhaltsKontext(a, async (c) => [
+    await getMedium(c, id(params)),
+    await mediumVerwendung(c, id(params)),
+    await dateiFakten(c, id(params)),
+  ]);
+  if (!m || !datei) error(404, 'Dieses Medium gibt es nicht.');
+  const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   return {
     umzug: await umzugDaten(a, 'medium', m.id, m.bereich_id),
     medium: {
@@ -41,7 +52,29 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       dauer_ms: m.dauer_ms,
       playlists: m.playlists,
       erstellt_am: m.erstellt_am.toISOString(),
+      nachweis: datei.nachweis,
+      nutzbar_bis: datei.nutzbar_bis,
     },
+    // from 0.85.0: where it is used, file facts, crops and hints
+    verwendung,
+    datei: {
+      mime: datei.mime,
+      groesse: datei.groesse,
+      breite: datei.breite,
+      hoehe: datei.hoehe,
+      sha256: datei.sha256,
+      erstellt_von: datei.erstellt_von,
+      varianten: datei.varianten,
+    },
+    zuschnitt:
+      datei.breite && datei.hoehe && m.art === 'bild'
+        ? {
+            quer: zuschnitt(datei.breite, datei.hoehe, 'quer'),
+            hoch: zuschnitt(datei.breite, datei.hoehe, 'hoch'),
+          }
+        : null,
+    hinweise: medienHinweise(m, datei, heute),
+    heute,
   };
 };
 
@@ -55,8 +88,47 @@ const schema = z.object({
   fokus_x: prozent.optional(),
   fokus_y: prozent.optional(),
 });
+// Angaben (from 0.85.0): credit and „usable until“, both optional
+const angabenSchema = z.object({
+  name: z.string().trim().min(1, 'Gib einen Namen ein.').max(120, 'Der Name ist zu lang.'),
+  nachweis: z.string().trim().max(200, 'Der Bildnachweis darf höchstens 200 Zeichen haben.'),
+  nutzbar_bis: z.union([z.literal(''), z.iso.date({ error: 'Gib ein gültiges Datum ein.' })]),
+});
 
 export const actions: Actions = {
+  angaben: async (event) => {
+    const a = requireRight(event.locals, 'inhalte');
+    const f = await event.request.formData();
+    const parsed = angabenSchema.safeParse({
+      name: f.get('name') ?? '',
+      nachweis: f.get('nachweis') ?? '',
+      nutzbar_bis: f.get('nutzbar_bis') ?? '',
+    });
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return fail(400, {
+        feld: String(issue?.path[0] ?? ''),
+        fehler: issue?.message ?? 'Eingabe prüfen.',
+      });
+    }
+    const { name, nachweis, nutzbar_bis } = parsed.data;
+    try {
+      await mitInhaltsKontext(a, (c) =>
+        updateMedium(
+          c,
+          id(event.params),
+          { name, nachweis, nutzbarBis: nutzbar_bis || null },
+          handelnd(a),
+          clientIp(event),
+        ),
+      );
+    } catch (err) {
+      if (err instanceof InhaltFehler) return fail(400, { feld: '', fehler: err.message });
+      throw err;
+    }
+    return { toast: 'Gespeichert.' };
+  },
+
   speichern: async (event) => {
     const a = requireRight(event.locals, 'inhalte');
     const raw = Object.fromEntries(await event.request.formData());

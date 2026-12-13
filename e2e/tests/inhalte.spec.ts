@@ -13,20 +13,30 @@ async function gruppeAnlegen(page: Page, project: string): Promise<string> {
   return gruppe;
 }
 
+/** Opens the upload area (from 0.85.0 behind „Dateien hochladen“ in the title bar). */
+async function uploadOeffnen(page: Page): Promise<void> {
+  const knopf = page.getByRole('button', { name: 'Dateien hochladen' });
+  if ((await knopf.getAttribute('aria-expanded')) !== 'true') await knopf.click();
+}
+
 async function hochladen(page: Page, datei: string, name: string): Promise<void> {
+  await uploadOeffnen(page);
   await page.getByLabel('Dateien auswählen').setInputFiles(einzelstueck(datei));
   // The name is prefilled from the file name and can be changed.
   const feld = page.getByLabel(`Name für „${datei}“`);
   await expect(feld).toHaveValue(datei.replace('.png', ''));
   await feld.fill(name);
-  await page.getByRole('button', { name: 'Hochladen' }).click();
+  await page.getByRole('button', { name: 'Hochladen', exact: true }).click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Hochgeladen. Die Datei wird jetzt umgerechnet.' }),
   ).toBeVisible();
-  const zeile = page.getByRole('row', { name: new RegExp(name) });
-  await expect(zeile).toBeVisible();
+  const kachel = page
+    .getByRole('list', { name: 'Medien' })
+    .getByRole('listitem')
+    .filter({ hasText: name });
+  await expect(kachel).toBeVisible();
   // The worker converts the image; the list refreshes on its own.
-  await expect(zeile.getByText('Fertig')).toBeVisible({ timeout: 30_000 });
+  await expect(kachel.getByText('Unbenutzt')).toBeVisible({ timeout: 30_000 });
 }
 
 test.describe('Inhalte und Zeitpläne', () => {
@@ -51,12 +61,45 @@ test.describe('Inhalte und Zeitpläne', () => {
     // Medium: focal point and both crops
     await page.getByRole('link', { name: a }).click();
     await expect(page.getByRole('heading', { level: 1, name: a })).toBeVisible();
+    // from 0.85.0: one format at a time in the display frame, focal point as third view
     await expect(page.getByRole('img', { name: `${a}, Querformat` })).toBeVisible();
+    await expect(page.getByText('Querformat · 1920 × 1080 Pixel', { exact: true })).toBeVisible();
+    const ansicht = page.getByRole('group', { name: 'Ansicht' });
+    await ansicht.getByRole('button', { name: 'Hochformat' }).click();
     await expect(page.getByRole('img', { name: `${a}, Hochformat` })).toBeVisible();
-    await expect(page.getByText('Querformat · 1920 × 1080 Pixel')).toBeVisible();
+    await expect(page.getByText(/links und rechts fallen zusammen \d+ % weg/)).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await ansicht.getByRole('button', { name: 'Fokuspunkt' }).click();
     await page.getByLabel('Fokus von links (%)').fill('30');
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('button', { name: 'Fokuspunkt speichern' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Gespeichert.' })).toBeVisible();
+    // credit and „usable until“, file facts, usage, original
+    await page.getByLabel(/Bildnachweis/).fill('Foto: [Name]');
+    await page.getByLabel(/Nutzbar bis/).fill('2030-01-31');
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Gespeichert.' })).toBeVisible();
+    await expect(page.getByLabel(/Bildnachweis/)).toHaveValue('Foto: [Name]');
+    await expect(page.getByLabel(/Nutzbar bis/)).toHaveValue('2030-01-31');
+    // unsaved credit: leaving asks
+    await page.getByLabel(/Bildnachweis/).fill('Foto: geändert');
+    await page
+      .getByRole('navigation', { name: 'Pfad' })
+      .getByRole('link', { name: 'Medien' })
+      .click();
+    const verlassen = page.getByRole('dialog', { name: 'Seite verlassen?' });
+    await verlassen.getByRole('button', { name: 'Bleiben' }).click();
+    await expect(page.getByLabel(/Bildnachweis/)).toHaveValue('Foto: geändert');
+    await page.getByLabel(/Bildnachweis/).fill('Foto: [Name]');
+    const datei = page.getByRole('region', { name: 'Datei' });
+    await expect(datei).toContainText('PNG · 1920 × 1080 Pixel');
+    await expect(page.getByRole('region', { name: /Verwendet in/ })).toContainText(
+      'Nirgends verwendet.',
+    );
+    const [original] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('link', { name: 'Original herunterladen' }).click(),
+    ]);
+    expect(original.suggestedFilename()).toBe(`${a}.png`);
     await expectNoSeriousA11yViolations(page);
 
     // Playlist
@@ -511,6 +554,7 @@ test.describe('Inhalte und Zeitpläne', () => {
   test('mehrere Dateien auf einmal, mit Hinweisen vor dem Hochladen', async ({ page }) => {
     await ssoLogin(page, 'redaktion');
     await page.goto('/inhalte/medien');
+    await uploadOeffnen(page);
     const motivA = einzelstueck('motiv-a.png');
     await page.getByLabel('Dateien auswählen').setInputFiles([motivA, einzelstueck('motiv-b.png')]);
     const liste = page.getByRole('list', { name: 'Ausgewählte Dateien' });
@@ -543,35 +587,92 @@ test.describe('Inhalte und Zeitpläne', () => {
       page.getByRole('status').filter({ hasText: '2 Dateien hochgeladen.' }),
     ).toBeVisible();
     await expect(liste).toHaveCount(0);
-    await expect(page.getByRole('row', { name: new RegExp(a) })).toBeVisible();
-    await expect(page.getByRole('row', { name: new RegExp(b) })).toBeVisible();
+    const kacheln = page.getByRole('list', { name: 'Medien' }).getByRole('listitem');
+    await expect(kacheln.filter({ hasText: a })).toBeVisible();
+    await expect(kacheln.filter({ hasText: b })).toBeVisible();
 
     // The same file again: recognised before the upload, with a link to the medium
+    await uploadOeffnen(page);
     await page.getByLabel('Dateien auswählen').setInputFiles(motivA);
     const zeile = liste.getByRole('listitem');
     await expect(zeile).toContainText('Schon vorhanden als');
     await expect(zeile.getByRole('link', { name: `„${a}“` })).toBeVisible();
-    await page.getByRole('button', { name: 'Hochladen' }).click();
+    await page.getByRole('button', { name: 'Hochladen', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Wähle mindestens eine Datei aus.');
     await expectNoSeriousA11yViolations(page);
+  });
+
+  test('Medien-Übersicht: Suche, Filter, Liste und Sammelaktion Löschen', async ({ page }) => {
+    await ssoLogin(page, 'redaktion');
+    const tag = rand();
+    const a = `Suchbild A ${tag}`;
+    const b = `Suchbild B ${tag}`;
+    await page.goto('/inhalte/medien');
+    await hochladen(page, 'motiv-a.png', a);
+    await hochladen(page, 'motiv-b.png', b);
+    // the upload area closes again after a reload
+    await page.goto('/inhalte/medien');
+    await expect(page.getByRole('button', { name: 'Dateien hochladen' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await page.getByLabel('Name oder Kürzel suchen').fill(tag);
+    await expect(page).toHaveURL(new RegExp(`q=${tag}`));
+    const kacheln = page.getByRole('list', { name: 'Medien' }).getByRole('listitem');
+    await expect(kacheln).toHaveCount(2);
+    await expect(page.getByText(`2 von`)).toBeVisible();
+    await page
+      .getByRole('navigation', { name: 'Medien filtern' })
+      .getByRole('link', { name: /Videos/ })
+      .click();
+    await expect(page.getByText('Keine Medien für diese Auswahl.')).toBeVisible();
+    await page
+      .getByRole('navigation', { name: 'Medien filtern' })
+      .getByRole('link', { name: /Unbenutzt/ })
+      .click();
+    await expect(kacheln).toHaveCount(2);
+    // click anywhere on the tile opens the medium
+    await kacheln.filter({ hasText: a }).locator('.nutzung').click();
+    await expect(page.getByRole('heading', { level: 1, name: a })).toBeVisible();
+    await page.goBack();
+
+    await page
+      .getByRole('navigation', { name: 'Ansicht' })
+      .getByRole('link', { name: 'Liste' })
+      .click();
+    await expect(page.getByRole('row', { name: new RegExp(a) })).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await page.getByLabel(`${a} auswählen`).check();
+    await page.getByLabel(`${b} auswählen`).check();
+    const sammel = page.getByRole('group', { name: 'Sammelaktion' });
+    await expect(sammel).toContainText('2 ausgewählt');
+    await expectNoSeriousA11yViolations(page);
+    await sammel.getByRole('button', { name: '2 löschen' }).click();
+    await page
+      .getByRole('dialog', { name: /löschen\?/ })
+      .getByRole('button', { name: /löschen/i })
+      .click();
+    await expect(page.getByRole('status').filter({ hasText: /2 Medien gelöscht/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: new RegExp(a) })).toHaveCount(0);
   });
 
   test('Upload lehnt Dateien ab, die kein Bild und kein Video sind', async ({ page }) => {
     await ssoLogin(page, 'redaktion');
     await page.goto('/inhalte/medien');
+    await uploadOeffnen(page);
     await page.getByLabel('Dateien auswählen').setInputFiles({
       name: 'notiz.png',
       mimeType: 'image/png',
       buffer: Buffer.from('Das ist nur Text, kein Bild.'),
     });
-    await page.getByRole('button', { name: 'Hochladen' }).click();
+    await page.getByRole('button', { name: 'Hochladen', exact: true }).click();
     const eintrag = page.getByRole('list', { name: 'Ausgewählte Dateien' }).getByRole('listitem');
     await expect(eintrag).toContainText('Fehler: Nur Bilder (JPEG, PNG, WebP) und Videos');
     await expectNoSeriousA11yViolations(page);
     // removed from the list, nothing left to upload
     await eintrag.getByRole('button', { name: '„notiz.png“ entfernen' }).click();
     await expect(eintrag).toHaveCount(0);
-    await page.getByRole('button', { name: 'Hochladen' }).click();
+    await page.getByRole('button', { name: 'Hochladen', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Wähle mindestens eine Datei aus.');
   });
 

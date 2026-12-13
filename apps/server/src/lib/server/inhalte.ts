@@ -224,12 +224,26 @@ async function mediumZeile(c: PoolClient, id: string) {
 export async function updateMedium(
   c: PoolClient,
   id: string,
-  e: { name: string; fokus?: { x: number; y: number } },
+  e: {
+    name: string;
+    fokus?: { x: number; y: number };
+    /** From 0.85.0: credit and „usable until“ (YYYY-MM-DD); undefined = unchanged. */
+    nachweis?: string | null;
+    nutzbarBis?: string | null;
+  },
   von: Handelnd,
   ip: string | null,
 ): Promise<void> {
   const m = await mediumZeile(c, id);
   const name = namePruefen(e.name, 120);
+  const nachweis = e.nachweis?.trim().replace(/\s+/g, ' ') || null;
+  if (nachweis && nachweis.length > 200) {
+    throw new InhaltFehler('Der Bildnachweis darf höchstens 200 Zeichen haben.');
+  }
+  if (e.nutzbarBis && !/^\d{4}-\d{2}-\d{2}$/.test(e.nutzbarBis)) {
+    throw new InhaltFehler('Gib ein Datum ein, bis zu dem das Medium genutzt werden darf.');
+  }
+  const angaben = e.nachweis !== undefined || e.nutzbarBis !== undefined;
   const fokus = m.art === 'bild' ? e.fokus : undefined;
   if (fokus && ![fokus.x, fokus.y].every((v) => Number.isFinite(v) && v >= 0 && v <= 1)) {
     throw new InhaltFehler('Der Fokuspunkt muss zwischen 0 und 100 % liegen.');
@@ -244,6 +258,13 @@ export async function updateMedium(
       WHERE id = $1`,
     [id, name, fokus?.x ?? null, fokus?.y ?? null],
   );
+  if (angaben) {
+    await c.query('UPDATE medien SET nachweis = $2, nutzbar_bis = $3::date WHERE id = $1', [
+      id,
+      nachweis,
+      e.nutzbarBis || null,
+    ]);
+  }
   await writeAudit(c, {
     benutzer: von,
     bereichId: m.bereich_id,
@@ -251,9 +272,72 @@ export async function updateMedium(
     aktion: 'medium_geaendert',
     objekt: medienKuerzel(m.nummer),
     ergebnis: 'ok',
-    details: { name, ...(fokus ? { fokus } : {}) },
+    details: {
+      name,
+      ...(fokus ? { fokus } : {}),
+      ...(angaben ? { nachweis, nutzbar_bis: e.nutzbarBis || null } : {}),
+    },
     ip,
   });
+}
+
+/**
+ * Replaces the file of a medium (from 0.85.0): same kind only, usages stay; the worker makes
+ * new versions (status „neu“), the focal point goes back to the middle.
+ */
+export async function mediumErsetzen(
+  c: PoolClient,
+  id: string,
+  datei: { sha256: string; mime: string; groesse: number; art: 'bild' | 'video' },
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const m = await mediumZeile(c, id);
+  if (m.art !== datei.art) {
+    throw new InhaltFehler(
+      m.art === 'bild'
+        ? 'Ein Bild lässt sich nur durch ein Bild ersetzen.'
+        : 'Ein Video lässt sich nur durch ein Video ersetzen.',
+    );
+  }
+  const r = await c.query<{ original: string }>('SELECT original FROM medien WHERE id = $1', [id]);
+  if (r.rows[0]?.original === datei.sha256) {
+    throw new InhaltFehler('Das ist dieselbe Datei wie bisher.');
+  }
+  await c.query(
+    `INSERT INTO dateien (sha256, mime, groesse) VALUES ($1, $2, $3) ON CONFLICT (sha256) DO NOTHING`,
+    [datei.sha256, datei.mime, datei.groesse],
+  );
+  await c.query(
+    `UPDATE medien SET original = $2, status = 'neu', fehler = NULL, fokus_x = 0.5, fokus_y = 0.5,
+            geaendert_am = now()
+      WHERE id = $1`,
+    [id, datei.sha256],
+  );
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: m.bereich_id,
+    modul: 'inhalte',
+    aktion: 'medium_ersetzt',
+    objekt: medienKuerzel(m.nummer),
+    ergebnis: 'ok',
+    details: { name: m.name, groesse: datei.groesse },
+    ip,
+  });
+}
+
+/** Original file of a medium (download for the editors, from 0.85.0). */
+export async function originalDatei(
+  c: PoolClient,
+  id: string,
+): Promise<{ sha256: string; mime: string; groesse: number; name: string } | null> {
+  const r = await c.query<{ sha256: string; mime: string; groesse: string; name: string }>(
+    `SELECT d.sha256, d.mime, d.groesse::text, m.name FROM medien m
+       JOIN dateien d ON d.sha256 = m.original WHERE m.id = $1`,
+    [id],
+  );
+  const z = r.rows[0];
+  return z ? { ...z, groesse: Number(z.groesse) } : null;
 }
 
 export async function deleteMedium(
@@ -285,6 +369,13 @@ export async function deleteMedium(
   if (s.rows.length > 0) {
     const namen = s.rows.map((r) => `„${r.name}“`).join(', ');
     throw new InhaltFehler(`Das Medium steht auf der Seite ${namen}. Ersetze es dort zuerst.`);
+  }
+  const k = await c.query(
+    'SELECT 1 FROM kampagnen WHERE $1 IN (quer_medium_id, hoch_medium_id) LIMIT 1',
+    [id],
+  );
+  if (k.rowCount) {
+    throw new InhaltFehler('Das Medium gehört zu einer Kampagne. Wähle dort zuerst ein anderes.');
   }
   await c.query('DELETE FROM folien WHERE medium_id = $1', [id]);
   await c.query('DELETE FROM medien WHERE id = $1', [id]);

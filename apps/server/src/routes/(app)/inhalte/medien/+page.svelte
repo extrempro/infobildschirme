@@ -1,18 +1,15 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import { schutz } from '#lib/verlassen.svelte.ts';
-  import { zeilenLinks } from '#lib/zeilen.ts';
+  import { kartenLinks, zeilenLinks } from '#lib/zeilen.ts';
+  import { enhance } from '$app/forms';
+  import { goto } from '$app/navigation';
   import { invalidateAll, afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { onDestroy } from 'svelte';
-  import {
-    ART_KLASSE,
-    ART_TEXT,
-    MEDIEN_STATUS,
-    datumText,
-    dauerText,
-    nameAusDatei,
-  } from '#lib/inhalte-text.ts';
+  import { SvelteURLSearchParams } from 'svelte/reactivity';
+  import { ART_KLASSE, ART_TEXT, datumText, dauerText, nameAusDatei } from '#lib/inhalte-text.ts';
   import {
     ANNAHME,
     VIDEO_HINWEIS,
@@ -29,6 +26,100 @@
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
+
+  // Overview (from 0.85.0): search, filters, sorting and paging live in the address.
+  const FILTER = [
+    ['alle', 'Alle'],
+    ['bilder', 'Bilder'],
+    ['videos', 'Videos'],
+    ['unbenutzt', 'Unbenutzt'],
+    ['pruefen', 'In Arbeit / Fehler'],
+  ] as const;
+  const SORTIERUNG = [
+    ['neu', 'Neueste zuerst'],
+    ['name', 'Name A–Z'],
+    ['groesse', 'Größte zuerst'],
+    ['verwendet', 'Meist verwendet'],
+  ] as const;
+  const ANSICHTEN = [
+    ['raster', 'Raster'],
+    ['liste', 'Liste'],
+  ] as const;
+  // open while nothing is there yet or files are chosen (from 0.85.0 behind a button)
+  let hochladenOffen = $state(false);
+  $effect(() => {
+    if (data.gesamt === 0 || liste.length > 0) hochladenOffen = true;
+  });
+  const zahl = (n: number) => n.toLocaleString('de-DE');
+  function link(neu: Record<string, string | null>): string {
+    const p = new SvelteURLSearchParams(page.url.searchParams.toString());
+    for (const [k, v] of Object.entries(neu)) {
+      if (v === null || v === '') p.delete(k);
+      else p.set(k, v);
+    }
+    const q = p.toString();
+    return q ? `?${q}` : page.url.pathname;
+  }
+  let suchTakt: ReturnType<typeof setTimeout> | undefined;
+  function suchen(e: Event) {
+    const wert = (e.currentTarget as HTMLInputElement).value;
+    clearTimeout(suchTakt);
+    suchTakt = setTimeout(() => {
+      void goto(link({ q: wert, anzahl: null }), { reset: false, replace: true });
+    }, 300);
+  }
+  function sortieren(e: Event) {
+    void goto(link({ sort: (e.currentTarget as HTMLSelectElement).value }), { reset: false });
+  }
+  let auswahl = $state<string[]>([]);
+  const umschalten = (id: string) => {
+    auswahl = auswahl.includes(id) ? auswahl.filter((x) => x !== id) : [...auswahl, id];
+  };
+  const unbenutztGewaehlt = $derived(
+    data.medien.filter((m) => auswahl.includes(m.id) && m.verwendet === 0).length,
+  );
+  function sammelErgebnis(result: { type: string; data?: Record<string, unknown> }) {
+    if (result.type === 'success') {
+      const d = result.data as { toast?: string; bleiben?: string[] } | undefined;
+      if (d?.toast) toast.show(d.toast);
+      auswahl = d?.bleiben ?? [];
+    } else if (result.type === 'failure') {
+      const d = result.data as { fehler?: string } | undefined;
+      if (d?.fehler) toast.show(d.fehler);
+    }
+  }
+  const sammelFertig =
+    () =>
+    async ({
+      result,
+      update,
+    }: {
+      result: { type: string; data?: Record<string, unknown> };
+      update: () => Promise<void>;
+    }) => {
+      sammelErgebnis(result);
+      await update();
+    };
+  function nutzung(m: PageData['medien'][number]): { text: string; ton: string } {
+    if (m.status === 'fehler') return { text: 'Fehler beim Umrechnen', ton: 'fehler' };
+    if (m.status === 'neu' || m.status === 'in_arbeit')
+      return { text: 'Wird umgerechnet …', ton: 'arbeit' };
+    if (m.nutzbar_bis && m.nutzbar_bis < heute)
+      return { text: 'Nutzbar-Datum vorbei', ton: 'fehler' };
+    if (m.verwendet === 0) return { text: 'Unbenutzt', ton: 'leer' };
+    return {
+      text: `${m.verwendet} ${m.verwendet === 1 ? 'Verwendung' : 'Verwendungen'}`,
+      ton: 'gut',
+    };
+  }
+  const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  function formatText(m: PageData['medien'][number]): string {
+    const px = m.breite && m.hoehe ? `${m.breite} × ${m.hoehe}` : '';
+    const f = [m.querformat ? 'quer' : '', m.hochformat ? 'hoch' : '']
+      .filter(Boolean)
+      .join(' und ');
+    return [px, f].filter(Boolean).join(' · ') || '–';
+  }
 
   afterNavigate(() => {
     if (page.url.searchParams.has('geloescht')) toast.show('Medium gelöscht.');
@@ -308,10 +399,28 @@
   <title>Medien – Inhalte – Infobildschirme</title>
 </svelte:head>
 
-<h1>Medien</h1>
+<div class="kopfzeile">
+  <h1>Medien</h1>
+  <span class="sg-meta">
+    {data.gesamt === 1 ? '1 Medium' : `${zahl(data.gesamt)} Medien`} · {groesseText(data.bytes)}
+  </span>
+  {#if data.bereiche.length > 0 && data.eingerichtet}
+    <div class="sg-titel-knoepfe">
+      <button
+        type="button"
+        class="sg-btn sg-btn--primary"
+        aria-expanded={hochladenOffen}
+        aria-controls="hochladen"
+        onclick={() => (hochladenOffen = !hochladenOffen)}
+      >
+        <Icon fuer="Hochladen" />Dateien hochladen
+      </button>
+    </div>
+  {/if}
+</div>
 <p class="einleitung">
-  Bilder und Videos für Playlists. Bilder werden quer und hoch zugeschnitten, Videos ohne Ton
-  umgerechnet.
+  Bilder und Videos für Playlists, Seiten und Kampagnen. Bilder werden quer und hoch zugeschnitten,
+  Videos ohne Ton umgerechnet.
 </p>
 
 {#if data.bereiche.length === 0}
@@ -323,7 +432,7 @@
     <span>Die Medienablage ist noch nicht eingerichtet. Wende dich an die IT.</span>
   </div>
 {:else}
-  <section class="karte" aria-labelledby="hochladen-titel">
+  <section class="karte" id="hochladen" aria-labelledby="hochladen-titel" hidden={!hochladenOffen}>
     <h2 id="hochladen-titel">Hochladen</h2>
     <form onsubmit={hochladen} novalidate>
       <div
@@ -496,59 +605,223 @@
 
 <div class="vh" role="status">{inArbeit ? 'Medien werden umgerechnet.' : ''}</div>
 
+<section class="karte leiste" aria-label="Suchen und filtern">
+  <form method="GET" class="suche" data-sveltekit-keepfocus data-ohne-schutz>
+    <label class="vh" for="medien-suche">Name oder Kürzel suchen</label>
+    <input
+      class="sg-field__input"
+      id="medien-suche"
+      type="search"
+      name="q"
+      placeholder="Name oder Kürzel suchen"
+      value={data.suche.q}
+      oninput={suchen}
+    />
+    {#each [['filter', data.suche.filter], ['sort', data.suche.sort], ['ansicht', data.suche.ansicht]] as [k, v] (k)}
+      <input type="hidden" name={k} value={v} />
+    {/each}
+    <button class="sg-btn sg-btn--secondary vh-schmal"><Icon fuer="Suchen" />Suchen</button>
+  </form>
+  <nav class="filter" aria-label="Medien filtern">
+    {#each FILTER as [wert, text] (wert)}
+      <a
+        class="sg-pill"
+        href={link({ filter: wert, anzahl: null })}
+        aria-current={data.suche.filter === wert ? 'page' : undefined}
+        data-sveltekit-noscroll
+      >
+        {text} <span class="sg-pill__count">{zahl(data.anzahl[wert])}</span>
+      </a>
+    {/each}
+  </nav>
+  <div class="sg-field sortierung">
+    <label class="sg-field__label" for="medien-sort">Sortieren</label>
+    <select class="sg-field__input" id="medien-sort" value={data.suche.sort} onchange={sortieren}>
+      {#each SORTIERUNG as [wert, text] (wert)}<option value={wert}>{text}</option>{/each}
+    </select>
+  </div>
+  <nav class="ansicht" aria-label="Ansicht">
+    {#each ANSICHTEN as [wert, text] (wert)}
+      <a
+        class="sg-pill"
+        href={link({ ansicht: wert })}
+        aria-current={data.suche.ansicht === wert ? 'page' : undefined}
+        data-sveltekit-noscroll
+      >
+        <Icon name={wert === 'raster' ? 'grid' : 'list'} />{text}
+      </a>
+    {/each}
+  </nav>
+</section>
+
+{#if auswahl.length > 0}
+  <div class="sammel" role="group" aria-label="Sammelaktion">
+    <strong>{auswahl.length} ausgewählt</strong>
+    <Bestaetigen
+      knopf={`${unbenutztGewaehlt} löschen`}
+      titel={unbenutztGewaehlt === 1 ? '1 Medium löschen?' : `${unbenutztGewaehlt} Medien löschen?`}
+      text={`Gelöscht werden nur Medien, die nirgends verwendet werden${
+        auswahl.length > unbenutztGewaehlt
+          ? ` – ${auswahl.length - unbenutztGewaehlt} der Auswahl bleiben`
+          : ''
+      }. Das lässt sich nicht rückgängig machen.`}
+      bestaetigen="Löschen"
+      action="?/loeschen"
+      gesperrt={unbenutztGewaehlt === 0}
+      fertig={sammelErgebnis}
+    >
+      {#each auswahl as id (id)}<input type="hidden" name="medium" value={id} />{/each}
+    </Bestaetigen>
+    {#if data.zielBereiche.length > 1}
+      <form
+        method="POST"
+        action="?/bereich"
+        class="bereich-form"
+        use:enhance={sammelFertig}
+        data-ohne-schutz
+      >
+        {#each auswahl as id (id)}<input type="hidden" name="medium" value={id} />{/each}
+        <label class="vh" for="sammel-ziel">Zielbereich</label>
+        <select class="sg-field__input" id="sammel-ziel" name="ziel">
+          {#each data.zielBereiche as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
+        </select>
+        <button class="sg-btn sg-btn--secondary" name="wie" value="kopieren">
+          <Icon fuer="Kopieren" />Kopieren
+        </button>
+        <button class="sg-btn sg-btn--secondary" name="wie" value="verschieben">
+          <Icon fuer="Verschieben" />Verschieben
+        </button>
+      </form>
+    {/if}
+    <button type="button" class="sg-btn sg-btn--ghost" onclick={() => (auswahl = [])}>
+      <Icon fuer="Auswahl aufheben" />Auswahl aufheben
+    </button>
+    <span class="sg-meta sammel-hinweis">
+      Gelöscht werden nur Medien, die nirgends verwendet werden.
+    </span>
+  </div>
+{/if}
+
+<p class="sg-meta treffer" role="status">
+  {zahl(data.treffer)} von {zahl(data.gesamt)} Medien{data.suche.q ? ` für „${data.suche.q}“` : ''}
+</p>
+
 {#if data.medien.length === 0}
-  <div class="sg-notice sg-notice--info"><span>Noch keine Medien.</span></div>
+  <div class="sg-notice sg-notice--info">
+    <span>
+      {data.gesamt === 0
+        ? 'Noch keine Medien.'
+        : 'Keine Medien für diese Auswahl. Ändere Suche oder Filter.'}
+    </span>
+  </div>
+{:else if data.suche.ansicht === 'raster'}
+  <ul class="raster" aria-label="Medien" use:kartenLinks>
+    {#each data.medien as m (m.id)}
+      {@const n = nutzung(m)}
+      <li class="kachel" class:gewaehlt={auswahl.includes(m.id)} data-karte>
+        <div class="bild">
+          {#if m.vorschau}
+            <img src={`/inhalte/medien/${m.id}/vorschau`} alt="" loading="lazy" />
+          {:else}
+            <span class="platzhalter" aria-hidden="true"></span>
+          {/if}
+          <span class={`sg-kind ${ART_KLASSE[m.art]} art`}>{ART_TEXT[m.art]}</span>
+          {#if m.dauer_ms}<span class="dauer">{dauerText(m.dauer_ms)}</span>{/if}
+          <label class="haken">
+            <input
+              type="checkbox"
+              checked={auswahl.includes(m.id)}
+              onchange={() => umschalten(m.id)}
+              aria-label={`${m.name} auswählen`}
+            />
+          </label>
+        </div>
+        <a class="name" href={`/inhalte/medien/${m.id}`} data-karten-link>{m.name}</a>
+        <span class="sg-meta">
+          {m.kuerzel} · {groesseText(m.groesse)}{data.bereiche.length > 1 ? ` · ${m.bereich}` : ''}
+        </span>
+        <span class={`nutzung nutzung--${n.ton}`}>{n.text}</span>
+      </li>
+    {/each}
+  </ul>
 {:else}
   <div class="tabelle-rahmen">
     <table use:zeilenLinks>
-      <caption class="vh">Medien mit Art, Formaten, Status und Datum</caption>
+      <caption class="vh">Medien mit Format, Größe, Verwendung und Datum</caption>
       <thead>
         <tr>
-          <th scope="col"><span class="vh">Vorschau</span></th>
-          <th scope="col">Name</th>
-          <th scope="col">Art</th>
-          <th scope="col">Formate</th>
-          <th scope="col">Status</th>
-          {#if data.bereiche.length > 1}<th scope="col">Bereich</th>{/if}
+          <th scope="col"><span class="vh">Auswahl</span></th>
+          <th scope="col">Medium</th>
+          <th scope="col">Format und Größe</th>
+          <th scope="col">Verwendet</th>
           <th scope="col">Hochgeladen</th>
         </tr>
       </thead>
       <tbody>
         {#each data.medien as m (m.id)}
+          {@const n = nutzung(m)}
           <tr>
-            <td class="bild-zelle">
-              {#if m.vorschau}
-                <img src={`/inhalte/medien/${m.id}/vorschau`} alt="" width="96" height="54" />
-              {:else}
-                <span class="platzhalter" aria-hidden="true"></span>
-              {/if}
+            <td>
+              <input
+                type="checkbox"
+                checked={auswahl.includes(m.id)}
+                onchange={() => umschalten(m.id)}
+                aria-label={`${m.name} auswählen`}
+              />
             </td>
             <th scope="row">
-              <a href={`/inhalte/medien/${m.id}`}>{m.name}</a>
-              <span class="sg-meta block">
-                {m.kuerzel}{m.art === 'video' && m.dauer_ms ? ` · ${dauerText(m.dauer_ms)}` : ''}
+              <span class="zeile-medium">
+                {#if m.vorschau}
+                  <img
+                    src={`/inhalte/medien/${m.id}/vorschau`}
+                    alt=""
+                    width="64"
+                    height="36"
+                    loading="lazy"
+                  />
+                {:else}
+                  <span class="platzhalter klein" aria-hidden="true"></span>
+                {/if}
+                <span>
+                  <a href={`/inhalte/medien/${m.id}`}>{m.name}</a>
+                  <span class="sg-meta block">
+                    {m.kuerzel} ·
+                    <span class={`sg-kind ${ART_KLASSE[m.art]}`}>{ART_TEXT[m.art]}</span>
+                    {#if data.bereiche.length > 1}· {m.bereich}{/if}
+                  </span>
+                </span>
               </span>
             </th>
-            <td data-label="Art">
-              <span class={`sg-kind ${ART_KLASSE[m.art]}`}>{ART_TEXT[m.art]}</span>
-            </td>
-            <td data-label="Formate">
-              {[m.querformat ? 'quer' : '', m.hochformat ? 'hoch' : '']
-                .filter(Boolean)
-                .join(', ') || '–'}
-            </td>
-            <td data-label="Status">
-              <span class={`sg-chip ${MEDIEN_STATUS[m.status].klasse}`}>
-                {MEDIEN_STATUS[m.status].text}
+            <td>
+              {formatText(m)}
+              <span class="sg-meta block">
+                {groesseText(m.groesse)}{m.dauer_ms ? ` · ${dauerText(m.dauer_ms)}` : ''}
               </span>
-              {#if m.fehler}<span class="sg-meta block">{m.fehler}</span>{/if}
             </td>
-            {#if data.bereiche.length > 1}<td data-label="Bereich">{m.bereich}</td>{/if}
-            <td data-label="Hochgeladen">{datumText(m.erstellt_am)}</td>
+            <td><span class={`nutzung nutzung--${n.ton}`}>{n.text}</span></td>
+            <td>
+              {datumText(m.erstellt_am)}
+              {#if m.erstellt_von}<span class="sg-meta block">{m.erstellt_von}</span>{/if}
+            </td>
           </tr>
         {/each}
       </tbody>
     </table>
+  </div>
+{/if}
+
+{#if data.medien.length < data.treffer}
+  <div class="mehr">
+    <a
+      class="sg-btn sg-btn--secondary"
+      href={link({ anzahl: String(data.suche.anzahl + data.schritt) })}
+      data-sveltekit-noscroll
+    >
+      <Icon fuer="Weitere anzeigen" />Weitere {Math.min(
+        data.schritt,
+        data.treffer - data.medien.length,
+      )} anzeigen
+    </a>
   </div>
 {/if}
 
@@ -769,5 +1042,197 @@
     object-fit: cover;
     border-radius: var(--radius-sm);
     background: var(--surface-subtle);
+  }
+  .kopfzeile {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .kopfzeile h1 {
+    margin: 0;
+  }
+  .leiste {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+  }
+  .suche {
+    flex: 1 1 16rem;
+    display: flex;
+    gap: var(--space-2);
+  }
+  .suche input[type='search'] {
+    flex: 1;
+    min-width: 0;
+  }
+  /* The search runs while typing; the button is for keyboard users without script. */
+  .vh-schmal {
+    flex: none;
+  }
+  .filter,
+  .ansicht {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .filter a,
+  .ansicht a {
+    text-decoration: none;
+  }
+  .filter a[aria-current='page'],
+  .ansicht a[aria-current='page'] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--ink-inverse);
+  }
+  .sortierung {
+    margin: 0;
+  }
+  .sammel {
+    position: sticky;
+    top: var(--space-2);
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin: var(--space-3) 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-lg);
+    background: var(--surface-selected);
+    border: 1px solid var(--accent-soft);
+  }
+  .bereich-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+  }
+  .bereich-form select {
+    width: auto;
+  }
+  .sammel-hinweis {
+    flex-basis: 100%;
+  }
+  .treffer {
+    margin: var(--space-3) 0;
+  }
+  .raster {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    gap: var(--space-3);
+  }
+  .kachel {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-2);
+    border-radius: var(--radius-lg);
+    background: var(--surface-card);
+    border: 1px solid var(--line);
+  }
+  .kachel.gewaehlt {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .kachel .bild {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    margin-bottom: var(--space-1);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: var(--preview-ground);
+  }
+  .kachel .bild img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .kachel .platzhalter {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .kachel .art {
+    position: absolute;
+    left: var(--space-2);
+    top: var(--space-2);
+  }
+  .kachel .dauer {
+    position: absolute;
+    right: var(--space-2);
+    bottom: var(--space-2);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--ink);
+    color: var(--ink-inverse);
+    font-size: var(--type-meta-size);
+    font-variant-numeric: tabular-nums;
+  }
+  .haken {
+    position: absolute;
+    right: var(--space-1);
+    top: var(--space-1);
+    display: grid;
+    place-items: center;
+    width: var(--size-touch);
+    height: var(--size-touch);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+    cursor: pointer;
+  }
+  .haken input {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+  }
+  .kachel .name {
+    font-weight: 600;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .nutzung {
+    font-size: var(--type-meta-size);
+    font-weight: 600;
+  }
+  .nutzung--gut {
+    color: var(--success);
+  }
+  .nutzung--leer {
+    color: var(--ink-muted);
+  }
+  .nutzung--arbeit {
+    color: var(--warning);
+  }
+  .nutzung--fehler {
+    color: var(--danger-ink);
+  }
+  .zeile-medium {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: 400;
+  }
+  .zeile-medium img,
+  .platzhalter.klein {
+    flex: none;
+    width: 64px;
+    height: 36px;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+    background: var(--preview-ground);
+  }
+  .mehr {
+    display: flex;
+    justify-content: center;
+    margin-top: var(--space-4);
   }
 </style>

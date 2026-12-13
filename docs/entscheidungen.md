@@ -787,3 +787,13 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 
 - **Inline-Styles:** Die CSP (`style-src 'self'`) verwirft `style="…"` im Server-HTML. Positionen und Größen zur Laufzeit nur über die Aktionen in `lib/lage.ts` (`lage`, `flaeche`, `stil`); ein Unit-Test verbietet `style=` und `style:` in `.svelte`-Dateien.
 - **Formulare mit `bind:`** speichern mit `use:enhance={behalten}` (`lib/behalten.ts`): Das Zurücksetzen von SvelteKit schrieb sonst den Stand beim Laden der Seite in die gebundenen Felder zurück.
+
+## 2026-12 – Medien überarbeitet (0.85.0)
+
+- **Suche, Filter und Seiten auf dem Server:** Bei vielen Medien lädt die Seite nur, was zu sehen ist (je 40, „Weitere anzeigen“); Zähler je Filter berücksichtigen die Suche. Alles steht in der Adresse.
+- **„Nutzbar bis“ wirkt im Manifest:** Der Server lässt abgelaufene Medien weg (Playlists, Seiten, Kampagnen), so wirkt es auch auf älteren Playern. Ein Trigger meldet Änderungen am Datum; über Mitternacht sorgt der nächtliche Neubau der Manifeste.
+- **Bildnachweis nur in der Verwaltung:** Auf den Bildschirmen gilt weiter die Regel „nie Text auf Bildern“; Nachweise aus der API bleiben wie bisher.
+- **Datei ersetzen statt neu anlegen:** Das Medium behält Kürzel und alle Verwendungen; nur gleiche Art (Bild/Video), Fokuspunkt zurück auf Mitte, Umrechnung neu. Die alte Datei räumt der vorhandene Aufräumauftrag weg.
+- **Maße des Originals:** Der Worker trägt Breite, Höhe und Dauer des Originals beim Umrechnen nach (Recht nur auf diese Spalten). Bereits umgerechnete Medien zeigen die Werte erst nach einem neuen Zuschnitt.
+- **Sammel-Löschen mit Rückfrage**, verwendete Medien bleiben stehen; `Bestaetigen` meldet dafür das Ergebnis an die Seite (`fertig`) und lässt sich sperren (`gesperrt`).
+
