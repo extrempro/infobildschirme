@@ -2,7 +2,7 @@
 // mapping), the OIDC mock and the built server. Used as Playwright webServer command.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,6 +79,11 @@ const medien = await mkdtemp(join(tmpdir(), 'signage-e2e-medien-'));
 // Gateway and manifest certificates: the worker issues them here (spec 3.2).
 const zertifikate = await mkdtemp(join(tmpdir(), 'signage-e2e-zertifikate-'));
 const gatewayUrl = `wss://localhost:${gatewayPort}/v1/verbinden`;
+// Build from the admin UI (0.84.0): tests/bau.spec.ts plays the build service with this
+// token and writes its files to this folder (same names in the test).
+const bauAusgabe = join(tmpdir(), 'signage-e2e-bau');
+await rm(bauAusgabe, { recursive: true, force: true });
+await mkdir(bauAusgabe, { recursive: true });
 
 const clientId = 'infobildschirme-e2e';
 const clientSecret = randomBytes(16).toString('hex');
@@ -97,6 +102,7 @@ const worker = spawn(process.execPath, ['src/worker.ts'], {
     MIGRATION_DATABASE_URL: ownerUrl,
     JOBS_DATABASE_URL: urlFor(dbName, 'signage_e2e_jobs', jobsPassword),
     MEDIEN_PFAD: medien,
+    BAU_AUSGABE: bauAusgabe,
     ZERTIFIKATE_PFAD: zertifikate,
     CA_INTERMEDIATE_CERT: zwischen.certPem,
     CA_INTERMEDIATE_KEY: zwischen.keyPem,
@@ -140,6 +146,8 @@ const child = spawn(process.execPath, ['build'], {
     OIDC_CLIENT_SECRET: clientSecret,
     OIDC_VERWALTUNG_GRUPPE: 'grp-it',
     OIDC_GRUPPENSUCHE: `http://localhost:${idpPort}/graph`,
+    BAU_TOKEN: 'e2e-bau-token-nur-fuer-tests',
+    BAU_AUSGABE: bauAusgabe,
     CA_ROOT_CERT: wurzel.certPem,
     CA_INTERMEDIATE_CERT: zwischen.certPem,
     CA_INTERMEDIATE_KEY: zwischen.keyPem,
@@ -172,6 +180,7 @@ async function stop() {
   api.close();
   await rm(medien, { recursive: true, force: true }).catch(() => undefined);
   await rm(zertifikate, { recursive: true, force: true }).catch(() => undefined);
+  await rm(bauAusgabe, { recursive: true, force: true }).catch(() => undefined);
   const c = new pg.Client({ connectionString: adminUrl });
   await c.connect().catch(() => undefined);
   await c

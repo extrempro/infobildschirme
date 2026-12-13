@@ -26,6 +26,7 @@ import { spielplanAktualisieren } from '../spielplan/speichern.ts';
 import { bilderAktualisieren } from '../spielplan/bilder.ts';
 import { kampagnenBeenden } from '../kampagnen.ts';
 import { offenePruefungen, updatePruefen } from '../update/pruefen.ts';
+import { bauAufraeumen, bauEinstellungen } from '../bau.ts';
 
 export const BOSS_SCHEMA = 'pgboss';
 
@@ -55,12 +56,15 @@ export const QUEUES = {
   'kampagnen.beenden': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 300 },
   // Single focus slides of productions without dates, after FOKUS_FRIST_TAGE (0.56.0)
   'fokus.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 600 },
+  // Build from the admin UI (0.84.0): sticks after 24 hours, stuck jobs after 3 hours
+  'bau.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 300 },
 } as const;
 export type QueueName = keyof typeof QUEUES;
 
 const ZEITPLAENE: [QueueName, string][] = [
   ['protokoll.bereinigen', '7 * * * *'],
   ['messwerte.bereinigen', '37 * * * *'],
+  ['bau.aufraeumen', '23 * * * *'],
   ['diagnose.bereinigen', '47 3 * * *'],
   ['kopplungen.aufraeumen', '17 * * * *'],
   ['anmeldung.aufraeumen', '27 * * * *'],
@@ -178,6 +182,10 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
   });
   await boss.work('diagnose.bereinigen', async () => {
     await diagnoseBereinigen(pool);
+  });
+  await boss.work('bau.aufraeumen', async () => {
+    const n = await bauAufraeumen(pool, bauEinstellungen().ausgabe);
+    if (n > 0) log(`Bau: ${n} Installations-Stick(s) nach 24 Stunden gelöscht`);
   });
   await boss.work('messwerte.bereinigen', async () => {
     await messwerteBereinigen(pool);

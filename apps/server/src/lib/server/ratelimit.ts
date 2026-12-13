@@ -79,3 +79,6 @@ export const tauschLimit = new RateLimiter(limitFromEnv('RATE_LIMIT_KOPPLUNGSCOD
 
 /** Media uploads per person (spec 7.1). */
 export const uploadLimit = new RateLimiter(limitFromEnv('RATE_LIMIT_UPLOAD', 120), WINDOW_MS);
+
+/** Requests of the build service and wrong tokens (from 0.84.0): it asks every 15 s. */
+export const bauLimit = new RateLimiter(limitFromEnv('RATE_LIMIT_BAU', 600), WINDOW_MS);

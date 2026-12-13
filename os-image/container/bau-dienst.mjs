@@ -1,0 +1,123 @@
+// Bau-Dienst (ab 0.84.0, Spec 6.6): läuft als eigener Container neben der Anwendung, holt
+// sich Bau-Aufträge aus der Verwaltung (Verwaltung › Updates › „Image bauen“) und baut mit
+// dem Quellstand, der in diesem Image steckt – also immer genau die Version des Images.
+// Einstellungen der IT (SSH-Schlüssel, VPN, WLAN, Update-Zertifikat) kommen aus /lokal.
+// Er nimmt keine Verbindungen an, sondern fragt alle 15 s mit dem Token BAU_TOKEN nach.
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { setTimeout as warten } from 'node:timers/promises';
+
+const SERVER = (process.env.SERVER_URL ?? 'http://server:3000').replace(/\/$/, '');
+const VERSION = process.env.BAU_VERSION ?? '';
+const AUSGABE = process.env.AUSGABE ?? '/ausgabe';
+const ABSTAND_MS = Number(process.env.BAU_ABSTAND_MS ?? 15_000);
+
+function token() {
+  const datei = process.env.BAU_TOKEN_FILE;
+  const t = datei ? readFileSync(datei, 'utf8').trim() : (process.env.BAU_TOKEN ?? '');
+  if (!t) throw new Error('BAU_TOKEN oder BAU_TOKEN_FILE fehlt');
+  return t;
+}
+
+const kopf = () => ({ authorization: `Bearer ${token()}`, 'content-type': 'application/json' });
+
+async function senden(pfad, daten) {
+  const r = await fetch(`${SERVER}/api/bau/v1/${pfad}`, {
+    method: 'POST',
+    headers: kopf(),
+    body: daten === undefined ? undefined : JSON.stringify(daten),
+  });
+  if (r.status === 204) return null;
+  if (!r.ok) throw new Error(`${pfad}: HTTP ${r.status}`);
+  return r.json();
+}
+
+/** Nur Dateien dieses Auftrags behalten; das Player-Image braucht hier niemand. */
+async function aufraeumen(version, behalten) {
+  for (const name of await readdir(AUSGABE).catch(() => [])) {
+    if (behalten.includes(name)) continue;
+    if (name.startsWith('infobildschirme-installer_') && name.endsWith('.raw')) {
+      // Sticks früherer Aufträge löscht die Anwendung nach 24 Stunden selbst.
+      if (!name.includes(`_${version}`)) continue;
+    }
+    await rm(join(AUSGABE, name), { recursive: true, force: true });
+  }
+}
+
+async function bauen(a) {
+  if (a.version !== VERSION) {
+    await senden(`auftrag/${a.id}/fertig`, {
+      ok: false,
+      meldung: `Der Bau-Dienst hat Version ${VERSION || 'unbekannt'}, bestellt ist ${a.version}. Bau-Dienst auf dieselbe Version wie den Server bringen.`,
+    });
+    return;
+  }
+  const args = [a.version];
+  if (a.update) args.push('--update');
+  if (a.installer) args.push('--installer');
+  let puffer = [];
+  const schicken = async () => {
+    if (puffer.length === 0) return;
+    const zeilen = puffer.splice(0, 500).map((z) => z.slice(0, 2000));
+    await senden(`auftrag/${a.id}/log`, { zeilen }).catch((err) =>
+      console.error(`Protokoll nicht gesendet: ${err.message}`),
+    );
+  };
+  const takt = setInterval(() => void schicken(), 5000);
+  const status = await new Promise((fertig) => {
+    const p = spawn('/usr/local/bin/infobildschirme-bauen', args, {
+      env: { ...process.env, LOKAL: '/lokal' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let rest = '';
+    const lesen = (stueck) => {
+      rest += stueck.toString('utf8');
+      const teile = rest.split(/\r?\n/);
+      rest = teile.pop() ?? '';
+      for (const z of teile) {
+        process.stdout.write(`${z}\n`);
+        if (z.trim()) puffer.push(z);
+      }
+    };
+    p.stdout.on('data', lesen);
+    p.stderr.on('data', lesen);
+    p.on('close', (code) => {
+      if (rest.trim()) puffer.push(rest);
+      fertig(code ?? 1);
+    });
+    p.on('error', (err) => {
+      puffer.push(`Start fehlgeschlagen: ${err.message}`);
+      fertig(1);
+    });
+  });
+  clearInterval(takt);
+  await schicken();
+  const behalten = [];
+  if (a.update) behalten.push(`infobildschirme-update_${a.version}.tar`);
+  if (a.installer) behalten.push(`infobildschirme-installer_${a.version}.raw`);
+  if (status === 0) await aufraeumen(a.version, behalten);
+  await senden(`auftrag/${a.id}/fertig`, {
+    ok: status === 0,
+    meldung:
+      status === 0 ? undefined : `Der Bau ist fehlgeschlagen (Code ${status}) – siehe Protokoll.`,
+  });
+}
+
+console.log(`Bau-Dienst ${VERSION}: fragt ${SERVER} alle ${ABSTAND_MS / 1000} s nach Aufträgen.`);
+for (;;) {
+  try {
+    const a = await senden('auftrag');
+    if (a) {
+      console.log(
+        `Auftrag ${a.id}: ${a.version}${a.update ? ' Update' : ''}${a.installer ? ' Stick' : ''}`,
+      );
+      await bauen(a);
+      continue;
+    }
+  } catch (err) {
+    console.error(`Bau-Dienst: ${err.message}`);
+  }
+  await warten(ABSTAND_MS);
+}

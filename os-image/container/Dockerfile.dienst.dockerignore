@@ -1,0 +1,25 @@
+# Nur der Quellstand – nie lokale Einstellungen, Geheimnisse oder Bau-Ergebnisse.
+**/node_modules
+**/.svelte-kit
+**/build
+**/dist
+**/test-results
+**/playwright-report
+.git
+.github
+.env
+.env.*
+deploy/secrets
+os-image/lokal
+os-image/ausgabe
+os-image/build
+os-image/*.raw
+os-image/*.tar
+os-image/infobildschirme-*
+os-image/initrd.cpio*
+os-image/installer/initrd.cpio*
+os-image/mkosi.output
+os-image/installer/mkosi.output
+os-image/*.efi
+os-image/mkosi.cache
+os-image/mkosi.builddir

@@ -177,10 +177,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.83.0 --installer
+os-image/build-im-container.sh 0.84.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.83.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.84.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -196,6 +196,8 @@ Am Gerät startet ein Assistent statt einer Anmeldung:
 Der Stick wird nie verändert und lässt sich für beliebig viele Geräte nutzen. Er enthält dasselbe wie das Player-Image – **auch den VPN-Anmeldeschlüssel und ggf. den WLAN-Schlüssel**: wie das Image behandeln und nach dem Ausrollen löschen. Mit „Neu einrichten“ meldet sich ein Gerät beim ersten Start neu an und muss gekoppelt werden; mit „Gerät behalten“ nicht. Fällt zwischen Schreiben und Übernahme der Strom aus, ist die Identität verloren (dann neu koppeln und im VPN neu anmelden).
 
 ### Image-Update über das Gateway (ab 0.12.0)
+
+Ab 0.84.0 geht das Bauen auch ohne eigenen Rechner direkt aus der Verwaltung (Verwaltung › Updates › „Image bauen“, Bau-Dienst siehe [`deploy/README.md`](../deploy/README.md#bau-dienst-update-und-stick-aus-der-verwaltung-ab-0840)); `build.sh` bleibt für Tests und ohne Bau-Dienst.
 
 Ab Agent 0.12.0 holt sich der Player freigegebene Updates selbst. `build.sh --update` legt dafür zusätzlich `infobildschirme-update_<Version>.tar` an und gibt dessen Prüfsumme aus. Dieses Paket in der Verwaltung unter **Verwaltung › Updates** hochladen: Der Server prüft und signiert es, die Prüfsumme steht zum Abgleich daneben. Dort auch freigeben (erst Ring 0, dann 1 und 2), Ring je Bildschirm setzen und den Stand sehen.
 

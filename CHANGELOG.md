@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.84.0] – 2026-12-13
+
+### Neu
+
+- **Image aus der Verwaltung bauen:** Unter Verwaltung › Updates baut „<Version> bauen“ Update-Paket und/oder Installations-Stick für die Version des Servers – ohne eigenen Bau-Rechner. Das Update-Paket steht danach geprüft unter „Versionen“ (noch nicht freigegeben), der Stick 24 Stunden zum Herunterladen (nur mit frischer Anmeldung, protokolliert). Die Seite zeigt Fortschritt und Protokoll. Einrichtung: Bau-Dienst als eigener Container (Profil `bau`, siehe deploy/README.md).
+
 ## [0.83.0] – 2026-12-13
 
 ### Neu

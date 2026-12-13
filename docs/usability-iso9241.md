@@ -154,3 +154,9 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Selbstbeschreibungsfähigkeit:** Der Freigabe-Dialog sagt zur Auswahl, was passiert, und warnt passend zum gewählten Ring.
 - **Erwartungskonformität:** Rot nur für Gefährliches; Felder stehen über den Knöpfen wie in jedem anderen Formular.
 - **Aufgabenangemessenheit:** Die Großansicht gibt der Vorschau den Platz; Bedienung in einer Zeile darüber.
+
+## 0.84.0 – Bau aus der Verwaltung (13.12.2026)
+
+- **Aufgabenangemessenheit:** Bauen, Prüfen und Freigeben an einer Stelle; kein eigener Bau-Rechner nötig.
+- **Fehlertoleranz:** Gebaut wird immer die Version des Servers; ein Bau-Dienst anderer Version lehnt ab. Das Update ist danach nicht freigegeben.
+- **Selbstbeschreibungsfähigkeit:** Zustand und Protokoll des Baus live auf der Seite; Hinweis, dass der Stick Schlüssel enthält und nach 24 Stunden verschwindet.

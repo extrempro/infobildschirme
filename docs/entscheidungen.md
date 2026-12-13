@@ -2,6 +2,15 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Bau aus der Verwaltung (0.84.0)
+
+- Anlass: Update und Stick sollten nicht mehr auf einem eigenen Rechner mit `build.sh` entstehen; dabei war es schon vorgekommen, dass ein älterer Agent unter einer neueren Image-Version gebaut wurde.
+- **Eigener Container, nicht im Server:** mkosi braucht Root-Rechte; im Web-Server wäre jede Lücke ein Root-Zugang. Der Bau-Dienst holt Aufträge per Token ab und nimmt nichts an.
+- **Gleicher Docker-Host** (Entscheidung der Person), Ergebnisse über ein gemeinsames Volume statt großer Uploads.
+- **Quellstand im Image des Bau-Dienstes:** Er baut nur seine eigene Version – Version und Inhalt passen immer zusammen.
+- **Stick 24 Stunden** (Entscheidung der Person), Download nur mit frischer Anmeldung, protokolliert; Einstellungen mit Schlüsseln bleiben außerhalb der Verwaltung.
+- **Auf Knopfdruck** (Entscheidung der Person), kein automatischer Bau bei neuer Server-Version.
+
 ## 2026-12 – Gruppensuche im Verzeichnis, delegiert (0.78.0)
 
 - Anlass: Kennungen von SSO-Gruppen von Hand zu kopieren ist fehleranfällig; die Person wünschte eine Suche. Bisher galt: keine API des Identity Providers (Gruppen nur aus dem ID-Token). Abgestimmt: Variante A von drei (A delegiert, B Anwendungsberechtigung, C nur aus Anmeldungen gelernte Gruppen).
