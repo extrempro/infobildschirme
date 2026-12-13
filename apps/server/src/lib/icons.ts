@@ -106,7 +106,7 @@ const REGELN: [RegExp, IconName][] = [
   [/verlassen/, 'logout'],
   [/bleiben/, 'pencil'],
   [/bearbeiten|aufbau/, 'pencil'],
-  [/koppeln|gerät tauschen/, 'link'],
+  [/koppeln|gerät tauschen|verbinden/, 'link'],
   [/suchen/, 'search'],
   [/identifizieren/, 'target'],
   [/selbsttest/, 'activity'],

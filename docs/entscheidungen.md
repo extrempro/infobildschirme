@@ -2,6 +2,14 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Gruppensuche im Verzeichnis, delegiert (0.78.0)
+
+- Anlass: Kennungen von SSO-Gruppen von Hand zu kopieren ist fehleranfällig; die Person wünschte eine Suche. Bisher galt: keine API des Identity Providers (Gruppen nur aus dem ID-Token). Abgestimmt: Variante A von drei (A delegiert, B Anwendungsberechtigung, C nur aus Anmeldungen gelernte Gruppen).
+- **Delegiert statt Anwendungsberechtigung:** Der Server bekommt kein dauerhaftes Recht und kein zusätzliches Geheimnis; gesucht wird mit den Rechten der IT-Person, nur wenn sie es anstößt. `GroupMember.Read.All` (delegiert, Admin-Zustimmung) reicht für Name und Beschreibung von Gruppen.
+- **Eigener, kurzer Anmeldeschritt** statt den Scope bei jeder Anmeldung anzufordern: Sonst bräuchten alle Konten die Zustimmung, und jedes Token trüge das Recht. Dieselbe Weiterleitungsadresse wie die Anmeldung (nichts Neues beim Identity Provider einzutragen); der Vorgang trägt seinen Zweck.
+- **Nur im Arbeitsspeicher, an die Sitzung gebunden, höchstens 1 Stunde**, `sub` muss zum Konto passen: Ein Neustart oder Abmelden beendet die Verbindung; nichts davon liegt in Datenbank oder Sicherung.
+- Die Anmeldung und die Rechte hängen weiter nur am ID-Token; die Suche ist eine Eingabehilfe.
+
 ## 2026-12 – Spielstätten im Dialog, nach Haus gruppiert (0.77.0)
 
 - Anlass: Die Spielstätten der API (über 20, viele „Haus, Raum“) standen als lange Liste mitten in den Einstellungen; die Seite wirkte unruhig (mit der Person abgestimmt, Mockup).
