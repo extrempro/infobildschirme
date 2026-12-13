@@ -97,10 +97,17 @@ test.describe('Verwaltung › Updates', () => {
     await u.getByRole('button', { name: 'Freigabe ändern' }).click();
     const dialog = page.getByRole('dialog', { name: `Freigabe von ${version} ändern?` });
     await expect(dialog).toBeVisible();
+    // Effect and warning follow the chosen ring (from 0.82.0); saving is not red.
+    await dialog.getByLabel('Freigeben für').selectOption({ label: 'bis Ring 1 (Pilot)' });
     await expect(dialog).toContainText('Ring 0 (Staging) hat diese Version noch nicht bekommen');
+    await expect(dialog).toContainText('Die Player in Ring 0 bis 1 laden das Update');
+    await expect(dialog.getByRole('button', { name: 'Trotzdem speichern' })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
     await dialog.getByLabel('Freigeben für').selectOption({ label: 'bis Ring 0 (Staging)' });
-    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(dialog.getByText('Achtung:')).toHaveCount(0);
+    const speichern = dialog.getByRole('button', { name: 'Speichern', exact: true });
+    await expect(speichern).toHaveClass(/sg-btn--primary/);
+    await speichern.click();
     await expect(
       page.getByRole('status').filter({ hasText: `${version} freigegeben bis Ring 0` }),
     ).toBeVisible();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Geraet from '#lib/components/Geraet.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import PillenWahl from '#lib/components/PillenWahl.svelte';
   import SpielstaettenWahl from '#lib/components/SpielstaettenWahl.svelte';
@@ -287,17 +288,19 @@
       {/if}
 
       {#if data.rahmen}
-        <div class={`vorschau vorschau--${data.format}`}>
-          {#key data.rahmen}
-            <iframe
-              bind:this={rahmen}
-              title={`Vorschau ${data.format === 'quer' ? 'Querformat' : 'Hochformat'}: ${data.blatt?.titel ?? data.name}`}
-              src={data.rahmen}
-              tabindex="-1"
-              onload={() => messen()}
-            ></iframe>
-          {/key}
-        </div>
+        <Geraet passend>
+          <div class={`vorschau vorschau--${data.format}`}>
+            {#key data.rahmen}
+              <iframe
+                bind:this={rahmen}
+                title={`Vorschau ${data.format === 'quer' ? 'Querformat' : 'Hochformat'}: ${data.blatt?.titel ?? data.name}`}
+                src={data.rahmen}
+                tabindex="-1"
+                onload={() => messen()}
+              ></iframe>
+            {/key}
+          </div>
+        </Geraet>
       {/if}
 
       {#if (data.art === 'fokus' || data.art === 'auswahl') && data.blatt}

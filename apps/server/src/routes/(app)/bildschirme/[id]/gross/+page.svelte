@@ -91,38 +91,45 @@
     { text: 'Großansicht' },
   ]}
 />
+<!-- One title row (from 0.82.0): name, format and all switches, so the preview gets the height. -->
 <div class="kopfzeile">
   <h1>Großansicht: {b.name}</h1>
+  <span class="sg-meta">
+    {b.kuerzel} · {b.ausrichtung === 'hoch' ? 'Hochformat' : 'Querformat'}
+  </span>
   <StatusChip status={b.status} text={b.statusText} />
   <div class="sg-titel-knoepfe">
+    {#if data.it}
+      <nav class="umschalter" aria-label="Ansicht">
+        <a
+          class="sg-pill"
+          href={link(b.id, 'vorschau')}
+          aria-current={data.ansicht === 'vorschau' ? 'page' : undefined}
+        >
+          Vorschau
+        </a>
+        <a
+          class="sg-pill"
+          href={link(b.id, 'screenshot')}
+          aria-current={data.ansicht === 'screenshot' ? 'page' : undefined}
+        >
+          Screenshot
+        </a>
+      </nav>
+    {/if}
+    {#if data.ansicht === 'vorschau' && data.vorschau && vollbildMoeglich}
+      <button type="button" class="sg-btn sg-btn--secondary" onclick={umschalten}>
+        <Icon fuer="Vollbild" />Vollbild
+      </button>
+    {/if}
     <a class="sg-btn sg-btn--secondary" href={`/bildschirme/${b.id}`}>
       <Icon fuer="Bildschirm öffnen" />Bildschirm öffnen
     </a>
   </div>
 </div>
-<p class="einleitung">{b.kuerzel} · {b.ausrichtung === 'hoch' ? 'Hochformat' : 'Querformat'}</p>
 
 {#if fehler}
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{fehler}</span></div>
-{/if}
-
-{#if data.it}
-  <nav class="umschalter" aria-label="Ansicht">
-    <a
-      class="sg-pill"
-      href={link(b.id, 'vorschau')}
-      aria-current={data.ansicht === 'vorschau' ? 'page' : undefined}
-    >
-      Vorschau
-    </a>
-    <a
-      class="sg-pill"
-      href={link(b.id, 'screenshot')}
-      aria-current={data.ansicht === 'screenshot' ? 'page' : undefined}
-    >
-      Screenshot
-    </a>
-  </nav>
 {/if}
 
 <div class="grossansicht">
@@ -155,17 +162,10 @@
             </button>
           {/if}
         </div>
-        {#if vollbildMoeglich}
-          <p class="vollbild__knopf">
-            <button type="button" class="sg-btn sg-btn--secondary" onclick={umschalten}>
-              <Icon fuer="Vollbild" />Vollbild
-            </button>
-            <span class="sg-meta">Esc beendet das Vollbild.</span>
-          </p>
-        {/if}
         <p class="sg-meta">
           Soll: die echte Player-Oberfläche mit dem Manifest dieses Bildschirms, ohne Ton. Sie
-          wechselt mit jedem neuen Manifest.
+          wechselt mit jedem neuen Manifest.{#if vollbildMoeglich}
+            Esc beendet das Vollbild.{/if}
         </p>
       {:else}
         <div class="sg-notice sg-notice--info">
@@ -268,7 +268,11 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+  .kopfzeile h1 {
+    margin: 0;
   }
   .abstand {
     margin-bottom: var(--space-3);
@@ -276,7 +280,6 @@
   .umschalter {
     display: flex;
     gap: var(--space-2);
-    margin-bottom: var(--space-3);
   }
   .umschalter a {
     text-decoration: none;
@@ -288,7 +291,7 @@
   }
   .grossansicht {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+    grid-template-columns: minmax(0, 1fr) minmax(13rem, 15rem);
     gap: var(--space-5);
     align-items: start;
   }
@@ -326,10 +329,10 @@
     margin: 0 auto;
   }
   .kasten--quer {
-    width: min(100%, max(16rem, calc((100vh - 21rem) * 16 / 9)));
+    width: min(100%, max(16rem, calc((100vh - 15rem) * 16 / 9)));
   }
   .kasten--hoch {
-    width: min(100%, max(12rem, calc((100vh - 21rem) * 9 / 16)));
+    width: min(100%, max(12rem, calc((100vh - 15rem) * 9 / 16)));
   }
   .vollbild:fullscreen {
     padding: 0;
@@ -353,14 +356,6 @@
     top: var(--space-4);
     right: var(--space-4);
     opacity: 0.85;
-  }
-  .vollbild__knopf {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-3);
-    align-items: center;
-    justify-content: center;
-    margin: 0 0 var(--space-2);
   }
   .bild {
     height: auto;

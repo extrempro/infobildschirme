@@ -8,6 +8,7 @@
     hoch = false,
     meldet = null,
     gross = false,
+    passend = false,
     children,
   }: {
     hoch?: boolean;
@@ -15,11 +16,13 @@
     meldet?: boolean | null;
     /** Wider bezel for the large view. */
     gross?: boolean;
+    /** As wide as the content (previews with a fixed size, from 0.82.0). */
+    passend?: boolean;
     children: Snippet;
   } = $props();
 </script>
 
-<span class="geraet" class:hoch class:gross data-testid="geraet">
+<span class="geraet" class:hoch class:gross class:passend data-testid="geraet">
   {@render children()}
   {#if meldet !== null}
     <span class="licht" class:an={meldet} aria-hidden="true"></span>
@@ -44,6 +47,10 @@
     width: auto;
     height: 100%;
     aspect-ratio: 9 / 16;
+  }
+  .geraet.passend {
+    width: fit-content;
+    margin: var(--rand);
   }
   .geraet > :global(*:not(.licht)) {
     border-radius: var(--radius-sm);

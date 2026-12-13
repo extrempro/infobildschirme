@@ -50,6 +50,32 @@
   };
   const zahl = new Intl.NumberFormat('de-DE');
 
+  // Release dialog (from 0.82.0): effect and warning follow the chosen ring.
+  let freigabeWahl = $state<Record<string, string>>({});
+  const wahlVon = (u: { version: string; ring: number | null }) =>
+    freigabeWahl[u.version] ?? (u.ring === null ? 'zurueck' : String(u.ring));
+  function freigabeWirkung(wahl: string): string {
+    if (wahl === 'zurueck')
+      return 'Player, die das Update noch nicht haben, laden es nicht mehr; eingespielte bleiben.';
+    const r = Number(wahl);
+    return r === 0
+      ? `Die Player in ${RING[0]} laden das Update und spielen es im Nacht-Fenster ein.`
+      : `Die Player in Ring 0 bis ${r} laden das Update und spielen es im Nacht-Fenster ein.`;
+  }
+  function freigabeWarnung(
+    u: { ring: number | null; warnungen: Partial<Record<number, string>> },
+    wahl: string,
+  ): string | undefined {
+    if (wahl === 'zurueck') return undefined;
+    const bis = Number(wahl);
+    const texte: string[] = [];
+    for (let r = (u.ring ?? -1) + 1; r <= bis; r++) {
+      const w = u.warnungen[r];
+      if (w) texte.push(`Für ${RING[r]}: ${w}`);
+    }
+    return texte.length ? texte.join(' ') : undefined;
+  }
+
   // Live state: the page data, replaced by every event of the server.
   type Stand = Pick<PageData, 'pruefungen' | 'updates' | 'bildschirme'>;
   let live = $state<Stand | null>(null);
@@ -541,9 +567,10 @@
             <Bestaetigen
               knopf={`Für ${RING[r.ring]} freigeben`}
               titel={`${rollout.version} für ${RING[r.ring]} freigeben?`}
-              text={rollout.warnungen[r.ring] ??
-                'Die Player dieses Rings laden das Update und spielen es im Nacht-Fenster ein.'}
-              bestaetigen="Freigeben"
+              text="Die Player dieses Rings laden das Update und spielen es im Nacht-Fenster ein."
+              warnung={rollout.warnungen[r.ring]}
+              bestaetigen={rollout.warnungen[r.ring] ? 'Trotzdem freigeben' : 'Freigeben'}
+              art="normal"
               action="?/freigeben"
             >
               <input type="hidden" name="version" value={rollout.version} />
@@ -633,23 +660,34 @@
                 <Bestaetigen
                   knopf="Freigabe ändern"
                   titel={`Freigabe von ${u.version} ändern?`}
-                  text={Object.values(u.warnungen).length > 0
-                    ? `Achtung: ${Object.entries(u.warnungen)
-                        .map(([r, w]) => `Für Ring ${r}: ${w}`)
-                        .join(' ')}`
-                    : 'Die Player der gewählten Ringe laden das Update und spielen es im Nacht-Fenster ein.'}
-                  bestaetigen="Speichern"
+                  text="Wähle, bis zu welchem Ring das Update freigegeben ist."
+                  bestaetigen={freigabeWarnung(u, wahlVon(u)) ? 'Trotzdem speichern' : 'Speichern'}
+                  art="normal"
+                  warnung={freigabeWarnung(u, wahlVon(u))}
                   action="?/freigeben"
                 >
                   <input type="hidden" name="version" value={u.version} />
-                  <div class="sg-field dialog-feld">
+                  <div class="sg-field">
                     <label class="sg-field__label" for={`ring-${u.version}`}>Freigeben für</label>
-                    <select class="sg-field__input" id={`ring-${u.version}`} name="ring">
+                    <select
+                      class="sg-field__input"
+                      id={`ring-${u.version}`}
+                      name="ring"
+                      aria-describedby={`ring-${u.version}-wirkung`}
+                      onchange={(e) => (freigabeWahl[u.version] = e.currentTarget.value)}
+                    >
                       {#each [0, 1, 2] as r (r)}
-                        <option value={String(r)} selected={u.ring === r}>bis {RING[r]}</option>
+                        <option value={String(r)} selected={wahlVon(u) === String(r)}>
+                          bis {RING[r]}
+                        </option>
                       {/each}
-                      <option value="zurueck" selected={u.ring === null}>nicht freigeben</option>
+                      <option value="zurueck" selected={wahlVon(u) === 'zurueck'}>
+                        nicht freigeben
+                      </option>
                     </select>
+                    <span class="sg-meta" id={`ring-${u.version}-wirkung`}>
+                      {freigabeWirkung(wahlVon(u))}
+                    </span>
                   </div>
                 </Bestaetigen>
               </td>
@@ -672,10 +710,11 @@
           : `Ring für ${gewaehlt.length} Bildschirme ändern?`}
         text="Die Bildschirme bekommen künftig die Updates, die für diesen Ring freigegeben sind."
         bestaetigen="Speichern"
+        art="normal"
         action="?/ring"
       >
         {#each gewaehlt as id (id)}<input type="hidden" name="bildschirm" value={id} />{/each}
-        <div class="sg-field dialog-feld">
+        <div class="sg-field">
           <label class="sg-field__label" for="ring-neu">Neuer Ring</label>
           <select class="sg-field__input" id="ring-neu" name="ring">
             {#each [0, 1, 2] as r (r)}<option value={String(r)}>{RING[r]}</option>{/each}
@@ -1084,8 +1123,5 @@
     flex-wrap: wrap;
     gap: var(--space-2);
     align-items: center;
-  }
-  .dialog-feld {
-    margin-bottom: var(--space-4);
   }
 </style>

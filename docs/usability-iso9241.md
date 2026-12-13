@@ -148,3 +148,9 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Selbstbeschreibungsfähigkeit:** Fehlende Werte nennen ihren Grund („braucht Agent ab …“) statt „–“; Achsen mit Einheit und Uhrzeit, Wert unter dem Zeiger.
 - **Erwartungskonformität:** Gleiche Gliederung in allen Reitern (Abschnitte mit Überschrift); Fernaktionen nach Wirkung getrennt.
 - **Fehlertoleranz:** „Player neu starten“ fragt vorher; nicht unterstützte Befehle sagen, welche Agent-Version nötig ist.
+
+## 0.82.0 – Rückfragen und Großansicht (13.12.2026)
+
+- **Selbstbeschreibungsfähigkeit:** Der Freigabe-Dialog sagt zur Auswahl, was passiert, und warnt passend zum gewählten Ring.
+- **Erwartungskonformität:** Rot nur für Gefährliches; Felder stehen über den Knöpfen wie in jedem anderen Formular.
+- **Aufgabenangemessenheit:** Die Großansicht gibt der Vorschau den Platz; Bedienung in einer Zeile darüber.
