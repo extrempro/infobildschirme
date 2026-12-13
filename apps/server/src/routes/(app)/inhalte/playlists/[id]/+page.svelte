@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Format from '#lib/components/Format.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -40,6 +41,9 @@
   const fehlerFolie = $derived(form && 'folie' in form ? form.folie : null);
   const fehlerFeld = $derived(form && 'feld' in form ? form.feld : null);
 
+  const kopfText = $derived(
+    `· ${p.folien.length === 1 ? '1 Folie' : `${p.folien.length} Folien`} · ${dauerText(p.dauer_ms)} · ${p.bereich}`,
+  );
   const ohneHoch = $derived(
     p.ausrichtung !== 'quer'
       ? p.folien.filter((f) => f.status === 'fertig' && !f.hochformat).length
@@ -80,9 +84,9 @@
   <Assistent schritt={2} playlistId={p.id} />
 {/if}
 <p class="einleitung">
-  {p.kuerzel} · {AUSRICHTUNG_TEXT[p.ausrichtung]} · {p.folien.length === 1
-    ? '1 Folie'
-    : `${p.folien.length} Folien`} · {dauerText(p.dauer_ms)} · {p.bereich}
+  {p.kuerzel}
+  <Format art={p.ausrichtung} />
+  <span>{kopfText}</span>
 </p>
 
 {#if fehler && !fehlerFolie && !fehlerFeld}

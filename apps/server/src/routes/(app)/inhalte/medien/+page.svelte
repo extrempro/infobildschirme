@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Format from '#lib/components/Format.svelte';
+  import { formatAus } from '#lib/bildformat.ts';
   import Icon from '#lib/components/Icon.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import { schutz } from '#lib/verlassen.svelte.ts';
@@ -113,13 +115,8 @@
     };
   }
   const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
-  function formatText(m: PageData['medien'][number]): string {
-    const px = m.breite && m.hoehe ? `${m.breite} × ${m.hoehe}` : '';
-    const f = [m.querformat ? 'quer' : '', m.hochformat ? 'hoch' : '']
-      .filter(Boolean)
-      .join(' und ');
-    return [px, f].filter(Boolean).join(' · ') || '–';
-  }
+  const pixelText = (m: PageData['medien'][number]) =>
+    m.breite && m.hoehe ? `${m.breite} × ${m.hoehe}` : '';
 
   afterNavigate(() => {
     if (page.url.searchParams.has('geloescht')) toast.show('Medium gelöscht.');
@@ -793,7 +790,10 @@
               </span>
             </th>
             <td>
-              {formatText(m)}
+              {#if formatAus(m.querformat, m.hochformat)}
+                <Format art={formatAus(m.querformat, m.hochformat)!} />
+              {/if}
+              {pixelText(m) || (formatAus(m.querformat, m.hochformat) ? '' : '–')}
               <span class="sg-meta block">
                 {groesseText(m.groesse)}{m.dauer_ms ? ` · ${dauerText(m.dauer_ms)}` : ''}
               </span>

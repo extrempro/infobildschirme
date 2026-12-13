@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import Format from '#lib/components/Format.svelte';
   import { behalten } from '#lib/behalten.ts';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -76,8 +78,8 @@
   // Preview (from 0.85.0): one format at a time in a display frame, or the focal point.
   type Ansicht = 'quer' | 'hoch' | 'fokus';
   const ansichten = $derived([
-    ...(quer ? [['quer', 'Querformat'] as const] : []),
-    ...(hoch ? [['hoch', 'Hochformat'] as const] : []),
+    ...(quer ? [['quer', 'Quer'] as const] : []),
+    ...(hoch ? [['hoch', 'Hoch'] as const] : []),
     ...(m.art === 'bild' && vorschau ? [['fokus', 'Fokuspunkt'] as const] : []),
   ] as (readonly [Ansicht, string])[]);
   let ansichtWahl = $state<Ansicht | null>(null);
@@ -127,11 +129,20 @@
     nutzbar_bis: m.nutzbar_bis ?? '',
   });
   const gespeichertSchluessel = $derived(JSON.stringify(gespeichert));
-  // each depends only on the key: an unchanged stored value leaves the typed input alone
-  const angabenStand = $derived(JSON.parse(gespeichertSchluessel) as typeof gespeichert);
-  let angabeName = $derived(angabenStand.name);
-  let angabeNachweis = $derived(angabenStand.nachweis);
-  let angabeNutzbar = $derived(angabenStand.nutzbar_bis);
+  // A field takes a new stored value only while it still shows the previous one: what you
+  // typed meanwhile (e.g. while a save or the self-refresh is on its way) stays.
+  type Angaben = typeof gespeichert;
+  let angaben = $state<Angaben>(untrack(() => ({ ...gespeichert })));
+  let vorher = untrack(() => ({ ...gespeichert }));
+  $effect.pre(() => {
+    const neu = JSON.parse(gespeichertSchluessel) as Angaben;
+    untrack(() => {
+      for (const k of Object.keys(neu) as (keyof Angaben)[]) {
+        if (angaben[k] === vorher[k]) angaben[k] = neu[k];
+      }
+      vorher = neu;
+    });
+  });
 
   // Replace the file (from 0.85.0): raw upload with progress, then the worker converts.
   let ersetzenFeld: HTMLInputElement | undefined = $state();
@@ -273,7 +284,10 @@
                 aria-pressed={ansicht === wert}
                 onclick={() => (ansichtWahl = wert)}
               >
-                {text}
+                {#if wert === 'fokus'}<Icon name="target" />{text}{:else}<Format
+                    art={wert as 'quer' | 'hoch'}
+                    variante="wort"
+                  />{/if}
               </button>
             {/each}
           </div>
@@ -438,7 +452,7 @@
             name="name"
             maxlength="120"
             required
-            bind:value={angabeName}
+            bind:value={angaben.name}
             aria-invalid={feld === 'name' ? 'true' : undefined}
             aria-describedby={feld === 'name' ? 'name-fehler' : undefined}
           />
@@ -453,7 +467,7 @@
             id="nachweis"
             name="nachweis"
             maxlength="200"
-            bind:value={angabeNachweis}
+            bind:value={angaben.nachweis}
             placeholder="z. B. Foto: [Name]"
             aria-invalid={feld === 'nachweis' ? 'true' : undefined}
             aria-describedby={feld === 'nachweis' ? 'nachweis-fehler' : undefined}
@@ -471,7 +485,7 @@
             id="nutzbar_bis"
             name="nutzbar_bis"
             type="date"
-            bind:value={angabeNutzbar}
+            bind:value={angaben.nutzbar_bis}
             aria-invalid={feld === 'nutzbar_bis' ? 'true' : undefined}
             aria-describedby="nutzbar-hilfe{feld === 'nutzbar_bis' ? ' nutzbar-fehler' : ''}"
           />

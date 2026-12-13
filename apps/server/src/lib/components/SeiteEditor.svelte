@@ -7,6 +7,7 @@
   import LiveVorschau from '#lib/components/LiveVorschau.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
   import RasterBild from '#lib/components/RasterBild.svelte';
+  import Format from '#lib/components/Format.svelte';
   import AusrichtungWahl from '#lib/components/AusrichtungWahl.svelte';
   import { QUER_OPTIONEN, SENKRECHT_OPTIONEN, VERTEILUNG_OPTIONEN } from '#lib/ausrichtung.ts';
   import { flaeche, type Flaeche } from '#lib/lage.ts';
@@ -689,8 +690,18 @@
         <h2 id="vorschau-titel">Vorschau</h2>
         <fieldset class="seg">
           <legend class="vh">Ausrichtung der Vorschau</legend>
-          <label><input type="radio" value="quer" bind:group={ausrichtung} /> Quer</label>
-          <label><input type="radio" value="hoch" bind:group={ausrichtung} /> Hochkant</label>
+          <label>
+            <input type="radio" value="quer" bind:group={ausrichtung} /><Format
+              art="quer"
+              variante="wort"
+            />
+          </label>
+          <label>
+            <input type="radio" value="hoch" bind:group={ausrichtung} /><Format
+              art="hoch"
+              variante="wort"
+            />
+          </label>
         </fieldset>
         <span class="stand sg-meta" data-testid="vorschau-stand">
           {#if vorschau.art === 'live'}
@@ -718,7 +729,7 @@
             <LiveVorschau
               id={entwurf}
               {ausrichtung}
-              name={ausrichtung === 'quer' ? 'Entwurf, quer' : 'Entwurf, hochkant'}
+              name={ausrichtung === 'quer' ? 'Entwurf, quer' : 'Entwurf, hoch'}
               quelle="entwurf"
             />
           </Geraet>
@@ -749,7 +760,7 @@
           <p class="sg-meta hinweis">
             {lagen.length > 0 ? 'Klicke eine Zone an, um sie zu bearbeiten.' : ''}{ausrichtung ===
             'hoch'
-              ? ' Hochkant stehen die Zonen untereinander.'
+              ? ' Im Hochformat stehen die Zonen untereinander.'
               : ''}
           </p>
         {/if}

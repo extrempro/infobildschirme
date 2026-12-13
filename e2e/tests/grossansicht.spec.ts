@@ -99,7 +99,8 @@ test.describe('Großansicht und Wand', () => {
     await page.goto('/bildschirme');
     const kachel2 = page.getByRole('listitem').filter({ hasText: name });
     await expect(kachel2).toContainText('Nicht eingerichtet');
-    await expect(kachel2).toContainText('Hochformat');
+    // format as icon with word (from 0.87.0)
+    await expect(kachel2.locator('[data-format="hoch"]')).toHaveText('Hoch');
     await expect(kachel2).not.toContainText('°C');
     const grossKnopf = kachel2.getByRole('link', {
       name: new RegExp(`Großansicht von ${name} öffnen$`),
@@ -111,7 +112,7 @@ test.describe('Großansicht und Wand', () => {
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Diagnose öffnen' })).toBeVisible();
     await page.goto('/bildschirme');
-    await kachel2.getByText('Hochformat').click();
+    await kachel2.getByText('Hoch', { exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await page.goto('/bildschirme');
     // … only the button on the image opens the large view, and from there the screen again
@@ -133,7 +134,7 @@ test.describe('Großansicht und Wand', () => {
     const kachel = wand.getByRole('listitem').filter({ hasText: name });
     await expect(kachel).toContainText('Noch nie verbunden');
     await expect(kachel).toContainText('Letzter Stand');
-    await expect(kachel).toContainText('Hochformat');
+    await expect(kachel.locator('[data-format="hoch"]')).toHaveText('Hoch');
     await expectNoSeriousA11yViolations(page);
     await kachel.getByRole('link', { name: /Großansicht öffnen$/ }).click();
     await expect(

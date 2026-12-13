@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Format from '#lib/components/Format.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
   import OrteWahl from '#lib/components/OrteWahl.svelte';
   import { lage } from '#lib/lage.ts';
@@ -604,7 +605,7 @@
         {#each ['quer', 'hoch'] as const as fm (fm)}
           <label class="haken">
             <input type="radio" name="format" value={fm} checked={data.reise.format === fm} />
-            {fm === 'quer' ? 'Querformat' : 'Hochformat'}
+            <Format art={fm} variante="wort" lang />
           </label>
         {/each}
       </fieldset>

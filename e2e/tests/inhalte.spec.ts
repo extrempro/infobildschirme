@@ -65,7 +65,7 @@ test.describe('Inhalte und Zeitpläne', () => {
     await expect(page.getByRole('img', { name: `${a}, Querformat` })).toBeVisible();
     await expect(page.getByText('Querformat · 1920 × 1080 Pixel', { exact: true })).toBeVisible();
     const ansicht = page.getByRole('group', { name: 'Ansicht' });
-    await ansicht.getByRole('button', { name: 'Hochformat' }).click();
+    await ansicht.getByRole('button', { name: 'Hoch', exact: true }).click();
     await expect(page.getByRole('img', { name: `${a}, Hochformat` })).toBeVisible();
     await expect(page.getByText(/links und rechts fallen zusammen \d+ % weg/)).toBeVisible();
     await expectNoSeriousA11yViolations(page);

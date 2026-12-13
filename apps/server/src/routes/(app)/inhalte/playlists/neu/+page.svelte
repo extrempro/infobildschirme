@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Format from '#lib/components/Format.svelte';
   import { behalten } from '#lib/behalten.ts';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -65,7 +66,7 @@
       </div>
       <fieldset class="optionen">
         <legend class="sg-field__label">Ausrichtung</legend>
-        {#each Object.entries(AUSRICHTUNG_TEXT) as [wert, text] (wert)}
+        {#each Object.keys(AUSRICHTUNG_TEXT) as wert (wert)}
           <label class="haken">
             <input
               type="radio"
@@ -73,7 +74,7 @@
               value={wert}
               checked={werte.ausrichtung === wert}
             />
-            {text}
+            <Format art={wert as 'quer' | 'hoch' | 'beides'} variante="wort" lang />
           </label>
         {/each}
       </fieldset>
