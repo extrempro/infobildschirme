@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.83.0] – 2026-12-13
+
+### Neu
+
+- **Hinweis zum Neuladen:** Wird eine neue Version eingespielt, zeigen offene Seiten innerhalb einer Minute unten „Eine neue Version ist eingespielt.“ mit „Neu laden“. Es wird nie von selbst neu geladen, damit offene Eingaben nicht verloren gehen; der nächste Klick auf einen Link lädt die Seite ohnehin ganz neu.
+
+### Geändert
+
+- **Display-Rahmen überall, wo ein ganzer Bildschirm zu sehen ist:** Playlist › Prüfen, Zeitreise im Zeitplan, eigene Seiten und Wegweiser bearbeiten, Vorschau der Notfall-Meldung sowie Screenshots in Großansicht und Diagnose (dort mit Statuslicht).
+
 ## [0.82.0] – 2026-12-13
 
 ### Geändert

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Geraet from '#lib/components/Geraet.svelte';
   import OrteWahl from '#lib/components/OrteWahl.svelte';
   import { lage } from '#lib/lage.ts';
   import Pfad from '#lib/components/Pfad.svelte';
@@ -622,15 +623,17 @@
       </p>
     </div>
     {#if data.vorschau}
-      <div class={`vorschau vorschau--${data.reise.format}`}>
-        {#key `${data.reise.zeitpunkt}|${data.reise.format}`}
-          <iframe
-            title={`Vorschau der Player-Oberfläche am ${kalenderText(r.datum)} um ${r.uhrzeit} Uhr`}
-            src={`/vorschau/player/${data.gruppe.id}/${data.reise.format}/index.html?zeit=${encodeURIComponent(data.reise.zeitpunkt)}`}
-            tabindex="-1"
-          ></iframe>
-        {/key}
-      </div>
+      <Geraet passend>
+        <div class={`vorschau vorschau--${data.reise.format}`}>
+          {#key `${data.reise.zeitpunkt}|${data.reise.format}`}
+            <iframe
+              title={`Vorschau der Player-Oberfläche am ${kalenderText(r.datum)} um ${r.uhrzeit} Uhr`}
+              src={`/vorschau/player/${data.gruppe.id}/${data.reise.format}/index.html?zeit=${encodeURIComponent(data.reise.zeitpunkt)}`}
+              tabindex="-1"
+            ></iframe>
+          {/key}
+        </div>
+      </Geraet>
       <p class="sg-meta">
         Die echte Player-Oberfläche mit den Inhalten dieser Gruppe; sie läuft ab dem gewählten
         Zeitpunkt weiter. Ohne Ton, ohne Notfall.
@@ -897,7 +900,6 @@
     overflow: hidden;
     background: var(--preview-ground);
     border-radius: var(--radius-md);
-    margin-bottom: var(--space-2);
   }
   .vorschau iframe {
     position: absolute;

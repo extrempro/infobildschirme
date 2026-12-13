@@ -8,6 +8,7 @@
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Umzug from '#lib/components/Umzug.svelte';
   import LiveVorschau from '#lib/components/LiveVorschau.svelte';
+  import Geraet from '#lib/components/Geraet.svelte';
   import SymbolIcon from '#lib/components/SymbolIcon.svelte';
   import TageWahl from '#lib/components/TageWahl.svelte';
   import OrteWahl from '#lib/components/OrteWahl.svelte';
@@ -220,12 +221,14 @@
       {b ? `So zeigt „${b.name}“ den Wegweiser jetzt.` : 'So sieht der Wegweiser jetzt aus.'}
     </p>
     <div class="vorschau">
-      <LiveVorschau
-        id={`${data.wegweiser.id}/${b?.id ?? 'alle'}`}
-        ausrichtung="hoch"
-        name={data.wegweiser.name}
-        quelle="wegweiser"
-      />
+      <Geraet>
+        <LiveVorschau
+          id={`${data.wegweiser.id}/${b?.id ?? 'alle'}`}
+          ausrichtung="hoch"
+          name={data.wegweiser.name}
+          quelle="wegweiser"
+        />
+      </Geraet>
     </div>
   </section>
 </div>
@@ -614,6 +617,7 @@
   }
   .vorschau {
     margin-top: var(--space-2);
+    padding: var(--space-2);
   }
   .gilt {
     display: flex;
