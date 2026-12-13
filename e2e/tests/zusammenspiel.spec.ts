@@ -220,16 +220,16 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
   await player.clock.runFor(15_000);
   await expect(async () => {
     await page.goto(`${bildschirmUrl}/diagnose?reiter=wiedergabe`);
-    await expect(page.getByText('aktuell', { exact: true })).toBeVisible({ timeout: 1_000 });
+    await expect(page.locator('dd span', { hasText: /^aktuell$/ })).toBeVisible({ timeout: 1_000 });
     await expect(page.locator('dd').filter({ hasText: playlist })).toContainText('Folie', {
       timeout: 1_000,
     });
   }).toPass({ timeout: 45_000 });
   await page.goto(`${bildschirmUrl}/diagnose?reiter=netzwerk`);
-  // latency measured by the gateway (the DNS line shows milliseconds too)
+  // latency measured by the gateway (from 0.79.0 as mean over 24 hours once samples exist)
   await expect(
     page.getByText('Latenz zum Gateway', { exact: true }).locator('xpath=following-sibling::dd[1]'),
-  ).toHaveText(/^\d+ ms$/);
+  ).toHaveText(/^\d+ ms/);
   // Screenshot and logs reach the agent and come back with a result (on the test machine
   // without the screenshot service usually as an error with a reason).
   await page.getByRole('button', { name: 'Neuen Screenshot anfordern' }).click();

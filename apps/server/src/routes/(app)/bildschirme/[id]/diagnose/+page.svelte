@@ -12,6 +12,17 @@
   import { toast } from '#lib/toast.svelte.ts';
   import { dauerText } from '#lib/verlauf.ts';
   import { BILD_TEXT, START_GRUND } from '#lib/diagnose-text.ts';
+  import Bestaetigen from '#lib/components/Bestaetigen.svelte';
+  import {
+    AB_AGENT,
+    fehltGrund,
+    ramText,
+    signalGuete,
+    speicherText,
+    UNBEKANNT,
+    versionAelter,
+    type AbAgent,
+  } from '#lib/diagnose.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -76,13 +87,133 @@
   };
   const SYNC = { aktuell: 'aktuell', laedt: 'lädt neuen Stand', unbekannt: '–' } as const;
 
-  const zahl = (n: number | null, einheit: string) =>
-    n === null ? '–' : `${Math.round(n).toLocaleString('de-DE')} ${einheit}`;
   const kurz = (v: string | null) => (v ? `${v.slice(0, 8)}…` : '–');
   const v = $derived(data.verlauf);
-  const punkte = (feld: 'temperatur' | 'speicher' | 'signal' | 'latenz') =>
+  const punkte = (feld: 'temperatur' | 'speicher' | 'signal' | 'latenz' | 'ram' | 'cpu') =>
     v.punkte.map((p) => ({ zeit: new Date(p.zeit), wert: p[feld] }));
+  const f0 = (n: number) => Math.round(n).toLocaleString('de-DE');
+  const band = (mhz: number) => (mhz >= 5900 ? '6 GHz' : mhz >= 5000 ? '5 GHz' : '2,4 GHz');
+  const agent = $derived(z.version);
+
+  /** One row of a section (from 0.79.0): key, value, explanation, tone. */
+  interface Zeile {
+    k: string;
+    v: string;
+    m: string;
+    /** '' | 'ok' | 'warn' | 'fehlt' */
+    ton?: string;
+    code?: boolean;
+  }
+  /** A value the player has not reported, with the reason (agent too old or no report yet). */
+  const fehlt = (k: string, was?: AbAgent, mehr?: string): Zeile => ({
+    k,
+    v: 'noch nicht gemeldet',
+    m: [was ? fehltGrund(was, agent) : 'noch keine Meldung seit dem Start', mehr]
+      .filter(Boolean)
+      .join(' · '),
+    ton: 'fehlt',
+  });
+  const updateWiderspruch = $derived(
+    data.wiedergabe.updateZustand === 'aktuell' &&
+      !!data.wiedergabe.updateVersion &&
+      versionAelter(z.version, data.wiedergabe.updateVersion),
+  );
+
+  // „At a glance“ (from 0.79.0): the five questions of every diagnosis.
+  const blick = $derived.by(() => {
+    const w = data.wiedergabe;
+    const n = data.netz;
+    const guete = signalGuete(z.signal, v.signalGrenze);
+    const hinweis = data.system.agentVeraltet
+      ? {
+          wert: 'Agent veraltet',
+          text: `Agent ${z.version}, Image ${data.system.imageVersion}`,
+        }
+      : z.hinweise.length
+        ? { wert: z.hinweise[0]!, text: z.hinweise.slice(1).join(', ') || 'siehe oben' }
+        : null;
+    return [
+      {
+        name: 'Erreichbar',
+        wert: z.verfuegbarkeit7 === null ? '–' : prozentText(z.verfuegbarkeit7),
+        text: 'letzte 7 Tage',
+        ton:
+          z.verfuegbarkeit7 === null
+            ? ''
+            : z.verfuegbarkeit7 >= 0.99
+              ? 'ok'
+              : z.verfuegbarkeit7 < 0.95
+                ? 'warn'
+                : '',
+      },
+      {
+        name: 'Anzeige',
+        wert: w.zustand ?? '–',
+        text: [w.playlist, w.folie && w.folien ? `Folie ${w.folie}/${w.folien}` : '']
+          .filter(Boolean)
+          .join(' · '),
+        ton: z.gesundheit?.bild && z.gesundheit.bild.zustand !== 'ok' ? 'warn' : '',
+      },
+      {
+        name: 'Inhalte',
+        wert: SYNC[z.sync],
+        text: z.neuerStandSeit
+          ? `neuer Stand seit ${datumZeit(z.neuerStandSeit)}`
+          : z.syncStand?.letzterAbgleich
+            ? `Abgleich ${datumZeit(z.syncStand.letzterAbgleich)}`
+            : '',
+        ton: z.sync === 'aktuell' ? 'ok' : '',
+      },
+      {
+        name: 'Netz',
+        wert: n.art ? (guete ? `${n.art} · ${guete}` : n.art) : '–',
+        text: [
+          z.signal !== null ? `${zahlDe(z.signal)} dBm` : '',
+          z.latenzMs !== null ? `${f0(z.latenzMs)} ms` : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        ton: guete === 'schwach' || (z.verlustProzent ?? 0) > 5 ? 'warn' : n.art ? 'ok' : '',
+      },
+      hinweis
+        ? { name: 'Hinweis', wert: hinweis.wert, text: hinweis.text, ton: 'warn' }
+        : { name: 'Hinweise', wert: 'keine', text: '', ton: 'ok' },
+    ];
+  });
+
+  const ART_FILTER = [
+    ['alle', 'Alle'],
+    ['fehler', 'Fehler'],
+    ['befehle', 'Befehle'],
+    ['verbindung', 'Verbindung'],
+  ] as const;
+
+  /** Minimum agent version of a command (for „Nicht unterstützt“). */
+  const selbsttestZeile = (m: string) => /^[✓✗] /.test(m);
+  const befehlAb = (art: string): string | null =>
+    art in AB_AGENT
+      ? AB_AGENT[art as AbAgent]
+      : art.startsWith('display_')
+        ? AB_AGENT.display
+        : null;
 </script>
+
+{#snippet abschnitt(titel: string, zeilen: Zeile[])}
+  <section class="abschnitt">
+    <h3>{titel}</h3>
+    <dl class="daten">
+      {#each zeilen as r (r.k)}
+        <dt>{r.k}</dt>
+        <dd>
+          {#if r.code}<code>{r.v}</code>{:else}<span class={r.ton ? `ton-${r.ton}` : undefined}>
+              {r.v}
+            </span>{/if}
+          {#if r.m}<span class="sg-meta block">{r.m}</span>{/if}
+        </dd>
+      {/each}
+    </dl>
+  </section>
+{/snippet}
 
 {#snippet zeitraumWahl()}
   <nav class="zeitraum" aria-label="Zeitraum der Verläufe">
@@ -139,6 +270,19 @@
   </div>
 {/if}
 
+<section class="karte blick" aria-labelledby="blick-titel">
+  <h2 id="blick-titel">Auf einen Blick</h2>
+  <ul>
+    {#each blick as b (b.name)}
+      <li class={b.ton ? `blick--${b.ton}` : undefined}>
+        <span class="sg-meta">{b.name}</span>
+        <strong>{b.wert}</strong>
+        {#if b.text}<span class="sg-meta">{b.text}</span>{/if}
+      </li>
+    {/each}
+  </ul>
+</section>
+
 <div class="raster">
   <section class="karte haupt" aria-labelledby="diagnose-titel">
     <h2 id="diagnose-titel" class="vh">Diagnose</h2>
@@ -155,293 +299,378 @@
     </nav>
 
     {#if data.reiter === 'system'}
-      <dl class="daten">
-        <dt>Player-Version</dt>
-        <dd>{z.version ?? '–'}</dd>
-        <dt>Image</dt>
-        <dd>{data.system.image ?? '–'}</dd>
-        <dt>Laufzeit</dt>
-        <dd>{dauerText(z.laufzeitS)}</dd>
-        <dt>Temperatur</dt>
-        <dd>
-          {zahl(z.temperatur, '°C')}
-          <span class="sg-meta">Warnung über {v.temperaturGrenze} °C</span>
-        </dd>
-        <dt>Drosselung durch Hitze</dt>
-        <dd>
-          {#if z.hardware?.drosselungen === null || z.hardware?.drosselungen === undefined}–{:else}
-            {zahlDe(z.hardware.drosselungen)}× seit dem Start
-            {#if z.hardware.taktProzent !== null}<span class="sg-meta">
-                Takt jetzt {zahlDe(z.hardware.taktProzent)} %
-              </span>{/if}
-          {/if}
-        </dd>
-        <dt>SSD</dt>
-        <dd>
-          {#if z.hardware?.ssd}
-            {@const s = z.hardware.ssd}
-            {#if s.gesund}In Ordnung{:else}<strong>Meldet Fehler (SMART)</strong>{/if}
-            <span class="sg-meta block">
-              {#if s.verschleissProzent !== null}Verschleiß {zahlDe(s.verschleissProzent)} % ·
-              {/if}{zahlDe(s.medienfehler ?? 0)} Medienfehler{#if s.geprueft}
-                · geprüft {datumZeit(s.geprueft)}{/if}
-            </span>
-          {:else}–{/if}
-        </dd>
-        <dt>Datenträger und System</dt>
-        <dd>
-          {#if z.hardware}
-            {@const hw = z.hardware}
-            {#if hw.ioFehler}<strong>{zahlDe(hw.ioFehler)} Lese-/Schreibfehler</strong> ·
-            {/if}{#if hw.dateisystemFehler}<strong>Dateisystem meldet Fehler</strong> ·
-            {/if}{#if hw.wurzelSchreibgeschuetzt === false}<strong>
-                nicht schreibgeschützt
-              </strong>{:else if hw.wurzelSchreibgeschuetzt}schreibgeschützt{:else}–{/if}
-            {#if !hw.ioFehler && !hw.dateisystemFehler}<span class="sg-meta">
-                keine Fehler
-              </span>{/if}
-          {:else}–{/if}
-        </dd>
-        <dt>Speicher belegt</dt>
-        <dd>{zahl(z.speicher, '%')} <span class="sg-meta">Warnung über 90 %</span></dd>
-        <dt>Arbeitsspeicher</dt>
-        <dd>{zahl(z.ram, '%')}</dd>
-        <dt>Uhr</dt>
-        <dd>
-          {#if z.uhrAbweichungS === null}–{:else if Math.abs(z.uhrAbweichungS) <= v.uhrGrenze}
-            Synchron <span class="sg-meta">Abweichung {uhrText(z.uhrAbweichungS)}</span>
-          {:else}
-            <strong>Weicht um {uhrText(z.uhrAbweichungS)} ab</strong>
-            <span class="sg-meta">Zeitpläne und Zertifikate brauchen eine genaue Uhr</span>
-          {/if}
-        </dd>
-        <dt>Bildschirm-Signal</dt>
-        <dd>
-          {#if !z.hdmi}–{:else if z.hdmi.verbunden}
-            Verbunden{#if z.hdmi.modell}: {z.hdmi.modell}{/if}
-            {#if z.hdmi.modus}<span class="sg-meta">{z.hdmi.modus}</span>{/if}
-          {:else}
-            <strong>Kein Signal</strong>
-            <span class="sg-meta">Kabel, Eingang oder Strom am Bildschirm prüfen</span>
-          {/if}
-        </dd>
-        <dt>Erreichbar</dt>
-        <dd>
-          {z.verfuegbarkeit7 === null ? '–' : prozentText(z.verfuegbarkeit7)}
-          <span class="sg-meta">in 7 Tagen</span>
-        </dd>
-        <dt>Letzter Start</dt>
-        <dd>
-          {#if z.start}
-            {datumZeit(z.start.zeit)}
-            <span class="sg-meta">{START_GRUND[z.start.grund] ?? z.start.grund}</span>
-          {:else}–{/if}
-        </dd>
-        <dt>Auflösung</dt>
-        <dd>{data.system.aufloesung}</dd>
-        <dt>Montage</dt>
-        <dd>{data.system.montage}</dd>
-        <dt>Letzte Meldung</dt>
-        <dd>{datumZeit(z.letzteMeldung)}</dd>
-      </dl>
-      {@render zeitraumWahl()}
-      <Erreichbarkeit
-        streifen={data.erreichbar.streifen.map((x) => ({ ...x, ab: new Date(x.ab) }))}
-        tage7={data.erreichbar.tage7}
-        stunden24={data.erreichbar.stunden24}
-        zeitraum={data.zeitraum}
-      />
-      <Verlauf
-        id="temperatur"
-        titel="Temperatur"
-        einheit="°C"
-        punkte={punkte('temperatur')}
-        von={new Date(v.von)}
-        bis={new Date(v.bis)}
-        zeitraum={data.zeitraum}
-        schwelle={v.temperaturGrenze}
-        schwelleText={`Warnung ab ${v.temperaturGrenze} °C`}
-      />
-      <Verlauf
-        id="speicher"
-        titel="Speicher belegt"
-        einheit="%"
-        punkte={punkte('speicher')}
-        von={new Date(v.von)}
-        bis={new Date(v.bis)}
-        zeitraum={data.zeitraum}
-      />
+      {@const hw = z.hardware}
+      {@render abschnitt('Gerät', [
+        {
+          k: 'Software',
+          v: `Agent ${z.version ?? '–'} · Image ${data.system.imageVersion ?? data.system.image ?? '–'}`,
+          m: data.system.agentVeraltet
+            ? 'Agent älter als das Image – Image aus dem aktuellen Stand neu bauen'
+            : '',
+          ton: data.system.agentVeraltet ? 'warn' : '',
+        },
+        z.start
+          ? {
+              k: 'Laufzeit',
+              v: dauerText(z.laufzeitS),
+              m: `seit ${datumZeit(z.start.zeit)} · ${START_GRUND[z.start.grund] ?? z.start.grund}`,
+            }
+          : {
+              k: 'Laufzeit',
+              v: dauerText(z.laufzeitS),
+              m: `Startgrund ${fehltGrund('start', agent)}`,
+            },
+        z.uhrAbweichungS === null
+          ? fehlt('Uhr', 'uhr')
+          : Math.abs(z.uhrAbweichungS) <= v.uhrGrenze
+            ? { k: 'Uhr', v: 'Synchron', m: `Abweichung ${uhrText(z.uhrAbweichungS)}`, ton: 'ok' }
+            : {
+                k: 'Uhr',
+                v: `Weicht um ${uhrText(z.uhrAbweichungS)} ab`,
+                m: 'Zeitpläne und Zertifikate brauchen eine genaue Uhr',
+                ton: 'warn',
+              },
+        !z.hdmi
+          ? fehlt('Bildschirm-Signal', 'hdmi')
+          : z.hdmi.verbunden
+            ? {
+                k: 'Bildschirm-Signal',
+                v: z.hdmi.modell ? `Verbunden: ${z.hdmi.modell}` : 'Verbunden',
+                m: z.hdmi.modus ?? '',
+                ton: 'ok',
+              }
+            : {
+                k: 'Bildschirm-Signal',
+                v: 'Kein Signal',
+                m: 'Kabel, Eingang oder Strom am Bildschirm prüfen',
+                ton: 'warn',
+              },
+        { k: 'Anzeige', v: data.system.montage, m: data.system.aufloesung },
+      ])}
+      {@render abschnitt('Hardware jetzt', [
+        z.temperatur === null
+          ? fehlt('Temperatur')
+          : {
+              k: 'Temperatur',
+              v: `${f0(z.temperatur)} °C`,
+              m: `Warnung ab ${v.temperaturGrenze} °C · ${
+                hw?.drosselungen
+                  ? `${zahlDe(hw.drosselungen)}× gedrosselt seit dem Start${hw.taktProzent !== null ? `, Takt jetzt ${zahlDe(hw.taktProzent)} %` : ''}`
+                  : hw
+                    ? 'keine Drosselung'
+                    : 'Drosselung noch nicht gemeldet'
+              }`,
+              ton: z.temperatur >= v.temperaturGrenze ? 'warn' : '',
+            },
+        z.speicher === null
+          ? fehlt('Speicher')
+          : {
+              k: 'Speicher',
+              v: speicherText(z.speicher, z.speicherFreiGb) ?? '–',
+              m: `${z.speicherFreiGb !== null ? `${zahlDe(z.speicherFreiGb)} GB frei · ` : ''}Warnung über 90 %`,
+              ton: z.speicher > 90 ? 'warn' : '',
+            },
+        z.ram === null
+          ? fehlt('Arbeitsspeicher', 'ramCpu')
+          : {
+              k: 'Arbeitsspeicher',
+              v: ramText(z.ram, z.ramGesamtMb) ?? '–',
+              m: z.ramGesamtMb === null ? `Größe ${fehltGrund('ramCpu', agent)}` : '',
+            },
+        z.cpu === null
+          ? fehlt('CPU-Last', 'ramCpu')
+          : {
+              k: 'CPU-Last',
+              v: `${f0(z.cpu)} %`,
+              m:
+                z.cpuKerne === null
+                  ? `Kerne ${fehltGrund('ramCpu', agent)}`
+                  : `${z.cpuKerne} ${z.cpuKerne === 1 ? 'Kern' : 'Kerne'} · Mittel seit der letzten Meldung`,
+            },
+        !hw
+          ? fehlt('Datenträger', 'hardware')
+          : {
+              k: 'Datenträger',
+              v: hw.ssd
+                ? hw.ssd.gesund
+                  ? hw.ssd.verschleissProzent !== null
+                    ? `SSD in Ordnung · Verschleiß ${zahlDe(hw.ssd.verschleissProzent)} %`
+                    : 'SSD in Ordnung'
+                  : 'SSD meldet Fehler (SMART)'
+                : hw.ioFehler || hw.dateisystemFehler
+                  ? 'Fehler gemeldet'
+                  : 'In Ordnung',
+              m: [
+                hw.ioFehler
+                  ? `${zahlDe(hw.ioFehler)} Lese-/Schreibfehler`
+                  : 'keine Lese-/Schreibfehler',
+                hw.dateisystemFehler ? 'Dateisystem meldet Fehler' : '',
+                hw.ssd ? `${zahlDe(hw.ssd.medienfehler ?? 0)} Medienfehler` : '',
+                hw.wurzelSchreibgeschuetzt === false
+                  ? 'System nicht schreibgeschützt'
+                  : hw.wurzelSchreibgeschuetzt
+                    ? 'System schreibgeschützt'
+                    : '',
+              ]
+                .filter(Boolean)
+                .join(' · '),
+              ton:
+                (hw.ssd && !hw.ssd.gesund) ||
+                hw.ioFehler ||
+                hw.dateisystemFehler ||
+                hw.wurzelSchreibgeschuetzt === false
+                  ? 'warn'
+                  : 'ok',
+            },
+      ])}
+      <section class="abschnitt" aria-labelledby="verlauf-titel">
+        <div class="abschnitt-kopf">
+          <h3 id="verlauf-titel">Verlauf</h3>
+          {@render zeitraumWahl()}
+        </div>
+        <Erreichbarkeit
+          streifen={data.erreichbar.streifen.map((x) => ({ ...x, ab: new Date(x.ab) }))}
+          tage7={data.erreichbar.tage7}
+          stunden24={data.erreichbar.stunden24}
+          zeitraum={data.zeitraum}
+        />
+        <div class="kurven">
+          <Verlauf
+            id="temperatur"
+            titel="Temperatur"
+            einheit="°C"
+            punkte={punkte('temperatur')}
+            von={new Date(v.von)}
+            bis={new Date(v.bis)}
+            zeitraum={data.zeitraum}
+            schwelle={v.temperaturGrenze}
+            schwelleText={`Warnung ab ${v.temperaturGrenze} °C`}
+          />
+          <Verlauf
+            id="speicher"
+            titel="Speicher belegt"
+            einheit="%"
+            punkte={punkte('speicher')}
+            von={new Date(v.von)}
+            bis={new Date(v.bis)}
+            zeitraum={data.zeitraum}
+            bereich={[0, 100]}
+            schwelle={90}
+            schwelleText="Warnung über 90 %"
+          />
+          <Verlauf
+            id="ram"
+            titel="Arbeitsspeicher"
+            einheit="%"
+            punkte={punkte('ram')}
+            von={new Date(v.von)}
+            bis={new Date(v.bis)}
+            zeitraum={data.zeitraum}
+            bereich={[0, 100]}
+          />
+          <Verlauf
+            id="cpu"
+            titel="CPU-Last"
+            einheit="%"
+            punkte={punkte('cpu')}
+            von={new Date(v.von)}
+            bis={new Date(v.bis)}
+            zeitraum={data.zeitraum}
+            bereich={[0, 100]}
+          />
+        </div>
+      </section>
     {:else if data.reiter === 'netzwerk'}
       {@const n = data.netz}
-      <dl class="daten">
-        <dt>Verbindung</dt>
-        <dd>
-          {#if n.art}
-            {n.art}{#if n.geschwindigkeit}
-              · {n.geschwindigkeit}{/if}{#if n.ssid}
-              · „{n.ssid}“{/if}
-          {:else}–{/if}
-        </dd>
-        <dt>Schnittstelle</dt>
-        <dd>{n.schnittstelle ?? '–'}</dd>
-        <dt>IP-Adresse</dt>
-        <dd>{n.adresse ?? '–'}</dd>
-        <dt>Router</dt>
-        <dd>{n.router ?? '–'}</dd>
-        <dt>VPN</dt>
-        <dd>
-          {#if n.vpn}
-            {#if n.vpnFehler}<strong>Achtung:</strong>{/if}
-            {n.vpn}{#if n.vpnAdresse}<span class="sg-meta block">{n.vpnAdresse}</span>{/if}
-          {:else}–{/if}
-        </dd>
-        <dt>Latenz zum Gateway</dt>
-        <dd>{z.latenzMs === null ? '–' : `${Math.round(z.latenzMs)} ms`}</dd>
-        <dt>Paketverlust</dt>
-        <dd>
-          {#if z.verlustProzent === null}–{:else if z.verlustProzent > 5}<strong>
-              {zahlDe(z.verlustProzent)} %
-            </strong>{:else}{zahlDe(z.verlustProzent)} %{/if}
-          <span class="sg-meta">letzte 10 Minuten, Warnung über 5 %</span>
-        </dd>
-        <dt>Verbindungsabbrüche</dt>
-        <dd>
-          {#if z.netzStand}{zahlDe(z.netzStand.abbrueche24h)}
-            <span class="sg-meta">in 24 Std.</span>{:else}–{/if}
-        </dd>
-        <dt>Namensauflösung (DNS)</dt>
-        <dd>
-          {#if z.netzStand?.dnsOk === true}In Ordnung{#if z.netzStand.dnsMs !== null}
-              <span class="sg-meta">{zahlDe(z.netzStand.dnsMs)} ms</span>{/if}
-          {:else if z.netzStand?.dnsOk === false}<strong>Fehlgeschlagen</strong>
-            <span class="sg-meta">Der Player findet den Server nicht über seinen Namen.</span>
-          {:else}–{/if}
-        </dd>
-        <dt>WLAN-Kanal</dt>
-        <dd>
-          {#if z.netzStand?.wlanKanal}{z.netzStand.wlanKanal}
-            <span class="sg-meta">
-              {(z.netzStand.wlanMhz ?? 0) >= 5900
-                ? '6 GHz'
-                : (z.netzStand.wlanMhz ?? 0) >= 5000
-                  ? '5 GHz'
-                  : '2,4 GHz'}
-            </span>{:else}–{/if}
-        </dd>
-        <dt>Signal (WLAN)</dt>
-        <dd>
-          {z.signal === null ? 'kein WLAN' : `${z.signal} dBm`}
-          <span class="sg-meta">schwach unter {v.signalGrenze} dBm</span>
-        </dd>
-        <dt>Zertifikat gültig bis</dt>
-        <dd>{datum(data.netz.gueltigBis)}</dd>
-        <dt>Erneuerung ab</dt>
-        <dd>{datum(data.netz.erneuerungAb)} <span class="sg-meta">automatisch</span></dd>
-        <dt>Gerätekennung</dt>
-        <dd><code>{data.netz.kennung ?? '–'}</code></dd>
-        <dt>Gekoppelt am</dt>
-        <dd>{datumZeit(data.netz.gekoppeltAm)}</dd>
-      </dl>
-      {#if !n.art}
-        <p class="sg-meta">Netz, VPN und Wiedergabe meldet der Player ab Version 0.17.0.</p>
-      {/if}
-      {@render zeitraumWahl()}
-      <Verlauf
-        id="latenz"
-        titel="Latenz"
-        einheit="ms"
-        punkte={punkte('latenz')}
-        von={new Date(v.von)}
-        bis={new Date(v.bis)}
-        zeitraum={data.zeitraum}
-      />
-      {#if z.signal !== null || punkte('signal').some((p) => p.wert !== null)}
-        <Verlauf
-          id="signal"
-          titel="Signal"
-          einheit="dBm"
-          punkte={punkte('signal')}
-          von={new Date(v.von)}
-          bis={new Date(v.bis)}
-          zeitraum={data.zeitraum}
-          schwelle={v.signalGrenze}
-          schwelleText={`schwach unter ${v.signalGrenze} dBm`}
-        />
-      {/if}
+      {@const ns = z.netzStand}
+      {@const guete = signalGuete(z.signal, v.signalGrenze)}
+      {@render abschnitt('Verbindung', [
+        !n.art
+          ? fehlt('Art', 'netz')
+          : {
+              k: 'Art',
+              v: n.ssid ? `${n.art} „${n.ssid}“` : n.art,
+              m: [
+                n.geschwindigkeit,
+                ns?.wlanMhz ? band(ns.wlanMhz) : '',
+                ns?.wlanKanal ? `Kanal ${ns.wlanKanal}` : '',
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            },
+        ...(z.signal === null
+          ? []
+          : [
+              {
+                k: 'Signal',
+                v: `${zahlDe(z.signal)} dBm · ${guete}`,
+                m: `gut ab −67 dBm · schwach unter ${zahlDe(v.signalGrenze)} dBm`,
+                ton: guete === 'schwach' ? 'warn' : guete === 'gut' ? 'ok' : '',
+              },
+            ]),
+        {
+          k: 'Adresse',
+          v: n.adresse ?? '–',
+          m: [
+            n.router ? `Router ${n.router}` : '',
+            n.schnittstelle ? `Schnittstelle ${n.schnittstelle}` : '',
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        },
+        ns?.dnsOk === true
+          ? {
+              k: 'Namensauflösung',
+              v: 'funktioniert',
+              m: ns.dnsMs !== null ? `${zahlDe(ns.dnsMs)} ms` : '',
+              ton: 'ok',
+            }
+          : ns?.dnsOk === false
+            ? {
+                k: 'Namensauflösung',
+                v: 'Fehlgeschlagen',
+                m: 'Der Player findet den Server nicht über seinen Namen.',
+                ton: 'warn',
+              }
+            : fehlt('Namensauflösung', 'verbindung'),
+        n.vpn
+          ? { k: 'VPN', v: n.vpn, m: n.vpnAdresse ?? '', ton: n.vpnFehler ? 'warn' : '' }
+          : { k: 'VPN', v: '–', m: '' },
+      ])}
+      {@render abschnitt('Qualität · 24 Stunden', [
+        n.latenz24
+          ? {
+              k: 'Latenz zum Gateway',
+              v: `${f0(n.latenz24.mittel)} ms im Mittel`,
+              m: `höchstens ${f0(n.latenz24.max)} ms${z.latenzMs !== null ? ` · jetzt ${f0(z.latenzMs)} ms` : ''}`,
+            }
+          : {
+              k: 'Latenz zum Gateway',
+              v: z.latenzMs === null ? '–' : `${f0(z.latenzMs)} ms`,
+              m: '',
+            },
+        z.verlustProzent === null
+          ? { k: 'Paketverlust', v: '–', m: 'letzte 10 Minuten' }
+          : {
+              k: 'Paketverlust',
+              v: `${zahlDe(z.verlustProzent)} %`,
+              m: 'letzte 10 Minuten · Warnung über 5 %',
+              ton: z.verlustProzent > 5 ? 'warn' : '',
+            },
+        ns
+          ? { k: 'Verbindungsabbrüche', v: zahlDe(ns.abbrueche24h), m: '' }
+          : fehlt('Verbindungsabbrüche', 'verbindung'),
+      ])}
+      {@render abschnitt('Kopplung', [
+        {
+          k: 'Zertifikat',
+          v: n.gueltigBis ? `gültig bis ${datum(n.gueltigBis)}` : '–',
+          m: n.erneuerungAb ? `erneuert sich ab ${datum(n.erneuerungAb)} selbst` : '',
+        },
+        { k: 'Gerätekennung', v: n.kennung ?? '–', m: '', code: true },
+        { k: 'Gekoppelt', v: datumZeit(n.gekoppeltAm), m: '' },
+      ])}
+      <section class="abschnitt" aria-labelledby="verlauf-titel">
+        <div class="abschnitt-kopf">
+          <h3 id="verlauf-titel">Verlauf</h3>
+          {@render zeitraumWahl()}
+        </div>
+        <div class="kurven">
+          <Verlauf
+            id="latenz"
+            titel="Latenz zum Gateway"
+            einheit="ms"
+            punkte={punkte('latenz')}
+            von={new Date(v.von)}
+            bis={new Date(v.bis)}
+            zeitraum={data.zeitraum}
+          />
+          {#if z.signal !== null || punkte('signal').some((p) => p.wert !== null)}
+            <Verlauf
+              id="signal"
+              titel="WLAN-Signal"
+              einheit="dBm"
+              punkte={punkte('signal')}
+              von={new Date(v.von)}
+              bis={new Date(v.bis)}
+              zeitraum={data.zeitraum}
+              schwelle={v.signalGrenze}
+              schwelleText={`schwach unter ${v.signalGrenze} dBm`}
+            />
+          {/if}
+        </div>
+      </section>
     {:else if data.reiter === 'wiedergabe'}
       {@const w = data.wiedergabe}
       {@const g = z.gesundheit}
-      <dl class="daten">
-        <dt>Anzeige</dt>
-        <dd>{w.zustand ?? '–'}</dd>
-        <dt>Playlist</dt>
-        <dd>
-          {w.playlist ?? '–'}{#if w.folie && w.folien}<span class="sg-meta block">
-              Folie {w.folie} von {w.folien}
-            </span>{/if}
-        </dd>
-        <dt>Letzter Folienwechsel</dt>
-        <dd>
-          {#if w.folieSeit}{datumZeit(w.folieSeit)}{:else}–{/if}
-        </dd>
-        <dt>Bildprüfung</dt>
-        <dd>
-          {#if g?.bild}
-            {#if g.bild.zustand === 'ok'}In Ordnung{:else}<strong>
-                {BILD_TEXT[g.bild.zustand]}
-              </strong>{/if}
-            <span class="sg-meta block">geprüft {datumZeit(g.bild.geprueft)}, alle 10 Minuten</span>
-          {:else}–{/if}
-        </dd>
-        <dt>Oberfläche seit dem Start</dt>
-        <dd>
-          {#if g}
-            {g.uiNeustarts.toLocaleString('de-DE')}
-            {g.uiNeustarts === 1 ? 'Neustart' : 'Neustarts'} · {g.uiFehler.toLocaleString('de-DE')}
-            {g.uiFehler === 1 ? 'Fehler' : 'Fehler'} · {g.bilderVerworfen.toLocaleString('de-DE')}
-            verworfene Video-Bilder
-          {:else}–{/if}
-        </dd>
-        <dt>Inhalte</dt>
-        <dd>
-          {SYNC[z.sync]}{#if z.neuerStandSeit}<span class="sg-meta block">
-              neuer Stand seit {datumZeit(z.neuerStandSeit)}
-            </span>{/if}
-        </dd>
-        <dt>Letzter Abgleich</dt>
-        <dd>
-          {#if z.syncStand?.letzterAbgleich}{datumZeit(z.syncStand.letzterAbgleich)}{:else}–{/if}
-          {#if z.syncStand && z.syncStand.offenDateien > 0}<span class="sg-meta block">
-              noch {zahlDe(z.syncStand.offenDateien)}
-              {z.syncStand.offenDateien === 1 ? 'Datei' : 'Dateien'} ({mb(z.syncStand.offenBytes)})
-              zu laden
-            </span>{/if}
-        </dd>
-        <dt>Prüfsummenfehler</dt>
-        <dd>
-          {#if z.syncStand}
-            {#if z.syncStand.pruefsummenfehler}<strong>
-                {zahlDe(z.syncStand.pruefsummenfehler)} verworfen
-              </strong>{#if z.syncStand.letzterFehler}<span class="sg-meta">
-                  zuletzt <code>{z.syncStand.letzterFehler}…</code>
-                </span>{/if}{:else}keine{/if}
-            <span class="sg-meta block">seit dem Start</span>
-          {:else}–{/if}
-        </dd>
-        <dt>Manifest auf dem Server</dt>
-        <dd><code>{kurz(data.wiedergabe.manifestServer)}</code></dd>
-        <dt>Manifest auf dem Player</dt>
-        <dd><code>{kurz(data.wiedergabe.manifestPlayer)}</code></dd>
-        <dt>Update-Ring</dt>
-        <dd>{z.ring}</dd>
-        <dt>Update</dt>
-        <dd>
-          {#if data.wiedergabe.updateVersion}
-            {data.wiedergabe.updateVersion}: {UPDATE_TEXT[data.wiedergabe.updateZustand ?? ''] ??
-              data.wiedergabe.updateZustand}
-          {:else}keine Rückmeldung{/if}
-        </dd>
-      </dl>
+      {@const s = z.syncStand}
+      {@render abschnitt('Jetzt', [
+        {
+          k: 'Anzeige',
+          v: w.playlist ? `${w.zustand ?? 'spielt'} „${w.playlist}“` : (w.zustand ?? '–'),
+          m: w.folie && w.folien ? `Folie ${w.folie} von ${w.folien}` : '',
+        },
+        w.folieSeit
+          ? { k: 'Letzter Folienwechsel', v: datumZeit(w.folieSeit), m: '' }
+          : fehlt('Letzter Folienwechsel', 'wiedergabe'),
+        g?.bild
+          ? {
+              k: 'Bildprüfung',
+              v: g.bild.zustand === 'ok' ? 'In Ordnung' : BILD_TEXT[g.bild.zustand],
+              m: `geprüft ${datumZeit(g.bild.geprueft)} · alle 10 Minuten`,
+              ton: g.bild.zustand === 'ok' ? 'ok' : 'warn',
+            }
+          : fehlt('Bildprüfung', 'wiedergabe', 'prüft alle 10 Minuten auf schwarz oder hängend'),
+        g
+          ? {
+              k: 'Oberfläche',
+              v: `${zahlDe(g.uiNeustarts)} ${g.uiNeustarts === 1 ? 'Neustart' : 'Neustarts'} · ${zahlDe(g.uiFehler)} Fehler`,
+              m: `${zahlDe(g.bilderVerworfen)} verworfene Video-Bilder · seit dem Start`,
+              ton: g.uiNeustarts || g.uiFehler ? 'warn' : '',
+            }
+          : fehlt('Oberfläche', 'wiedergabe', 'Neustarts und Skriptfehler seit dem Start'),
+      ])}
+      {@render abschnitt('Inhalte', [
+        {
+          k: 'Stand',
+          v: SYNC[z.sync],
+          m: z.neuerStandSeit
+            ? `neuer Stand seit ${datumZeit(z.neuerStandSeit)} · Server ${kurz(w.manifestServer)}, Player ${kurz(w.manifestPlayer)}`
+            : w.manifestServer && w.manifestServer === w.manifestPlayer
+              ? `Player und Server haben ${kurz(w.manifestServer)}`
+              : `Server ${kurz(w.manifestServer)} · Player ${kurz(w.manifestPlayer)}`,
+          ton: z.sync === 'aktuell' ? 'ok' : '',
+        },
+        s?.letzterAbgleich
+          ? {
+              k: 'Letzter Abgleich',
+              v: datumZeit(s.letzterAbgleich),
+              m:
+                s.offenDateien > 0
+                  ? `noch ${zahlDe(s.offenDateien)} ${s.offenDateien === 1 ? 'Datei' : 'Dateien'} (${mb(s.offenBytes)}) zu laden`
+                  : '',
+            }
+          : fehlt('Letzter Abgleich', 'abgleich'),
+        s
+          ? {
+              k: 'Prüfsummenfehler',
+              v: s.pruefsummenfehler ? `${zahlDe(s.pruefsummenfehler)} verworfen` : 'keine',
+              m: `seit dem Start${s.letzterFehler ? ` · zuletzt ${s.letzterFehler}…` : ''}`,
+              ton: s.pruefsummenfehler ? 'warn' : '',
+            }
+          : fehlt('Prüfsummenfehler', 'abgleich'),
+      ])}
+      {@render abschnitt('Update', [
+        { k: 'Ring', v: String(z.ring), m: '' },
+        w.updateVersion
+          ? {
+              k: 'Version',
+              v: `${w.updateVersion} ${UPDATE_TEXT[w.updateZustand ?? ''] ?? w.updateZustand ?? ''}`,
+              m: updateWiderspruch ? `der Agent meldet aber ${z.version}` : '',
+              ton: updateWiderspruch || w.updateZustand === 'fehler' ? 'warn' : '',
+            }
+          : { k: 'Version', v: 'keine Rückmeldung', m: '' },
+      ])}
       {#if z.updateJetzt}
         <p class="sg-meta">
           Update {z.updateJetzt} wartet auf das Nacht-Fenster. Sofort einspielen kannst du es unter
@@ -449,8 +678,23 @@
         </p>
       {/if}
     {:else}
+      <nav class="reiter" aria-label="Ereignisse filtern">
+        {#each ART_FILTER as [wert, text] (wert)}
+          <a
+            class="sg-pill"
+            href={`?reiter=ereignisse&art=${wert}`}
+            aria-current={data.art === wert ? 'page' : undefined}
+          >
+            {text} <span class="anzahl">{data.anzahl[wert]}</span>
+          </a>
+        {/each}
+      </nav>
       {#if data.ereignisse.length === 0}
-        <p class="sg-meta">Keine Ereignisse in den letzten 14 Tagen.</p>
+        <p class="sg-meta">
+          {data.art === 'alle'
+            ? 'Keine Ereignisse in den letzten 14 Tagen.'
+            : 'Keine Ereignisse für diesen Filter.'}
+        </p>
       {:else}
         <table>
           <caption class="vh">Ereignisse der letzten 14 Tage, neueste zuerst</caption>
@@ -464,8 +708,16 @@
           <tbody>
             {#each data.ereignisse as e, i (i)}
               <tr>
-                <td>{datumZeit(e.zeit)}</td>
-                <td>{e.art}</td>
+                <td class="zahl">{datumZeit(e.zeit)}</td>
+                <td>
+                  <span
+                    class="art"
+                    class:art--fehler={e.fehler}
+                    class:art--befehl={!e.fehler && e.art === 'Befehl'}
+                  >
+                    {e.art}
+                  </span>
+                </td>
                 <td>
                   {#if e.fehler}<strong>Fehler:</strong>{/if}
                   {e.text}
@@ -546,50 +798,83 @@
     <section class="karte" aria-labelledby="fern-titel">
       <h2 id="fern-titel">Fernaktionen</h2>
       {#if data.darfSteuern}
+        <h3>Prüfen</h3>
         <form method="POST" action={`?reiter=${data.reiter}&/befehl`} class="knoepfe" use:enhance>
           <button class="sg-btn sg-btn--secondary" name="befehl" value="selbsttest">
             <Icon fuer="Selbsttest" />Selbsttest
-          </button>
-          <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_laden">
-            <Icon fuer="Seite neu laden" />Seite neu laden
-          </button>
-          <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_starten">
-            <Icon fuer="Player neu starten" />Player neu starten
           </button>
           <button class="sg-btn sg-btn--secondary" name="befehl" value="identifizieren">
             <Icon fuer="Identifizieren" />Identifizieren
           </button>
           <button class="sg-btn sg-btn--secondary" name="befehl" value="testbild">
-            <Icon fuer="Testbild" /> Testbild
+            <Icon fuer="Testbild" />Testbild
           </button>
-          {#if z.display.steuerbar}
-            {#if z.display.aus}
-              <button class="sg-btn sg-btn--secondary" name="befehl" value="display_an">
-                <Icon fuer="Display an" />Display an
-              </button>
-            {:else}
-              <button class="sg-btn sg-btn--secondary" name="befehl" value="display_aus">
-                <Icon fuer="Display aus" />Display aus
-              </button>
-            {/if}
-          {/if}
         </form>
+        <h3>Eingreifen</h3>
+        <div class="knoepfe">
+          <form method="POST" action={`?reiter=${data.reiter}&/befehl`} use:enhance>
+            <button class="sg-btn sg-btn--secondary" name="befehl" value="neu_laden">
+              <Icon fuer="Seite neu laden" />Seite neu laden
+            </button>
+          </form>
+          {#if z.display.steuerbar}
+            <form method="POST" action={`?reiter=${data.reiter}&/befehl`} use:enhance>
+              {#if z.display.aus}
+                <button class="sg-btn sg-btn--secondary" name="befehl" value="display_an">
+                  <Icon fuer="Display an" />Display an
+                </button>
+              {:else}
+                <button class="sg-btn sg-btn--secondary" name="befehl" value="display_aus">
+                  <Icon fuer="Display aus" />Display aus
+                </button>
+              {/if}
+            </form>
+          {/if}
+          <Bestaetigen
+            knopf="Player neu starten"
+            titel="Player neu starten?"
+            text={`${z.name} ist etwa eine Minute schwarz und spielt danach den letzten Stand weiter.`}
+            bestaetigen="Neu starten"
+            action={`?reiter=${data.reiter}&/befehl`}
+          >
+            <input type="hidden" name="befehl" value="neu_starten" />
+          </Bestaetigen>
+        </div>
         <p class="sg-meta">
-          Der Selbsttest prüft DNS, Uhr, Speicher, Bildschirm-Signal, Zertifikat und Inhalte; das
-          Ergebnis steht unter „Letzte Befehle“. Jede Aktion steht mit Person und Zeit im Protokoll.{#if !z.display.steuerbar}
+          Der Selbsttest prüft DNS, Uhr, Speicher, Bildschirm-Signal, Zertifikat und Inhalte. Jede
+          Aktion steht mit Person und Zeit im Protokoll.
+          {#if !z.display.steuerbar}
             Display aus/an gibt es nur mit HDMI-CEC am Gerät.{/if}
         </p>
       {:else}
         <p class="sg-meta">Kein aktives Gerät.</p>
       {/if}
+      {#if data.selbsttest?.punkte}
+        <h3>Letzter Selbsttest · {datumZeit(data.selbsttest.zeit)}</h3>
+        <ul class="pruefungen">
+          {#each data.selbsttest.punkte as p, i (i)}
+            <li class:fehler={!p.ok}>
+              <Icon name={p.ok ? 'check' : 'x'} /><span class="vh">
+                {p.ok ? 'Bestanden:' : 'Fehlgeschlagen:'}
+              </span>{p.text}
+            </li>
+          {/each}
+        </ul>
+      {/if}
       {#if data.befehle.length}
         <h3>Letzte Befehle</h3>
         <ul class="befehle">
           {#each data.befehle as x (x.id)}
+            {@const unbekannt = x.status === 'fehler' && x.meldung === UNBEKANNT}
             <li>
-              <strong>{BEFEHL_TEXT[x.art]}</strong> · {ERGEBNIS_TEXT[x.status]}
+              <strong>{BEFEHL_TEXT[x.art]}</strong> ·
+              {#if unbekannt}<span class="ton-warn">Nicht unterstützt</span>{:else}{ERGEBNIS_TEXT[
+                  x.status
+                ]}{/if}
               <span class="sg-meta block">
-                {datumZeit(x.erstellt_am)}{#if x.meldung}
+                {datumZeit(x.erstellt_am)}{#if unbekannt}
+                  · braucht Agent ab {befehlAb(x.art) ?? 'neuer'}{#if z.version}, der Player hat
+                    {z.version}{/if}{:else if x.meldung && !selbsttestZeile(x.meldung)}
                   · {x.meldung}{/if}
               </span>
             </li>
@@ -605,7 +890,120 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-    margin-top: var(--space-4);
+  }
+  .zeitraum a {
+    text-decoration: none;
+  }
+  .zeitraum a[aria-current='page'] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--ink-inverse);
+  }
+  .blick h2 {
+    margin: 0 0 var(--space-3);
+    font-size: var(--type-label-size);
+  }
+  .blick ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--space-2);
+  }
+  .blick li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--surface-subtle);
+    overflow-wrap: anywhere;
+  }
+  .blick li.blick--ok {
+    background: var(--success-soft);
+  }
+  .blick li.blick--warn {
+    background: var(--warning-soft);
+  }
+  .abschnitt {
+    border-top: 1px solid var(--line);
+    padding: var(--space-3) 0 var(--space-2);
+  }
+  .abschnitt:first-of-type {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .abschnitt h3 {
+    margin: 0 0 var(--space-2);
+  }
+  .abschnitt-kopf {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .abschnitt-kopf h3 {
+    margin: 0;
+  }
+  .kurven {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 0 var(--space-3);
+  }
+  .ton-ok {
+    color: var(--success);
+    font-weight: 600;
+  }
+  .ton-warn {
+    color: var(--danger-ink);
+    font-weight: 600;
+  }
+  .ton-fehlt {
+    color: var(--ink-muted);
+    font-style: italic;
+  }
+  .anzahl {
+    font-variant-numeric: tabular-nums;
+    color: inherit;
+    opacity: 0.8;
+  }
+  .zahl {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .art {
+    display: inline-block;
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--surface-subtle);
+    font-size: var(--type-chip-size);
+    font-weight: 600;
+  }
+  .art--fehler {
+    background: var(--danger-soft);
+    color: var(--danger-ink);
+  }
+  .art--befehl {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  .pruefungen {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-1);
+  }
+  .pruefungen li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .pruefungen li.fehler {
+    color: var(--danger-ink);
+    font-weight: 600;
   }
   .abstand {
     margin-bottom: var(--space-4);

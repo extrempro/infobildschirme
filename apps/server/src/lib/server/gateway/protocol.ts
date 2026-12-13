@@ -57,6 +57,9 @@ const messwerteSchema = z
     speicher_frei_gb: z.number().min(0).max(100_000).optional(),
     ram_belegt_prozent: z.number().min(0).max(100).optional(),
     cpu_last_prozent: z.number().min(0).max(100).optional(),
+    // from agent 0.79.0: size of the RAM and number of CPUs (absolute values in the diagnosis)
+    ram_gesamt_mb: z.number().int().min(1).max(10_000_000).optional(),
+    cpu_kerne: z.number().int().min(1).max(1024).optional(),
     manifest_version: z.string().max(64).optional(),
     // Network summary and what the UI plays (diagnosis, spec 6.4; agent from 0.17.0).
     netz: z

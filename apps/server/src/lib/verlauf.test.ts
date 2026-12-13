@@ -4,9 +4,11 @@ import {
   erreichbarkeit,
   kurve,
   luecken,
+  schoeneStriche,
   stundenWerte,
   tagesWerte,
   verfuegbarkeit,
+  zeitStriche,
 } from './verlauf.ts';
 
 const t = (min: number) => new Date(Date.UTC(2027, 0, 13, 0, min));
@@ -146,5 +148,39 @@ describe('Verfügbarkeit (ab 0.70.0)', () => {
       ['5.12.', 55, 60],
       ['4.12.', 40, 40],
     ]);
+  });
+});
+
+describe('Achsen (0.79.0)', () => {
+  it('runde Striche für die y-Achse', () => {
+    expect(schoeneStriche(0, 100)).toEqual([0, 25, 50, 75, 100]);
+    expect(schoeneStriche(41, 63)).toEqual([40, 50, 60, 70]);
+    expect(schoeneStriche(-83, -52)).toEqual([-90, -80, -70, -60, -50]);
+    expect(schoeneStriche(5, 5)).toEqual([5, 5]);
+  });
+
+  it('feste Skala für Prozent', () => {
+    const k = kurve(
+      [
+        { zeit: new Date('2027-01-13T10:00:00Z'), wert: 30 },
+        { zeit: new Date('2027-01-13T10:05:00Z'), wert: 40 },
+      ],
+      new Date('2027-01-13T09:00:00Z'),
+      new Date('2027-01-13T11:00:00Z'),
+      { breite: 100, hoehe: 100, bereich: [0, 100] },
+    );
+    expect([k.unten, k.oben]).toEqual([0, 100]);
+    expect(k.striche.map((s) => s.wert)).toEqual([0, 25, 50, 75, 100]);
+    expect(k.punkte.map((p) => p.y)).toEqual([70, 60]);
+  });
+
+  it('Zeitachse: alle 6 Stunden bzw. jeden Tag in Berliner Zeit', () => {
+    const bis = new Date('2027-01-13T13:00:00Z'); // 14:00 local
+    const tag = zeitStriche(new Date(bis.getTime() - 24 * 3600_000), bis);
+    expect(tag.map((s) => s.text)).toEqual(['18:00', '00:00', '06:00', '12:00']);
+    expect(tag[0]!.anteil).toBeCloseTo(4 / 24);
+    const woche = zeitStriche(new Date(bis.getTime() - 7 * 24 * 3600_000), bis);
+    expect(woche).toHaveLength(7);
+    expect(woche[0]!.text).toBe('Do. 7.');
   });
 });
