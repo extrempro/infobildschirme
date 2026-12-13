@@ -5,6 +5,7 @@
   import LiveVorschau from '#lib/components/LiveVorschau.svelte';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import { toast } from '#lib/toast.svelte.ts';
+  import { kartenLinks } from '#lib/zeilen.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -305,11 +306,12 @@
           </a>
         {/if}
       </div>
-      <ul class="kacheln">
+      <ul class="kacheln" use:kartenLinks>
         {#each g.bildschirme as b (b.id)}
           {@const z = alltag(b)}
-          <li class="kachel2">
-            <a class="bild" href={gross(b.id)}>
+          <li class="kachel2" data-karte>
+            <!-- From 0.74.1 the whole card opens the screen; the large view has its own button. -->
+            <div class="bild">
               {#if live(b)}
                 <span class="kachel-live" class:hoch={b.ausrichtung === 'hoch'}>
                   <LiveVorschau id={b.id} ausrichtung={b.ausrichtung} name={b.name} standbild />
@@ -318,11 +320,18 @@
               {:else}
                 {@render anzeige(b, false)}
               {/if}
-              <span class="vh">: Großansicht von {b.name} öffnen</span>
-            </a>
+              <a
+                class="sg-btn sg-btn--secondary sg-btn--symbol gross-knopf"
+                href={gross(b.id)}
+                aria-label={`Großansicht von ${b.name} öffnen`}
+                data-tip="Großansicht"
+              >
+                <Icon name="maximize" />
+              </a>
+            </div>
             <div class="text">
               <div class="zeile">
-                <a class="name" href={`/bildschirme/${b.id}`}>{b.name}</a>
+                <a class="name" href={`/bildschirme/${b.id}`} data-karten-link>{b.name}</a>
                 <span class={`sg-chip ${z.chip}`}>{z.wort}</span>
               </div>
               <small>{b.kuerzel} · {format(b.ausrichtung)}</small>
@@ -592,6 +601,12 @@
   }
   .kachel2 .bild {
     display: block;
+    position: relative;
+  }
+  .kachel2 .gross-knopf {
+    position: absolute;
+    right: var(--space-2);
+    bottom: var(--space-2);
   }
   .kachel2 .text {
     display: flex;

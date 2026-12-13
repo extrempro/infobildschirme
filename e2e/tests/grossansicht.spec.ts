@@ -42,6 +42,12 @@ test.describe('Großansicht und Wand', () => {
     // Large view from the detail page; the preview appears once the worker built the manifest.
     await page.getByRole('link', { name: 'Großansicht öffnen' }).click();
     await expect(page).toHaveTitle(`Großansicht ${name} – Bildschirme – Infobildschirme`);
+    const seite = page.url().replace(/\/gross.*$/, '');
+    // back to the screen as a button in the title row (from 0.74.1)
+    await expect(page.getByRole('link', { name: 'Bildschirm öffnen' })).toHaveAttribute(
+      'href',
+      new URL(seite).pathname,
+    );
     const vorschau = page.locator(`iframe[title^="Vorschau von ${name}"]`);
     await expect(async () => {
       await page.reload();
@@ -90,13 +96,26 @@ test.describe('Großansicht und Wand', () => {
     await expect(kachel2).toContainText('Nicht eingerichtet');
     await expect(kachel2).toContainText('Hochformat');
     await expect(kachel2).not.toContainText('°C');
-    await expect(
-      kachel2.getByRole('link', { name: new RegExp(`Großansicht von ${name} öffnen$`) }),
-    ).toHaveAttribute('href', /\/gross/);
+    const grossKnopf = kachel2.getByRole('link', {
+      name: new RegExp(`Großansicht von ${name} öffnen$`),
+    });
+    await expect(grossKnopf).toHaveAttribute('href', /\/gross/);
     await expectNoSeriousA11yViolations(page);
-    await kachel2.getByRole('link', { name, exact: true }).click();
+    // from 0.74.1 a click anywhere on the card (also the image) opens the screen …
+    await kachel2.locator('.bild').click({ position: { x: 10, y: 10 } });
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Diagnose öffnen' })).toBeVisible();
+    await page.goto('/bildschirme');
+    await kachel2.getByText('Hochformat').click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await page.goto('/bildschirme');
+    // … only the button on the image opens the large view, and from there the screen again
+    await grossKnopf.click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: `Großansicht: ${name}` }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Bildschirm öffnen' }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await page.goto('/bildschirme');
 
     // Wall: tiles in the screen's format, the whole tile opens the large view
@@ -128,6 +147,18 @@ test.describe('Großansicht und Wand', () => {
     await erste.click();
     await expect(page.getByRole('heading', { level: 1, name: /^Großansicht: / })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Ansicht' })).toHaveCount(0);
+    // after paging, „Bildschirm öffnen“ leads to the screen shown (0.74.1)
+    const naechster = page.getByRole('link', { name: /^Nächster: / });
+    if (await naechster.count()) {
+      const vorher = new URL(page.url()).pathname;
+      await naechster.click();
+      await expect.poll(() => new URL(page.url()).pathname).not.toBe(vorher);
+      const id = new URL(page.url()).pathname.split('/')[2];
+      await expect(page.getByRole('link', { name: 'Bildschirm öffnen' })).toHaveAttribute(
+        'href',
+        `/bildschirme/${id}`,
+      );
+    }
     await page.goto(`${page.url().split('?')[0]}?ansicht=screenshot`);
     await expect(page.getByRole('button', { name: 'Neuen Screenshot anfordern' })).toHaveCount(0);
     await expectNoSeriousA11yViolations(page);
