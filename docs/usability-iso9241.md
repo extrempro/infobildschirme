@@ -141,3 +141,10 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 
 - **Aufgabenangemessenheit:** Netz, Inhalte und Hardware stehen in dem Reiter, in dem die IT danach sucht; Grenzwerte stehen neben dem Wert.
 - **Selbstbeschreibungsfähigkeit:** Fehler sagen, was sie bedeuten („Der Player findet den Server nicht über seinen Namen“); „seit dem Start“ macht klar, worauf sich Zähler beziehen.
+
+## 0.79.0 – Diagnose aufgeräumt (13.12.2026)
+
+- **Aufgabenangemessenheit:** Die fünf Fragen jeder Diagnose stehen oben „Auf einen Blick“; Werte absolut mit Einheit, kein Umrechnen.
+- **Selbstbeschreibungsfähigkeit:** Fehlende Werte nennen ihren Grund („braucht Agent ab …“) statt „–“; Achsen mit Einheit und Uhrzeit, Wert unter dem Zeiger.
+- **Erwartungskonformität:** Gleiche Gliederung in allen Reitern (Abschnitte mit Überschrift); Fernaktionen nach Wirkung getrennt.
+- **Fehlertoleranz:** „Player neu starten“ fragt vorher; nicht unterstützte Befehle sagen, welche Agent-Version nötig ist.

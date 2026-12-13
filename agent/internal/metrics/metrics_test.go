@@ -65,6 +65,13 @@ func TestReadMemoryCPUAndFreeStorage(t *testing.T) {
 	if v.CPULastProzent == nil || *v.CPULastProzent != 38 {
 		t.Errorf("CPU = %v", v.CPULastProzent)
 	}
+	// 4.000.000 kB = 3.906 MB; four CPUs
+	if v.RAMGesamtMB == nil || *v.RAMGesamtMB != 3906 {
+		t.Errorf("RAM gesamt = %v", v.RAMGesamtMB)
+	}
+	if v.CPUKerne == nil || *v.CPUKerne != 4 {
+		t.Errorf("Kerne = %v", v.CPUKerne)
+	}
 	if v.SpeicherFreiGB == nil || *v.SpeicherFreiGB < 0 {
 		t.Errorf("frei = %v", v.SpeicherFreiGB)
 	}

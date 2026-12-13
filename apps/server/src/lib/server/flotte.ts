@@ -70,6 +70,9 @@ export interface FlotteZeile {
   speicherFreiGb: number | null;
   ram: number | null;
   cpu: number | null;
+  /** From agent 0.79.0: size of the RAM (MB) and number of CPUs. */
+  ramGesamtMb: number | null;
+  cpuKerne: number | null;
   /** From agent 0.69.0: seconds the player's clock is off (+ ahead), HDMI output. */
   uhrAbweichungS: number | null;
   hdmi: HdmiStand | null;
@@ -434,6 +437,8 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     speicherFreiGb: zahl(m.speicher_frei_gb),
     ram: zahl(m.ram_belegt_prozent),
     cpu: zahl(m.cpu_last_prozent),
+    ramGesamtMb: zahl(m.ram_gesamt_mb),
+    cpuKerne: zahl(m.cpu_kerne),
     uhrAbweichungS: uhr,
     hdmi,
     start: startAus(m.start),
@@ -599,6 +604,9 @@ export interface MesswertZeile {
   speicher_belegt_prozent: number | null;
   signal_dbm: number | null;
   latenz_ms: number | null;
+  /** From 0.79.0 (agent from 0.68.0 reports them). */
+  ram_belegt_prozent: number | null;
+  cpu_last_prozent: number | null;
 }
 
 /** Samples of the last `stunden` hours, oldest first. */
@@ -608,7 +616,8 @@ export async function messwertVerlauf(
   stunden = 24,
 ): Promise<MesswertZeile[]> {
   const { rows } = await c.query<MesswertZeile>(
-    `SELECT zeit, temperatur_c, speicher_belegt_prozent, signal_dbm, latenz_ms FROM player_messwerte
+    `SELECT zeit, temperatur_c, speicher_belegt_prozent, signal_dbm, latenz_ms,
+            ram_belegt_prozent, cpu_last_prozent FROM player_messwerte
       WHERE bildschirm_id = $1 AND zeit > now() - make_interval(hours => $2)
       ORDER BY zeit`,
     [bildschirmId, stunden],

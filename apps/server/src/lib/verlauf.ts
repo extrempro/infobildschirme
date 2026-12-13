@@ -18,6 +18,10 @@ export const LUECKE_MS = 12 * 60_000;
 export interface Kurve {
   /** SVG path parts in a 0…breite × 0…hoehe box (one per stretch without a gap). */
   pfade: string[];
+  /** The samples with their position (hover and keyboard, from 0.79.0). */
+  punkte: { zeit: Date; wert: number; x: number; y: number }[];
+  /** Round values of the y axis with their position. */
+  striche: { wert: number; y: number }[];
   min: number | null;
   max: number | null;
   letzter: number | null;
@@ -59,7 +63,14 @@ export function kurve(
   punkte: readonly Stichprobe[],
   von: Date,
   bis: Date,
-  opts: { breite: number; hoehe: number; schwelle?: number; grenzeMs?: number },
+  opts: {
+    breite: number;
+    hoehe: number;
+    schwelle?: number;
+    grenzeMs?: number;
+    /** Fixed scale (from 0.79.0), e.g. 0…100 for percentages. */
+    bereich?: [number, number];
+  },
 ): Kurve {
   const werte = punkte
     .filter((p): p is { zeit: Date; wert: number } => p.wert !== null && Number.isFinite(p.wert))
@@ -74,6 +85,15 @@ export function kurve(
   const rand = Math.max((oben - unten) * 0.1, 1);
   unten -= rand;
   oben += rand;
+  if (opts.bereich) {
+    unten = Math.min(opts.bereich[0], unten + rand);
+    oben = Math.max(opts.bereich[1], oben - rand);
+  } else {
+    // scale on round numbers, so the axis labels are readable
+    const t = schoeneStriche(unten, oben);
+    unten = t[0]!;
+    oben = t.at(-1)!;
+  }
   const spanne = bis.getTime() - von.getTime() || 1;
   const x = (d: Date) => ((d.getTime() - von.getTime()) / spanne) * opts.breite;
   const y = (w: number) => opts.hoehe - ((w - unten) / (oben - unten)) * opts.hoehe;
@@ -94,6 +114,13 @@ export function kurve(
 
   return {
     pfade,
+    punkte: werte.map((p) => ({
+      zeit: p.zeit,
+      wert: p.wert,
+      x: zehntel(x(p.zeit)),
+      y: zehntel(y(p.wert)),
+    })),
+    striche: schoeneStriche(unten, oben).map((w) => ({ wert: w, y: zehntel(y(w)) })),
     min,
     max,
     letzter: zahlen.at(-1) ?? null,
@@ -101,6 +128,64 @@ export function kurve(
     unten,
     oben,
   };
+}
+
+const zehntel = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * Round tick values covering [unten, oben] with about `anzahl` steps (1, 2, 2,5 or 5 times a
+ * power of ten), for the y axis of a curve (from 0.79.0).
+ */
+export function schoeneStriche(unten: number, oben: number, anzahl = 4): number[] {
+  if (!Number.isFinite(unten) || !Number.isFinite(oben) || oben <= unten) return [unten, oben];
+  const roh = (oben - unten) / anzahl;
+  const zehner = 10 ** Math.floor(Math.log10(roh));
+  const schritt = [1, 2, 2.5, 5, 10].map((f) => f * zehner).find((s) => s >= roh) ?? 10 * zehner;
+  const start = Math.floor(unten / schritt) * schritt;
+  const striche: number[] = [];
+  for (let w = start; w < oben + schritt * 0.999; w += schritt) {
+    striche.push(Math.round(w * 1e6) / 1e6);
+  }
+  return striche;
+}
+
+/**
+ * Labels of the time axis (from 0.79.0): every 6 hours over a day, every day over a week;
+ * position as share 0…1 of [von, bis].
+ */
+export function zeitStriche(
+  von: Date,
+  bis: Date,
+  zeitzone = 'Europe/Berlin',
+): { anteil: number; text: string }[] {
+  const spanne = bis.getTime() - von.getTime();
+  if (spanne <= 0) return [];
+  const tage = spanne > 36 * 3600_000;
+  const schritt = tage ? 24 * 3600_000 : 6 * 3600_000;
+  const stunde = new Intl.DateTimeFormat('de-DE', {
+    hour: '2-digit',
+    hour12: false,
+    timeZone: zeitzone,
+  });
+  const tag = new Intl.DateTimeFormat('de-DE', {
+    weekday: 'short',
+    day: 'numeric',
+    timeZone: zeitzone,
+  });
+  // full hours of local time: start at the next full hour divisible by the step
+  const striche: { anteil: number; text: string }[] = [];
+  const erste = Math.ceil(von.getTime() / 3600_000) * 3600_000;
+  for (let t = erste; t <= bis.getTime(); t += 3600_000) {
+    const d = new Date(t);
+    const h = Number(stunde.formatToParts(d).find((p) => p.type === 'hour')?.value ?? NaN) % 24;
+    if (tage ? h !== 0 : h % 6 !== 0) continue;
+    striche.push({
+      anteil: (t - von.getTime()) / spanne,
+      text: tage ? tag.format(d).replace(',', '') : `${String(h).padStart(2, '0')}:00`,
+    });
+    t += schritt - 3600_000;
+  }
+  return striche;
 }
 
 /** „2 Tage 3 Std.“, „5 Std. 12 Min.“, „4 Min.“ */

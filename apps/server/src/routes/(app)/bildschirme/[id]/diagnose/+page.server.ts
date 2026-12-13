@@ -17,10 +17,14 @@ import { BEFEHLE } from '#lib/server/gateway/protocol.ts';
 import { handelnd, mitKontext, requireRight, type Angemeldet } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
 import { MONTAGEN, montageVon } from '#lib/montage.ts';
+import { imageVersion, mittelMax, selbsttestPunkte, versionAelter } from '#lib/diagnose.ts';
 import { erreichbarkeit, luecken, verfuegbarkeit } from '#lib/verlauf.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const REITER = ['system', 'netzwerk', 'wiedergabe', 'ereignisse'] as const;
+/** Filters of the events (from 0.79.0). */
+const ARTEN = ['alle', 'fehler', 'befehle', 'verbindung'] as const;
+type Art = (typeof ARTEN)[number];
 /** Shown period of the curves (from 0.70.0 also 7 days; samples are kept 14 days). */
 const ZEITRAEUME = { '24h': 24, '7t': 168 } as const;
 type Zeitraum = keyof typeof ZEITRAEUME;
@@ -101,6 +105,23 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   const filter: LogFilter =
     filterWert === 'warnungen' || filterWert === 'fehler' ? filterWert : 'alle';
   const alle = [...log, ...pausen].sort((x, y) => y.zeit.getTime() - x.zeit.getTime());
+  const artWert = url.searchParams.get('art');
+  const art: Art = (ARTEN as readonly string[]).includes(artWert ?? '') ? (artWert as Art) : 'alle';
+  const gehoert = (x: Art, e: (typeof alle)[number]) =>
+    x === 'alle' ||
+    (x === 'fehler' && e.fehler) ||
+    (x === 'befehle' && e.art === 'Befehl') ||
+    (x === 'verbindung' && e.art === 'Verbindung');
+  const anzahl = Object.fromEntries(
+    ARTEN.map((x) => [x, alle.filter((e) => gehoert(x, e)).length]),
+  ) as Record<Art, number>;
+  // Network quality over the last 24 hours (from 0.79.0)
+  const tag = verlauf.filter((v) => v.zeit.getTime() >= now - 24 * 3600_000);
+  const latenz24 = mittelMax(tag.map((v) => v.latenz_ms));
+  const imageStand = imageVersion(image);
+  const selbsttest = befehle.find(
+    (x) => x.art === 'selbsttest' && (x.status === 'ok' || x.status === 'fehler'),
+  );
 
   return {
     reiter,
@@ -108,6 +129,9 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     darfSteuern: !!b.player_id,
     system: {
       image,
+      imageVersion: imageStand,
+      // The agent is older than the image it runs on: the image was built from an older state
+      agentVeraltet: versionAelter(kopf.zeile.version, imageStand),
       aufloesung: b.aufloesung.replace('x', ' × '),
       montage: MONTAGEN[montageVon(b.ausrichtung, b.drehung)].text,
     },
@@ -119,6 +143,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       kennung: b.geraetekennung ? `${b.geraetekennung.slice(0, 12)}…` : null,
       gekoppeltAm: b.gekoppelt_am,
       ...kopf.netz,
+      latenz24,
     },
     wiedergabe: {
       manifestServer: kopf.manifestVersion,
@@ -138,12 +163,19 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
         speicher: v.speicher_belegt_prozent,
         signal: v.signal_dbm,
         latenz: v.latenz_ms,
+        ram: v.ram_belegt_prozent,
+        cpu: v.cpu_last_prozent,
       })),
       temperaturGrenze: TEMPERATUR_GRENZE_C,
       uhrGrenze: UHR_GRENZE_S,
       signalGrenze: SIGNAL_GRENZE_DBM,
     },
-    ereignisse: alle.slice(0, 50),
+    ereignisse: alle.filter((e) => gehoert(art, e)).slice(0, 50),
+    art,
+    anzahl,
+    selbsttest: selbsttest
+      ? { zeit: selbsttest.erstellt_am, punkte: selbsttestPunkte(selbsttest.meldung) }
+      : null,
     // Without a result after 60 s the gateway did not pick the command up (as on the detail page).
     befehle: befehle.map((x) =>
       (x.status === 'offen' || x.status === 'gesendet') &&

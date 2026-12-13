@@ -4,6 +4,20 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.79.0] – 2026-12-13
+
+### Geändert
+
+- **Diagnose aufgeräumt:** Oben „Auf einen Blick“ mit Erreichbarkeit, Anzeige, Inhalten, Netz und Hinweis; jeder Reiter in Abschnitte gegliedert. Speicher und Arbeitsspeicher stehen absolut („18,2 von 29,5 GB belegt (62 %)“), CPU-Last mit Kernen, WLAN-Signal mit „gut/mittel/schwach“, Latenz als Mittel und Höchstwert über 24 Stunden.
+- **Verläufe mit Achsen:** Werte und Einheit an der y-Achse, Uhrzeiten bzw. Tage an der x-Achse, Lücken ohne Meldung schraffiert; der Wert unter dem Mauszeiger (oder mit den Pfeiltasten) erscheint mit Uhrzeit. Neu: Verläufe für Arbeitsspeicher und CPU-Last.
+- **Fehlende Werte erklärt:** Statt „–“ steht „noch nicht gemeldet“ mit dem Grund, etwa „braucht Agent ab 0.70.0, der Player hat 0.68.2“. Läuft ein Agent, der älter ist als das Image, weist die Diagnose darauf hin.
+- **Ereignisse filtern:** Alle, Fehler, Befehle, Verbindung – mit Anzahl; die Art steht als Chip.
+- **Fernaktionen:** gruppiert in „Prüfen“ und „Eingreifen“; „Player neu starten“ fragt vorher. Der letzte Selbsttest steht als Liste mit ✓/✗, Befehle, die der Player nicht kennt, als „Nicht unterstützt“ mit der nötigen Agent-Version.
+
+### Neu (Agent)
+
+- Der Agent meldet die Größe des Arbeitsspeichers und die Zahl der CPU-Kerne; die Verläufe speichern Arbeitsspeicher und CPU-Last.
+
 ## [0.78.0] – 2026-12-13
 
 ### Neu

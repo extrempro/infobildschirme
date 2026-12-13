@@ -94,17 +94,30 @@ test.describe('Flotte & Diagnose', () => {
       'page',
     );
     await expect(page.getByText('Temperatur · 24 Std.')).toBeVisible();
-    // from 0.69.0: clock, display signal, last start (never connected: no values yet)
+    // from 0.79.0: at a glance, sections, missing values with their reason, RAM and CPU curves
+    const blick = page.getByRole('region', { name: 'Auf einen Blick' });
+    for (const k of ['Erreichbar', 'Anzeige', 'Inhalte', 'Netz']) {
+      await expect(blick.getByText(k, { exact: true })).toBeVisible();
+    }
+    for (const t of ['Gerät', 'Hardware jetzt', 'Verlauf']) {
+      await expect(page.getByRole('heading', { level: 3, name: t })).toBeVisible();
+    }
     for (const feld of [
+      'Software',
+      'Laufzeit',
       'Uhr',
       'Bildschirm-Signal',
-      'Letzter Start',
-      'Drosselung durch Hitze',
-      'SSD',
-      'Datenträger und System',
+      'Temperatur',
+      'Speicher',
+      'Arbeitsspeicher',
+      'CPU-Last',
+      'Datenträger',
     ]) {
       await expect(begriff(feld)).toBeVisible();
     }
+    await expect(page.getByText('noch nicht gemeldet').first()).toBeVisible();
+    await expect(page.getByText('Arbeitsspeicher · 24 Std.')).toBeVisible();
+    await expect(page.getByText('CPU-Last · 24 Std.')).toBeVisible();
     await expect(page.getByText('Keine Werte in diesem Zeitraum.').first()).toBeVisible();
     // reachability and 7-day view (from 0.70.0)
     await expect(page.getByText('Erreichbar · 24 Std.')).toBeVisible();
@@ -120,23 +133,29 @@ test.describe('Flotte & Diagnose', () => {
     await expectNoSeriousA11yViolations(page);
 
     await bereiche.getByRole('link', { name: 'Netzwerk' }).click();
-    await expect(page.getByText('Zertifikat gültig bis')).toBeVisible();
+    for (const t of ['Verbindung', 'Qualität · 24 Stunden', 'Kopplung']) {
+      await expect(page.getByRole('heading', { level: 3, name: t })).toBeVisible();
+    }
     for (const feld of [
+      'Zertifikat',
+      'Gerätekennung',
       'Paketverlust',
       'Verbindungsabbrüche',
-      'Namensauflösung (DNS)',
-      'WLAN-Kanal',
+      'Namensauflösung',
     ]) {
       await expect(begriff(feld)).toBeVisible();
     }
     await expectNoSeriousA11yViolations(page);
 
     await bereiche.getByRole('link', { name: 'Wiedergabe' }).click();
-    await expect(page.getByText('Manifest auf dem Player')).toBeVisible();
+    for (const t of ['Jetzt', 'Inhalte', 'Update']) {
+      await expect(page.getByRole('heading', { level: 3, name: t })).toBeVisible();
+    }
     for (const feld of [
+      'Stand',
       'Letzter Folienwechsel',
       'Bildprüfung',
-      'Oberfläche seit dem Start',
+      'Oberfläche',
       'Letzter Abgleich',
       'Prüfsummenfehler',
     ]) {
@@ -161,6 +180,26 @@ test.describe('Flotte & Diagnose', () => {
     await expect(
       ereignisse.getByRole('row').filter({ hasText: '„Identifizieren“ gesendet' }),
     ).toBeVisible();
+    // Filter by kind with counts (from 0.79.0)
+    const arten = page.getByRole('navigation', { name: 'Ereignisse filtern' });
+    await arten.getByRole('link', { name: /^Befehle/ }).click();
+    await expect(page).toHaveURL(/art=befehle/);
+    await expect(arten.getByRole('link', { name: /^Befehle/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(ereignisse.getByRole('row').filter({ hasText: 'Gekoppelt' })).toHaveCount(0);
+    await expect(
+      ereignisse.getByRole('row').filter({ hasText: '„Identifizieren“ gesendet' }),
+    ).toBeVisible();
+    await arten.getByRole('link', { name: /^Alle/ }).click();
+    await expect(ereignisse.getByRole('row').filter({ hasText: 'Gekoppelt' })).toBeVisible();
+    // Restarting asks first (from 0.79.0)
+    await page.getByRole('button', { name: 'Player neu starten' }).click();
+    const frage = page.getByRole('dialog', { name: 'Player neu starten?' });
+    await expect(frage).toBeVisible();
+    await frage.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(frage).toBeHidden();
 
     // Screenshot and logs: buttons, empty states, requests are logged.
     await expect(page.getByRole('region', { name: 'Screenshot' })).toContainText(

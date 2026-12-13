@@ -21,8 +21,12 @@ type Values struct {
 	SpeicherFreiGB   *float64 `json:"speicher_frei_gb,omitempty"`
 	RAMBelegtProzent *float64 `json:"ram_belegt_prozent,omitempty"`
 	CPULastProzent   *float64 `json:"cpu_last_prozent,omitempty"`
-	LaufzeitS        *int64   `json:"laufzeit_s,omitempty"`
-	ManifestVersion  string   `json:"manifest_version,omitempty"`
+	// From agent 0.79.0: size of the RAM in MB and the number of CPUs (diagnosis shows
+	// absolute values beside the percentages).
+	RAMGesamtMB     *int64 `json:"ram_gesamt_mb,omitempty"`
+	CPUKerne        *int64 `json:"cpu_kerne,omitempty"`
+	LaufzeitS       *int64 `json:"laufzeit_s,omitempty"`
+	ManifestVersion string `json:"manifest_version,omitempty"`
 	// Netz and Wiedergabe are filled by the caller (diagnosis, spec 6.4).
 	Netz any `json:"netz,omitempty"`
 	// Display: whether it can be switched (HDMI-CEC) and is switched off by the IT.
@@ -62,11 +66,16 @@ func (r Reader) Read() Values {
 	if g, ok := r.storageFree(); ok {
 		v.SpeicherFreiGB = &g
 	}
-	if m, ok := r.memory(); ok {
+	if m, gesamt, ok := r.memory(); ok {
 		v.RAMBelegtProzent = &m
+		v.RAMGesamtMB = &gesamt
 	}
 	if c, ok := r.cpuLoad(); ok {
 		v.CPULastProzent = &c
+	}
+	if n := r.cpus(); n > 0 {
+		k := int64(n)
+		v.CPUKerne = &k
 	}
 	if s, ok := r.signal(); ok {
 		v.SignalDBm = &s
@@ -122,10 +131,10 @@ func (r Reader) storageFree() (float64, bool) {
 }
 
 // memory is the used share of the RAM from /proc/meminfo (MemTotal − MemAvailable).
-func (r Reader) memory() (float64, bool) {
+func (r Reader) memory() (float64, int64, bool) {
 	f, err := os.Open(filepath.Join(r.ProcRoot, "meminfo"))
 	if err != nil {
-		return 0, false
+		return 0, 0, false
 	}
 	defer f.Close()
 	var total, avail float64
@@ -147,10 +156,11 @@ func (r Reader) memory() (float64, bool) {
 		}
 	}
 	if total <= 0 || avail < 0 || avail > total {
-		return 0, false
+		return 0, 0, false
 	}
 	used := (total - avail) / total * 100
-	return float64(int(used*10+0.5)) / 10, true
+	// meminfo counts kB
+	return float64(int(used*10+0.5)) / 10, int64(total/1024 + 0.5), true
 }
 
 // cpuLoad is the load of the last minute relative to the number of CPUs, at most 100 %.
