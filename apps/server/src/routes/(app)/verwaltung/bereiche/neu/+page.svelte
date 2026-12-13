@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { kuerzelAusName } from '#lib/kuerzel.ts';
   import { behalten } from '#lib/behalten.ts';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -14,17 +15,7 @@
   // svelte-ignore state_referenced_locally
   let kuerzel = $state(form?.werte.kuerzel ?? '');
   let kuerzelVonHand = $state(false);
-  const vorschlag = (n: string) =>
-    n
-      .toLowerCase()
-      .replace(/ä/g, 'ae')
-      .replace(/ö/g, 'oe')
-      .replace(/ü/g, 'ue')
-      .replace(/ß/g, 'ss')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^[^a-z]+/, '')
-      .slice(0, 32)
-      .replace(/-+$/, '');
+  const vorschlag = (n: string) => kuerzelAusName(n, true);
 </script>
 
 <svelte:head>

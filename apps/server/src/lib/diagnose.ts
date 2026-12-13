@@ -1,27 +1,5 @@
-// Helpers of the diagnosis page (spec 6.4, from 0.79.0): absolute values, signal quality,
-// agent versions behind missing values, the selftest result as a list.
-
-/** First agent version that reports a value or knows a command. */
-export const AB_AGENT = {
-  netz: '0.17.0',
-  screenshot: '0.18.0',
-  logs: '0.18.0',
-  testbild: '0.19.0',
-  display: '0.19.0',
-  update_jetzt: '0.26.0',
-  speicherFrei: '0.68.0',
-  uhr: '0.69.0',
-  hdmi: '0.69.0',
-  start: '0.69.0',
-  selbsttest: '0.69.0',
-  wiedergabe: '0.70.0',
-  verbindung: '0.71.0',
-  hardware: '0.71.0',
-  abgleich: '0.71.0',
-  ramCpu: '0.79.0',
-  prozesse: '0.81.0',
-} as const;
-export type AbAgent = keyof typeof AB_AGENT;
+// Helpers of the diagnosis page (spec 6.4): absolute values, signal quality, versions, the
+// selftest result as a list.
 
 function teile(v: string): [number, number, number] | null {
   const m = /(\d+)\.(\d+)\.(\d+)$/.exec(v);
@@ -41,16 +19,6 @@ export function versionAelter(a: string | null, b: string | null): boolean {
 export function imageVersion(image: string | null): string | null {
   const t = image ? teile(image) : null;
   return t ? t.join('.') : null;
-}
-
-/**
- * Why a value is missing: the agent is too old for it („braucht Agent ab 0.70.0“) or it has
- * not reported yet.
- */
-export function fehltGrund(was: AbAgent, agent: string | null): string {
-  const ab = AB_AGENT[was];
-  if (agent && versionAelter(agent, ab)) return `braucht Agent ab ${ab}, der Player hat ${agent}`;
-  return agent ? 'noch keine Meldung seit dem Start' : `braucht Agent ab ${ab}`;
 }
 
 /** WLAN signal in words: good from −67 dBm, weak below the warning limit (−80 dBm). */

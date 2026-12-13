@@ -43,7 +43,6 @@ export function beispiel(ausrichtung: Ausrichtung) {
         ausrichtung === 'quer' ? { breite: 1920, hoehe: 1080 } : { breite: 1080, hoehe: 1920 },
       zeitzone: 'Europe/Berlin',
     },
-    layout: { art: 'vollbild', zonen: [{ id: 'haupt' }] },
     abschaltzeit: { aus_ab: '23:00', an_um: '06:00', wochenende: false },
     zeitplan: [
       {

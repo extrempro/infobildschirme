@@ -850,3 +850,9 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Löschen gesperrt mit Grund:** Solange Bildschirme oder Rollen am Standort hängen, steht statt des Knopfs der Grund da (weglassen statt ausgrauen).
 - Kürzel bleibt eindeutig; der Vorschlag aus dem Namen (Umlaute ausgeschrieben, Bindestriche) ist nur eine Hilfe.
 
+## 2026-12 – Aufräumen nach dem Rollout (0.92.0)
+
+- **Ein Manifest für alle Player:** Server und alle Player laufen auf 0.91.0. Die 20 Stufen „Manifest je Player-Version“ und 17 Stufen „braucht Agent ab …“ entfallen samt Hinweis „Ältere Player“ (Spalte `manifeste.version_hinweis`) und Neubau der Manifeste bei neuer Player-Version (Trigger). Abgestimmt: Ein Ersatzgerät mit altem Image zeigt bis zum Update den Rückfall – vertretbar, weil neue Sticks immer aus der aktuellen Version gebaut werden.
+- **Künftige Stufen nur befristet:** Braucht ein neues Feature eine Stufe, kommt sie gezielt für dieses Feature und wird nach dem Rollout wieder entfernt, statt sich anzusammeln.
+- **Schema-Migrationen bleiben:** Sie bauen jede frische Datenbank auf (Tests, CI, Wiederherstellung) und stehen in `pgmigrations` der Produktion. Zusammenfassen hieße die Produktion per Hand anzupassen – kein Nutzen, der das Risiko trägt.
+

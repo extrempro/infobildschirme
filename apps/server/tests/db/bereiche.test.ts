@@ -257,12 +257,10 @@ describe('Mitnutzung', () => {
     expect(await nur(oe, (c) => mitnutzungDerPlaylist(c, gastPlaylist))).toEqual([]);
 
     const bestand = await bestandLaden(db.jobsPool);
-    const fuer = (version: string) =>
-      manifestFuer(
-        { ...bestand.bildschirme.find((x) => x.id === bildschirm)!, player_version: version },
-        bestand,
-      );
-    const m = fuer('infobildschirme-agent/0.61.0');
+    const m = manifestFuer(
+      bestand.bildschirme.find((x) => x.id === bildschirm)!,
+      bestand,
+    );
     expect(m.mitnutzung).toEqual([
       {
         id: liste[0]!.id,
@@ -275,10 +273,6 @@ describe('Mitnutzung', () => {
     ]);
     expect(m.playlists.map((p) => p.name).sort()).toEqual(['Eigene', 'Hausinfo']);
     expect(m.zeitplan.map((e) => e.playlist_id)).toEqual([eigene]);
-    // older players: neither the window nor the guest playlist
-    const alt = fuer('infobildschirme-agent/0.60.0');
-    expect(alt.mitnutzung).toBeUndefined();
-    expect(alt.playlists.map((p) => p.name)).toEqual(['Eigene']);
 
     // archived guest area: no longer runs (entry removed on archiving)
     await voll((c) => removeMitnutzung(c, bildschirm, liste[0]!.id, it_, null));

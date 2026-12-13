@@ -14,16 +14,7 @@
   import { BILD_TEXT, START_GRUND } from '#lib/diagnose-text.ts';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
-  import {
-    AB_AGENT,
-    fehltGrund,
-    ramText,
-    signalGuete,
-    speicherText,
-    UNBEKANNT,
-    versionAelter,
-    type AbAgent,
-  } from '#lib/diagnose.ts';
+  import { ramText, signalGuete, speicherText, UNBEKANNT, versionAelter } from '#lib/diagnose.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -94,7 +85,6 @@
     v.punkte.map((p) => ({ zeit: new Date(p.zeit), wert: p[feld] }));
   const f0 = (n: number) => Math.round(n).toLocaleString('de-DE');
   const band = (mhz: number) => (mhz >= 5900 ? '6 GHz' : mhz >= 5000 ? '5 GHz' : '2,4 GHz');
-  const agent = $derived(z.version);
 
   /** One row of a section (from 0.79.0): key, value, explanation, tone. */
   interface Zeile {
@@ -105,13 +95,11 @@
     ton?: string;
     code?: boolean;
   }
-  /** A value the player has not reported, with the reason (agent too old or no report yet). */
-  const fehlt = (k: string, was?: AbAgent, mehr?: string): Zeile => ({
+  /** A value the player has not reported yet. */
+  const fehlt = (k: string, mehr?: string): Zeile => ({
     k,
     v: 'noch nicht gemeldet',
-    m: [was ? fehltGrund(was, agent) : 'noch keine Meldung seit dem Start', mehr]
-      .filter(Boolean)
-      .join(' · '),
+    m: ['noch keine Meldung seit dem Start', mehr].filter(Boolean).join(' · '),
     ton: 'fehlt',
   });
   const updateWiderspruch = $derived(
@@ -189,14 +177,7 @@
     ['verbindung', 'Verbindung'],
   ] as const;
 
-  /** Minimum agent version of a command (for „Nicht unterstützt“). */
   const selbsttestZeile = (m: string) => /^[✓✗] /.test(m);
-  const befehlAb = (art: string): string | null =>
-    art in AB_AGENT
-      ? AB_AGENT[art as AbAgent]
-      : art.startsWith('display_')
-        ? AB_AGENT.display
-        : null;
 </script>
 
 {#snippet abschnitt(titel: string, zeilen: Zeile[])}
@@ -319,10 +300,10 @@
           : {
               k: 'Laufzeit',
               v: dauerText(z.laufzeitS),
-              m: `Startgrund ${fehltGrund('start', agent)}`,
+              m: 'Startgrund noch nicht gemeldet',
             },
         z.uhrAbweichungS === null
-          ? fehlt('Uhr', 'uhr')
+          ? fehlt('Uhr')
           : Math.abs(z.uhrAbweichungS) <= v.uhrGrenze
             ? { k: 'Uhr', v: 'Synchron', m: `Abweichung ${uhrText(z.uhrAbweichungS)}`, ton: 'ok' }
             : {
@@ -332,7 +313,7 @@
                 ton: 'warn',
               },
         !z.hdmi
-          ? fehlt('Bildschirm-Signal', 'hdmi')
+          ? fehlt('Bildschirm-Signal')
           : z.hdmi.verbunden
             ? {
                 k: 'Bildschirm-Signal',
@@ -372,24 +353,24 @@
               ton: z.speicher > 90 ? 'warn' : '',
             },
         z.ram === null
-          ? fehlt('Arbeitsspeicher', 'ramCpu')
+          ? fehlt('Arbeitsspeicher')
           : {
               k: 'Arbeitsspeicher',
               v: ramText(z.ram, z.ramGesamtMb) ?? '–',
-              m: z.ramGesamtMb === null ? `Größe ${fehltGrund('ramCpu', agent)}` : '',
+              m: z.ramGesamtMb === null ? 'Größe noch nicht gemeldet' : '',
             },
         z.cpu === null
-          ? fehlt('CPU-Last', 'ramCpu')
+          ? fehlt('CPU-Last')
           : {
               k: 'CPU-Last',
               v: `${f0(z.cpu)} %`,
               m:
                 z.cpuKerne === null
-                  ? `Kerne ${fehltGrund('ramCpu', agent)}`
+                  ? 'Kerne noch nicht gemeldet'
                   : `${z.cpuKerne} ${z.cpuKerne === 1 ? 'Kern' : 'Kerne'} · Last der letzten Minute`,
             },
         !hw
-          ? fehlt('Datenträger', 'hardware')
+          ? fehlt('Datenträger')
           : {
               k: 'Datenträger',
               v: hw.ssd
@@ -463,10 +444,8 @@
           </table>
         {:else}
           <p class="sg-meta">
-            Zeigt, welche Programme Arbeitsspeicher und CPU belegen.
-            {#if versionAelter(z.version, AB_AGENT.prozesse)}Braucht Agent ab {AB_AGENT.prozesse},
-              der Player hat {z.version}.{:else}Noch nicht abgefragt.{/if}
-            Bleibt die Last 5 Minuten über 90 %, steht die Liste von selbst unter „Ereignisse“.
+            Zeigt, welche Programme Arbeitsspeicher und CPU belegen. Noch nicht abgefragt. Bleibt
+            die Last 5 Minuten über 90 %, steht die Liste von selbst unter „Ereignisse“.
           </p>
         {/if}
       </section>
@@ -533,7 +512,7 @@
       {@const guete = signalGuete(z.signal, v.signalGrenze)}
       {@render abschnitt('Verbindung', [
         !n.art
-          ? fehlt('Art', 'netz')
+          ? fehlt('Art')
           : {
               k: 'Art',
               v: n.ssid ? `${n.art} „${n.ssid}“` : n.art,
@@ -579,7 +558,7 @@
                 m: 'Der Player findet den Server nicht über seinen Namen.',
                 ton: 'warn',
               }
-            : fehlt('Namensauflösung', 'verbindung'),
+            : fehlt('Namensauflösung'),
         n.vpn
           ? { k: 'VPN', v: n.vpn, m: n.vpnAdresse ?? '', ton: n.vpnFehler ? 'warn' : '' }
           : { k: 'VPN', v: '–', m: '' },
@@ -606,7 +585,7 @@
             },
         ns
           ? { k: 'Verbindungsabbrüche', v: zahlDe(ns.abbrueche24h), m: '' }
-          : fehlt('Verbindungsabbrüche', 'verbindung'),
+          : fehlt('Verbindungsabbrüche'),
       ])}
       {@render abschnitt('Kopplung', [
         {
@@ -659,7 +638,7 @@
         },
         w.folieSeit
           ? { k: 'Letzter Folienwechsel', v: datumZeit(w.folieSeit), m: '' }
-          : fehlt('Letzter Folienwechsel', 'wiedergabe'),
+          : fehlt('Letzter Folienwechsel'),
         g?.bild
           ? {
               k: 'Bildprüfung',
@@ -667,7 +646,7 @@
               m: `geprüft ${datumZeit(g.bild.geprueft)} · alle 10 Minuten`,
               ton: g.bild.zustand === 'ok' ? 'ok' : 'warn',
             }
-          : fehlt('Bildprüfung', 'wiedergabe', 'prüft alle 10 Minuten auf schwarz oder hängend'),
+          : fehlt('Bildprüfung', 'prüft alle 10 Minuten auf schwarz oder hängend'),
         g
           ? {
               k: 'Oberfläche',
@@ -675,7 +654,7 @@
               m: `${zahlDe(g.bilderVerworfen)} verworfene Video-Bilder · seit dem Start`,
               ton: g.uiNeustarts || g.uiFehler ? 'warn' : '',
             }
-          : fehlt('Oberfläche', 'wiedergabe', 'Neustarts und Skriptfehler seit dem Start'),
+          : fehlt('Oberfläche', 'Neustarts und Skriptfehler seit dem Start'),
       ])}
       {@render abschnitt('Inhalte', [
         {
@@ -697,7 +676,7 @@
                   ? `noch ${zahlDe(s.offenDateien)} ${s.offenDateien === 1 ? 'Datei' : 'Dateien'} (${mb(s.offenBytes)}) zu laden`
                   : '',
             }
-          : fehlt('Letzter Abgleich', 'abgleich'),
+          : fehlt('Letzter Abgleich'),
         s
           ? {
               k: 'Prüfsummenfehler',
@@ -705,7 +684,7 @@
               m: `seit dem Start${s.letzterFehler ? ` · zuletzt ${s.letzterFehler}…` : ''}`,
               ton: s.pruefsummenfehler ? 'warn' : '',
             }
-          : fehlt('Prüfsummenfehler', 'abgleich'),
+          : fehlt('Prüfsummenfehler'),
       ])}
       {@render abschnitt('Update', [
         { k: 'Ring', v: String(z.ring), m: '' },
@@ -927,8 +906,7 @@
                 ]}{/if}
               <span class="sg-meta block">
                 {datumZeit(x.erstellt_am)}{#if unbekannt}
-                  · braucht Agent ab {befehlAb(x.art) ?? 'neuer'}{#if z.version}, der Player hat
-                    {z.version}{/if}{:else if x.meldung && !selbsttestZeile(x.meldung) && x.art !== 'prozesse'}
+                  · der Agent kennt den Befehl nicht – bitte aktualisieren{:else if x.meldung && !selbsttestZeile(x.meldung) && x.art !== 'prozesse'}
                   · {x.meldung}{/if}
               </span>
             </li>

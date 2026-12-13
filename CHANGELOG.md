@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.92.0] – 2026-12-13
+
+### Entfernt
+
+- **Manifest je Player-Version:** Alle Player bekommen das vollständige Manifest. Die Rücksicht auf Player vor 0.89.0 entfällt, ebenso der Hinweis „Ältere Player“ in Flotte, Diagnose und Playlist und die Zahl „zeigen die Meldung nicht“ beim Notfall. Ein Gerät mit altem Image zeigt bis zu seinem Update den Rückfall und steht in der Diagnose als „Agent veraltet“.
+- **Diagnose:** Keine Hinweise „braucht Agent ab …“ mehr; ein unbekannter Befehl heißt „der Agent kennt den Befehl nicht – bitte aktualisieren“.
+- Das Feld `layout` im Manifest (nur für Player 0.47.0 bis 0.52.0) und nicht mehr genutzter Code.
+
+### Geändert
+
+- Kürzel-Vorschlag für Bereiche und Standorte aus einer gemeinsamen Funktion.
+
 ## [0.91.0] – 2026-12-13
 
 ### Geändert

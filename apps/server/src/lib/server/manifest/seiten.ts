@@ -146,7 +146,6 @@ function zoneFuer(
   ausrichtung: 'quer' | 'hoch',
   bestand: SeitenBestand,
   dateien: Map<string, Datei>,
-  kann: { ausrichtung?: boolean } = {},
 ): { zone: Zone; video_ms?: number } | null {
   switch (z.art) {
     case 'text':
@@ -157,7 +156,8 @@ function zoneFuer(
           titel: z.titel,
           text: z.text,
           hinweis: z.hinweis,
-          ...(kann.ausrichtung ? { ausrichtung: z.ausrichtung, senkrecht: z.senkrecht } : {}),
+          ausrichtung: z.ausrichtung,
+          senkrecht: z.senkrecht,
         },
       };
     case 'medium': {
@@ -217,41 +217,20 @@ function zoneFuer(
 }
 
 /**
- * The slide of a page for one screen; null when a medium is missing. Older players (before
- * 0.54.0) get a page with only „Heute“ as the former template, everything else is left out.
+ * The slide of a page for one screen; null when a medium is missing.
  */
 export function seiteFolie(
   s: SeiteZeile,
   bestand: SeitenBestand,
   b: { ausrichtung: 'quer' | 'hoch' },
   dateien: Map<string, Datei>,
-  kann: { seiten: boolean; vorlagen: boolean; ausrichtung?: boolean },
 ): Folie | null {
   const zonen = zonenLesen(s.raster, s.zonen);
-  if (!kann.seiten) {
-    const z = zonen[0];
-    if (
-      kann.vorlagen &&
-      s.raster === 'vollbild' &&
-      z?.art === 'baustein' &&
-      z.baustein === 'heute'
-    ) {
-      return {
-        id: s.id,
-        art: 'vorlage',
-        vorlage: 'heute',
-        dauer_ms: s.dauer_ms,
-        spielstaette: z.spielstaette,
-        leer: z.leer,
-      };
-    }
-    return null;
-  }
   const neu = new Map<string, Datei>();
   const fertig: Zone[] = [];
   let video = 0;
   for (const [i, z] of zonen.entries()) {
-    const r = zoneFuer(z, i, s.raster, b.ausrichtung, bestand, neu, kann);
+    const r = zoneFuer(z, i, s.raster, b.ausrichtung, bestand, neu);
     if (!r) return null;
     fertig.push(r.zone);
     video = Math.max(video, r.video_ms ?? 0);

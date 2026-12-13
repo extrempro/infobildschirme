@@ -277,18 +277,6 @@ const farbe = z.string().regex(/^#[0-9a-f]{6}$/);
  * production, picked at random but fixed), brand line in the head per section, web address
  * at the foot, own fonts (files in `dateien`).
  */
-/**
- * Zones per group existed from 0.47.0 to 0.52.0 and were removed in 0.53.0 (decision 12/2026:
- * zones belong to the slide „Seite“). Players of those versions require the field, so the
- * server keeps sending full screen; newer players ignore it.
- */
-export const layoutSchema = z.strictObject({
-  art: z.literal('vollbild'),
-  zonen: z.tuple([z.strictObject({ id: z.literal('haupt') })]),
-});
-export type Layout = z.infer<typeof layoutSchema>;
-export const LAYOUT_VOLLBILD: Layout = { art: 'vollbild', zonen: [{ id: 'haupt' }] };
-
 export const darstellungSchema = z.strictObject({
   farben: z.array(farbe).min(1).max(8),
   /** Brand line per section; `sparte` null = the general one. */
@@ -430,7 +418,6 @@ export const manifestSchema = z
        */
       drehung: z.union([z.literal(90), z.literal(180), z.literal(270)]).optional(),
     }),
-    layout: layoutSchema.optional(),
     abschaltzeit: abschaltzeitSchema.nullable(),
     /** Active emergency; only present while one applies to this screen. */
     notfall: notfallSchema.optional(),

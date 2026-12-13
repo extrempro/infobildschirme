@@ -26,7 +26,6 @@ function beispiel(): Manifest {
       aufloesung: { breite: 1920, hoehe: 1080 },
       zeitzone: 'Europe/Berlin',
     },
-    layout: { art: 'vollbild', zonen: [{ id: 'haupt' }] },
     abschaltzeit: { aus_ab: '23:00', an_um: '06:00', wochenende: false },
     zeitplan: [
       {
@@ -513,11 +512,9 @@ describe('Kampagnen (ab 0.38.0)', () => {
     ).not.toThrow();
   });
 
-  it('Layout: nur Vollbild, darf fehlen (Zonen je Gruppe entfallen ab 0.53.0)', () => {
+  it('ein Feld „layout“ (bis 0.91.0) wird abgelehnt', () => {
     const m = beispiel() as unknown as Record<string, unknown>;
-    m.layout = { art: 'seitenleiste', zonen: [{ id: 'haupt' }] };
+    m.layout = { art: 'vollbild', zonen: [{ id: 'haupt' }] };
     expect(() => manifestPruefen(m)).toThrow();
-    delete m.layout;
-    expect(manifestPruefen(m).layout).toBeUndefined();
   });
 });

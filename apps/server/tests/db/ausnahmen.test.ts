@@ -130,7 +130,6 @@ describe('Ausnahmen', () => {
     );
     const bestand = await bestandLaden(db.jobsPool);
     const zeile = bestand.bildschirme.find((z) => z.id === b.rows[0]!.id)!;
-    zeile.player_version = 'infobildschirme-agent/0.22.0';
     const m = manifestPruefen(manifestFuer(zeile, bestand));
     expect(m.ausnahmen?.map((a) => [a.von, a.wirkung, a.gruppe])).toEqual([
       [tag(5), 'wochenplan', true],

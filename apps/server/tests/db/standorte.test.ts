@@ -8,7 +8,6 @@ import {
 } from '../../src/lib/server/bildschirme.ts';
 import {
   bildschirmeVerschieben,
-  kuerzelAusName,
   standortDetail,
   standorteUebersicht,
   updateStandort,
@@ -110,10 +109,5 @@ describe('Standorte', () => {
         'standort_geloescht',
       ]),
     );
-  });
-
-  it('Kürzel aus dem Namen', () => {
-    expect(kuerzelAusName('Standort Ü-Nord')).toBe('standort-ue-nord');
-    expect(kuerzelAusName('  --A  ')).toBe('a');
   });
 });

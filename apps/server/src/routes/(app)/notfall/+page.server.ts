@@ -9,7 +9,6 @@ import {
   listAktive,
   listTexte,
   MAX_TEXT,
-  NOTFALL_AB,
   NotfallFehler,
   textPruefen,
   zielAuswahl,
@@ -92,7 +91,7 @@ export const actions: Actions = {
       const b = await mitKontext(a, (c) => betroffen(c, ziel));
       if (b.anzahl === 0)
         return fail(400, { fehler: 'Für dieses Ziel gibt es keine Bildschirme.' });
-      return { vorschau: { text, ...b, ab: NOTFALL_AB, eingabe: roh } };
+      return { vorschau: { text, ...b, eingabe: roh } };
     } catch (err) {
       if (err instanceof NotfallFehler) return fail(400, { fehler: err.message });
       throw err;

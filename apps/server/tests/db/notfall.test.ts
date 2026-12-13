@@ -80,10 +80,7 @@ describe('Notfall', () => {
     // The worker builds the manifest with the emergency.
     const bestand = await bestandLaden(db.jobsPool);
     const zeile = bestand.bildschirme.find((x) => x.id === bildschirm)!;
-    expect(
-      manifestFuer({ ...zeile, player_version: 'infobildschirme-agent/0.20.0' }, bestand).notfall
-        ?.text,
-    ).toBe('Bitte\n\nruhig bleiben.');
+    expect(manifestFuer(zeile, bestand).notfall?.text).toBe('Bitte\n\nruhig bleiben.');
     expect(await als([b], (c) => listAktive(c))).toEqual([]);
     const aktiv = await als([a], (c) => listAktive(c));
     expect(aktiv).toHaveLength(1);

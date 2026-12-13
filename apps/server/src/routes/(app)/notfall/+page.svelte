@@ -86,9 +86,6 @@
           {vorschau.offline} davon sind gerade nicht verbunden und zeigen die Meldung erst, wenn sie sich
           wieder melden.
         {/if}
-        {#if vorschau.zuAlt > 0}
-          {vorschau.zuAlt} davon haben eine Player-Version vor {vorschau.ab} und zeigen die Meldung nicht.
-        {/if}
       </span>
     </div>
     <form method="POST" action="?/ausloesen" class="knoepfe" use:enhance>

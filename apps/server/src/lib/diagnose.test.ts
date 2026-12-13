@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  fehltGrund,
   imageVersion,
   mittelMax,
   prozessZeilen,
@@ -11,7 +10,7 @@ import {
   versionAelter,
 } from './diagnose.ts';
 
-describe('Diagnose-Hilfen (0.79.0)', () => {
+describe('Diagnose-Hilfen', () => {
   it('vergleicht Versionen, auch am Ende des Image-Namens', () => {
     expect(versionAelter('0.68.2', '0.69.0')).toBe(true);
     expect(versionAelter('0.70.0', '0.69.0')).toBe(false);
@@ -22,14 +21,6 @@ describe('Diagnose-Hilfen (0.79.0)', () => {
     expect(versionAelter('test', '0.1.0')).toBe(false);
     expect(imageVersion('debian-13-0.72.0')).toBe('0.72.0');
     expect(imageVersion('unbekannt')).toBeNull();
-  });
-
-  it('nennt den Grund für fehlende Werte', () => {
-    expect(fehltGrund('wiedergabe', '0.68.2')).toBe(
-      'braucht Agent ab 0.70.0, der Player hat 0.68.2',
-    );
-    expect(fehltGrund('wiedergabe', '0.72.0')).toBe('noch keine Meldung seit dem Start');
-    expect(fehltGrund('ramCpu', null)).toBe('braucht Agent ab 0.79.0');
   });
 
   it('Signal in Worten', () => {

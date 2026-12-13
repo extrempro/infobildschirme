@@ -71,7 +71,6 @@ export async function vorschauManifest(
     gruppe_id: gruppeId,
     ...z,
     einlass_minuten: gp.gruppe.einlass_minuten,
-    player_version: 'infobildschirme-agent/dev',
     update_ring: 2,
   };
   const m: Manifest = {
@@ -133,7 +132,6 @@ export async function playlistManifest(
     abschalt_verlaengern: false,
     abschalt_spielstaetten: [],
     einlass_minuten: 60,
-    player_version: 'infobildschirme-agent/dev',
     update_ring: 2,
   };
   return manifestPruefen(manifestFuer(bildschirm, bestand));
@@ -220,7 +218,6 @@ export async function seiteManifestAus(
     abschalt_verlaengern: false,
     abschalt_spielstaetten: [],
     einlass_minuten: 60,
-    player_version: 'infobildschirme-agent/dev',
     update_ring: 2,
   };
   return manifestPruefen(manifestFuer(bildschirm, bestand));
@@ -271,7 +268,6 @@ export async function wegweiserManifest(
     abschalt_verlaengern: false,
     abschalt_spielstaetten: [],
     einlass_minuten: 60,
-    player_version: 'infobildschirme-agent/dev',
     update_ring: 2,
     wegweiser_id: wegweiserId,
   };

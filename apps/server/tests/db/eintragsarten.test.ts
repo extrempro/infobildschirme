@@ -185,7 +185,6 @@ describe('Einträge aus dem Spielplan', () => {
 
     const bestand = await bestandLaden(db.jobsPool);
     const zeile = bestand.bildschirme.find((z) => z.id === b.rows[0]!.id)!;
-    zeile.player_version = 'infobildschirme-agent/0.21.0';
     const m = manifestPruefen(manifestFuer(zeile, bestand));
     expect(m.zeitplan.map((e) => (e.art === 'sonder' ? 'sonder' : e.modus)).sort()).toEqual([
       'fest',
@@ -196,23 +195,15 @@ describe('Einträge aus dem Spielplan', () => {
     expect(m.abschaltzeit).toMatchObject({ verlaengern: true });
     expect(m.einlass_minuten).toBe(45);
     // e4 (yesterday or today, up to 20 hours ago) counts, e5 (3 days ago) and e3 (venue of
-    // neither the entry nor the shutdown time) do not. Players 0.73.0 and later get the venue.
+    // neither the entry nor the shutdown time) do not; each with its venue.
     const v = m.vorstellungen!;
-    expect(v).toHaveLength(3);
-    expect(v.some((x) => 'spielstaette' in x)).toBe(false);
-    zeile.player_version = 'infobildschirme-agent/0.73.0';
-    expect(
-      manifestPruefen(manifestFuer(zeile, bestand)).vorstellungen!.map((x) => x.spielstaette),
-    ).toEqual(['Spielstätte A', 'Spielstätte A', 'Spielstätte B']);
-    zeile.player_version = 'infobildschirme-agent/0.21.0';
+    expect(v.map((x) => x.spielstaette)).toEqual([
+      'Spielstätte A',
+      'Spielstätte A',
+      'Spielstätte B',
+    ]);
     const dauer = v.map((x) => (Date.parse(x.ende) - Date.parse(x.beginn)) / 3_600_000);
     expect(dauer).toEqual([3, 2, 3]);
-
-    // Older players get neither.
-    zeile.player_version = 'infobildschirme-agent/0.20.0';
-    const alt = manifestPruefen(manifestFuer(zeile, bestand));
-    expect(alt.zeitplan.map((e) => e.art === 'standard' && e.modus)).toEqual(['fest']);
-    expect(alt.vorstellungen).toBeUndefined();
   });
 });
 

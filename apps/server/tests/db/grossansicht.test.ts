@@ -52,7 +52,6 @@ beforeAll(async () => {
       aufloesung: { breite: 1920, hoehe: 1080 },
       zeitzone: 'Europe/Berlin',
     },
-    layout: { art: 'vollbild', zonen: [{ id: 'haupt' }] },
     abschaltzeit: null,
     zeitplan: [],
     playlists: [],

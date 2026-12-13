@@ -256,7 +256,6 @@ export async function vorlagenManifest(
     abschalt_verlaengern: false,
     abschalt_spielstaetten: [],
     einlass_minuten: 60,
-    player_version: 'infobildschirme-agent/dev',
     update_ring: 2,
   };
   return manifestPruefen(manifestFuer(bildschirm, bestand));

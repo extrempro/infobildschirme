@@ -17,10 +17,8 @@ import {
   folienOrdnen,
   FolienFehler,
   folienVerschieben,
-  moveFolie,
   removeFolie,
   setAbschaltzeit,
-  setDauer,
   updateVorlage,
   vorhandenesMedium,
 } from '../../src/lib/server/inhalte.ts';
@@ -178,26 +176,13 @@ describe('Folien', () => {
     ]);
 
     const folien = (await inA((c) => getPlaylist(c, p.id)))!.folienliste;
-    await inA((c) => moveFolie(c, p.id, folien[2]!.id, 'hoch'));
+    const ids = (i: number[]) => i.map((n) => folien[n]!.id);
+    await inA((c) => folienOrdnen(c, p.id, ids([0, 2, 1]), new Map(), red, null));
     expect(await namen()).toEqual([
       ['X', 0],
       ['Z', 1],
       ['Y', 2],
     ]);
-    await inA((c) => moveFolie(c, p.id, folien[0]!.id, 'hoch')); // already first: unchanged
-    expect(await namen()).toEqual([
-      ['X', 0],
-      ['Z', 1],
-      ['Y', 2],
-    ]);
-
-    await inA((c) => setDauer(c, p.id, folien[0]!.id, 20));
-    await expect(inA((c) => setDauer(c, p.id, folien[0]!.id, 2))).rejects.toThrow(
-      /zwischen 3 und 600/,
-    );
-    await expect(inA((c) => setDauer(c, p.id, folien[2]!.id, 20))).rejects.toThrow(
-      /nur bei Bildern und Vorlagen/,
-    );
 
     await inA((c) => removeFolie(c, p.id, folien[0]!.id, red, null));
     expect(await namen()).toEqual([
@@ -380,7 +365,16 @@ describe('Vorlagen-Folien', () => {
       ['vorlage', 'monat', null, 0],
     ]);
     expect(liste[0]!.produktion_bild).toBe(false);
-    await inA((c) => setDauer(c, p.id, f.id, 15));
+    await inA((c) =>
+      folienOrdnen(
+        c,
+        p.id,
+        liste.map((z) => z.id),
+        new Map([[f.id, 15]]),
+        red,
+        null,
+      ),
+    );
     await inA((c) => updateVorlage(c, p.id, f.id, { ...fokus, titel: 'Eigener Titel' }, red, null));
     liste = (await inA((c) => getPlaylist(c, p.id)))!.folienliste;
     expect(liste[0]!.einstellungen).toMatchObject({ titel: 'Eigener Titel', termine: 2 });
@@ -424,11 +418,10 @@ describe('Vorlagen-Folien', () => {
     );
     const bestand = await bestandLaden(db.jobsPool);
     const zeile = bestand.bildschirme.find((z) => z.id === b.rows[0]!.id)!;
-    zeile.player_version = 'infobildschirme-agent/0.12.0';
     const m = manifestPruefen(manifestFuer(zeile, bestand));
-    // the month needs a newer player and is left out
     expect(m.playlists[0]!.folien.map((z) => (z.art === 'vorlage' ? z.vorlage : z.art))).toEqual([
       'fokus',
+      'monat',
     ]);
     expect(m.playlists[0]!.folien[0]).toMatchObject({ titel: 'Eigener Titel', dauer_ms: 15_000 });
     // all dates of the focus production (no venue chosen = all, from 0.73.0)
@@ -518,7 +511,9 @@ describe('Vorlagen-Folien', () => {
     ]);
     expect(pos[1]).toEqual([neu, 1]);
     const audit = await db.owner.query<{ aktion: string }>(
-      "SELECT aktion FROM audit_log WHERE aktion = 'folien_geordnet'",
+      `SELECT aktion FROM audit_log WHERE aktion = 'folien_geordnet'
+          AND objekt = (SELECT 'P-' || lpad(nummer::text, 2, '0') FROM playlists WHERE id = $1)`,
+      [p.id],
     );
     expect(audit.rowCount).toBe(1);
   });
