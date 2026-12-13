@@ -32,4 +32,15 @@ describe('bodyPruefen', () => {
       ),
     ).toBeNull();
   });
+
+  it('Datei ersetzen (0.85.0) prüft selbst, nur mit UUID', () => {
+    const gross = { 'content-length': String(500 * 1024 * 1024) };
+    expect(
+      bodyPruefen(
+        anfrage('POST', gross),
+        '/inhalte/medien/0f8fad5b-d9cb-469f-a165-70867728950e/ersetzen',
+      ),
+    ).toBeNull();
+    expect(bodyPruefen(anfrage('POST', gross), '/inhalte/medien/x/ersetzen')?.status).toBe(413);
+  });
 });

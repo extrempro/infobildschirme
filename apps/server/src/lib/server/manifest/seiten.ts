@@ -10,6 +10,9 @@ import {
 import type { Pool } from 'pg';
 import { zonenLesen, type Raster, type SeitenZone } from '../seiten.ts';
 
+/** Same as ZEITZONE in bauen.ts (no import: bauen.ts imports this file). */
+const ZEITZONE = 'Europe/Berlin';
+
 export interface SeiteZeile {
   playlist_id: string;
   position: number;
@@ -78,7 +81,9 @@ export async function seitenLadenFuer(pool: Pool, seiten: SeiteZeile[]): Promise
                     d.groesse::text AS groesse, d.dauer_ms
                FROM medien m JOIN medien_varianten v ON v.medium_id = m.id AND v.art IN ('quer', 'hoch')
                JOIN dateien d ON d.sha256 = v.sha256
-              WHERE m.id = ANY ($1::uuid[]) AND m.status = 'fertig'`,
+              WHERE m.id = ANY ($1::uuid[]) AND m.status = 'fertig'
+                AND (m.nutzbar_bis IS NULL
+                     OR m.nutzbar_bis >= (now() AT TIME ZONE '${ZEITZONE}')::date)`,
             [ids],
           )
         ).rows;

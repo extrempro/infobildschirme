@@ -4,6 +4,20 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.85.0] – 2026-12-13
+
+### Neu
+
+- **Medien-Übersicht für viele Medien:** Suche nach Name oder Kürzel, Filter mit Anzahl (Bilder, Videos, Unbenutzt, Prüfen), Sortierung, Raster oder Liste, „Weitere anzeigen“. Mehrere Medien auswählen und auf einmal löschen (nur unbenutzte) – die IT kann sie auch in einen anderen Bereich kopieren oder verschieben. Hochladen öffnet sich über „Dateien hochladen“.
+- **Medium im Detail:** Vorschau im Display-Rahmen je Format mit Anteil des Zuschnitts, „Verwendet in“ mit Playlist, Seite und Kampagne, Angaben zur Datei (Original, Fassungen, Prüfsumme, hochgeladen von), Hinweise zu Zuschnitt und Auflösung.
+- **Bildnachweis und „Nutzbar bis“:** Nach dem Datum zeigt kein Bildschirm das Medium mehr; 14 Tage vorher und bei länger laufenden Kampagnen gibt es einen Hinweis.
+- **Original herunterladen und Datei ersetzen:** Ersetzen behält das Medium mit allen Verwendungen und rechnet neu um.
+
+### Geändert
+
+- Ein Medium in einer Kampagne lässt sich nicht mehr löschen.
+- Größe des Originals wird beim Umrechnen gespeichert (bei bestehenden Medien erst nach einem neuen Zuschnitt sichtbar).
+
 ## [0.84.0] – 2026-12-13
 
 ### Neu

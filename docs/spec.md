@@ -266,6 +266,7 @@ Der Player berechnet daraus selbst, was gerade gilt (Abschnitt 9.2).
 
 - **Hochladen (0.34.0):** Mehrere Dateien auf einmal, per Auswahl oder Hineinziehen (das Dateifeld bleibt sichtbar und per Tastatur bedienbar). Je Datei eine Zeile mit Name (aus dem Dateinamen vorbelegt), Art, Größe, Fehlern und Hinweisen, vor dem Hochladen: falsche Art, zu groß, leer; bei Bildern „zu klein für Quer-/Hochformat“ und „schmaler Ausschnitt, Fokuspunkt prüfen“; bei Videos, dass sie nur im eigenen Format laufen. Hochgeladen wird nacheinander mit Fortschritt je Datei; eine fehlerhafte Datei bleibt mit Meldung stehen, die anderen laufen weiter. Abbrechen stoppt den laufenden Upload und die übrigen. Solange etwas hochlädt, fragt der Browser vor dem Verlassen der Seite.
 - **Vorschau und Dubletten (0.35.0):** Je Datei ein kleines Vorschaubild (bei Videos das erste Bild); aus den Maßen des Videos der Hinweis, in welchem Format es läuft. Dateien bis 100 MB prüft der Browser vorab per SHA-256 gegen die Medien des gewählten Bereichs (bei Wechsel des Bereichs erneut); der Server prüft beim Hochladen immer. Gibt es die Datei im Bereich schon, steht „Schon vorhanden als ‚…‘“ mit Link zum Medium, und sie wird nicht noch einmal angelegt. In einem anderen Bereich ist dieselbe Datei keine Dublette.
+- **Umgesetzt (0.85.0, Medien überarbeitet, nach Mockup):** *Übersicht:* Suche nach Name oder Kürzel (`M-12`, `12`), Filter mit Anzahl (Alle, Bilder, Videos, Unbenutzt, Prüfen = Fehler, in Arbeit oder „Nutzbar bis“ vorbei), Sortierung (neueste, Name, Größe, Verwendung), Raster mit Vorschaubildern oder Liste (höchstens 5 Spalten); alles in der Adresse, also teil- und verlinkbar. Je 40 Medien, „Weitere anzeigen“ lädt nach. Kopfzeile mit Anzahl und Speicher; Hochladen liegt hinter „Dateien hochladen“ (offen, solange es noch keine Medien gibt). Auswahl über Haken, Sammelaktion „Löschen“ mit Rückfrage (unbenutzte werden gelöscht, verwendete bleiben, der Toast sagt es) und für die IT „Kopieren“/„Verschieben“ in einen anderen Bereich. Ein Klick irgendwo auf die Kachel öffnet das Medium. *Details:* Vorschau je Format im Display-Rahmen mit Umschalter Querformat / Hochformat / Fokuspunkt und dem Anteil, der beim Zuschnitt wegfällt; „Verwendet in“ mit Playlist (Folie n), Seite (Zone n) und Kampagne (bis Datum) als Links; Angaben *Name*, *Bildnachweis* (optional, für den eigenen Nachweis, wird nicht auf den Bildschirmen gezeigt) und *Nutzbar bis* (optional): Ab dem Tag danach lassen die Manifeste das Medium in Playlists, Seiten und Kampagnen weg, 14 Tage vorher und wenn eine Kampagne länger läuft gibt es einen Hinweis. *Datei:* Format, Pixel und Größe des Originals (trägt der Worker ab 0.85.0 nach), Fassungen mit Größe, Prüfsumme, hochgeladen von/am. *Hinweise:* starker Zuschnitt (ab 30 %), Original kleiner als 1920 px, Nutzbar-Datum. „Original herunterladen“ (Dateiname aus dem Namen) und „Datei ersetzen …“ (gleiche Art; das Medium bleibt überall, wo es verwendet wird, Fokuspunkt wird zurückgesetzt, Umrechnung startet neu, protokolliert). Löschen nur, solange es nirgends verwendet wird (auch nicht in Kampagnen).
 
 Folienarten haben feste Farben (Design-Bausteine: KindTag).
 
@@ -555,6 +556,7 @@ Handbuch in der App (je Rolle). Bei jeder Änderung prüfen, ob das Handbuch ang
 ## 17. Rechte an Inhalten
 - Bilder und Trailer müssen für Bildschirme freigegeben sein; Rechte-Ende je Kampagne ist Pflicht.
 - Bildnachweise aus der API werden immer gezeigt.
+- Eigene Medien (ab 0.85.0): Bildnachweis und „Nutzbar bis“ je Medium. Nach dem Datum spielt kein Bildschirm das Medium mehr (Manifest lässt es weg); die Detailseite warnt 14 Tage vorher und wenn eine Kampagne länger läuft als das Medium nutzbar ist.
 
 ## 18. Datenmodell (Skizze)
 Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
@@ -568,7 +570,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | `player` | bildschirm_id, Gerätekennung (TPM), Zertifikat (Fingerabdruck, gültig bis, erneuert am), Version, Image, gesperrt |
 | `kopplungen` | Art (neu, erneut, Tausch), Code (gehasht), CSR, Gerätekennung, Netz der Anfrage, läuft ab, Versuche, Status |
 | `dateien` | sha256, MIME, Größe, Breite, Höhe, Dauer (Ablage nach Inhalt, ohne Bereich) |
-| `medien`, `medien_varianten` | bereich_id, Name, Art, Original (sha256), Fokuspunkt, Status; Varianten quer/hoch/vorschau → `dateien` (Rechte bis: Etappe 3) |
+| `medien`, `medien_varianten` | bereich_id, Name, Art, Original (sha256), Fokuspunkt, Status, Bildnachweis, Nutzbar bis (ab 0.85.0); Varianten quer/hoch/vorschau → `dateien` |
 | `folien` | bereich_id, Art, Dauer, medium_id, vorlage, Felder (JSON); Hochformat ergibt sich aus den Varianten |
 | `playlists`, `playlist_folien` | Name, Ausrichtung, Reihenfolge |
 | `kampagnen` | produktion_id, Start, Ende-Regel, Rechte bis, Einblendung, Häufigkeit, Tageszeiten, Gruppen |
