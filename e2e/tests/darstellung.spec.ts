@@ -7,59 +7,85 @@ import { ssoLogin } from './helpers.ts';
 test.describe('Verwaltung › Darstellung', () => {
   test.describe.configure({ mode: 'serial' });
 
-  test('IT setzt Farben, Kopf und Fuß; zu helle Farben werden abgelehnt', async ({ page }) => {
+  test('IT setzt Farben, Kopf, Adresse und Wichtig; Vorschau und Kontrastvorschlag (0.90.0)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
     await ssoLogin(page, 'it');
     await page.goto('/verwaltung/darstellung');
     await expect(page).toHaveTitle('Darstellung – Verwaltung – Infobildschirme');
+    await expect(page.getByTestId('darstellung-stand')).toHaveText('Alles gespeichert');
     await expectNoSeriousA11yViolations(page);
 
-    await page.getByLabel('Farben (eine je Zeile, #rrggbb)').fill('#123456\n#ffd700');
-    await page.getByRole('button', { name: 'Speichern' }).click();
-    await expect(page.getByRole('alert')).toContainText('#ffd700 ist auf Weiß zu schwach');
+    // remove all colours (settings are global: start from a known state)
+    const farben = page.getByRole('list', { name: 'Farben' });
+    while ((await farben.getByRole('button', { name: /entfernen$/ }).count()) > 0) {
+      await farben
+        .getByRole('button', { name: /entfernen$/ })
+        .first()
+        .click();
+    }
+    // a colour too light: refused, with a darker one of the same hue to take over
+    await page.getByRole('button', { name: 'Farbe hinzufügen' }).click();
+    const neu = page.getByLabel('Neue Farbe', { exact: true });
+    await neu.fill('#ffd700');
+    await expect(page.getByTestId('neue-farbe-pruefung')).toContainText('Zu schwach auf Weiß');
+    await expect(page.getByRole('button', { name: 'Hinzufügen', exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: /^Vorschlag #[0-9a-f]{6} übernehmen/ }).click();
+    await expect(page.getByTestId('neue-farbe-pruefung')).toContainText('Kontrast');
+    const vorschlag = await neu.inputValue();
+    await page.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+    await page.getByRole('button', { name: 'Farbe hinzufügen' }).click();
+    await neu.fill('#123456');
+    await page.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+    await expect(farben.getByTestId('farbe')).toHaveCount(2);
 
-    await page.getByLabel('Farben (eine je Zeile, #rrggbb)').fill('#123456\n#8a3b12');
-    await page.getByLabel('Links vom Logo: Allgemein').fill('Haus');
+    // the preview follows: the chosen colour on the title, the head words
+    await farben.getByRole('button', { name: `Farbe ${vorschlag} in der Vorschau zeigen` }).click();
+    await expect(page.getByTestId('vorschau-titel')).toBeVisible();
+    await page.getByLabel('Links vom Logo: Allgemein').fill(`Haus ${Date.now() % 10_000}`);
+    await expect(page.getByTestId('darstellung-stand')).toHaveText('Ungespeicherte Änderungen');
     await page.getByLabel('Rechts vom Logo: Allgemein').fill('Bereich A | Bereich B');
+    await expect(page.getByTestId('darstellung-vorschau')).toContainText('Bereich A | Bereich B');
+
     // QR code without a web address: error
-    await page.getByLabel('Web-Adresse unten rechts (optional)').fill('');
-    await page.getByLabel('QR-Code neben der Web-Adresse zeigen').check();
+    await page.getByLabel('Adresse (optional)').fill('');
+    await page.getByLabel('QR-Code daneben').check();
     await page.getByRole('button', { name: 'Speichern' }).click();
     await expect(page.getByRole('alert')).toContainText(
       'Für den QR-Code brauchst du eine Web-Adresse.',
     );
-    await page.getByLabel('Web-Adresse unten rechts (optional)').fill('www.example.com');
-    await page.getByLabel('QR-Code neben der Web-Adresse zeigen').check();
+    await page.getByLabel('Adresse (optional)').fill('www.example.com');
+    await page.getByLabel('QR-Code daneben').check();
+
+    // colour of important foot texts: white text has to be readable
+    const wichtig = page.getByLabel('Farbe des Bands (optional)', { exact: true });
+    await wichtig.fill('#f5a623');
+    await expect(page.getByTestId('wichtig-pruefung')).toContainText(
+      'Zu schwach mit weißer Schrift',
+    );
+    await wichtig.fill('#7a2e0e');
+    await page.getByLabel('Zeigen als').selectOption({ label: 'Fußleiste mit wichtigem Text' });
+    await expect(page.getByTestId('vorschau-wichtig')).toHaveCSS(
+      'background-color',
+      'rgb(122, 46, 14)',
+    );
+    await page.getByRole('radio', { name: 'Hoch' }).check();
+    await expectNoSeriousA11yViolations(page);
+
     await page.getByRole('button', { name: 'Speichern' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: 'Darstellung gespeichert.' }),
     ).toBeVisible();
+    await expect(page.getByTestId('darstellung-stand')).toHaveText('Alles gespeichert');
     await page.reload();
-    await expect(page.getByLabel('Farben (eine je Zeile, #rrggbb)')).toHaveValue(
-      '#123456\n#8a3b12',
-    );
-    await expect(page.getByRole('list', { name: 'Gespeicherte Farben' })).toContainText(
-      '#8a3b12 · Kontrast',
-    );
+    await expect(farben.getByTestId('farbe')).toHaveCount(2);
+    await expect(farben).toContainText('#123456');
     await expect(page.getByLabel('Rechts vom Logo: Allgemein')).toHaveValue(
       'Bereich A | Bereich B',
     );
-    await expect(page.getByLabel('Web-Adresse unten rechts (optional)')).toHaveValue(
-      'www.example.com',
-    );
-    await expect(page.getByLabel('QR-Code neben der Web-Adresse zeigen')).toBeChecked();
-    await expectNoSeriousA11yViolations(page);
-
-    // colour of important foot texts (0.89.0): white text has to be readable on it
-    const wichtig = page.getByLabel('Farbe des Bands (optional)');
-    await wichtig.fill('#f5a623');
-    await page.getByRole('button', { name: 'Speichern' }).click();
-    await expect(page.getByRole('alert')).toContainText('Weiße Schrift auf #f5a623 ist zu schwach');
-    await wichtig.fill('#7a2e0e');
-    await page.getByRole('button', { name: 'Speichern' }).click();
-    await expect(
-      page.getByRole('status').filter({ hasText: 'Darstellung gespeichert.' }),
-    ).toBeVisible();
-    await page.reload();
+    await expect(page.getByLabel('Adresse (optional)')).toHaveValue('www.example.com');
+    await expect(page.getByLabel('QR-Code daneben')).toBeChecked();
     await expect(wichtig).toHaveValue('#7a2e0e');
     await wichtig.fill('');
     await page.getByRole('button', { name: 'Speichern' }).click();
@@ -97,13 +123,13 @@ test.describe('Verwaltung › Darstellung', () => {
       page.getByRole('status').filter({ hasText: 'Schrift gespeichert.' }),
     ).toBeVisible();
     await expect(page.getByText(/eigene Schrift \(1 KB\)/)).toBeVisible();
-    await page.getByRole('button', { name: 'Entfernen' }).click();
+    await page.getByRole('button', { name: 'Entfernen', exact: true }).click();
     await page
       .getByRole('dialog', { name: 'Titelschrift entfernen?' })
       .getByRole('button', { name: 'Entfernen' })
       .click();
     await expect(page.getByRole('status').filter({ hasText: 'Schrift entfernt.' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Entfernen' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Entfernen', exact: true })).toHaveCount(0);
     await expectNoSeriousA11yViolations(page);
   });
 
@@ -144,13 +170,13 @@ test.describe('Verwaltung › Darstellung', () => {
     expect(await vorschau.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1024);
     await expectNoSeriousA11yViolations(page);
 
-    await page.getByRole('button', { name: 'Entfernen' }).click();
+    await page.getByRole('button', { name: 'Entfernen', exact: true }).click();
     await page
       .getByRole('dialog', { name: 'Logo entfernen?' })
       .getByRole('button', { name: 'Entfernen' })
       .click();
     await expect(page.getByRole('status').filter({ hasText: 'Logo entfernt.' })).toBeVisible();
-    await expect(page.getByTestId('logo-status')).toHaveText('Kein Logo hinterlegt.');
+    await expect(page.getByTestId('logo-status')).toHaveText('Kein Logo');
   });
 
   test('die Redaktion sieht die Seite nicht', async ({ page }) => {

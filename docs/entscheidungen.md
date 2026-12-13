@@ -829,3 +829,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Eigene Farbe „Wichtig“:** Rot bleibt dem Notfall. Neues Token `screen-important` (dunkles Orange, Weiß 5,0 : 1), unter Darstellung überschreibbar; das Repo bleibt neutral.
 - **Offen gelassen:** Die Meldung „Text passt nicht mehr“ aus dem Mockup (Player meldet die Notbremse zurück) kommt nicht in diese Version; sie bräuchte einen neuen Wert im Lebenszeichen.
 
+## 2026-12 – Darstellung überarbeitet (0.90.0)
+
+- **Vorschau mit Platzhaltern statt echtem Player:** Die Vorschau zeichnet die Vorlagen vereinfacht in der Seite nach. So folgt sie jedem Tastendruck ohne Entwurf auf dem Server; die echte Wirkung zeigt weiter die Live-Vorschau der Bildschirme. Eigene Schriften erscheinen darin nicht.
+- **Kontrastvorschlag in OKLCH:** gleicher Farbton, nur dunkler (bei Bedarf etwas weniger bunt, damit die Farbe in sRGB bleibt), die hellste Stufe mit mindestens 4,5 : 1. Eine Funktion (`lib/farben.ts`) für Seite und Server.
+- **Kontrast abgerundet:** 4,49 : 1 erscheint als „4,4 : 1“, damit die Anzeige nie besser aussieht als die Prüfung.
+- **Ein Speichern** für alles, was zusammen gilt; Dateien (Logo, Schriften) bleiben sofort wirksam, weil der Worker sie umrechnen muss.
+

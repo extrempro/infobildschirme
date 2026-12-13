@@ -175,3 +175,9 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Selbstbeschreibungsfähigkeit:** Unter jedem Text steht in Worten, ob er passt, kleiner wird oder läuft; die Liste zeigt „Wichtig bis …“.
 - **Steuerbarkeit:** Dauer je Text und Lauftext stellt die Redaktion je Fußleiste ein.
 
+## 0.90.0 – Darstellung überarbeitet (13.12.2026)
+
+- **Selbstbeschreibungsfähigkeit:** Die Vorschau zeigt beim Tippen, wie Farben, Kopf, Adresse und „Wichtig“ wirken; der Stand neben „Speichern“ sagt, ob noch etwas offen ist.
+- **Fehlertoleranz:** Zu helle Farben werden beim Tippen erkannt; statt nur abzulehnen, schlägt die Seite eine passende dunklere Farbe vor.
+- **Aufgabenangemessenheit:** Ein Speichern für alles, was zusammengehört.
+
