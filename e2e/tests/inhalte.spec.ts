@@ -123,8 +123,8 @@ test.describe('Inhalte und Zeitpläne', () => {
     await page.getByRole('link', { name: gruppe, exact: true }).click();
     const panel = page.getByRole('region', { name: 'Eintrag hinzufügen' });
     await expect(panel.getByLabel('Playlist').locator('option:checked')).toHaveText(name);
-    await panel.getByLabel('Von').fill('07:00');
-    await panel.getByLabel('Bis').fill('22:00');
+    await panel.getByLabel('Von', { exact: true }).fill('07:00');
+    await panel.getByLabel('Bis', { exact: true }).fill('22:00');
     await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Eintrag angelegt.' })).toBeVisible();
     await expect(panel).toHaveCount(0);
@@ -135,8 +135,8 @@ test.describe('Inhalte und Zeitpläne', () => {
 
     // Overlap is refused and names the other entry.
     await page.getByRole('link', { name: 'Eintrag hinzufügen' }).click();
-    await panel.getByLabel('Von').fill('08:00');
-    await panel.getByLabel('Bis').fill('09:00');
+    await panel.getByLabel('Von', { exact: true }).fill('08:00');
+    await panel.getByLabel('Bis', { exact: true }).fill('09:00');
     await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
     await expect(panel.getByRole('alert')).toContainText(`Überschneidet sich mit „${name}“`);
     await panel.getByRole('link', { name: 'Abbrechen' }).click();
@@ -225,8 +225,8 @@ test.describe('Inhalte und Zeitpläne', () => {
     await expect(panel.getByLabel('Datum', { exact: true })).toBeVisible();
     await expect(panel.locator('#eintrag-hinweis')).toContainText('auch in der Abschaltzeit');
     await panel.getByLabel('Datum', { exact: true }).fill('2099-12-24');
-    await panel.getByLabel('Von').fill('14:00');
-    await panel.getByLabel('Bis').fill('00:00');
+    await panel.getByLabel('Von', { exact: true }).fill('14:00');
+    await panel.getByLabel('Bis', { exact: true }).fill('00:00');
     await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Eintrag angelegt.' })).toBeVisible();
     const sonder = eintraege.getByRole('listitem').filter({ hasText: '24.12.2099' });
@@ -238,8 +238,8 @@ test.describe('Inhalte und Zeitpläne', () => {
     await panel.getByLabel('Playlist').selectOption({ label: name });
     await panel.getByText('Sonder (ein Datum)').click();
     await panel.getByLabel('Datum', { exact: true }).fill('2099-12-24');
-    await panel.getByLabel('Von').fill('20:00');
-    await panel.getByLabel('Bis').fill('21:00');
+    await panel.getByLabel('Von', { exact: true }).fill('20:00');
+    await panel.getByLabel('Bis', { exact: true }).fill('21:00');
     await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
     await expect(panel.getByRole('alert')).toContainText(
       'Überschneidet sich mit dem Sonder-Eintrag',
@@ -248,7 +248,7 @@ test.describe('Inhalte und Zeitpläne', () => {
 
     // From the performance schedule: no times, at least one venue (from 0.73.0).
     await panel.getByText('Bei Vorstellung').click();
-    await expect(panel.getByLabel('Von')).toHaveCount(0);
+    await expect(panel.getByLabel('Von', { exact: true })).toHaveCount(0);
     const orte = panel.getByRole('group', { name: 'Vorstellungen in' });
     await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
     await expect(orte).toContainText('Wähle mindestens eine Spielstätte.');
@@ -265,8 +265,8 @@ test.describe('Inhalte und Zeitpläne', () => {
     const bearbeiten = page.getByRole('region', { name: `Eintrag bearbeiten: ${name}` });
     await expect(bearbeiten).toBeVisible();
     await bearbeiten.getByText('Feste Uhrzeit').click();
-    await bearbeiten.getByLabel('Von').fill('09:00');
-    await bearbeiten.getByLabel('Bis').fill('10:00');
+    await bearbeiten.getByLabel('Von', { exact: true }).fill('09:00');
+    await bearbeiten.getByLabel('Bis', { exact: true }).fill('10:00');
     const woche = page.getByRole('region', { name: /^Woche / });
     await expect(
       woche.getByText(/09:00–10:00: „.*“ \(Feste Uhrzeit\), neu oder geändert/).first(),
@@ -380,9 +380,9 @@ test.describe('Inhalte und Zeitpläne', () => {
     await page.getByRole('link', { name: 'Im Zeitplan zuweisen' }).click();
     await page.getByRole('link', { name: gruppe, exact: true }).click();
     const panel = page.getByRole('region', { name: 'Eintrag hinzufügen' });
-    await panel.getByLabel('Von').click();
-    await panel.getByLabel('Von').fill('07:00');
-    await panel.getByLabel('Bis').fill('21:00');
+    await panel.getByLabel('Von', { exact: true }).click();
+    await panel.getByLabel('Von', { exact: true }).fill('07:00');
+    await panel.getByLabel('Bis', { exact: true }).fill('21:00');
     // the preview stays on the page; leaving it asks first
     await page
       .getByRole('navigation', { name: 'Pfad' })
@@ -392,7 +392,7 @@ test.describe('Inhalte und Zeitpläne', () => {
       .getByRole('dialog', { name: 'Seite verlassen?' })
       .getByRole('button', { name: 'Bleiben' })
       .click();
-    await panel.getByLabel('Bis').fill('22:00');
+    await panel.getByLabel('Bis', { exact: true }).fill('22:00');
     await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Eintrag angelegt.' })).toBeVisible();
     await expect(
@@ -466,8 +466,8 @@ test.describe('Inhalte und Zeitpläne', () => {
     await page.getByRole('checkbox', { name: new RegExp(g1) }).check();
     await page.getByRole('checkbox', { name: new RegExp(g2) }).check();
     await page.getByLabel('Mo–Fr').check();
-    await page.getByLabel('Von').fill('08:00');
-    await page.getByLabel('Bis').fill('18:00');
+    await page.getByLabel('Von', { exact: true }).fill('08:00');
+    await page.getByLabel('Bis', { exact: true }).fill('18:00');
     await expectNoSeriousA11yViolations(page);
     await page.getByRole('button', { name: 'Zuweisen und weiter' }).click();
 
@@ -491,8 +491,8 @@ test.describe('Inhalte und Zeitpläne', () => {
     await schritte.getByRole('link', { name: /Zuweisen/ }).click();
     await page.getByRole('checkbox', { name: new RegExp(g1) }).check();
     await page.getByLabel('Mo–Fr').check();
-    await page.getByLabel('Von').fill('09:00');
-    await page.getByLabel('Bis').fill('10:00');
+    await page.getByLabel('Von', { exact: true }).fill('09:00');
+    await page.getByLabel('Bis', { exact: true }).fill('10:00');
     await page.getByRole('button', { name: 'Zuweisen und weiter' }).click();
     await expect(page.getByRole('alert')).toContainText(`Gruppe „${g1}“: Überschneidet sich`);
 

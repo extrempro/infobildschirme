@@ -130,11 +130,11 @@ test.describe('Mitnutzung', () => {
     await karte
       .getByRole('combobox', { name: 'Bereich und Playlist' })
       .selectOption({ label: playlist });
-    await karte.getByLabel('Von').fill('08:00');
-    await karte.getByLabel('Bis').fill('07:00');
+    await karte.getByLabel('Von', { exact: true }).fill('08:00');
+    await karte.getByLabel('Bis', { exact: true }).fill('07:00');
     await karte.getByRole('button', { name: 'Mitnutzung speichern' }).click();
-    await expect(karte.getByLabel('Bis')).toBeFocused();
-    await karte.getByLabel('Bis').fill('16:00');
+    await expect(karte.getByLabel('Bis', { exact: true })).toBeFocused();
+    await karte.getByLabel('Bis', { exact: true }).fill('16:00');
     await karte.getByLabel('jede 2. Folie').check();
     await expectNoSeriousA11yViolations(page);
     await karte.getByRole('button', { name: 'Mitnutzung speichern' }).click();
