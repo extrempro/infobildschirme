@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
-import { ssoLogin } from './helpers.ts';
+import { ssoLogin, folienHinzufuegen, folie } from './helpers.ts';
 
 // Pages (spec 7.3): own collection per area, grid with zones for text, media and live
 // blocks; preview of the saved state; added to playlists like a medium.
@@ -125,18 +125,15 @@ test.describe('Seiten', () => {
     await page.getByRole('button', { name: 'Weiter: Folien' }).click();
     await expect(page.getByRole('heading', { level: 1, name: liste })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Heute im Spielplan' })).toHaveCount(0);
-    const wahl = page.getByRole('combobox', { name: 'Seite' });
-    const wert = await wahl.locator('option', { hasText: name }).getAttribute('value');
-    await wahl.selectOption(wert!);
-    await page.getByRole('button', { name: 'Seite hinzufügen' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Seite hinzugefügt.' })).toBeVisible();
-    const folie = page.getByRole('row', { name: new RegExp(name) });
-    await expect(folie).toContainText('Seite');
-    await expect(folie).toContainText('(an der Seite)');
+    await folienHinzufuegen(page, [name], 'Seiten');
+    await expect(page.getByRole('status').filter({ hasText: 'Folie hinzugefügt.' })).toBeVisible();
+    const folienZeile = folie(page, name);
+    await expect(folienZeile).toContainText('Seite');
+    await expect(folienZeile).toContainText('(an der Seite)');
     await expectNoSeriousA11yViolations(page);
 
     // the page now lists the playlist and cannot be deleted
-    await folie.getByRole('link', { name }).click();
+    await folienZeile.getByRole('link', { name }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(page.getByText(`In „${liste}“`)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Löschen' })).toHaveCount(0);

@@ -465,7 +465,7 @@ export async function addSeite(
   seiteId: string,
   von: Handelnd,
   ip: string | null,
-): Promise<void> {
+): Promise<{ id: string }> {
   const p = await c.query<{ nummer: number; bereich_id: string }>(
     'SELECT nummer, bereich_id FROM playlists WHERE id = $1',
     [playlistId],
@@ -498,6 +498,7 @@ export async function addSeite(
     details: { seite: seitenKuerzel(s.nummer) },
     ip,
   });
+  return { id: f.rows[0]!.id };
 }
 
 /** Short description of the zones, e.g. „Bild · Text · Heute“. */

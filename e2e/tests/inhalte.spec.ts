@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
-import { logout, openNav, einzelstueck, ssoLogin, gruppeAnlegenSeite } from './helpers.ts';
+import {
+  logout,
+  openNav,
+  einzelstueck,
+  ssoLogin,
+  gruppeAnlegenSeite,
+  folienHinzufuegen,
+  folienListe,
+} from './helpers.ts';
 
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 
@@ -111,21 +119,19 @@ test.describe('Inhalte und Zeitpläne', () => {
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'Playlist angelegt.' })).toBeVisible();
 
-    for (const medium of [a, b]) {
-      const wert = await page
-        .getByRole('combobox', { name: 'Medium' })
-        .locator('option', { hasText: medium })
-        .getAttribute('value');
-      await page.getByRole('combobox', { name: 'Medium' }).selectOption(wert!);
-      await page.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
-      await expect(page.getByRole('row', { name: new RegExp(medium) })).toBeVisible();
-    }
-    const zeilen = page.getByRole('table').getByRole('row');
-    await expect(zeilen.nth(1)).toContainText(a);
-    await expect(zeilen.nth(2)).toContainText(b);
+    // several media at once in the add panel (from 0.91.0)
+    await page.getByRole('button', { name: 'Folien hinzufügen', exact: true }).click();
+    await expectNoSeriousA11yViolations(page);
+    await folienHinzufuegen(page, [a, b]);
+    await expect(
+      page.getByRole('status').filter({ hasText: '2 Folien hinzugefügt.' }),
+    ).toBeVisible();
+    const zeilen = folienListe(page).getByRole('listitem');
+    await expect(zeilen.nth(0)).toContainText(a);
+    await expect(zeilen.nth(1)).toContainText(b);
 
     // Order with the arrow buttons: icon only, full name for screen readers, tooltip on
-    // focus (from 0.63.0)
+    // focus (from 0.63.0); from 0.91.0 saved together with the durations
     const hoch = page.getByRole('button', { name: `Folie 2 „${b}“ nach oben` });
     await expect(hoch).toHaveAttribute('data-tip', 'Nach oben');
     await expect(hoch).toHaveText('');
@@ -136,30 +142,75 @@ test.describe('Inhalte und Zeitpläne', () => {
     await page.keyboard.press('Escape');
     await expect.poll(() => hoch.evaluate((e) => getComputedStyle(e, '::after').opacity)).toBe('0');
     await hoch.click();
-    await expect(zeilen.nth(1)).toContainText(b);
-    await expect(zeilen.nth(2)).toContainText(a);
+    await expect(zeilen.nth(0)).toContainText(b);
+    await expect(zeilen.nth(1)).toContainText(a);
+    const leiste = page.getByTestId('speicherleiste');
+    await expect(leiste).toContainText('Ungespeicherte Änderungen');
+    // „Verwerfen“ restores the saved order
+    await leiste.getByRole('button', { name: 'Verwerfen' }).click();
+    await expect(zeilen.nth(0)).toContainText(a);
+    await expect(leiste).toHaveCount(0);
 
-    // Duration of an image
+    // Live sorting by keyboard: grip, space, arrow, space
+    const griff = page.getByRole('button', { name: `Folie 2 „${b}“ verschieben` });
+    await griff.focus();
+    await page.keyboard.press('Space');
+    await expect(griff).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Space');
+    await expect(zeilen.nth(0)).toContainText(b);
+
+    // Durations: one second more with „+“, an invalid one is marked at the field
     await page.getByLabel('Dauer in Sekunden, Folie 1').fill('15');
-    await page.getByRole('button', { name: 'Dauer speichern, Folie 1' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Dauer gespeichert.' })).toBeVisible();
+    await page.getByRole('button', { name: 'Folie 2 eine Sekunde länger' }).click();
+    await expect(page.getByLabel('Dauer in Sekunden, Folie 2')).toHaveValue('11');
     await page.getByLabel('Dauer in Sekunden, Folie 2').fill('1');
-    await page.getByRole('button', { name: 'Dauer speichern, Folie 2' }).click();
-    await expect(page.getByText('zwischen 3 und 600 Sekunden')).toBeVisible();
     await expect(page.getByLabel('Dauer in Sekunden, Folie 2')).toHaveAttribute(
       'aria-invalid',
       'true',
     );
-    await expect(page.getByText(/2 Folien · 25 s/)).toBeVisible();
+    await leiste.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByText('zwischen 3 und 600 Sekunden')).toBeVisible();
+    await page.getByLabel('Dauer in Sekunden, Folie 2').fill('10');
     await expectNoSeriousA11yViolations(page);
+    await leiste.getByRole('button', { name: 'Speichern' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Reihenfolge und Dauer gespeichert.' }),
+    ).toBeVisible();
+    await expect(leiste).toHaveCount(0);
+    // the saved state is there right away and after a reload
+    await expect(page.getByTestId('playlist-kopf')).toContainText('2 Folien · 25 s');
+    await page.reload();
+    await expect(zeilen.nth(0)).toContainText(b);
+    await expect(page.getByLabel('Dauer in Sekunden, Folie 1')).toHaveValue('15');
+
+    // Live sorting with the pointer: the other row slides aside while dragging
+    const g1 = page.getByRole('button', { name: `Folie 1 „${b}“ verschieben` });
+    const box = (await g1.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 120, { steps: 8 });
+    await expect(folienListe(page).getByTestId('folie-nr').first()).toHaveText('2');
+    await page.mouse.up();
+    await expect(zeilen.nth(0)).toContainText(a);
+    await expect(leiste).toBeVisible();
+    await leiste.getByRole('button', { name: 'Speichern' }).click();
+    await expect(leiste).toHaveCount(0);
+
+    // Removing over the selection asks first
+    await page.getByRole('checkbox', { name: `Folie 2 „${b}“ auswählen` }).check();
+    const auswahl = page.getByRole('toolbar', { name: 'Auswahl' });
+    await auswahl.getByRole('button', { name: 'Entfernen' }).click();
+    await page
+      .getByRole('dialog', { name: 'Folie entfernen?' })
+      .getByRole('button', { name: 'Entfernen' })
+      .click();
+    await expect(page.getByRole('status').filter({ hasText: 'Folie entfernt.' })).toBeVisible();
+    await expect(zeilen).toHaveCount(1);
+    await folienHinzufuegen(page, [b]);
 
     // Assign in the schedule
     await page.getByRole('link', { name: 'Im Zeitplan zuweisen' }).click();
-    // the rejected duration is not saved: leaving asks first (from 0.56.0)
-    await page
-      .getByRole('dialog', { name: 'Seite verlassen?' })
-      .getByRole('button', { name: 'Verlassen' })
-      .click();
     await expect(page.getByRole('heading', { level: 1, name: 'Zeitpläne' })).toBeVisible();
     await expect(page.getByText(`Wähle die Gruppe, auf der „${name}“ laufen soll.`)).toBeVisible();
     await expectNoSeriousA11yViolations(page);

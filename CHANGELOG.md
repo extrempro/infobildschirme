@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.91.0] – 2026-12-13
+
+### Geändert
+
+- **Playlist bearbeiten überarbeitet:** Folien links mit Ablaufbalken, rechts Vorschau, wo sie läuft, und Einstellungen. Alle Hinweise zur Wiedergabe in einer Box.
+- **Live-Sortieren:** Folien am Griff ziehen – die anderen rutschen zur Seite. Pfeile und Tastatur gehen weiter.
+- **Ein Speichern** für Reihenfolge und Dauer, mit „Verwerfen“; Dauer mit − / +.
+- **Folien hinzufügen:** Medien und Seiten als Kacheln mit Vorschau, Suche und Filtern, mehrere auf einmal und an der gewünschten Stelle.
+- Entfernen und Dauer für mehrere Folien über die Auswahl.
+
 ## [0.90.0] – 2026-12-13
 
 ### Geändert

@@ -14,6 +14,9 @@ import {
   InhaltFehler,
   listMedien,
   listPlaylists,
+  folienOrdnen,
+  FolienFehler,
+  folienVerschieben,
   moveFolie,
   removeFolie,
   setAbschaltzeit,
@@ -463,5 +466,60 @@ describe('Vorlagen-Folien', () => {
     );
     const r = await db.appPool.query('SELECT count(*)::int AS n FROM spielplan_bilder');
     expect(r.rows[0].n).toBe(1);
+  });
+
+  it('Reihenfolge und Dauer in einem Schritt; Einfügen an einer Stelle (0.91.0)', async () => {
+    const p = await inA((c) =>
+      createPlaylist(c, { bereichId: bereichA, name: 'Ordnen', ausrichtung: 'beides' }, red, null),
+    );
+    const [x, y, z] = [
+      await medium(bereichA, 'OX'),
+      await medium(bereichA, 'OY'),
+      await medium(bereichA, 'OZ'),
+    ];
+    const ids: string[] = [];
+    for (const m of [x, y, z]) ids.push((await inA((c) => addFolie(c, p.id, m.id, red, null))).id);
+    const stand = async () =>
+      (await inA((c) => getPlaylist(c, p.id)))!.folienliste.map((f) => [f.medium, f.dauer_ms]);
+
+    const r = await inA((c) =>
+      folienOrdnen(c, p.id, [ids[2]!, ids[0]!, ids[1]!], new Map([[ids[0]!, 15]]), red, null),
+    );
+    expect(r.geaendert).toBe(2);
+    expect(await stand()).toEqual([
+      ['OZ', 10_000],
+      ['OX', 15_000],
+      ['OY', 10_000],
+    ]);
+    // nothing changed: nothing written
+    expect(
+      (await inA((c) => folienOrdnen(c, p.id, [ids[2]!, ids[0]!, ids[1]!], new Map(), red, null)))
+        .geaendert,
+    ).toBe(0);
+    // a list that does not match (missing slide, foreign id) is refused
+    await expect(
+      inA((c) => folienOrdnen(c, p.id, [ids[0]!, ids[1]!], new Map(), red, null)),
+    ).rejects.toThrow(/inzwischen geändert/);
+    // an invalid duration names its slide
+    const fehler = await inA((c) =>
+      folienOrdnen(c, p.id, [ids[0]!, ids[1]!, ids[2]!], new Map([[ids[1]!, 1]]), red, null),
+    ).catch((e: unknown) => e);
+    expect(fehler).toBeInstanceOf(FolienFehler);
+    expect((fehler as FolienFehler).folie).toBe(ids[1]);
+    expect((await stand()).map((s) => s[0])).toEqual(['OZ', 'OX', 'OY']);
+
+    // just added slides go to the chosen place
+    const neu = (await inA((c) => addFolie(c, p.id, x.id, red, null))).id;
+    await inA((c) => folienVerschieben(c, p.id, [neu], 1));
+    expect((await stand()).map((s) => s[0])).toEqual(['OZ', 'OX', 'OX', 'OY']);
+    const pos = (await inA((c) => getPlaylist(c, p.id)))!.folienliste.map((f) => [
+      f.id,
+      f.position,
+    ]);
+    expect(pos[1]).toEqual([neu, 1]);
+    const audit = await db.owner.query<{ aktion: string }>(
+      "SELECT aktion FROM audit_log WHERE aktion = 'folien_geordnet'",
+    );
+    expect(audit.rowCount).toBe(1);
   });
 });

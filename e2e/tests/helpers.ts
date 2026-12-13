@@ -78,3 +78,55 @@ export function einzelstueck(datei: string): { name: string; mimeType: string; b
     buffer: Buffer.concat([readFileSync(pfad), randomBytes(16)]),
   };
 }
+
+// ---- Playlist editor (from 0.91.0) ----
+
+/** The slides of the open playlist, one list item each. */
+export function folienListe(page: Page) {
+  return page.getByRole('list', { name: 'Folien in der Reihenfolge, in der sie laufen' });
+}
+
+/** The slide whose row shows `text`. */
+export function folie(page: Page, text: string | RegExp) {
+  return folienListe(page).getByRole('listitem').filter({ hasText: text });
+}
+
+async function panelOeffnen(page: Page) {
+  const panel = page.getByTestId('folien-hinzufuegen');
+  if (!(await panel.isVisible())) {
+    await page.getByRole('button', { name: 'Folien hinzufügen', exact: true }).click();
+  }
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/** Adds media (or pages) of the area to the open playlist in one step. */
+export async function folienHinzufuegen(
+  page: Page,
+  namen: string[],
+  art: 'Medien' | 'Seiten' = 'Medien',
+): Promise<void> {
+  const panel = await panelOeffnen(page);
+  if (art === 'Seiten') await panel.getByRole('radio', { name: 'Seiten' }).check();
+  // media still converting would be hidden by „Passt zum Format“
+  const passt = panel.getByRole('button', { name: /Passt zum Format|Quer und hoch/ });
+  if (art === 'Medien' && (await passt.getAttribute('aria-pressed')) === 'true')
+    await passt.click();
+  for (const n of namen) {
+    await panel
+      .getByRole('list', { name: art })
+      .getByRole('listitem')
+      .filter({ hasText: n })
+      .getByRole('checkbox')
+      .check();
+  }
+  await panel.getByRole('button', { name: /^(\d+ )?Folien? hinzufügen$/ }).click();
+  for (const n of namen) await expect(folie(page, n)).toBeVisible();
+}
+
+/** Opens the form of a template slide from the add panel. */
+export async function vorlageOeffnen(page: Page, name: string): Promise<void> {
+  const panel = await panelOeffnen(page);
+  await panel.getByRole('radio', { name: 'Vorlagen' }).check();
+  await panel.getByRole('link', { name: `${name} …` }).click();
+}

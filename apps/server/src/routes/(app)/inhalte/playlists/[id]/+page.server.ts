@@ -5,16 +5,19 @@ import { handelnd, mitInhaltsKontext, requireRight, type Angemeldet } from '#lib
 import {
   addFolie,
   AUSRICHTUNGEN,
+  DAUER_MAX_S,
+  DAUER_MIN_S,
   deletePlaylist,
+  folienOrdnen,
+  FolienFehler,
+  folienVerschieben,
   getPlaylist,
   InhaltFehler,
   type FolieZeile,
   listMedien,
   medienKuerzel,
-  moveFolie,
   playlistKuerzel,
   removeFolie,
-  setDauer,
   updatePlaylist,
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
@@ -161,7 +164,18 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     versionHinweise,
     medien: medien
       .filter((m) => m.bereich_id === p.bereich_id && m.status !== 'fehler')
-      .map((m) => ({ id: m.id, name: m.name, kuerzel: medienKuerzel(m.nummer), art: m.art })),
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        kuerzel: medienKuerzel(m.nummer),
+        art: m.art,
+        status: m.status,
+        vorschau: m.vorschau,
+        quer: m.querformat,
+        hoch: m.hochformat,
+        dauer_ms: m.dauer_ms,
+      })),
+    dauerGrenzen: { min: DAUER_MIN_S, max: DAUER_MAX_S },
     seiten: seiten
       .filter((s) => s.bereich_id === p.bereich_id)
       .map((s) => ({
@@ -188,7 +202,7 @@ async function aktion(
     if (err instanceof InhaltFehler) {
       return fail(400, {
         feld: String(form.get('_feld') ?? ''),
-        folie: String(form.get('folie') ?? ''),
+        folie: err instanceof FolienFehler ? err.folie : String(form.get('folie') ?? ''),
         fehler: err.message,
       });
     }
@@ -243,46 +257,65 @@ export const actions: Actions = {
       return 'Fußleiste bestätigt.';
     }),
 
+  // Media and pages, several at once, at the end or after a slide (from 0.91.0).
   hinzufuegen: (event) =>
     aktion(event, async (a, form) => {
-      const medium = z.uuid('Wähle ein Medium.').parse(form.get('medium'));
-      await mitInhaltsKontext(a, (c) =>
-        addFolie(c, id(event.params), medium, handelnd(a), clientIp(event)),
+      // in the order they were picked: „medium:<id>“ or „seite:<id>“
+      const auswahl = form.getAll('neu').map((x) => {
+        const [art, wert] = String(x).split(':');
+        return {
+          art: z.enum(['medium', 'seite'], 'Wähle ein Medium oder eine Seite.').parse(art),
+          id: z.uuid('Wähle ein Medium oder eine Seite.').parse(wert),
+        };
+      });
+      if (auswahl.length === 0) {
+        throw new InhaltFehler('Wähle mindestens ein Medium oder eine Seite.');
+      }
+      if (auswahl.length > 50) throw new InhaltFehler('Höchstens 50 auf einmal.');
+      const nach = z.coerce.number().int().min(-1).catch(-1).parse(form.get('nach'));
+      const n = await mitInhaltsKontext(a, async (c) => {
+        const neue: string[] = [];
+        for (const x of auswahl) {
+          const neu =
+            x.art === 'medium'
+              ? await addFolie(c, id(event.params), x.id, handelnd(a), clientIp(event))
+              : await addSeite(c, id(event.params), x.id, handelnd(a), clientIp(event));
+          neue.push(neu.id);
+        }
+        if (nach >= 0) await folienVerschieben(c, id(event.params), neue, nach);
+        return neue.length;
+      });
+      return n === 1 ? 'Folie hinzugefügt.' : `${n} Folien hinzugefügt.`;
+    }),
+
+  // Order and display times together (from 0.91.0: one „Speichern“).
+  ordnen: (event) =>
+    aktion(event, async (a, form) => {
+      const reihenfolge = String(form.get('reihenfolge') ?? '')
+        .split(',')
+        .filter(Boolean)
+        .map((x) => folie.parse(x));
+      const dauern = new Map<string, number>();
+      for (const [k, v] of form) {
+        if (k.startsWith('dauer_')) dauern.set(folie.parse(k.slice(6)), Number(v));
+      }
+      const r = await mitInhaltsKontext(a, (c) =>
+        folienOrdnen(c, id(event.params), reihenfolge, dauern, handelnd(a), clientIp(event)),
       );
-      return 'Folie hinzugefügt.';
+      return r.geaendert ? 'Reihenfolge und Dauer gespeichert.' : 'Nichts geändert.';
     }),
 
-  seite: (event) =>
-    aktion(event, async (a, form) => {
-      const seite = z.uuid('Wähle eine Seite.').parse(form.get('seite'));
-      await mitInhaltsKontext(a, (c) =>
-        addSeite(c, id(event.params), seite, handelnd(a), clientIp(event)),
-      );
-      return 'Seite hinzugefügt.';
-    }),
-
-  verschieben: (event) =>
-    aktion(event, async (a, form) => {
-      const f = folie.parse(form.get('folie'));
-      const richtung = z.enum(['hoch', 'runter']).parse(form.get('richtung'));
-      await mitInhaltsKontext(a, (c) => moveFolie(c, id(event.params), f, richtung));
-    }),
-
-  dauer: (event) =>
-    aktion(event, async (a, form) => {
-      const f = folie.parse(form.get('folie'));
-      const sekunden = Number(form.get('sekunden'));
-      await mitInhaltsKontext(a, (c) => setDauer(c, id(event.params), f, sekunden));
-      return 'Dauer gespeichert.';
-    }),
-
+  // One or several slides (selection); the page asks first.
   entfernen: (event) =>
     aktion(event, async (a, form) => {
-      const f = folie.parse(form.get('folie'));
-      await mitInhaltsKontext(a, (c) =>
-        removeFolie(c, id(event.params), f, handelnd(a), clientIp(event)),
-      );
-      return 'Folie entfernt.';
+      const folien = form.getAll('folie').map((x) => folie.parse(x));
+      if (folien.length === 0) throw new InhaltFehler('Wähle mindestens eine Folie.');
+      await mitInhaltsKontext(a, async (c) => {
+        for (const f of folien) {
+          await removeFolie(c, id(event.params), f, handelnd(a), clientIp(event));
+        }
+      });
+      return folien.length === 1 ? 'Folie entfernt.' : `${folien.length} Folien entfernt.`;
     }),
 
   loeschen: async (event) => {

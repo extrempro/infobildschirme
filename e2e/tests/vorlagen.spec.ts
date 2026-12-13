@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
-import { ssoLogin } from './helpers.ts';
+import { ssoLogin, vorlageOeffnen, folie } from './helpers.ts';
 
 // Template slides in a playlist (spec 7.4) with the data of the invented Spielplan-API
 // (server/spielplan-api.ts): „Produktion X“ with image and three performances.
@@ -17,7 +17,7 @@ test.describe('Vorlagen in Playlists', () => {
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
     // Fokus: without a production the form says what is missing.
-    await page.getByRole('link', { name: 'Produktion im Fokus' }).click();
+    await vorlageOeffnen(page, 'Produktion im Fokus');
     await expect(
       page.getByRole('heading', { level: 1, name: 'Neue Folie: Produktion im Fokus' }),
     ).toBeVisible();
@@ -32,7 +32,7 @@ test.describe('Vorlagen in Playlists', () => {
     await page.getByRole('button', { name: 'Hinzufügen' }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'Folie hinzugefügt.' })).toBeVisible();
-    const fokus = page.getByRole('row', { name: /Produktion im Fokus: Produktion X/ });
+    const fokus = folie(page, /Produktion im Fokus: Produktion X/);
     await expect(fokus).toContainText('Vorlage');
     await expect(fokus.getByLabel(/Dauer in Sekunden/)).toHaveValue('12');
     // The worker loads the image of the API after its fetch.
@@ -65,7 +65,7 @@ test.describe('Vorlagen in Playlists', () => {
     await page.goto('/inhalte/playlists/neu');
     await page.getByLabel('Name', { exact: true }).fill(name);
     await page.getByRole('button', { name: 'Weiter: Folien' }).click();
-    await page.getByRole('link', { name: 'Produktionen im Fokus (automatisch)' }).click();
+    await vorlageOeffnen(page, 'Produktionen im Fokus (automatisch)');
     await expect(
       page.getByRole('heading', {
         level: 1,
@@ -97,9 +97,10 @@ test.describe('Vorlagen in Playlists', () => {
     await page.getByRole('checkbox', { name: /Produktion X/ }).check();
     await page.getByRole('button', { name: 'Hinzufügen' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Folie hinzugefügt.' })).toBeVisible();
-    const zeile = page.getByRole('row', {
-      name: new RegExp(`Produktionen im Fokus \\(automatisch\\): bis zu 3 · ${ort} · 14 Tage`),
-    });
+    const zeile = folie(
+      page,
+      new RegExp(`Produktionen im Fokus \\(automatisch\\): bis zu 3 · ${ort} · 14 Tage`),
+    );
     await expect(zeile).toBeVisible();
 
     await zeile.getByRole('link', { name: /Produktionen im Fokus/ }).click();
@@ -123,7 +124,7 @@ test.describe('Vorlagen in Playlists', () => {
     await page.goto('/inhalte/playlists/neu');
     await page.getByLabel('Name', { exact: true }).fill(name);
     await page.getByRole('button', { name: 'Weiter: Folien' }).click();
-    await page.getByRole('link', { name: 'Produktion im Fokus' }).click();
+    await vorlageOeffnen(page, 'Produktion im Fokus');
     await expect(page.getByText(/^Keine gewählt: alle( \d+ Spielstätten)?$/)).toBeVisible();
     // Sparten only for the month and the selection
     await expect(page.getByRole('group', { name: 'Sparten' })).toHaveCount(0);
