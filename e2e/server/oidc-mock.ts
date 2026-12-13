@@ -45,6 +45,8 @@ export async function startOidcMock(opts: {
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const jwk = { ...(await exportJWK(publicKey)), kid: 'test', alg: 'RS256', use: 'sig' };
   const codes = new Map<string, Pending>();
+  // access tokens handed out, for the group search (from 0.78.0)
+  const zugaenge = new Set<string>();
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', issuer);
@@ -136,12 +138,32 @@ export async function startOidcMock(opts: {
         .setIssuedAt()
         .setExpirationTime('5m')
         .sign(privateKey);
+      const accessToken = randomBytes(16).toString('hex');
+      zugaenge.add(accessToken);
       return send(200, {
-        access_token: randomBytes(16).toString('hex'),
+        access_token: accessToken,
         token_type: 'Bearer',
         expires_in: 300,
         id_token: idToken,
       });
+    }
+    // Group search like Microsoft Graph: GET /graph/v1.0/groups?$search="displayName:…"
+    if (url.pathname === '/graph/v1.0/groups' && req.method === 'GET') {
+      const auth = req.headers.authorization ?? '';
+      if (!auth.startsWith('Bearer ') || !zugaenge.has(auth.slice(7))) {
+        return send(401, { error: { code: 'InvalidAuthenticationToken' } });
+      }
+      if (req.headers.consistencylevel !== 'eventual') {
+        return send(400, { error: { code: 'Request_UnsupportedQuery' } });
+      }
+      const m = /^"displayName:(.*)"$/.exec(url.searchParams.get('$search') ?? '');
+      const text = (m?.[1] ?? '').toLowerCase();
+      const alle = [
+        { id: 'grp-it', displayName: 'IT-Abteilung', description: 'Platzhalter-Gruppe' },
+        { id: 'grp-redaktion-oeffentlich', displayName: 'Redaktion Öffentlich', description: null },
+        { id: 'grp-personal-foyer', displayName: 'Personal Foyer', description: 'Vorderhaus' },
+      ];
+      return send(200, { value: alle.filter((g) => g.displayName.toLowerCase().includes(text)) });
     }
     send(404, 'not found', 'text/plain');
   });

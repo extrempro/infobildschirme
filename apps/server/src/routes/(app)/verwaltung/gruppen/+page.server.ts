@@ -1,4 +1,13 @@
 import { fail } from '@sveltejs/kit';
+import { sha256 } from '#lib/server/auth/crypto.ts';
+import {
+  GraphAbgelaufen,
+  graphToken,
+  graphVergessen,
+  gruppenSuchen,
+  suchText,
+  type EntraGruppe,
+} from '#lib/server/auth/graph.ts';
 import { z } from 'zod';
 import { ROLLEN_NAMEN, rolleText, type Rolle } from '#lib/server/auth/rights.ts';
 import { handelnd, mitKontext, requireRight } from '#lib/server/guard.ts';
@@ -24,8 +33,82 @@ const GRUPPEN_ROLLEN = [
   'hinweise_schreiben',
 ] as const satisfies readonly Rolle[];
 
-export const load: PageServerLoad = async ({ locals }) => {
+const ENTRA_MELDUNG: Record<string, string> = {
+  verbunden: 'Gruppensuche verbunden – sie gilt bis zu einer Stunde.',
+  fehler: 'Die Verbindung zur Gruppensuche hat nicht geklappt. Versuch es noch einmal.',
+  anderes_konto:
+    'Beim Identity Provider war ein anderes Konto angemeldet. Melde dich dort mit deinem eigenen Konto an.',
+  nur_sso: 'Die Gruppensuche geht nur mit Anmeldung per Firmenkonto.',
+  zu_viele: 'Zu viele Versuche. Warte kurz und versuch es noch einmal.',
+};
+
+/** Group search (from 0.78.0): only with the setting, a delegated token, and SSO login. */
+async function entraSuche(
+  locals: App.Locals,
+  url: URL,
+): Promise<{
+  aktiv: boolean;
+  verbunden: boolean;
+  q: string;
+  treffer: EntraGruppe[] | null;
+  fehler: string | null;
+}> {
+  const basis = settings().oidc?.gruppensuche ?? null;
+  const q = (url.searchParams.get('q') ?? '').slice(0, 200);
+  if (!basis || !locals.sitzungsToken || locals.ansicht) {
+    return { aktiv: !!basis, verbunden: false, q, treffer: null, fehler: null };
+  }
+  const schluessel = sha256(locals.sitzungsToken).toString('hex');
+  const token = graphToken(schluessel);
+  if (!token) return { aktiv: true, verbunden: false, q, treffer: null, fehler: null };
+  if (!url.searchParams.has('q')) {
+    return { aktiv: true, verbunden: true, q, treffer: null, fehler: null };
+  }
+  const text = suchText(q);
+  if (!text) {
+    return {
+      aktiv: true,
+      verbunden: true,
+      q,
+      treffer: null,
+      fehler: 'Gib mindestens 2 Zeichen ein.',
+    };
+  }
+  try {
+    return {
+      aktiv: true,
+      verbunden: true,
+      q,
+      treffer: await gruppenSuchen(basis, token, text),
+      fehler: null,
+    };
+  } catch (err) {
+    if (err instanceof GraphAbgelaufen) {
+      graphVergessen(schluessel);
+      return {
+        aktiv: true,
+        verbunden: false,
+        q,
+        treffer: null,
+        fehler: 'Die Verbindung ist abgelaufen. Verbinde dich neu.',
+      };
+    }
+    console.error('Gruppensuche fehlgeschlagen:', err instanceof Error ? err.message : err);
+    return {
+      aktiv: true,
+      verbunden: true,
+      q,
+      treffer: null,
+      fehler: 'Die Suche hat nicht geklappt. Versuch es noch einmal.',
+    };
+  }
+}
+
+export const load: PageServerLoad = async ({ locals, url }) => {
   const a = requireRight(locals, 'verwaltung');
+  const entra = await entraSuche(locals, url);
+  const meldung = ENTRA_MELDUNG[url.searchParams.get('entra') ?? ''] ?? null;
+  const vorbelegt = url.searchParams.get('gruppe');
   return mitKontext(a, async (c) => {
     const gruppen = await listGruppen(c);
     const standorte = await listStandorte(c);
@@ -41,6 +124,19 @@ export const load: PageServerLoad = async ({ locals }) => {
       ssoAktiv: settings().oidc !== null,
       verwaltungGruppe: settings().oidc?.verwaltungGruppe ?? null,
       claim: settings().oidc?.groupsClaim ?? 'groups',
+      entra: {
+        ...entra,
+        nurSso: a.sitzung.art !== 'sso',
+        meldung,
+        erfolg: url.searchParams.get('entra') === 'verbunden',
+      },
+      vorbelegt:
+        vorbelegt && vorbelegt.length <= 200
+          ? {
+              gruppe: vorbelegt,
+              name: entra.treffer?.find((g) => g.id === vorbelegt)?.name ?? null,
+            }
+          : null,
     };
   });
 };

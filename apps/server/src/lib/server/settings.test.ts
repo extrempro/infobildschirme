@@ -16,6 +16,7 @@ describe('loadSettings', () => {
     expect(s.oidc?.redirectUri).toBe('https://signage.example.com/anmelden/sso/rueckruf');
     expect(s.oidc?.groupsClaim).toBe('groups');
     expect(s.oidc?.verwaltungGruppe).toBeNull();
+    expect(s.oidc?.gruppensuche).toBeNull();
   });
 
   it('ohne OIDC_ISSUER ist SSO aus', () => {
@@ -73,5 +74,21 @@ describe('CA-Einstellungen', () => {
         GATEWAY_URL: 'https://x.example.com',
       }),
     ).toThrow(/wss/);
+  });
+  it('Gruppensuche nur mit https (außer localhost)', () => {
+    const basis = {
+      PUBLIC_URL: 'https://signage.example.com',
+      SETTINGS_KEY: key,
+      OIDC_ISSUER: 'https://idp.example.com',
+      OIDC_CLIENT_ID: 'client',
+      OIDC_CLIENT_SECRET: 'geheim',
+    };
+    expect(
+      loadSettings({ ...basis, OIDC_GRUPPENSUCHE: 'https://graph.example.com' }).oidc?.gruppensuche
+        ?.href,
+    ).toBe('https://graph.example.com/');
+    expect(() => loadSettings({ ...basis, OIDC_GRUPPENSUCHE: 'http://graph.example.com' })).toThrow(
+      /https/,
+    );
   });
 });

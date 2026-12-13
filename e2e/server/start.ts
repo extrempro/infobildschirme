@@ -139,6 +139,7 @@ const child = spawn(process.execPath, ['build'], {
     OIDC_CLIENT_ID: clientId,
     OIDC_CLIENT_SECRET: clientSecret,
     OIDC_VERWALTUNG_GRUPPE: 'grp-it',
+    OIDC_GRUPPENSUCHE: `http://localhost:${idpPort}/graph`,
     CA_ROOT_CERT: wurzel.certPem,
     CA_INTERMEDIATE_CERT: zwischen.certPem,
     CA_INTERMEDIATE_KEY: zwischen.keyPem,

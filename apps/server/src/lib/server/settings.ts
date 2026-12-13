@@ -10,6 +10,11 @@ export interface OidcSettings {
   /** Group that always gives the role Verwaltung (bootstrap, spec 4.2). */
   verwaltungGruppe: string | null;
   redirectUri: string;
+  /**
+   * Group search in the administration (from 0.78.0): base address of Microsoft Graph, e.g.
+   * https://graph.microsoft.com. Null = off; the group is then typed in by hand.
+   */
+  gruppensuche: URL | null;
 }
 
 export interface CaSettings {
@@ -52,7 +57,16 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): AppSettings 
       groupsClaim: readSetting('OIDC_GROUPS_CLAIM', env) ?? 'groups',
       verwaltungGruppe: readSetting('OIDC_VERWALTUNG_GRUPPE', env) ?? null,
       redirectUri: new URL('/anmelden/sso/rueckruf', publicUrl).toString(),
+      gruppensuche: null,
     };
+    const graph = readSetting('OIDC_GRUPPENSUCHE', env);
+    if (graph) {
+      const graphUrl = new URL(graph);
+      if (graphUrl.protocol !== 'https:' && !isLocal(graphUrl)) {
+        throw new Error('OIDC_GRUPPENSUCHE muss https verwenden (außer localhost)');
+      }
+      oidc.gruppensuche = graphUrl;
+    }
   }
   let ca: CaSettings | null = null;
   const intermediateKeyPem = readSetting('CA_INTERMEDIATE_KEY', env);

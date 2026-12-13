@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.78.0] – 2026-12-13
+
+### Neu
+
+- **SSO-Gruppen im Verzeichnis suchen:** Unter Verwaltung › SSO-Gruppen sucht die IT Gruppen nach Namen und übernimmt die Kennung mit einem Klick. Die Suche läuft mit den eigenen Rechten der IT-Person, nur nach „Mit dem Verzeichnis verbinden“ und höchstens eine Stunde. Einrichtung: `OIDC_GRUPPENSUCHE` und beim Identity Provider die delegierte Berechtigung `GroupMember.Read.All` mit Admin-Zustimmung (siehe deploy/README.md).
+
 ## [0.77.1] – 2026-12-13
 
 ### Behoben

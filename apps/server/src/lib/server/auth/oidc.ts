@@ -101,3 +101,52 @@ export async function finishSso(
   if (!claims) throw new Error('ID-Token fehlt');
   return toSsoClaims(claims as Record<string, unknown>, s.groupsClaim);
 }
+
+/** Permission for the group search (delegated: the IT person's own rights in the directory). */
+export function graphScope(s: OidcSettings): string {
+  if (!s.gruppensuche) throw new Error('Gruppensuche ist nicht eingerichtet');
+  return `${s.gruppensuche.origin}${s.gruppensuche.pathname.replace(/\/$/, '')}/GroupMember.Read.All`;
+}
+
+/** Asks the identity provider for a short-lived token to search groups (from 0.78.0). */
+export async function startGraph(s: OidcSettings): Promise<SsoStart> {
+  const config = await getConfiguration(s);
+  const codeVerifier = client.randomPKCECodeVerifier();
+  const state = client.randomState();
+  const nonce = client.randomNonce();
+  const url = client.buildAuthorizationUrl(config, {
+    redirect_uri: s.redirectUri,
+    scope: `openid ${graphScope(s)}`,
+    code_challenge: await client.calculatePKCECodeChallenge(codeVerifier),
+    code_challenge_method: 'S256',
+    state,
+    nonce,
+  });
+  return { url, state, nonce, codeVerifier };
+}
+
+export interface GraphZugang {
+  sub: string;
+  token: string;
+  /** Milliseconds the token stays valid. */
+  gueltigMs: number;
+}
+
+/** Exchanges the code; the ID token proves whose token it is. */
+export async function finishGraph(
+  s: OidcSettings,
+  currentUrl: URL,
+  checks: { state: string; nonce: string; codeVerifier: string },
+): Promise<GraphZugang> {
+  const config = await getConfiguration(s);
+  const tokens = await client.authorizationCodeGrant(config, currentUrl, {
+    pkceCodeVerifier: checks.codeVerifier,
+    expectedState: checks.state,
+    expectedNonce: checks.nonce,
+    idTokenExpected: true,
+  });
+  const sub = tokens.claims()?.sub;
+  if (!sub) throw new Error('ID-Token fehlt');
+  const sekunden = Math.min(Math.max(tokens.expiresIn() ?? 0, 0), 3600);
+  return { sub, token: tokens.access_token, gueltigMs: sekunden * 1000 };
+}
