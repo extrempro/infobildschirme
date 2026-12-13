@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.77.1] – 2026-12-13
+
+### Behoben
+
+- **Player-Image und Installations-Stick ließen sich nicht mehr bauen:** mkosi entfernt in seiner eingebauten Initrd am Ende `dpkg`, mit den aktuellen Debian-13-Paketen brach das ab. Die Initrd entsteht jetzt als eigenes Teil-Image mit demselben Inhalt, `dpkg` bleibt darin. Am laufenden Player ändert sich nichts.
+
 ## [0.77.0] – 2026-12-13
 
 ### Geändert
