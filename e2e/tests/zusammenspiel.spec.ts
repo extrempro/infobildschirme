@@ -8,7 +8,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { einzelstueck, ssoLogin, gruppeAnlegenSeite } from './helpers.ts';
+import {
+  einzelstueck,
+  ssoLogin,
+  gruppeAnlegenSeite,
+  folienHinzufuegen,
+  standortAnlegen,
+} from './helpers.ts';
 
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 const repo = fileURLToPath(new URL('../../', import.meta.url));
@@ -70,13 +76,7 @@ async function hochladen(page: Page, datei: string, name: string): Promise<void>
 }
 
 async function folieHinzufuegen(page: Page, medium: string): Promise<void> {
-  const wert = await page
-    .getByRole('combobox', { name: 'Medium' })
-    .locator('option', { hasText: medium })
-    .getAttribute('value');
-  await page.getByRole('combobox', { name: 'Medium' }).selectOption(wert!);
-  await page.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
-  await expect(page.getByRole('row', { name: new RegExp(medium) })).toBeVisible();
+  await folienHinzufuegen(page, [medium]);
 }
 
 test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', async ({
@@ -104,11 +104,7 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
   await ssoLogin(page, 'it');
   const standort = `Standort ${rand()}`;
   const gruppe = `Gruppe ${rand()}`;
-  await page.goto('/verwaltung/standorte');
-  await page.getByLabel('Name', { exact: true }).fill(standort);
-  await page.getByLabel('Kürzel').fill(`st-${rand()}`);
-  await page.getByRole('button', { name: 'Anlegen' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(standort) })).toBeVisible();
+  await standortAnlegen(page, standort, `st-${rand()}`);
   await gruppeAnlegenSeite(page, gruppe, 'Öffentlich');
 
   await page.goto('/bildschirme/koppeln');

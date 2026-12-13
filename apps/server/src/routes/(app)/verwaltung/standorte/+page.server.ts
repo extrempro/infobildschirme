@@ -1,38 +1,23 @@
-import { fail } from '@sveltejs/kit';
-import { z } from 'zod';
-import {
-  BildschirmFehler,
-  createStandort,
-  deleteStandort,
-  listStandorteMitAnzahl,
-} from '#lib/server/bildschirme.ts';
+import { fail, redirect } from '@sveltejs/kit';
+import { BildschirmFehler, createStandort } from '#lib/server/bildschirme.ts';
 import { handelnd, mitKontext, requireRight } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
+import { standorteUebersicht, standortSchema } from '#lib/server/standorte.ts';
 import type { Actions, PageServerLoad } from './$types';
 
+// Verwaltung › Standorte (overhaul 0.91.0): overview with the state of the screens; details,
+// renaming, moving screens and deleting on the page of each location.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'verwaltung');
-  return { standorte: await mitKontext(a, listStandorteMitAnzahl) };
+  return { standorte: await mitKontext(a, (c) => standorteUebersicht(c)) };
 };
-
-const schema = z.object({
-  kuerzel: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(
-      /^[a-z0-9][a-z0-9-]{0,31}$/,
-      'Kürzel: Kleinbuchstaben, Ziffern und Bindestrich, höchstens 32 Zeichen.',
-    ),
-  name: z.string().trim().min(1, 'Gib einen Namen ein.').max(80, 'Der Name ist zu lang.'),
-});
 
 export const actions: Actions = {
   anlegen: async (event) => {
     const a = requireRight(event.locals, 'verwaltung');
     const raw = Object.fromEntries(await event.request.formData());
-    const parsed = schema.safeParse(raw);
     const werte = { kuerzel: String(raw.kuerzel ?? ''), name: String(raw.name ?? '') };
+    const parsed = standortSchema.safeParse(raw);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       return fail(400, {
@@ -48,20 +33,9 @@ export const actions: Actions = {
         return fail(400, { werte, feld: 'kuerzel', fehler: err.message });
       throw err;
     }
-    return { toast: 'Standort angelegt.' };
-  },
-
-  loeschen: async (event) => {
-    const a = requireRight(event.locals, 'verwaltung');
-    const id = String((await event.request.formData()).get('standort') ?? '');
-    if (!z.uuid().safeParse(id).success)
-      return fail(400, { fehler: 'Diesen Standort gibt es nicht.' });
-    try {
-      await mitKontext(a, (c) => deleteStandort(c, id, handelnd(a), clientIp(event)));
-    } catch (err) {
-      if (err instanceof BildschirmFehler) return fail(400, { fehler: err.message });
-      throw err;
-    }
-    return { toast: 'Standort gelöscht.' };
+    const neu = await mitKontext(a, (c) =>
+      c.query<{ id: string }>('SELECT id FROM standorte WHERE kuerzel = $1', [parsed.data.kuerzel]),
+    );
+    redirect(303, `/verwaltung/standorte/${neu.rows[0]!.id}?angelegt`);
   },
 };

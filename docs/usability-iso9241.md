@@ -181,3 +181,16 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Fehlertoleranz:** Zu helle Farben werden beim Tippen erkannt; statt nur abzulehnen, schlägt die Seite eine passende dunklere Farbe vor.
 - **Aufgabenangemessenheit:** Ein Speichern für alles, was zusammengehört.
 
+## 0.91.0 – Playlist bearbeiten (13.12.2026)
+
+- **Steuerbarkeit:** Reihenfolge und Dauer erst mit „Speichern“, jederzeit „Verwerfen“; Ziehen, Pfeile oder Tastatur nach Wahl.
+- **Selbstbeschreibungsfähigkeit:** Beim Ziehen zeigen Lücke, Nummern und Ablaufbalken, wo die Folie landet; die Speicherleiste sagt, dass etwas offen ist.
+- **Aufgabenangemessenheit:** Mehrere Medien auf einmal hinzufügen, mit Vorschau, Suche und Filter, an der gewünschten Stelle.
+- **Fehlertoleranz:** Ungültige Dauer am Feld; ungespeicherte Reihenfolge bleibt beim Hinzufügen erhalten; Entfernen mit Bestätigung.
+
+## 0.91.0 – Verwaltung › Standorte (13.12.2026)
+
+- **Selbstbeschreibungsfähigkeit:** Die Liste zeigt je Standort Zustand der Bildschirme, Gruppen und wer pflegen darf; Zustände immer als Wort.
+- **Aufgabenangemessenheit:** Bildschirme gesammelt an einen anderen Standort verschieben; Kürzel wird vorgeschlagen.
+- **Fehlertoleranz:** Vergebenes Kürzel am Feld; Löschen nur leer und mit Bestätigung, sonst mit Grund.
+

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
-import { ssoLogin } from './helpers.ts';
+import { ssoLogin, folie } from './helpers.ts';
 
 // Page „Inhalte › Vorlagen“ (spec 7.4): templates played through with the real player UI,
 // with the invented Spielplan-API (server/spielplan-api.ts).
@@ -61,7 +61,7 @@ test.describe('Vorlagen durchspielen', () => {
     await page.getByRole('button', { name: /übernehmen$/ }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'Folie hinzugefügt.' })).toBeVisible();
-    await expect(page.getByRole('row', { name: /Produktion im Fokus/ })).toBeVisible();
+    await expect(folie(page, /Produktion im Fokus/)).toBeVisible();
 
     // „Heute im Spielplan“ is a page block now, no template any more
     await page.goto('/inhalte/vorlagen');
@@ -85,7 +85,7 @@ test.describe('Vorlagen durchspielen', () => {
     await page.getByRole('combobox', { name: 'Playlist' }).selectOption({ label: name });
     await page.getByRole('button', { name: 'Übernehmen' }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-    await expect(page.getByRole('row', { name: /Monatsspielplan/ })).toBeVisible();
+    await expect(folie(page, /Monatsspielplan/)).toBeVisible();
 
     await page.goto('/inhalte/vorlagen');
     await nav.getByRole('link', { name: /automatisch/ }).click();

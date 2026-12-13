@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { simPlayer, zufallsCode } from '../../apps/server/tests/support/sim-player.ts';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
-import { ssoLogin, gruppeAnlegenSeite } from './helpers.ts';
+import { ssoLogin, gruppeAnlegenSeite, standortAnlegen } from './helpers.ts';
 
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 
@@ -20,11 +20,7 @@ test.describe('Flotte & Diagnose', () => {
     // A paired screen that never connected.
     const standort = `Standort ${info.project.name} ${rand()}`;
     const gruppe = `Gruppe ${info.project.name} ${rand()}`;
-    await page.goto('/verwaltung/standorte');
-    await page.getByLabel('Name', { exact: true }).fill(standort);
-    await page.getByLabel('Kürzel').fill(`st-${rand()}`);
-    await page.getByRole('button', { name: 'Anlegen' }).click();
-    await expect(page.getByRole('row', { name: new RegExp(standort) })).toBeVisible();
+    await standortAnlegen(page, standort, `st-${rand()}`);
     await gruppeAnlegenSeite(page, gruppe, 'Öffentlich');
     const player = await simPlayer();
     const code = zufallsCode();

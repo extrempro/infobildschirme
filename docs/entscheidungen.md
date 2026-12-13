@@ -836,3 +836,17 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Kontrast abgerundet:** 4,49 : 1 erscheint als „4,4 : 1“, damit die Anzeige nie besser aussieht als die Prüfung.
 - **Ein Speichern** für alles, was zusammen gilt; Dateien (Logo, Schriften) bleiben sofort wirksam, weil der Worker sie umrechnen muss.
 
+## 2026-12 – Playlist bearbeiten (0.91.0)
+
+- **Ein Speichern für Reihenfolge und Dauer:** Umsortieren und Dauern sind ein Arbeitsgang; die Bildschirme sehen erst das Ergebnis. Hinzufügen und Entfernen wirken sofort (Variante A), damit nach dem Hinzufügen nichts verloren geht, wenn das Speichern vergessen wird.
+- **Live-Sortieren mit Pointer-Events statt Drag-and-drop des Browsers:** Nur so rutschen die anderen Zeilen mit, und es geht auch mit dem Finger. Eigener Code (`lib/sortieren.ts`), keine Abhängigkeit. Pfeile und Tastatur bleiben (WCAG 2.5.7).
+- **Mehrfach hinzufügen in Klick-Reihenfolge:** Die Fläche sendet die Auswahl in der Reihenfolge des Anklickens; die neuen Folien kommen zusammen an die gewählte Stelle.
+- **Vorschau zeigt den gespeicherten Stand:** Die Live-Vorschau nutzt das Manifest; ungespeicherte Reihenfolge erscheint dort erst nach „Speichern“.
+
+## 2026-12 – Verwaltung › Standorte (0.91.0)
+
+- **Eigene Seite je Standort** statt Formularen in der Liste: Anlegen führt auf die neue Seite, Umbenennen, Verschieben und Löschen stehen dort. Die Liste bleibt eine Übersicht.
+- **Verschieben statt Bearbeiten je Bildschirm:** Wer einen Standort räumen will, wählt Bildschirme aus und verschiebt sie gesammelt; der Server prüft, dass sie noch am Standort sind. Danach lässt sich der leere Standort löschen.
+- **Löschen gesperrt mit Grund:** Solange Bildschirme oder Rollen am Standort hängen, steht statt des Knopfs der Grund da (weglassen statt ausgrauen).
+- Kürzel bleibt eindeutig; der Vorschlag aus dem Namen (Umlaute ausgeschrieben, Bindestriche) ist nur eine Hilfe.
+

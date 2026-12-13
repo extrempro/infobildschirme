@@ -699,7 +699,7 @@ export async function addFolie(
   mediumId: string,
   von: Handelnd,
   ip: string | null,
-): Promise<void> {
+): Promise<{ id: string }> {
   const p = await playlistZeile(c, playlistId);
   const m = await mediumZeile(c, mediumId);
   if (m.bereich_id !== p.bereich_id) {
@@ -725,6 +725,7 @@ export async function addFolie(
     details: { medium: medienKuerzel(m.nummer) },
     ip,
   });
+  return { id: f.rows[0]!.id };
 }
 
 /** Moves a slide one place up or down (arrow buttons, spec 7.2). */
@@ -913,6 +914,109 @@ export async function removeFolie(
     ergebnis: 'ok',
     ip,
   });
+}
+
+/** Slides of a playlist in their order. */
+async function folienReihe(c: PoolClient, playlistId: string) {
+  const r = await c.query<{ folie_id: string; art: string; dauer_ms: number | null }>(
+    `SELECT pf.folie_id, f.art, f.dauer_ms FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id
+      WHERE pf.playlist_id = $1 ORDER BY pf.position`,
+    [playlistId],
+  );
+  return r.rows;
+}
+
+async function positionenSetzen(c: PoolClient, playlistId: string, ids: readonly string[]) {
+  await c.query('SET CONSTRAINTS playlist_folien_position_key DEFERRED');
+  await c.query(
+    `UPDATE playlist_folien pf SET position = n.pos - 1
+       FROM unnest($2::uuid[]) WITH ORDINALITY AS n (folie_id, pos)
+      WHERE pf.playlist_id = $1 AND pf.folie_id = n.folie_id AND pf.position <> n.pos - 1`,
+    [playlistId, ids],
+  );
+}
+
+/** A slide whose input failed: its id, so the page marks the field. */
+export class FolienFehler extends InhaltFehler {
+  readonly folie: string;
+  constructor(message: string, folie: string) {
+    super(message);
+    this.folie = folie;
+  }
+}
+
+/**
+ * Order and display times of a playlist in one step (from 0.91.0, one „Speichern“ on the
+ * page): `reihenfolge` holds every slide once; `dauern` the seconds of images and templates.
+ */
+export async function folienOrdnen(
+  c: PoolClient,
+  playlistId: string,
+  reihenfolge: readonly string[],
+  dauern: ReadonlyMap<string, number>,
+  von: Handelnd,
+  ip: string | null,
+): Promise<{ geaendert: number }> {
+  const p = await playlistZeile(c, playlistId);
+  const jetzt = await folienReihe(c, playlistId);
+  const ids = new Set(jetzt.map((f) => f.folie_id));
+  if (
+    reihenfolge.length !== ids.size ||
+    new Set(reihenfolge).size !== reihenfolge.length ||
+    !reihenfolge.every((id) => ids.has(id))
+  ) {
+    throw new InhaltFehler(
+      'Die Playlist hat sich inzwischen geändert. Lade die Seite neu und ordne noch einmal.',
+    );
+  }
+  let geaendert = 0;
+  for (const f of jetzt) {
+    const s = dauern.get(f.folie_id);
+    if (s === undefined) continue;
+    if (f.art !== 'bild' && f.art !== 'vorlage') continue;
+    if (!Number.isInteger(s) || s < DAUER_MIN_S || s > DAUER_MAX_S) {
+      throw new FolienFehler(
+        `Die Dauer muss eine ganze Zahl zwischen ${DAUER_MIN_S} und ${DAUER_MAX_S} Sekunden sein.`,
+        f.folie_id,
+      );
+    }
+    if (f.dauer_ms !== s * 1000) {
+      await c.query('UPDATE folien SET dauer_ms = $2 WHERE id = $1', [f.folie_id, s * 1000]);
+      geaendert += 1;
+    }
+  }
+  const neueReihe = jetzt.some((f, i) => f.folie_id !== reihenfolge[i]);
+  if (neueReihe) {
+    await positionenSetzen(c, playlistId, reihenfolge);
+    geaendert += 1;
+  }
+  if (geaendert === 0) return { geaendert };
+  await c.query('UPDATE playlists SET geaendert_am = now() WHERE id = $1', [playlistId]);
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: p.bereich_id,
+    modul: 'inhalte',
+    aktion: 'folien_geordnet',
+    objekt: playlistKuerzel(p.nummer),
+    ergebnis: 'ok',
+    details: { reihenfolge: neueReihe, dauern: geaendert - (neueReihe ? 1 : 0) },
+    ip,
+  });
+  return { geaendert };
+}
+
+/** Moves slides just added (at the end) to a place: 0 = at the start, n = after slide n. */
+export async function folienVerschieben(
+  c: PoolClient,
+  playlistId: string,
+  neue: readonly string[],
+  nach: number,
+): Promise<void> {
+  const rest = (await folienReihe(c, playlistId))
+    .map((f) => f.folie_id)
+    .filter((id) => !neue.includes(id));
+  const stelle = Math.max(0, Math.min(nach, rest.length));
+  await positionenSetzen(c, playlistId, [...rest.slice(0, stelle), ...neue, ...rest.slice(stelle)]);
 }
 
 // ---------------------------------------------------------------- Zeitpläne

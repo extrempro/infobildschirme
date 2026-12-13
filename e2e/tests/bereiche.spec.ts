@@ -145,9 +145,9 @@ test.describe('Mitnutzung', () => {
 
     // the playlist shows where it also runs
     await page.goto(playlistUrl);
-    await expect(
-      page.getByRole('region', { name: 'Läuft auch auf Bildschirmen anderer Bereiche' }),
-    ).toContainText(bildschirm.name);
+    const laeuft = page.getByRole('region', { name: 'Läuft auf' });
+    await expect(laeuft).toContainText('Auch auf Bildschirmen anderer Bereiche');
+    await expect(laeuft).toContainText(bildschirm.name);
 
     await page.goto(bildschirm.url);
     await karte

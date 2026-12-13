@@ -16,7 +16,7 @@
     name: string;
     standbild?: boolean;
     /** Kind of preview below /vorschau/ (screen, or a page on its editor). */
-    quelle?: 'bildschirm' | 'seite' | 'entwurf' | 'wegweiser';
+    quelle?: 'bildschirm' | 'seite' | 'entwurf' | 'wegweiser' | 'playlist';
   } = $props();
 
   let box = $state<HTMLElement>();
