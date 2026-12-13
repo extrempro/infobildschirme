@@ -203,6 +203,17 @@ tbody th {
 }
 
 /* Whole rows clickable (use:zeilenLinks, from 0.56.0) */
+/* Whole cards clickable (from 0.74.1, lib/zeilen.ts kartenLinks). */
+.karten-klick [data-karte]:has(a[data-karten-link]) {
+  cursor: pointer;
+}
+.karten-klick [data-karte]:has(a[data-karten-link]):hover {
+  border-color: var(--accent);
+}
+.karten-klick [data-karte]:has(a[data-karten-link]:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
 .zeilen-klick tbody tr:has(> th[scope='row'] a[href]) {
   cursor: pointer;
 }

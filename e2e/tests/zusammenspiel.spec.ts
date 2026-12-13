@@ -142,8 +142,8 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
   await page.getByRole('link', { name: 'Im Zeitplan zuweisen' }).click();
   await page.getByRole('link', { name: gruppe, exact: true }).click();
   const panel = page.getByRole('region', { name: 'Eintrag hinzufügen' });
-  await panel.getByLabel('Von').fill('07:00');
-  await panel.getByLabel('Bis').fill('22:00');
+  await panel.getByLabel('Von', { exact: true }).fill('07:00');
+  await panel.getByLabel('Bis', { exact: true }).fill('22:00');
   await panel.getByRole('button', { name: 'Eintrag anlegen' }).click();
   await expect(
     page

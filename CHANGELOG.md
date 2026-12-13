@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.74.1] – 2026-12-13
+
+### Geändert
+
+- Bildschirme: Ein Klick irgendwo auf die Kachel öffnet jetzt den Bildschirm, auch auf das Bild. Die Großansicht öffnet der Knopf ⤢ auf dem Bild.
+- Großansicht: Knopf „Bildschirm öffnen“ in der Titelzeile.
+
 ## [0.74.0] – 2026-12-12
 
 ### Neu

@@ -93,6 +93,11 @@
 <div class="kopfzeile">
   <h1>Großansicht: {b.name}</h1>
   <StatusChip status={b.status} text={b.statusText} />
+  <div class="sg-titel-knoepfe">
+    <a class="sg-btn sg-btn--secondary" href={`/bildschirme/${b.id}`}>
+      <Icon fuer="Bildschirm öffnen" />Bildschirm öffnen
+    </a>
+  </div>
 </div>
 <p class="einleitung">{b.kuerzel} · {b.ausrichtung === 'hoch' ? 'Hochformat' : 'Querformat'}</p>
 

@@ -79,12 +79,12 @@ test.describe('Wegweiser', () => {
     // schedule: the bar only at fixed times; then it follows the schedule
     await page.getByRole('button', { name: 'Zeitplan hinzufügen' }).click();
     await page.getByRole('combobox', { name: 'Symbol' }).selectOption({ label: 'Bar (links)' });
-    await page.getByLabel('Von').fill('18:00');
-    await page.getByLabel('Bis').fill('17:00');
+    await page.getByLabel('Von', { exact: true }).fill('18:00');
+    await page.getByLabel('Bis', { exact: true }).fill('17:00');
     await page.getByRole('button', { name: 'Zeitplan anlegen' }).click();
-    await expect(page.getByLabel('Bis')).toBeFocused();
+    await expect(page.getByLabel('Bis', { exact: true })).toBeFocused();
     await expect(page.getByText('Das Ende muss nach dem Anfang liegen.')).toBeVisible();
-    await page.getByLabel('Bis').fill('00:00');
+    await page.getByLabel('Bis', { exact: true }).fill('00:00');
     await page.getByRole('button', { name: 'Zeitplan anlegen' }).click();
     await toast(page, 'Zeitplan angelegt.');
     await expect(page.getByText('täglich 18:00–24:00')).toBeVisible();
