@@ -2,6 +2,7 @@
   import Pfad from '#lib/components/Pfad.svelte';
   import { page } from '$app/state';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
+  import Umzug from '#lib/components/Umzug.svelte';
   import SeiteEditor from '#lib/components/SeiteEditor.svelte';
   import { toast } from '#lib/toast.svelte.ts';
   import { untrack } from 'svelte';
@@ -97,6 +98,9 @@
             action="?/loeschen"
           />
         </section>
+      {/if}
+      {#if data.umzug}
+        <Umzug daten={data.umzug} name={data.seite.name} art="die Seite" {form} />
       {/if}
     {/snippet}
   </SeiteEditor>

@@ -5,6 +5,7 @@
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
+  import Umzug from '#lib/components/Umzug.svelte';
   import { ART_KLASSE, ART_TEXT, MEDIEN_STATUS, datumText, dauerText } from '#lib/inhalte-text.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import type { ActionData, PageData } from './$types';
@@ -275,6 +276,14 @@
     />
   {/if}
 </section>
+
+{#if data.umzug}
+  <Umzug daten={data.umzug} name={m.name} art="das Medium" {form} />
+{/if}
+
+{#if data.umzug}
+  <Umzug daten={data.umzug} name={m.name} art="das Medium" {form} />
+{/if}
 
 <style>
   .abstand {

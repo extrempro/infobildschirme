@@ -10,6 +10,7 @@ import {
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { umzugAktion, umzugDaten } from '#lib/server/umzug-seite.ts';
 
 function id(params: { id: string }): string {
   if (!z.uuid().safeParse(params.id).success) error(404, 'Dieses Medium gibt es nicht.');
@@ -21,6 +22,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const m = await mitInhaltsKontext(a, (c) => getMedium(c, id(params)));
   if (!m) error(404, 'Dieses Medium gibt es nicht.');
   return {
+    umzug: await umzugDaten(a, 'medium', m.id, m.bereich_id),
     medium: {
       id: m.id,
       kuerzel: medienKuerzel(m.nummer),
@@ -94,4 +96,7 @@ export const actions: Actions = {
     }
     redirect(303, '/inhalte/medien?geloescht=1');
   },
+  // In anderen Bereich (from 0.75.0, IT only)
+  bereichKopieren: (event) => umzugAktion(event, 'medium', id(event.params), 'kopieren'),
+  bereichVerschieben: (event) => umzugAktion(event, 'medium', id(event.params), 'verschieben'),
 };

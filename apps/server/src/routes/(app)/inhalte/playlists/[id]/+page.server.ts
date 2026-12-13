@@ -24,6 +24,7 @@ import { vorlagenHinweise, vorlagenZeilen } from '#lib/server/vorlagen-pruefung.
 import type { RequestEvent } from '@sveltejs/kit';
 import { FOKUS_FRIST_TAGE } from '#lib/server/jobs/auftraege.ts';
 import { mitnutzungDerPlaylist, tageText } from '#lib/server/mitnutzung.ts';
+import { umzugAktion, umzugDaten } from '#lib/server/umzug-seite.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function vorlageName(f: FolieZeile): string {
@@ -92,6 +93,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     }));
   if (!p) error(404, 'Diese Playlist gibt es nicht.');
   return {
+    umzug: await umzugDaten(a, 'playlist', p.id, p.bereich_id),
     playlist: {
       id: p.id,
       kuerzel: playlistKuerzel(p.nummer),
@@ -258,4 +260,7 @@ export const actions: Actions = {
     }
     redirect(303, '/inhalte/playlists?geloescht=1');
   },
+  // In anderen Bereich (from 0.75.0, IT only)
+  bereichKopieren: (event) => umzugAktion(event, 'playlist', id(event.params), 'kopieren'),
+  bereichVerschieben: (event) => umzugAktion(event, 'playlist', id(event.params), 'verschieben'),
 };

@@ -2,6 +2,15 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – In anderen Bereich kopieren und verschieben (0.75.0)
+
+- Anlass: Inhalte im falschen Bereich angelegt oder in einem zweiten Bereich gebraucht. Abgestimmt: nur die IT, kein echtes Teilen.
+- **Kopieren statt Teilen:** Ein Objekt gehört genau einem Bereich; daran hängen RLS, Rechte und Protokoll. Ein geteiltes Objekt könnte die Redaktion des einen Bereichs für den anderen ändern oder löschen. Die Kopie ist unabhängig; weil Dateien nach Inhalt gespeichert sind, kostet sie keinen Speicher.
+- **Tiefe Kopie:** Eine Playlist nimmt Folien, Medien und Seiten mit, eine Seite ihre Medien; jedes Medium wird je Vorgang nur einmal kopiert. Wegweiser ohne Abweichungen je Bildschirm (die gehören zu Bildschirmen des alten Bereichs).
+- **Verschieben = Kopie + Original entfernen** statt `bereich_id` umzuschreiben: Die zusammengesetzten Fremdschlüssel (id, bereich_id) lassen kein Umschreiben ohne Zwischenzustände zu, und was das Original noch nutzt, bliebe sonst halb im alten Bereich. Folge: neue ID und neues Kürzel.
+- **Gesperrt, solange benutzt:** Verschieben nur, wenn im alten Bereich nichts mehr auf das Objekt verweist; die Karte sagt, was im Weg steht, statt still etwas abzuhängen.
+- Kopiert wird spaltenweise über den Datenbank-Katalog (ohne Identitäts- und berechnete Spalten), damit neue Spalten künftig automatisch mitkommen; Tabellen nur aus einer festen Liste.
+
 ## 2026-12 – Rolle „Wegweiser schalten“ (0.74.0)
 
 - Anlass: Wer vor Ort Garderobe, Bar oder Aufzug an- und ausschaltet (auch nach Zeitplan), soll keine Inhalte, Bildschirme oder Abschaltzeiten ändern können (mit der Person abgestimmt: „inkl. Zeitschalten“).

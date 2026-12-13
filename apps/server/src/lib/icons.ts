@@ -91,6 +91,7 @@ const REGELN: [RegExp, IconName][] = [
   [/hochladen/, 'upload'],
   [/export|herunterladen/, 'download'],
   [/kopieren/, 'copy'],
+  [/verschieben/, 'arrowright'],
   [/veröffentlichen|verteilung|senden/, 'send'],
   [/einladen/, 'mail'],
   [/passkey|authenticator|einrichten/, 'key'],
