@@ -127,10 +127,11 @@
     nutzbar_bis: m.nutzbar_bis ?? '',
   });
   const gespeichertSchluessel = $derived(JSON.stringify(gespeichert));
-  let angaben = $state({ name: '', nachweis: '', nutzbar_bis: '' });
-  $effect.pre(() => {
-    angaben = JSON.parse(gespeichertSchluessel) as typeof angaben;
-  });
+  // each depends only on the key: an unchanged stored value leaves the typed input alone
+  const angabenStand = $derived(JSON.parse(gespeichertSchluessel) as typeof gespeichert);
+  let angabeName = $derived(angabenStand.name);
+  let angabeNachweis = $derived(angabenStand.nachweis);
+  let angabeNutzbar = $derived(angabenStand.nutzbar_bis);
 
   // Replace the file (from 0.85.0): raw upload with progress, then the worker converts.
   let ersetzenFeld: HTMLInputElement | undefined = $state();
@@ -437,7 +438,7 @@
             name="name"
             maxlength="120"
             required
-            bind:value={angaben.name}
+            bind:value={angabeName}
             aria-invalid={feld === 'name' ? 'true' : undefined}
             aria-describedby={feld === 'name' ? 'name-fehler' : undefined}
           />
@@ -452,7 +453,7 @@
             id="nachweis"
             name="nachweis"
             maxlength="200"
-            bind:value={angaben.nachweis}
+            bind:value={angabeNachweis}
             placeholder="z. B. Foto: [Name]"
             aria-invalid={feld === 'nachweis' ? 'true' : undefined}
             aria-describedby={feld === 'nachweis' ? 'nachweis-fehler' : undefined}
@@ -470,7 +471,7 @@
             id="nutzbar_bis"
             name="nutzbar_bis"
             type="date"
-            bind:value={angaben.nutzbar_bis}
+            bind:value={angabeNutzbar}
             aria-invalid={feld === 'nutzbar_bis' ? 'true' : undefined}
             aria-describedby="nutzbar-hilfe{feld === 'nutzbar_bis' ? ' nutzbar-fehler' : ''}"
           />
