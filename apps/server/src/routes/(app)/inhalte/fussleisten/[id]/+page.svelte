@@ -51,6 +51,9 @@
 <FussleisteFormular
   {werte}
   inhalte={data.inhalte}
+  symbole={data.symbole}
+  formate={data.formate}
+  heute={data.heute}
   {feld}
   {fehler}
   knopf="Speichern"

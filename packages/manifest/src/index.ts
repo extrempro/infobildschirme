@@ -7,6 +7,7 @@ import { mitnutzungSchema } from './mitnutzung.ts';
 export * from './kampagne.ts';
 export * from './mitnutzung.ts';
 export * from './seite.ts';
+export * from './fusstext.ts';
 export * from './wegweiser.ts';
 import { AUSRICHTUNGEN, fussleisteSchema, SENKRECHT, seiteFolieSchema } from './seite.ts';
 import { SYMBOLE, wegweiserSchema } from './wegweiser.ts';
@@ -300,6 +301,8 @@ export const darstellungSchema = z.strictObject({
   schriften: z.strictObject({ titel: sha256.nullable(), text: sha256.nullable() }),
   /** Logo from Verwaltung › Darstellung as lossless WebP (from 0.51.0); without it the device's logo. */
   logo: sha256.optional(),
+  /** Band of important foot texts (from 0.89.0); without it the token screen-important. */
+  wichtig: farbe.optional(),
 });
 export type Darstellung = z.infer<typeof darstellungSchema>;
 

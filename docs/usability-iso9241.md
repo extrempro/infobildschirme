@@ -169,3 +169,9 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Fehlertoleranz:** Doppelte Inhalte oder eine leere Fußleiste werden am Platz abgelehnt, die Eingaben bleiben stehen; eine verwendete Fußleiste lässt sich nicht löschen. Das Update wählt nicht still: Hatten die Seiten verschiedene Fußleisten, bittet die Playlist um Prüfung.
 - **Selbstbeschreibungsfähigkeit:** Die Liste nennt die Plätze im Klartext und wo die Fußleiste läuft.
 
+## 0.89.0 – Texte in der Fußleiste (13.12.2026)
+
+- **Fehlertoleranz:** Die Länge wird beim Tippen je Format geprüft; zu lange Texte lassen sich nicht speichern statt auf dem Bildschirm abgeschnitten zu werden. Ein wichtiger Text braucht ein Enddatum.
+- **Selbstbeschreibungsfähigkeit:** Unter jedem Text steht in Worten, ob er passt, kleiner wird oder läuft; die Liste zeigt „Wichtig bis …“.
+- **Steuerbarkeit:** Dauer je Text und Lauftext stellt die Redaktion je Fußleiste ein.
+

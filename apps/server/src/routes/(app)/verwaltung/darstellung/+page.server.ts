@@ -6,6 +6,8 @@ import {
   farbenAus,
   fussAus,
   qrAus,
+  wichtigAus,
+  STANDARD_WICHTIG,
   istWoff2,
   kopfAus,
   kontrastZuWeiss,
@@ -52,6 +54,8 @@ export const load: PageServerLoad = async ({ locals }) => {
       kopf: d.kopf,
       fuss: d.fuss,
       qr: d.qr,
+      wichtig: d.wichtig ?? '',
+      standardWichtig: STANDARD_WICHTIG,
       sparten: sparten.rows.map((r) => r.sparte),
       schriften: { titel: schrift(d.schriften.titel), text: schrift(d.schriften.text) },
       maxKopf: MAX_KOPF,
@@ -82,6 +86,7 @@ export const actions: Actions = {
         kopf: kopfAus(f),
         fuss,
         qr: qrAus(f, fuss),
+        wichtig: wichtigAus(String(f.get('wichtig') ?? '')),
       };
       await mitKontext(a, (c) => texteSpeichern(c, teil, handelnd(a), clientIp(event)));
     } catch (err) {

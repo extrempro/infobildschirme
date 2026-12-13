@@ -4,12 +4,15 @@ import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts'
 import {
   copyFussleiste,
   deleteFussleiste,
+  formateVon,
   FUSS_INHALT_AUSWAHL,
+  FUSS_SYMBOL_AUSWAHL,
   fussleisteAusFormular,
+  fussleisteWerte,
   getFussleiste,
   updateFussleiste,
 } from '#lib/server/fussleisten.ts';
-import { InhaltFehler, playlistKuerzel } from '#lib/server/inhalte.ts';
+import { heuteBerlin, InhaltFehler, playlistKuerzel } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -36,33 +39,37 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   if (!f) error(404, 'Diese Fußleiste gibt es nicht.');
   return {
     leiste: { id: f.id, kuerzel: f.kuerzel, name: f.name, bereich: f.bereich },
-    werte: { name: f.name, plaetze: [...f.plaetze] as string[], bereich: f.bereich_id },
+    werte: fussleisteWerte(f, f.bereich_id),
     playlists: f.playlists,
     inhalte: FUSS_INHALT_AUSWAHL,
+    symbole: FUSS_SYMBOL_AUSWAHL,
+    formate: formateVon(f.playlists),
+    heute: heuteBerlin(),
   };
 };
 
 export const actions: Actions = {
   speichern: async (event) => {
     const a = requireRight(event.locals, 'inhalte');
-    const r = fussleisteAusFormular(await event.request.formData());
+    const form = await event.request.formData();
+    // the formats the strip runs in decide which lengths count
+    const leiste = await mitInhaltsKontext(a, (c) => getFussleiste(c, event.params.id));
+    if (!leiste) error(404, 'Diese Fußleiste gibt es nicht.');
+    const r = fussleisteAusFormular(form, {
+      formate: formateVon(leiste.playlists),
+      heute: heuteBerlin(),
+    });
     if (!r.ok) return fail(400, { feld: r.feld, fehler: r.fehler, werte: r.werte });
     try {
       await mitInhaltsKontext(a, (c) =>
-        updateFussleiste(
-          c,
-          event.params.id,
-          { name: r.name, plaetze: r.plaetze },
-          handelnd(a),
-          clientIp(event),
-        ),
+        updateFussleiste(c, event.params.id, r, handelnd(a), clientIp(event)),
       );
     } catch (err) {
       if (err instanceof InhaltFehler) {
         return fail(400, {
           feld: 'name',
           fehler: err.message,
-          werte: { name: r.name, plaetze: [...r.plaetze] as string[], bereich: r.bereich },
+          werte: fussleisteWerte(r, r.bereich),
         });
       }
       throw err;

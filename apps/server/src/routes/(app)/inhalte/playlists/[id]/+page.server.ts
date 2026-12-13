@@ -18,7 +18,7 @@ import {
   updatePlaylist,
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
-import { listFussleisten, plaetzeText, setPlaylistFussleiste } from '#lib/server/fussleisten.ts';
+import { inhaltText, listFussleisten, setPlaylistFussleiste } from '#lib/server/fussleisten.ts';
 import { VORLAGEN } from '#lib/server/vorlagen.ts';
 import { addSeite, listSeiten, RASTER_TEXT, seitenKuerzel } from '#lib/server/seiten.ts';
 import { vorlagenHinweise, vorlagenZeilen } from '#lib/server/vorlagen-pruefung.ts';
@@ -103,7 +103,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     // foot strips of the playlist's area (from 0.88.0)
     fussleisten: fussleisten
       .filter((f) => f.bereich_id === p.bereich_id)
-      .map((f) => ({ id: f.id, name: f.name, plaetze: plaetzeText(f.plaetze) })),
+      .map((f) => ({ id: f.id, name: f.name, plaetze: inhaltText(f) })),
     playlist: {
       id: p.id,
       kuerzel: playlistKuerzel(p.nummer),

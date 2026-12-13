@@ -23,6 +23,9 @@
 <FussleisteFormular
   {werte}
   inhalte={data.inhalte}
+  symbole={data.symbole}
+  formate={data.formate}
+  heute={data.heute}
   bereiche={data.bereiche}
   feld={form?.feld ?? null}
   fehler={form?.fehler ?? null}

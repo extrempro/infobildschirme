@@ -10,6 +10,7 @@ import {
   lesen,
   LEER,
   logoErkennen,
+  wichtigAus,
 } from './darstellung.ts';
 
 const formular = (w: Record<string, string>) => {
@@ -85,6 +86,7 @@ describe('Darstellung', () => {
       kopf: [],
       fuss: 'x',
       qr: false,
+      wichtig: null,
       schriften: { titel: null, text: null },
       logo: null,
     });
@@ -93,6 +95,16 @@ describe('Darstellung', () => {
       lesen({ logo: { original: sha, mime: 'image/svg+xml', datei: null, fehler: null } }).logo,
     ).toEqual({ original: sha, mime: 'image/svg+xml', datei: null, fehler: null });
     expect(lesen({ logo: { original: 'x', mime: 'image/gif' } }).logo).toBeNull();
+  });
+});
+
+describe('wichtigAus (0.89.0)', () => {
+  it('nimmt eine Farbe mit genug Kontrast zu weißer Schrift; leer und Vorgabe = keine eigene', () => {
+    expect(wichtigAus('')).toBeNull();
+    expect(wichtigAus('#B4530B')).toBeNull();
+    expect(wichtigAus('7a2e0e')).toBe('#7a2e0e');
+    expect(() => wichtigAus('#f5a623')).toThrow(/Weiße Schrift auf #f5a623 ist zu schwach/);
+    expect(() => wichtigAus('orange')).toThrow(/keine Farbe/);
   });
 });
 

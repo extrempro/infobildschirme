@@ -48,6 +48,24 @@ test.describe('Verwaltung › Darstellung', () => {
     );
     await expect(page.getByLabel('QR-Code neben der Web-Adresse zeigen')).toBeChecked();
     await expectNoSeriousA11yViolations(page);
+
+    // colour of important foot texts (0.89.0): white text has to be readable on it
+    const wichtig = page.getByLabel('Farbe des Bands (optional)');
+    await wichtig.fill('#f5a623');
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByRole('alert')).toContainText('Weiße Schrift auf #f5a623 ist zu schwach');
+    await wichtig.fill('#7a2e0e');
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Darstellung gespeichert.' }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(wichtig).toHaveValue('#7a2e0e');
+    await wichtig.fill('');
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Darstellung gespeichert.' }),
+    ).toBeVisible();
   });
 
   test('IT lädt eine Schrift hoch und entfernt sie; anderes als WOFF2 wird abgelehnt', async ({

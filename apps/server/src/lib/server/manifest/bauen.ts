@@ -2,6 +2,7 @@
 // jobs role, which reads all areas. A manifest gets a new version only when its content
 // changes; the database then notifies the gateway (trigger manifest_melden).
 import { hinweisSchema } from '../hinweise.ts';
+import { texteLesen } from '../fussleisten.ts';
 import type { Funktion } from '../auth/rights.ts';
 import { createHash } from 'node:crypto';
 import {
@@ -21,6 +22,7 @@ import {
 } from './wegweiser.ts';
 import {
   FUSS_INHALTE,
+  FUSS_TAKTE,
   kampagnenPlaetze,
   kanonisch,
   letzterTag,
@@ -32,6 +34,7 @@ import {
   LAYOUT_VOLLBILD,
   type FokusFolie,
   type FussInhalt,
+  type Fussleiste,
   type Folie,
   type ManifestKampagne,
   type Manifest,
@@ -118,16 +121,51 @@ interface PlaylistZeile {
   bereich_id?: string;
   /** Places of its foot strip (from 0.88.0); null = none. */
   fuss_plaetze?: unknown;
+  /** Texts of the foot strip (from 0.89.0) */
+  fuss_aufteilung?: string | null;
+  fuss_texte?: unknown;
+  fuss_takt_s?: number | null;
+  fuss_lauftext?: boolean | null;
 }
 
-/** Places of a stored foot strip; null when broken (then the playlist plays without). */
-function fussPlaetze(roh: unknown): [FussInhalt, FussInhalt, FussInhalt] | null {
-  return Array.isArray(roh) &&
-    roh.length === 3 &&
-    roh.every((x) => (FUSS_INHALTE as readonly unknown[]).includes(x)) &&
-    roh.some((x) => x !== 'leer')
-    ? (roh as [FussInhalt, FussInhalt, FussInhalt])
-    : null;
+type Plaetze = [FussInhalt, FussInhalt, FussInhalt];
+
+/**
+ * The foot strip of a playlist for this player; null when there is none or it is broken (then
+ * the playlist plays without). Players before 0.89.0 get only the places, without texts.
+ */
+export function fussFuer(p: PlaylistZeile, mitTexten: boolean): Fussleiste | null {
+  const roh = p.fuss_plaetze;
+  if (
+    !Array.isArray(roh) ||
+    roh.length !== 3 ||
+    !roh.every((x) => (FUSS_INHALTE as readonly unknown[]).includes(x))
+  ) {
+    return null;
+  }
+  const plaetze = roh as Plaetze;
+  const ganz = p.fuss_aufteilung === 'ganz';
+  if (!mitTexten) {
+    const alt: Plaetze = ganz
+      ? ['leer', 'leer', 'uhr']
+      : (plaetze.map((x) => (x === 'text' ? 'leer' : x)) as Plaetze);
+    return alt.some((x) => x !== 'leer') ? { plaetze: alt } : null;
+  }
+  const texte = texteLesen(p.fuss_texte);
+  const sichtbar = ganz
+    ? texte.length > 0
+    : plaetze.some((x) => x !== 'leer' && (x !== 'text' || texte.length > 0)) ||
+      texte.some((t) => t.wichtig);
+  if (!sichtbar) return null;
+  const takt = (FUSS_TAKTE as readonly number[]).includes(p.fuss_takt_s ?? 0)
+    ? (p.fuss_takt_s as Fussleiste['takt_s'])
+    : 10;
+  return {
+    plaetze,
+    ...(ganz ? { aufteilung: 'ganz' as const } : {}),
+    ...(texte.length ? { texte, takt_s: takt } : {}),
+    ...(p.fuss_lauftext ? { lauftext: true as const } : {}),
+  };
 }
 
 /** Another area sharing a screen (from 0.61.0). */
@@ -274,6 +312,8 @@ export interface DarstellungBestand {
   schriften: { titel: Datei | null; text: Datei | null };
   /** Converted logo (WebP) from Verwaltung › Darstellung */
   logo?: Datei | null;
+  /** Colour of important foot texts (from 0.89.0) */
+  wichtig?: string | null;
 }
 
 export interface AusnahmeZeile {
@@ -349,7 +389,9 @@ export async function bestandLaden(
     ]),
   ];
   const playlists = await pool.query<PlaylistZeile>(
-    `SELECT p.id, p.name, p.ausrichtung, p.bereich_id, f.plaetze AS fuss_plaetze
+    `SELECT p.id, p.name, p.ausrichtung, p.bereich_id, f.plaetze AS fuss_plaetze,
+            f.aufteilung AS fuss_aufteilung, f.texte AS fuss_texte, f.takt_s AS fuss_takt_s,
+            f.lauftext AS fuss_lauftext
        FROM playlists p LEFT JOIN fussleisten f ON f.id = p.fussleiste_id
       WHERE p.id = ANY ($1::uuid[]) ORDER BY p.id`,
     [ids],
@@ -420,7 +462,9 @@ export async function bestandLaden(
             vorlagen.rows.some((v) => v.vorlage === 'monat') ? MONAT_TAGE : SPIELPLAN_TAGE,
           )
         : null,
+    // the foot strips need address, logo and the colour of important texts too (0.88.0)
     darstellung:
+      playlists.rows.some((p) => p.fuss_plaetze != null) ||
       vorlagen.rows.length > 0 ||
       kampagnen.some((k) => k.hochformat === 'fokus') ||
       seiten.seiten.length > 0 ||
@@ -551,6 +595,7 @@ export async function darstellungBestand(pool: Pool): Promise<DarstellungBestand
     qr: d.qr,
     schriften: { titel: datei(d.schriften.titel), text: datei(d.schriften.text) },
     logo: datei(d.logo?.datei, 'image/webp'),
+    wichtig: d.wichtig,
   };
 }
 
@@ -906,6 +951,8 @@ export const AB_VERSION = {
   hinweise: [0, 76, 0],
   /** Foot strips under all slides of a playlist (from 0.88.0) */
   fussleisten: [0, 88, 0],
+  /** Texts, whole strip and running texts in the foot strip; colour „wichtig“ (from 0.89.0) */
+  fusstexte: [0, 89, 0],
   /** Alignment of text zones and notes, arrangement of the foot strip (from 0.86.0) */
   ausrichtung: [0, 86, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
@@ -1125,12 +1172,12 @@ export function manifestFuer(
         ? [...medien, ...vorlagen, ...seiten].sort((x, y) => x[0] - y[0]).map(([, f]) => f)
         : [];
       // Foot strip under all slides (from 0.88.0); older players play without it.
-      const plaetze = kann.fussleisten ? fussPlaetze(p.fuss_plaetze) : null;
+      const fuss = kann.fussleisten ? fussFuer(p, kann.fusstexte) : null;
       return {
         id: p.id,
         name: p.name,
         folien: standard.has(p.id) ? mitKampagnen(p.id, folien, kampagnen) : folien,
-        ...(plaetze ? { fuss: { plaetze } } : {}),
+        ...(fuss ? { fuss } : {}),
       };
     });
   for (const k of kampagnen) {
@@ -1150,6 +1197,7 @@ export function manifestFuer(
   // player that can show it (also the fallback screen uses it).
   const mitLogo = kann.logo && !!bestand.darstellung?.logo;
   const mitFussAdresse = playlists.some((p) => p.fuss?.plaetze.includes('adresse'));
+  const mitWichtig = playlists.some((p) => p.fuss?.texte?.some((t) => t.wichtig));
   const wegweiser =
     kann.wegweiser && b.wegweiser_id && bestand.wegweiser && kannBereich(b.bereich_id, 'wegweiser')
       ? wegweiserFuer(b.wegweiser_id, b.id, bestand.wegweiser)
@@ -1170,8 +1218,8 @@ export function manifestFuer(
           spielstaetten: b.abschalt_spielstaetten,
         });
   const darstellung =
-    kann.darstellung && (spielplan || mitLogo || wegweiser || mitFussAdresse)
-      ? darstellungFuer(bestand.darstellung, dateien, kann.qr, kann.logo)
+    kann.darstellung && (spielplan || mitLogo || wegweiser || mitFussAdresse || mitWichtig)
+      ? darstellungFuer(bestand.darstellung, dateien, kann.qr, kann.logo, kann.fusstexte)
       : null;
   // Image update (spec 6.6): the highest version released for the screen's ring. The
   // player decides whether it is newer than its own.
@@ -1449,6 +1497,7 @@ function darstellungFuer(
   dateien: Map<string, Datei>,
   qr = false,
   logo = false,
+  wichtig = false,
 ): ManifestDarstellung {
   const schrift = (x: Datei | null | undefined) => {
     if (!x) return null;
@@ -1464,6 +1513,8 @@ function darstellungFuer(
     schriften: { titel: schrift(d?.schriften.titel), text: schrift(d?.schriften.text) },
     // Older players reject unknown fields: the logo only from 0.51.0.
     ...(logo && d?.logo ? { logo: schrift(d.logo)! } : {}),
+    // Older players reject unknown fields: the colour of important texts only from 0.89.0.
+    ...(wichtig && d?.wichtig ? { wichtig: d.wichtig } : {}),
   };
 }
 

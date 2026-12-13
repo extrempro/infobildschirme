@@ -4,10 +4,12 @@ import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts'
 import {
   createFussleiste,
   FUSS_INHALT_AUSWAHL,
+  FUSS_SYMBOL_AUSWAHL,
+  FUSS_VORGABE,
   fussleisteAusFormular,
-  PLAETZE_VORGABE,
+  fussleisteWerte,
 } from '#lib/server/fussleisten.ts';
-import { InhaltFehler } from '#lib/server/inhalte.ts';
+import { heuteBerlin, InhaltFehler } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -21,39 +23,39 @@ export const load: PageServerLoad = ({ locals }) => {
   return {
     bereiche,
     inhalte: FUSS_INHALT_AUSWAHL,
-    werte: { name: '', plaetze: [...PLAETZE_VORGABE] as string[], bereich: bereiche[0]?.id ?? '' },
+    symbole: FUSS_SYMBOL_AUSWAHL,
+    formate: ['quer'] as ('quer' | 'hoch')[],
+    heute: heuteBerlin(),
+    werte: fussleisteWerte({ name: '', ...FUSS_VORGABE }, bereiche[0]?.id ?? ''),
   };
 };
 
 export const actions: Actions = {
   default: async (event) => {
     const a = requireRight(event.locals, 'inhalte');
-    const r = fussleisteAusFormular(await event.request.formData());
+    const r = fussleisteAusFormular(await event.request.formData(), {
+      formate: ['quer'],
+      heute: heuteBerlin(),
+    });
     if (!r.ok) return fail(400, { feld: r.feld, fehler: r.fehler, werte: r.werte });
     if (!inhaltsBereiche(a.zugriff).includes(r.bereich)) {
       return fail(403, {
         feld: 'bereich',
         fehler: 'In diesem Bereich darfst du keine Inhalte anlegen.',
-        werte: { name: r.name, plaetze: [...r.plaetze] as string[], bereich: r.bereich },
+        werte: fussleisteWerte(r, r.bereich),
       });
     }
     let id: string;
     try {
       ({ id } = await mitInhaltsKontext(a, (c) =>
-        createFussleiste(
-          c,
-          r.bereich,
-          { name: r.name, plaetze: r.plaetze },
-          handelnd(a),
-          clientIp(event),
-        ),
+        createFussleiste(c, r.bereich, r, handelnd(a), clientIp(event)),
       ));
     } catch (err) {
       if (err instanceof InhaltFehler) {
         return fail(400, {
           feld: 'name',
           fehler: err.message,
-          werte: { name: r.name, plaetze: [...r.plaetze] as string[], bereich: r.bereich },
+          werte: fussleisteWerte(r, r.bereich),
         });
       }
       throw err;
