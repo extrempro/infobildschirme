@@ -33,9 +33,17 @@ fi
 mkdir -p /cache/pakete
 
 rm -rf /work
-git clone --quiet /src /work
-if [ -d /src/os-image/lokal ]; then
-  cp -a /src/os-image/lokal /work/os-image/lokal
+if [ -d /src/.git ]; then
+  git clone --quiet /src /work
+else
+  # Bau-Dienst (ab 0.84.0): Quellstand ohne Git im Image, Bauzeit aus SOURCE_DATE_EPOCH.
+  cp -a /src /work
+fi
+# Lokale Einstellungen: im Bau-Dienst aus dem eingebundenen Ordner LOKAL (nur lesend).
+lokal="${LOKAL:-/src/os-image/lokal}"
+if [ -d "$lokal" ]; then
+  rm -rf /work/os-image/lokal
+  cp -a "$lokal" /work/os-image/lokal
 fi
 
 cd /work

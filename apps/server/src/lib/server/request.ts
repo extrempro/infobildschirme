@@ -19,6 +19,8 @@ export function isPublicPath(pathname: string): boolean {
     pathname.startsWith('/anmelden/') ||
     pathname.startsWith('/einladung/') ||
     pathname.startsWith('/api/player/') ||
+    // build service (from 0.84.0): own bearer token, checked in the route
+    pathname.startsWith('/api/bau/') ||
     pathname.startsWith('/_app/') ||
     pathname === '/favicon.svg' ||
     pathname === '/robots.txt'

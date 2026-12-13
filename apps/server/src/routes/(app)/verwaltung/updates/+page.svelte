@@ -5,6 +5,8 @@
   // Image updates (spec 6.6): upload with progress, check, release by ring, and the state of
   // every screen – live over Server-Sent Events (decision 12/2026).
   import { invalidateAll } from '$app/navigation';
+  import { enhance } from '$app/forms';
+  import { page } from '$app/state';
   import { onDestroy, onMount, untrack } from 'svelte';
   import Pruefsumme from '#lib/components/Pruefsumme.svelte';
   import { lage } from '#lib/lage.ts';
@@ -121,6 +123,33 @@
     void data;
     live = null;
   });
+
+  // Build from the admin UI (from 0.84.0): refresh every 5 s while a build waits or runs.
+  const bauOffen = $derived(
+    data.bau.auftraege.find((b) => b.status === 'wartet' || b.status === 'laeuft') ?? null,
+  );
+  const bauFertig = $derived(
+    data.bau.auftraege.filter((b) => b.status === 'fertig' || b.status === 'fehler').slice(0, 3),
+  );
+  const updateDa = $derived(data.updates.some((u) => u.version === data.bau.version));
+  const stickHinweis = $derived(page.url.searchParams.get('stick') === 'anmelden');
+  $effect(() => {
+    if (!bauOffen) return;
+    const t = setInterval(() => void invalidateAll(), 5000);
+    return () => clearInterval(t);
+  });
+  const uhrzeitFmt = new Intl.DateTimeFormat('de-DE', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Europe/Berlin',
+  });
+  const uhrzeit = (d: Date | null) => (d ? uhrzeitFmt.format(new Date(d)) : '–');
+  const gb = (b: number | null) =>
+    b === null
+      ? '–'
+      : b >= 1e9
+        ? `${(b / 1e9).toLocaleString('de-DE', { maximumFractionDigits: 1 })} GB`
+        : `${Math.max(1, Math.round(b / 1e6)).toLocaleString('de-DE')} MB`;
 
   // Upload (raw body, like media); the worker checks afterwards.
   let datei = $state<File | null>(null);
@@ -526,6 +555,128 @@
         </tbody>
       </table>
     </div>
+  {/if}
+</section>
+
+<section class="karte" aria-labelledby="bau-titel">
+  <h2 id="bau-titel">Image bauen</h2>
+  <p class="sg-meta">
+    Baut Update-Paket und Installations-Stick für die Version dieses Servers ({data.bau.version})
+    mit euren Einstellungen. Das Update-Paket landet geprüft und signiert unter „Versionen“ – noch
+    nicht freigegeben.
+  </p>
+  {#if !data.bau.eingerichtet}
+    <div class="sg-notice sg-notice--info">
+      <span>
+        Der Bau-Dienst ist nicht eingerichtet (<code>BAU_TOKEN</code>, <code>BAU_AUSGABE</code>,
+        siehe Inbetriebnahme).
+      </span>
+    </div>
+  {:else}
+    {#if bauOffen}
+      <div class="bau-laeuft" role="status">
+        <p>
+          <strong>
+            {bauOffen.status === 'wartet'
+              ? 'Wartet auf den Bau-Dienst …'
+              : `Baut ${bauOffen.version} seit ${uhrzeit(bauOffen.gestartetAm)} Uhr …`}
+          </strong>
+          <span class="sg-meta">
+            {[
+              bauOffen.update ? 'Update-Paket' : '',
+              bauOffen.installer ? 'Installations-Stick' : '',
+            ]
+              .filter(Boolean)
+              .join(' und ')} · gestartet von {bauOffen.von}
+          </span>
+        </p>
+      </div>
+      {#if bauOffen.zeilen.length}
+        <details open>
+          <summary>Protokoll</summary>
+          <pre class="bau-log">{bauOffen.zeilen.join('\n')}</pre>
+        </details>
+      {/if}
+    {:else}
+      <form method="POST" action="?/bauen" class="bau-form" use:enhance data-ohne-schutz>
+        <fieldset>
+          <legend class="sg-field__label">Was soll gebaut werden?</legend>
+          <label class="wahl">
+            <input type="checkbox" name="update" value="ja" checked={!updateDa} />
+            <span>
+              Update-Paket
+              <span class="sg-meta block">
+                {updateDa
+                  ? `${data.bau.version} gibt es unter „Versionen“ schon.`
+                  : 'Für die Verteilung über die Ringe.'}
+              </span>
+            </span>
+          </label>
+          <label class="wahl">
+            <input type="checkbox" name="installer" value="ja" />
+            <span>
+              Installations-Stick
+              <span class="sg-meta block">
+                Zum Herunterladen, {data.bau.stunden} Stunden lang. Enthält VPN- und WLAN-Schlüssel.
+              </span>
+            </span>
+          </label>
+        </fieldset>
+        <button class="sg-btn sg-btn--primary">
+          <Icon fuer="Bauen" />{data.bau.version} bauen
+        </button>
+      </form>
+    {/if}
+    {#if bauFertig.length}
+      <h3 class="bau-unter">Letzte Bauten</h3>
+      {#if stickHinweis && !data.bau.frisch}
+        <div class="sg-notice sg-notice--warn" role="status">
+          <span>Zum Herunterladen des Sticks meldest du dich bitte neu an.</span>
+        </div>
+      {/if}
+      <ul class="bau-liste">
+        {#each bauFertig as b (b.id)}
+          <li>
+            <div>
+              <strong>{b.version}</strong>
+              <span class={`sg-chip ${b.status === 'fertig' ? 'sg-chip--ok' : 'sg-chip--off'}`}>
+                {b.status === 'fertig' ? 'Fertig' : 'Fehler'}
+              </span>
+              <span class="sg-meta block">
+                {datumZeit(b.beendetAm ?? b.erstelltAm)} · {b.von}{#if b.meldung}
+                  · {b.meldung}{/if}
+              </span>
+            </div>
+            {#if b.installerDatei && b.installerBis}
+              {#if data.bau.frisch}
+                <a
+                  class="sg-btn sg-btn--secondary"
+                  href={`/verwaltung/updates/bau/${b.id}/installer`}
+                  download
+                  data-sveltekit-reload
+                >
+                  <Icon fuer="Herunterladen" />Stick herunterladen ({gb(b.installerGroesse)})
+                </a>
+              {:else}
+                <form method="POST" action="/abmelden">
+                  <input type="hidden" name="weiter" value="/verwaltung/updates#bau-titel" />
+                  <button class="sg-btn sg-btn--secondary">
+                    <Icon fuer="Neu anmelden" />Neu anmelden zum Herunterladen
+                  </button>
+                </form>
+              {/if}
+              <span class="sg-meta">bis {datumZeit(b.installerBis)}</span>
+            {/if}
+            {#if b.status === 'fehler' && b.zeilen.length}
+              <details>
+                <summary>Protokoll</summary>
+                <pre class="bau-log">{b.zeilen.join('\n')}</pre>
+              </details>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
   {/if}
 </section>
 
@@ -1123,5 +1274,62 @@
     flex-wrap: wrap;
     gap: var(--space-2);
     align-items: center;
+  }
+  .bau-laeuft p {
+    margin: 0 0 var(--space-2);
+  }
+  .bau-log {
+    max-height: 18rem;
+    overflow: auto;
+    margin: var(--space-2) 0 0;
+    padding: var(--space-2) var(--space-3);
+    background: var(--surface-subtle);
+    border-radius: var(--radius-md);
+    font-family: var(--type-log-family);
+    font-size: var(--type-log-size);
+    line-height: var(--type-log-line);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .bau-form fieldset {
+    border: 0;
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    display: grid;
+    gap: var(--space-2);
+  }
+  .wahl {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-height: var(--size-touch);
+  }
+  .wahl input {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+  }
+  .bau-unter {
+    margin: var(--space-4) 0 var(--space-2);
+    font-size: var(--type-label-size);
+  }
+  .bau-liste {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-3);
+  }
+  .bau-liste li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .bau-liste li > div {
+    flex: 1 1 16rem;
+  }
+  .bau-liste details {
+    flex-basis: 100%;
   }
 </style>

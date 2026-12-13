@@ -2,7 +2,7 @@
 
 Server, Worker, Gateway und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
 
-> **Stand:** Version 0.83.0 (Etappen 1 bis 3) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Vorlagen, Kampagnen, Zeitplänen, Notfall, Updates und Hintergrundaufträgen. Datensicherung im Worker (ab 0.30.0). Player: `os-image/README.md`.
+> **Stand:** Version 0.84.0 (Etappen 1 bis 3) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Vorlagen, Kampagnen, Zeitplänen, Notfall, Updates und Hintergrundaufträgen. Datensicherung im Worker (ab 0.30.0). Player: `os-image/README.md`.
 
 ## Überblick
 
@@ -54,7 +54,7 @@ Mindestens anpassen:
 
 ```sh
 PUBLIC_URL=https://signage.example.com
-IMAGE=ghcr.io/extrempro/infobildschirme:0.83.0
+IMAGE=ghcr.io/extrempro/infobildschirme:0.84.0
 GATEWAY_URL=wss://gateway.signage.example.com:8443/v1/verbinden
 OIDC_ISSUER=…               # siehe „Anmeldung einrichten“
 OIDC_CLIENT_ID=…
@@ -104,6 +104,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | `ca_intermediate_key` | Schlüssel der Zwischen-CA; signiert Geräte-, Gateway- und Manifest-Zertifikate. Leer = Koppeln aus, keine Manifeste | von Hand | server, worker |
 | `backup_key` | Passphrase der Datensicherung (GnuPG, AES-256). **Ohne sie lässt sich keine Sicherung zurückspielen** – getrennt vom Server im Passwort-Tresor. Leer = keine Sicherung | Skript | worker |
 | `backup_s3_access_key`, `backup_s3_secret_key` | Zugang zum Object Storage für die Kopie außer Haus | von Hand | worker |
+| `bau_token` | Token des Bau-Dienstes (siehe „Bau-Dienst“). Leer = Bau aus der Verwaltung aus | von Hand | server, bau |
 
 - `deploy/secrets/` und `deploy/ca/` stehen in `.gitignore`.
 - Die Datenbank-Passwörter werden nur beim **ersten** Start der Datenbank gesetzt. Zum Wechseln: `ALTER ROLE <rolle> PASSWORD '…'` als Eigentümer, dann das Secret ändern und den Dienst neu starten.
@@ -113,7 +114,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | Variable | Bedeutung | Vorgabe |
 |---|---|---|
 | `PUBLIC_URL` | Öffentliche Adresse der Verwaltung (wird zu `ORIGIN`) | `http://localhost` |
-| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.83.0` oder `:latest` (siehe Tags) | lokal bauen |
+| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.84.0` oder `:latest` (siehe Tags) | lokal bauen |
 | `BIND`, `PORT` | Adresse und Port, an die der Server auf dem Host gebunden wird | `127.0.0.1` / `80` |
 | `OIDC_ISSUER` | Aussteller des Identity Providers (https); leer = nur lokale Konten | – |
 | `OIDC_CLIENT_ID` | Client-ID der App beim Identity Provider | – |
@@ -131,6 +132,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_PRAEFIX` | Bucket, Region (Vorgabe `us-east-1`; bei vielen Hostern der Standort aus der Adresse des Endpunkts) und Präfix der Schlüssel | – |
 | `BACKUP_S3_ADRESSIERUNG` | `virtuell` = `<bucket>.<endpoint>/<datei>` (so beschreiben es manche Hoster), sonst Pfad-Stil `<endpoint>/<bucket>/<datei>` | Pfad-Stil |
 | `METRICS_TOKEN` | Token für `/metrics` (Prometheus, `Authorization: Bearer …`); leer = aus | leer |
+| `BAU_IMAGE` | Image des Bau-Dienstes, **gleiche Version wie `IMAGE`**, z. B. `ghcr.io/extrempro/infobildschirme-bau:0.84.0` | lokal bauen |
 
 ## Anmeldung einrichten
 
@@ -146,7 +148,7 @@ Einmalig, **auf einem vertrauenswürdigen Rechner** (nicht auf dem Server). Das 
 ```sh
 mkdir ca-einrichtung && chmod 700 ca-einrichtung
 ca() { docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/ca-einrichtung:/ca" \
-  ghcr.io/extrempro/infobildschirme:0.83.0 node build-dienste/ca-cli.js "$@"; }
+  ghcr.io/extrempro/infobildschirme:0.84.0 node build-dienste/ca-cli.js "$@"; }
 
 # 1. Wurzel-CA (10 Jahre). Den Schlüssel danach verschlüsselt und offline im Passwort-Tresor ablegen und hier löschen.
 ca wurzel /ca
@@ -179,7 +181,7 @@ Der Workflow `.github/workflows/image.yml` baut das Image und legt es in der Con
 
 | Stand im Repository | Image |
 |---|---|
-| Versions-Tag, z. B. `v0.83.0` | `ghcr.io/extrempro/infobildschirme:0.83.0` und `:0.5` |
+| Versions-Tag, z. B. `v0.84.0` | `ghcr.io/extrempro/infobildschirme:0.84.0` und `:0.5` |
 | Merge in `main` | `ghcr.io/extrempro/infobildschirme:main` und `:sha-<commit>` |
 
 Den Versions-Tag legt `.github/workflows/release.yml` selbst an: Steht nach einem Merge in `main` eine neue Version in `package.json`, entstehen Tag `v<Version>`, ein GitHub-Release mit dem Abschnitt aus `CHANGELOG.md` und das Image dazu. Neue Versionen stehen also unter **Releases** im Repository.
@@ -188,7 +190,7 @@ Tags in der Registry:
 
 | Tag | Inhalt | Für |
 |---|---|---|
-| `0.83.0` | genau diese Version | Produktion (empfohlen) |
+| `0.84.0` | genau diese Version | Produktion (empfohlen) |
 | `0.26` | neuester Patch dieser Version | Produktion mit Patches |
 | `latest` | neueste veröffentlichte Version | Test/Staging: beim Aktualisieren bleibt die `.env` gleich |
 | `main` | neuester Stand von `main`, unveröffentlicht | Entwicklung |
@@ -224,6 +226,19 @@ Bei einer neuen Installation ist das nicht nötig.
 ## Image-Updates für die Player
 
 Hochladen, Freigeben in Ringen und den Stand je Bildschirm gibt es unter **Verwaltung › Updates** (nur IT; Paket `infobildschirme-update_<Version>.tar` aus `build.sh --update`, Grenze `UPDATE_MAX_MB`, Vorgabe 4.096). Ohne Browser geht dasselbe mit `update-cli` im Worker-Container, siehe [`os-image/README.md`](../os-image/README.md#image-update-über-das-gateway-ab-0120). Die Pakete liegen danach im Volume `medien`. Server vor den Playern aktualisieren.
+
+### Bau-Dienst: Update und Stick aus der Verwaltung (ab 0.84.0)
+
+Statt `build.sh` auf einem eigenen Rechner kann die IT Update-Paket und Installations-Stick unter **Verwaltung › Updates › Image bauen** bauen. Gebaut wird immer die Version des Servers: Der Bau-Dienst bringt den Quellstand seiner Version mit und lehnt einen Auftrag für eine andere Version ab.
+
+1. Lokale Einstellungen wie in [`os-image/README.md`](../os-image/README.md) (`os-image/lokal/`) nach `deploy/bau-lokal/` legen: SSH-Schlüssel, `etc/infobildschirme/update-wurzel.pem`, ggf. VPN und WLAN (`bau.conf`). Der Ordner steht in `.gitignore` und wird nur lesend eingebunden.
+2. Token erzeugen: `openssl rand -base64 33 | tr -d '\n/+=' > deploy/secrets/bau_token`.
+3. In `.env` `BAU_IMAGE` auf dieselbe Version wie `IMAGE` setzen (Tag `<image>-bau:<Version>`).
+4. Starten: `docker compose --profile bau up -d` (Server neu starten, damit er das Token liest).
+
+Ablauf: Die IT wählt Update-Paket und/oder Stick und klickt „<Version> bauen“. Der Dienst fragt alle 15 Sekunden nach, baut (etwa 10–20 Minuten, die Seite zeigt das Protokoll) und legt das Ergebnis ins Volume `bau`. Das Update-Paket geht wie ein Upload in die Prüfung und steht danach unter „Versionen“ – **nicht freigegeben**. Der Stick lässt sich 24 Stunden lang herunterladen, nur mit Recht Verwaltung und einer Anmeldung, die höchstens 15 Minuten alt ist; jeder Download steht im Protokoll. Danach löscht der Worker ihn. Ein Bau ohne Rückmeldung endet nach 3 Stunden als Fehler.
+
+**Sicherheit:** Der Bau-Dienst läuft `privileged` (mkosi braucht Root-Rechte und Loop-Geräte) und hat damit praktisch Root-Rechte auf dem Host. Er nimmt keine Verbindungen an, holt nur Aufträge mit dem Token und baut nur den Quellstand aus seinem Image – die Verwaltung kann ihm keine Befehle oder Dateien schicken. Wer das auf dem Server nicht möchte, lässt das Profil aus und baut wie bisher mit `build.sh`. Der Stick enthält VPN-Anmelde- und WLAN-Schlüssel: nach dem Ausrollen löschen.
 
 ## Zertifikate erneuern
 

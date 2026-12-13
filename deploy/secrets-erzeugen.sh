@@ -25,7 +25,8 @@ fi
 # Von Hand zu füllen (leer = Funktion aus): Client-Secret des Identity Providers und
 # Schlüssel der Zwischen-CA (siehe README, „Eigene CA und Zertifikate“). Gateway- und
 # Manifest-Zertifikat erzeugt der Worker selbst.
-for name in oidc_client_secret ca_intermediate_key backup_s3_access_key backup_s3_secret_key; do
+# bau_token: Bau aus der Verwaltung (siehe README, „Bau-Dienst“).
+for name in oidc_client_secret ca_intermediate_key backup_s3_access_key backup_s3_secret_key bau_token; do
   [ -e "secrets/$name" ] || : > "secrets/$name"
 done
 mkdir -p ca

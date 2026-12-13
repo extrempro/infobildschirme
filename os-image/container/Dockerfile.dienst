@@ -1,0 +1,29 @@
+# Bau-Dienst (ab 0.84.0, Spec 6.6): dieselbe Bau-Umgebung wie Dockerfile, dazu der Quellstand
+# dieser Version und der Dienst, der Aufträge aus der Verwaltung abholt. Bauen aus dem
+# Repository-Wurzelordner:
+#   docker build -f os-image/container/Dockerfile.dienst --build-arg BAU_VERSION=1.2.3 .
+# Läuft nur mit --privileged (mkosi: Partitionen, Loop-Geräte). Keine Geheimnisse im Image:
+# lokale Einstellungen und Token kommen zur Laufzeit (siehe deploy/README.md).
+FROM node:24-trixie
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      mkosi golang-go git ca-certificates zstd mtools python3 \
+      apt debian-archive-keyring systemd systemd-container \
+ && rm -rf /var/lib/apt/lists/* \
+ && corepack enable \
+ && git config --system --add safe.directory '*'
+
+COPY os-image/container/bauen.sh /usr/local/bin/infobildschirme-bauen
+COPY os-image/container/bau-dienst.mjs /usr/local/lib/infobildschirme/bau-dienst.mjs
+COPY os-image/container/bau-dienst-starten.sh /usr/local/bin/infobildschirme-bau-dienst
+COPY . /src
+
+ARG BAU_VERSION=dev
+# Fester Zeitstempel für reproduzierbare Images (sonst aus git log, das hier fehlt).
+ARG SOURCE_DATE_EPOCH=0
+ENV BAU_VERSION=$BAU_VERSION SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH
+
+# Läuft bewusst als root: mkosi braucht Root-Rechte für Partitionen und Dateieigentümer.
+# nosemgrep: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
+ENTRYPOINT ["/usr/local/bin/infobildschirme-bau-dienst"]

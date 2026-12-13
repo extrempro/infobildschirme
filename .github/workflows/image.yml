@@ -125,13 +125,43 @@ jobs:
           echo "$hilfe" | grep -q "Aufruf"
           [ "$(docker run --rm "$tag" id -un)" = node ]
 
+      # Bau-Dienst (ab 0.84.0): gleiche Tags unter <image>-bau, Quellstand dieser Version im
+      # Image. Version im Dienst: die Release-Version, sonst der Commit.
+      - name: Bau-Dienst bauen
+        env:
+          TAGS: ${{ steps.tags.outputs.tags }}
+          IMAGE: ${{ steps.tags.outputs.image }}
+          COMMIT: ${{ steps.tags.outputs.commit }}
+          VERSION: ${{ steps.tags.outputs.version }}
+        run: |
+          set --
+          for t in $TAGS; do set -- "$@" --tag "$IMAGE-bau:${t##*:}"; done
+          docker build \
+            --file os-image/container/Dockerfile.dienst \
+            --pull \
+            --build-arg "BAU_VERSION=$VERSION" \
+            --build-arg "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" \
+            --label "org.opencontainers.image.source=$SERVER/$REPO" \
+            --label "org.opencontainers.image.revision=$COMMIT" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            --label "org.opencontainers.image.title=Infobildschirme Bau-Dienst" \
+            "$@" .
+          # Rauchtest: Dienst, Bau-Skript und Quellstand sind da, keine lokalen Einstellungen.
+          erster="${TAGS%% *}"
+          tag="$IMAGE-bau:${erster##*:}"
+          docker run --rm --entrypoint sh "$tag" -c \
+            'test -f /usr/local/lib/infobildschirme/bau-dienst.mjs && test -x /usr/local/bin/infobildschirme-bau-dienst && test -x /usr/local/bin/infobildschirme-bauen && test -f /src/os-image/build.sh && test ! -e /src/os-image/lokal && command -v mkosi'
+
       - name: Anmelden und hochladen
         if: github.event_name != 'pull_request'
         env:
           TAGS: ${{ steps.tags.outputs.tags }}
+          IMAGE: ${{ steps.tags.outputs.image }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: |
           echo "$GHCR_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
           for t in $TAGS; do docker push "$t"; done
+          for t in $TAGS; do docker push "$IMAGE-bau:${t##*:}"; done
           docker logout ghcr.io

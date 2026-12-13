@@ -15,21 +15,85 @@ import {
   updatesSeite,
 } from '#lib/server/update/seite.ts';
 import type { Ring } from '#lib/server/update/verteilen.ts';
+import {
+  auftragAnlegen,
+  BauFehler,
+  bauEinstellungen,
+  bauListe,
+  FRISCH_MS,
+  INSTALLER_STUNDEN,
+  letzteZeilen,
+} from '#lib/server/bau.ts';
+import { APP_VERSION } from '#lib/server/version.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Verwaltung › Updates (spec 6.6, step 5): only the IT.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'verwaltung');
+  const e = bauEinstellungen();
+  const [seite, auftraege] = await mitKontext(a, async (c) => [
+    await updatesSeite(c),
+    e.token && e.ausgabe ? await bauListe(c) : [],
+  ]);
   return {
-    ...(await mitKontext(a, (c) => updatesSeite(c))),
+    ...seite,
     eingerichtet: medienPfad() !== null,
     grenzeMb: limitFromEnv('UPDATE_MAX_MB', 4096),
+    // Build from the admin UI (from 0.84.0)
+    bau: {
+      eingerichtet: !!(e.token && e.ausgabe),
+      version: APP_VERSION,
+      stunden: INSTALLER_STUNDEN,
+      frisch: Date.now() - a.sitzung.erstelltAm.getTime() < FRISCH_MS,
+      auftraege: auftraege.map((x) => ({
+        id: x.id,
+        version: x.version,
+        update: x.mit_update,
+        installer: x.mit_installer,
+        status: x.status,
+        meldung: x.meldung,
+        zeilen: letzteZeilen(x.log),
+        von: x.erstellt_von_name,
+        erstelltAm: x.erstellt_am,
+        gestartetAm: x.gestartet_am,
+        beendetAm: x.beendet_am,
+        installerDatei: x.installer_datei,
+        installerGroesse: x.installer_groesse === null ? null : Number(x.installer_groesse),
+        installerBis: x.installer_bis,
+      })),
+    },
   };
 };
 
 const ringSchema = z.enum(['0', '1', '2']).transform((r) => Number(r) as Ring);
 
 export const actions: Actions = {
+  bauen: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const e = bauEinstellungen();
+    if (!e.token || !e.ausgabe)
+      return fail(400, { fehler: 'Der Bau-Dienst ist nicht eingerichtet.' });
+    const f = await event.request.formData();
+    try {
+      await mitKontext(a, (c) =>
+        auftragAnlegen(
+          c,
+          {
+            version: APP_VERSION,
+            update: f.get('update') === 'ja',
+            installer: f.get('installer') === 'ja',
+          },
+          handelnd(a),
+          clientIp(event),
+        ),
+      );
+    } catch (err) {
+      if (err instanceof BauFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    return { toast: `Bau von ${APP_VERSION} gestartet. Das dauert etwa 10 bis 20 Minuten.` };
+  },
+
   jetzt: async (event) => {
     const a = requireRight(event.locals, 'verwaltung');
     const id = z.uuid().safeParse((await event.request.formData()).get('bildschirm'));

@@ -14,6 +14,7 @@ deploy/secrets/
 agent/bin/
 .DS_Store
 deploy/ca/
+deploy/bau-lokal/
 build-dienste/
 data/
 ca-einrichtung/
@@ -26,3 +27,4 @@ os-image/mkosi.builddir/
 os-image/lokal/
 os-image/ausgabe/
 os-image/infobildschirme-update_*/
+e2e/.bau-ausgabe/

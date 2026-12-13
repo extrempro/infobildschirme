@@ -111,6 +111,7 @@ const REGELN: [RegExp, IconName][] = [
   [/identifizieren/, 'target'],
   [/selbsttest/, 'activity'],
   [/prozesse/, 'list'],
+  [/^bauen$/, 'server'],
   [/testbild/, 'image'],
   [/screenshot/, 'camera'],
   [/logs/, 'file'],

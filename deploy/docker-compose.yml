@@ -57,6 +57,8 @@ services:
       BACKUP_S3_ADRESSIERUNG: ${BACKUP_S3_ADRESSIERUNG:-}
       BACKUP_S3_ACCESS_KEY_FILE: /run/secrets/backup_s3_access_key
       BACKUP_S3_SECRET_KEY_FILE: /run/secrets/backup_s3_secret_key
+      # Installations-Sticks aus dem Bau nach 24 Stunden löschen
+      BAU_AUSGABE: /data/bau
     secrets:
       [
         db_owner_password,
@@ -70,6 +72,7 @@ services:
       - medien:/data/medien
       - zertifikate:/data/zertifikate
       - sicherung:/data/sicherung
+      - bau:/data/bau
       - ./ca:/run/ca:ro
     healthcheck:
       disable: true
@@ -111,10 +114,14 @@ services:
       RATE_LIMIT_UPLOAD: ${RATE_LIMIT_UPLOAD:-120}
       # Image-Updates für die Player (Verwaltung › Updates), Grenze in MB
       UPDATE_MAX_MB: ${UPDATE_MAX_MB:-4096}
-    secrets: [db_app_password, settings_key, oidc_client_secret, ca_intermediate_key]
+      # Bau aus der Verwaltung (Profil bau, siehe README); leeres Secret = aus
+      BAU_TOKEN_FILE: /run/secrets/bau_token
+      BAU_AUSGABE: /data/bau
+    secrets: [db_app_password, settings_key, oidc_client_secret, ca_intermediate_key, bau_token]
     volumes:
       - ./ca:/run/ca:ro
       - medien:/data/medien
+      - bau:/data/bau
     ports:
       - '${BIND:-127.0.0.1}:${PORT:-80}:3000'
     depends_on:
@@ -171,6 +178,35 @@ services:
     tmpfs: [/tmp]
     networks: [intern]
 
+  # Bau-Dienst (Spec 6.6): baut Update-Paket und Installations-Stick auf Knopfdruck in der
+  # Verwaltung. Start mit: docker compose --profile bau up -d (Einrichtung siehe README).
+  # Läuft privilegiert (mkosi braucht Root-Rechte und Loop-Geräte) – nur auf einem Host, dem
+  # ihr das zutraut. Version immer gleich wie IMAGE.
+  bau:
+    image: ${BAU_IMAGE:-infobildschirme-bau:dev}
+    profiles: [bau]
+    build:
+      context: ..
+      dockerfile: os-image/container/Dockerfile.dienst
+    restart: unless-stopped
+    privileged: true
+    environment:
+      SERVER_URL: http://server:3000
+      BAU_TOKEN_FILE: /run/secrets/bau_token
+      # Dateien gehören dem Konto der Anwendung (node), damit sie sie übernehmen und löschen kann
+      HOST_UID: '1000'
+      HOST_GID: '1000'
+    secrets: [bau_token]
+    volumes:
+      - bau:/ausgabe
+      - bau_cache:/cache
+      # Lokale Einstellungen wie os-image/lokal/ (SSH-Schlüssel, VPN, WLAN, Update-Zertifikat)
+      - ./bau-lokal:/lokal:ro
+    depends_on:
+      server:
+        condition: service_started
+    networks: [intern]
+
 secrets:
   db_owner_password:
     file: ./secrets/db_owner_password
@@ -192,6 +228,8 @@ secrets:
     file: ./secrets/backup_s3_access_key
   backup_s3_secret_key:
     file: ./secrets/backup_s3_secret_key
+  bau_token:
+    file: ./secrets/bau_token
 
 volumes:
   db:
@@ -201,6 +239,10 @@ volumes:
   zertifikate:
   # Sicherungsläufe (verschlüsselt); zusätzlich außer Haus kopieren
   sicherung:
+  # Bau aus der Verwaltung: Ergebnisse (Sticks höchstens 24 Stunden) und Zwischenspeicher;
+  # nicht sichern
+  bau:
+  bau_cache:
 
 networks:
   intern:
