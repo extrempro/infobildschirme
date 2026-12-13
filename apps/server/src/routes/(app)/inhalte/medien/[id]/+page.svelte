@@ -119,6 +119,19 @@
       ' · ',
     );
 
+  // Fields of „Angaben“: kept while the page refreshes itself during conversion, reset only
+  // when the stored values change (after saving or from elsewhere).
+  const gespeichert = $derived({
+    name: m.name,
+    nachweis: m.nachweis ?? '',
+    nutzbar_bis: m.nutzbar_bis ?? '',
+  });
+  const gespeichertSchluessel = $derived(JSON.stringify(gespeichert));
+  let angaben = $state({ name: '', nachweis: '', nutzbar_bis: '' });
+  $effect.pre(() => {
+    angaben = JSON.parse(gespeichertSchluessel) as typeof angaben;
+  });
+
   // Replace the file (from 0.85.0): raw upload with progress, then the worker converts.
   let ersetzenFeld: HTMLInputElement | undefined = $state();
   let ersetztGerade = $state<number | null>(null);
@@ -424,7 +437,7 @@
             name="name"
             maxlength="120"
             required
-            value={m.name}
+            bind:value={angaben.name}
             aria-invalid={feld === 'name' ? 'true' : undefined}
             aria-describedby={feld === 'name' ? 'name-fehler' : undefined}
           />
@@ -439,7 +452,7 @@
             id="nachweis"
             name="nachweis"
             maxlength="200"
-            value={m.nachweis ?? ''}
+            bind:value={angaben.nachweis}
             placeholder="z. B. Foto: [Name]"
             aria-invalid={feld === 'nachweis' ? 'true' : undefined}
             aria-describedby={feld === 'nachweis' ? 'nachweis-fehler' : undefined}
@@ -457,7 +470,7 @@
             id="nutzbar_bis"
             name="nutzbar_bis"
             type="date"
-            value={m.nutzbar_bis ?? ''}
+            bind:value={angaben.nutzbar_bis}
             aria-invalid={feld === 'nutzbar_bis' ? 'true' : undefined}
             aria-describedby="nutzbar-hilfe{feld === 'nutzbar_bis' ? ' nutzbar-fehler' : ''}"
           />
