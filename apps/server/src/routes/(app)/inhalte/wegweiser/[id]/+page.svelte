@@ -6,6 +6,7 @@
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
+  import Umzug from '#lib/components/Umzug.svelte';
   import LiveVorschau from '#lib/components/LiveVorschau.svelte';
   import SymbolIcon from '#lib/components/SymbolIcon.svelte';
   import TageWahl from '#lib/components/TageWahl.svelte';
@@ -551,6 +552,10 @@
 </section>
 
 {#if data.darfBearbeiten}
+  {#if data.umzug}
+    <Umzug daten={data.umzug} name={data.wegweiser.name} art="der Wegweiser" {form} />
+  {/if}
+
   <section class="karte" aria-labelledby="loeschen-titel">
     <h2 id="loeschen-titel">Wegweiser löschen</h2>
     <p class="sg-meta">Geht nur, wenn kein Bildschirm ihn mehr zeigt.</p>

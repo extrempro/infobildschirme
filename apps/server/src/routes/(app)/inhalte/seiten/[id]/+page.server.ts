@@ -12,6 +12,7 @@ import {
   seitenKuerzel,
   updateSeite,
 } from '#lib/server/seiten.ts';
+import { umzugAktion, umzugDaten } from '#lib/server/umzug-seite.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Page editor (from 0.54.0, one step with live preview from 0.55.0): grid, the contents of
@@ -48,6 +49,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     },
     hinweise: d.hinweise,
     daten: d.daten,
+    umzug: await umzugDaten(a, 'seite', d.s.id, d.s.bereich_id),
   };
 };
 
@@ -77,4 +79,7 @@ export const actions: Actions = {
     }
     redirect(303, '/inhalte/seiten?geloescht=1');
   },
+  // In anderen Bereich (from 0.75.0, IT only)
+  bereichKopieren: (event) => umzugAktion(event, 'seite', seiteId(event.params), 'kopieren'),
+  bereichVerschieben: (event) => umzugAktion(event, 'seite', seiteId(event.params), 'verschieben'),
 };

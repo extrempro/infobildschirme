@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.75.0] – 2026-12-13
+
+### Neu
+
+- **In anderen Bereich kopieren oder verschieben** (nur IT): auf den Seiten von Medium, Seite, Playlist und Wegweiser. Eine Kopie nimmt mit, was gebraucht wird (Folien, Medien, Seiten, Wegweiser-Aufbau und Zeitpläne). Verschieben geht nur, wenn im alten Bereich nichts mehr darauf verweist – die Karte sagt, was im Weg steht.
+
 ## [0.74.1] – 2026-12-13
 
 ### Geändert

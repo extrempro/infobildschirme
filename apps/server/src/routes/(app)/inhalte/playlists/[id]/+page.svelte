@@ -5,6 +5,7 @@
   import { invalidateAll, afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
+  import Umzug from '#lib/components/Umzug.svelte';
   import {
     ART_KLASSE,
     ART_TEXT,
@@ -388,6 +389,10 @@
     </div>
   {/if}
 </section>
+
+{#if data.umzug}
+  <Umzug daten={data.umzug} name={p.name} art="die Playlist" {form} />
+{/if}
 
 <style>
   .abstand {

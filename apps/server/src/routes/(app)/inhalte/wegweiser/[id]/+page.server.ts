@@ -28,6 +28,7 @@ import {
 } from '#lib/server/wegweiser.ts';
 import { tageAusFormular } from '#lib/tage.ts';
 import type { Pool } from 'pg';
+import { umzugAktion, umzugDaten } from '#lib/server/umzug-seite.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Switching page of a wayfinding view (from 0.57.0): symbols per level and side, for all
@@ -106,6 +107,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     // Layout, shutdown time and deleting: editors of the area only (else left out).
     darfBearbeiten: inhaltsBereiche(a.zugriff).includes(w.bereich_id),
     nurSchalten: nurSchalten(a.zugriff),
+    umzug: await umzugDaten(a, 'wegweiser', w.id, w.bereich_id),
     bildschirme: w.bildschirme.map((b) => ({
       ...b,
       abweichungen: w.abweichungen.filter((x) => x.bildschirm_id === b.id).length,
@@ -339,4 +341,9 @@ export const actions: Actions = {
     if (!r.ok) return fail(400, { fehler: r.fehler });
     redirect(303, '/inhalte/wegweiser?geloescht=1');
   },
+  // In anderen Bereich (from 0.75.0, IT only)
+  bereichKopieren: (event) =>
+    umzugAktion(event, 'wegweiser', wegweiserId(event.params), 'kopieren'),
+  bereichVerschieben: (event) =>
+    umzugAktion(event, 'wegweiser', wegweiserId(event.params), 'verschieben'),
 };
