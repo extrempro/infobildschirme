@@ -38,6 +38,10 @@ function vorlageName(f: FolieZeile): string {
     return `${VORLAGEN.auswahl}: bis zu ${n} · ${teile.length ? teile.join(', ') : 'alle'} · ${typeof e.tage === 'number' ? e.tage : 30} Tage`;
   }
   if (f.vorlage === 'monat') return `${VORLAGEN.monat} (Dauer je Seite)`;
+  if (f.vorlage === 'hinweis') {
+    const t = f.einstellungen.titel;
+    return `Hinweis: ${typeof t === 'string' ? t : ''}`;
+  }
   return `${VORLAGEN.fokus}: ${f.produktion ?? 'Produktion fehlt'}`;
 }
 
@@ -100,6 +104,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       name: p.name,
       ausrichtung: p.ausrichtung,
       bereich: p.bereich,
+      hinweise: p.hinweise,
       dauer_ms: p.dauer_ms,
       folien: p.folienliste.map((f) => ({
         id: f.id,
@@ -199,8 +204,10 @@ export const actions: Actions = {
           ausrichtung: z.enum(AUSRICHTUNGEN, 'Wähle eine Ausrichtung.'),
         })
         .parse(Object.fromEntries(form));
+      // the box exists only with the function „Hinweise“ (from 0.76.0)
+      const hinweise = form.has('hinweise_feld') ? form.get('hinweise') === 'on' : undefined;
       await mitInhaltsKontext(a, (c) =>
-        updatePlaylist(c, id(event.params), d, handelnd(a), clientIp(event)),
+        updatePlaylist(c, id(event.params), { ...d, hinweise }, handelnd(a), clientIp(event)),
       );
       return 'Gespeichert.';
     }),

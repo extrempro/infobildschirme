@@ -8,15 +8,16 @@ import {
   fokusDaten,
   heuteDaten,
   kopfFuer,
+  hinweisAktiv,
   monatDaten,
   passt,
+  zeigbar,
   seiten,
   titelStufe,
   titelText,
   monatEnde,
   monatSeiten,
   preisText,
-  zeigbar,
 } from './vorlagen.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -476,5 +477,25 @@ describe('Spielstätten und Sparten je Folie (0.73.0)', () => {
     expect(ids(monat({ spielstaetten: ['Studio'] }))).toEqual(['201', '202']);
     expect(ids(monat({ sparten: ['Sparte A'] }))).toEqual(['101', '102', '103']);
     expect(ids(monat({ spielstaetten: ['Studio'], sparten: ['Sparte A'] }))).toEqual([]);
+  });
+});
+
+describe('Hinweis (0.76.0)', () => {
+  const hinweis = {
+    id: id(401),
+    art: 'vorlage' as const,
+    vorlage: 'hinweis' as const,
+    dauer_ms: 10_000,
+    titel: 'Garderobe heute im 1. Rang',
+    text: null,
+    symbol: 'garderobe' as const,
+    bis: '2027-01-14',
+  };
+  it('läuft bis einschließlich „bis“ in der Zeitzone des Bildschirms', () => {
+    expect(hinweisAktiv(hinweis, um('2027-01-14T22:30:00Z'), 'Europe/Berlin')).toBe(true);
+    // 00:30 local on the 15th
+    expect(hinweisAktiv(hinweis, um('2027-01-14T23:30:00Z'), 'Europe/Berlin')).toBe(false);
+    expect(zeigbar(manifest(), hinweis, um('2027-01-13T12:00:00Z'))).toBe(true);
+    expect(zeigbar(manifest(), hinweis, um('2027-02-01T12:00:00Z'))).toBe(false);
   });
 });

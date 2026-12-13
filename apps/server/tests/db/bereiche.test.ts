@@ -118,6 +118,7 @@ describe('Bereiche', () => {
       'auswahl',
       'monat',
       'kampagnen',
+      'hinweise',
     ]);
     expect(liste.find((b) => b.id === intern)?.funktionen).not.toContain('kampagnen');
     await expect(

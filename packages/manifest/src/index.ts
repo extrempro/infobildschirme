@@ -9,7 +9,7 @@ export * from './mitnutzung.ts';
 export * from './seite.ts';
 export * from './wegweiser.ts';
 import { seiteFolieSchema } from './seite.ts';
-import { wegweiserSchema } from './wegweiser.ts';
+import { SYMBOLE, wegweiserSchema } from './wegweiser.ts';
 
 export const MANIFEST_SCHEMA = 1;
 
@@ -111,10 +111,31 @@ export const monatFolieSchema = z.strictObject({
   sparten: namen.optional(),
 });
 
+/** Longest title and text of a note (spec 7.4, from 0.76.0). */
+export const HINWEIS_TITEL_MAX = 80;
+export const HINWEIS_TEXT_MAX = 300;
+
+/**
+ * „Hinweis“ (from 0.76.0): a short text of the staff with an optional symbol, between the
+ * other slides of a playlist. The player shows it up to and including `bis` (local date of the
+ * screen) and skips it afterwards – also offline.
+ */
+export const hinweisFolieSchema = z.strictObject({
+  id,
+  art: z.literal('vorlage'),
+  vorlage: z.literal('hinweis'),
+  dauer_ms,
+  titel: z.string().min(1).max(HINWEIS_TITEL_MAX),
+  text: z.string().min(1).max(HINWEIS_TEXT_MAX).nullable(),
+  symbol: z.enum(SYMBOLE).nullable(),
+  bis: z.iso.date(),
+});
+
 export const vorlageFolieSchema = z.discriminatedUnion('vorlage', [
   fokusFolieSchema,
   heuteFolieSchema,
   monatFolieSchema,
+  hinweisFolieSchema,
 ]);
 /** Slide „Seite“ with zones only from 0.54.0. */
 export const folieSchema = z.union([
@@ -498,7 +519,8 @@ export const manifestSchema = z
           return;
         }
         if (f.art === 'vorlage') {
-          if (!m.spielplan) {
+          // notes (from 0.76.0) need no programme
+          if (!m.spielplan && f.vorlage !== 'hinweis') {
             ctx.addIssue({
               code: 'custom',
               path: ['playlists', i, 'folien', j],
@@ -575,6 +597,7 @@ export type Datei = z.infer<typeof dateiSchema>;
 export type Folie = z.infer<typeof folieSchema>;
 export type MedienFolie = z.infer<typeof medienFolieSchema>;
 export type VorlageFolie = z.infer<typeof vorlageFolieSchema>;
+export type HinweisFolie = z.infer<typeof hinweisFolieSchema>;
 export type FokusFolie = z.infer<typeof fokusFolieSchema>;
 export type HeuteFolie = z.infer<typeof heuteFolieSchema>;
 export type MonatFolie = z.infer<typeof monatFolieSchema>;

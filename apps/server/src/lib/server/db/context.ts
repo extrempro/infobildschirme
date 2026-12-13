@@ -13,6 +13,11 @@ export interface DbContext {
    * switch them, nothing else (own setting, so the policies of other tables do not apply).
    */
   schalten?: readonly string[];
+  /**
+   * Areas of the role „Hinweise schreiben“ (from 0.76.0): read playlists released for notes
+   * there and write notes, nothing else.
+   */
+  hinweise?: readonly string[];
 }
 
 export const NO_ACCESS: DbContext = Object.freeze({
@@ -44,12 +49,13 @@ export async function withContext<T>(
   const bereiche = toUuidArrayLiteral(ctx.bereiche);
   const standorte = toUuidArrayLiteral(ctx.standorte ?? []);
   const schalten = toUuidArrayLiteral(ctx.schalten ?? []);
+  const hinweise = toUuidArrayLiteral(ctx.hinweise ?? []);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await client.query(
-      "SELECT set_config('app.bereiche', $1, true), set_config('app.voll', $2, true), set_config('app.standorte', $3, true), set_config('app.schalt_bereiche', $4, true)",
-      [bereiche, ctx.voll ? 'on' : 'off', standorte, schalten],
+      "SELECT set_config('app.bereiche', $1, true), set_config('app.voll', $2, true), set_config('app.standorte', $3, true), set_config('app.schalt_bereiche', $4, true), set_config('app.hinweis_bereiche', $5, true)",
+      [bereiche, ctx.voll ? 'on' : 'off', standorte, schalten, hinweise],
     );
     const result = await fn(client);
     await client.query('COMMIT');

@@ -2,7 +2,14 @@ import { error } from '@sveltejs/kit';
 import type { PoolClient } from 'pg';
 import { withContext } from './db/context.ts';
 import { getPool } from './db/pool.ts';
-import { darf, inhaltsKontext, schaltKontext, type Recht, type Zugriff } from './auth/rights.ts';
+import {
+  darf,
+  inhaltsKontext,
+  schaltKontext,
+  hinweisKontext,
+  type Recht,
+  type Zugriff,
+} from './auth/rights.ts';
 import type { Sitzung } from './auth/sessions.ts';
 
 export interface Angemeldet {
@@ -43,6 +50,17 @@ export function mitSchaltKontext<T>(
   fn: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
   return withContext(getPool(), schaltKontext(a.zugriff), fn);
+}
+
+/**
+ * Database work on notes (from 0.76.0): the editor's areas and those of „Hinweise schreiben“
+ * (released playlists and notes only, RLS).
+ */
+export function mitHinweisKontext<T>(
+  a: Angemeldet,
+  fn: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  return withContext(getPool(), hinweisKontext(a.zugriff), fn);
 }
 
 /** Database work on contents: only the areas the person edits (inhaltsBereiche). */

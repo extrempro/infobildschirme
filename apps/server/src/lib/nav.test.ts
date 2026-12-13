@@ -29,6 +29,7 @@ describe('Navigation', () => {
       'Seiten',
       'Wegweiser',
       'Playlists',
+      'Hinweise',
       'Vorlagen',
       'Kampagnen',
     ]);
@@ -109,9 +110,17 @@ describe('Wegweiser schalten (0.74.0)', () => {
       verwaltung: false,
       bildschirme: false,
       inhalte: false,
-      nurWegweiser: true,
+      schmal: { wegweiser: true, hinweise: false },
     });
     expect(items).toEqual([{ href: '/inhalte/wegweiser', label: 'Wegweiser' }]);
+    expect(
+      buildNav({
+        verwaltung: false,
+        bildschirme: false,
+        inhalte: false,
+        schmal: { wegweiser: true, hinweise: true },
+      }).map((i) => i.label),
+    ).toEqual(['Hinweise', 'Wegweiser']);
     expect(activeItem(items, '/inhalte/wegweiser/abc')?.label).toBe('Wegweiser');
   });
 });

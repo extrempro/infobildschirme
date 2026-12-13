@@ -134,6 +134,7 @@ const FUNKTION_NAME: Record<string, string> = {
   fokus: '„Produktion im Fokus“',
   auswahl: '„Produktionen im Fokus (automatisch)“',
   monat: 'den Monatsspielplan',
+  hinweise: 'Hinweise',
 };
 
 /** Refuses a function that is switched off for the area (from 0.61.0, Verwaltung › Bereiche). */
@@ -319,10 +320,12 @@ export interface PlaylistZeile {
   folien: number;
   dauer_ms: number;
   zuweisungen: number;
+  /** Released for notes of the staff (from 0.76.0). */
+  hinweise: boolean;
 }
 
 const SELECT_PLAYLIST = `
-  SELECT p.id, p.nummer, p.name, p.ausrichtung, p.bereich_id, b.name AS bereich,
+  SELECT p.id, p.nummer, p.name, p.ausrichtung, p.bereich_id, b.name AS bereich, p.hinweise,
          (SELECT count(*)::int FROM playlist_folien pf WHERE pf.playlist_id = p.id) AS folien,
          (SELECT coalesce(sum(coalesce(f.dauer_ms, (SELECT s.dauer_ms FROM seiten s WHERE s.id = f.seite_id), (
                    SELECT d.dauer_ms FROM medien_varianten v JOIN dateien d ON d.sha256 = v.sha256
@@ -356,7 +359,7 @@ export interface FolieZeile {
   hochformat: boolean;
   querformat: boolean;
   video_dauer_ms: number | null;
-  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat' | null;
+  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat' | 'hinweis' | null;
   einstellungen: Record<string, unknown>;
   /** Template "Fokus": title of the production; null = no longer in the API. */
   produktion: string | null;
@@ -517,7 +520,7 @@ export async function createPlaylist(
 export async function updatePlaylist(
   c: PoolClient,
   id: string,
-  e: { name: string; ausrichtung: Ausrichtung },
+  e: { name: string; ausrichtung: Ausrichtung; hinweise?: boolean },
   von: Handelnd,
   ip: string | null,
 ): Promise<void> {
@@ -527,8 +530,9 @@ export async function updatePlaylist(
   try {
     await c.query('SAVEPOINT playlist_aendern');
     await c.query(
-      'UPDATE playlists SET name = $2, ausrichtung = $3, geaendert_am = now() WHERE id = $1',
-      [id, name, e.ausrichtung],
+      `UPDATE playlists SET name = $2, ausrichtung = $3, hinweise = coalesce($4, hinweise),
+              geaendert_am = now() WHERE id = $1`,
+      [id, name, e.ausrichtung, e.hinweise ?? null],
     );
   } catch (err) {
     if (eindeutig(err)) {
@@ -544,7 +548,14 @@ export async function updatePlaylist(
     aktion: 'playlist_geaendert',
     objekt: playlistKuerzel(p.nummer),
     ergebnis: 'ok',
-    details: { vorher: { name: p.name }, nachher: { name, ausrichtung: e.ausrichtung } },
+    details: {
+      vorher: { name: p.name },
+      nachher: {
+        name,
+        ausrichtung: e.ausrichtung,
+        ...(e.hinweise === undefined ? {} : { hinweise: e.hinweise }),
+      },
+    },
     ip,
   });
 }

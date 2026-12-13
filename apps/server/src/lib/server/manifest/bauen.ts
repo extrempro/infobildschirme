@@ -1,6 +1,7 @@
 // Builds the manifest of every active screen (spec 6.5, 6.7). Runs in the worker with the
 // jobs role, which reads all areas. A manifest gets a new version only when its content
 // changes; the database then notifies the gateway (trigger manifest_melden).
+import { hinweisSchema } from '../hinweise.ts';
 import type { Funktion } from '../auth/rights.ts';
 import { createHash } from 'node:crypto';
 import {
@@ -131,7 +132,7 @@ interface VorlageZeile {
   playlist_id: string;
   position: number;
   id: string;
-  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat';
+  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat' | 'hinweis';
   dauer_ms: number;
   einstellungen: Record<string, unknown>;
 }
@@ -671,6 +672,20 @@ export function besetzungText(roh: ProduktionZeile['besetzung']): string | null 
 function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
   const e = v.einstellungen;
   if (v.vorlage === 'auswahl') return null;
+  if (v.vorlage === 'hinweis') {
+    const h = hinweisSchema.safeParse(e);
+    if (!h.success) return null;
+    return {
+      id: v.id,
+      art: 'vorlage',
+      vorlage: 'hinweis',
+      dauer_ms: Math.min(Math.max(v.dauer_ms, 1000), 3_600_000),
+      titel: h.data.titel,
+      text: h.data.text,
+      symbol: h.data.symbol,
+      bis: h.data.bis,
+    };
+  }
   if (v.vorlage === 'monat') {
     return {
       id: v.id,
@@ -741,7 +756,7 @@ function filterFelder(
 
 /** For players before 0.73.0: the slide's own venue and division filters removed. */
 function ohneFilter(f: VorlageFolie): VorlageFolie {
-  if (f.vorlage === 'heute') return f;
+  if (f.vorlage === 'heute' || f.vorlage === 'hinweis') return f;
   const alt = { ...f } as VorlageFolie & { spielstaetten?: string[]; sparten?: string[] };
   delete alt.spielstaetten;
   delete alt.sparten;
@@ -863,6 +878,8 @@ export const AB_VERSION = {
   mitnutzung: [0, 61, 0],
   /** Venues per slide, per entry „Bei Vorstellung“ and for the shutdown time (from 0.73.0) */
   spielstaetten: [0, 73, 0],
+  /** Notes of the staff (from 0.76.0) */
+  hinweise: [0, 76, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -1040,7 +1057,8 @@ export function manifestFuer(
           (v) =>
             kann.vorlagen &&
             v.playlist_id === p.id &&
-            (v.vorlage === 'heute' || kannBereich(pb, v.vorlage as Funktion)),
+            (v.vorlage === 'heute' ||
+              kannBereich(pb, (v.vorlage === 'hinweis' ? 'hinweise' : v.vorlage) as Funktion)),
         )
         .flatMap((v) => {
           // Players before 0.73.0 know no venue filter on a slide (they show all dates).
@@ -1054,8 +1072,9 @@ export function manifestFuer(
           const roh = vorlageFolie(v);
           if (!roh) return [];
           const f = fuer(roh);
-          // Older players know no „Monatsspielplan“.
+          // Older players know no „Monatsspielplan“ and no notes.
           if (f.vorlage === 'monat' && !kann.monat) return [];
+          if (f.vorlage === 'hinweis' && !kann.hinweise) return [];
           // Older players know at most 5 dates and no cast.
           if (f.vorlage === 'fokus' && !kann.darstellung) return [[v.position, ohneDarstellung(f)]];
           return [[v.position, f]];
@@ -1426,10 +1445,13 @@ function spielplanFuer(
   /** "Fokus" slides of campaigns (portrait way „Fokus“) */
   zusatz: FokusFolie[] = [],
 ): Spielplan | null {
-  const vorlagen: VorlageFolie[] = [
-    ...playlists.flatMap((p) => p.folien).filter((f) => f.art === 'vorlage'),
+  // notes (from 0.76.0) need no programme
+  const vorlagen = [
+    ...playlists
+      .flatMap((p) => p.folien)
+      .filter((f): f is VorlageFolie => f.art === 'vorlage' && f.vorlage !== 'hinweis'),
     ...zusatz,
-  ];
+  ] as Exclude<VorlageFolie, { vorlage: 'hinweis' }>[];
   const seiten = playlists.flatMap((p) => p.folien).filter((f) => f.art === 'seite');
   if (vorlagen.length === 0 && !seiten.some(seiteBrauchtSpielplan)) return null;
   // Performances some slide of this screen shows (from 0.73.0 each slide names its venues

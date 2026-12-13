@@ -19,14 +19,21 @@ export interface NavRechte {
   kampagnen?: boolean;
   seiten?: boolean;
   wegweiser?: boolean;
-  /** Only the role „Wegweiser schalten“ (from 0.74.0): one main item, nothing else. */
-  nurWegweiser?: boolean;
+  /** Only narrow roles (from 0.74.0): their items, nothing else. */
+  schmal?: { wegweiser: boolean; hinweise: boolean } | null;
+  /** Notes in the contents menu (from 0.76.0). */
+  hinweise?: boolean;
 }
 
 export const MAX_HAUPTBEREICHE = 5;
 
 export function buildNav(rechte: NavRechte): NavItem[] {
-  if (rechte.nurWegweiser) return [{ href: '/inhalte/wegweiser', label: 'Wegweiser' }];
+  if (rechte.schmal) {
+    return [
+      ...(rechte.schmal.hinweise ? [{ href: '/inhalte/hinweise', label: 'Hinweise' }] : []),
+      ...(rechte.schmal.wegweiser ? [{ href: '/inhalte/wegweiser', label: 'Wegweiser' }] : []),
+    ];
+  }
   const items: NavItem[] = [{ href: '/', label: 'Übersicht' }];
   if (rechte.bildschirme) {
     const sub: NavItem[] = [{ href: '/bildschirme', label: 'Liste' }];
@@ -45,6 +52,7 @@ export function buildNav(rechte: NavRechte): NavItem[] {
         ...(rechte.seiten === false ? [] : [{ href: '/inhalte/seiten', label: 'Seiten' }]),
         ...(rechte.wegweiser === false ? [] : [{ href: '/inhalte/wegweiser', label: 'Wegweiser' }]),
         { href: '/inhalte/playlists', label: 'Playlists' },
+        ...(rechte.hinweise === false ? [] : [{ href: '/inhalte/hinweise', label: 'Hinweise' }]),
         { href: '/inhalte/vorlagen', label: 'Vorlagen' },
         ...(rechte.kampagnen === false ? [] : [{ href: '/inhalte/kampagnen', label: 'Kampagnen' }]),
       ],
@@ -117,6 +125,7 @@ const NAV_ICON: Record<string, IconName> = {
   '/inhalte/seiten': 'layout',
   '/inhalte/wegweiser': 'signpost',
   '/inhalte/playlists': 'list',
+  '/inhalte/hinweise': 'note',
   '/inhalte/vorlagen': 'template',
   '/inhalte/kampagnen': 'megaphone',
   '/zeitplaene': 'calendar',
