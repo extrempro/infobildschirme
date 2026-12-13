@@ -81,9 +81,17 @@ test.describe('Vorlagen in Playlists', () => {
     await expect(page.getByText('Wähle mindestens 1 Produktion.')).toBeVisible();
 
     await anzahl.fill('3');
-    const orte = page.getByRole('group', { name: 'Spielstätten' });
-    const ort = (await orte.getByRole('checkbox').first().getAttribute('value'))!;
-    await orte.getByRole('checkbox').first().check();
+    // venues in the dialog (from 0.77.0)
+    await page.getByRole('button', { name: 'Spielstätten wählen' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Spielstätten wählen' });
+    await expect(dlg.getByLabel('Suchen')).toBeFocused();
+    await expectNoSeriousA11yViolations(page);
+    const ersterOrt = dlg.getByRole('checkbox').first();
+    const ort = (await ersterOrt.locator('xpath=..').innerText()).trim();
+    await ersterOrt.check();
+    await dlg.getByRole('button', { name: 'Übernehmen' }).click();
+    await expect(dlg).toBeHidden();
+    await expect(page.getByRole('list', { name: 'Gewählte Spielstätten' })).toContainText(ort);
     await page.getByLabel('Nächste Vorstellung innerhalb von').selectOption('14');
     await page.getByText(/^Produktionen ausschließen/).click();
     await page.getByRole('checkbox', { name: /Produktion X/ }).check();
@@ -96,9 +104,14 @@ test.describe('Vorlagen in Playlists', () => {
 
     await zeile.getByRole('link', { name: /Produktionen im Fokus/ }).click();
     await expect(page.getByLabel('Höchstens so viele Produktionen')).toHaveValue('3');
+    await expect(page.getByRole('list', { name: 'Gewählte Spielstätten' })).toContainText(ort);
+    await page.getByRole('button', { name: 'Spielstätten wählen' }).click();
     await expect(
-      page.getByRole('group', { name: 'Spielstätten' }).getByRole('checkbox', { name: ort }),
+      page
+        .getByRole('dialog', { name: 'Spielstätten wählen' })
+        .getByRole('checkbox', { name: ort, exact: true }),
     ).toBeChecked();
+    await page.keyboard.press('Escape');
     await expect(page.getByText('Produktionen ausschließen (1)')).toBeVisible();
     await expect(page.getByRole('checkbox', { name: /Produktion X/ })).toBeChecked();
     await expectNoSeriousA11yViolations(page);
@@ -111,23 +124,35 @@ test.describe('Vorlagen in Playlists', () => {
     await page.getByLabel('Name', { exact: true }).fill(name);
     await page.getByRole('button', { name: 'Weiter: Folien' }).click();
     await page.getByRole('link', { name: 'Produktion im Fokus' }).click();
-    const orte = page.getByRole('group', { name: 'Spielstätten' });
-    await expect(orte).toContainText('Keine gewählt: alle Spielstätten.');
+    await expect(page.getByText(/^Keine gewählt: alle( \d+ Spielstätten)?$/)).toBeVisible();
     // Sparten only for the month and the selection
     await expect(page.getByRole('group', { name: 'Sparten' })).toHaveCount(0);
     await page
       .getByRole('combobox', { name: 'Produktion' })
       .selectOption({ label: 'Produktion X – Oper in drei Akten (3 Termine)' });
-    await orte.getByRole('checkbox', { name: /^Spielstätte A/ }).check();
+    await page.getByRole('button', { name: 'Spielstätten wählen' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Spielstätten wählen' });
+    // search narrows the list; Escape discards the draft
+    await dlg.getByLabel('Suchen').fill('stätte a');
+    await expect(dlg.getByRole('checkbox')).toHaveCount(1);
+    await dlg.getByRole('checkbox', { name: 'Spielstätte A', exact: true }).check();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('list', { name: 'Gewählte Spielstätten' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Spielstätten wählen' }).click();
+    await dlg.getByRole('checkbox', { name: 'Spielstätte A', exact: true }).check();
+    await dlg.getByRole('button', { name: 'Übernehmen' }).click();
     await expectNoSeriousA11yViolations(page);
+    // unsaved choice: leaving asks
+    await page.getByRole('navigation', { name: 'Pfad' }).getByRole('link', { name: name }).click();
+    const frage = page.getByRole('dialog', { name: 'Seite verlassen?' });
+    await expect(frage).toBeVisible();
+    await frage.getByRole('button', { name: 'Bleiben' }).click();
     await page.getByRole('button', { name: 'Hinzufügen' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Folie hinzugefügt.' })).toBeVisible();
     await page.getByRole('link', { name: /Produktion im Fokus: Produktion X/ }).click();
-    await expect(
-      page
-        .getByRole('group', { name: 'Spielstätten' })
-        .getByRole('checkbox', { name: /^Spielstätte A/ }),
-    ).toBeChecked();
+    await expect(page.getByRole('list', { name: 'Gewählte Spielstätten' })).toHaveText(
+      /Spielstätte A/,
+    );
     await expect(page.getByText('Bitte prüfen:')).toHaveCount(0);
   });
 

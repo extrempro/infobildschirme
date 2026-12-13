@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.77.0] – 2026-12-13
+
+### Geändert
+
+- **Vorlagen aufgeräumt:** Die Einstellungen auf „Inhalte › Vorlagen“ und auf der Vorlagen-Folie einer Playlist stehen in klaren Abschnitten. Spielstätten wählst du in einem Dialog mit Suche, nach Haus gruppiert („Haus A, Großer Saal“ gehört zu „Haus A“) und mit Haken für ein ganzes Haus; auf der Seite stehen nur noch die gewählten. Sparten sind Pillen zum An- und Abschalten.
+
 ## [0.76.0] – 2026-12-13
 
 ### Neu
