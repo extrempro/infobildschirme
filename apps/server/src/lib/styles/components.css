@@ -73,6 +73,12 @@
   opacity: 0;
   z-index: 1;
 }
+/* Button at the right edge of a clipping box (from 0.80.0): tooltip ends at the button. */
+.sg-btn--symbol[data-tip-seite='links']::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
 .sg-btn--symbol:hover::after,
 .sg-btn--symbol:focus-visible::after {
   opacity: 1;

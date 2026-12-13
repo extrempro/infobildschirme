@@ -3,6 +3,7 @@
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import LiveVorschau from '#lib/components/LiveVorschau.svelte';
+  import Geraet from '#lib/components/Geraet.svelte';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import { toast } from '#lib/toast.svelte.ts';
   import { kartenLinks } from '#lib/zeilen.ts';
@@ -265,14 +266,16 @@
     {#each data.bildschirme as b (b.id)}
       <li class="kachel">
         <span class="kachel-flaeche">
-          {#if live(b)}
-            <span class="kachel-live" class:hoch={b.ausrichtung === 'hoch'}>
-              <LiveVorschau id={b.id} ausrichtung={b.ausrichtung} name={b.name} standbild />
-              <span class="kachel-label">{rahmen(b)}</span>
-            </span>
-          {:else}
-            {@render anzeige(b, false)}
-          {/if}
+          <Geraet hoch={b.ausrichtung === 'hoch'} meldet={b.meldet}>
+            {#if live(b)}
+              <span class="kachel-live" class:hoch={b.ausrichtung === 'hoch'}>
+                <LiveVorschau id={b.id} ausrichtung={b.ausrichtung} name={b.name} standbild />
+                <span class="kachel-label">{rahmen(b)}</span>
+              </span>
+            {:else}
+              {@render anzeige(b, false)}
+            {/if}
+          </Geraet>
         </span>
         <a class="kachel-link" href={gross(b.id)}>
           <span class="kachel-kopf">
@@ -312,19 +315,22 @@
           <li class="kachel2" data-karte>
             <!-- From 0.74.1 the whole card opens the screen; the large view has its own button. -->
             <div class="bild">
-              {#if live(b)}
-                <span class="kachel-live" class:hoch={b.ausrichtung === 'hoch'}>
-                  <LiveVorschau id={b.id} ausrichtung={b.ausrichtung} name={b.name} standbild />
-                  <span class="kachel-label">{rahmen(b)}</span>
-                </span>
-              {:else}
-                {@render anzeige(b, false)}
-              {/if}
+              <Geraet hoch={b.ausrichtung === 'hoch'} meldet={b.meldet}>
+                {#if live(b)}
+                  <span class="kachel-live" class:hoch={b.ausrichtung === 'hoch'}>
+                    <LiveVorschau id={b.id} ausrichtung={b.ausrichtung} name={b.name} standbild />
+                    <span class="kachel-label">{rahmen(b)}</span>
+                  </span>
+                {:else}
+                  {@render anzeige(b, false)}
+                {/if}
+              </Geraet>
               <a
                 class="sg-btn sg-btn--secondary sg-btn--symbol gross-knopf"
                 href={gross(b.id)}
                 aria-label={`Großansicht von ${b.name} öffnen`}
                 data-tip="Großansicht"
+                data-tip-seite="links"
               >
                 <Icon name="maximize" />
               </a>
@@ -551,7 +557,7 @@
     justify-content: center;
     height: 9.5rem;
     box-sizing: border-box;
-    padding: var(--space-2);
+    padding: var(--space-4);
     margin-bottom: var(--space-2);
     border-radius: var(--radius-lg);
     background: var(--surface-subtle);
@@ -602,11 +608,13 @@
   .kachel2 .bild {
     display: block;
     position: relative;
+    padding: var(--space-4);
+    background: var(--surface-subtle);
   }
   .kachel2 .gross-knopf {
     position: absolute;
-    right: var(--space-2);
-    bottom: var(--space-2);
+    right: var(--space-5);
+    bottom: var(--space-5);
   }
   .kachel2 .text {
     display: flex;
