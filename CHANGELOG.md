@@ -4,6 +4,23 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.89.0] – 2026-12-13
+
+### Neu
+
+- **Texte in der Fußleiste:** bis zu drei Texte mit Symbol und „Gilt bis“, im Platz „Texte“ oder über die ganze Leiste (Uhr bleibt klein rechts). Sie wechseln nach der Uhr (8–20 Sekunden), auf allen Bildschirmen gleichzeitig.
+- **Wichtig:** Ein Text kann als Band über der ganzen Leiste stehen, bis „Gilt bis“ vorbei ist. Die Farbe stellst du unter Verwaltung › Darstellung ein.
+- **Länge geprüft:** Der Editor zeigt beim Tippen, ob ein Text passt oder kleiner wird; zu lange Texte lassen sich nicht speichern. Für Innenräume kann eine Fußleiste Lauftext erlauben.
+- 14 Symbole, darunter neu Achtung, Einlass, Beginn, Kasse, Treppe, Barrierefrei, Handy aus und Fotografieren verboten.
+
+### Behoben
+
+- Web-Adresse und Logo fehlten in der Fußleiste, wenn eine Playlist nur Medien zeigte.
+
+### Geändert
+
+- Texte zeigen Player ab 0.89.0; ältere zeigen die Plätze ohne Texte.
+
 ## [0.88.0] – 2026-12-13
 
 ### Neu

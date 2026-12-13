@@ -41,7 +41,7 @@
       <thead>
         <tr>
           <th scope="col">Fußleiste</th>
-          <th scope="col">Plätze</th>
+          <th scope="col">Inhalt</th>
           <th scope="col">Verwendet</th>
           {#if data.mehrereBereiche}<th scope="col">Bereich</th>{/if}
         </tr>
@@ -53,7 +53,19 @@
               <a href={`/inhalte/fussleisten/${f.id}`}>{f.name}</a>
               <span class="sg-meta block">{f.kuerzel}</span>
             </th>
-            <td data-label="Plätze">{f.plaetze}</td>
+            <td data-label="Inhalt">
+              {f.plaetze}
+              {#if f.texte > 0}
+                <span class="sg-meta block">
+                  {f.texte === 1 ? '1 Text' : `${f.texte} Texte`}
+                </span>
+              {/if}
+              {#if f.wichtigBis}
+                <span class="sg-chip sg-chip--warn">
+                  <Icon name="alert" />Wichtig bis {f.wichtigBis.split('-').reverse().join('.')}
+                </span>
+              {/if}
+            </td>
             <td data-label="Verwendet">
               {#if f.playlists.length === 0}
                 <span class="sg-chip sg-chip--idle">Nicht verwendet</span>

@@ -819,3 +819,13 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Ältere Player** bekommen das Feld nicht (Manifest-Schema streng) und spielen ohne Fußleiste; Flotte und Diagnose zeigen wie bei anderen Fähigkeiten den Versionshinweis.
 - Bereichswechsel: Eine Fußleiste gehört zu ihrem Bereich; eine Playlist, die in einen anderen Bereich geht, startet ohne.
 
+## 2026-12 – Texte in der Fußleiste (0.89.0)
+
+- **Stufen statt „…“:** Texte brechen nie um und werden nicht still gekürzt. Was auch in der kleinsten Stufe nicht passt, lässt sich nicht speichern. „…“ bleibt nur die Notbremse auf dem Player.
+- **Länge geschätzt, nicht gemessen:** Server und Editor rechnen mit derselben Schätzung der Zeichenbreiten (`packages/manifest/src/fusstext.ts`), kalibriert an der Bildschirmschrift und etwas zu lang gerechnet. So kann der Server prüfen, ohne die Schrift zu rendern. Eine eigene Schrift unter Darstellung kann breiter sein; dann greift die Notbremse.
+- **Hochformat nur, wo es läuft:** Geprüft werden die Formate der Playlists, die die Fußleiste nutzen; eine unbenutzte nur quer. Wer sie an eine Playlist mit Hochformat hängt, bekommt die Prüfung dort.
+- **Wechsel nach der Uhr:** Welcher Text dran ist, ergibt sich aus der Uhrzeit, damit nebeneinander stehende Bildschirme gleich sind; auch offline. Ein Lauftext behält ganze Takte, die Zeit dafür rechnet jeder Player aus derselben Schätzung.
+- **Lauftext als Ausnahme der Regel „keine Bewegung“:** nur auf ausdrücklichen Wunsch je Fußleiste (Innenräume), höchstens doppelte Breite, nie bei „Wichtig“.
+- **Eigene Farbe „Wichtig“:** Rot bleibt dem Notfall. Neues Token `screen-important` (dunkles Orange, Weiß 5,0 : 1), unter Darstellung überschreibbar; das Repo bleibt neutral.
+- **Offen gelassen:** Die Meldung „Text passt nicht mehr“ aus dem Mockup (Player meldet die Notbremse zurück) kommt nicht in diese Version; sie bräuchte einen neuen Wert im Lebenszeichen.
+

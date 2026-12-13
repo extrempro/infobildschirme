@@ -15,6 +15,8 @@ import {
 import { createPlaylist, getPlaylist, InhaltFehler } from '../../src/lib/server/inhalte.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
+const REST = { aufteilung: 'plaetze' as const, texte: [], takt_s: 10 as const, lauftext: false };
+
 const red = { id: '00000000-0000-4000-8000-000000000002', anzeigename: '[Name Redaktion]' };
 let db: TestDb;
 let bereichA: string;
@@ -44,13 +46,19 @@ describe('Fußleisten', () => {
       createFussleiste(
         c,
         bereichA,
-        { name: 'Foyer', plaetze: ['logo', 'vorstellung', 'uhr'] },
+        { name: 'Foyer', plaetze: ['logo', 'vorstellung', 'uhr'], ...REST },
         red,
         null,
       ),
     );
     await inB((c) =>
-      createFussleiste(c, bereichB, { name: 'Foyer', plaetze: ['uhr', 'leer', 'leer'] }, red, null),
+      createFussleiste(
+        c,
+        bereichB,
+        { name: 'Foyer', plaetze: ['uhr', 'leer', 'leer'], ...REST },
+        red,
+        null,
+      ),
     );
     expect((await inA((c) => listFussleisten(c))).map((x) => x.name)).toEqual(['Foyer']);
     expect(await inB((c) => getFussleiste(c, f.id))).toBeNull();
@@ -59,7 +67,7 @@ describe('Fußleisten', () => {
         createFussleiste(
           c,
           bereichA,
-          { name: 'foyer', plaetze: ['uhr', 'leer', 'leer'] },
+          { name: 'foyer', plaetze: ['uhr', 'leer', 'leer'], ...REST },
           red,
           null,
         ),
@@ -67,7 +75,13 @@ describe('Fußleisten', () => {
     ).rejects.toThrow(InhaltFehler);
     await expect(
       inB((c) =>
-        updateFussleiste(c, f.id, { name: 'Fremd', plaetze: ['uhr', 'leer', 'leer'] }, red, null),
+        updateFussleiste(
+          c,
+          f.id,
+          { name: 'Fremd', plaetze: ['uhr', 'leer', 'leer'], ...REST },
+          red,
+          null,
+        ),
       ),
     ).rejects.toThrow(InhaltFehler);
     await expect(
@@ -75,7 +89,7 @@ describe('Fußleisten', () => {
         createFussleiste(
           c,
           bereichA,
-          { name: 'Fremd', plaetze: ['uhr', 'leer', 'leer'] },
+          { name: 'Fremd', plaetze: ['uhr', 'leer', 'leer'], ...REST },
           red,
           null,
         ),
@@ -85,7 +99,7 @@ describe('Fußleisten', () => {
       updateFussleiste(
         c,
         f.id,
-        { name: 'Foyer', plaetze: ['adresse', 'vorstellung', 'uhr'] },
+        { name: 'Foyer', plaetze: ['adresse', 'vorstellung', 'uhr'], ...REST },
         red,
         null,
       ),
@@ -140,5 +154,54 @@ describe('Fußleisten', () => {
       "SELECT aktion FROM audit_log WHERE aktion LIKE 'fussleiste_%' OR aktion LIKE '%_fussleiste%' ORDER BY id",
     );
     expect(audit.rows.map((r) => r.aktion)).toContain('fussleiste_geloescht');
+  });
+
+  it('Texte (0.89.0): gespeichert, und sie müssen in die Formate der Playlists passen', async () => {
+    const mittel = 'Garderobe im Erdgeschoss, Einlass über den Seiteneingang';
+    const texte = [{ text: mittel, symbol: 'garderobe' as const, wichtig: false, bis: null }];
+    const f = await inA((c) =>
+      createFussleiste(
+        c,
+        bereichA,
+        { name: 'Mit Text', ...REST, plaetze: ['logo', 'text', 'uhr'], texte },
+        red,
+        null,
+      ),
+    );
+    expect((await inA((c) => getFussleiste(c, f.id)))!.texte).toEqual(texte);
+    const quer = await inA((c) =>
+      createPlaylist(c, { bereichId: bereichA, name: 'Quer', ausrichtung: 'quer' }, red, null),
+    );
+    const hoch = await inA((c) =>
+      createPlaylist(c, { bereichId: bereichA, name: 'Hoch', ausrichtung: 'hoch' }, red, null),
+    );
+    await inA((c) => setPlaylistFussleiste(c, quer.id, f.id, red, null));
+    // too long for a portrait place
+    await expect(inA((c) => setPlaylistFussleiste(c, hoch.id, f.id, red, null))).rejects.toThrow(
+      /Text 1 der Fußleiste „Mit Text“: Zu lang fürs Hochformat/,
+    );
+    // the whole strip has room
+    await inA((c) =>
+      updateFussleiste(
+        c,
+        f.id,
+        { name: 'Mit Text', ...REST, aufteilung: 'ganz', plaetze: ['logo', 'text', 'uhr'], texte },
+        red,
+        null,
+      ),
+    );
+    await inA((c) => setPlaylistFussleiste(c, hoch.id, f.id, red, null));
+    // now that a portrait playlist uses it, a place is too small again
+    await expect(
+      inA((c) =>
+        updateFussleiste(
+          c,
+          f.id,
+          { name: 'Mit Text', ...REST, plaetze: ['logo', 'text', 'uhr'], texte },
+          red,
+          null,
+        ),
+      ),
+    ).rejects.toThrow(/Zu lang fürs Hochformat/);
   });
 });

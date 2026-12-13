@@ -56,6 +56,7 @@ describe('Darstellung', () => {
       kopf: [{ sparte: null, links: 'Haus', rechts: 'Allgemein' }],
       fuss: 'www.example.com',
       qr: true,
+      wichtig: null,
       schriften: { titel: SCHRIFT, text: null },
       logo: null,
     });

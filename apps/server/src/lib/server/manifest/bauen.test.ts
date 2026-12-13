@@ -604,6 +604,36 @@ describe('Vorlagen im Manifest', () => {
     expect(fuss('infobildschirme-agent/0.88.0')).toBeUndefined();
   });
 
+  it('Texte der Fußleiste erst ab Player 0.89.0; ältere bekommen nur die Plätze', () => {
+    const b = mitVorlagen();
+    const fuss = (version: string) =>
+      manifestPruefen(manifestFuer({ ...b.bildschirme[0]!, player_version: version }, b))
+        .playlists[0]!.fuss;
+    const texte = [
+      { text: 'Garderobe oben', symbol: 'garderobe', wichtig: false, bis: null },
+      { text: 'Einlass Seiteneingang', symbol: null, wichtig: true, bis: '2099-12-31' },
+      { text: '', symbol: null, wichtig: false, bis: null },
+    ];
+    Object.assign(b.playlists[0]!, {
+      fuss_plaetze: ['logo', 'text', 'uhr'],
+      fuss_aufteilung: 'plaetze',
+      fuss_texte: texte,
+      fuss_takt_s: 15,
+      fuss_lauftext: true,
+    });
+    expect(fuss('infobildschirme-agent/0.89.0')).toEqual({
+      plaetze: ['logo', 'text', 'uhr'],
+      texte: texte.slice(0, 2),
+      takt_s: 15,
+      lauftext: true,
+    });
+    expect(fuss('infobildschirme-agent/0.88.0')).toEqual({ plaetze: ['logo', 'leer', 'uhr'] });
+    // the whole strip: older players show the clock
+    b.playlists[0]!.fuss_aufteilung = 'ganz';
+    expect(fuss('infobildschirme-agent/0.89.0')).toMatchObject({ aufteilung: 'ganz' });
+    expect(fuss('infobildschirme-agent/0.88.0')).toEqual({ plaetze: ['leer', 'leer', 'uhr'] });
+  });
+
   describe('versionHinweis', () => {
     const mitMonat = () => {
       const b = mitVorlagen();
@@ -872,6 +902,7 @@ describe('Manifest je Player-Version', () => {
       hinweise = spielstaetten,
       ausrichtung = hinweise,
       fussleisten = ausrichtung,
+      fusstexte = fussleisten,
     ) => ({
       vorlagen,
       drehung,
@@ -892,6 +923,7 @@ describe('Manifest je Player-Version', () => {
       hinweise,
       ausrichtung,
       fussleisten,
+      fusstexte,
     });
     expect(k(null)).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.6.0')).toEqual(f(false, false, false, false, false));
@@ -971,12 +1003,18 @@ describe('Manifest je Player-Version', () => {
       ...f(true, true, true, true, true),
       ausrichtung: false,
       fussleisten: false,
+      fusstexte: false,
     });
     expect(k('infobildschirme-agent/0.86.0')).toEqual({
       ...f(true, true, true, true, true),
       fussleisten: false,
+      fusstexte: false,
     });
-    expect(k('infobildschirme-agent/0.88.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/0.88.0')).toEqual({
+      ...f(true, true, true, true, true),
+      fusstexte: false,
+    });
+    expect(k('infobildschirme-agent/0.89.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/1.0.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/dev')).toEqual(f(true, true, true, true, true));
   });

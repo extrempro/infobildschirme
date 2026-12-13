@@ -10,6 +10,8 @@ import { writeAudit } from './audit.ts';
 export const SCHLUESSEL = 'darstellung';
 /** Token screen-accent: the colour until the IT sets its own. */
 export const STANDARD_FARBE = '#2f5bd3';
+/** Token screen-important: band of important foot texts (from 0.89.0), white text on it. */
+export const STANDARD_WICHTIG = '#b4530b';
 export const MAX_FARBEN = 8;
 export const MAX_KOPF = 20;
 /** Upper limit for one font file (form requests stay under 1 MB). */
@@ -41,6 +43,11 @@ const gespeichert = z.object({
     .catch([]),
   fuss: z.string().min(1).max(120).nullable().catch(null),
   qr: z.boolean().catch(false),
+  wichtig: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/)
+    .nullable()
+    .catch(null),
   schriften: z
     .object({ titel: sha.nullable().catch(null), text: sha.nullable().catch(null) })
     .catch({ titel: null, text: null }),
@@ -72,6 +79,8 @@ export interface Darstellung {
   fuss: string | null;
   /** QR code beside the web address (from 0.45.0) */
   qr: boolean;
+  /** Colour of important foot texts (from 0.89.0); null = the token screen-important. */
+  wichtig: string | null;
   schriften: Record<SchriftArt, string | null>;
   logo: Logo | null;
 }
@@ -81,6 +90,7 @@ export const LEER: Darstellung = {
   kopf: [],
   fuss: null,
   qr: false,
+  wichtig: null,
   schriften: { titel: null, text: null },
   logo: null,
 };
@@ -111,6 +121,22 @@ function luminanz(hex: string): number {
 /** Contrast of a colour against the white ground of the templates. */
 export function kontrastZuWeiss(hex: string): number {
   return 1.05 / (luminanz(hex) + 0.05);
+}
+
+/** Colour of important foot texts from the form: empty = default; white text has to be readable. */
+export function wichtigAus(text: string): string | null {
+  const t = text.trim().toLowerCase();
+  if (!t) return null;
+  const f = t.startsWith('#') ? t : `#${t}`;
+  if (!/^#[0-9a-f]{6}$/.test(f)) {
+    throw new DarstellungFehler(`„${t}“ ist keine Farbe. Schreib sie als #rrggbb.`);
+  }
+  if (kontrastZuWeiss(f) < 4.5) {
+    throw new DarstellungFehler(
+      `Weiße Schrift auf ${f} ist zu schwach (Kontrast ${kontrastZuWeiss(f).toFixed(1).replace('.', ',')} : 1, nötig 4,5 : 1). Nimm eine dunklere Farbe.`,
+    );
+  }
+  return f === STANDARD_WICHTIG ? null : f;
 }
 
 /** Colours from the form: one per line or comma separated, #rrggbb, readable on white. */
@@ -240,7 +266,8 @@ async function speichernIntern(
 /** Saves colours, brand lines and web address; the fonts stay. */
 export async function texteSpeichern(
   c: PoolClient,
-  teil: Pick<Darstellung, 'farben' | 'kopf' | 'fuss' | 'qr'>,
+  teil: Pick<Darstellung, 'farben' | 'kopf' | 'fuss' | 'qr'> &
+    Partial<Pick<Darstellung, 'wichtig'>>,
   von: { id: string; anzeigename: string },
   ip: string | null,
 ): Promise<void> {

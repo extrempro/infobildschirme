@@ -158,6 +158,98 @@ test.describe('Seiten', () => {
     await expect(fuss).toHaveAttribute('data-merker', '1');
   });
 
+  test('Fußleiste mit Texten: Symbol, Wechsel nach der Uhr, Stufen, Lauftext (0.89.0)', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung, [seite(11, 'vollbild', [text('Garderobe')])]);
+    m.playlists[0]!.fuss = {
+      plaetze: ['logo', 'text', 'uhr'],
+      texte: [
+        { text: 'Garderobe oben', symbol: 'garderobe', wichtig: false, bis: null },
+        {
+          text: 'Kantine heute bis 14 Uhr geöffnet, danach Automaten',
+          symbol: null,
+          wichtig: false,
+          bis: null,
+        },
+      ],
+      takt_s: 10,
+    };
+    await starten(page, z, m);
+    const leiste = page.getByTestId('fussleiste');
+    const t = page.getByTestId('fussleiste-text');
+    await expect(t).toContainText('Garderobe oben');
+    await expect(t).toHaveAttribute('data-stufe', '1');
+    await expect(leiste.getByTestId('fussleiste-symbol')).toHaveAttribute(
+      'aria-label',
+      'Garderobe',
+    );
+    await expect(page.getByTestId('fussleiste-zaehler')).toHaveText('1/2');
+    await expectNoSeriousA11yViolations(page);
+
+    // after 10 s the next text – too long for the place: with no running text the brake „…“
+    await page.clock.runFor(10_000);
+    await expect(t).toContainText('Kantine heute');
+    await expect(page.getByTestId('fussleiste-zaehler')).toHaveText('2/2');
+    // landscape: fits; portrait: too long for a place, with no running text the brake „…“
+    await expect(t).toHaveAttribute('data-modus', ausrichtung === 'quer' ? 'passt' : 'knapp');
+
+    // the strip allows running texts: it runs
+    z.manifest = structuredClone(m);
+    z.manifest.playlists[0]!.fuss = { ...m.playlists[0]!.fuss!, lauftext: true };
+    await page.goto('/');
+    await expect(page.getByTestId('fussleiste-text')).toContainText('Kantine heute');
+    if (ausrichtung === 'hoch') {
+      await expect(page.getByTestId('fussleiste-text')).toHaveAttribute('data-modus', 'lauf');
+    }
+  });
+
+  test('Wichtig: Band über der ganzen Leiste in der Farbe aus der Darstellung (0.89.0)', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung, [seite(12, 'vollbild', [text('Garderobe')])]);
+    m.darstellung = {
+      farben: ['#2f5bd3'],
+      kopf: [],
+      fuss: null,
+      schriften: { titel: null, text: null },
+      ...m.darstellung,
+      wichtig: '#7a2e0e',
+    };
+    m.playlists[0]!.fuss = {
+      plaetze: ['logo', 'vorstellung', 'uhr'],
+      texte: [
+        { text: 'Garderobe oben', symbol: null, wichtig: false, bis: null },
+        {
+          text: 'Einlass heute über den Seiteneingang',
+          symbol: 'einlass',
+          wichtig: true,
+          bis: '2027-01-13',
+        },
+      ],
+      takt_s: 10,
+    };
+    await starten(page, z, m);
+    const leiste = page.getByTestId('fussleiste');
+    await expect(leiste).toHaveAttribute('data-wichtig', 'true');
+    await expect(leiste).toHaveCSS('background-color', 'rgb(122, 46, 14)');
+    await expect(page.getByTestId('fussleiste-text')).toContainText('Einlass heute');
+    await expect(page.getByTestId('fussleiste-uhr')).toBeVisible();
+    // no change while it is important, no counter
+    await expect(page.getByTestId('fussleiste-zaehler')).toHaveCount(0);
+    await page.clock.runFor(20_000);
+    await expect(page.getByTestId('fussleiste-text')).toContainText('Einlass heute');
+    await expectNoSeriousA11yViolations(page);
+
+    // the next day it is over: the places come back
+    await page.clock.setSystemTime(um('10:00', '2027-01-14'));
+    await page.clock.runFor(2_000);
+    await expect(leiste).toHaveAttribute('data-wichtig', 'false');
+    await expect(page.getByTestId('fussleiste-vorstellung')).toBeVisible();
+  });
+
   test('Halb / halb: Produktion und nächste Premiere mit Tagen', async ({ page }) => {
     const z = await agent(page, ausrichtung);
     await starten(

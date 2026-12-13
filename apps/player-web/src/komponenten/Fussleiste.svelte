@@ -1,8 +1,11 @@
 <script lang="ts">
   // Foot strip of the playlist (from 0.88.0): three places – left, middle, right – that stay
-  // while the slides change. No wrapping, no motion.
+  // while the slides change. No wrapping, no motion. From 0.89.0 texts: in a place or over the
+  // whole strip (clock small on the right), changing by the clock; an important text stands
+  // alone as a band in the colour „wichtig“.
   import type { FussInhalt, Fussleiste, Manifest } from '@infobildschirme/manifest';
-  import { fussVorstellung, type FolienBezug } from '../lib/fussleiste.ts';
+  import { fussVorstellung, textJetzt, type FolienBezug } from '../lib/fussleiste.ts';
+  import FussText from './FussText.svelte';
   import { onMount } from 'svelte';
   import { jetzt as uhrJetzt } from '../lib/uhr.ts';
   import { uhrzeit } from '../lib/wiedergabe.ts';
@@ -46,7 +49,40 @@
     }).format(jetzt),
   );
   const web = $derived(manifest.darstellung?.fuss ?? null);
+  const format = $derived(hoch ? 'hoch' : 'quer');
+  const text = $derived(textJetzt(fuss, jetzt, tz, format));
+  const wichtig = $derived(text?.wichtig === true);
+  const ganz = $derived(fuss.aufteilung === 'ganz' || wichtig);
+  /** Key of the text now: a new text (or a new round) starts its own measuring and run. */
+  const schluessel = $derived(
+    text ? `${text.nr}/${text.von}#${Math.round(jetzt.getTime() / 1000 - text.seit_s)}` : '',
+  );
 </script>
+
+{#snippet texte()}
+  {#if text}
+    {#key schluessel}
+      <FussText
+        text={text.text}
+        {format}
+        lauftext={fuss.lauftext === true}
+        {wichtig}
+        seit_s={text.seit_s}
+      />
+    {/key}
+    {#if text.von > 1}
+      <span class="zaehler" data-testid="fussleiste-zaehler">
+        {text.nr + 1}/{text.von}
+      </span>
+    {/if}
+  {/if}
+{/snippet}
+
+{#snippet uhrKlein()}
+  <p class="uhr klein" data-testid="fussleiste-uhr">
+    <time datetime={jetzt.toISOString()}>{uhrzeit(jetzt, tz)}</time>
+  </p>
+{/snippet}
 
 {#snippet inhalt(art: FussInhalt)}
   {#if art === 'logo' && logo}
@@ -64,27 +100,48 @@
     </p>
   {:else if art === 'adresse' && web}
     <WebAdresse adresse={web} qr={manifest.darstellung?.qr === true} klein />
+  {:else if art === 'text'}
+    {@render texte()}
   {/if}
 {/snippet}
 
-<footer class="fussleiste" class:hoch data-testid="fussleiste">
-  {#each fuss.plaetze as art, i (i)}
-    <div class={`platz ${PLATZ[i]}`} data-platz={PLATZ[i]} data-inhalt={art}>
-      {@render inhalt(art)}
-    </div>
-  {/each}
-</footer>
+{#if ganz}
+  <footer
+    class="fussleiste ganz"
+    class:hoch
+    class:wichtig
+    data-testid="fussleiste"
+    data-wichtig={wichtig}
+    style:--wichtig-farbe={manifest.darstellung?.wichtig ?? 'var(--screen-important)'}
+  >
+    <div class="texte">{@render texte()}</div>
+    {@render uhrKlein()}
+  </footer>
+{:else}
+  <footer
+    class="fussleiste plaetze"
+    class:hoch
+    class:mit-text={fuss.plaetze.includes('text')}
+    data-testid="fussleiste"
+    data-wichtig="false"
+  >
+    {#each fuss.plaetze as art, i (i)}
+      <div
+        class={`platz ${PLATZ[i]}`}
+        class:textplatz={art === 'text'}
+        data-platz={PLATZ[i]}
+        data-inhalt={art}
+      >
+        {@render inhalt(art)}
+      </div>
+    {/each}
+  </footer>
+{/if}
 
 <style>
   .fussleiste {
     position: absolute;
     inset: 0;
-    display: grid;
-    /* sides equal, so the middle stays centred; clock and logo never shrink below their width */
-    grid-template-columns: minmax(min-content, 1fr) minmax(min-content, auto) minmax(
-        min-content,
-        1fr
-      );
     align-items: center;
     gap: calc(40 * var(--px));
     padding: calc(12 * var(--px)) calc(64 * var(--px));
@@ -98,6 +155,48 @@
     /* inside the strip the scale stays the screen's (not the strip's short edge) */
     --px: calc(100vmin / 1080);
     --qr-max: calc(100cqh - 24 * var(--px));
+  }
+  .plaetze {
+    display: grid;
+    /* sides equal, so the middle stays centred; clock and logo never shrink below their width */
+    grid-template-columns: minmax(min-content, 1fr) minmax(min-content, auto) minmax(
+        min-content,
+        1fr
+      );
+  }
+  /* the place with the texts takes half the strip (the length check of the editor counts so) */
+  .plaetze.mit-text {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .mit-text .textplatz {
+    grid-column: span 2;
+    gap: calc(20 * var(--px));
+  }
+  .ganz {
+    display: flex;
+  }
+  .texte {
+    display: flex;
+    align-items: center;
+    gap: calc(24 * var(--px));
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+  }
+  .wichtig {
+    background: var(--wichtig-farbe);
+    color: var(--screen-ground);
+    border-top-color: var(--wichtig-farbe);
+  }
+  .zaehler {
+    flex: none;
+    font-size: calc(22 * var(--px));
+    font-variant-numeric: tabular-nums;
+    opacity: 0.75;
+  }
+  .uhr.klein {
+    flex: none;
+    font-size: calc(40 * var(--px));
   }
   .platz {
     display: flex;

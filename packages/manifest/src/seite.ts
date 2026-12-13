@@ -1,6 +1,8 @@
 // Slide „Seite“ (from 0.54.0, decision 12/2026): a fixed grid of zones, each with a medium,
 // text or a live block from the performance schedule. Zones belong to the slide, not the group.
+import { istDatum } from '@infobildschirme/schedule';
 import { z } from 'zod';
+import { SYMBOLE } from './wegweiser.ts';
 
 const id = z.uuid();
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
@@ -13,14 +15,53 @@ export type Raster = (typeof RASTER)[number];
 export const SEITEN_RASTER = ['vollbild', 'seite', 'halb'] as const satisfies readonly Raster[];
 export type SeitenRaster = (typeof SEITEN_RASTER)[number];
 
-/** Contents of a place of a foot strip (from 0.88.0), left to right. */
-export const FUSS_INHALTE = ['logo', 'uhr', 'vorstellung', 'adresse', 'leer'] as const;
+/** Contents of a place of a foot strip (from 0.88.0), left to right; „text“ from 0.89.0. */
+export const FUSS_INHALTE = ['logo', 'uhr', 'vorstellung', 'adresse', 'text', 'leer'] as const;
 export type FussInhalt = (typeof FUSS_INHALTE)[number];
 const fussInhalt = z.enum(FUSS_INHALTE);
-/** Foot strip of a playlist: under all its slides, standing still on a change. */
-export const fussleisteSchema = z.strictObject({
-  plaetze: z.tuple([fussInhalt, fussInhalt, fussInhalt]),
+
+/** Symbols of foot texts (from 0.89.0): those of the wayfinding view and eight more. */
+export const FUSS_SYMBOLE = [
+  'information',
+  'achtung',
+  'einlass',
+  'beginn',
+  'kasse',
+  ...SYMBOLE.filter((s) => s !== 'information'),
+  'treppe',
+  'barrierefrei',
+  'handy',
+  'foto',
+] as const;
+export type FussSymbol = (typeof FUSS_SYMBOLE)[number];
+/** Change of the texts by the clock, seconds (from 0.89.0). */
+export const FUSS_TAKTE = [8, 10, 15, 20] as const;
+export const FUSS_TEXT_MAX = 80;
+
+/** A text of the foot strip; „wichtig“ shows it as a band over the whole strip until „bis“. */
+export const fussTextSchema = z.strictObject({
+  text: text(FUSS_TEXT_MAX),
+  symbol: z.enum(FUSS_SYMBOLE).nullable(),
+  wichtig: z.boolean(),
+  /** Last day (inclusive, local date); null = no end. */
+  bis: z.string().refine(istDatum, 'Datum im Format JJJJ-MM-TT').nullable(),
 });
+export type FussText = z.infer<typeof fussTextSchema>;
+
+/** Foot strip of a playlist: under all its slides, standing still on a change. */
+export const fussleisteSchema = z
+  .strictObject({
+    plaetze: z.tuple([fussInhalt, fussInhalt, fussInhalt]),
+    /** From 0.89.0: „ganz“ = the texts take the whole strip, the clock stays small on the right. */
+    aufteilung: z.enum(['plaetze', 'ganz']).optional(),
+    texte: z.array(fussTextSchema).max(3).optional(),
+    takt_s: z.union(FUSS_TAKTE.map((t) => z.literal(t))).optional(),
+    /** Texts too long for the smallest size may run (indoor rooms; never „wichtig“). */
+    lauftext: z.literal(true).optional(),
+  })
+  .refine((f) => f.texte === undefined || f.texte.filter((t) => t.wichtig).length <= 1, {
+    message: 'Nur ein Text kann wichtig sein',
+  });
 export type Fussleiste = z.infer<typeof fussleisteSchema>;
 
 /** Zones of each grid in order; „fuss“ is always a flat strip of small blocks. */

@@ -158,6 +158,27 @@
     </p>
   </section>
 
+  <section class="karte" aria-labelledby="wichtig-titel">
+    <h2 id="wichtig-titel">Wichtig in der Fußleiste</h2>
+    <div class="sg-field">
+      <label class="sg-field__label" for="wichtig">Farbe des Bands (optional)</label>
+      <input
+        class="sg-field__input"
+        id="wichtig"
+        name="wichtig"
+        maxlength="7"
+        value={data.wichtig}
+        placeholder={data.standardWichtig}
+        aria-describedby="wichtig-hinweis"
+      />
+    </div>
+    <p class="sg-meta" id="wichtig-hinweis">
+      Hintergrund wichtiger Texte in der Fußleiste, die Schrift ist weiß (mindestens 4,5 : 1). Leer
+      = Vorgabe {data.standardWichtig}. Rot bleibt dem Notfall vorbehalten. Braucht Player ab
+      0.89.0.
+    </p>
+  </section>
+
   <div class="knoepfe">
     <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
   </div>

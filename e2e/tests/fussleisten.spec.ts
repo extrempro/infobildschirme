@@ -104,3 +104,66 @@ test.describe('Fußleisten', () => {
     await expect(page.getByText('Geht erst, wenn keine Playlist sie mehr nutzt.')).toBeVisible();
   });
 });
+
+test.describe('Fußleisten mit Texten (0.89.0)', () => {
+  test('Texte mit Symbol, Länge live geprüft, wichtig nur mit „Gilt bis“, ganze Leiste', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await ssoLogin(page, 'redaktion');
+    await page.goto('/inhalte/fussleisten/neu');
+    const name = `Texte ${rand()}`;
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByLabel('Mitte').selectOption({ label: 'Texte' });
+
+    // live: fits, then too long for a place
+    const text0 = page.getByLabel('Text 1 (optional)');
+    await text0.fill('Garderobe oben');
+    await expect(page.getByTestId('fusstext-0')).toContainText('Querformat: passt');
+    await text0.fill(
+      'Kantine heute bis 14 Uhr geöffnet, danach Getränke und Snacks am Automaten im Erdgeschoss',
+    );
+    await expect(page.getByTestId('fusstext-0')).toContainText(
+      /Querformat: etwa \d+ Zeichen zu lang/,
+    );
+    await expectNoSeriousA11yViolations(page);
+    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await expect(text0).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText(/^Zu lang fürs Querformat/)).toBeVisible();
+
+    // with running texts it runs; important without „Gilt bis“ is refused at the field
+    await page.getByLabel('Lauftext erlauben (für Innenräume)').check();
+    await expect(page.getByTestId('fusstext-0')).toContainText('Querformat: läuft');
+    await page.getByLabel('Text 2 (optional)').fill('Einlass über den Seiteneingang');
+    await page.getByLabel('Symbol').nth(1).selectOption({ label: 'Einlass' });
+    await page.getByTestId('fusstext-1').getByLabel('Wichtig').check();
+    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await expect(page.getByLabel('Gilt bis').nth(1)).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText(/braucht „Gilt bis“/)).toBeVisible();
+    // the values stay
+    await expect(page.getByLabel('Text 2 (optional)')).toHaveValue(
+      'Einlass über den Seiteneingang',
+    );
+    await page.getByLabel('Gilt bis').nth(1).fill('2099-12-31');
+    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await toast(page, 'Fußleiste angelegt.');
+    await expect(page.getByLabel('Symbol').nth(1)).toHaveValue('einlass');
+    await expect(page.getByTestId('fusstext-1').getByLabel('Wichtig')).toBeChecked();
+
+    // the whole strip: no places
+    await page.getByRole('radio', { name: 'Ganze Leiste' }).check();
+    await expect(page.getByLabel('Mitte')).toBeHidden();
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await toast(page, 'Fußleiste gespeichert.');
+    await expect(page.getByRole('radio', { name: 'Ganze Leiste' })).toBeChecked();
+    await expectNoSeriousA11yViolations(page);
+
+    // list: content and the important mark
+    await page.goto('/inhalte/fussleisten');
+    const zeile = page.getByRole('row', { name: new RegExp(name) });
+    await expect(zeile).toContainText('Ganze Leiste: Texte · Uhr');
+    await expect(zeile).toContainText('2 Texte');
+    await expect(zeile).toContainText('Wichtig bis 31.12.2099');
+  });
+});
