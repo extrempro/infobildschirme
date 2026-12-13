@@ -689,6 +689,12 @@ export function ereignis(r: EreignisRoh): Ereignis {
         art: 'Gerät',
         text: 'CPU wegen Hitze gedrosselt',
       };
+    case 'hohe_last':
+      return {
+        ...basis,
+        art: 'Gerät',
+        text: `Hohe Last über 5 Minuten${text(d.prozesse) ? ` – ${text(d.prozesse)}` : ''}`,
+      };
     case 'pruefsumme_falsch':
       return {
         ...basis,

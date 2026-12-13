@@ -19,6 +19,7 @@ export const AB_AGENT = {
   hardware: '0.71.0',
   abgleich: '0.71.0',
   ramCpu: '0.79.0',
+  prozesse: '0.81.0',
 } as const;
 export type AbAgent = keyof typeof AB_AGENT;
 
@@ -102,4 +103,24 @@ export function mittelMax(
   const w = werte.filter((x): x is number => x !== null && Number.isFinite(x));
   if (!w.length) return null;
   return { mittel: w.reduce((a, b) => a + b, 0) / w.length, max: Math.max(...w) };
+}
+
+/** One program of the process list (from 0.81.0). */
+export interface ProzessZeile {
+  name: string;
+  anzahl: number;
+  ramMb: number;
+  cpu: number;
+}
+
+/** The answer „Chromium ×12: 1234 MB, 45 % · agent: 30 MB, 1 %“ as rows; null for other text. */
+export function prozessZeilen(meldung: string | null): ProzessZeile[] | null {
+  if (!meldung) return null;
+  const zeilen: ProzessZeile[] = [];
+  for (const teil of meldung.split(' · ')) {
+    const m = /^(.+?)(?: ×(\d+))?: (\d+) MB, (\d+) %$/.exec(teil.trim());
+    if (!m) return null;
+    zeilen.push({ name: m[1]!, anzahl: Number(m[2] ?? 1), ramMb: Number(m[3]), cpu: Number(m[4]) });
+  }
+  return zeilen.length ? zeilen : null;
 }

@@ -111,6 +111,8 @@ type Control struct {
 	// from 0.69.0); BeforeReboot notes a restart ordered by the IT. Both may be nil.
 	Selbsttest   func() (bool, string)
 	BeforeReboot func()
+	// Prozesse lists the programs using the most memory and CPU (from 0.81.0); may be nil.
+	Prozesse func() (bool, string)
 
 	mu            sync.Mutex
 	zustand       string
@@ -348,6 +350,11 @@ func (c *Control) Execute(id, befehl string) (ok bool, meldung string) {
 			return false, "Selbsttest ist auf diesem Gerät nicht eingerichtet"
 		}
 		return c.Selbsttest()
+	case "prozesse":
+		if c.Prozesse == nil {
+			return false, "Prozessliste ist auf diesem Gerät nicht eingerichtet"
+		}
+		return c.Prozesse()
 	case "neu_starten":
 		if !c.On.Reboot {
 			return false, "Neustart ist auf diesem Gerät nicht eingerichtet"

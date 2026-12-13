@@ -3,6 +3,7 @@ import {
   fehltGrund,
   imageVersion,
   mittelMax,
+  prozessZeilen,
   ramText,
   selbsttestPunkte,
   signalGuete,
@@ -60,5 +61,14 @@ describe('Diagnose-Hilfen (0.79.0)', () => {
   it('Mittel und Höchstwert', () => {
     expect(mittelMax([10, null, 30])).toEqual({ mittel: 20, max: 30 });
     expect(mittelMax([null])).toBeNull();
+  });
+
+  it('Prozessliste als Zeilen (0.81.0)', () => {
+    expect(prozessZeilen('Chromium ×12: 1234 MB, 45 % · infobildschirme: 30 MB, 1 %')).toEqual([
+      { name: 'Chromium', anzahl: 12, ramMb: 1234, cpu: 45 },
+      { name: 'infobildschirme', anzahl: 1, ramMb: 30, cpu: 1 },
+    ]);
+    expect(prozessZeilen('Unbekannter Befehl')).toBeNull();
+    expect(prozessZeilen(null)).toBeNull();
   });
 });

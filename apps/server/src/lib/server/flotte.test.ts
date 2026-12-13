@@ -454,5 +454,8 @@ describe('Netz, Hardware und Sync (ab 0.71.0)', () => {
       });
     expect(e('gedrosselt', {}).text).toBe('CPU wegen Hitze gedrosselt');
     expect(e('pruefsumme_falsch', { datei: 'abcdef012345' }).text).toContain('abcdef012345');
+    expect(e('hohe_last', { prozesse: 'Chromium ×3: 900 MB, 80 %' }).text).toBe(
+      'Hohe Last über 5 Minuten – Chromium ×3: 900 MB, 80 %',
+    );
   });
 });

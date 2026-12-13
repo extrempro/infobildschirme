@@ -361,6 +361,13 @@ func TestSelbsttestUndNeustartMerker(t *testing.T) {
 	if ok, msg := c.Execute("id", "selbsttest"); !ok || msg != "✓ DNS ok" {
 		t.Fatalf("Selbsttest: ok=%v %q", ok, msg)
 	}
+	if ok, msg := c.Execute("id", "prozesse"); ok || !strings.Contains(msg, "nicht eingerichtet") {
+		t.Fatalf("ohne Prozessliste: ok=%v %q", ok, msg)
+	}
+	c.Prozesse = func() (bool, string) { return true, "Chromium ×3: 400 MB, 30 %" }
+	if ok, msg := c.Execute("id", "prozesse"); !ok || msg != "Chromium ×3: 400 MB, 30 %" {
+		t.Fatalf("Prozesse: ok=%v %q", ok, msg)
+	}
 	gemerkt := false
 	c.BeforeReboot = func() { gemerkt = true }
 	if ok, _ := c.Execute("id", "neu_starten"); !ok || !gemerkt {

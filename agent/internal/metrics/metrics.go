@@ -43,6 +43,8 @@ type Values struct {
 	Hardware   any `json:"hardware,omitempty"`
 	Sync       any `json:"sync,omitempty"`
 	Wiedergabe any `json:"wiedergabe,omitempty"`
+	// From agent 0.81.0: the largest programs, once, after memory or CPU stayed high.
+	Prozesse string `json:"prozesse,omitempty"`
 }
 
 // Reader knows where to look; the roots can be replaced in tests.
