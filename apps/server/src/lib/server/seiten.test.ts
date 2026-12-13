@@ -31,9 +31,9 @@ describe('seitenKuerzel', () => {
 });
 
 describe('zonenAusFormular', () => {
-  it('liest Medium, Text, Baustein und Fußleiste aus den Feldern z{i}_…', () => {
+  it('liest Medium, Text und Baustein aus den Feldern z{i}_…', () => {
     const z = zonenAusFormular(
-      'seite_fuss',
+      'seite',
       formular({
         z0_art: 'medium',
         z0_medium: M,
@@ -42,47 +42,26 @@ describe('zonenAusFormular', () => {
         z1_produktion: '',
         z1_spielstaette: 'Spielstätte A',
         z1_kartenstatus: 'ja',
-        z2_uhr: 'ja',
-        z2_logo: 'ja',
       }),
     );
-    const s = pruefen('seite_fuss', z);
+    const s = pruefen('seite', z);
     expect(s.success).toBe(true);
     expect(s.data!.zonen).toEqual([
       { art: 'medium', medium: M },
-      {
-        ...leererBaustein('termine'),
-        spielstaette: 'Spielstätte A',
-      },
-      {
-        art: 'fuss',
-        vorstellung: false,
-        uhr: true,
-        adresse: false,
-        logo: true,
-        verteilung: 'links',
-      },
+      { ...leererBaustein('termine'), spielstaette: 'Spielstätte A' },
     ]);
     // alignment (from 0.86.0)
     const a = pruefen(
-      'fuss',
+      'vollbild',
       zonenAusFormular(
-        'fuss',
-        formular({
-          z0_art: 'text',
-          z0_titel: 'T',
-          z0_ausrichtung: 'mitte',
-          z0_senkrecht: 'unten',
-          z1_uhr: 'ja',
-          z1_verteilung: 'verteilt',
-        }),
+        'vollbild',
+        formular({ z0_art: 'text', z0_titel: 'T', z0_ausrichtung: 'mitte', z0_senkrecht: 'unten' }),
       ),
     );
     expect(a.data!.zonen[0]).toMatchObject({ ausrichtung: 'mitte', senkrecht: 'unten' });
-    expect(a.data!.zonen[1]).toMatchObject({ verteilung: 'verteilt' });
     const falsch = pruefen(
-      'fuss',
-      zonenAusFormular('fuss', formular({ z0_titel: 'T', z0_ausrichtung: 'block', z1_uhr: 'ja' })),
+      'vollbild',
+      zonenAusFormular('vollbild', formular({ z0_titel: 'T', z0_ausrichtung: 'block' })),
     );
     expect(falsch.success).toBe(false);
   });
@@ -105,23 +84,15 @@ describe('zonenAusFormular', () => {
 });
 
 describe('seiteSchema', () => {
-  it('verlangt Titel, Produktion, Inhalt der Fußleiste und erlaubte Dauer', () => {
+  it('verlangt Titel, Produktion und erlaubte Dauer; Fuß-Raster gibt es nicht mehr', () => {
     const fehler = (r: ReturnType<typeof pruefen>) => r.error?.issues[0]?.message;
     expect(fehler(pruefen('vollbild', [leereZone('haupt')]))).toBe('Gib einen Titel ein.');
     expect(fehler(pruefen('vollbild', [leererBaustein('produktion')]))).toBe(
       'Wähle eine Produktion.',
     );
-    expect(
-      fehler(
-        pruefen('fuss', [
-          { ...leererBaustein('woche') },
-          { art: 'fuss', vorstellung: false, uhr: false, adresse: false, logo: false },
-        ]),
-      ),
-    ).toBe('Wähle mindestens einen Inhalt für die Fußleiste.');
-    expect(fehler(pruefen('fuss', [leererBaustein('woche'), leererBaustein('woche')]))).toBe(
-      'Die Fußleiste nimmt nur kleine Bausteine auf.',
-    );
+    // from 0.88.0 the foot strip belongs to the playlist
+    expect(pruefen('fuss', [leereZone(), leereZone()]).success).toBe(false);
+    expect(pruefen('seite_fuss', [leereZone(), leereZone(), leereZone()]).success).toBe(false);
     expect(fehler(pruefen('halb', [leererBaustein('woche')]))).toBe(
       'Die Zonen passen nicht zum Raster.',
     );
@@ -147,10 +118,7 @@ describe('zonenSpeicherform und zonenLesen', () => {
   });
 
   it('ersetzt Kaputtes und Fehlendes durch leere Zonen', () => {
-    expect(zonenLesen('fuss', [{ art: 'kaputt' }])).toEqual([
-      leereZone('haupt'),
-      leereZone('fuss'),
-    ]);
+    expect(zonenLesen('seite', [{ art: 'kaputt' }])).toEqual([leereZone(), leereZone()]);
     expect(zonenLesen('vollbild', null)).toEqual([leereZone('haupt')]);
   });
 });
@@ -159,21 +127,10 @@ describe('zonenText', () => {
   it('beschreibt die Zonen kurz', () => {
     expect(
       zonenText(
-        [
-          { art: 'medium', medium: M },
-          leererBaustein('premiere'),
-          {
-            art: 'fuss',
-            vorstellung: true,
-            uhr: true,
-            adresse: false,
-            logo: false,
-            verteilung: 'links',
-          },
-        ],
+        [{ art: 'medium', medium: M }, leererBaustein('premiere')],
         new Map([[M, 'Plakat']]),
       ),
-    ).toBe('Plakat · Nächste Premiere · Fuß: nächste Vorstellung, Uhr');
+    ).toBe('Plakat · Nächste Premiere');
   });
 });
 
@@ -210,8 +167,8 @@ describe('seiteLesen und seiteFuerVorschau', () => {
 
   it('andere Probleme bleiben Fehler', () => {
     const g = seiteFuerVorschau(
-      form({ name: 'S', raster: 'fuss', dauer_s: '10', z0_titel: 'A', z1_art: 'fuss' }),
+      form({ name: 'S', raster: 'vollbild', dauer_s: '1', z0_titel: 'A' }),
     );
-    expect(g).toMatchObject({ ok: false, feld: 'zone1' });
+    expect(g).toMatchObject({ ok: false, feld: 'dauer_s' });
   });
 });

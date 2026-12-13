@@ -34,9 +34,9 @@ const inB = <T>(fn: Parameters<typeof withContext<T>>[2]) =>
 
 const text = (titel: string): SeiteEingabe => ({
   name: titel,
-  raster: 'fuss',
+  raster: 'vollbild',
   dauer_s: 12,
-  zonen: [{ ...leereZone('haupt'), titel } as SeitenZone, leereZone('fuss')],
+  zonen: [{ ...leereZone('haupt'), titel } as SeitenZone],
 });
 
 beforeAll(async () => {

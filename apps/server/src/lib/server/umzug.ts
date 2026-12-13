@@ -194,9 +194,15 @@ async function freierName(c: PoolClient, ziel: string, name: string, max: number
 async function playlistKopieren(c: PoolClient, l: Lauf, id: string): Promise<string> {
   const p = await c.query<{ name: string }>('SELECT name FROM playlists WHERE id = $1', [id]);
   const name = await freierName(c, l.ziel, p.rows[0]!.name, 80);
-  const neu = (await zeilenKopieren(c, 'playlists', 'id', id, { ...neuAngelegt(l), name })).get(
-    id,
-  )!;
+  // the foot strip belongs to the old area (from 0.88.0): the copy starts without one
+  const neu = (
+    await zeilenKopieren(c, 'playlists', 'id', id, {
+      ...neuAngelegt(l),
+      name,
+      fussleiste_id: null,
+      fussleiste_pruefen: false,
+    })
+  ).get(id)!;
   const pf = await c.query<{ folie_id: string; position: number }>(
     'SELECT folie_id, position FROM playlist_folien WHERE playlist_id = $1 ORDER BY position',
     [id],

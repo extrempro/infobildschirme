@@ -20,6 +20,7 @@ import {
   type WegweiserBestand,
 } from './wegweiser.ts';
 import {
+  FUSS_INHALTE,
   kampagnenPlaetze,
   kanonisch,
   letzterTag,
@@ -30,6 +31,7 @@ import {
   type Darstellung as ManifestDarstellung,
   LAYOUT_VOLLBILD,
   type FokusFolie,
+  type FussInhalt,
   type Folie,
   type ManifestKampagne,
   type Manifest,
@@ -114,6 +116,18 @@ interface PlaylistZeile {
   ausrichtung: 'quer' | 'hoch' | 'beides';
   /** Area of the playlist (from 0.61.0); missing = the screen's area. */
   bereich_id?: string;
+  /** Places of its foot strip (from 0.88.0); null = none. */
+  fuss_plaetze?: unknown;
+}
+
+/** Places of a stored foot strip; null when broken (then the playlist plays without). */
+function fussPlaetze(roh: unknown): [FussInhalt, FussInhalt, FussInhalt] | null {
+  return Array.isArray(roh) &&
+    roh.length === 3 &&
+    roh.every((x) => (FUSS_INHALTE as readonly unknown[]).includes(x)) &&
+    roh.some((x) => x !== 'leer')
+    ? (roh as [FussInhalt, FussInhalt, FussInhalt])
+    : null;
 }
 
 /** Another area sharing a screen (from 0.61.0). */
@@ -335,7 +349,9 @@ export async function bestandLaden(
     ]),
   ];
   const playlists = await pool.query<PlaylistZeile>(
-    'SELECT id, name, ausrichtung, bereich_id FROM playlists WHERE id = ANY ($1::uuid[]) ORDER BY id',
+    `SELECT p.id, p.name, p.ausrichtung, p.bereich_id, f.plaetze AS fuss_plaetze
+       FROM playlists p LEFT JOIN fussleisten f ON f.id = p.fussleiste_id
+      WHERE p.id = ANY ($1::uuid[]) ORDER BY p.id`,
     [ids],
   );
   const funktionen = Object.fromEntries(
@@ -888,6 +904,8 @@ export const AB_VERSION = {
   spielstaetten: [0, 73, 0],
   /** Notes of the staff (from 0.76.0) */
   hinweise: [0, 76, 0],
+  /** Foot strips under all slides of a playlist (from 0.88.0) */
+  fussleisten: [0, 88, 0],
   /** Alignment of text zones and notes, arrangement of the foot strip (from 0.86.0) */
   ausrichtung: [0, 86, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
@@ -1106,10 +1124,13 @@ export function manifestFuer(
       const folien = passt
         ? [...medien, ...vorlagen, ...seiten].sort((x, y) => x[0] - y[0]).map(([, f]) => f)
         : [];
+      // Foot strip under all slides (from 0.88.0); older players play without it.
+      const plaetze = kann.fussleisten ? fussPlaetze(p.fuss_plaetze) : null;
       return {
         id: p.id,
         name: p.name,
         folien: standard.has(p.id) ? mitKampagnen(p.id, folien, kampagnen) : folien,
+        ...(plaetze ? { fuss: { plaetze } } : {}),
       };
     });
   for (const k of kampagnen) {
@@ -1128,6 +1149,7 @@ export function manifestFuer(
   // The look comes with template slides; with a logo from the Verwaltung for every
   // player that can show it (also the fallback screen uses it).
   const mitLogo = kann.logo && !!bestand.darstellung?.logo;
+  const mitFussAdresse = playlists.some((p) => p.fuss?.plaetze.includes('adresse'));
   const wegweiser =
     kann.wegweiser && b.wegweiser_id && bestand.wegweiser && kannBereich(b.bereich_id, 'wegweiser')
       ? wegweiserFuer(b.wegweiser_id, b.id, bestand.wegweiser)
@@ -1148,7 +1170,7 @@ export function manifestFuer(
           spielstaetten: b.abschalt_spielstaetten,
         });
   const darstellung =
-    kann.darstellung && (spielplan || mitLogo || wegweiser)
+    kann.darstellung && (spielplan || mitLogo || wegweiser || mitFussAdresse)
       ? darstellungFuer(bestand.darstellung, dateien, kann.qr, kann.logo)
       : null;
   // Image update (spec 6.6): the highest version released for the screen's ring. The
@@ -1470,14 +1492,16 @@ function spielplanFuer(
     ...zusatz,
   ] as Exclude<VorlageFolie, { vorlage: 'hinweis' }>[];
   const seiten = playlists.flatMap((p) => p.folien).filter((f) => f.art === 'seite');
-  if (vorlagen.length === 0 && !seiten.some(seiteBrauchtSpielplan)) return null;
+  // the next performance in a foot strip needs the dates too (from 0.88.0)
+  const fussVorstellung = playlists.some((p) => p.fuss?.plaetze.includes('vorstellung'));
+  if (vorlagen.length === 0 && !seiten.some(seiteBrauchtSpielplan) && !fussVorstellung) return null;
   // Performances some slide of this screen shows (from 0.73.0 each slide names its venues
   // and divisions; a page filters per zone in the player, so it takes all).
   const sparteVon = new Map((sp?.produktionen ?? []).map((p) => [p.id, p.sparte]));
   const imFilter = (t: TerminZeile, orte?: string[], sparten?: string[]) =>
     (!orte?.length || (!!t.spielstaette && orte.includes(t.spielstaette))) &&
     (!sparten?.length || sparten.includes(t.sparte ?? sparteVon.get(t.produktion) ?? ''));
-  const alle = seiten.some(seiteBrauchtSpielplan);
+  const alle = seiten.some(seiteBrauchtSpielplan) || fussVorstellung;
   const gezeigt = (t: TerminZeile) =>
     alle ||
     vorlagen.some((f) =>

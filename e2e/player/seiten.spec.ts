@@ -80,13 +80,13 @@ test.describe('Seiten', () => {
     ausrichtung = info.project.name as Ausrichtung;
   });
 
-  test('Haupt + Seite + Fuß: Bild, Termine und Fußleiste; hochkant untereinander', async ({
+  test('Haupt + Seite: Bild und Termine nebeneinander, hochkant untereinander', async ({
     page,
   }) => {
     const z = await agent(page, ausrichtung);
     const m = manifest(ausrichtung, []);
     m.playlists[0]!.folien = [
-      seite(1, 'seite_fuss', [
+      seite(1, 'seite', [
         { art: 'medium', medium: 'bild', datei: m.dateien[0]!.sha256 },
         {
           art: 'baustein',
@@ -96,7 +96,6 @@ test.describe('Seiten', () => {
           produktion: null,
           kartenstatus: true,
         },
-        { art: 'fuss', vorstellung: true, uhr: true, adresse: false, logo: false },
       ]),
     ];
     await starten(page, z, m);
@@ -105,13 +104,11 @@ test.describe('Seiten', () => {
     const liste = page.getByTestId('baustein-termine');
     await expect(liste).toContainText('Produktion Y');
     await expect(liste).toContainText('Ausverkauft');
-    await expect(page.getByTestId('fuss-uhr')).toContainText('10:00');
-    await expect(page.getByTestId('fuss-vorstellung')).toContainText('Heute 18:00');
-    await expect(page.getByTestId('fuss-vorstellung')).toContainText('Produktion Y');
+    // without a foot strip of the playlist the page has the whole screen
+    await expect(page.getByTestId('fussleiste')).toHaveCount(0);
 
     const haupt = await box(page, 'zone-haupt');
     const neben = await box(page, 'zone-seite');
-    const fuss = await box(page, 'zone-fuss');
     if (ausrichtung === 'quer') {
       expect(neben.x).toBeGreaterThan(haupt.x + haupt.width - 2);
       expect(Math.abs(neben.y - haupt.y)).toBeLessThan(2);
@@ -119,8 +116,46 @@ test.describe('Seiten', () => {
       expect(neben.y).toBeGreaterThan(haupt.y + haupt.height - 2);
       expect(Math.abs(neben.x - haupt.x)).toBeLessThan(2);
     }
-    expect(fuss.y).toBeGreaterThan(neben.y + neben.height - 2);
     await expectNoSeriousA11yViolations(page);
+  });
+
+  test('Fußleiste der Playlist: unter allen Folien, bleibt beim Wechsel, Vorstellung nie leer (0.88.0)', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung, [
+      // shows production Y: the foot names the next other performance
+      seite(9, 'vollbild', [{ art: 'baustein', baustein: 'produktion', produktion: Y }]),
+      // lists today: the foot names the next one after today
+      seite(10, 'vollbild', [
+        { art: 'baustein', baustein: 'heute', spielstaette: null, leer: 'hinweis' },
+      ]),
+    ]);
+    m.playlists[0]!.fuss = { plaetze: ['logo', 'vorstellung', 'uhr'] };
+    await starten(page, z, m);
+    const fuss = page.getByTestId('fussleiste');
+    await expect(fuss).toBeVisible();
+    await expect(page.getByTestId('fussleiste-uhr')).toContainText('10:00');
+    const vorstellung = page.getByTestId('fussleiste-vorstellung');
+    await expect(vorstellung).toContainText('Heute 19:30');
+    await expect(vorstellung).toContainText('Produktion X');
+    await expect(fuss.locator('[data-platz="mitte"]')).toHaveAttribute(
+      'data-inhalt',
+      'vorstellung',
+    );
+    // the slides play above the strip, nothing overlaps
+    const buehne = await box(page, 'wiedergabe');
+    const leiste = await box(page, 'fussleiste');
+    expect(buehne.y + buehne.height).toBeLessThanOrEqual(leiste.y + 1);
+    expect(leiste.width).toBeGreaterThan(buehne.width - 2);
+    await expectNoSeriousA11yViolations(page);
+
+    // the strip stays during the change (same element), its content follows the slide
+    await fuss.evaluate((el) => el.setAttribute('data-merker', '1'));
+    await page.clock.runFor(21_000);
+    await expect(page.getByTestId('vorlage-heute')).toBeVisible();
+    await expect(vorstellung).toContainText('Sa 16.1. 19:00');
+    await expect(fuss).toHaveAttribute('data-merker', '1');
   });
 
   test('Halb / halb: Produktion und nächste Premiere mit Tagen', async ({ page }) => {
@@ -170,24 +205,14 @@ test.describe('Seiten', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
-  test('Ausrichtung von Text und Fußleiste; Vorstellung fehlt bei gleicher Produktion (0.86.0)', async ({
-    page,
-  }) => {
+  test('Ausrichtung von Text (0.86.0)', async ({ page }) => {
     const z = await agent(page, ausrichtung);
     await starten(
       page,
       z,
       manifest(ausrichtung, [
-        seite(7, 'fuss', [
+        seite(7, 'vollbild', [
           { ...text('Garderobe im Erdgeschoss'), ausrichtung: 'mitte', senkrecht: 'unten' },
-          {
-            art: 'fuss',
-            vorstellung: true,
-            uhr: true,
-            adresse: false,
-            logo: false,
-            verteilung: 'mitte',
-          },
         ]),
       ]),
     );
@@ -198,21 +223,7 @@ test.describe('Seiten', () => {
     const zone = await box(page, 'zone-haupt');
     const titel = await t.getByRole('heading').boundingBox();
     expect(titel!.y + titel!.height).toBeGreaterThan(zone.y + zone.height * 0.6);
-    const fuss = page.getByTestId('seite-fuss');
-    await expect(fuss).toHaveCSS('justify-content', 'center');
-    await expect(page.getByTestId('fuss-vorstellung')).toContainText('Produktion Y');
     await expectNoSeriousA11yViolations(page);
-
-    // the production of today's performance is on the page: the foot leaves it out
-    z.manifest = manifest(ausrichtung, [
-      seite(8, 'fuss', [
-        { art: 'baustein', baustein: 'produktion', produktion: Y },
-        { art: 'fuss', vorstellung: true, uhr: true, adresse: false, logo: false },
-      ]),
-    ]);
-    await page.goto('/');
-    await expect(page.getByTestId('fuss-uhr')).toBeVisible();
-    await expect(page.getByTestId('fuss-vorstellung')).toHaveCount(0);
   });
 
   test('Heute im Vollbild wie bisher; „überspringen“ lässt die leere Seite aus', async ({

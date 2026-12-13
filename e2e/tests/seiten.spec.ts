@@ -22,7 +22,9 @@ test.describe('Seiten', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Neue Seite' })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
     await page.getByLabel('Name', { exact: true }).fill(name);
-    await page.getByRole('radio', { name: 'Haupt + Seite + Fuß' }).check();
+    await page.getByRole('radio', { name: 'Haupt + Seite', exact: true }).check();
+    // pages have no foot zone any more (from 0.88.0: the foot strip belongs to the playlist)
+    await expect(page.getByRole('radio', { name: /Fuß/ })).toHaveCount(0);
     const haupt = page.getByTestId('zone-haupt');
     await haupt.getByLabel('Titel').fill('Garderobe im Erdgeschoss');
     await haupt.getByLabel('Oberzeile (optional)').fill('Hinweis');
@@ -70,25 +72,9 @@ test.describe('Seiten', () => {
     await expect(seite.getByRole('alert')).toHaveText('Wähle eine Produktion.');
     await expectNoSeriousA11yViolations(page);
 
-    // the week instead, and an empty foot is refused
+    // the week instead
     await seite.getByRole('combobox', { name: 'Baustein' }).selectOption({ label: 'Woche' });
     await seite.getByRole('combobox', { name: 'Woche' }).selectOption({ label: 'Nächste Woche' });
-    const fuss = page.getByTestId('zone-fuss');
-    await fuss.getByRole('button', { name: /Fußleiste/ }).click();
-    await fuss.getByLabel('Uhr und Datum').uncheck();
-    await fuss.getByLabel('Logo').uncheck();
-    // other problems: the preview keeps the last complete state
-    await expect(page.getByTestId('vorschau-stand')).toHaveText(/Letzter vollständiger Stand/);
-    await page.getByRole('button', { name: 'Seite anlegen' }).click();
-    await expect(fuss.getByRole('alert')).toHaveText(
-      'Wähle mindestens einen Inhalt für die Fußleiste.',
-    );
-    await fuss.getByLabel('Nächste Vorstellung').check();
-    // the week lists today's performance already: the foot leaves it out and says so
-    await expect(fuss).toContainText('steht schon in „Woche“ und wird hier weggelassen');
-    const anordnung = fuss.getByRole('group', { name: 'Anordnung' });
-    await expect(anordnung.getByRole('radio', { name: 'Verteilt' })).toBeChecked();
-    await anordnung.getByRole('radio', { name: 'Mitte' }).check();
     await expectNoSeriousA11yViolations(page);
     await page.getByRole('button', { name: 'Seite anlegen' }).click();
 
@@ -114,30 +100,21 @@ test.describe('Seiten', () => {
     // the main zone is closed: its fields are hidden, but still there
     await expect(page.locator('input[name="z0_ausrichtung"][value="rechts"]')).toBeChecked();
     await expect(page.locator('input[name="z0_senkrecht"][value="oben"]')).toBeChecked();
-    await page.getByRole('button', { name: /Fußleiste.*Nächste Vorstellung/ }).click();
-    await expect(page.getByTestId('zone-fuss').getByLabel('Nächste Vorstellung')).toBeChecked();
-    await expect(page.getByTestId('zone-fuss').getByLabel('Logo')).not.toBeChecked();
-    await expect(
-      page
-        .getByTestId('zone-fuss')
-        .getByRole('group', { name: 'Anordnung' })
-        .getByRole('radio', { name: 'Mitte' }),
-    ).toBeChecked();
 
     // portrait in full size
     await page.getByRole('radio', { name: 'Hoch', exact: true }).check();
     const hoch = page.frameLocator('iframe[title="Live-Vorschau von Entwurf, hoch"]');
     await expect(hoch.getByTestId('folie-seite')).toBeVisible({ timeout: 20_000 });
-    await expect(hoch.getByTestId('seite-fuss')).toBeVisible();
+    await expect(hoch.getByTestId('zone-seite')).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
     // list
     await page.goto('/inhalte/seiten');
     const zeile = page.getByRole('row', { name: new RegExp(name) });
-    await expect(zeile).toContainText('Haupt + Seite + Fuß');
+    await expect(zeile).toContainText('Haupt + Seite');
     await expect(zeile).toContainText('Nicht verwendet');
     // the whole row opens the page, not only its name (from 0.56.0)
-    await zeile.getByText('Haupt + Seite + Fuß').click();
+    await zeile.getByText('Haupt + Seite', { exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await page.goBack();
 

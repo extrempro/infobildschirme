@@ -29,6 +29,7 @@ describe('Navigation', () => {
       'Seiten',
       'Wegweiser',
       'Playlists',
+      'Fußleisten',
       'Hinweise',
       'Vorlagen',
       'Kampagnen',

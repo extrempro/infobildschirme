@@ -1,0 +1,89 @@
+<script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
+  import { zeilenLinks } from '#lib/zeilen.ts';
+  import { afterNavigate } from '$app/navigation';
+  import { page } from '$app/state';
+  import { toast } from '#lib/toast.svelte.ts';
+  import type { PageData } from './$types';
+
+  let { data }: { data: PageData } = $props();
+
+  afterNavigate(() => {
+    if (page.url.searchParams.has('geloescht')) toast.show('Fußleiste gelöscht.');
+  });
+</script>
+
+<svelte:head>
+  <title>Fußleisten – Inhalte – Infobildschirme</title>
+</svelte:head>
+
+<div class="kopfzeile">
+  <h1>Fußleisten</h1>
+  {#if data.darfAnlegen}
+    <div class="sg-titel-knoepfe">
+      <a class="sg-btn sg-btn--primary" href="/inhalte/fussleisten/neu">
+        <Icon fuer="Fußleiste anlegen" />Fußleiste anlegen
+      </a>
+    </div>
+  {/if}
+</div>
+<p class="einleitung">
+  Eine Fußleiste steht unter allen Folien einer Playlist und bleibt beim Folienwechsel stehen. Du
+  legst sie einmal an und wählst sie an den Playlists; eine Änderung wirkt überall, wo sie läuft.
+</p>
+
+{#if data.leisten.length === 0}
+  <div class="sg-notice sg-notice--info"><span>Noch keine Fußleisten.</span></div>
+{:else}
+  <div class="tabelle-rahmen">
+    <table use:zeilenLinks>
+      <caption class="vh">Fußleisten mit Plätzen und Verwendung</caption>
+      <thead>
+        <tr>
+          <th scope="col">Fußleiste</th>
+          <th scope="col">Plätze</th>
+          <th scope="col">Verwendet</th>
+          {#if data.mehrereBereiche}<th scope="col">Bereich</th>{/if}
+        </tr>
+      </thead>
+      <tbody>
+        {#each data.leisten as f (f.id)}
+          <tr>
+            <th scope="row">
+              <a href={`/inhalte/fussleisten/${f.id}`}>{f.name}</a>
+              <span class="sg-meta block">{f.kuerzel}</span>
+            </th>
+            <td data-label="Plätze">{f.plaetze}</td>
+            <td data-label="Verwendet">
+              {#if f.playlists.length === 0}
+                <span class="sg-chip sg-chip--idle">Nicht verwendet</span>
+              {:else}
+                {f.playlists.join(', ')}
+              {/if}
+            </td>
+            {#if data.mehrereBereiche}<td data-label="Bereich">{f.bereich}</td>{/if}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+{/if}
+
+<style>
+  .kopfzeile {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .kopfzeile h1 {
+    margin: 0;
+  }
+  .einleitung {
+    margin: var(--space-2) 0 var(--space-4);
+    color: var(--ink-secondary);
+  }
+  .block {
+    display: block;
+  }
+</style>
