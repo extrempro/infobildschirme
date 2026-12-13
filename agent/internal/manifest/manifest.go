@@ -50,11 +50,11 @@ type Content struct {
 			Art string `json:"art"`
 			// Datei is empty for template slides (art "vorlage"); they draw on Spielplan.
 			Datei string `json:"datei"`
-			// Kampagne names the campaign of a campaign slide (art "kampagne", from 0.38.0).
+			// Kampagne names the campaign of a campaign slide (art "kampagne").
 			Kampagne string `json:"kampagne"`
 		} `json:"folien"`
 	} `json:"playlists"`
-	// Kampagnen are the campaigns with places in the playlists (spec 7.5, from 0.38.0); the
+	// Kampagnen are the campaigns with places in the playlists (spec 7.5); the
 	// agent only checks their file references, the player UI decides when they play.
 	Kampagnen []struct {
 		ID     string `json:"id"`

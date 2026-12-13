@@ -76,7 +76,7 @@ export async function mediumUmrechnen(
         [v.sha256, v.mime, v.groesse, v.breite, v.hoehe, v.dauer_ms],
       );
     }
-    // from 0.85.0: size and length of the original for the detail page
+    // size and length of the original for the detail page
     await client.query(
       `UPDATE dateien SET breite = $2, hoehe = $3, dauer_ms = $4
         WHERE sha256 = $1 AND breite IS NULL`,

@@ -103,7 +103,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   if (!p) error(404, 'Diese Playlist gibt es nicht.');
   return {
     umzug: await umzugDaten(a, 'playlist', p.id, p.bereich_id),
-    // foot strips of the playlist's area (from 0.88.0)
+    // foot strips of the playlist's area
     fussleisten: fussleisten
       .filter((f) => f.bereich_id === p.bereich_id)
       .map((f) => ({ id: f.id, name: f.name, plaetze: inhaltText(f) })),
@@ -152,9 +152,9 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       })),
       eintraege: p.eintraege,
     },
-    // functions of the playlist's area (from 0.61.0): only these can be added
+    // functions of the playlist's area: only these can be added
     funktionen: a.zugriff.bereiche.find((b) => b.id === p.bereich_id)?.funktionen ?? [],
-    // screens of other areas on which this playlist also runs (from 0.61.0)
+    // screens of other areas on which this playlist also runs
     mitnutzung: mitnutzung.map((m) => ({
       ...m,
       text: `${tageText(m.tage)} ${m.von}–${m.bis}, jede ${m.haeufigkeit}. Folie`,
@@ -224,9 +224,9 @@ export const actions: Actions = {
           ausrichtung: z.enum(AUSRICHTUNGEN, 'Wähle eine Ausrichtung.'),
         })
         .parse(Object.fromEntries(form));
-      // the box exists only with the function „Hinweise“ (from 0.76.0)
+      // the box exists only with the function „Hinweise“
       const hinweise = form.has('hinweise_feld') ? form.get('hinweise') === 'on' : undefined;
-      // the foot strip (from 0.88.0): empty = none
+      // the foot strip: empty = none
       const fuss = form.has('fussleiste_feld') ? String(form.get('fussleiste') ?? '') : undefined;
       if (fuss) z.uuid('Wähle eine Fußleiste.').parse(fuss);
       await mitInhaltsKontext(a, async (c) => {
@@ -244,7 +244,7 @@ export const actions: Actions = {
       return 'Gespeichert.';
     }),
 
-  // Media and pages, several at once, at the end or after a slide (from 0.91.0).
+  // Media and pages, several at once, at the end or after a slide.
   hinzufuegen: (event) =>
     aktion(event, async (a, form) => {
       // in the order they were picked: „medium:<id>“ or „seite:<id>“
@@ -275,7 +275,7 @@ export const actions: Actions = {
       return n === 1 ? 'Folie hinzugefügt.' : `${n} Folien hinzugefügt.`;
     }),
 
-  // Order and display times together (from 0.91.0: one „Speichern“).
+  // Order and display times together (one „Speichern“).
   ordnen: (event) =>
     aktion(event, async (a, form) => {
       const reihenfolge = String(form.get('reihenfolge') ?? '')
@@ -318,7 +318,7 @@ export const actions: Actions = {
     }
     redirect(303, '/inhalte/playlists?geloescht=1');
   },
-  // In anderen Bereich (from 0.75.0, IT only)
+  // In anderen Bereich (IT only)
   bereichKopieren: (event) => umzugAktion(event, 'playlist', id(event.params), 'kopieren'),
   bereichVerschieben: (event) => umzugAktion(event, 'playlist', id(event.params), 'verschieben'),
 };

@@ -50,7 +50,7 @@ describe('zonenAusFormular', () => {
       { art: 'medium', medium: M },
       { ...leererBaustein('termine'), spielstaette: 'Spielstätte A' },
     ]);
-    // alignment (from 0.86.0)
+    // alignment
     const a = pruefen(
       'vollbild',
       zonenAusFormular(
@@ -90,7 +90,7 @@ describe('seiteSchema', () => {
     expect(fehler(pruefen('vollbild', [leererBaustein('produktion')]))).toBe(
       'Wähle eine Produktion.',
     );
-    // from 0.88.0 the foot strip belongs to the playlist
+    // no foot grids: the foot strip belongs to the playlist
     expect(pruefen('fuss', [leereZone(), leereZone()]).success).toBe(false);
     expect(pruefen('seite_fuss', [leereZone(), leereZone(), leereZone()]).success).toBe(false);
     expect(fehler(pruefen('halb', [leererBaustein('woche')]))).toBe(

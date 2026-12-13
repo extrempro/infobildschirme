@@ -1,4 +1,4 @@
-// Data of the slide „Seite“ (from 0.54.0): live blocks from the performance snapshot of the
+// Data of the slide „Seite“: live blocks from the performance snapshot of the
 // manifest, worked out at the current moment – also offline. Pure functions.
 import type {
   BausteinZone,
@@ -188,7 +188,7 @@ export function premiereDaten(m: Manifest, z: Premiere, jetzt: Date): PremiereDa
 export function naechsteHeute(
   m: Manifest,
   jetzt: Date,
-  /** From 0.86.0: productions another zone of the page shows – their performance is left out. */
+  /** productions another zone of the page shows – their performance is left out. */
   ohne: readonly string[] = [],
 ): ListenTermin | null {
   const heute = iso(jetzt, m.bildschirm.zeitzone);

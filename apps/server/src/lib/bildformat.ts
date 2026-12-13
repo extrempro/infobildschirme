@@ -1,4 +1,4 @@
-// Screen format as icon and word (from 0.87.0, decision 12/2026): one icon pair for the whole
+// Screen format as icon and word (decision 12/2026): one icon pair for the whole
 // administration; short words next to it, the full name for screen readers and tooltips. In
 // sentences the word stays without an icon.
 import type { IconName } from './icons.ts';

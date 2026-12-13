@@ -41,7 +41,7 @@ describe('Heartbeat mit Netz und Wiedergabe', () => {
   });
 });
 
-describe('Heartbeat mit Start, Uhr und HDMI (ab 0.69.0)', () => {
+describe('Heartbeat mit Start, Uhr und HDMI', () => {
   it('nimmt gültige Angaben an', () => {
     const n = parseEingehend(
       hb({
@@ -62,7 +62,7 @@ describe('Heartbeat mit Start, Uhr und HDMI (ab 0.69.0)', () => {
   });
 });
 
-describe('Heartbeat mit Gesundheit (ab 0.70.0)', () => {
+describe('Heartbeat mit Gesundheit', () => {
   it('nimmt Gesundheit, Folienwechsel und neue Startgründe an', () => {
     const n = parseEingehend(
       hb({
@@ -99,7 +99,7 @@ describe('Heartbeat mit Gesundheit (ab 0.70.0)', () => {
   });
 });
 
-describe('Heartbeat mit Verbindung, Hardware und Sync (ab 0.71.0)', () => {
+describe('Heartbeat mit Verbindung, Hardware und Sync', () => {
   const gut = {
     verbindung: { abbrueche_24h: 2, dns_ok: true, dns_ms: 12, wlan_kanal: 36, wlan_mhz: 5180 },
     hardware: {

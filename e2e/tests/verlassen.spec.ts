@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
 import { ssoLogin } from './helpers.ts';
 
-// Feedback and protection against leaving (from 0.56.0): a failed save says so in a toast and
+// Feedback and protection against leaving: a failed save says so in a toast and
 // moves the focus to the field; unsaved changes ask before the page is left.
 test.describe('Rückmeldung und Verlassen', () => {
   test('Fehler als Toast mit Fokus; Verlassen fragt bei Änderungen', async ({ page }) => {

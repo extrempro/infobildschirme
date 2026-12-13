@@ -129,7 +129,7 @@ a {
   flex: 1 1 200px;
 }
 
-/* Text areas grow downwards only and never past their column (from 0.87.0). */
+/* Text areas grow downwards only and never past their column. */
 textarea.sg-field__input {
   resize: vertical;
   max-width: 100%;
@@ -208,8 +208,8 @@ tbody th {
   }
 }
 
-/* Whole rows clickable (use:zeilenLinks, from 0.56.0) */
-/* Whole cards clickable (from 0.74.1, lib/zeilen.ts kartenLinks). */
+/* Whole rows clickable (use:zeilenLinks) */
+/* Whole cards clickable (lib/zeilen.ts kartenLinks). */
 .karten-klick [data-karte]:has(a[data-karten-link]) {
   cursor: pointer;
 }

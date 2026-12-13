@@ -64,13 +64,13 @@ export interface BildschirmZeile {
   abschalt_bis: string | null;
   abschalt_wochenende: boolean;
   abschalt_verlaengern: boolean;
-  /** Venues whose performances extend the shutdown time (from 0.73.0; empty = none). */
+  /** Venues whose performances extend the shutdown time (empty = none). */
   abschalt_spielstaetten: string[];
   /** Admission in minutes before a performance (setting of the area). */
   einlass_minuten: number;
   /** Ring for image updates (0 staging, 1 pilot, 2 all). */
   update_ring: number;
-  /** Wayfinding view shown all the time (from 0.57.0); null = playlists by schedule. */
+  /** Wayfinding view shown all the time; null = playlists by schedule. */
   wegweiser_id?: string | null;
 }
 
@@ -86,7 +86,7 @@ export interface EintragZeile {
   datum: string | null;
   gueltig_ab: string | null;
   gueltig_bis: string | null;
-  /** Entries „Bei Vorstellung“: venues that count (from 0.73.0; empty = none). */
+  /** Entries „Bei Vorstellung“: venues that count (empty = none). */
   spielstaetten?: string[];
 }
 
@@ -114,11 +114,11 @@ interface PlaylistZeile {
   id: string;
   name: string;
   ausrichtung: 'quer' | 'hoch' | 'beides';
-  /** Area of the playlist (from 0.61.0); missing = the screen's area. */
+  /** Area of the playlist; missing = the screen's area. */
   bereich_id?: string;
-  /** Places of its foot strip (from 0.88.0); null = none. */
+  /** Places of its foot strip; null = none. */
   fuss_plaetze?: unknown;
-  /** Texts of the foot strip (from 0.89.0) */
+  /** Texts of the foot strip */
   fuss_aufteilung?: string | null;
   fuss_texte?: unknown;
   fuss_takt_s?: number | null;
@@ -159,7 +159,7 @@ export function fussFuer(p: PlaylistZeile): Fussleiste | null {
   };
 }
 
-/** Another area sharing a screen (from 0.61.0). */
+/** Another area sharing a screen. */
 export interface MitnutzungBestand {
   id: string;
   bildschirm_id: string;
@@ -207,7 +207,7 @@ interface TerminZeile {
   terminart: string | null;
   /** Day of the performance counted from today (0 = today, Europe/Berlin). */
   tag: number;
-  /** For the „Monatsspielplan“ (from 0.40.0) */
+  /** For the „Monatsspielplan“ */
   sparte?: string | null;
   reihe?: string | null;
   werbezeile?: string | null;
@@ -285,13 +285,13 @@ export interface Bestand {
   darstellung?: DarstellungBestand;
   /** Published campaigns (spec 7.5); missing = none. */
   kampagnen?: KampagneZeile[];
-  /** Slides „Seite“ (from 0.54.0); missing = none. */
+  /** Slides „Seite“; missing = none. */
   seiten?: SeitenBestand;
-  /** Wayfinding views of the screens (from 0.57.0); missing = none. */
+  /** Wayfinding views of the screens; missing = none. */
   wegweiser?: WegweiserBestand;
-  /** Functions switched on per area (from 0.61.0); missing = all functions everywhere. */
+  /** Functions switched on per area; missing = all functions everywhere. */
   funktionen?: Record<string, readonly string[]>;
-  /** Other areas sharing screens (from 0.61.0); missing = none. */
+  /** Other areas sharing screens; missing = none. */
   mitnutzung?: MitnutzungBestand[];
 }
 
@@ -303,7 +303,7 @@ export interface DarstellungBestand {
   schriften: { titel: Datei | null; text: Datei | null };
   /** Converted logo (WebP) from Verwaltung › Darstellung */
   logo?: Datei | null;
-  /** Colour of important foot texts (from 0.89.0) */
+  /** Colour of important foot texts */
   wichtig?: string | null;
 }
 
@@ -361,7 +361,7 @@ export async function bestandLaden(
         AND (datum IS NULL OR datum >= (now() AT TIME ZONE '${ZEITZONE}')::date - 1)
       ORDER BY gruppe_id, datum NULLS FIRST, von NULLS FIRST, id`,
       );
-  // Other areas sharing a screen (from 0.61.0); archived areas no longer run as guests.
+  // Other areas sharing a screen; archived areas no longer run as guests.
   const mitnutzung = nur
     ? { rows: [] as MitnutzungBestand[] }
     : await pool.query<MitnutzungBestand>(
@@ -398,7 +398,7 @@ export async function bestandLaden(
             d.groesse::text AS groesse, d.dauer_ms AS datei_dauer_ms
        FROM playlist_folien pf
        JOIN folien f ON f.id = pf.folie_id
-       -- from 0.85.0: media past „nutzbar bis“ are left out (spec 17)
+       -- media past „nutzbar bis“ are left out (spec 17)
        JOIN medien m ON m.id = f.medium_id
             AND (m.nutzbar_bis IS NULL OR m.nutzbar_bis >= (now() AT TIME ZONE '${ZEITZONE}')::date)
        JOIN medien_varianten v ON v.medium_id = f.medium_id AND v.art IN ('quer', 'hoch')
@@ -800,7 +800,7 @@ export function namenListe(x: unknown): string[] {
     : [];
 }
 
-/** Venues (and divisions) a template slide shows (from 0.73.0); only what is chosen. */
+/** Venues (and divisions) a template slide shows; only what is chosen. */
 function filterFelder(
   e: Record<string, unknown>,
   mitSparten = true,
@@ -904,7 +904,7 @@ export function notfallFuer(
 export function manifestFuer(bildschirm: BildschirmZeile, bestand: Bestand): Manifest {
   const b: BildschirmZeile = bildschirm;
   const eintraege = bestand.eintraege.filter((e) => e.gruppe_id === b.gruppe_id);
-  // Functions per area (from 0.61.0): what is switched off is left out, the data stays.
+  // Functions per area: what is switched off is left out, the data stays.
   const kannBereich = (bereichId: string, f: Funktion) =>
     !bestand.funktionen || (bestand.funktionen[bereichId] ?? []).includes(f);
   // Guests on this screen: their playlists come along, the player mixes them in.
@@ -1248,9 +1248,9 @@ export function ausnahmenFuer(
 }
 
 /**
- * Performances for the entries „Bei Vorstellung“ and the extended shutdown time (from 0.73.0:
- * only in the venues they name; none named = none). Players from 0.73.0 get the venue and
- * filter per entry; older ones get the union of all named venues. Same time counts once.
+ * Performances for the entries „Bei Vorstellung“ and the extended shutdown time, only in
+ * the venues they name (none named = none), each with its venue; the player filters per
+ * entry. Same time and venue count once.
  */
 export function vorstellungenFuer(
   eintraege: readonly EintragZeile[],
@@ -1297,7 +1297,7 @@ function darstellungFuer(
 
 /**
  * Snapshot for the template slides of one screen: the performances its slides show (venues and
- * sections per slide, from 0.73.0), the productions they and the "Fokus" slides need, images
+ * sections per slide), the productions they and the "Fokus" slides need, images
  * only where a "Fokus" slide shows them. Null without template slides.
  */
 function spielplanFuer(
@@ -1308,7 +1308,7 @@ function spielplanFuer(
   /** "Fokus" slides of campaigns (portrait way „Fokus“) */
   zusatz: FokusFolie[] = [],
 ): Spielplan | null {
-  // notes (from 0.76.0) need no programme
+  // notes need no programme
   const vorlagen = [
     ...playlists
       .flatMap((p) => p.folien)
@@ -1316,10 +1316,10 @@ function spielplanFuer(
     ...zusatz,
   ] as Exclude<VorlageFolie, { vorlage: 'hinweis' }>[];
   const seiten = playlists.flatMap((p) => p.folien).filter((f) => f.art === 'seite');
-  // the next performance in a foot strip needs the dates too (from 0.88.0)
+  // the next performance in a foot strip needs the dates too
   const fussVorstellung = playlists.some((p) => p.fuss?.plaetze.includes('vorstellung'));
   if (vorlagen.length === 0 && !seiten.some(seiteBrauchtSpielplan) && !fussVorstellung) return null;
-  // Performances some slide of this screen shows (from 0.73.0 each slide names its venues
+  // Performances some slide of this screen shows (each slide names its venues
   // and divisions; a page filters per zone in the player, so it takes all).
   const sparteVon = new Map((sp?.produktionen ?? []).map((p) => [p.id, p.sparte]));
   const imFilter = (t: TerminZeile, orte?: string[], sparten?: string[]) =>

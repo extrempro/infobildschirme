@@ -491,7 +491,7 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ### Behoben
 
-- **Fokus-Titel:** Eine Zahl am Anfang steht nicht mehr allein in der ersten Zeile („6. Philharmonisches …“). Ein sehr langes Wort wird kleiner gesetzt statt mitten im Wort umbrochen; gemessen wird erst mit den eigenen Schriften.
+- **Fokus-Titel:** Eine Zahl am Anfang steht nicht mehr allein in der ersten Zeile („6. Sinfoniekonzert …“). Ein sehr langes Wort wird kleiner gesetzt statt mitten im Wort umbrochen; gemessen wird erst mit den eigenen Schriften.
 
 ## [0.44.0] – 2026-12-11
 

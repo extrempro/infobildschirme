@@ -1,4 +1,4 @@
-// Access of the build service (from 0.84.0): bearer token BAU_TOKEN, rate limited per IP.
+// Access of the build service: bearer token BAU_TOKEN, rate limited per IP.
 // Without BAU_TOKEN the API does not exist (404).
 import { error, type RequestEvent } from '@sveltejs/kit';
 import type { PoolClient } from 'pg';

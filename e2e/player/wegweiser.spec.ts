@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from '../tests/a11y.ts';
 import { agent, beispiel, type AgentZustand, type Ausrichtung } from './agent.ts';
 
-// Wayfinding view (from 0.57.0): shown all the time instead of the playlists, symbols off
+// Wayfinding view: shown all the time instead of the playlists, symbols off
 // faded and struck through, rules by time of day and time windows evaluated offline.
 // 13.01.2027 is a Wednesday; Europe/Berlin is UTC+1.
 const um = (uhrzeit: string, tag = '2027-01-13') => new Date(`${tag}T${uhrzeit}:00+01:00`);

@@ -75,7 +75,7 @@
     fy = Math.min(100, Math.max(0, fy + neu[1]!));
   }
 
-  // Preview (from 0.85.0): one format at a time in a display frame, or the focal point.
+  // Preview: one format at a time in a display frame, or the focal point.
   type Ansicht = 'quer' | 'hoch' | 'fokus';
   const ansichten = $derived([
     ...(quer ? [['quer', 'Quer'] as const] : []),
@@ -144,7 +144,7 @@
     });
   });
 
-  // Replace the file (from 0.85.0): raw upload with progress, then the worker converts.
+  // Replace the file: raw upload with progress, then the worker converts.
   let ersetzenFeld: HTMLInputElement | undefined = $state();
   let ersetztGerade = $state<number | null>(null);
   let ersetzenFehler = $state<string | null>(null);

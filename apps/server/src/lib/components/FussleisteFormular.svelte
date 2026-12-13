@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Form of a foot strip (from 0.88.0): name and the three places left to right; from 0.89.0
+  // Form of a foot strip: name and the three places left to right;
   // the division (three places or the whole strip), up to three texts with symbol, „wichtig“
   // and „Gilt bis“, their change by the clock and running texts. Plain fields (no bind), so
   // the values after saving come from the server; the form keeps a copy of what is typed for

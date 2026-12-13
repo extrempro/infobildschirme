@@ -12,7 +12,7 @@ import { clientIp } from '#lib/server/request.ts';
 import { ausnahmeSchema, issue, ziel } from '#lib/server/zeitplan-formular.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// Exceptions such as closing days (spec 9.1); own page since 0.64.0.
+// Exceptions such as closing days (spec 9.1); own page.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'inhalte');
   const { gruppen, ausnahmen } = await mitInhaltsKontext(a, async (c) => ({

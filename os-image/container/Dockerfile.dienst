@@ -1,4 +1,4 @@
-# Bau-Dienst (ab 0.84.0, Spec 6.6): dieselbe Bau-Umgebung wie Dockerfile, dazu der Quellstand
+# Bau-Dienst (Spec 6.6): dieselbe Bau-Umgebung wie Dockerfile, dazu der Quellstand
 # dieser Version und der Dienst, der Aufträge aus der Verwaltung abholt. Bauen aus dem
 # Repository-Wurzelordner:
 #   docker build -f os-image/container/Dockerfile.dienst --build-arg BAU_VERSION=1.2.3 .

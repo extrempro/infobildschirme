@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Screen format (from 0.87.0): icon with a short word. „chip“ in lists and cards, „wort“
+  // Screen format: icon with a short word. „chip“ in lists and cards, „wort“
   // inline (radios, toggles), „symbol“ only in tight repeating cells: icon with full name for
   // screen readers and as tooltip.
   import Icon from '#lib/components/Icon.svelte';

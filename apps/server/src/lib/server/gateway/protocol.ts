@@ -54,15 +54,15 @@ const messwerteSchema = z
     speicher_belegt_prozent: z.number().min(0).max(100).optional(),
     signal_dbm: z.number().min(-120).max(0).optional(),
     laufzeit_s: z.number().int().min(0).optional(),
-    // from agent 0.68.0: free storage, memory and CPU load (Flotte)
+    // free storage, memory and CPU load (Flotte)
     speicher_frei_gb: z.number().min(0).max(100_000).optional(),
     ram_belegt_prozent: z.number().min(0).max(100).optional(),
     cpu_last_prozent: z.number().min(0).max(100).optional(),
-    // from agent 0.79.0: size of the RAM and number of CPUs (absolute values in the diagnosis)
+    // size of the RAM and number of CPUs (absolute values in the diagnosis)
     ram_gesamt_mb: z.number().int().min(1).max(10_000_000).optional(),
     cpu_kerne: z.number().int().min(1).max(1024).optional(),
     manifest_version: z.string().max(64).optional(),
-    // Network summary and what the UI plays (diagnosis, spec 6.4; agent from 0.17.0).
+    // Network summary and what the UI plays (diagnosis, spec 6.4).
     netz: z
       .object({
         art: z.enum(['kabel', 'wlan']).optional(),
@@ -101,10 +101,9 @@ const messwerteSchema = z
       .strict()
       .optional(),
     display: z.object({ steuerbar: z.boolean(), aus: z.boolean() }).strict().optional(),
-    // from agent 0.69.0: why and when it started, its clock, the HDMI output
+    // why and when it started, its clock, the HDMI output
     start: z
       .strictObject({
-        // update, watchdog from agent 0.70.0
         grund: z.enum(['befehl', 'sauber', 'unerwartet', 'erststart', 'update', 'watchdog']),
         zeit: z.iso.datetime({ offset: true }),
       })
@@ -130,12 +129,12 @@ const messwerteSchema = z
         playlist: z.string().max(80).optional(),
         folie: z.number().int().min(0).max(500).optional(),
         folien: z.number().int().min(0).max(500).optional(),
-        // from agent 0.70.0: when the shown slide last changed
+        // when the shown slide last changed
         folie_seit: z.iso.datetime({ offset: true }).optional(),
       })
       .strict()
       .optional(),
-    // from agent 0.70.0: health of the UI since the agent started and the image check
+    // health of the UI since the agent started and the image check
     gesundheit: z
       .strictObject({
         ui_neustarts: z.number().int().min(0).max(1e6),
@@ -149,7 +148,7 @@ const messwerteSchema = z
           .optional(),
       })
       .optional(),
-    // from agent 0.71.0: connection, hardware and synchronisation
+    // connection, hardware and synchronisation
     verbindung: z
       .strictObject({
         abbrueche_24h: z.number().int().min(0).max(100000),
@@ -188,7 +187,7 @@ const messwerteSchema = z
           .optional(),
       })
       .optional(),
-    // from agent 0.81.0: the largest programs, once after a long high load
+    // the largest programs, once after a long high load
     prozesse: z.string().min(1).max(300).optional(),
   })
   .strict();
@@ -213,7 +212,7 @@ export const eingehendSchema = z.discriminatedUnion('typ', [
     version: z.string().regex(/^[A-Za-z0-9._][A-Za-z0-9._-]{0,12}$/),
     zustand: z.enum(UPDATE_ZUSTAENDE),
     meldung: z.string().max(300).optional(),
-    /** Progress while loading (from agent 0.41.0): bytes on disk of `gesamt`. */
+    /** Progress while loading: bytes on disk of `gesamt`. */
     bytes: z.int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
     gesamt: z.int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   }),

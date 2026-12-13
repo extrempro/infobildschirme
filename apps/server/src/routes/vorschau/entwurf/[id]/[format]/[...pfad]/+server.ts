@@ -1,4 +1,4 @@
-// Live preview of a draft on the page editor (from 0.55.0): only the person who sent the
+// Live preview of a draft on the page editor: only the person who sent the
 // draft sees it; the version follows every change so the player UI reloads the manifest.
 import { INHALTE, vorschauGet, vorschauPost } from '#lib/server/vorschau-route.ts';
 import { requireRight } from '#lib/server/guard.ts';

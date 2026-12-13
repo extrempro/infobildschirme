@@ -44,7 +44,7 @@ export const fokusSchema = z.object({
   leer: z.enum(['ueberspringen', 'zeigen'], 'Wähle, was ohne Termine geschieht.'),
   titel: optionalText(120, 'Der eigene Titel'),
   untertitel: optionalText(120, 'Der eigene Untertitel'),
-  /** Only dates in these venues (from 0.73.0); empty or missing = all. */
+  /** Only dates in these venues; empty or missing = all. */
   spielstaetten: listeSchema(50, 'Spielstätten').optional(),
 });
 
@@ -85,7 +85,7 @@ export const auswahlSchema = z.object({
 export const monatSchema = z.object({
   vorlage: z.literal('monat'),
   leer: z.enum(['hinweis', 'ueberspringen'], 'Wähle, was ohne Vorstellungen geschieht.'),
-  /** Only these venues and divisions (from 0.73.0); empty or missing = all. */
+  /** Only these venues and divisions; empty or missing = all. */
   spielstaetten: liste(50, 'Spielstätten').optional(),
   sparten: liste(50, 'Sparten').optional(),
 });

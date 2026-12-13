@@ -37,7 +37,7 @@ export interface RollenZuweisung {
   standort_id: string | null;
 }
 
-/** Functions an area can have besides media and playlists (from 0.61.0, per area). */
+/** Functions an area can have besides media and playlists (per area). */
 export const FUNKTIONEN = [
   'seiten',
   'wegweiser',
@@ -68,11 +68,11 @@ export interface Zugriff {
   /** Locations of the role „Bildschirme pflegen“. */
   standorte: string[];
   /**
-   * Areas of the role „Wegweiser schalten“ (from 0.74.0). Not in `bereiche`: the role sees
+   * Areas of the role „Wegweiser schalten“. Not in `bereiche`: the role sees
    * nothing but the wayfinding views there (own database context, see schaltKontext).
    */
   schalten: Bereich[];
-  /** Areas of the role „Hinweise schreiben“ (from 0.76.0), like `schalten`. */
+  /** Areas of the role „Hinweise schreiben“, like `schalten`. */
   hinweise: Bereich[];
   /** Context for Row Level Security of this request. */
   kontext: DbContext;
@@ -180,7 +180,7 @@ export function notfallBereiche(zugriff: Zugriff): string[] {
 }
 
 /**
- * Areas of the role „Wegweiser schalten“ (from 0.74.0) with the function „Wegweiser“, limited
+ * Areas of the role „Wegweiser schalten“ with the function „Wegweiser“, limited
  * to the area chosen in the header – without those the person edits anyway.
  */
 export function schaltBereiche(zugriff: Zugriff): string[] {
@@ -192,7 +192,7 @@ export function schaltBereiche(zugriff: Zugriff): string[] {
 }
 
 /**
- * Areas of the role „Hinweise schreiben“ (from 0.76.0) with the function „Hinweise“, without
+ * Areas of the role „Hinweise schreiben“ with the function „Hinweise“, without
  * those the person edits anyway; none while an area is chosen in the header.
  */
 export function hinweisBereiche(zugriff: Zugriff): string[] {
@@ -217,7 +217,7 @@ export function schaltKontext(zugriff: Zugriff): DbContext {
 }
 
 /**
- * Only narrow roles („Wegweiser schalten“ from 0.74.0, „Hinweise schreiben“ from 0.76.0): no
+ * Only narrow roles („Wegweiser schalten“, „Hinweise schreiben“): no
  * editorial role, no screens, no administration. Then navigation and overview show only what
  * these roles may do; null otherwise.
  */
@@ -261,12 +261,12 @@ export function darf(zugriff: Zugriff | null | undefined, recht: Recht): boolean
         zugriff.rollen.some((r) => (REDAKTIONS_ROLLEN as readonly string[]).includes(r.rolle))
       );
     case 'wegweiser':
-      // Switch wayfinding views (from 0.74.0): editors and the role „Wegweiser schalten“.
+      // Switch wayfinding views: editors and the role „Wegweiser schalten“.
       return (
         darf(zugriff, 'inhalte') || zugriff.rollen.some((r) => r.rolle === 'wegweiser_schalten')
       );
     case 'hinweise':
-      // Notes (from 0.76.0): editors and the role „Hinweise schreiben“.
+      // Notes: editors and the role „Hinweise schreiben“.
       return (
         darf(zugriff, 'inhalte') || zugriff.rollen.some((r) => r.rolle === 'hinweise_schreiben')
       );

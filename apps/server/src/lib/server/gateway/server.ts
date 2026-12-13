@@ -356,7 +356,7 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
           }
         } else if (n.typ === 'heartbeat') {
           // The latency is measured here (ping/pong), never taken from the player; the clock
-          // offset is the player's clock against this server (from agent 0.69.0).
+          // offset is the player's clock against this server.
           const messwerte = {
             ...n.messwerte,
             ...(v.latenzMs === undefined ? {} : { latenz_ms: v.latenzMs }),

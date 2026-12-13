@@ -51,7 +51,7 @@ test.describe('Flotte & Diagnose', () => {
     await expect(kennzahlen).toContainText('Player');
     await expect(kennzahlen).toContainText('Mit Hinweisen');
     await expect(kennzahlen).toContainText('Update bereit');
-    // most urgent first (from 0.68.0)
+    // most urgent first
     await expect(page.getByRole('region', { name: 'Braucht Aufmerksamkeit' })).toContainText(
       'Noch nie verbunden',
     );
@@ -90,7 +90,7 @@ test.describe('Flotte & Diagnose', () => {
       'page',
     );
     await expect(page.getByText('Temperatur · 24 Std.')).toBeVisible();
-    // from 0.79.0: at a glance, sections, missing values with their reason, RAM and CPU curves
+    // at a glance, sections, missing values with their reason, RAM and CPU curves
     const blick = page.getByRole('region', { name: 'Auf einen Blick' });
     for (const k of ['Erreichbar', 'Anzeige', 'Inhalte', 'Netz']) {
       await expect(blick.getByText(k, { exact: true })).toBeVisible();
@@ -113,12 +113,12 @@ test.describe('Flotte & Diagnose', () => {
     }
     await expect(page.getByText('noch nicht gemeldet').first()).toBeVisible();
     await expect(page.getByText('Arbeitsspeicher · 24 Std.')).toBeVisible();
-    // largest programs on demand (from 0.81.0)
+    // largest programs on demand
     await expect(page.getByRole('heading', { level: 3, name: 'Größte Programme' })).toBeVisible();
     await expect(page.getByText('Noch nicht abgefragt.')).toBeVisible();
     await expect(page.getByText('CPU-Last · 24 Std.')).toBeVisible();
     await expect(page.getByText('Keine Werte in diesem Zeitraum.').first()).toBeVisible();
-    // reachability and 7-day view (from 0.70.0)
+    // reachability and 7-day view
     await expect(page.getByText('Erreichbar · 24 Std.')).toBeVisible();
     const zeitraum = page.getByRole('navigation', { name: 'Zeitraum der Verläufe' });
     await zeitraum.getByRole('link', { name: '7 Tage' }).click();
@@ -179,7 +179,7 @@ test.describe('Flotte & Diagnose', () => {
     await expect(
       ereignisse.getByRole('row').filter({ hasText: '„Identifizieren“ gesendet' }),
     ).toBeVisible();
-    // Filter by kind with counts (from 0.79.0)
+    // Filter by kind with counts
     const arten = page.getByRole('navigation', { name: 'Ereignisse filtern' });
     await arten.getByRole('link', { name: /^Befehle/ }).click();
     await expect(page).toHaveURL(/art=befehle/);
@@ -193,7 +193,7 @@ test.describe('Flotte & Diagnose', () => {
     ).toBeVisible();
     await arten.getByRole('link', { name: /^Alle/ }).click();
     await expect(ereignisse.getByRole('row').filter({ hasText: 'Gekoppelt' })).toBeVisible();
-    // Restarting asks first (from 0.79.0)
+    // Restarting asks first
     await page.getByRole('button', { name: 'Player neu starten' }).click();
     const frage = page.getByRole('dialog', { name: 'Player neu starten?' });
     await expect(frage).toBeVisible();
@@ -220,7 +220,7 @@ test.describe('Flotte & Diagnose', () => {
     ).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
-    // Self test (from 0.69.0): sent as a command, the result comes with „Letzte Befehle“.
+    // Self test: sent as a command, the result comes with „Letzte Befehle“.
     await page.getByRole('button', { name: 'Selbsttest' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
     await page.reload();
@@ -243,7 +243,7 @@ test.describe('Flotte & Diagnose', () => {
     await expect(page.getByRole('button', { name: /^Display (aus|an)$/ })).toHaveCount(0);
     await expect(page.getByText('Display aus/an gibt es nur mit HDMI-CEC am Gerät.')).toBeVisible();
 
-    // Bulk action (from 0.68.0): tick rows, choose the action, confirm with the number, send.
+    // Bulk action: tick rows, choose the action, confirm with the number, send.
     await page.goto('/bildschirme/flotte');
     const haken = page.getByRole('checkbox', {
       name: new RegExp(`^${name} \\(S-\\d+\\) auswählen$`),

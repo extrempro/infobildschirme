@@ -1,4 +1,4 @@
-// Package netzpruefung watches the connection for the diagnosis (from 0.71.0): breaks of
+// Package netzpruefung watches the connection for the diagnosis: breaks of
 // the gateway connection in the last 24 hours, whether the server's name resolves and how
 // fast, and the Wi-Fi channel. Packet loss and latency measures the gateway itself.
 package netzpruefung

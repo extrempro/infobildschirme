@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Self-drawn line pictograms of the wayfinding view (from 0.58.0 in the style of the house
+  // Self-drawn line pictograms of the wayfinding view (in the style of the house
   // signs: black lines on white, no background). Off: faded and struck through, so the state
-  // never depends on colour only. From 0.89.0 also the symbols of foot texts (colour from
+  // never depends on colour only. Also the symbols of foot texts (colour from
   // --symbol-farbe, test id from `testid`).
   import type { FussSymbol } from '@infobildschirme/manifest';
 

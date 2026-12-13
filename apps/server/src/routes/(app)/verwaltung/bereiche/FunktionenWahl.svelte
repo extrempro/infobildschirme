@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Functions of an area as check boxes in groups (Verwaltung › Bereiche, from 0.61.0).
+  // Functions of an area as check boxes in groups (Verwaltung › Bereiche).
   let {
     funktionen,
     gewaehlt,

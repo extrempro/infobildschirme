@@ -31,7 +31,7 @@ import type { Pool } from 'pg';
 import { umzugAktion, umzugDaten } from '#lib/server/umzug-seite.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// Switching page of a wayfinding view (from 0.57.0): symbols per level and side, for all
+// Switching page of a wayfinding view: symbols per level and side, for all
 // screens or one screen („Gilt für“), schedules, differences and the live preview.
 const uuid = z.uuid();
 const ZEITZONE = 'Europe/Berlin';
@@ -166,7 +166,7 @@ async function mit<T>(
   }
 }
 
-/** Switching and schedules (from 0.74.0): editors and the role „Wegweiser schalten“. */
+/** Switching and schedules: editors and the role „Wegweiser schalten“. */
 async function schalt<T>(
   event: Parameters<Actions[string]>[0],
   fn: Parameters<typeof mitSchaltKontext<T>>[1],
@@ -341,7 +341,7 @@ export const actions: Actions = {
     if (!r.ok) return fail(400, { fehler: r.fehler });
     redirect(303, '/inhalte/wegweiser?geloescht=1');
   },
-  // In anderen Bereich (from 0.75.0, IT only)
+  // In anderen Bereich (IT only)
   bereichKopieren: (event) =>
     umzugAktion(event, 'wegweiser', wegweiserId(event.params), 'kopieren'),
   bereichVerschieben: (event) =>

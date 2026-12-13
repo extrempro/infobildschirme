@@ -1,5 +1,5 @@
 #!/bin/sh
-# Startet den Bau-Dienst (ab 0.84.0): liest das Token aus dem Docker-Secret in die Umgebung.
+# Startet den Bau-Dienst: liest das Token aus dem Docker-Secret in die Umgebung.
 set -eu
 if [ -n "${BAU_TOKEN_FILE:-}" ]; then
   BAU_TOKEN="$(cat "$BAU_TOKEN_FILE")"

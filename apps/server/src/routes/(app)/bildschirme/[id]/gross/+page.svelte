@@ -59,7 +59,7 @@
     const wann = t === heute ? 'heute' : t === morgen ? 'morgen' : datumZeit(d).split(',')[0];
     return `${wann} ab ${zeitFmt.format(d)} Uhr`;
   }
-  // Full screen of the frame (from 0.56.0): Esc or the button ends it.
+  // Full screen of the frame: Esc or the button ends it.
   let buehne = $state<HTMLElement>();
   let vollbild = $state(false);
   let vollbildMoeglich = $state(false);
@@ -92,7 +92,7 @@
     { text: 'Großansicht' },
   ]}
 />
-<!-- One title row (from 0.82.0): name, format and all switches, so the preview gets the height. -->
+<!-- One title row: name, format and all switches, so the preview gets the height. -->
 <div class="kopfzeile">
   <h1>Großansicht: {b.name}</h1>
   <span class="sg-meta">
@@ -330,7 +330,7 @@
   .rahmen--hoch {
     aspect-ratio: 9 / 16;
   }
-  /* Box of the display frame (from 0.80.0): carries the width, the frame fills it. */
+  /* Box of the display frame: carries the width, the frame fills it. */
   .kasten {
     margin: 0 auto;
   }

@@ -1,4 +1,4 @@
-// Moving and copying contents to another area (from 0.75.0, IT only): media, pages, playlists
+// Moving and copying contents to another area (IT only): media, pages, playlists
 // and wayfinding views. A copy takes along what the object needs (a playlist its slides, media
 // and pages, a page its media) and is independent afterwards; files are stored by content, so
 // a copy costs no storage. Moving is copying plus removing the original – allowed only when
@@ -194,7 +194,7 @@ async function freierName(c: PoolClient, ziel: string, name: string, max: number
 async function playlistKopieren(c: PoolClient, l: Lauf, id: string): Promise<string> {
   const p = await c.query<{ name: string }>('SELECT name FROM playlists WHERE id = $1', [id]);
   const name = await freierName(c, l.ziel, p.rows[0]!.name, 80);
-  // the foot strip belongs to the old area (from 0.88.0): the copy starts without one
+  // the foot strip belongs to the old area: the copy starts without one
   const neu = (
     await zeilenKopieren(c, 'playlists', 'id', id, {
       ...neuAngelegt(l),

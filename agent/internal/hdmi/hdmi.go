@@ -1,5 +1,5 @@
 // Package hdmi reads whether a display is connected to an HDMI output, its model (EDID) and
-// the mode from /sys/class/drm (diagnosis, from 0.69.0). It tells „the player runs, but the
+// the mode from /sys/class/drm (diagnosis). It tells „the player runs, but the
 // screen gets no signal“ apart from a real failure.
 package hdmi
 

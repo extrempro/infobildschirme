@@ -47,7 +47,7 @@
   color: var(--accent);
   padding: 0 var(--space-3);
 }
-/* Icon-only row action (from 0.63.0): name in aria-label, tooltip from data-tip on mouse and
+/* Icon-only row action: name in aria-label, tooltip from data-tip on mouse and
    focus; Esc hides it (WCAG 1.4.13, see lib/tipp.ts). */
 .sg-btn--symbol {
   position: relative;
@@ -73,7 +73,7 @@
   opacity: 0;
   z-index: 1;
 }
-/* Button at the right edge of a clipping box (from 0.80.0): tooltip ends at the button. */
+/* Button at the right edge of a clipping box: tooltip ends at the button. */
 .sg-btn--symbol[data-tip-seite='links']::after {
   left: auto;
   right: 0;
@@ -511,7 +511,7 @@
   padding-right: var(--space-1);
 }
 
-/* Cross links of a page as buttons in the title row (navigation A, from 0.67.0) */
+/* Cross links of a page as buttons in the title row (navigation A) */
 .sg-titel-knoepfe {
   display: flex;
   flex-wrap: wrap;

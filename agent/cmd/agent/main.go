@@ -79,7 +79,7 @@ func main() {
 	}
 }
 
-// gesundheitWerte is the health of the playback sent with the heartbeat (from 0.70.0).
+// gesundheitWerte is the health of the playback sent with the heartbeat.
 type gesundheitWerte struct {
 	control.Gesundheit
 	Bild *bildpruefung.Stand `json:"bild,omitempty"`
@@ -267,7 +267,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 		Stat: os.Stat, VPNUnits: cfg.VPNServices}
 	ctl.Screenshot = fd.Screenshot
 	ctl.Logs = fd.Logs
-	// Image check (diagnosis, from 0.70.0): every 10 minutes a picture, judged on the player.
+	// Image check (diagnosis): every 10 minutes a picture, judged on the player.
 	var bildMu sync.Mutex
 	var bildStand *bildpruefung.Stand
 	go func() {
@@ -378,7 +378,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 	request()
 
 	reader := metrics.Reader{SysRoot: "/sys", ProcRoot: "/proc", DataDir: cfg.DataDir}
-	// Network, sync and hardware for the diagnosis (from 0.71.0).
+	// Network, sync and hardware for the diagnosis.
 	np := &netzpruefung.Pruefer{IW: netzpruefung.IW}
 	hw := hardware.Reader{SysRoot: "/sys", ProcRoot: "/proc"}
 	go func() {

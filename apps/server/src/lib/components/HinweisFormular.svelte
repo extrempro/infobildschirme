@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Form of a note (from 0.76.0): title, text, symbol, last day. Plain fields (no bind), so
+  // Form of a note: title, text, symbol, last day. Plain fields (no bind), so
   // the values after saving come from the server.
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -38,7 +38,7 @@
   } = $props();
 
   const fehlerVon = (f: string) => (feld === f ? fehler : null);
-  // alignment (from 0.86.0): follows the values from the server after saving
+  // alignment: follows the values from the server after saving
   let ausrichtung = $derived(werte.ausrichtung || 'links');
   let senkrecht = $derived(werte.senkrecht || 'mitte');
 </script>

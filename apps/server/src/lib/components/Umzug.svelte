@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Card „In anderen Bereich“ (from 0.75.0, IT only): copy the object with what it needs, or
+  // Card „In anderen Bereich“ (IT only): copy the object with what it needs, or
   // move it when nothing in the old area still uses it. Moving asks first.
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Icon from '#lib/components/Icon.svelte';

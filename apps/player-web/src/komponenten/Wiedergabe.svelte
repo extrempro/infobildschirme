@@ -73,7 +73,7 @@
     if (aktuell) onfolie?.(aktuell.index);
   });
   const einzeln = $derived(playlist.folien.length === 1);
-  // Foot strip of the playlist (from 0.88.0): stays during the change; the templates leave
+  // Foot strip of the playlist: stays during the change; the templates leave
   // out their own web address then.
   const fuss = $derived(playlist.fuss ?? null);
   const bezug = $derived(folienBezug(aktuell && playlist.folien[aktuell.index]));

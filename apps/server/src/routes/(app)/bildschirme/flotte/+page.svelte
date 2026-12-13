@@ -31,7 +31,7 @@
     if (standort) teile.push(`standort=${encodeURIComponent(standort)}`);
     return teile.length ? `?${teile.join('&')}` : '/bildschirme/flotte';
   };
-  // chosen rows for a bulk action (from 0.68.0)
+  // chosen rows for a bulk action
   let gewaehlt: string[] = $state([]);
   const alleGewaehlt = $derived(
     data.player.length > 0 && data.player.every((p) => gewaehlt.includes(p.id)),

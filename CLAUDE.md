@@ -13,7 +13,7 @@ Eigene Anwendung für Infobildschirme: Ein Server (SvelteKit, PostgreSQL) verwal
 - **Pull Requests nur auf ausdrückliche Aufforderung.** Commits auf einem Feature-Branch sind in Ordnung; `main` ist geschützt.
 - Arbeiten in Etappen (`docs/spec.md`, Abschnitt 19). Eine Etappe ist fertig, wenn ihre Abnahmekriterien erfüllt und alle Tests grün sind.
 - Kleine, nachvollziehbare Commits mit deutscher Beschreibung, was und warum.
-- Nach jeder Änderung an der App: Tests, betroffene Nachweise in `docs/` (Spec, ASVS, WCAG, ISO 9241, Datenschutz) und das Handbuch prüfen und anpassen.
+- Nach jeder Änderung an der App: Tests, betroffene Nachweise in `docs/` (Spec, ASVS, WCAG, ISO 9241, Datenschutz, Entscheidungen) prüfen und anpassen.
 - Bei größeren Erweiterungen auch einen Vorschlag machen, was davon auf die Übersicht (Startseite) gehört.
 - Version nach SemVer erhöhen, `CHANGELOG.md` pflegen; Release Notes nur für Änderungen, die die App betreffen (nicht für reine Repo-Dateien).
 
@@ -56,7 +56,7 @@ packages/schedule    Zeitplan-Auflösung (gemeinsam für Server und Player)
 packages/manifest    Typen und Prüfung des Manifests
 packages/design-tokens  Tokens aus den Design-Bausteinen → CSS-Variablen
 e2e                  Playwright-Tests (Verwaltung und Player-Oberfläche)
-docs                 spec.md, a11y-wcag22.md, usability-iso9241.md, datenschutz.md, security/asvs-l2.md, handbuch/
+docs                 spec.md, a11y-wcag22.md, usability-iso9241.md, datenschutz.md, security/asvs-l2.md, entscheidungen.md, gateway-protokoll.md
 deploy               docker-compose, README (Inbetriebnahme, Sicherung, Wiederherstellung)
 ```
 

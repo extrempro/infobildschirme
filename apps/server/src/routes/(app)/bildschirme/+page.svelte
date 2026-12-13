@@ -47,7 +47,7 @@
     if (form && 'toast' in form && form.toast) toast.show(form.toast);
   });
 
-  // List for the editors (from 0.68.0): grouped by group, state in everyday words, no technics.
+  // List for the editors: grouped by group, state in everyday words, no technics.
   type Zeile = (typeof data.bildschirme)[number];
   type Plan = NonNullable<(typeof data.plaene)[string]>;
   const uhr = (t: string) => t;

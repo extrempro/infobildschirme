@@ -141,7 +141,7 @@ export interface Uebersicht {
     kampagnen: number;
     folien: number;
     playlists: number;
-    /** Groups with entries that show only the fallback later today (from 0.66.0). */
+    /** Groups with entries that show only the fallback later today. */
     luecken: { anzahl: number; erste: { id: string; gruppe: string; ab: string } | null };
   };
   aufmerksamkeit: Aufmerksamkeit[];
@@ -235,7 +235,7 @@ export async function uebersichtLaden(
   }
   geraete.sort((a, b) => (a.art === b.art ? 0 : a.art === 'offline' ? -1 : 1));
 
-  // areas without SSO group (IT, from 0.62.0): nobody but the IT can sign in for them
+  // areas without SSO group (IT): nobody but the IT can sign in for them
   const bereiche: Aufmerksamkeit[] = opt.it
     ? (
         await c.query<{ id: string; name: string }>(

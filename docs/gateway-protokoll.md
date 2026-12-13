@@ -44,9 +44,9 @@ Der Agent fragt alle 5 Sekunden nach, bis die IT bestätigt hat:
 
 Das Gerätezertifikat gilt 1 Jahr, `CN` und der URI-Name `urn:infobildschirme:player:<id>` tragen die Player-ID.
 
-Ein **gesperrtes Gerät** bekommt auf die Anfrage `403 {"code": "gesperrt"}` und keinen Code; der Agent fragt stündlich wieder (ab 0.29.0).
+Ein **gesperrtes Gerät** bekommt auf die Anfrage `403 {"code": "gesperrt"}` und keinen Code; der Agent fragt stündlich wieder.
 
-### Erneuern (ab 0.29.0)
+### Erneuern
 
 Ab 30 Tagen vor Ablauf erzeugt der Agent einen neuen Schlüssel und fragt:
 
@@ -68,7 +68,7 @@ Ab 30 Tagen vor Ablauf erzeugt der Agent einen neuen Schlüssel und fragt:
 
 Das bisherige Zertifikat bleibt bis zu seinem Ablauf gültig.
 
-### Neu koppeln (ab 0.29.0)
+### Neu koppeln
 
 Lehnt das Gateway das Zertifikat ab (`403`) oder ist es abgelaufen, fragt der Agent wie beim Koppeln an (gleiche Gerätekennung), spielt weiter und meldet `zustand: "neu_koppeln"` mit Code an die Oberfläche (klein im Sicherheitsrand). Die IT bestätigt „Neu koppeln“ am Bildschirm; der Agent holt das Zertifikat ab und startet neu.
 
@@ -83,15 +83,15 @@ Lehnt das Gateway das Zertifikat ab (`403`) oder ist es abgelaufen, fragt der Ag
 | Typ | Inhalt | Wann |
 |---|---|---|
 | `hello` | `{"v":1,"typ":"hello","version":"0.1.0","image":"<Image-Kennung>"}` | direkt nach dem Verbinden |
-| `heartbeat` | `{"v":1,"typ":"heartbeat","messwerte":{"temperatur_c":48,"speicher_belegt_prozent":20,"signal_dbm":-55,"laufzeit_s":3600,"manifest_version":"…","netz":{"art":"kabel","schnittstelle":"enp2s0","adresse":"10.0.0.23/24","router":"10.0.0.1","geschwindigkeit":"1 Gbit/s","vpn":"verbunden","vpn_adresse":"100.64.0.5/16"},"display":{"steuerbar":true,"aus":false},"wiedergabe":{"zustand":"playlist","playlist_id":"…","playlist":"Foyer","folie":2,"folien":5}}}` (alle Felder optional, keine weiteren erlaubt; `netz` und `wiedergabe` ab Agent 0.17.0, Server muss mindestens 0.17.0 sein). `latenz_ms` sendet der Player nicht: Das Gateway misst die Latenz selbst (Ping/Pong) und ergänzt sie. Ab Agent 0.69.0 zusätzlich `start` (`{"grund":"befehl"|"sauber"|"unerwartet"|"erststart","zeit":"<ISO>"}`), `uhr_ms` (Uhr des Players in ms seit 1970; das Gateway speichert daraus `uhr_abweichung_s` gegen die eigene Uhr, halbe Latenz abgezogen) und `hdmi` (`{"verbunden":true,"modell":"…","modus":"1920x1080"}`, Modell höchstens 13 Zeichen aus `A–Z a–z 0–9 . _ -`, sonst lässt der Agent es weg). Ab Agent 0.70.0: Startgründe `update` und `watchdog`, `wiedergabe.folie_seit` (ISO-Zeit des letzten Folienwechsels) und `gesundheit` (`{"ui_neustarts":0,"ui_fehler":0,"bilder_verworfen":0,"bild":{"zustand":"ok"|"schwarz"|"haengt","geprueft":"<ISO>"}}`, Zähler seit dem Start des Agents, `bild` erst nach der ersten Prüfung). Ab Agent 0.71.0: `verbindung` (`abbrueche_24h`, `dns_ok`, `dns_ms`, `wlan_kanal`, `wlan_mhz`), `hardware` (`drosselungen`, `takt_prozent`, `dateisystem_fehler`, `io_fehler`, `wurzel_schreibgeschuetzt`, `ssd` mit `gesund`, `verschleiss_prozent`, `medienfehler`, `geprueft`) und `sync` (`letzter_abgleich`, `offen_dateien`, `offen_bytes`, `pruefsummenfehler`, `letzter_fehler` – 12 Zeichen des Hashes). `verlust_prozent` sendet der Player nicht: Das Gateway zählt unbeantwortete Pings selbst | alle 30 Sekunden |
+| `heartbeat` | `{"v":1,"typ":"heartbeat","messwerte":{"temperatur_c":48,"speicher_belegt_prozent":20,"signal_dbm":-55,"laufzeit_s":3600,"manifest_version":"…","netz":{"art":"kabel","schnittstelle":"enp2s0","adresse":"10.0.0.23/24","router":"10.0.0.1","geschwindigkeit":"1 Gbit/s","vpn":"verbunden","vpn_adresse":"100.64.0.5/16"},"display":{"steuerbar":true,"aus":false},"wiedergabe":{"zustand":"playlist","playlist_id":"…","playlist":"Foyer","folie":2,"folien":5}}}` (alle Felder optional, keine weiteren erlaubt; dazu `netz` und `wiedergabe`). `latenz_ms` sendet der Player nicht: Das Gateway misst die Latenz selbst (Ping/Pong) und ergänzt sie. Ab Agent 0.69.0 zusätzlich `start` (`{"grund":"befehl"|"sauber"|"unerwartet"|"erststart","zeit":"<ISO>"}`), `uhr_ms` (Uhr des Players in ms seit 1970; das Gateway speichert daraus `uhr_abweichung_s` gegen die eigene Uhr, halbe Latenz abgezogen) und `hdmi` (`{"verbunden":true,"modell":"…","modus":"1920x1080"}`, Modell höchstens 13 Zeichen aus `A–Z a–z 0–9 . _ -`, sonst lässt der Agent es weg). Ab Agent 0.70.0: Startgründe `update` und `watchdog`, `wiedergabe.folie_seit` (ISO-Zeit des letzten Folienwechsels) und `gesundheit` (`{"ui_neustarts":0,"ui_fehler":0,"bilder_verworfen":0,"bild":{"zustand":"ok"|"schwarz"|"haengt","geprueft":"<ISO>"}}`, Zähler seit dem Start des Agents, `bild` erst nach der ersten Prüfung). Ab Agent 0.71.0: `verbindung` (`abbrueche_24h`, `dns_ok`, `dns_ms`, `wlan_kanal`, `wlan_mhz`), `hardware` (`drosselungen`, `takt_prozent`, `dateisystem_fehler`, `io_fehler`, `wurzel_schreibgeschuetzt`, `ssd` mit `gesund`, `verschleiss_prozent`, `medienfehler`, `geprueft`) und `sync` (`letzter_abgleich`, `offen_dateien`, `offen_bytes`, `pruefsummenfehler`, `letzter_fehler` – 12 Zeichen des Hashes). `verlust_prozent` sendet der Player nicht: Das Gateway zählt unbeantwortete Pings selbst | alle 30 Sekunden |
 | `ack` | `{"v":1,"typ":"ack","id":"<Befehls-ID>","ok":true,"meldung":"…"}` | nach jedem Befehl |
-| `update_stand` | `{"v":1,"typ":"update_stand","version":"0.13.0","zustand":"laedt","meldung":"…"}` (ab Agent 0.41.0 beim Laden zusätzlich `"bytes":…,"gesamt":…`: geladene Bytes auf dem Datenträger und Gesamtgröße; der Server speichert sie nur, wenn `bytes` ≤ `gesamt`) – `zustand`: `wartet`, `laedt`, `bereit`, `einspielen`, `aktuell`, `fehler`, `zurueckgesetzt`; `meldung` optional (höchstens 300 Zeichen) | ab Agent 0.12.0, wenn das Manifest ein Update nennt: nach dem Verbinden und bei jeder Änderung: mit dem Heartbeat und ab 0.41.0 zusätzlich alle 5 Sekunden, wenn sich etwas geändert hat (Fortschritt beim Laden alle 2 Sekunden gemessen) |
+| `update_stand` | `{"v":1,"typ":"update_stand","version":"0.13.0","zustand":"laedt","meldung":"…"}` (beim Laden zusätzlich `"bytes":…,"gesamt":…`: geladene Bytes auf dem Datenträger und Gesamtgröße; der Server speichert sie nur, wenn `bytes` ≤ `gesamt`) – `zustand`: `wartet`, `laedt`, `bereit`, `einspielen`, `aktuell`, `fehler`, `zurueckgesetzt`; `meldung` optional (höchstens 300 Zeichen) | wenn das Manifest ein Update nennt: nach dem Verbinden und bei jeder Änderung: mit dem Heartbeat und zusätzlich alle 5 Sekunden, wenn sich etwas geändert hat (Fortschritt beim Laden alle 2 Sekunden gemessen) |
 
 ### Gateway → Player
 
 | Typ | Inhalt |
 |---|---|
-| `command` | `{"v":1,"typ":"command","id":"<uuid>","befehl":"neu_laden" \| "neu_starten" \| "identifizieren" \| "screenshot" \| "logs" \| "testbild" \| "display_aus" \| "display_an" | "update_jetzt" \| "selbsttest"}` (`selbsttest` ab 0.69.0: prüft DNS des Servers, Zeit-Sync, freien Speicher, HDMI-Signal, Zertifikat und Inhalte, das `ack` trägt eine Zeile mit ✓/✗ je Prüfung, `ok` nur, wenn alles stimmt; `update_jetzt` ab 0.26.0: lädt und spielt das freigegebene Update sofort ein statt im Nacht-Fenster, `ack` mit Grund, wenn nicht möglich; `testbild`, `display_aus`/`display_an` ab 0.19.0; `screenshot` und `logs` ab 0.18.0: Der Agent lädt erst hoch, dann kommt das `ack`) |
+| `command` | `{"v":1,"typ":"command","id":"<uuid>","befehl":"neu_laden" \| "neu_starten" \| "identifizieren" \| "screenshot" \| "logs" \| "testbild" \| "display_aus" \| "display_an" | "update_jetzt" \| "selbsttest"}` (`selbsttest`: prüft DNS des Servers, Zeit-Sync, freien Speicher, HDMI-Signal, Zertifikat und Inhalte, das `ack` trägt eine Zeile mit ✓/✗ je Prüfung, `ok` nur, wenn alles stimmt; `update_jetzt`: lädt und spielt das freigegebene Update sofort ein statt im Nacht-Fenster, `ack` mit Grund, wenn nicht möglich; `testbild`, `display_aus`/`display_an`; `screenshot` und `logs`: Der Agent lädt erst hoch, dann kommt das `ack`) |
 | `manifest` | `{"v":1,"typ":"manifest","version":"<32 Hex-Zeichen>"}` – direkt nach `hello` (aktueller Stand) und bei jeder neuen Version. Weicht die Version vom geladenen Manifest ab: Manifest holen (Abschnitt 3) |
 
 ### Schließen
@@ -143,16 +143,16 @@ Nach Verbindungsabbruch verbindet der Agent mit wachsender Pause neu (1 s bis 5 
 | `schema` | `1` |
 | `bildschirm` | `id`, `kuerzel` (`S-01`), `name`, `ausrichtung` (`quer`/`hoch`), `aufloesung` (`breite`, `hoehe` in Pixeln, bei hoch gedreht), `zeitzone` (`Europe/Berlin`) |
 | `layout` | Etappe 1: `{"art":"vollbild","zonen":[{"id":"haupt"}]}` |
-| `abschaltzeit` | `{"aus_ab":"23:00","an_um":"06:00","wochenende":false}` oder `null`; ab 0.21.0 optional `"verlaengern":true` (bei Vorstellungen ab Einlass bis 30 Minuten nach Ende an); ab 0.73.0 dazu `spielstaetten` (nur deren Vorstellungen zählen) |
-| `zeitplan` | Standard-Einträge: `id`, `art` `"standard"`, `modus` `"fest"`, `playlist_id`, `tage` (1 = Montag … 7 = Sonntag), `von`, `bis` (`HH:MM`, `bis` auch `24:00`; Ende vor Beginn = über Mitternacht), `gueltig_ab`, `gueltig_bis` (`JJJJ-MM-TT` oder `null`). Ab 0.21.0 außerdem `modus` `"spielplan"` (ohne `von`/`bis`) und Sonder-Einträge: `id`, `art` `"sonder"`, `playlist_id`, `datum`, `von`, `bis` (am selben Tag) |
-| `vorstellungen` | optional, ab 0.21.0: `beginn`, `ende` (ISO 8601) der Vorstellungen in den Spielstätten der Einträge „Bei Vorstellung“ und der verlängerten Abschaltzeit (bis 0.72: der Anzeigegruppen der Gruppe), ab gestern; ohne Ende in der API 3 Stunden; ab 0.73.0 zusätzlich `spielstaette` |
-| Filter je Folie (ab 0.73.0) | Einträge `"modus":"spielplan"` tragen `spielstaetten`; Vorlagen-Folien `fokus` tragen optional `spielstaetten`, `monat` optional `spielstaetten` und `sparten` (fehlt oder leer = alle). Ältere Player bekommen diese Felder nicht |
-| `einlass_minuten` | optional, ab 0.21.0: Einlass vor Beginn (Einstellung des Bereichs) |
-| `ausnahmen` | optional, ab 0.22.0: `id`, `von`, `bis` (`JJJJ-MM-TT`, ganze Tage), `wirkung` (`aus`/`rueckfall`/`wochenplan`), `gruppe` (nur für die Gruppe dieses Bildschirms; geht einer für den Bereich vor) |
-| `playlists` | `id`, `name`, `folien`: `id`, `art` (`bild`/`video`), `dauer_ms`, `datei` (SHA-256 der Fassung für diese Ausrichtung); ab 0.38.0 auch `art` `"kampagne"` mit `kampagne` (ID in `kampagnen`) statt `datei` |
-| `kampagnen` | optional, ab 0.38.0: `id`, `ab` (ISO 8601, ab wann), `von`, `bis` (`JJJJ-MM-TT`, `bis` auch `null`), `tageszeit` (`ganztags`/`ab16`/`vor_vorstellung`), `inhalt` (`{"art":"bild"\|"video","datei":"<sha256>"}` oder `{"art":"fokus","folie":{…Fokus-Folie…}}`), `einblendung` (`{"art":"text","text":"…"}`, `{"art":"termine","kartenstatus":true}` oder `null`), `termine` (`beginn`, `terminart`, `kartenstatus` der kommenden Vorstellungen). Der Agent prüft nur die Verweise; ob eine Kampagne gerade läuft, rechnet die Player-Oberfläche (`kampagneLaeuft`) |
+| `abschaltzeit` | `{"aus_ab":"23:00","an_um":"06:00","wochenende":false}` oder `null`; optional `"verlaengern":true` (bei Vorstellungen ab Einlass bis 30 Minuten nach Ende an); dazu `spielstaetten` (nur deren Vorstellungen zählen) |
+| `zeitplan` | Standard-Einträge: `id`, `art` `"standard"`, `modus` `"fest"`, `playlist_id`, `tage` (1 = Montag … 7 = Sonntag), `von`, `bis` (`HH:MM`, `bis` auch `24:00`; Ende vor Beginn = über Mitternacht), `gueltig_ab`, `gueltig_bis` (`JJJJ-MM-TT` oder `null`). Außerdem `modus` `"spielplan"` (ohne `von`/`bis`) und Sonder-Einträge: `id`, `art` `"sonder"`, `playlist_id`, `datum`, `von`, `bis` (am selben Tag) |
+| `vorstellungen` | optional: `beginn`, `ende` (ISO 8601) der Vorstellungen in den Spielstätten der Einträge „Bei Vorstellung“ und der verlängerten Abschaltzeit, ab gestern, je mit `spielstaette`; ohne Ende in der API 3 Stunden |
+| Filter je Folie | Einträge `"modus":"spielplan"` tragen `spielstaetten`; Vorlagen-Folien `fokus` tragen optional `spielstaetten`, `monat` optional `spielstaetten` und `sparten` (fehlt oder leer = alle) |
+| `einlass_minuten` | optional: Einlass vor Beginn (Einstellung des Bereichs) |
+| `ausnahmen` | optional: `id`, `von`, `bis` (`JJJJ-MM-TT`, ganze Tage), `wirkung` (`aus`/`rueckfall`/`wochenplan`), `gruppe` (nur für die Gruppe dieses Bildschirms; geht einer für den Bereich vor) |
+| `playlists` | `id`, `name`, `folien`: `id`, `art` (`bild`/`video`), `dauer_ms`, `datei` (SHA-256 der Fassung für diese Ausrichtung); auch `art` `"kampagne"` mit `kampagne` (ID in `kampagnen`) statt `datei` |
+| `kampagnen` | optional: `id`, `ab` (ISO 8601, ab wann), `von`, `bis` (`JJJJ-MM-TT`, `bis` auch `null`), `tageszeit` (`ganztags`/`ab16`/`vor_vorstellung`), `inhalt` (`{"art":"bild"\|"video","datei":"<sha256>"}` oder `{"art":"fokus","folie":{…Fokus-Folie…}}`), `einblendung` (`{"art":"text","text":"…"}`, `{"art":"termine","kartenstatus":true}` oder `null`), `termine` (`beginn`, `terminart`, `kartenstatus` der kommenden Vorstellungen). Der Agent prüft nur die Verweise; ob eine Kampagne gerade läuft, rechnet die Player-Oberfläche (`kampagneLaeuft`) |
 | `dateien` | `sha256`, `groesse` (Bytes), `mime` (`image/webp`, `video/mp4`) |
-| `update` | optional, nur für Player ab 0.12.0: Umschlag des Image-Updates für diesen Bildschirm (gleicher Aufbau wie der Manifest-Umschlag; `inhalt` mit `art` `"infobildschirme-update"`, `version`, `system` und `kernel` mit `sha256` und `groesse`). Der Agent prüft ihn gegen das Wurzel-Zertifikat **im Image** (Spec 6.6) |
+| `update` | optional: Umschlag des Image-Updates für diesen Bildschirm (gleicher Aufbau wie der Manifest-Umschlag; `inhalt` mit `art` `"infobildschirme-update"`, `version`, `system` und `kernel` mit `sha256` und `groesse`). Der Agent prüft ihn gegen das Wurzel-Zertifikat **im Image** (Spec 6.6) |
 
 Was gerade läuft, rechnet der Player mit `aufloesen(planAus(manifest), jetzt)` aus `packages/schedule` und `packages/manifest` (Spec 9.2): Notfall → Einblendung; Sonder-Eintrag → Playlist (auch in der Abschaltzeit); Ausnahme am Tag → aus oder Rückfall; Abschaltzeit (außer bei Verlängerung durch eine Vorstellung) → aus; Eintrag aus dem Spielplan während einer Vorstellung ab Einlass → Playlist; fester Eintrag → Playlist; sonst Rückfall.
 
@@ -179,11 +179,11 @@ Umsetzung in `agent/` (Go, nur Standardbibliothek). Auf `127.0.0.1:8173` bedient
 | Pfad | Zweck |
 |---|---|
 | `GET /` | Player-Oberfläche (`apps/player-web`) |
-| `GET /api/status` | `zustand` (`koppeln`, `bereit`, `gesperrt`), `code`, `manifest_version`, `neu_laden` (Zähler), `identifizieren_bis`, `testbild_bis` (ab 0.19.0), `logo`, `agent` |
+| `GET /api/status` | `zustand` (`koppeln`, `bereit`, `gesperrt`), `code`, `manifest_version`, `neu_laden` (Zähler), `identifizieren_bis`, `testbild_bis`, `logo`, `agent` |
 | `GET /api/manifest` | Inhalt des aktiven, geprüften Manifests |
 | `GET /medien/<sha256>` | Datei aus dem aktiven Manifest (mit `Range`) |
 | `GET /logo` | eigenes Logo vom Gerät, falls vorhanden |
-| `POST /api/lebenszeichen` | `{"zustand":"playlist"\|"rueckfall"\|"aus"\|"koppeln"\|"notfall","playlist_id":"…","playlist":"…","folie":2,"folien":5}` alle 15 Sekunden und bei jedem Wechsel des Zustands: Watchdog, Display aus/an und (ab 0.17.0) Wiedergabe für die Diagnose; geprüft: Zustand fest, Playlist-ID als UUID, Name höchstens 80 Zeichen ohne Steuerzeichen, Folie ≤ Folien ≤ 500 |
+| `POST /api/lebenszeichen` | `{"zustand":"playlist"\|"rueckfall"\|"aus"\|"koppeln"\|"notfall","playlist_id":"…","playlist":"…","folie":2,"folien":5}` alle 15 Sekunden und bei jedem Wechsel des Zustands: Watchdog, Display aus/an und Wiedergabe für die Diagnose; geprüft: Zustand fest, Playlist-ID als UUID, Name höchstens 80 Zeichen ohne Steuerzeichen, Folie ≤ Folien ≤ 500 |
 
 Verhalten: Nach HTTP 403 oder Schließen mit 4003 verbindet der Agent nicht neu und spielt den letzten Stand weiter. Meldet sich die Oberfläche 90 Sekunden nicht, startet der Agent den Kiosk neu. In der Abschaltzeit (`zustand: "aus"`) schaltet er das Display aus, danach wieder an.
 
@@ -197,6 +197,6 @@ Verhalten: Nach HTTP 403 oder Schließen mit 4003 verbindet der Agent nicht neu 
 | Noch nie verbunden | gekoppelt, aber noch keine Meldung |
 | Gesperrt | Zertifikat widerrufen |
 
-**Hochladen zu einem Befehl (ab 0.18.0, HTTPS mit mTLS):** `POST /v1/screenshot` (JPEG, höchstens 5 MB) und `POST /v1/logs` (JSON `{"zeilen":[{"t":"<RFC 3339>","p":0–7,"q":"<Dienst oder kernel>","m":"<Meldung, höchstens 400 Zeichen>"}]}`, höchstens 3.000 Zeilen, 2 MB), jeweils mit Kopf `X-Befehl: <Befehls-ID>`. Angenommen nur für einen gesendeten Befehl genau dieser Art an den Bildschirm des Players, jünger als 10 Minuten, einmal: `204`; sonst `409`, ungültig `400`, kein JPEG `415`, zu groß `413`. Logs: Journal der letzten Stunde der eigenen Dienste und der VPN-Dienste, vom Kernel nur Warnungen und schlimmer.
+**Hochladen zu einem Befehl (HTTPS mit mTLS):** `POST /v1/screenshot` (JPEG, höchstens 5 MB) und `POST /v1/logs` (JSON `{"zeilen":[{"t":"<RFC 3339>","p":0–7,"q":"<Dienst oder kernel>","m":"<Meldung, höchstens 400 Zeichen>"}]}`, höchstens 3.000 Zeilen, 2 MB), jeweils mit Kopf `X-Befehl: <Befehls-ID>`. Angenommen nur für einen gesendeten Befehl genau dieser Art an den Bildschirm des Players, jünger als 10 Minuten, einmal: `204`; sonst `409`, ungültig `400`, kein JPEG `415`, zu groß `413`. Logs: Journal der letzten Stunde der eigenen Dienste und der VPN-Dienste, vom Kernel nur Warnungen und schlimmer.
 
 Befehle ohne Ergebnis nach 60 Sekunden gelten in der Anzeige als „Nicht zugestellt“.

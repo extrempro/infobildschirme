@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One text of the foot strip (from 0.89.0): symbol and text on one line, never wrapped. Too
+  // One text of the foot strip: symbol and text on one line, never wrapped. Too
   // long: smaller in three steps; still too long: it runs once where the strip allows it
   // (3 s still, to the end, 3 s still, fade back – in step with the clock), otherwise „…“ as
   // an emergency brake (the editor does not let such texts be saved).

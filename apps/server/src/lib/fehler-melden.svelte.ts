@@ -1,4 +1,4 @@
-// Failed form submissions (from 0.56.0): besides the message at the field a toast says that
+// Failed form submissions: besides the message at the field a toast says that
 // nothing was saved, and the focus moves to the first marked field.
 import { page } from '$app/state';
 import { tick, untrack } from 'svelte';

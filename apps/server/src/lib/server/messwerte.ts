@@ -1,5 +1,5 @@
 // Readings for the monitoring in Prometheus text format (spec 3.1, 6.1, 12.2): backup, device
-// certificates, screens, Spielplan-API and, from 0.72.0, the diagnosis of every screen (for
+// certificates, screens, Spielplan-API and, the diagnosis of every screen (for
 // alarms in the monitoring, e.g. Zabbix). Only with the token METRICS_TOKEN.
 import { timingSafeEqual } from 'node:crypto';
 import type { PoolClient } from 'pg';
@@ -41,7 +41,7 @@ export function textformat(werte: Wert[]): string {
 const b01 = (v: boolean) => (v ? 1 : 0);
 
 /**
- * Readings per screen (from 0.72.0), labelled with the short code and name. A value the
+ * Readings per screen, labelled with the short code and name. A value the
  * player does not report (older agent, no source) is left out, never sent as 0.
  */
 export function bildschirmWerte(zeilen: readonly FlotteZeile[], now = Date.now()): Wert[] {

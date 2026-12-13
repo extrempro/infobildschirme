@@ -1,4 +1,4 @@
-// Colours of the screens (Verwaltung › Darstellung, from 0.90.0 shared by server and page):
+// Colours of the screens (Verwaltung › Darstellung, shared by server and page):
 // contrast after WCAG 2.2 against white and a suggestion for a colour that is too light –
 // the same hue, darker in OKLCH until it reaches 4.5 : 1.
 

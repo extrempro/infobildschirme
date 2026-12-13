@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
 import { ssoLogin } from './helpers.ts';
 
-// From 0.83.0: an open page notices a new release and offers „Neu laden“.
+// an open page notices a new release and offers „Neu laden“.
 test('Hinweis zum Neuladen nach einem neuen Release', async ({ page }) => {
   await ssoLogin(page, 'it');
   await page.clock.install();

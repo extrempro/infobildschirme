@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
-  // Page editor (from 0.55.0): name, grid and zones on the left; on the right a large live
+  // Page editor: name, grid and zones on the left; on the right a large live
   // preview of the draft (landscape or portrait) that follows while you work. A click on a
   // zone in the preview opens its fields. Used for new pages and for saved ones.
   import { enhance } from '$app/forms';

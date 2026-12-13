@@ -100,7 +100,7 @@ export const actions: Actions = {
     return { toast: 'Abruf angestoßen. Das Ergebnis steht gleich im Abruf-Protokoll.' };
   },
 
-  // Kinds of performance that never appear (from 0.73.0): a ticked box shows the kind.
+  // Kinds of performance that never appear: a ticked box shows the kind.
   terminarten: async (event) => {
     const a = requireRight(event.locals, 'verwaltung');
     const fd = await event.request.formData();

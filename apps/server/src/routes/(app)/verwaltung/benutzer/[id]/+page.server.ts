@@ -45,7 +45,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
         entfernbar: z.quelle !== 'sso',
         quelle: z.quelle,
       })),
-      // „Ansicht als …“ (from 0.65.0): not for the IT and not for oneself
+      // „Ansicht als …“: not for the IT and not for oneself
       ansichtMoeglich:
         b.id !== a.sitzung.benutzer.id &&
         zuweisungen.length > 0 &&

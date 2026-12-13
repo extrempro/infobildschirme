@@ -1,4 +1,4 @@
-// Preview of a wayfinding view (from 0.57.0) for all screens („alle“) or one screen with its
+// Preview of a wayfinding view for all screens („alle“) or one screen with its
 // differences. The version follows every switching, so the player UI reloads the manifest.
 import { createHash } from 'node:crypto';
 import { error } from '@sveltejs/kit';

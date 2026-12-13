@@ -116,7 +116,7 @@ describe('stundenWerte', () => {
   });
 });
 
-describe('Verfügbarkeit (ab 0.70.0)', () => {
+describe('Verfügbarkeit', () => {
   const ab = new Date('2026-12-05T00:00:00Z');
   const bis = new Date('2026-12-05T10:00:00Z');
   // a sample every 5 minutes, except 2 hours without heartbeat (04:00–06:00)

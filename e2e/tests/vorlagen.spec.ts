@@ -81,7 +81,7 @@ test.describe('Vorlagen in Playlists', () => {
     await expect(page.getByText('Wähle mindestens 1 Produktion.')).toBeVisible();
 
     await anzahl.fill('3');
-    // venues in the dialog (from 0.77.0)
+    // venues in the dialog
     await page.getByRole('button', { name: 'Spielstätten wählen' }).click();
     const dlg = page.getByRole('dialog', { name: 'Spielstätten wählen' });
     await expect(dlg.getByLabel('Suchen')).toBeFocused();

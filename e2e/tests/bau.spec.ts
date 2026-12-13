@@ -6,7 +6,7 @@ import { expectNoSeriousA11yViolations } from './a11y.ts';
 import { ssoLogin } from './helpers.ts';
 import paket from '../../apps/server/package.json' with { type: 'json' };
 
-// Build from the admin UI (from 0.84.0). The test plays the build service: same token and
+// Build from the admin UI. The test plays the build service: same token and
 // output folder as e2e/server/start.ts.
 const TOKEN = 'e2e-bau-token-nur-fuer-tests';
 const AUSGABE = fileURLToPath(new URL('../.bau-ausgabe/', import.meta.url));

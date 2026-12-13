@@ -456,7 +456,7 @@ describe('Gateway mit mTLS', () => {
       (r) => r?.zustand === 'fehler',
     );
     expect(stand?.meldung).toBe('Signatur stimmt nicht');
-    // Progress while loading (agent from 0.41.0); bytes over the total are not stored.
+    // Progress while loading; bytes over the total are not stored.
     ws.send(
       JSON.stringify({
         v: 1,

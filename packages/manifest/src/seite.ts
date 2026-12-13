@@ -1,4 +1,4 @@
-// Slide „Seite“ (from 0.54.0, decision 12/2026): a fixed grid of zones, each with a medium,
+// Slide „Seite“ (decision 12/2026): a fixed grid of zones, each with a medium,
 // text or a live block from the performance schedule. Zones belong to the slide, not the group.
 import { istDatum } from '@infobildschirme/schedule';
 import { z } from 'zod';
@@ -11,16 +11,16 @@ const text = (max: number) => z.string().min(1).max(max);
 /** Grids; the player stacks the zones on portrait screens. */
 export const RASTER = ['vollbild', 'fuss', 'seite', 'halb', 'seite_fuss'] as const;
 export type Raster = (typeof RASTER)[number];
-/** Grids offered for new pages (from 0.88.0): the foot strip belongs to the playlist now. */
+/** Grids offered for new pages: the foot strip belongs to the playlist now. */
 export const SEITEN_RASTER = ['vollbild', 'seite', 'halb'] as const satisfies readonly Raster[];
 export type SeitenRaster = (typeof SEITEN_RASTER)[number];
 
-/** Contents of a place of a foot strip (from 0.88.0), left to right; „text“ from 0.89.0. */
+/** Contents of a place of a foot strip, left to right. */
 export const FUSS_INHALTE = ['logo', 'uhr', 'vorstellung', 'adresse', 'text', 'leer'] as const;
 export type FussInhalt = (typeof FUSS_INHALTE)[number];
 const fussInhalt = z.enum(FUSS_INHALTE);
 
-/** Symbols of foot texts (from 0.89.0): those of the wayfinding view and eight more. */
+/** Symbols of foot texts: those of the wayfinding view and eight more. */
 export const FUSS_SYMBOLE = [
   'information',
   'achtung',
@@ -34,7 +34,7 @@ export const FUSS_SYMBOLE = [
   'foto',
 ] as const;
 export type FussSymbol = (typeof FUSS_SYMBOLE)[number];
-/** Change of the texts by the clock, seconds (from 0.89.0). */
+/** Change of the texts by the clock, seconds. */
 export const FUSS_TAKTE = [8, 10, 15, 20] as const;
 export const FUSS_TEXT_MAX = 80;
 
@@ -52,7 +52,7 @@ export type FussText = z.infer<typeof fussTextSchema>;
 export const fussleisteSchema = z
   .strictObject({
     plaetze: z.tuple([fussInhalt, fussInhalt, fussInhalt]),
-    /** From 0.89.0: „ganz“ = the texts take the whole strip, the clock stays small on the right. */
+    /** „ganz“ = the texts take the whole strip, the clock stays small on the right. */
     aufteilung: z.enum(['plaetze', 'ganz']).optional(),
     texte: z.array(fussTextSchema).max(3).optional(),
     takt_s: z.union(FUSS_TAKTE.map((t) => z.literal(t))).optional(),
@@ -175,12 +175,12 @@ export function zonenAusrichtung(
   return g && g.breite >= g.hoehe ? 'quer' : 'hoch';
 }
 
-/** Alignment of a text block (from 0.86.0): across and from top to bottom. */
+/** Alignment of a text block: across and from top to bottom. */
 export const AUSRICHTUNGEN = ['links', 'mitte', 'rechts'] as const;
 export type Ausrichtung = (typeof AUSRICHTUNGEN)[number];
 export const SENKRECHT = ['oben', 'mitte', 'unten'] as const;
 export type Senkrecht = (typeof SENKRECHT)[number];
-/** Arrangement of the foot strip (from 0.86.0); „verteilt“ spreads the parts over the width. */
+/** Arrangement of the foot strip; „verteilt“ spreads the parts over the width. */
 export const VERTEILUNGEN = ['links', 'mitte', 'rechts', 'verteilt'] as const;
 export type Verteilung = (typeof VERTEILUNGEN)[number];
 

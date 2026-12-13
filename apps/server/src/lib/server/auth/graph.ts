@@ -1,4 +1,4 @@
-// Group search in the directory (from 0.78.0, decision 12/2026, variant A): with a delegated
+// Group search in the directory (decision 12/2026, variant A): with a delegated
 // token of the IT person, only on demand, only in memory, at most one hour. The app itself
 // keeps no permission for the directory; without the search the group is typed in by hand.
 import { z } from 'zod';

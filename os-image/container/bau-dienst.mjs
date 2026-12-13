@@ -1,4 +1,4 @@
-// Bau-Dienst (ab 0.84.0, Spec 6.6): läuft als eigener Container neben der Anwendung, holt
+// Bau-Dienst (Spec 6.6): läuft als eigener Container neben der Anwendung, holt
 // sich Bau-Aufträge aus der Verwaltung (Verwaltung › Updates › „Image bauen“) und baut mit
 // dem Quellstand, der in diesem Image steckt – also immer genau die Version des Images.
 // Einstellungen der IT (SSH-Schlüssel, VPN, WLAN, Update-Zertifikat) kommen aus /lokal.

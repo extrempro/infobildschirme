@@ -1,4 +1,4 @@
-// Build from the admin UI (spec 6.6, from 0.84.0): the IT starts a build of the update package
+// Build from the admin UI (spec 6.6): the IT starts a build of the update package
 // and/or the installation stick; the build service (own container with mkosi, runs privileged
 // next to the app) fetches the job with BAU_TOKEN, reports log lines and the result. Its output
 // lands in the shared folder BAU_AUSGABE: the update package goes into the usual check (job

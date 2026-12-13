@@ -42,7 +42,7 @@ const ENTRA_MELDUNG: Record<string, string> = {
   zu_viele: 'Zu viele Versuche. Warte kurz und versuch es noch einmal.',
 };
 
-/** Group search (from 0.78.0): only with the setting, a delegated token, and SSO login. */
+/** Group search: only with the setting, a delegated token, and SSO login. */
 async function entraSuche(
   locals: App.Locals,
   url: URL,

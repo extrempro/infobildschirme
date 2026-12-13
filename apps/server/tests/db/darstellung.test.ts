@@ -168,7 +168,7 @@ describe('Darstellung', () => {
   });
 });
 
-describe('Logo (ab 0.51.0)', () => {
+describe('Logo', () => {
   let root: string;
   const log = () => undefined;
   beforeAll(async () => {

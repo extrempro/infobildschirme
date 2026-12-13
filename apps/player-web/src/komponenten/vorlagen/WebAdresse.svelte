@@ -1,6 +1,6 @@
 <script lang="ts">
   // Web address at the foot of „Fokus“ and „Monatsspielplan“, optionally with a QR code
-  // (from 0.45.0). Dark modules on white with quiet zone, so it scans on any ground.
+  //. Dark modules on white with quiet zone, so it scans on any ground.
   import { kurzeAdresse, qrPfad } from '../../lib/qr.ts';
 
   let { adresse, qr, klein = false }: { adresse: string; qr: boolean; klein?: boolean } = $props();

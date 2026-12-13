@@ -1,5 +1,5 @@
 <script lang="ts">
-  // „Folien hinzufügen“ on a playlist (from 0.91.0): media and pages of the area as tiles with
+  // „Folien hinzufügen“ on a playlist: media and pages of the area as tiles with
   // preview, several at once, search and filters, and where they go. Templates open their own
   // form. Adding takes effect at once (not part of „Speichern“ for order and duration).
   import Icon from '#lib/components/Icon.svelte';

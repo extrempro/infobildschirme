@@ -42,7 +42,7 @@ export function mitKontext<T>(a: Angemeldet, fn: (client: PoolClient) => Promise
 }
 
 /**
- * Database work for switching wayfinding views (from 0.74.0): the editor's areas and those of
+ * Database work for switching wayfinding views: the editor's areas and those of
  * „Wegweiser schalten“ (read and switch only, RLS).
  */
 export function mitSchaltKontext<T>(
@@ -53,7 +53,7 @@ export function mitSchaltKontext<T>(
 }
 
 /**
- * Database work on notes (from 0.76.0): the editor's areas and those of „Hinweise schreiben“
+ * Database work on notes: the editor's areas and those of „Hinweise schreiben“
  * (released playlists and notes only, RLS).
  */
 export function mitHinweisKontext<T>(

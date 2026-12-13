@@ -159,7 +159,7 @@ describe('Automatische Auswahl je Gruppe (Spec 7.4)', () => {
     );
     const z = await inB((c) => vorlagenZeilen(c, [p.id]));
     // The date in the window matches the open selection, not the one for venue B – in both
-    // groups alike (from 0.73.0).
+    // groups alike.
     expect(z.map((x) => [x.gruppe, x.vorlage, x.termine])).toEqual([
       ['Gruppe A', 'auswahl', 1],
       ['Gruppe A', 'auswahl', 0],

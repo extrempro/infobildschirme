@@ -3,7 +3,7 @@ import { expectNoSeriousA11yViolations } from './a11y.ts';
 import { bildschirmKoppeln } from './bildschirm.ts';
 import { ssoLogin } from './helpers.ts';
 
-// Wayfinding (from 0.57.0): create, structure with levels and symbols, switch for all screens
+// Wayfinding: create, structure with levels and symbols, switch for all screens
 // and one screen, schedules, assignment on the screen page, preview, deleting locked.
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 

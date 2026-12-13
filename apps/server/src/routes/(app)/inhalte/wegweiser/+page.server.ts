@@ -3,7 +3,7 @@ import { mitSchaltKontext, requireRight } from '#lib/server/guard.ts';
 import { listWegweiser, symbolZustand, wegweiserKuerzel } from '#lib/server/wegweiser.ts';
 import type { PageServerLoad } from './$types';
 
-// Inhalte › Wegweiser (from 0.57.0): wayfinding views of the areas.
+// Inhalte › Wegweiser: wayfinding views of the areas.
 export const load: PageServerLoad = async ({ locals }) => {
   // From 0.74.0 also the role „Wegweiser schalten“ (its areas only, no creating).
   const a = requireRight(locals, 'wegweiser');

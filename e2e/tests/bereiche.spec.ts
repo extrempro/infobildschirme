@@ -3,7 +3,7 @@ import { expectNoSeriousA11yViolations } from './a11y.ts';
 import { bildschirmKoppeln } from './bildschirm.ts';
 import { ssoLogin } from './helpers.ts';
 
-// Areas managed by the IT (from 0.61.0): create with functions, edit with a question before
+// Areas managed by the IT: create with functions, edit with a question before
 // switching off something that runs, archive and delete; sharing a screen.
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 const toast = (page: Page, text: string | RegExp) =>

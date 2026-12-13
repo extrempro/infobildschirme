@@ -21,7 +21,7 @@ type pruefung struct {
 	text string
 }
 
-// selbsttest checks what most often explains a dark screen (diagnosis, from 0.69.0):
+// selbsttest checks what most often explains a dark screen (diagnosis):
 // name resolution of the server, time sync, free storage, HDMI signal, certificate and
 // contents. The answer is one line for the command result (at most 300 characters).
 func selbsttest(ctx context.Context, cfg *config.Config, r metrics.Reader, zertifikat string, inhalte bool) (bool, string) {

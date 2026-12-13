@@ -11,7 +11,7 @@ import { handelnd, mitKontext, requireRight } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// New area (from 0.61.0): name, short name, functions. Only the IT.
+// New area: name, short name, functions. Only the IT.
 export const load: PageServerLoad = ({ locals }) => {
   requireRight(locals, 'verwaltung');
   return { funktionen: FUNKTIONEN.map((f) => ({ wert: f, ...FUNKTION_TEXT[f] })) };

@@ -45,7 +45,7 @@ import {
 } from '#lib/server/zeitplan-ansicht.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// A group's schedule (spec 9.1, layout from 0.64.0): the week as the main area, entries and
+// A group's schedule (spec 9.1): the week as the main area, entries and
 // shutdown time beside it. Adding or changing an entry opens a panel above the week; its
 // fields are in the address, so the week shows the result dashed before saving.
 export const load: PageServerLoad = async ({ locals, params, url }) => {
@@ -155,7 +155,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       : null,
     entwurf: entwurfId !== null,
     // Venues to choose for „Bei Vorstellung“ and the shutdown time: upcoming ones and those
-    // already chosen (from 0.73.0).
+    // already chosen.
     orte: [
       ...new Set([
         ...orte,

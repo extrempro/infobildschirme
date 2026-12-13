@@ -52,7 +52,7 @@
   };
   const zahl = new Intl.NumberFormat('de-DE');
 
-  // Release dialog (from 0.82.0): effect and warning follow the chosen ring.
+  // Release dialog: effect and warning follow the chosen ring.
   let freigabeWahl = $state<Record<string, string>>({});
   const wahlVon = (u: { version: string; ring: number | null }) =>
     freigabeWahl[u.version] ?? (u.ring === null ? 'zurueck' : String(u.ring));
@@ -124,7 +124,7 @@
     live = null;
   });
 
-  // Build from the admin UI (from 0.84.0): refresh every 5 s while a build waits or runs.
+  // Build from the admin UI: refresh every 5 s while a build waits or runs.
   const bauOffen = $derived(
     data.bau.auftraege.find((b) => b.status === 'wartet' || b.status === 'laeuft') ?? null,
   );
@@ -258,7 +258,7 @@
     hochgeladen ? (d.pruefungen.find((p) => p.sha256 === hochgeladen) ?? null) : null,
   );
 
-  // Upload as a panel that opens on „Paket hochladen“ (from 0.56.0); open while working on it.
+  // Upload as a panel that opens on „Paket hochladen“; open while working on it.
   let hochladenOffen = $state(untrack(() => data.updates.length === 0));
   $effect(() => {
     if (datei || fortschritt || hochgeladen) hochladenOffen = true;

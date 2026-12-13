@@ -1,4 +1,4 @@
-// Build from the admin UI (spec 6.6, from 0.84.0): one open job, the build service fetches,
+// Build from the admin UI (spec 6.6): one open job, the build service fetches,
 // logs and ends it; the update package goes into the check, the stick expires after 24 hours.
 import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

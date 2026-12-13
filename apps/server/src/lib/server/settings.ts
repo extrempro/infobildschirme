@@ -11,7 +11,7 @@ export interface OidcSettings {
   verwaltungGruppe: string | null;
   redirectUri: string;
   /**
-   * Group search in the administration (from 0.78.0): base address of Microsoft Graph, e.g.
+   * Group search in the administration: base address of Microsoft Graph, e.g.
    * https://graph.microsoft.com. Null = off; the group is then typed in by hand.
    */
   gruppensuche: URL | null;

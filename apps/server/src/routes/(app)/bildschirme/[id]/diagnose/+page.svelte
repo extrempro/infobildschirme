@@ -86,7 +86,7 @@
   const f0 = (n: number) => Math.round(n).toLocaleString('de-DE');
   const band = (mhz: number) => (mhz >= 5900 ? '6 GHz' : mhz >= 5000 ? '5 GHz' : '2,4 GHz');
 
-  /** One row of a section (from 0.79.0): key, value, explanation, tone. */
+  /** One row of a section: key, value, explanation, tone. */
   interface Zeile {
     k: string;
     v: string;
@@ -108,7 +108,7 @@
       versionAelter(z.version, data.wiedergabe.updateVersion),
   );
 
-  // „At a glance“ (from 0.79.0): the five questions of every diagnosis.
+  // „At a glance“: the five questions of every diagnosis.
   const blick = $derived.by(() => {
     const w = data.wiedergabe;
     const n = data.netz;

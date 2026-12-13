@@ -17,7 +17,7 @@ import type { Actions, PageServerLoad } from './$types';
 const auswahlSchema = z.union([
   z.enum(['alle', 'hinweise']),
   z.string().regex(/^gruppe:[0-9a-f-]{36}$/),
-  // chosen rows (from 0.68.0)
+  // chosen rows
   z.string().regex(/^ids:[0-9a-f-]{36}(,[0-9a-f-]{36}){0,499}$/),
 ]);
 

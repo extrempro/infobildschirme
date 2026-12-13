@@ -18,7 +18,7 @@ export const LUECKE_MS = 12 * 60_000;
 export interface Kurve {
   /** SVG path parts in a 0…breite × 0…hoehe box (one per stretch without a gap). */
   pfade: string[];
-  /** The samples with their position (hover and keyboard, from 0.79.0). */
+  /** The samples with their position (hover and keyboard). */
   punkte: { zeit: Date; wert: number; x: number; y: number }[];
   /** Round values of the y axis with their position. */
   striche: { wert: number; y: number }[];
@@ -68,7 +68,7 @@ export function kurve(
     hoehe: number;
     schwelle?: number;
     grenzeMs?: number;
-    /** Fixed scale (from 0.79.0), e.g. 0…100 for percentages. */
+    /** Fixed scale, e.g. 0…100 for percentages. */
     bereich?: [number, number];
   },
 ): Kurve {
@@ -134,7 +134,7 @@ const zehntel = (n: number) => Math.round(n * 10) / 10;
 
 /**
  * Round tick values covering [unten, oben] with about `anzahl` steps (1, 2, 2,5 or 5 times a
- * power of ten), for the y axis of a curve (from 0.79.0).
+ * power of ten), for the y axis of a curve.
  */
 export function schoeneStriche(unten: number, oben: number, anzahl = 4): number[] {
   if (!Number.isFinite(unten) || !Number.isFinite(oben) || oben <= unten) return [unten, oben];
@@ -150,7 +150,7 @@ export function schoeneStriche(unten: number, oben: number, anzahl = 4): number[
 }
 
 /**
- * Labels of the time axis (from 0.79.0): every 6 hours over a day, every day over a week;
+ * Labels of the time axis: every 6 hours over a day, every day over a week;
  * position as share 0…1 of [von, bis].
  */
 export function zeitStriche(

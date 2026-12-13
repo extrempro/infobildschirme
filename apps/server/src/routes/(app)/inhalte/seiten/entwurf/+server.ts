@@ -1,4 +1,4 @@
-// Draft of the page editor (from 0.55.0): checks the form like saving does and keeps it for
+// Draft of the page editor: checks the form like saving does and keeps it for
 // the live preview; zones not filled yet show as empty. Saves nothing; answers what is
 // missing so the editor can say it.
 import { error, json } from '@sveltejs/kit';

@@ -50,7 +50,7 @@ test.describe('Hinweise', () => {
     await page.getByLabel('Titel').fill(titel);
     await page.getByLabel('Text (freiwillig)').fill('Bitte die untere Garderobe nutzen.');
     await page.getByRole('radio', { name: 'Garderobe' }).check();
-    // alignment (from 0.86.0)
+    // alignment
     await page
       .getByRole('group', { name: 'Ausrichtung' })
       .getByRole('radio', { name: 'Mitte' })

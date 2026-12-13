@@ -64,7 +64,7 @@ function anzeige(m: Manifest, ebene: Ebene, e: Ergebnis): Anzeige {
       if (m.wegweiser) return { ...kopf, ebene: 'Wegweiser', text: 'Wegweiser (dauerhaft)' };
       return { ...kopf, text: 'Rückfall (Logo, Uhr, Datum)' };
     case 'playlist': {
-      // a wayfinding view replaces the playlists (from 0.57.0)
+      // a wayfinding view replaces the playlists
       if (m.wegweiser) return { ...kopf, ebene: 'Wegweiser', text: 'Wegweiser (dauerhaft)' };
       const p = m.playlists.find((x) => x.id === e.playlist_id);
       // The player shows the fallback for a playlist without slides on this screen.

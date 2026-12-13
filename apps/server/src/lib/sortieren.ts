@@ -1,4 +1,4 @@
-// Live sorting of a list (from 0.91.0, slides of a playlist): while a row is dragged the
+// Live sorting of a list (slides of a playlist): while a row is dragged the
 // others slide aside, so the gap shows where it lands. Pure functions; the page moves the
 // rows with transforms (no inline styles: `use:stil`).
 

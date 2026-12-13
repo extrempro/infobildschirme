@@ -7,7 +7,7 @@ import { clientIp } from '#lib/server/request.ts';
 import { fenster } from '#lib/server/zeitplan-ansicht.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// Groups (from 0.73.0): place plus schedule. One card per group with what plays now and the
+// Groups: place plus schedule. One card per group with what plays now and the
 // shutdown time; which dates a slide shows is set at the slide.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'verwaltung');

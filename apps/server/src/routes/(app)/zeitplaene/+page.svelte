@@ -9,7 +9,7 @@
 
   let { data }: { data: PageData } = $props();
 
-  // Day overview of all groups (from 0.64.0): the bar shows what really plays.
+  // Day overview of all groups: the bar shows what really plays.
   const ziel = (id: string) =>
     data.vorwahl ? `/zeitplaene/${id}?neu=1&playlist=${data.vorwahl.id}` : `/zeitplaene/${id}`;
   const zeitraum = (von: string, bis: string) =>

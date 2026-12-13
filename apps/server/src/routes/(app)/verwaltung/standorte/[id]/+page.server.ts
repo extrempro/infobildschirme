@@ -12,7 +12,7 @@ import {
 } from '#lib/server/standorte.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// One location (from 0.91.0): its screens by group, renaming, moving screens elsewhere, who
+// One location: its screens by group, renaming, moving screens elsewhere, who
 // may look after it, deleting when empty.
 function id(params: { id: string }): string {
   if (!z.uuid().safeParse(params.id).success) error(404, 'Diesen Standort gibt es nicht.');

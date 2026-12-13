@@ -10,7 +10,7 @@ import { clientIp } from '#lib/server/request.ts';
 import { inBereichKopieren, inBereichVerschieben } from '#lib/server/umzug.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// Medien (spec 7.1, overview from 0.85.0): search, filters, sorting and paging on the server.
+// Medien (spec 7.1, overview): search, filters, sorting and paging on the server.
 export const load: PageServerLoad = async ({ locals, url }) => {
   const a = requireRight(locals, 'inhalte');
   const ids = inhaltsBereiche(a.zugriff);
@@ -47,7 +47,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     bereiche: a.zugriff.bereiche
       .filter((b) => ids.includes(b.id))
       .map((b) => ({ id: b.id, name: b.name })),
-    // „In anderen Bereich“ as bulk action: IT only, like on the detail page (from 0.75.0)
+    // „In anderen Bereich“ as bulk action: IT only, like on the detail page
     zielBereiche: it ? a.zugriff.bereiche.map((b) => ({ id: b.id, name: b.name })) : [],
     eingerichtet: medienPfad() !== null,
     grenzen: {
@@ -65,7 +65,7 @@ function auswahl(f: FormData): string[] | null {
 }
 
 export const actions: Actions = {
-  // Bulk delete (from 0.85.0): only media that are used nowhere; the rest stays and is named.
+  // Bulk delete: only media that are used nowhere; the rest stays and is named.
   loeschen: async (event) => {
     const a = requireRight(event.locals, 'inhalte');
     const ids = auswahl(await event.request.formData());
@@ -90,7 +90,7 @@ export const actions: Actions = {
     };
   },
 
-  // Bulk copy or move into another area (IT only, from 0.85.0): all or nothing.
+  // Bulk copy or move into another area (IT only): all or nothing.
   bereich: async (event) => {
     const a = requireRight(event.locals, 'verwaltung');
     const f = await event.request.formData();

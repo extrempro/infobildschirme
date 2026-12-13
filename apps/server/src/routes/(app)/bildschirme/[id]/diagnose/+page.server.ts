@@ -28,10 +28,10 @@ import { erreichbarkeit, luecken, verfuegbarkeit } from '#lib/verlauf.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const REITER = ['system', 'netzwerk', 'wiedergabe', 'ereignisse'] as const;
-/** Filters of the events (from 0.79.0). */
+/** Filters of the events. */
 const ARTEN = ['alle', 'fehler', 'befehle', 'verbindung'] as const;
 type Art = (typeof ARTEN)[number];
-/** Shown period of the curves (from 0.70.0 also 7 days; samples are kept 14 days). */
+/** Shown period of the curves (24 hours or 7 days; samples are kept 14 days). */
 const ZEITRAEUME = { '24h': 24, '7t': 168 } as const;
 type Zeitraum = keyof typeof ZEITRAEUME;
 /** Automatic renewal starts 30 days before expiry (spec 6.1). */
@@ -121,7 +121,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   const anzahl = Object.fromEntries(
     ARTEN.map((x) => [x, alle.filter((e) => gehoert(x, e)).length]),
   ) as Record<Art, number>;
-  // Network quality over the last 24 hours (from 0.79.0)
+  // Network quality over the last 24 hours
   const tag = verlauf.filter((v) => v.zeit.getTime() >= now - 24 * 3600_000);
   const latenz24 = mittelMax(tag.map((v) => v.latenz_ms));
   const imageStand = imageVersion(image);

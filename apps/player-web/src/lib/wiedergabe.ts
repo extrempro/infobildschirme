@@ -25,7 +25,7 @@ export function anzeigeFuer(manifest: Manifest | null, jetzt: Date): Anzeige {
   const ergebnis = aufloesen(planAus(manifest), jetzt);
   if (ergebnis.art === 'notfall') return { art: 'notfall', text: ergebnis.text };
   if (ergebnis.art === 'aus') return { art: 'aus' };
-  // A wayfinding view replaces the playlists all the time (from 0.57.0); emergency and
+  // A wayfinding view replaces the playlists all the time; emergency and
   // shutdown time keep their precedence.
   if (manifest.wegweiser) return { art: 'wegweiser', wegweiser: manifest.wegweiser };
   if (ergebnis.art === 'playlist') {
@@ -97,7 +97,7 @@ export function codeGruppen(code: string): string {
 }
 
 /**
- * Where the logo comes from: the one from Verwaltung › Darstellung (manifest, from 0.51.0)
+ * Where the logo comes from: the one from Verwaltung › Darstellung (manifest)
  * first, otherwise the device's own file (`logo`, served by the agent); null without either.
  */
 export function logoQuelle(

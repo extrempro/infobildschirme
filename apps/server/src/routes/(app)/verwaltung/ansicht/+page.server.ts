@@ -13,7 +13,7 @@ import { clientIp } from '#lib/server/request.ts';
 import { listBenutzer, listStandorte, listZuweisungen } from '#lib/server/verwaltung.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// „Ansicht als …“ (from 0.65.0): choose an account or a role; the IT then sees the app
+// „Ansicht als …“: choose an account or a role; the IT then sees the app
 // read-only as that account or role would.
 export const load: PageServerLoad = async ({ locals, url }) => {
   const a = requireRight(locals, 'verwaltung');

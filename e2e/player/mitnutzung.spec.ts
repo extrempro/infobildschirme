@@ -2,7 +2,7 @@ import type { Manifest } from '@infobildschirme/manifest';
 import { expect, test, type Page } from '@playwright/test';
 import { agent, beispiel, FOLIE, type AgentZustand, type Ausrichtung } from './agent.ts';
 
-// Sharing a screen (from 0.61.0): another area's playlist runs in its time window as every
+// Sharing a screen: another area's playlist runs in its time window as every
 // n-th slide between the screen's own slides; outside the window only the own slides run.
 // 13.01.2027 is a Wednesday; Europe/Berlin is UTC+1.
 const um = (uhrzeit: string, tag = '2027-01-13') => new Date(`${tag}T${uhrzeit}:00+01:00`);

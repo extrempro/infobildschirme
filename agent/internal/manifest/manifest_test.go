@@ -35,7 +35,7 @@ func TestVerify(t *testing.T) {
 		t.Fatalf("Inhalt: %+v", c)
 	}
 
-	// Fonts of the look (from 0.28.0) are files like media.
+	// Fonts of the look are files like media.
 	if _, err := Verify(envelope(signer, strings.Replace(content(""), "image/webp", "font/woff2", 1)), ca.RootPool(), now); err != nil {
 		t.Fatalf("Schrift abgelehnt: %v", err)
 	}

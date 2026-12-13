@@ -71,7 +71,7 @@ test.describe('Vorlagen durchspielen', () => {
     await expect(
       page.frameLocator('iframe[title^="Vorschau"]').getByTestId('vorlage-monat'),
     ).toBeVisible({ timeout: 15_000 });
-    // divisions as pills, venues in the dialog (from 0.77.0)
+    // divisions as pills, venues in the dialog
     const sparten = page.getByRole('group', { name: 'Sparten' });
     await expect(sparten).toBeVisible();
     await expect(

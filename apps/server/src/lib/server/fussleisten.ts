@@ -1,6 +1,6 @@
-// Foot strips („Fußleisten“, from 0.88.0, decision 12/2026, variant B): a collection per area;
+// Foot strips („Fußleisten“, decision 12/2026, variant B): a collection per area;
 // a playlist picks one, which stands under all its slides. Three places left to right, each
-// with one content; from 0.89.0 up to three texts changing by the clock, in a place or over
+// with one content; up to three texts changing by the clock, in a place or over
 // the whole strip. Runs inside the content context (RLS per area).
 import {
   FUSS_INHALTE,
@@ -72,7 +72,7 @@ export function plaetzeText(p: readonly FussInhalt[]): string {
   return teile.length ? teile.join(' · ') : 'Leer';
 }
 
-/** Short content of a strip for lists and choices (from 0.89.0 with the whole strip). */
+/** Short content of a strip for lists and choices (also the whole strip). */
 export function inhaltText(f: Pick<FussInhaltDaten, 'plaetze' | 'aufteilung'>): string {
   return f.aufteilung === 'ganz' ? 'Ganze Leiste: Texte · Uhr' : plaetzeText(f.plaetze);
 }
@@ -389,7 +389,7 @@ export async function setPlaylistFussleiste(
     if (!f || f.bereich_id !== pl.bereich_id) {
       throw new InhaltFehler('Wähle eine Fußleiste aus dem Bereich der Playlist.');
     }
-    // its texts have to fit the formats of this playlist too (from 0.89.0)
+    // its texts have to fit the formats of this playlist too
     const zuLang = texteZuLang(f, formateVon([pl]));
     if (zuLang) {
       throw new InhaltFehler(

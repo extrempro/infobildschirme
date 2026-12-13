@@ -73,7 +73,7 @@ export function mittelMax(
   return { mittel: w.reduce((a, b) => a + b, 0) / w.length, max: Math.max(...w) };
 }
 
-/** One program of the process list (from 0.81.0). */
+/** One program of the process list. */
 export interface ProzessZeile {
   name: string;
   anzahl: number;

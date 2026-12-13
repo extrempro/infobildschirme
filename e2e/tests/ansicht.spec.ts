@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
 import { ssoLogin } from './helpers.ts';
 
-// „Ansicht als …“ (from 0.65.0): the IT sees the app read-only as a role or an account.
+// „Ansicht als …“: the IT sees the app read-only as a role or an account.
 test.describe('Ansicht als', () => {
   test('als Rolle: nur deren Bereiche, nichts wird gespeichert, beenden', async ({ page }) => {
     await ssoLogin(page, 'it');

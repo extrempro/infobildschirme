@@ -1,5 +1,5 @@
 <script lang="ts">
-  // „Hinweis“ (from 0.76.0): a short note of the staff – symbol, title, text – in the house
+  // „Hinweis“: a short note of the staff – symbol, title, text – in the house
   // design. Long titles step down in size instead of being cut (design rules); no images.
   import type { HinweisFolie } from '@infobildschirme/manifest';
   import Piktogramm from '../wegweiser/Piktogramm.svelte';
@@ -77,7 +77,7 @@
     line-height: 1.35;
     max-width: 32em;
   }
-  /* Alignment (from 0.86.0); missing = left, middle. Landscape: symbol and text side by side,
+  /* Alignment; missing = left, middle. Landscape: symbol and text side by side,
      the group moves; portrait: one under the other. */
   .quer-mitte {
     justify-content: center;

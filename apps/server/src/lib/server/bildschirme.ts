@@ -278,7 +278,7 @@ export interface GruppeZeile {
   name: string;
   bereich_id: string;
   bildschirme: number;
-  /** Short note for the group list and page (from 0.73.0). */
+  /** Short note for the group list and page. */
   beschreibung: string | null;
 }
 
@@ -324,7 +324,7 @@ export async function createGruppe(
 export const GRUPPE_NAME_MAX = 80;
 export const GRUPPE_BESCHREIBUNG_MAX = 200;
 
-/** Renames a group and sets its description (group page, from 0.73.0). */
+/** Renames a group and sets its description (group page). */
 export async function updateGruppe(
   c: PoolClient,
   id: string,

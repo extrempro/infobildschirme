@@ -216,7 +216,7 @@
     text-align: right;
   }
   .logo {
-    /* from 0.66.0 the height follows the image (at most 100 px): a wide logo no longer leaves
+    /* the height follows the image (at most 100 px): a wide logo no longer leaves
        an empty strip; without head words it may use more width */
     height: auto;
     max-height: calc(100 * var(--px));

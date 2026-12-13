@@ -27,7 +27,7 @@
     dauer_ms: number;
     /** The zone fills the screen (grid „Vollbild“). */
     gross?: boolean;
-    /** Productions of the other zones (the foot leaves out their performance, from 0.86.0). */
+    /** Productions of the other zones (the foot leaves out their performance). */
     ohne?: readonly string[];
   } = $props();
 

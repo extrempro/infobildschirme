@@ -36,7 +36,7 @@ rm -rf /work
 if [ -d /src/.git ]; then
   git clone --quiet /src /work
 else
-  # Bau-Dienst (ab 0.84.0): Quellstand ohne Git im Image, Bauzeit aus SOURCE_DATE_EPOCH.
+  # Bau-Dienst: Quellstand ohne Git im Image, Bauzeit aus SOURCE_DATE_EPOCH.
   cp -a /src /work
 fi
 # Lokale Einstellungen: im Bau-Dienst aus dem eingebundenen Ordner LOKAL (nur lesend).

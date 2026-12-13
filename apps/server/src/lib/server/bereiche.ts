@@ -1,4 +1,4 @@
-// Areas managed by the IT (from 0.61.0, decision 12/2026): create, rename, functions per
+// Areas managed by the IT (decision 12/2026): create, rename, functions per
 // area, archive, delete while unused. Runs with full view (role Verwaltung); RLS allows
 // writing only then. Audit entries carry no area, so an unused area can still be deleted.
 import type { PoolClient } from 'pg';

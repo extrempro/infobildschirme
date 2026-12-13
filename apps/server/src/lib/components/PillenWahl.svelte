@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Short multiple choice as pills (from 0.77.0), e.g. divisions: native check boxes, so
+  // Short multiple choice as pills, e.g. divisions: native check boxes, so
   // keyboard, screen readers and the form work without script; ticked = dark pill.
   let {
     name,

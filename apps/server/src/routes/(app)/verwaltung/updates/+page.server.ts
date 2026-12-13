@@ -39,7 +39,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     ...seite,
     eingerichtet: medienPfad() !== null,
     grenzeMb: limitFromEnv('UPDATE_MAX_MB', 4096),
-    // Build from the admin UI (from 0.84.0)
+    // Build from the admin UI
     bau: {
       eingerichtet: !!(e.token && e.ausgabe),
       version: APP_VERSION,
@@ -172,7 +172,7 @@ export const actions: Actions = {
   ring: async (event) => {
     const a = requireRight(event.locals, 'verwaltung');
     const f = await event.request.formData();
-    // one or several screens (selection in the table, from 0.56.0)
+    // one or several screens (selection in the table)
     const p = z
       .object({ bildschirme: z.array(z.uuid()).min(1).max(500), ring: ringSchema })
       .safeParse({ bildschirme: f.getAll('bildschirm'), ring: f.get('ring') });

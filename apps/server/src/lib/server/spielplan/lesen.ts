@@ -302,7 +302,7 @@ export interface Terminart {
   termine: number;
 }
 
-/** Kinds of performance of the API (from 0.73.0): hidden ones are not taken over. */
+/** Kinds of performance of the API: hidden ones are not taken over. */
 export async function terminarten(c: PoolClient): Promise<Terminart[]> {
   const { rows } = await c.query<Terminart>(
     `SELECT terminart, ausblenden, termine FROM terminarten
@@ -331,7 +331,7 @@ export async function abrufAnfordern(
 }
 
 /**
- * Hides kinds of performance (IT, from 0.73.0); asks the worker for a fetch at once, which
+ * Hides kinds of performance (IT); asks the worker for a fetch at once, which
  * removes or brings back their performances.
  */
 export async function terminartenSetzen(

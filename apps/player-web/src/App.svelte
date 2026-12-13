@@ -48,7 +48,7 @@
   const anzeige = $derived(anzeigeFuer(manifest, jetzt));
   const koppeln = $derived(status?.zustand === 'koppeln');
   const logo = $derived(logoQuelle(manifest, status?.logo ?? false));
-  // the own playlist with the slides of other areas sharing the screen (from 0.61.0); the
+  // the own playlist with the slides of other areas sharing the screen; the
   // windows are exact to the minute, the mixed list is kept while it stays the same
   const minute = $derived(Math.floor(jetzt.getTime() / 60_000));
   let gemischt: { schluessel: string; playlist: Playlist } | null = null;

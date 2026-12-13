@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Display frame around a screen preview (from 0.80.0, variant A of the mockup): dark bezel
+  // Display frame around a screen preview (variant A of the mockup): dark bezel
   // like a real display, a small status light below the picture. The light only repeats the
   // status that is written next to the preview (never colour alone).
   import type { Snippet } from 'svelte';
@@ -16,7 +16,7 @@
     meldet?: boolean | null;
     /** Wider bezel for the large view. */
     gross?: boolean;
-    /** As wide as the content (previews with a fixed size, from 0.82.0). */
+    /** As wide as the content (previews with a fixed size). */
     passend?: boolean;
     children: Snippet;
   } = $props();

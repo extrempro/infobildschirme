@@ -1,4 +1,4 @@
-// „Ansicht als …“ (from 0.65.0): the IT sees the app read-only from the point of view of
+// „Ansicht als …“: the IT sees the app read-only from the point of view of
 // another account or of a role. The view belongs to the IT's session; access, navigation and
 // Row Level Security are computed from the target's roles, every change is refused.
 import type { Pool } from 'pg';

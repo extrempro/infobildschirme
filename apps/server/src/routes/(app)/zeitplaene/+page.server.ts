@@ -11,7 +11,7 @@ import {
 } from '#lib/server/zeitplan-ansicht.ts';
 import type { PageServerLoad } from './$types';
 
-// Zeitpläne (spec 9.1, from 0.64.0): one timeline of a day over all groups with what plays
+// Zeitpläne (spec 9.1): one timeline of a day over all groups with what plays
 // now; the groups open their week, entries and shutdown time.
 export const load: PageServerLoad = async ({ locals, url }) => {
   const a = requireRight(locals, 'inhalte');

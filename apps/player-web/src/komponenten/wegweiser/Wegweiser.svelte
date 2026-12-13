@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Wayfinding view (from 0.57.0; from 0.58.0 in the structure of the house signs): head line
+  // Wayfinding view (in the structure of the house signs): head line
   // with text left, logo, text right; below one framed box per level from top to bottom with
   // „L“ and „R“ in the corners, the title (German · English) in the middle and the symbols
   // under L, in the middle and under R. Shown all the time, without slide change.

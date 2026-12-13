@@ -15,7 +15,7 @@ import {
 import { umzugAktion, umzugDaten } from '#lib/server/umzug-seite.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// Page editor (from 0.54.0, one step with live preview from 0.55.0): grid, the contents of
+// Page editor (one step with live preview): grid, the contents of
 // each zone, display time; the preview follows the draft (SeiteEditor).
 function seiteId(params: { id: string }): string {
   if (!z.uuid().safeParse(params.id).success) error(404, 'Diese Seite gibt es nicht.');
@@ -79,7 +79,7 @@ export const actions: Actions = {
     }
     redirect(303, '/inhalte/seiten?geloescht=1');
   },
-  // In anderen Bereich (from 0.75.0, IT only)
+  // In anderen Bereich (IT only)
   bereichKopieren: (event) => umzugAktion(event, 'seite', seiteId(event.params), 'kopieren'),
   bereichVerschieben: (event) => umzugAktion(event, 'seite', seiteId(event.params), 'verschieben'),
 };

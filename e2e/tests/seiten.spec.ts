@@ -23,7 +23,7 @@ test.describe('Seiten', () => {
     await expectNoSeriousA11yViolations(page);
     await page.getByLabel('Name', { exact: true }).fill(name);
     await page.getByRole('radio', { name: 'Haupt + Seite', exact: true }).check();
-    // pages have no foot zone any more (from 0.88.0: the foot strip belongs to the playlist)
+    // pages have no foot zone any more (the foot strip belongs to the playlist)
     await expect(page.getByRole('radio', { name: /Fuß/ })).toHaveCount(0);
     const haupt = page.getByTestId('zone-haupt');
     await haupt.getByLabel('Titel').fill('Garderobe im Erdgeschoss');
@@ -34,7 +34,7 @@ test.describe('Seiten', () => {
     const quer = page.frameLocator('iframe[title="Live-Vorschau von Entwurf, quer"]');
     await expect(quer.getByTestId('folie-seite')).toBeVisible({ timeout: 20_000 });
     await expect(quer.getByTestId('zone-haupt')).toContainText('Garderobe im Erdgeschoss');
-    // alignment (from 0.86.0): left and middle by default, the preview follows
+    // alignment: left and middle by default, the preview follows
     const quer_ = haupt.getByRole('group', { name: 'Ausrichtung' });
     await expect(quer_.getByRole('radio', { name: 'Links' })).toBeChecked();
     await quer_.getByRole('radio', { name: 'Rechts' }).check();
@@ -113,7 +113,7 @@ test.describe('Seiten', () => {
     const zeile = page.getByRole('row', { name: new RegExp(name) });
     await expect(zeile).toContainText('Haupt + Seite');
     await expect(zeile).toContainText('Nicht verwendet');
-    // the whole row opens the page, not only its name (from 0.56.0)
+    // the whole row opens the page, not only its name
     await zeile.getByText('Haupt + Seite', { exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await page.goBack();

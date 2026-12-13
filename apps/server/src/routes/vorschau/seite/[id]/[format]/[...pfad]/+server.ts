@@ -1,4 +1,4 @@
-// Preview on the page editor (from 0.54.0): the player UI shows one page all the time.
+// Preview on the page editor: the player UI shows one page all the time.
 import { vorschauGet, vorschauPost } from '#lib/server/vorschau-route.ts';
 import { seiteManifest } from '#lib/server/vorschau.ts';
 import type { RequestHandler } from './$types';

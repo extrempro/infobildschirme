@@ -23,7 +23,7 @@ const wochentag = z.union([1, 2, 3, 4, 5, 6, 7].map((t) => z.literal(t))) as z.Z
   1 | 2 | 3 | 4 | 5 | 6 | 7
 >;
 
-/** Fonts (font/woff2) only from 0.28.0 (`darstellung`). */
+/** Fonts (font/woff2) of `darstellung`. */
 export const DATEI_MIME = ['image/webp', 'video/mp4', 'font/woff2'] as const;
 
 export const dateiSchema = z.strictObject({
@@ -43,7 +43,7 @@ export const medienFolieSchema = z.strictObject({
   datei: sha256,
 });
 
-/** Venues or divisions a slide or entry is limited to (from 0.73.0). */
+/** Venues or divisions a slide or entry is limited to. */
 const namen = z.array(z.string().min(1).max(200)).max(50);
 
 /** Most performances on a "Fokus" slide; the player shows as many as fit and „+N“. */
@@ -59,7 +59,7 @@ export const fokusFolieSchema = z.strictObject({
   produktion: id,
   /** How many upcoming performances (0 = none; up to 5 before 0.28.0, 60 = all). */
   termine: z.int().min(0).max(TERMINE_MAX),
-  /** Show the cast (from 0.28.0; at most 4 lines). */
+  /** Show the cast (at most 4 lines). */
   besetzung: z.boolean().optional(),
   bild: z.boolean(),
   /** Without upcoming performances: skip the slide or show it without dates. */
@@ -67,7 +67,7 @@ export const fokusFolieSchema = z.strictObject({
   /** Own title and subtitle instead of the ones from the API. */
   titel: z.string().min(1).max(120).nullable(),
   untertitel: z.string().min(1).max(120).nullable(),
-  /** Only performances in these venues (from 0.73.0); missing or empty = all. */
+  /** Only performances in these venues; missing or empty = all. */
   spielstaetten: namen.optional(),
 });
 
@@ -84,7 +84,7 @@ export const heuteFolieSchema = z.strictObject({
 });
 
 /**
- * Place of a campaign in a playlist (spec 7.5, from 0.38.0). The server puts it into the
+ * Place of a campaign in a playlist (spec 7.5). The server puts it into the
  * standard playlists of the campaign's groups; the player shows it only while the campaign
  * plays (`kampagnen`) and skips it otherwise.
  */
@@ -96,7 +96,7 @@ export const kampagneFolieSchema = z.strictObject({
 });
 
 /**
- * Spec 7.4: "Monatsspielplan" (from 0.40.0) – the performances from today to the end of the
+ * Spec 7.4: "Monatsspielplan" – the performances from today to the end of the
  * month (in its last week up to the end of the next one), in columns, paged. `dauer_ms` is
  * the time per page; the slide stays as long as its pages need.
  */
@@ -107,17 +107,17 @@ export const monatFolieSchema = z.strictObject({
   dauer_ms,
   /** Nothing to show: skip the slide or show a note. */
   leer: z.enum(['ueberspringen', 'hinweis']),
-  /** Only these venues and divisions (from 0.73.0); missing or empty = all. */
+  /** Only these venues and divisions; missing or empty = all. */
   spielstaetten: namen.optional(),
   sparten: namen.optional(),
 });
 
-/** Longest title and text of a note (spec 7.4, from 0.76.0). */
+/** Longest title and text of a note (spec 7.4). */
 export const HINWEIS_TITEL_MAX = 80;
 export const HINWEIS_TEXT_MAX = 300;
 
 /**
- * „Hinweis“ (from 0.76.0): a short text of the staff with an optional symbol, between the
+ * „Hinweis“: a short text of the staff with an optional symbol, between the
  * other slides of a playlist. The player shows it up to and including `bis` (local date of the
  * screen) and skips it afterwards – also offline.
  */
@@ -141,7 +141,7 @@ export const vorlageFolieSchema = z.discriminatedUnion('vorlage', [
   monatFolieSchema,
   hinweisFolieSchema,
 ]);
-/** Slide „Seite“ with zones only from 0.54.0. */
+/** Slide „Seite“ with zones. */
 export const folieSchema = z.union([
   medienFolieSchema,
   vorlageFolieSchema,
@@ -153,7 +153,7 @@ export const playlistSchema = z.strictObject({
   id,
   name: z.string().min(1).max(80),
   folien: z.array(folieSchema).max(500),
-  /** Foot strip under all slides (from 0.88.0); missing = slides use the whole screen. */
+  /** Foot strip under all slides; missing = slides use the whole screen. */
   fuss: fussleisteSchema.optional(),
 });
 
@@ -177,13 +177,13 @@ export const spielplanSchema = z.strictObject({
         leitung: z
           .array(z.strictObject({ rolle: text(120), namen: z.array(text(200)).min(1).max(10) }))
           .max(4),
-        /** Section of the production (from 0.28.0): picks the brand line in the head. */
+        /** Section of the production: picks the brand line in the head. */
         sparte: text(60).nullable().optional(),
-        /** Cast as one line „Mit …“ (from 0.28.0). */
+        /** Cast as one line „Mit …“. */
         besetzung: text(3000).nullable().optional(),
-        /** Series of the next performance that has one (from 0.33.0): line above the title. */
+        /** Series of the next performance that has one: line above the title. */
         reihe: text(200).nullable().optional(),
-        /** „Störer“ (from 0.33.0): promotional line of the next performance with one, else
+        /** „Störer“: promotional line of the next performance with one, else
          *  its note; the player then leaves that note out at the date. */
         stoerer: text(300).nullable().optional(),
         /** Image cut for this screen's orientation. */
@@ -233,7 +233,7 @@ export const spielplanSchema = z.strictObject({
 });
 
 /**
- * Campaign for this screen (spec 7.5, from 0.38.0): what it shows in this screen's
+ * Campaign for this screen (spec 7.5): what it shows in this screen's
  * orientation, when it plays and the strip below the picture. The player decides at every
  * moment whether it plays (`kampagneLaeuft`).
  */
@@ -273,7 +273,7 @@ export const kampagneSchema = z.strictObject({
 const farbe = z.string().regex(/^#[0-9a-f]{6}$/);
 
 /**
- * Look of the template slides (from 0.28.0), set by the IT: accent colours (one per
+ * Look of the template slides, set by the IT: accent colours (one per
  * production, picked at random but fixed), brand line in the head per section, web address
  * at the foot, own fonts (files in `dateien`).
  */
@@ -284,12 +284,12 @@ export const darstellungSchema = z.strictObject({
     .array(z.strictObject({ sparte: text(60).nullable(), links: text(60), rechts: text(120) }))
     .max(20),
   fuss: text(120).nullable(),
-  /** QR code beside the web address on „Fokus“ and „Monatsspielplan“ (from 0.45.0). */
+  /** QR code beside the web address on „Fokus“ and „Monatsspielplan“. */
   qr: z.literal(true).optional(),
   schriften: z.strictObject({ titel: sha256.nullable(), text: sha256.nullable() }),
-  /** Logo from Verwaltung › Darstellung as lossless WebP (from 0.51.0); without it the device's logo. */
+  /** Logo from Verwaltung › Darstellung as lossless WebP; without it the device's logo. */
   logo: sha256.optional(),
-  /** Band of important foot texts (from 0.89.0); without it the token screen-important. */
+  /** Band of important foot texts; without it the token screen-important. */
   wichtig: farbe.optional(),
 });
 export type Darstellung = z.infer<typeof darstellungSchema>;
@@ -310,7 +310,7 @@ export const standardEintragSchema = z.strictObject({
   gueltig_bis: datum.nullable(),
 });
 
-/** Entry „aus dem Spielplan“ (from 0.21.0): from admission to the end of a performance. */
+/** Entry „aus dem Spielplan“: from admission to the end of a performance. */
 export const spielplanEintragSchema = z.strictObject({
   id,
   art: z.literal('standard'),
@@ -323,11 +323,11 @@ export const spielplanEintragSchema = z.strictObject({
     .refine((t) => new Set(t).size === t.length, 'Tage doppelt'),
   gueltig_ab: datum.nullable(),
   gueltig_bis: datum.nullable(),
-  /** Only performances in these venues count (from 0.73.0); missing = all. */
+  /** Only performances in these venues count; missing = all. */
   spielstaetten: namen.optional(),
 });
 
-/** Special entry on one date (from 0.21.0), also in the shutdown time. */
+/** Special entry on one date, also in the shutdown time. */
 export const sonderEintragSchema = z.strictObject({
   id,
   art: z.literal('sonder'),
@@ -343,15 +343,15 @@ export const eintragSchema = z.union([
   sonderEintragSchema,
 ]);
 
-/** Performance of the group's display groups (from 0.21.0). */
+/** Performance of the group's display groups. */
 export const vorstellungSchema = z.strictObject({
   beginn: z.iso.datetime({ offset: true }),
   ende: z.iso.datetime({ offset: true }),
-  /** Venue (from 0.73.0), for entries and shutdown times limited to venues. */
+  /** Venue, for entries and shutdown times limited to venues. */
   spielstaette: z.string().min(1).max(200).nullable().optional(),
 });
 
-/** Exception on whole days (from 0.22.0): closing day entered by hand. */
+/** Exception on whole days: closing day entered by hand. */
 export const ausnahmeSchema = z
   .strictObject({
     id,
@@ -367,13 +367,13 @@ export const abschaltzeitSchema = z.strictObject({
   aus_ab: uhrzeit,
   an_um: uhrzeit,
   wochenende: z.boolean(),
-  /** On during performances until 30 minutes after the end (from 0.21.0). */
+  /** On during performances until 30 minutes after the end. */
   verlaengern: z.boolean().optional(),
-  /** Only performances in these venues extend it (from 0.73.0); missing = all. */
+  /** Only performances in these venues extend it; missing = all. */
   spielstaetten: namen.optional(),
 });
 
-/** Active emergency for the screen (spec 10); only for players from 0.20.0. */
+/** Active emergency for the screen (spec 10). */
 export const notfallSchema = z.strictObject({
   id,
   text: z.string().min(1).max(300),
@@ -422,28 +422,28 @@ export const manifestSchema = z
     /** Active emergency; only present while one applies to this screen. */
     notfall: notfallSchema.optional(),
     zeitplan: z.array(eintragSchema).max(500),
-    /** Performances for entries „aus dem Spielplan“ and the extended shutdown (from 0.21.0). */
+    /** Performances for entries „aus dem Spielplan“ and the extended shutdown. */
     vorstellungen: z.array(vorstellungSchema).max(500).optional(),
-    /** Admission in minutes before the start (from 0.21.0). */
+    /** Admission in minutes before the start. */
     einlass_minuten: z.int().min(0).max(240).optional(),
-    /** Exceptions of the area and the group (from 0.22.0). */
+    /** Exceptions of the area and the group. */
     ausnahmen: z.array(ausnahmeSchema).max(200).optional(),
     playlists: z.array(playlistSchema).max(200),
     dateien: z.array(dateiSchema).max(5000),
     /** Only present when a template slide needs it (older players know no templates). */
     spielplan: spielplanSchema.optional(),
-    /** Look of the template slides (from 0.28.0). */
+    /** Look of the template slides. */
     darstellung: darstellungSchema.optional(),
-    /** Campaigns with places in this screen's playlists (from 0.38.0). */
+    /** Campaigns with places in this screen's playlists. */
     kampagnen: z.array(kampagneSchema).max(50).optional(),
     /**
      * Image update for this screen (spec 6.6): the signed update package envelope; the agent
      * checks it against the root CA in its image. Only for players that know updates.
      */
     update: umschlagSchema.optional(),
-    /** Wayfinding view shown instead of the playlists (from 0.57.0). */
+    /** Wayfinding view shown instead of the playlists. */
     wegweiser: wegweiserSchema.optional(),
-    /** Other areas sharing the screen (from 0.61.0); their playlists are in `playlists`. */
+    /** Other areas sharing the screen; their playlists are in `playlists`. */
     mitnutzung: z.array(mitnutzungSchema).max(20).optional(),
   })
   .superRefine((m, ctx) => {
@@ -514,7 +514,7 @@ export const manifestSchema = z
           return;
         }
         if (f.art === 'vorlage') {
-          // notes (from 0.76.0) need no programme
+          // notes need no programme
           if (!m.spielplan && f.vorlage !== 'hinweis') {
             ctx.addIssue({
               code: 'custom',

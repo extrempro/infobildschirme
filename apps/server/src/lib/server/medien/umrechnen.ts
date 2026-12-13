@@ -130,7 +130,7 @@ export async function logoUmrechnen(
       density = Math.min(2400, Math.max(1, (2 * 72 * LOGO_PX) / Math.max(meta.width, meta.height)));
     }
     // Transparent (or single-colour) margins are cut off first, so every logo fills the height
-    // the templates give it (from 0.59.0). An image without such a margin stays as it is.
+    // the templates give it. An image without such a margin stays as it is.
     const gerendert = await sharp(eingabe, { failOn: 'error', density }).png().toBuffer();
     let beschnitten = gerendert;
     try {

@@ -25,7 +25,7 @@ describe('Hinweise', () => {
         senkrecht: 'mitte',
       },
     });
-    // alignment from 0.86.0
+    // alignment
     const m = hinweisPruefen(
       form({
         titel: 'T',

@@ -55,7 +55,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       nachweis: datei.nachweis,
       nutzbar_bis: datei.nutzbar_bis,
     },
-    // from 0.85.0: where it is used, file facts, crops and hints
+    // where it is used, file facts, crops and hints
     verwendung,
     datei: {
       mime: datei.mime,
@@ -88,7 +88,7 @@ const schema = z.object({
   fokus_x: prozent.optional(),
   fokus_y: prozent.optional(),
 });
-// Angaben (from 0.85.0): credit and „usable until“, both optional
+// Angaben: credit and „usable until“, both optional
 const angabenSchema = z.object({
   name: z.string().trim().min(1, 'Gib einen Namen ein.').max(120, 'Der Name ist zu lang.'),
   nachweis: z.string().trim().max(200, 'Der Bildnachweis darf höchstens 200 Zeichen haben.'),
@@ -168,7 +168,7 @@ export const actions: Actions = {
     }
     redirect(303, '/inhalte/medien?geloescht=1');
   },
-  // In anderen Bereich (from 0.75.0, IT only)
+  // In anderen Bereich (IT only)
   bereichKopieren: (event) => umzugAktion(event, 'medium', id(event.params), 'kopieren'),
   bereichVerschieben: (event) => umzugAktion(event, 'medium', id(event.params), 'verschieben'),
 };

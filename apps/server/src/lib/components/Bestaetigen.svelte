@@ -23,18 +23,18 @@
     text: string;
     bestaetigen: string;
     action: string;
-    /** Icon only (repeating row action, from 0.64.0): full name for screen readers. */
+    /** Icon only (repeating row action): full name for screen readers. */
     symbol?: string;
     /**
      * „gefahr“ (default): red confirm button for deleting, restarting …; „normal“ for saving a
-     * choice (from 0.82.0, design rule: red only for what is dangerous).
+     * choice (design rule: red only for what is dangerous).
      */
     art?: 'gefahr' | 'normal';
-    /** Warning shown above the buttons (from 0.82.0), e.g. depending on a choice in the dialog. */
+    /** Warning shown above the buttons, e.g. depending on a choice in the dialog. */
     warnung?: string;
-    /** Opening button disabled (from 0.85.0), e.g. nothing in the selection can be deleted. */
+    /** Opening button disabled, e.g. nothing in the selection can be deleted. */
     gesperrt?: boolean;
-    /** Called with the result before the page updates (from 0.85.0), e.g. for a toast. */
+    /** Called with the result before the page updates, e.g. for a toast. */
     fertig?: (r: { type: string; data?: Record<string, unknown> }) => void;
     children?: Snippet;
   } = $props();
@@ -77,7 +77,7 @@
         await update();
       }}
   >
-    <!-- Fields of the dialog stand above the buttons, never in their row (from 0.82.0). -->
+    <!-- Fields of the dialog stand above the buttons, never in their row. -->
     <div class="felder">{@render children?.()}</div>
     {#if warnung}
       <div class="sg-notice sg-notice--warn warnung" role="status">

@@ -73,8 +73,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const gruppen = verwaltung ? await mitKontext(a, (c) => listGruppenMitAnzahl(c)) : [];
   const mehrereBereiche = new Set(gruppen.map((g) => g.bereich_id)).size > 1;
   const wartend = verwaltung ? await mitKontext(a, (c) => wartetAufNeuKoppeln(c, b.id)) : null;
-  // Display (from 0.57.0): schedules of the group or a wayfinding view of the same area
-  // Other areas sharing the screen (from 0.61.0, Verwaltung)
+  // Display: schedules of the group or a wayfinding view of the same area
+  // Other areas sharing the screen (Verwaltung)
   const mitnutzung = verwaltung
     ? await mitKontext(a, async (c) => ({
         liste: (await listMitnutzung(c, b.id)).map((m) => ({

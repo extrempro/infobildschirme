@@ -58,7 +58,7 @@ export interface BildschirmStand {
   update_version: string | null;
   zustand: string | null;
   meldung: string | null;
-  /** Progress while loading (agent from 0.41.0); null = not reported. */
+  /** Progress while loading; null = not reported. */
   bytes: number | null;
   gesamt: number | null;
   /** When the state was last reported (ISO). */

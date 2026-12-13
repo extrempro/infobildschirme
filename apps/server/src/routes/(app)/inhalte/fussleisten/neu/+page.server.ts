@@ -13,7 +13,7 @@ import { heuteBerlin, InhaltFehler } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// New foot strip (from 0.88.0).
+// New foot strip.
 export const load: PageServerLoad = ({ locals }) => {
   const a = requireRight(locals, 'inhalte');
   const ids = inhaltsBereiche(a.zugriff);

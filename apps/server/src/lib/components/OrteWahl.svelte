@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Venues to tick (from 0.73.0): which performances count for an entry „Bei Vorstellung“ or
+  // Venues to tick: which performances count for an entry „Bei Vorstellung“ or
   // the shutdown time, or which dates a template slide shows. Native check boxes in a fieldset.
   let {
     id,

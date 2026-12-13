@@ -29,7 +29,7 @@ export const konfigSchema = z.discriminatedUnion('v', [
     t: z.int().refine((n) => (n >= 0 && n <= 5) || n === TERMINE_ALLE),
     b: z.boolean(),
     s: z.boolean(),
-    /** Venues (from 0.73.0) */
+    /** Venues */
     o: namen,
   }),
   z.strictObject({ v: z.literal('monat'), o: namen, r: namen }),
@@ -53,7 +53,7 @@ export function konfigLesen(text: string): Konfig | null {
 
 /**
  * Whose view: a group or a whole area – decides the area (playlists, look). Which dates a
- * template shows comes from its own venues and divisions (from 0.73.0).
+ * template shows comes from its own venues and divisions.
  */
 export interface Ziel {
   id: string;

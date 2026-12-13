@@ -25,7 +25,7 @@ export async function logout(page: Page): Promise<void> {
 }
 
 /**
- * IT creates a group (from 0.73.0 behind „Gruppe anlegen“); the new group page opens.
+ * IT creates a group (behind „Gruppe anlegen“); the new group page opens.
  */
 export async function gruppeAnlegenSeite(page: Page, name: string, bereich: string): Promise<void> {
   await page.goto('/bildschirme/gruppen');
@@ -79,7 +79,7 @@ export function einzelstueck(datei: string): { name: string; mimeType: string; b
   };
 }
 
-// ---- Playlist editor (from 0.91.0) ----
+// ---- Playlist editor ----
 
 /** The slides of the open playlist, one list item each. */
 export function folienListe(page: Page) {
@@ -131,7 +131,7 @@ export async function vorlageOeffnen(page: Page, name: string): Promise<void> {
   await panel.getByRole('link', { name: `${name} …` }).click();
 }
 
-/** IT creates a location (from 0.91.0: panel „Standort anlegen“, then its page). */
+/** IT creates a location (panel „Standort anlegen“, then its page). */
 export async function standortAnlegen(page: Page, name: string, kuerzel: string): Promise<void> {
   await page.goto('/verwaltung/standorte');
   await page.getByRole('button', { name: 'Standort anlegen' }).click();
