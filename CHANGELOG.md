@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.87.0] – 2026-12-13
+
+### Geändert
+
+- **Format als Icon:** Querformat, Hochformat und „Quer und hoch“ erscheinen in der ganzen Verwaltung mit eigenem Icon – als kurzer Chip („Quer“, „Hoch“) in Listen und Kacheln (Bildschirme, Gruppen, Playlists, Medien), mit Icon und vollem Namen in Auswahlen (Playlist anlegen, Vorlagen, Zeitreise, Montage beim Koppeln und am Bildschirm). Die Vorschau-Umschalter heißen „Quer“ und „Hoch“ statt „Hochkant“.
+- **Textfelder** lassen sich nur noch nach unten vergrößern, nicht mehr über ihre Spalte hinaus.
+- **Medium:** Getippte Angaben bleiben stehen, auch wenn die Seite während des Umrechnens oder Speicherns neu lädt.
+
 ## [0.86.0] – 2026-12-13
 
 ### Neu

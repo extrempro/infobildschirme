@@ -804,3 +804,9 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Nächste Vorstellung in der Fußleiste:** Neben „Heute“ oder „Woche“ lässt sie der Server weg (wirkt sofort auch auf alten Playern). Ob sie zur Produktion einer anderen Zone gehört, entscheidet sich erst zur Laufzeit – das macht der Player (ab 0.86.0). Keine Sperre im Editor, nur ein Hinweis, damit beim Umbauen nichts verloren geht.
 - **Ältere Player** bekommen die neuen Felder nicht (Manifest-Schema ist streng); sie zeigen wie bisher links.
 
+## 2026-12 – Format als Icon (0.87.0)
+
+- **Ein Icon-Paar** (Rechteck quer, hoch, beide; gedreht nur bei der Montage) im eigenen Icon-Set, überall gleich.
+- **Kurz in Listen, lang in Auswahlen:** Chips zeigen „Quer“/„Hoch“; Auswahlen behalten den vollen Namen, damit die Wahl eindeutig bleibt. In Sätzen bleibt das Wort ohne Icon.
+- **„Hochkant“ entfällt** zugunsten von „Hoch“.
+

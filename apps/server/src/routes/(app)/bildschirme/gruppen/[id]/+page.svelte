@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Format from '#lib/components/Format.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
@@ -52,7 +53,6 @@
   }
   const datum = (iso: string) => kalenderText(iso).replace(/^\w+, /, '');
   const bildschirmeText = (n: number) => (n === 1 ? '1 Bildschirm' : `${n} Bildschirme`);
-  const ausrichtung = (a: 'quer' | 'hoch') => (a === 'quer' ? 'Querformat' : 'Hochformat');
   const nichtsZusaetzlich = $derived(
     z.ausnahmen.length + z.kampagnen.length + z.mitnutzung.length === 0,
   );
@@ -177,7 +177,8 @@
           <span>
             <a href={`/bildschirme/${b.id}`}><strong>{b.name}</strong></a>
             <span class="sg-meta block">
-              {b.kuerzel} · {ausrichtung(b.ausrichtung)} · {b.standort}
+              {b.kuerzel} · {b.standort}
+              <Format art={b.ausrichtung} />
             </span>
           </span>
           <StatusChip status={b.status} text={b.statusText} />

@@ -125,8 +125,8 @@ test.describe('Seiten', () => {
     ).toBeChecked();
 
     // portrait in full size
-    await page.getByRole('radio', { name: 'Hochkant' }).check();
-    const hoch = page.frameLocator('iframe[title="Live-Vorschau von Entwurf, hochkant"]');
+    await page.getByRole('radio', { name: 'Hoch', exact: true }).check();
+    const hoch = page.frameLocator('iframe[title="Live-Vorschau von Entwurf, hoch"]');
     await expect(hoch.getByTestId('folie-seite')).toBeVisible({ timeout: 20_000 });
     await expect(hoch.getByTestId('seite-fuss')).toBeVisible();
     await expectNoSeriousA11yViolations(page);

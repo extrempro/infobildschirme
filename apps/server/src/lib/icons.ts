@@ -74,6 +74,13 @@ export const ICONS = {
   aligntop: '<path d="M4 4h16"/><rect x="7" y="7" width="10" height="7" rx="1"/>',
   alignmiddle: '<path d="M4 12h3M17 12h3"/><rect x="7" y="8.5" width="10" height="7" rx="1"/>',
   alignbottom: '<path d="M4 20h16"/><rect x="7" y="10" width="10" height="7" rx="1"/>',
+  // screen format (from 0.87.0): the shape of the screen
+  formatquer: '<rect x="3" y="6.5" width="18" height="11" rx="2"/>',
+  formathoch: '<rect x="6.5" y="3" width="11" height="18" rx="2"/>',
+  formatbeides:
+    '<rect x="2.5" y="9" width="14" height="9" rx="1.6"/><rect x="13" y="3" width="8.5" height="14" rx="1.6"/>',
+  formatgedreht:
+    '<rect x="4" y="6" width="9" height="15" rx="1.6"/><path d="M15.5 4.5a5 5 0 0 1 4.5 5M20 9.5l1.3-2.2M20 9.5l-2.4-.8"/>',
   aligndistribute:
     '<path d="M4 4v16M20 4v16"/><rect x="7" y="9" width="3" height="6" rx="0.5"/><rect x="14" y="9" width="3" height="6" rx="0.5"/>',
 } as const;

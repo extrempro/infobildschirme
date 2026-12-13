@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Format from '#lib/components/Format.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { MONTAGEN, MONTAGE_WERTE } from '#lib/montage.ts';
@@ -461,7 +462,12 @@
           {#each MONTAGE_WERTE as m (m)}
             <label class="haken">
               <input type="radio" name="montage" value={m} checked={m === b.montage} />
-              {MONTAGEN[m].text}
+              <Format
+                art={MONTAGEN[m].ausrichtung}
+                variante="wort"
+                gedreht={MONTAGEN[m].ausrichtung === 'hoch'}
+                text={MONTAGEN[m].text}
+              />
             </label>
           {/each}
           <span class="sg-field__hint" id="montage-hinweis">

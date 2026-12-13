@@ -1,10 +1,11 @@
 <script lang="ts">
+  import Format from '#lib/components/Format.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { afterNavigate } from '$app/navigation';
   import Assistent from '#lib/components/Assistent.svelte';
-  import { AUSRICHTUNG_TEXT, dauerText, eintragText } from '#lib/inhalte-text.ts';
+  import { dauerText, eintragText } from '#lib/inhalte-text.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import type { PageData } from './$types';
 
@@ -37,7 +38,7 @@
     <dt>Playlist</dt>
     <dd>{p.name} ({p.kuerzel})</dd>
     <dt>Ausrichtung</dt>
-    <dd>{AUSRICHTUNG_TEXT[p.ausrichtung]}</dd>
+    <dd><Format art={p.ausrichtung} /></dd>
     <dt>Folien</dt>
     <dd>{p.folien === 1 ? '1 Folie' : `${p.folien} Folien`} · {dauerText(p.dauer_ms)}</dd>
     <dt>Zeitplan</dt>

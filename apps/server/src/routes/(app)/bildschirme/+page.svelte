@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Format from '#lib/components/Format.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -283,7 +284,8 @@
             <StatusChip status={b.status} text={b.statusText} />
           </span>
           <span class="sg-meta">
-            {b.kuerzel} · {b.gruppe ?? 'ohne Gruppe'} · {format(b.ausrichtung)}
+            {b.kuerzel} · {b.gruppe ?? 'ohne Gruppe'}
+            <Format art={b.ausrichtung === 'hoch' ? 'hoch' : 'quer'} />
           </span>
           <span class="vh">Großansicht öffnen</span>
         </a>
@@ -340,7 +342,7 @@
                 <a class="name" href={`/bildschirme/${b.id}`} data-karten-link>{b.name}</a>
                 <span class={`sg-chip ${z.chip}`}>{z.wort}</span>
               </div>
-              <small>{b.kuerzel} · {format(b.ausrichtung)}</small>
+              <small>{b.kuerzel} <Format art={b.ausrichtung === 'hoch' ? 'hoch' : 'quer'} /></small>
               <span>
                 {#if z.playlist}Läuft: <b>{z.playlist}</b>{b.folie
                     ? ` · ${b.folie}`

@@ -1,9 +1,10 @@
 <script lang="ts">
+  import Format from '#lib/components/Format.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import { AUSRICHTUNG_TEXT, dauerText } from '#lib/inhalte-text.ts';
+  import { dauerText } from '#lib/inhalte-text.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import type { PageData } from './$types';
 
@@ -59,7 +60,7 @@
               <a href={`/inhalte/playlists/${p.id}`}>{p.name}</a>
               <span class="sg-meta block">{p.kuerzel}</span>
             </th>
-            <td data-label="Ausrichtung">{AUSRICHTUNG_TEXT[p.ausrichtung]}</td>
+            <td data-label="Ausrichtung"><Format art={p.ausrichtung} /></td>
             <td data-label="Folien">{p.folien}</td>
             <td data-label="Dauer">{dauerText(p.dauer_ms)}</td>
             <td data-label="Zeitplan">

@@ -129,6 +129,12 @@ a {
   flex: 1 1 200px;
 }
 
+/* Text areas grow downwards only and never past their column (from 0.87.0). */
+textarea.sg-field__input {
+  resize: vertical;
+  max-width: 100%;
+  box-sizing: border-box;
+}
 select.sg-field__input {
   padding-right: var(--space-6);
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Format from '#lib/components/Format.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -95,7 +96,8 @@
 <div class="kopfzeile">
   <h1>Großansicht: {b.name}</h1>
   <span class="sg-meta">
-    {b.kuerzel} · {b.ausrichtung === 'hoch' ? 'Hochformat' : 'Querformat'}
+    {b.kuerzel}
+    <Format art={b.ausrichtung === 'hoch' ? 'hoch' : 'quer'} />
   </span>
   <StatusChip status={b.status} text={b.statusText} />
   <div class="sg-titel-knoepfe">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Format from '#lib/components/Format.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import PillenWahl from '#lib/components/PillenWahl.svelte';
@@ -163,10 +164,12 @@
           <legend class="sg-field__label">Format</legend>
           <div class="segmente">
             <label class="segment">
-              <input type="radio" name="f" value="quer" checked={data.format === 'quer'} /> Querformat
+              <input type="radio" name="f" value="quer" checked={data.format === 'quer'} />
+              <Format art="quer" variante="wort" lang />
             </label>
             <label class="segment">
-              <input type="radio" name="f" value="hoch" checked={data.format === 'hoch'} /> Hochformat
+              <input type="radio" name="f" value="hoch" checked={data.format === 'hoch'} />
+              <Format art="hoch" variante="wort" lang />
             </label>
           </div>
         </fieldset>
