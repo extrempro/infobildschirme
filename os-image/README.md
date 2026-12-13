@@ -13,6 +13,7 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 | Drehung | Display hochkant, Bildschirm in der Verwaltung auf „Hochformat, um 90° gedreht“: nach dem nächsten Manifest startet der Kiosk neu und zeigt hochkant; Kopfstand → „270°“. `Strg+Alt+I` zeigt „Drehung 90°“. Video im Hochformat ruckelfrei? |
 | Installations-Stick | optional (`--installer`): eigenes kleines Debian-Image aus `installer/`, bringt das Player-Image gepackt mit und schreibt es nach Bestätigung auf den eingebauten Datenträger (siehe „Installations-Stick“) |
 | Bau | [`mkosi`](https://github.com/systemd/mkosi) aus `mkosi.conf`, Partitionen aus `repart/` (`build.sh` setzt die Version in den Namen der Systempartition und in `root=PARTLABEL=…`), Dateien aus `dateien/` und lokal aus `lokal/`; `build.sh` baut vorher Agent und Oberfläche aus diesem Repository |
+| Initrd (ab 0.77.1) | Eigenes Teil-Image `mkosi.images/initrd` (Stick: `installer/mkosi.images/initrd`) mit dem Inhalt der eingebauten Initrd von mkosi (`Include=mkosi-initrd`), aber ohne das Entfernen von `dpkg` am Ende. Grund: Mit den aktuellen Debian-13-Paketen brach der Bau dort ab („kmod.prerm: dpkg-maintscript-helper: not found“). Wird vor dem Image gebaut und liegt als `initrd.cpio.zst` neben ihm; im Bau-Log steht „Building initrd image“ statt „Building default initrd“ |
 | Partitionen | A/B (Spec 6.6): ESP (1 GB, Bootmenü und je Version ein Kernel-Paket), System A (6 GB, ext4, **schreibgeschützt eingehängt**, Name `infobildschirme-system-<Version>`), System B (6 GB, leer für das nächste Update, Name `_empty`), Daten `/var` (Partitionsname `infobildschirme-var`, über `/etc/fstab` eingehängt; `systemd-repart` vergrößert sie beim Start auf den Rest des Datenträgers, `x-systemd.growfs` das Dateisystem) |
 | Updates | `unattended-upgrades` zwischen 2 und 3 Uhr, Neustart 3:30 Uhr. Für die Dauer von `dpkg` hängt apt die Systempartition schreibbar ein (`apt.conf.d/05infobildschirme-readonly`) |
 | Anzeige | `infobildschirme-kiosk.service`: `cage` auf tty1 startet Chromium (`--kiosk`, Wayland, VA-API) auf `http://127.0.0.1:8173/`; Profil im flüchtigen Laufzeitverzeichnis. Drehung laut Montage in der Verwaltung: Der Agent schreibt sie nach `/var/lib/infobildschirme-anzeige/drehung`, das Startskript dreht die Ausgänge mit `wlr-randr` |
@@ -176,10 +177,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.77.0 --installer
+os-image/build-im-container.sh 0.77.1 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.77.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.77.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
