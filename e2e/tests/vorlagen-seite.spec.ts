@@ -71,6 +71,16 @@ test.describe('Vorlagen durchspielen', () => {
     await expect(
       page.frameLocator('iframe[title^="Vorschau"]').getByTestId('vorlage-monat'),
     ).toBeVisible({ timeout: 15_000 });
+    // divisions as pills, venues in the dialog (from 0.77.0)
+    const sparten = page.getByRole('group', { name: 'Sparten' });
+    await expect(sparten).toBeVisible();
+    await expect(
+      page.getByText(/Gezeigt wird, was in einer gewählten Spielstätte liegt/),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Spielstätten wählen' }).click();
+    await expect(page.getByRole('dialog', { name: 'Spielstätten wählen' })).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await page.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click();
     await expectNoSeriousA11yViolations(page);
     await page.getByRole('combobox', { name: 'Playlist' }).selectOption({ label: name });
     await page.getByRole('button', { name: 'Übernehmen' }).click();

@@ -1,5 +1,7 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
+  import PillenWahl from '#lib/components/PillenWahl.svelte';
+  import SpielstaettenWahl from '#lib/components/SpielstaettenWahl.svelte';
   // Templates played through with the real player UI (spec 7.4): settings as a GET form, the
   // frame shows one slide; paging and auto-advance change the address only.
   import { enhance } from '$app/forms';
@@ -62,7 +64,6 @@
   onDestroy(() => clearTimeout(messung));
 
   const hinweise = $derived([...(data.blatt?.hinweise ?? []), ...gemessen]);
-  const auswahlGewaehlt = (liste: string[], wert: string) => liste.includes(wert);
 </script>
 
 <svelte:head>
@@ -100,7 +101,7 @@
       <h2>{data.name}: Einstellungen</h2>
       <input type="hidden" name="v" value={data.art} />
       <input type="hidden" name="e" value="1" />
-      <div class="felder">
+      <div class="abschnitt raster2">
         <div class="sg-field">
           <label class="sg-field__label" for="z">Ansicht</label>
           <select
@@ -120,16 +121,6 @@
             Bestimmt den Bereich (Playlists, Darstellung).
           </span>
         </div>
-        <fieldset class="gruppe">
-          <legend class="sg-field__label">Format</legend>
-          <label class="haken">
-            <input type="radio" name="f" value="quer" checked={data.format === 'quer'} /> Querformat
-          </label>
-          <label class="haken">
-            <input type="radio" name="f" value="hoch" checked={data.format === 'hoch'} /> Hochformat
-          </label>
-        </fieldset>
-
         {#if data.art === 'fokus' && data.liste.length > 0}
           <div class="sg-field">
             <label class="sg-field__label" for="p">Produktion</label>
@@ -142,39 +133,42 @@
         {:else if data.blatt}
           <input type="hidden" name="p" value={data.blatt.id} />
         {/if}
+      </div>
 
-        <fieldset class="gruppe">
-          <legend class="sg-field__label">Spielstätten</legend>
-          <span class="sg-meta">Keine gewählt = alle.</span>
-          {#each data.orte as o (o)}
-            <label class="haken">
-              <input
-                type="checkbox"
-                name="so"
-                value={o}
-                checked={auswahlGewaehlt(data.werte.auswahl.spielstaetten, o)}
-              />
-              {o}
-            </label>
-          {/each}
-        </fieldset>
+      <div class="abschnitt">
+        <SpielstaettenWahl
+          name="so"
+          orte={data.orte}
+          gewaehlt={data.werte.auswahl.spielstaetten}
+          termine={data.jeOrt}
+        />
         {#if data.art !== 'fokus' && data.sparten.length > 0}
-          <fieldset class="gruppe">
-            <legend class="sg-field__label">Sparten</legend>
-            <span class="sg-meta">Keine gewählt = alle.</span>
-            {#each data.sparten as s (s)}
-              <label class="haken">
-                <input
-                  type="checkbox"
-                  name="sp"
-                  value={s}
-                  checked={auswahlGewaehlt(data.werte.auswahl.sparten, s)}
-                />
-                {s}
-              </label>
-            {/each}
-          </fieldset>
+          <PillenWahl
+            name="sp"
+            legende="Sparten"
+            werte={data.sparten}
+            gewaehlt={data.werte.auswahl.sparten}
+            hinweis="Keine gewählt: alle Sparten."
+          />
+          <p class="und">
+            Gezeigt wird, was in einer gewählten Spielstätte liegt <strong>und</strong> zu einer gewählten
+            Sparte gehört.
+          </p>
         {/if}
+      </div>
+
+      <div class="abschnitt raster3">
+        <fieldset class="gruppe">
+          <legend class="sg-field__label">Format</legend>
+          <div class="segmente">
+            <label class="segment">
+              <input type="radio" name="f" value="quer" checked={data.format === 'quer'} /> Querformat
+            </label>
+            <label class="segment">
+              <input type="radio" name="f" value="hoch" checked={data.format === 'hoch'} /> Hochformat
+            </label>
+          </div>
+        </fieldset>
         {#if data.art === 'auswahl'}
           <div class="sg-field">
             <label class="sg-field__label" for="n">Höchstens Produktionen</label>
@@ -195,7 +189,6 @@
             </select>
           </div>
         {/if}
-
         {#if data.art !== 'monat'}
           <div class="sg-field">
             <label class="sg-field__label" for="t">Termine</label>
@@ -206,25 +199,25 @@
           </div>
           <fieldset class="gruppe">
             <legend class="sg-field__label">Zeigen</legend>
-            <label class="haken">
-              <input type="checkbox" name="b" value="1" checked={data.werte.bild} /> Bild
-            </label>
-            <label class="haken">
-              <input type="checkbox" name="s" value="1" checked={data.werte.besetzung} /> Besetzung
-            </label>
-          </fieldset>
-          {#if data.art === 'fokus'}
-            <fieldset class="gruppe">
-              <legend class="sg-field__label">Filter</legend>
+            <div class="nebeneinander">
               <label class="haken">
-                <input type="checkbox" name="nur" value="1" checked={data.werte.nurHinweise} />
-                Nur Produktionen mit Hinweisen (Bild, Nachweis, Termine)
+                <input type="checkbox" name="b" value="1" checked={data.werte.bild} /> Bild
               </label>
-            </fieldset>
-          {/if}
+              <label class="haken">
+                <input type="checkbox" name="s" value="1" checked={data.werte.besetzung} /> Besetzung
+              </label>
+            </div>
+          </fieldset>
         {/if}
       </div>
-      <div class="knoepfe">
+
+      <div class="abschnitt fuss">
+        {#if data.art === 'fokus'}
+          <label class="haken">
+            <input type="checkbox" name="nur" value="1" checked={data.werte.nurHinweise} />
+            Nur Produktionen mit Hinweisen (Bild, Nachweis, Termine)
+          </label>
+        {/if}
         <button class="sg-btn sg-btn--primary"><Icon fuer="Anzeigen" /> Anzeigen</button>
       </div>
     </form>
@@ -430,11 +423,86 @@
     gap: var(--space-4);
     min-width: 0;
   }
-  .felder {
+  .einstellungen {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .einstellungen h2 {
+    margin: 0;
+  }
+  .abschnitt {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .abschnitt + .abschnitt {
+    border-top: 1px solid var(--line);
+    padding-top: var(--space-5);
+  }
+  .raster2 {
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: var(--space-4) var(--space-5);
+  }
+  .raster3 {
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: var(--space-4) var(--space-5);
+    align-items: start;
+  }
+  .fuss {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-3) var(--space-5);
-    align-items: flex-start;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .fuss .sg-btn {
+    margin-left: auto;
+  }
+  .und {
+    margin: 0;
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--surface-subtle);
+    color: var(--ink-secondary);
+  }
+  .nebeneinander {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+  }
+  .segmente {
+    display: inline-flex;
+    justify-self: start;
+    width: fit-content;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--surface-page);
+  }
+  .segment {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-pill);
+    color: var(--ink-secondary);
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .segment input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .segment:has(input:checked) {
+    background: var(--ink);
+    color: var(--ink-inverse);
+  }
+  .segment:has(input:focus-visible) {
+    outline: var(--size-focus) solid var(--accent);
+    outline-offset: 2px;
   }
   .gruppe {
     border: 0;
@@ -451,9 +519,6 @@
   }
   .schmal {
     max-width: 8rem;
-  }
-  .knoepfe {
-    margin-top: var(--space-4);
   }
   .blaettern {
     display: flex;

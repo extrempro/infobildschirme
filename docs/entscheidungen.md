@@ -2,6 +2,14 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – Spielstätten im Dialog, nach Haus gruppiert (0.77.0)
+
+- Anlass: Die Spielstätten der API (über 20, viele „Haus, Raum“) standen als lange Liste mitten in den Einstellungen; die Seite wirkte unruhig (mit der Person abgestimmt, Mockup).
+- **Dialog statt Liste auf der Seite:** Auf der Seite bleibt nur, was gewählt ist; die Auswahl selbst braucht Platz und Suche, die ein Dialog bietet. Die Auswahl steht in versteckten Feldern des Formulars – Speichern, Fehlermeldungen und „Seite verlassen?“ funktionieren unverändert.
+- **Gruppe aus dem Namen** (Text vor dem ersten Komma, ab zwei Räumen) statt einer eigenen Pflege von Häusern: Die API liefert keine Häuser; eine weitere Tabelle hätte gepflegt werden müssen. Bindestriche trennen bewusst nicht (sie stehen auch in Eigennamen).
+- **Sparten als Pillen** ohne Dialog: Es sind wenige; native Kästchen in Pillen-Form gehen ohne Skript und per Tastatur.
+- Die gleiche Liste bei Zeitplan-Einträgen und Abschaltzeit (`OrteWahl`) bleibt vorerst; sie kann später dieselbe Komponente bekommen.
+
 ## 2026-12 – Hinweise vom Personal (0.76.0)
 
 - Anlass: Das Personal vor Ort soll auf Bildschirmen im Vorderhaus eigene Textfolien zeigen können, dazwischen laufen die Folien des Marketings. Abgestimmt: Text + Symbol, ohne Freigabe, über die Playlist.

@@ -6,7 +6,7 @@ import { inhaltsBereiche } from '#lib/server/auth/rights.ts';
 import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import { addVorlage, InhaltFehler, listPlaylists } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
-import { sparten, spielstaetten } from '#lib/server/spielplan/lesen.ts';
+import { sparten, spielstaetten, termineJeOrt } from '#lib/server/spielplan/lesen.ts';
 import {
   auswahlBlaetter,
   fokusBlaetter,
@@ -82,6 +82,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       liste,
       orte: await spielstaetten(c),
       sparten: await sparten(c),
+      jeOrt: await termineJeOrt(c),
       playlists: ziel
         ? (await listPlaylists(c)).filter((p) => p.bereich_id === ziel.bereich_id)
         : [],
@@ -140,6 +141,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
         : null,
     orte: d.orte,
     sparten: d.sparten,
+    jeOrt: d.jeOrt,
     auswahlTage: AUSWAHL_TAGE,
     auswahlMax: AUSWAHL_MAX,
     termineAlle: TERMINE_ALLE,

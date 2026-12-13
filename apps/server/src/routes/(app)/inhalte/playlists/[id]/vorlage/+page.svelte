@@ -1,6 +1,8 @@
 <script lang="ts">
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import PillenWahl from '#lib/components/PillenWahl.svelte';
+  import SpielstaettenWahl from '#lib/components/SpielstaettenWahl.svelte';
   import { enhance } from '$app/forms';
   import type { ActionData, PageData } from './$types';
 
@@ -66,48 +68,27 @@
       </span>
     </div>
   {/if}
-  <fieldset class="auswahl">
-    <legend class="sg-field__label">Spielstätten</legend>
-    <p class="sg-meta" id="orte-hinweis">
-      Keine gewählt: alle Spielstätten. In Klammern die Termine der nächsten 30 Tage.
-    </p>
-    <div class="spalten">
-      {#each [...new Set([...data.spielstaetten, ...w.spielstaetten])] as s (s)}
-        <label class="haken">
-          <input
-            type="checkbox"
-            name="spielstaetten"
-            value={s}
-            checked={w.spielstaetten.includes(s)}
-            aria-describedby="orte-hinweis"
-          />
-          {s} ({(data.jeOrt[s] ?? 0).toLocaleString('de-DE')})
-        </label>
-      {/each}
-    </div>
-  </fieldset>
-  {#if data.art !== 'fokus'}
-    {#if data.sparten.length > 0 || w.sparten.length > 0}
-      <fieldset class="auswahl">
-        <legend class="sg-field__label">Sparten</legend>
-        <p class="sg-meta" id="sparten-hinweis">Keine gewählt: alle Sparten.</p>
-        <div class="spalten">
-          {#each [...new Set([...data.sparten, ...w.sparten])] as s (s)}
-            <label class="haken">
-              <input
-                type="checkbox"
-                name="sparten"
-                value={s}
-                checked={w.sparten.includes(s)}
-                aria-describedby="sparten-hinweis"
-              />
-              {s}
-            </label>
-          {/each}
-        </div>
-      </fieldset>
+  <div class="abschnitt">
+    <SpielstaettenWahl
+      name="spielstaetten"
+      orte={data.spielstaetten}
+      gewaehlt={w.spielstaetten}
+      termine={data.jeOrt}
+    />
+    {#if data.art !== 'fokus' && (data.sparten.length > 0 || w.sparten.length > 0)}
+      <PillenWahl
+        name="sparten"
+        legende="Sparten"
+        werte={data.sparten}
+        gewaehlt={w.sparten}
+        hinweis="Keine gewählt: alle Sparten."
+      />
+      <p class="und">
+        Gezeigt wird, was in einer gewählten Spielstätte liegt <strong>und</strong> zu einer gewählten
+        Sparte gehört.
+      </p>
     {/if}
-  {/if}
+  </div>
   {#if data.art === 'auswahl'}
     <div class="sg-field" class:sg-field--error={feld === 'anzahl'}>
       <label class="sg-field__label" for="anzahl">Höchstens so viele Produktionen</label>
@@ -361,10 +342,18 @@
     height: 20px;
     accent-color: var(--accent);
   }
-  .spalten {
+  .abschnitt {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-    column-gap: var(--space-4);
+    gap: var(--space-4);
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--line);
+  }
+  .und {
+    margin: 0;
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--surface-subtle);
+    color: var(--ink-secondary);
   }
   .ausschluss summary {
     min-height: var(--size-touch);
