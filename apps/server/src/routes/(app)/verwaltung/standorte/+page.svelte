@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { kuerzelAusName } from '#lib/kuerzel.ts';
   // Verwaltung › Standorte (overhaul 0.91.0, after the agreed mockup): one row per location
   // with the state of its screens, groups and who may look after them; „Standort anlegen“
   // opens a panel; the whole row opens the location.
@@ -20,17 +21,7 @@
   let name = $derived(form && 'werte' in form && form.werte ? form.werte.name : '');
   let kuerzel = $derived(form && 'werte' in form && form.werte ? form.werte.kuerzel : '');
   let kuerzelVonHand = $state(false);
-  const vorschlag = (n: string) =>
-    n
-      .toLowerCase()
-      .replace(/ä/g, 'ae')
-      .replace(/ö/g, 'oe')
-      .replace(/ü/g, 'ue')
-      .replace(/ß/g, 'ss')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 32)
-      .replace(/-+$/, '');
+  const vorschlag = (n: string) => kuerzelAusName(n);
   const summe = $derived(data.standorte.reduce((a, s) => a + s.bildschirme, 0));
   const personen = (n: number) => (n === 0 ? 'niemand' : n === 1 ? '1 Eintrag' : `${n} Einträge`);
   const gruppenText = (g: string[]) =>

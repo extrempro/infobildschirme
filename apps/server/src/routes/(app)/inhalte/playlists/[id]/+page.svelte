@@ -211,11 +211,6 @@
         ]
       : []),
     ...data.gruppenHinweise,
-    ...(data.versionHinweise.length
-      ? [
-          `Ältere Player: ${data.versionHinweise.join('; ')}. Das Update kommt im Nacht-Fenster; sofort geht es in der Diagnose des Bildschirms.`,
-        ]
-      : []),
     ...(inArbeit
       ? ['Einige Medien werden noch umgerechnet. Sie laufen, sobald sie fertig sind.']
       : []),

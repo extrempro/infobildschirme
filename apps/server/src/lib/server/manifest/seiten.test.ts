@@ -38,28 +38,27 @@ describe('seiteFolie', () => {
     ],
     premieren: [premiere(5, '2027-04-01T19:00:00+02:00', null)],
   });
-  const kann = { seiten: true, vorlagen: true };
   const b = { ausrichtung: 'quer' as const };
 
   it('nimmt bei einem Video dessen Länge', () => {
     const s = bestand([{ art: 'medium', medium: ID(70) }]);
     const dateien = new Map();
-    expect(seiteFolie(s.seiten[0]!, s, b, dateien, kann)).toMatchObject({ dauer_ms: 31_000 });
+    expect(seiteFolie(s.seiten[0]!, s, b, dateien)).toMatchObject({ dauer_ms: 31_000 });
     expect([...dateien.keys()]).toEqual(['a'.repeat(64)]);
   });
 
   it('setzt die nächste Premiere ein und lässt Premieren in seitenProduktionen', () => {
     const s = bestand([{ art: 'baustein', baustein: 'premiere', sparte: null }]);
-    expect(seiteFolie(s.seiten[0]!, s, b, new Map(), kann)).toMatchObject({
+    expect(seiteFolie(s.seiten[0]!, s, b, new Map())).toMatchObject({
       zonen: [{ baustein: 'premiere', produktion: ID(5), beginn: '2027-04-01T19:00:00+02:00' }],
     });
-    expect(seiteFolie(s.seiten[0]!, { ...s, premieren: [] }, b, new Map(), kann)).toMatchObject({
+    expect(seiteFolie(s.seiten[0]!, { ...s, premieren: [] }, b, new Map())).toMatchObject({
       zonen: [{ baustein: 'premiere', produktion: null, beginn: null }],
     });
     expect(seitenProduktionen(s)).toEqual([ID(5)]);
   });
 
-  it('Ausrichtung nur für Player ab 0.86.0', () => {
+  it('Ausrichtung der Textzone', () => {
     const s = bestand([
       {
         art: 'text',
@@ -71,28 +70,8 @@ describe('seiteFolie', () => {
         senkrecht: 'oben',
       },
     ]);
-    const neu = seiteFolie(s.seiten[0]!, s, b, new Map(), { ...kann, ausrichtung: true });
-    expect(neu).toMatchObject({
+    expect(seiteFolie(s.seiten[0]!, s, b, new Map())).toMatchObject({
       zonen: [{ art: 'text', ausrichtung: 'rechts', senkrecht: 'oben' }],
-    });
-    const alt = seiteFolie(s.seiten[0]!, s, b, new Map(), kann) as { zonen: object[] };
-    expect(alt.zonen[0]).not.toHaveProperty('ausrichtung');
-  });
-
-  it('ältere Player ohne Vorlagen bekommen keine Seite', () => {
-    const s = bestand([
-      { art: 'baustein', baustein: 'heute', spielstaette: null, leer: 'hinweis' },
-    ]);
-    expect(
-      seiteFolie(s.seiten[0]!, s, b, new Map(), { seiten: false, vorlagen: false }),
-    ).toBeNull();
-    expect(seiteFolie(s.seiten[0]!, s, b, new Map(), { seiten: false, vorlagen: true })).toEqual({
-      id: ID(60),
-      art: 'vorlage',
-      vorlage: 'heute',
-      dauer_ms: 10_000,
-      spielstaette: null,
-      leer: 'hinweis',
     });
   });
 });

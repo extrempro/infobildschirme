@@ -827,60 +827,6 @@ async function produktionPruefen(c: PoolClient, e: VorlageEinstellungen): Promis
   }
 }
 
-export async function moveFolie(
-  c: PoolClient,
-  playlistId: string,
-  folieId: string,
-  richtung: 'hoch' | 'runter',
-): Promise<void> {
-  await playlistZeile(c, playlistId);
-  const r = await c.query<{ position: number }>(
-    'SELECT position FROM playlist_folien WHERE playlist_id = $1 AND folie_id = $2',
-    [playlistId, folieId],
-  );
-  const pos = r.rows[0]?.position;
-  if (pos === undefined) throw new InhaltFehler('Diese Folie gibt es nicht mehr.');
-  const n = await c.query<{ folie_id: string; position: number }>(
-    `SELECT folie_id, position FROM playlist_folien
-      WHERE playlist_id = $1 AND position ${richtung === 'hoch' ? '<' : '>'} $2
-      ORDER BY position ${richtung === 'hoch' ? 'DESC' : 'ASC'} LIMIT 1`,
-    [playlistId, pos],
-  );
-  const nachbar = n.rows[0];
-  if (!nachbar) return;
-  await c.query('SET CONSTRAINTS playlist_folien_position_key DEFERRED');
-  await c.query(
-    `UPDATE playlist_folien
-        SET position = CASE folie_id WHEN $2::uuid THEN $4::int WHEN $3::uuid THEN $5::int END
-      WHERE playlist_id = $1 AND folie_id IN ($2::uuid, $3::uuid)`,
-    [playlistId, folieId, nachbar.folie_id, nachbar.position, pos],
-  );
-  await c.query('UPDATE playlists SET geaendert_am = now() WHERE id = $1', [playlistId]);
-}
-
-/** Display time of an image or template slide in seconds. */
-export async function setDauer(
-  c: PoolClient,
-  playlistId: string,
-  folieId: string,
-  sekunden: number,
-): Promise<void> {
-  await playlistZeile(c, playlistId);
-  if (!Number.isInteger(sekunden) || sekunden < DAUER_MIN_S || sekunden > DAUER_MAX_S) {
-    throw new InhaltFehler(
-      `Die Dauer muss eine ganze Zahl zwischen ${DAUER_MIN_S} und ${DAUER_MAX_S} Sekunden sein.`,
-    );
-  }
-  const r = await c.query(
-    `UPDATE folien SET dauer_ms = $3 WHERE id = $2 AND art IN ('bild', 'vorlage')
-        AND id IN (SELECT folie_id FROM playlist_folien WHERE playlist_id = $1)`,
-    [playlistId, folieId, sekunden * 1000],
-  );
-  if (r.rowCount === 0) {
-    throw new InhaltFehler('Die Dauer lässt sich nur bei Bildern und Vorlagen einstellen.');
-  }
-}
-
 export async function removeFolie(
   c: PoolClient,
   playlistId: string,

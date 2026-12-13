@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withContext, type DbContext } from '../../src/lib/server/db/context.ts';
 import { InhaltFehler } from '../../src/lib/server/inhalte.ts';
-import { bestandLaden, manifestFuer, versionHinweis } from '../../src/lib/server/manifest/bauen.ts';
+import { bestandLaden, manifestFuer } from '../../src/lib/server/manifest/bauen.ts';
 import {
   addRegel,
   angleichen,
@@ -200,9 +200,9 @@ describe('Wegweiser', () => {
     );
 
     const bestand = await bestandLaden(db.jobsPool);
-    const fuer = (id: string, version = 'infobildschirme-agent/0.57.0') =>
+    const fuer = (id: string) =>
       manifestFuer(
-        { ...bestand.bildschirme.find((x) => x.id === id)!, player_version: version },
+        bestand.bildschirme.find((x) => x.id === id)!,
         bestand,
       );
     const m1 = fuer(bildschirm1).wegweiser!;
@@ -227,13 +227,6 @@ describe('Wegweiser', () => {
       expect(Date.parse(f.bis) - Date.parse(f.von)).toBe((60 + 120 + 15) * 60_000);
     }
     expect(z(fuer(bildschirm2).wegweiser!, 'wc').zustand).toBe('aus');
-    // older players do not get the view
-    expect(fuer(bildschirm1, 'infobildschirme-agent/0.56.0').wegweiser).toBeUndefined();
-    const alt = {
-      ...bestand.bildschirme.find((x) => x.id === bildschirm1)!,
-      player_version: 'infobildschirme-agent/0.56.0',
-    };
-    expect(versionHinweis(alt, bestand, manifestFuer(alt, bestand))?.ab).toBe('0.57.0');
 
     // „Angleichen“ removes the differences of screen 2; „plan“ follows the rules again
     await inA((c) => angleichen(c, w.id, bildschirm2, red, null));
@@ -273,13 +266,12 @@ describe('Wegweiser', () => {
         WHERE id = (SELECT gruppe_id FROM bildschirme WHERE id = $1)`,
       [bildschirm1],
     );
-    const zeit = async (version = 'infobildschirme-agent/0.58.0') => {
+    const zeit = async () => {
       const bestand = await bestandLaden(db.jobsPool);
-      const b = {
-        ...bestand.bildschirme.find((x) => x.id === bildschirm1)!,
-        player_version: version,
-      };
-      return manifestFuer(b, bestand).abschaltzeit;
+      return manifestFuer(
+        bestand.bildschirme.find((x) => x.id === bildschirm1)!,
+        bestand,
+      ).abschaltzeit;
     };
     expect(await zeit()).toMatchObject({ aus_ab: '22:00', an_um: '07:00' });
     await inA((c) => setWegweiserAbschaltung(c, w.id, { modus: 'keine' }, red, null));
@@ -331,7 +323,7 @@ describe('Wegweiser', () => {
       );
     await expect(eigen([' '])).rejects.toThrow(/mindestens eine Spielstätte/);
     await eigen(['Spielstätte B', 'Spielstätte B']);
-    expect(await zeit('infobildschirme-agent/0.73.0')).toEqual({
+    expect(await zeit()).toEqual({
       aus_ab: '23:30',
       an_um: '06:00',
       wochenende: false,
@@ -341,8 +333,6 @@ describe('Wegweiser', () => {
     expect((await inA((c) => getWegweiser(c, w.id)))!.abschalt_spielstaetten).toEqual([
       'Spielstätte B',
     ]);
-    // older players without wayfinding view keep the group's time
-    expect(await zeit('infobildschirme-agent/0.56.0')).toMatchObject({ aus_ab: '22:00' });
     expect((await inA((c) => getWegweiser(c, w.id)))!.abschalt_modus).toBe('eigen');
     // other areas cannot change it
     await expect(

@@ -24,7 +24,6 @@ function manifest(): Manifest {
       aufloesung: { breite: 1920, hoehe: 1080 },
       zeitzone: 'Europe/Berlin',
     },
-    layout: { art: 'vollbild', zonen: [{ id: 'haupt' }] },
     abschaltzeit: { aus_ab: '23:00', an_um: '06:00', wochenende: false },
     zeitplan: [
       {

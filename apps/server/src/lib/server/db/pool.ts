@@ -20,8 +20,3 @@ export function getPool(): pg.Pool {
   });
   return pool;
 }
-
-export async function closePool(): Promise<void> {
-  await pool?.end();
-  pool = undefined;
-}

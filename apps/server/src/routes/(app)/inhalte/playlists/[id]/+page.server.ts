@@ -1,4 +1,3 @@
-import { playlistVersionHinweise } from '#lib/server/flotte.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { handelnd, mitInhaltsKontext, requireRight, type Angemeldet } from '#lib/server/guard.ts';
@@ -90,16 +89,17 @@ function id(params: { id: string }): string {
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   const a = requireRight(locals, 'inhalte');
-  const { p, medien, seiten, gruppenHinweise, versionHinweise, mitnutzung, fussleisten } =
-    await mitInhaltsKontext(a, async (c) => ({
+  const { p, medien, seiten, gruppenHinweise, mitnutzung, fussleisten } = await mitInhaltsKontext(
+    a,
+    async (c) => ({
       p: await getPlaylist(c, id(params)),
       fussleisten: await listFussleisten(c),
       medien: await listMedien(c),
       seiten: await listSeiten(c),
       gruppenHinweise: vorlagenHinweise(await vorlagenZeilen(c, [params.id])),
-      versionHinweise: await playlistVersionHinweise(c, id(params)),
       mitnutzung: await mitnutzungDerPlaylist(c, id(params)),
-    }));
+    }),
+  );
   if (!p) error(404, 'Diese Playlist gibt es nicht.');
   return {
     umzug: await umzugDaten(a, 'playlist', p.id, p.bereich_id),
@@ -161,7 +161,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       text: `${tageText(m.tage)} ${m.von}–${m.bis}, jede ${m.haeufigkeit}. Folie`,
     })),
     gruppenHinweise: gruppenHinweise.filter((h) => h.folie_id === null).map((h) => h.text),
-    versionHinweise,
     medien: medien
       .filter((m) => m.bereich_id === p.bereich_id && m.status !== 'fehler')
       .map((m) => ({

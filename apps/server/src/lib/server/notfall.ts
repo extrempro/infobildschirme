@@ -5,7 +5,6 @@ import type { PoolClient } from 'pg';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
 import { bildschirmStatus } from './bildschirm-status.ts';
-import { AB_VERSION, faehigkeiten } from './manifest/bauen.ts';
 
 export class NotfallFehler extends Error {}
 
@@ -128,21 +127,14 @@ export interface Betroffen {
   anzahl: number;
   /** Not connected now: they show the emergency only when they connect again. */
   offline: number;
-  /** Players before 0.20.0 do not know the emergency display. */
-  zuAlt: number;
   namen: string[];
 }
 
 /** Screens of a target with how many can show the emergency now. */
 export async function betroffen(c: PoolClient, ziel: Ziel, now = Date.now()): Promise<Betroffen> {
-  const { rows } = await c.query<{
-    name: string;
-    letzter_heartbeat: Date | null;
-    version: string | null;
-  }>(
-    `SELECT b.name, b.letzter_heartbeat, p.version
+  const { rows } = await c.query<{ name: string; letzter_heartbeat: Date | null }>(
+    `SELECT b.name, b.letzter_heartbeat
        FROM bildschirme b
-       LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
       WHERE b.ausgemustert_am IS NULL AND b.bereich_id = $1
         AND ($2 <> 'standort' OR b.standort_id = $3::uuid)
         AND ($2 <> 'gruppe' OR b.gruppe_id = $3::uuid)
@@ -150,17 +142,12 @@ export async function betroffen(c: PoolClient, ziel: Ziel, now = Date.now()): Pr
     [ziel.bereichId, ziel.art, ziel.id],
   );
   let offline = 0;
-  let zuAlt = 0;
   for (const r of rows) {
     const s = bildschirmStatus({ letzterHeartbeat: r.letzter_heartbeat, messwerte: {} }, now);
     if (s.status !== 'online' && s.status !== 'warnung') offline += 1;
-    else if (!faehigkeiten(r.version).notfall) zuAlt += 1;
   }
-  return { anzahl: rows.length, offline, zuAlt, namen: rows.map((r) => r.name) };
+  return { anzahl: rows.length, offline, namen: rows.map((r) => r.name) };
 }
-
-/** Minimum player version for the emergency display, for messages. */
-export const NOTFALL_AB = AB_VERSION.notfall.join('.');
 
 async function zielName(c: PoolClient, ziel: Ziel): Promise<string> {
   const b = await c.query<{ name: string }>('SELECT name FROM bereiche WHERE id = $1', [
@@ -212,7 +199,7 @@ export async function ausloesen(
     aktion: 'notfall_ausgeloest',
     objekt: id,
     ergebnis: 'ok',
-    details: { text, ziel: name, bildschirme: b.anzahl, offline: b.offline, zu_alt: b.zuAlt },
+    details: { text, ziel: name, bildschirme: b.anzahl, offline: b.offline },
     ip,
   });
   return { id, anzahl: b.anzahl };

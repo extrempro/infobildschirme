@@ -42,7 +42,6 @@ describe('Werte je Bildschirm (0.72.0)', () => {
     update_version: null,
     update_zustand: null,
     manifest_version: 'a'.repeat(32),
-    version_hinweis: null,
     gesperrt: false,
     ...over,
   });

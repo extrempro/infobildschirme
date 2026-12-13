@@ -9,7 +9,6 @@ import {
   sammelZiele,
   syncStand,
   updateJetzt,
-  versionHinweisText,
   versionNeuer,
   wiedergabeAus,
   type FlotteRoh,
@@ -42,7 +41,6 @@ function roh(over: Partial<FlotteRoh> = {}): FlotteRoh {
     update_version: null,
     update_zustand: null,
     manifest_version: 'a'.repeat(32),
-    version_hinweis: null,
     gesperrt: false,
     ...over,
   };
@@ -181,7 +179,7 @@ describe('Netz und Wiedergabe aus dem Heartbeat', () => {
     expect(z.hinweise).toEqual(['VPN nicht verbunden']);
   });
 
-  it('ältere Agents ohne Netz und Wiedergabe', () => {
+  it('ohne Netz und Wiedergabe in den Messwerten', () => {
     expect(netzAus({})).toMatchObject({ art: null, vpn: null, vpnFehler: false });
     expect(netzAus(null).adresse).toBeNull();
     expect(wiedergabeAus({ wiedergabe: 'x' })).toEqual({
@@ -250,7 +248,7 @@ describe('Display und Sammelaktion', () => {
     expect(sammelZiele([a, b], 'unsinn')).toEqual([]);
   });
 
-  it('Update jetzt: nur neuere, wartende Version, Agent ab 0.26.0', () => {
+  it('Update jetzt: nur neuere, wartende Version', () => {
     expect(versionNeuer('0.26.1', '0.26.0')).toBe(true);
     expect(versionNeuer('1.0.0', '0.99.9')).toBe(true);
     expect(versionNeuer('0.26.0', '0.26.0')).toBe(false);
@@ -260,8 +258,6 @@ describe('Display und Sammelaktion', () => {
     expect(updateJetzt(true, '0.26.0', '0.27.0', 'laedt')).toBeNull();
     expect(updateJetzt(true, '0.26.0', '0.27.0', 'fehler')).toBeNull();
     expect(updateJetzt(true, '0.26.0', '0.26.0', 'wartet')).toBeNull();
-    // An older agent does not know the command.
-    expect(updateJetzt(true, '0.25.0', '0.26.0', 'wartet')).toBeNull();
     expect(updateJetzt(false, '0.26.0', '0.27.0', 'wartet')).toBeNull();
 
     const mit = flotteZeile(
@@ -276,40 +272,6 @@ describe('Display und Sammelaktion', () => {
     expect(mit.updateJetzt).toBe('0.27.0');
     expect(sammelZiele([mit, ohne], 'alle', 'update_jetzt').map((z) => z.id)).toEqual([mit.id]);
     expect(sammelZiele([mit, ohne], 'alle', 'neu_laden')).toHaveLength(2);
-  });
-});
-
-describe('versionHinweisText', () => {
-  const h = {
-    ab: '0.40.0',
-    folien: 0,
-    eintraege: 0,
-    vereinfacht: false,
-    leer: false,
-    playlists: {},
-  };
-  it('beschreibt Folien, Einträge, Vereinfachung und den Rückfall', () => {
-    expect(versionHinweisText({ ...h, folien: 1 })).toBe(
-      '1 Folie nicht gezeigt: braucht Player ab 0.40.0',
-    );
-    expect(versionHinweisText({ ...h, folien: 3, eintraege: 2 })).toBe(
-      '3 Folien nicht gezeigt, 2 Zeitplan-Einträge ausgelassen: braucht Player ab 0.40.0',
-    );
-    expect(versionHinweisText({ ...h, vereinfacht: true })).toBe(
-      'Anzeige vereinfacht: vollständig ab Player 0.40.0',
-    );
-    expect(versionHinweisText({ ...h, folien: 1, leer: true })).toBe(
-      'Zeigt nur den Rückfall: Inhalte brauchen Player ab 0.40.0',
-    );
-  });
-  it('ignoriert fehlende oder kaputte Angaben', () => {
-    expect(versionHinweisText(null)).toBeNull();
-    expect(versionHinweisText({ folien: 1 })).toBeNull();
-  });
-  it('steht in den Hinweisen der Flotte', () => {
-    expect(flotteZeile(roh({ version_hinweis: { ...h, folien: 1 } }), now).hinweise).toContain(
-      '1 Folie nicht gezeigt: braucht Player ab 0.40.0',
-    );
   });
 });
 

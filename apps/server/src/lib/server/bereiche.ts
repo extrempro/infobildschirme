@@ -151,22 +151,6 @@ export const kuerzelSchema = z
     'Kürzel: Kleinbuchstaben, Ziffern und Bindestrich, mit einem Buchstaben am Anfang, höchstens 32 Zeichen.',
   );
 
-/** Suggestion for the short name from the name („Bereich D“ → „bereich-d“). */
-export function kuerzelVorschlag(name: string): string {
-  const k = name
-    .toLowerCase()
-    .replace(/ä/g, 'ae')
-    .replace(/ö/g, 'oe')
-    .replace(/ü/g, 'ue')
-    .replace(/ß/g, 'ss')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^[^a-z]+/, '')
-    .replace(/-+$/, '')
-    .slice(0, 32)
-    .replace(/-+$/, '');
-  return k || 'bereich';
-}
-
 const sortiert = (f: readonly Funktion[]) => FUNKTIONEN.filter((x) => f.includes(x));
 
 async function protokoll(

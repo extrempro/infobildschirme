@@ -31,7 +31,6 @@ import {
   TERMINE_MAX,
   type Datei,
   type Darstellung as ManifestDarstellung,
-  LAYOUT_VOLLBILD,
   type FokusFolie,
   type FussInhalt,
   type Fussleiste,
@@ -69,8 +68,6 @@ export interface BildschirmZeile {
   abschalt_spielstaetten: string[];
   /** Admission in minutes before a performance (setting of the area). */
   einlass_minuten: number;
-  /** Version reported by the active player („infobildschirme-agent/0.12.0“); null = none yet. */
-  player_version: string | null;
   /** Ring for image updates (0 staging, 1 pilot, 2 all). */
   update_ring: number;
   /** Wayfinding view shown all the time (from 0.57.0); null = playlists by schedule. */
@@ -134,7 +131,7 @@ type Plaetze = [FussInhalt, FussInhalt, FussInhalt];
  * The foot strip of a playlist for this player; null when there is none or it is broken (then
  * the playlist plays without). Players before 0.89.0 get only the places, without texts.
  */
-export function fussFuer(p: PlaylistZeile, mitTexten: boolean): Fussleiste | null {
+export function fussFuer(p: PlaylistZeile): Fussleiste | null {
   const roh = p.fuss_plaetze;
   if (
     !Array.isArray(roh) ||
@@ -145,12 +142,6 @@ export function fussFuer(p: PlaylistZeile, mitTexten: boolean): Fussleiste | nul
   }
   const plaetze = roh as Plaetze;
   const ganz = p.fuss_aufteilung === 'ganz';
-  if (!mitTexten) {
-    const alt: Plaetze = ganz
-      ? ['leer', 'leer', 'uhr']
-      : (plaetze.map((x) => (x === 'text' ? 'leer' : x)) as Plaetze);
-    return alt.some((x) => x !== 'leer') ? { plaetze: alt } : null;
-  }
   const texte = texteLesen(p.fuss_texte);
   const sichtbar = ganz
     ? texte.length > 0
@@ -353,10 +344,9 @@ export async function bestandLaden(
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(g.abschalt_bis, 'HH24:MI') AS abschalt_bis,
             g.abschalt_wochenende, g.abschalt_verlaengern, g.abschalt_spielstaetten,
-            p.version AS player_version, b.update_ring, be.einlass_minuten, b.wegweiser_id
+            b.update_ring, be.einlass_minuten, b.wegweiser_id
        FROM bildschirme b JOIN gruppen g ON g.id = b.gruppe_id
        JOIN bereiche be ON be.id = b.bereich_id
-       LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
       WHERE b.ausgemustert_am IS NULL
       ORDER BY b.nummer`,
   );
@@ -823,23 +813,6 @@ function filterFelder(
   };
 }
 
-/** For players before 0.73.0: the slide's own venue and division filters removed. */
-function ohneFilter(f: VorlageFolie): VorlageFolie {
-  if (f.vorlage === 'heute' || f.vorlage === 'hinweis') return f;
-  const alt = { ...f } as VorlageFolie & { spielstaetten?: string[]; sparten?: string[] };
-  delete alt.spielstaetten;
-  delete alt.sparten;
-  return alt;
-}
-
-/** For players before 0.28.0: at most 5 dates, no cast. */
-function ohneDarstellung(f: VorlageFolie): VorlageFolie {
-  if (f.vorlage !== 'fokus') return f;
-  const alt: VorlageFolie = { ...f, termine: Math.min(f.termine, 5) };
-  delete alt.besetzung;
-  return alt;
-}
-
 /** Stable UUID of a generated slide (same selection → same manifest). */
 function abgeleiteteId(...teile: string[]): string {
   const h = createHash('sha256').update(teile.join('|')).digest('hex');
@@ -909,148 +882,6 @@ function aufloesung(text: string, ausrichtung: 'quer' | 'hoch') {
   return ausrichtung === 'hoch' ? { breite: kurz, hoehe: lang } : { breite: lang, hoehe: kurz };
 }
 
-/**
- * What a player version understands (spec 6.6): parts of the manifest newer players know.
- * An older player rejects a manifest with unknown parts and keeps playing its last state –
- * or, after a restart, only the fallback.
- */
-export const AB_VERSION = {
-  /** Template slides and the Spielplan snapshot */
-  vorlagen: [0, 7, 0],
-  /** Rotation of the picture */
-  drehung: [0, 8, 0],
-  /** Image updates over the gateway */
-  update: [0, 12, 0],
-  /** Emergency display (spec 10) */
-  notfall: [0, 20, 0],
-  /** Entries „aus dem Spielplan“, special entries, extended shutdown time (spec 9.1) */
-  eintragsarten: [0, 21, 0],
-  /** Exceptions (closing days, spec 9.1) */
-  ausnahmen: [0, 22, 0],
-  /** New "Fokus" layout: look (colours, head, foot, fonts), cast, section, all dates */
-  darstellung: [0, 28, 0],
-  /** Series and „Störer“ on "Fokus" slides (spec 7.4) */
-  reihe: [0, 33, 0],
-  /** Campaigns with places in the standard playlists (spec 7.5) */
-  kampagnen: [0, 38, 0],
-  /** „Monatsspielplan“ with section, price and introduction per performance (spec 7.4) */
-  monat: [0, 40, 0],
-  /** QR code beside the web address (spec 7.4) */
-  qr: [0, 45, 0],
-  /** Logo from Verwaltung › Darstellung */
-  logo: [0, 51, 0],
-  /** Slides „Seite“ with zones (Heute only as the former template before) */
-  seiten: [0, 54, 0],
-  /** Wayfinding view instead of the playlists (from 0.57.0) */
-  wegweiser: [0, 57, 0],
-  /** Other areas sharing the screen (from 0.61.0) */
-  mitnutzung: [0, 61, 0],
-  /** Venues per slide, per entry „Bei Vorstellung“ and for the shutdown time (from 0.73.0) */
-  spielstaetten: [0, 73, 0],
-  /** Notes of the staff (from 0.76.0) */
-  hinweise: [0, 76, 0],
-  /** Foot strips under all slides of a playlist (from 0.88.0) */
-  fussleisten: [0, 88, 0],
-  /** Texts, whole strip and running texts in the foot strip; colour „wichtig“ (from 0.89.0) */
-  fusstexte: [0, 89, 0],
-  /** Alignment of text zones and notes, arrangement of the foot strip (from 0.86.0) */
-  ausrichtung: [0, 86, 0],
-} as const satisfies Record<string, readonly [number, number, number]>;
-
-export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
-
-/**
- * Capabilities from the reported version: none without a report (the gateway sends the first
- * manifest before the hello message updates it), all for a development build without a
- * version number („…/dev“).
- */
-export function faehigkeiten(version: string | null): Faehigkeiten {
-  const alle = (wert: boolean) =>
-    Object.fromEntries(Object.keys(AB_VERSION).map((k) => [k, wert])) as Faehigkeiten;
-  if (version === null) return alle(false);
-  const m = /(\d+)\.(\d+)\.(\d+)/.exec(version);
-  if (!m) return alle(true);
-  const v = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const mindestens = (ab: readonly number[]) => {
-    for (let i = 0; i < 3; i++) if (v[i]! !== ab[i]!) return v[i]! > ab[i]!;
-    return true;
-  };
-  return Object.fromEntries(
-    Object.entries(AB_VERSION).map(([k, ab]) => [k, mindestens(ab)]),
-  ) as Faehigkeiten;
-}
-
-/** What an older player leaves out compared with a current one (spec 6.6). */
-export interface VersionHinweis {
-  /** Lowest player version that shows everything, e.g. „0.40.0“. */
-  ab: string;
-  /** Slides not shown (templates, campaigns). */
-  folien: number;
-  /** Schedule entries left out (entries „aus dem Spielplan“, special entries). */
-  eintraege: number;
-  /** Shown, but simplified (e.g. „Fokus“ without cast, full screen instead of zones). */
-  vereinfacht: boolean;
-  /** With the player's version nothing is left to play: only the fallback. */
-  leer: boolean;
-  /** Slides not shown per playlist id. */
-  playlists: Record<string, number>;
-}
-
-const ALLE_FAEHIGKEITEN = faehigkeiten('dev');
-const STUFEN = [...new Set(Object.values(AB_VERSION).map((v) => v.join('.')))].sort((x, y) => {
-  const a = x.split('.').map(Number);
-  const b = y.split('.').map(Number);
-  return a[0]! - b[0]! || a[1]! - b[1]! || a[2]! - b[2]!;
-});
-
-/** Playlists and schedule: the parts a player version can shorten. */
-function wiedergabeTeil(m: Manifest): string {
-  // a wayfinding view an older player leaves out counts as missing (from 0.57.0)
-  return kanonisch({
-    zeitplan: m.zeitplan,
-    playlists: m.playlists,
-    wegweiser: m.wegweiser ?? null,
-  });
-}
-
-function folienZahl(m: Manifest): number {
-  return m.playlists.reduce((s, p) => s + p.folien.length, 0);
-}
-
-/**
- * Compares the screen's manifest with the one a current player would get. Null if nothing is
- * missing or the player has not reported its version yet.
- */
-export function versionHinweis(
-  b: BildschirmZeile,
-  bestand: Bestand,
-  ist: Manifest = manifestFuer(b, bestand),
-): VersionHinweis | null {
-  if (b.player_version === null) return null;
-  const voll = manifestFuer(b, bestand, ALLE_FAEHIGKEITEN);
-  const ziel = wiedergabeTeil(voll);
-  if (wiedergabeTeil(ist) === ziel) return null;
-  const ab =
-    STUFEN.find((v) => wiedergabeTeil(manifestFuer(b, bestand, faehigkeiten(v))) === ziel) ??
-    STUFEN[STUFEN.length - 1]!;
-  const istZahl = Object.fromEntries(ist.playlists.map((p) => [p.id, p.folien.length]));
-  const playlists: Record<string, number> = {};
-  for (const p of voll.playlists) {
-    const fehlt = p.folien.length - (istZahl[p.id] ?? 0);
-    if (fehlt > 0) playlists[p.id] = fehlt;
-  }
-  const folien = Math.max(folienZahl(voll) - folienZahl(ist), 0);
-  const eintraege = Math.max(voll.zeitplan.length - ist.zeitplan.length, 0);
-  return {
-    ab,
-    folien,
-    eintraege,
-    vereinfacht: folien === 0 && eintraege === 0,
-    leer: folienZahl(ist) === 0 && folienZahl(voll) > 0,
-    playlists,
-  };
-}
-
 /** The newest active emergency that targets the screen (area, location or group). */
 export function notfallFuer(
   b: Pick<BildschirmZeile, 'bereich_id' | 'standort_id' | 'gruppe_id'>,
@@ -1070,35 +901,23 @@ export function notfallFuer(
 }
 
 /** Manifest of one screen from the loaded data. Slides without a fitting variant are skipped. */
-export function manifestFuer(
-  bildschirm: BildschirmZeile,
-  bestand: Bestand,
-  kann: Faehigkeiten = faehigkeiten(bildschirm.player_version),
-): Manifest {
+export function manifestFuer(bildschirm: BildschirmZeile, bestand: Bestand): Manifest {
   const b: BildschirmZeile = bildschirm;
-  // Older players know only fixed entries: the others are left out.
-  const eintraege = bestand.eintraege.filter(
-    (e) =>
-      e.gruppe_id === b.gruppe_id &&
-      (kann.eintragsarten || (e.art === 'standard' && e.modus === 'fest')),
-  );
+  const eintraege = bestand.eintraege.filter((e) => e.gruppe_id === b.gruppe_id);
   // Functions per area (from 0.61.0): what is switched off is left out, the data stays.
   const kannBereich = (bereichId: string, f: Funktion) =>
     !bestand.funktionen || (bestand.funktionen[bereichId] ?? []).includes(f);
-  // Guests on this screen (from 0.61.0): their playlists come along, the player mixes them in.
-  const gaeste = kann.mitnutzung
-    ? (bestand.mitnutzung ?? []).filter((m) => m.bildschirm_id === b.id)
-    : [];
+  // Guests on this screen: their playlists come along, the player mixes them in.
+  const gaeste = (bestand.mitnutzung ?? []).filter((m) => m.bildschirm_id === b.id);
   const ids = new Set([
     ...eintraege.map((e) => e.playlist_id),
     ...gaeste.map((m) => m.playlist_id),
   ]);
   const dateien = new Map<string, Datei>();
-  // Campaigns of the group in this orientation (spec 7.5); older players know none.
-  const kampagnen =
-    kann.kampagnen && kannBereich(b.bereich_id, 'kampagnen')
-      ? kampagnenFuer(b, bestand.kampagnen ?? [], bestand.spielplan)
-      : [];
+  // Campaigns of the group in this orientation (spec 7.5).
+  const kampagnen = kannBereich(b.bereich_id, 'kampagnen')
+    ? kampagnenFuer(b, bestand.kampagnen ?? [], bestand.spielplan)
+    : [];
   const mitKampagne = new Set(kampagnen.map((k) => k.zeile.produktion_id));
   // Places only in playlists of standard entries; special programmes come first (spec 7.5).
   const standard = new Set(eintraege.filter((e) => e.art === 'standard').map((e) => e.playlist_id));
@@ -1126,53 +945,32 @@ export function manifestFuer(
           ];
         });
       // Templates exist in both formats.
-      // Older players know no templates: left out (they would be skipped anyway).
       const vorlagen: [number, Folie][] = bestand.vorlagen
         .filter(
           (v) =>
-            kann.vorlagen &&
             v.playlist_id === p.id &&
             (v.vorlage === 'heute' ||
               kannBereich(pb, (v.vorlage === 'hinweis' ? 'hinweise' : v.vorlage) as Funktion)),
         )
-        .flatMap((v) => {
-          // Players before 0.73.0 know no venue filter on a slide (they show all dates).
-          const fuer = (f: VorlageFolie) => (kann.spielstaetten ? f : ohneFilter(f));
+        .flatMap((v): [number, Folie][] => {
           if (v.vorlage === 'auswahl') {
-            return auswahlFolien(v, bestand.spielplan, mitKampagne).map((f): [number, Folie] => [
-              v.position,
-              kann.darstellung ? fuer(f) : ohneDarstellung(fuer(f)),
-            ]);
+            return auswahlFolien(v, bestand.spielplan, mitKampagne).map((f) => [v.position, f]);
           }
-          const roh = vorlageFolie(v);
-          if (!roh) return [];
-          const f = fuer(roh);
-          // Older players know no „Monatsspielplan“ and no notes.
-          if (f.vorlage === 'monat' && !kann.monat) return [];
-          if (f.vorlage === 'hinweis' && !kann.hinweise) return [];
-          // Players before 0.86.0 know no alignment of a note (left, as before).
-          if (f.vorlage === 'hinweis' && !kann.ausrichtung) {
-            const alt = { ...f };
-            delete alt.ausrichtung;
-            delete alt.senkrecht;
-            return [[v.position, alt]];
-          }
-          // Older players know at most 5 dates and no cast.
-          if (f.vorlage === 'fokus' && !kann.darstellung) return [[v.position, ohneDarstellung(f)]];
-          return [[v.position, f]];
+          const f = vorlageFolie(v);
+          return f ? [[v.position, f]] : [];
         });
-      // Pages: zones with media in the fitting version and live blocks (from 0.54.0).
+      // Pages: zones with media in the fitting version and live blocks.
       const seiten: [number, Folie][] = (bestand.seiten?.seiten ?? [])
         .filter((z) => z.playlist_id === p.id && kannBereich(pb, 'seiten'))
         .flatMap((z) => {
-          const f = seiteFolie(z, bestand.seiten!, b, dateien, kann);
+          const f = seiteFolie(z, bestand.seiten!, b, dateien);
           return f ? [[z.position, f] as [number, Folie]] : [];
         });
       const folien = passt
         ? [...medien, ...vorlagen, ...seiten].sort((x, y) => x[0] - y[0]).map(([, f]) => f)
         : [];
-      // Foot strip under all slides (from 0.88.0); older players play without it.
-      const fuss = kann.fussleisten ? fussFuer(p, kann.fusstexte) : null;
+      // Foot strip under all slides.
+      const fuss = fussFuer(p);
       return {
         id: p.id,
         name: p.name,
@@ -1188,21 +986,18 @@ export function manifestFuer(
     playlists,
     bestand.spielplan,
     dateien,
-    kann.darstellung,
-    kann.reihe,
-    kann.monat,
     kampagnen.flatMap((k) => (k.manifest.inhalt.art === 'fokus' ? [k.manifest.inhalt.folie] : [])),
   );
-  // The look comes with template slides; with a logo from the Verwaltung for every
-  // player that can show it (also the fallback screen uses it).
-  const mitLogo = kann.logo && !!bestand.darstellung?.logo;
+  // The look comes with template slides; with a logo from the Verwaltung (also the fallback
+  // screen uses it).
+  const mitLogo = !!bestand.darstellung?.logo;
   const mitFussAdresse = playlists.some((p) => p.fuss?.plaetze.includes('adresse'));
   const mitWichtig = playlists.some((p) => p.fuss?.texte?.some((t) => t.wichtig));
   const wegweiser =
-    kann.wegweiser && b.wegweiser_id && bestand.wegweiser && kannBereich(b.bereich_id, 'wegweiser')
+    b.wegweiser_id && bestand.wegweiser && kannBereich(b.bereich_id, 'wegweiser')
       ? wegweiserFuer(b.wegweiser_id, b.id, bestand.wegweiser)
       : null;
-  // A wayfinding view may set its own shutdown time or none (from 0.58.0)
+  // A wayfinding view may set its own shutdown time or none
   const eigen =
     wegweiser && b.wegweiser_id && bestand.wegweiser
       ? wegweiserAbschaltung(b.wegweiser_id, bestand.wegweiser)
@@ -1218,25 +1013,24 @@ export function manifestFuer(
           spielstaetten: b.abschalt_spielstaetten,
         });
   const darstellung =
-    kann.darstellung && (spielplan || mitLogo || wegweiser || mitFussAdresse || mitWichtig)
-      ? darstellungFuer(bestand.darstellung, dateien, kann.qr, kann.logo, kann.fusstexte)
+    spielplan || mitLogo || wegweiser || mitFussAdresse || mitWichtig
+      ? darstellungFuer(bestand.darstellung, dateien)
       : null;
   // Image update (spec 6.6): the highest version released for the screen's ring. The
   // player decides whether it is newer than its own.
-  const update = kann.update ? (zielFuer(bestand.updates, b.update_ring)?.umschlag ?? null) : null;
-  const notfall = kann.notfall ? notfallFuer(b, bestand.notfaelle ?? []) : null;
-  const verlaengern = kann.eintragsarten && ab.verlaengern;
-  const ausnahmen = kann.ausnahmen ? ausnahmenFuer(b, bestand.ausnahmen ?? []) : [];
+  const update = zielFuer(bestand.updates, b.update_ring)?.umschlag ?? null;
+  const notfall = notfallFuer(b, bestand.notfaelle ?? []);
+  const verlaengern = ab.verlaengern;
+  const ausnahmen = ausnahmenFuer(b, bestand.ausnahmen ?? []);
   // Venues whose performances extend the shutdown time: the group's, or those of a wayfinding
-  // view with its own time (from 0.73.0).
+  // view with its own time.
   const abschaltOrte = verlaengern ? ab.spielstaetten : [];
   const vorstellungen =
-    kann.eintragsarten && (verlaengern || eintraege.some((e) => e.modus === 'spielplan'))
+    verlaengern || eintraege.some((e) => e.modus === 'spielplan')
       ? vorstellungenFuer(
           eintraege.filter((e) => ids.has(e.playlist_id)),
           abschaltOrte,
           bestand.vorstellungen ?? [],
-          kann.spielstaetten,
         )
       : null;
   return {
@@ -1248,12 +1042,8 @@ export function manifestFuer(
       ausrichtung: bildschirm.ausrichtung,
       aufloesung: aufloesung(b.aufloesung, bildschirm.ausrichtung),
       zeitzone: ZEITZONE,
-      ...(kann.drehung && (b.drehung === 90 || b.drehung === 180 || b.drehung === 270)
-        ? { drehung: b.drehung }
-        : {}),
+      ...(b.drehung === 90 || b.drehung === 180 || b.drehung === 270 ? { drehung: b.drehung } : {}),
     },
-    // Players 0.47.0–0.52.0 require the field (zones per group, removed in 0.53.0).
-    layout: LAYOUT_VOLLBILD,
     abschaltzeit:
       ab.von && ab.bis
         ? {
@@ -1261,12 +1051,10 @@ export function manifestFuer(
             an_um: ab.bis,
             wochenende: ab.wochenende,
             ...(verlaengern ? { verlaengern: true } : {}),
-            ...(verlaengern && kann.spielstaetten ? { spielstaetten: abschaltOrte } : {}),
+            ...(verlaengern ? { spielstaetten: abschaltOrte } : {}),
           }
         : null,
-    zeitplan: eintraege
-      .filter((e) => ids.has(e.playlist_id))
-      .map((e) => eintragFuer(e, kann.spielstaetten)),
+    zeitplan: eintraege.filter((e) => ids.has(e.playlist_id)).map((e) => eintragFuer(e)),
     ...(vorstellungen ? { vorstellungen, einlass_minuten: b.einlass_minuten } : {}),
     ...(ausnahmen.length > 0 ? { ausnahmen } : {}),
     playlists,
@@ -1404,7 +1192,7 @@ export function mitKampagnen(
 }
 
 /** Manifest entry from a stored row (the database checks which fields an art has). */
-function eintragFuer(e: EintragZeile, mitOrten = false): Manifest['zeitplan'][number] {
+function eintragFuer(e: EintragZeile): Manifest['zeitplan'][number] {
   if (e.art === 'sonder') {
     return {
       id: e.id,
@@ -1424,7 +1212,7 @@ function eintragFuer(e: EintragZeile, mitOrten = false): Manifest['zeitplan'][nu
       tage: e.tage as Wochentag[],
       gueltig_ab: e.gueltig_ab,
       gueltig_bis: e.gueltig_bis,
-      ...(mitOrten ? { spielstaetten: e.spielstaetten ?? [] } : {}),
+      spielstaetten: e.spielstaetten ?? [],
     };
   }
   return {
@@ -1468,24 +1256,19 @@ export function vorstellungenFuer(
   eintraege: readonly EintragZeile[],
   abschaltOrte: readonly string[],
   alle: readonly VorstellungZeile[],
-  mitOrt = false,
-): { beginn: string; ende: string; spielstaette?: string | null }[] {
+): { beginn: string; ende: string; spielstaette: string | null }[] {
   const orte = new Set([
     ...eintraege.filter((e) => e.modus === 'spielplan').flatMap((e) => e.spielstaetten ?? []),
     ...abschaltOrte,
   ]);
   const gesehen = new Set<string>();
-  const ergebnis: { beginn: string; ende: string; spielstaette?: string | null }[] = [];
+  const ergebnis: { beginn: string; ende: string; spielstaette: string | null }[] = [];
   for (const v of alle) {
     if (!v.spielstaette || !orte.has(v.spielstaette)) continue;
-    const schluessel = `${v.beginn}|${v.ende}|${mitOrt ? v.spielstaette : ''}`;
+    const schluessel = `${v.beginn}|${v.ende}|${v.spielstaette}`;
     if (gesehen.has(schluessel)) continue;
     gesehen.add(schluessel);
-    ergebnis.push({
-      beginn: v.beginn,
-      ende: v.ende,
-      ...(mitOrt ? { spielstaette: v.spielstaette } : {}),
-    });
+    ergebnis.push({ beginn: v.beginn, ende: v.ende, spielstaette: v.spielstaette });
     if (ergebnis.length === MAX_VORSTELLUNGEN) break;
   }
   return ergebnis;
@@ -1495,9 +1278,6 @@ export function vorstellungenFuer(
 function darstellungFuer(
   d: DarstellungBestand | undefined,
   dateien: Map<string, Datei>,
-  qr = false,
-  logo = false,
-  wichtig = false,
 ): ManifestDarstellung {
   const schrift = (x: Datei | null | undefined) => {
     if (!x) return null;
@@ -1508,13 +1288,10 @@ function darstellungFuer(
     farben: d && d.farben.length > 0 ? d.farben : [STANDARD_FARBE],
     kopf: d?.kopf ?? [],
     fuss: d?.fuss ?? null,
-    // Older players reject unknown fields: the QR code only from 0.45.0.
-    ...(qr && d?.qr && d.fuss ? { qr: true as const } : {}),
+    ...(d?.qr && d.fuss ? { qr: true as const } : {}),
     schriften: { titel: schrift(d?.schriften.titel), text: schrift(d?.schriften.text) },
-    // Older players reject unknown fields: the logo only from 0.51.0.
-    ...(logo && d?.logo ? { logo: schrift(d.logo)! } : {}),
-    // Older players reject unknown fields: the colour of important texts only from 0.89.0.
-    ...(wichtig && d?.wichtig ? { wichtig: d.wichtig } : {}),
+    ...(d?.logo ? { logo: schrift(d.logo)! } : {}),
+    ...(d?.wichtig ? { wichtig: d.wichtig } : {}),
   };
 }
 
@@ -1528,10 +1305,6 @@ function spielplanFuer(
   playlists: Playlist[],
   sp: SpielplanBestand | null,
   dateien: Map<string, Datei>,
-  neu = false,
-  mitReihe = false,
-  /** Fields of the „Monatsspielplan“ (from 0.40.0) */
-  mitMonat = false,
   /** "Fokus" slides of campaigns (portrait way „Fokus“) */
   zusatz: FokusFolie[] = [],
 ): Spielplan | null {
@@ -1590,8 +1363,10 @@ function spielplanFuer(
         id: p.id,
         titel: p.titel,
         untertitel: p.untertitel,
-        ...(neu ? { sparte: p.sparte, besetzung: besetzungText(p.besetzung) } : {}),
-        ...(mitReihe ? { reihe: p.reihe, stoerer: p.stoerer } : {}),
+        sparte: p.sparte,
+        besetzung: besetzungText(p.besetzung),
+        reihe: p.reihe,
+        stoerer: p.stoerer,
         leitung: leitung(p.leitung),
         bild: zeigen ? { datei: bild.sha256, nachweis: p.bildnachweis, alt: p.bild_alt } : null,
       };
@@ -1610,7 +1385,7 @@ function spielplanFuer(
         spielstaette: t.spielstaette,
         kartenstatus: kartenstatus(t.kartenstatus),
         hinweis: terminHinweis(t.hinweis, t.terminart),
-        ...(mitMonat ? monatFelder(t) : {}),
+        ...monatFelder(t),
       })),
   };
 }
@@ -1669,13 +1444,6 @@ export async function manifesteBauen(pool: Pool, signierer: Signierer): Promise<
       [b.id, version, inhalt, signierer.signieren(inhalt), signierer.zertifikat],
     );
     neu += r.rowCount ?? 0;
-    // What an older player leaves out (only stored, no new manifest for the player).
-    const hinweis = versionHinweis(b, bestand, manifest);
-    await pool.query(
-      `UPDATE manifeste SET version_hinweis = $2
-        WHERE bildschirm_id = $1 AND version_hinweis IS DISTINCT FROM $2::jsonb`,
-      [b.id, hinweis === null ? null : JSON.stringify(hinweis)],
-    );
   }
   return { bildschirme: bestand.bildschirme.length, neu };
 }

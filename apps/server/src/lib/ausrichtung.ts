@@ -14,9 +14,3 @@ export const SENKRECHT_OPTIONEN: readonly Option[] = [
   { wert: 'mitte', text: 'Mitte', icon: 'alignmiddle' },
   { wert: 'unten', text: 'Unten', icon: 'alignbottom' },
 ];
-export const VERTEILUNG_OPTIONEN: readonly Option[] = [
-  { wert: 'links', text: 'Links', icon: 'alignleft' },
-  { wert: 'mitte', text: 'Mitte', icon: 'aligncenter' },
-  { wert: 'rechts', text: 'Rechts', icon: 'alignright' },
-  { wert: 'verteilt', text: 'Verteilt', icon: 'aligndistribute' },
-];
