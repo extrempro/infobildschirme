@@ -130,3 +130,13 @@ export async function vorlageOeffnen(page: Page, name: string): Promise<void> {
   await panel.getByRole('radio', { name: 'Vorlagen' }).check();
   await panel.getByRole('link', { name: `${name} …` }).click();
 }
+
+/** IT creates a location (from 0.91.0: panel „Standort anlegen“, then its page). */
+export async function standortAnlegen(page: Page, name: string, kuerzel: string): Promise<void> {
+  await page.goto('/verwaltung/standorte');
+  await page.getByRole('button', { name: 'Standort anlegen' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Kürzel').fill(kuerzel);
+  await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+}

@@ -843,3 +843,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Mehrfach hinzufügen in Klick-Reihenfolge:** Die Fläche sendet die Auswahl in der Reihenfolge des Anklickens; die neuen Folien kommen zusammen an die gewählte Stelle.
 - **Vorschau zeigt den gespeicherten Stand:** Die Live-Vorschau nutzt das Manifest; ungespeicherte Reihenfolge erscheint dort erst nach „Speichern“.
 
+## 2026-12 – Verwaltung › Standorte (0.91.0)
+
+- **Eigene Seite je Standort** statt Formularen in der Liste: Anlegen führt auf die neue Seite, Umbenennen, Verschieben und Löschen stehen dort. Die Liste bleibt eine Übersicht.
+- **Verschieben statt Bearbeiten je Bildschirm:** Wer einen Standort räumen will, wählt Bildschirme aus und verschiebt sie gesammelt; der Server prüft, dass sie noch am Standort sind. Danach lässt sich der leere Standort löschen.
+- **Löschen gesperrt mit Grund:** Solange Bildschirme oder Rollen am Standort hängen, steht statt des Knopfs der Grund da (weglassen statt ausgrauen).
+- Kürzel bleibt eindeutig; der Vorschlag aus dem Namen (Umlaute ausgeschrieben, Bindestriche) ist nur eine Hilfe.
+

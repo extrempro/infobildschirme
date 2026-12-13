@@ -13,6 +13,7 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 - **Ein Speichern** für Reihenfolge und Dauer, mit „Verwerfen“; Dauer mit − / +.
 - **Folien hinzufügen:** Medien und Seiten als Kacheln mit Vorschau, Suche und Filtern, mehrere auf einmal und an der gewünschten Stelle.
 - Entfernen und Dauer für mehrere Folien über die Auswahl.
+- **Verwaltung › Standorte überarbeitet:** Liste mit Zustand der Bildschirme, Gruppen und wer pflegen darf; eigene Seite je Standort zum Umbenennen, Verschieben von Bildschirmen und Löschen. Kürzel wird aus dem Namen vorgeschlagen.
 
 ## [0.90.0] – 2026-12-13
 

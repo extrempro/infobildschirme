@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { simPlayer, zufallsCode } from '../../apps/server/tests/support/sim-player.ts';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
-import { openNav, ssoLogin, gruppeAnlegenSeite } from './helpers.ts';
+import { openNav, ssoLogin, gruppeAnlegenSeite, standortAnlegen } from './helpers.ts';
 
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 
@@ -9,11 +9,7 @@ const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}
 async function stammdaten(page: Page, project: string) {
   const standort = `Standort ${project} ${rand()}`;
   const gruppe = `Gruppe ${project} ${rand()}`;
-  await page.goto('/verwaltung/standorte');
-  await page.getByLabel('Name', { exact: true }).fill(standort);
-  await page.getByLabel('Kürzel').fill(`st-${rand()}`);
-  await page.getByRole('button', { name: 'Anlegen' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(standort) })).toBeVisible();
+  await standortAnlegen(page, standort, `st-${rand()}`);
   await expectNoSeriousA11yViolations(page);
 
   await gruppeAnlegenSeite(page, gruppe, 'Öffentlich');
