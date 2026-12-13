@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Geraet from '#lib/components/Geraet.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -132,13 +133,17 @@
     {#if data.ansicht === 'vorschau'}
       {#if data.vorschau}
         <div class="vollbild" bind:this={buehne} data-testid="vollbild-flaeche">
-          <div class={`rahmen rahmen--${b.ausrichtung}`} use:skalieren={breite}>
-            <iframe
-              title={`Vorschau von ${b.name}: die Player-Oberfläche mit dem aktuellen Manifest`}
-              src={`/vorschau/bildschirm/${b.id}/${b.ausrichtung}/index.html`}
-              tabindex="-1"
-              class={`frame--${b.ausrichtung}`}
-            ></iframe>
+          <div class={`kasten kasten--${b.ausrichtung}`}>
+            <Geraet gross meldet={b.status === 'online' || b.status === 'warnung'}>
+              <div class={`rahmen rahmen--${b.ausrichtung}`} use:skalieren={breite}>
+                <iframe
+                  title={`Vorschau von ${b.name}: die Player-Oberfläche mit dem aktuellen Manifest`}
+                  src={`/vorschau/bildschirm/${b.id}/${b.ausrichtung}/index.html`}
+                  tabindex="-1"
+                  class={`frame--${b.ausrichtung}`}
+                ></iframe>
+              </div>
+            </Geraet>
           </div>
           {#if vollbild}
             <button
@@ -299,17 +304,35 @@
     overflow: hidden;
     background: var(--preview-ground);
     border-radius: var(--radius-md);
-    margin: 0 auto var(--space-2);
+    width: 100%;
+  }
+  .vollbild {
+    padding: var(--space-3) 0 var(--space-5);
+  }
+  .vollbild:fullscreen :global(.geraet) {
+    box-shadow: none;
+  }
+  .vollbild:fullscreen :global(.licht) {
+    display: none;
   }
   .rahmen--quer {
     aspect-ratio: 16 / 9;
-    width: min(100%, max(16rem, calc((100vh - 21rem) * 16 / 9)));
   }
   .rahmen--hoch {
     aspect-ratio: 9 / 16;
+  }
+  /* Box of the display frame (from 0.80.0): carries the width, the frame fills it. */
+  .kasten {
+    margin: 0 auto;
+  }
+  .kasten--quer {
+    width: min(100%, max(16rem, calc((100vh - 21rem) * 16 / 9)));
+  }
+  .kasten--hoch {
     width: min(100%, max(12rem, calc((100vh - 21rem) * 9 / 16)));
   }
   .vollbild:fullscreen {
+    padding: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -319,10 +342,10 @@
     margin: 0;
     border-radius: 0;
   }
-  .vollbild:fullscreen .rahmen--quer {
+  .vollbild:fullscreen .kasten--quer {
     width: min(100vw, 100vh * 16 / 9);
   }
-  .vollbild:fullscreen .rahmen--hoch {
+  .vollbild:fullscreen .kasten--hoch {
     width: min(100vw, 100vh * 9 / 16);
   }
   .vollbild__ende {

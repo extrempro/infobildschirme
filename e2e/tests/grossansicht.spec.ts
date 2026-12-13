@@ -56,11 +56,16 @@ test.describe('Großansicht und Wand', () => {
     await expect(
       page.frameLocator(`iframe[title^="Vorschau von ${name}"]`).getByTestId('rueckfall'),
     ).toBeVisible();
+    // display frame around the preview (from 0.80.0), not in full screen
+    const geraet = page.getByTestId('geraet');
+    await expect(geraet).toBeVisible();
+    expect(await geraet.evaluate((e) => getComputedStyle(e).boxShadow)).not.toBe('none');
     // full screen of the frame and back (from 0.56.0)
     await page.getByRole('button', { name: 'Vollbild', exact: true }).click();
     await expect
       .poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('data-testid')))
       .toBe('vollbild-flaeche');
+    expect(await geraet.evaluate((e) => getComputedStyle(e).boxShadow)).toBe('none');
     await page.getByRole('button', { name: 'Vollbild beenden' }).click();
     await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
     // The UI renders at 1080 × 1920 and is scaled into the frame.

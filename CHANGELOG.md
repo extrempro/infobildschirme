@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.80.0] – 2026-12-13
+
+### Geändert
+
+- **Vorschauen im Display-Rahmen:** In der Liste, auf der Wand und in der Großansicht steht jede Vorschau in einem dunklen Rahmen wie ein echtes Display, mit kleinem Statuslicht darunter (grün meldet sich, rot meldet sich nicht; der Zustand steht weiter als Wort daneben). Im Vollbild entfällt der Rahmen.
+
+### Behoben
+
+- **Tooltip „Großansicht“** wurde am rechten Rand der Kachel abgeschnitten; er endet jetzt bündig am Knopf.
+
 ## [0.79.0] – 2026-12-13
 
 ### Geändert
