@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.90.0] – 2026-12-13
+
+### Geändert
+
+- **Darstellung überarbeitet:** Einstellungen links, eine Vorschau rechts (Produktion im Fokus, Fußleiste, wichtiger Text, Ersatzbild; quer und hoch), die sofort folgt. Ein „Speichern“ oben mit Stand der Änderungen.
+- **Farben als Kacheln:** mit Kontrast, Farbwahl und Feld für #rrggbb. Ist eine Farbe zu hell, schlägt die Seite eine dunklere im selben Ton vor – ein Klick übernimmt sie. Gilt auch für die Farbe „Wichtig“.
+
 ## [0.89.0] – 2026-12-13
 
 ### Neu

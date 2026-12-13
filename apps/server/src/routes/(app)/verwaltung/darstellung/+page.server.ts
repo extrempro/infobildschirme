@@ -22,6 +22,7 @@ import {
   texteSpeichern,
   type SchriftArt,
 } from '#lib/server/darstellung.ts';
+import { kontrastText } from '#lib/farben.ts';
 import { medienPfad, speichern } from '#lib/server/medien/ablage.ts';
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -48,7 +49,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     return {
       farben: d.farben.map((f) => ({
         farbe: f,
-        kontrast: kontrastZuWeiss(f).toFixed(1).replace('.', ','),
+        kontrast: kontrastText(kontrastZuWeiss(f)),
       })),
       standardFarbe: STANDARD_FARBE,
       kopf: d.kopf,

@@ -6,6 +6,7 @@
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { writeAudit } from './audit.ts';
+import { farbVorschlag, kontrastText, kontrastZuWeiss } from '../farben.ts';
 
 export const SCHLUESSEL = 'darstellung';
 /** Token screen-accent: the colour until the IT sets its own. */
@@ -109,19 +110,7 @@ export async function darstellungLaden(c: Pick<PoolClient, 'query'>): Promise<Da
   return lesen(r.rows[0]?.wert);
 }
 
-/** Relative luminance (WCAG 2.2). */
-function luminanz(hex: string): number {
-  const kanal = (i: number) => {
-    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * kanal(1) + 0.7152 * kanal(3) + 0.0722 * kanal(5);
-}
-
-/** Contrast of a colour against the white ground of the templates. */
-export function kontrastZuWeiss(hex: string): number {
-  return 1.05 / (luminanz(hex) + 0.05);
-}
+export { kontrastZuWeiss };
 
 /** Colour of important foot texts from the form: empty = default; white text has to be readable. */
 export function wichtigAus(text: string): string | null {
@@ -133,7 +122,7 @@ export function wichtigAus(text: string): string | null {
   }
   if (kontrastZuWeiss(f) < 4.5) {
     throw new DarstellungFehler(
-      `Weiße Schrift auf ${f} ist zu schwach (Kontrast ${kontrastZuWeiss(f).toFixed(1).replace('.', ',')} : 1, nötig 4,5 : 1). Nimm eine dunklere Farbe.`,
+      `Weiße Schrift auf ${f} ist zu schwach (Kontrast ${kontrastText(kontrastZuWeiss(f))}, nötig 4,5 : 1). Nimm eine dunklere Farbe, z. B. ${farbVorschlag(f)}.`,
     );
   }
   return f === STANDARD_WICHTIG ? null : f;
@@ -153,7 +142,7 @@ export function farbenAus(text: string): string[] {
     }
     if (kontrastZuWeiss(f) < 4.5) {
       throw new DarstellungFehler(
-        `${f} ist auf Weiß zu schwach (Kontrast ${kontrastZuWeiss(f).toFixed(1).replace('.', ',')} : 1, nötig 4,5 : 1). Nimm eine dunklere Farbe.`,
+        `${f} ist auf Weiß zu schwach (Kontrast ${kontrastText(kontrastZuWeiss(f))}, nötig 4,5 : 1). Nimm eine dunklere Farbe, z. B. ${farbVorschlag(f)}.`,
       );
     }
   }
