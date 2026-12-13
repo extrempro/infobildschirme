@@ -18,6 +18,7 @@
     jetzt,
     dauer_ms,
     gross = false,
+    ohne = [],
   }: {
     zone: Zone;
     manifest: Manifest;
@@ -26,6 +27,8 @@
     dauer_ms: number;
     /** The zone fills the screen (grid „Vollbild“). */
     gross?: boolean;
+    /** Productions of the other zones (the foot leaves out their performance, from 0.86.0). */
+    ohne?: readonly string[];
   } = $props();
 
   // Lists follow the minute, not the second.
@@ -41,7 +44,7 @@
 {:else if zone.art === 'text'}
   <Text {zone} />
 {:else if zone.art === 'fuss'}
-  <Fuss {manifest} {zone} {jetzt} {logo} />
+  <Fuss {manifest} {zone} {jetzt} {logo} {ohne} />
 {:else if zone.baustein === 'produktion'}
   <Produktion {manifest} produktion={zone.produktion} jetzt={minute} />
 {:else if zone.baustein === 'termine'}

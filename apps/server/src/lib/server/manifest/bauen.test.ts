@@ -854,6 +854,7 @@ describe('Manifest je Player-Version', () => {
       mitnutzung = wegweiser,
       spielstaetten = mitnutzung,
       hinweise = spielstaetten,
+      ausrichtung = hinweise,
     ) => ({
       vorlagen,
       drehung,
@@ -872,6 +873,7 @@ describe('Manifest je Player-Version', () => {
       mitnutzung,
       spielstaetten,
       hinweise,
+      ausrichtung,
     });
     expect(k(null)).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.6.0')).toEqual(f(false, false, false, false, false));
@@ -947,7 +949,11 @@ describe('Manifest je Player-Version', () => {
         false,
       ),
     );
-    expect(k('infobildschirme-agent/0.76.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/0.76.0')).toEqual({
+      ...f(true, true, true, true, true),
+      ausrichtung: false,
+    });
+    expect(k('infobildschirme-agent/0.86.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/1.0.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/dev')).toEqual(f(true, true, true, true, true));
   });

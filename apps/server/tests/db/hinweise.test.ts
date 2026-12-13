@@ -26,6 +26,8 @@ const h = {
   text: 'Bitte die untere nutzen.',
   symbol: 'garderobe' as const,
   bis: '2099-12-31',
+  ausrichtung: 'links' as const,
+  senkrecht: 'mitte' as const,
 };
 const inBereich = <T>(bereich: string, fn: Parameters<typeof withContext<T>>[2]) =>
   withContext(db.appPool, { bereiche: [bereich], voll: false, standorte: [] }, fn);

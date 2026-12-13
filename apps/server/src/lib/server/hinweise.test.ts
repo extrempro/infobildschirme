@@ -16,8 +16,35 @@ describe('Hinweise', () => {
     );
     expect(r).toEqual({
       ok: true,
-      hinweis: { titel: 'Garderobe', text: null, symbol: null, bis: heute },
+      hinweis: {
+        titel: 'Garderobe',
+        text: null,
+        symbol: null,
+        bis: heute,
+        ausrichtung: 'links',
+        senkrecht: 'mitte',
+      },
     });
+    // alignment from 0.86.0
+    const m = hinweisPruefen(
+      form({
+        titel: 'T',
+        text: '',
+        symbol: '',
+        bis: heute,
+        ausrichtung: 'rechts',
+        senkrecht: 'oben',
+      }),
+      heute,
+    );
+    expect(m.ok && [m.hinweis.ausrichtung, m.hinweis.senkrecht]).toEqual(['rechts', 'oben']);
+    // stored notes without alignment read as before
+    expect(hinweisSchema.parse({ titel: 'T', text: null, symbol: null, bis: heute })).toMatchObject(
+      {
+        ausrichtung: 'links',
+        senkrecht: 'mitte',
+      },
+    );
     expect(hinweisSchema.safeParse(r.ok && r.hinweis).success).toBe(true);
   });
 
@@ -34,6 +61,8 @@ describe('Hinweise', () => {
     expect(f({ bis: '2027-03-29' })).toBe('bis');
     expect(f({ bis: plusTage(heute, 367) })).toBe('bis');
     expect(f({ bis: plusTage(heute, 366), symbol: 'wc' })).toBeNull();
+    expect(f({ ausrichtung: 'block' })).toBe('ausrichtung');
+    expect(f({ senkrecht: 'seitlich' })).toBe('senkrecht');
   });
 
   it('rechnet Tage über Monats- und Jahresgrenzen; heute in Berliner Zeit', () => {

@@ -32,6 +32,18 @@ test.describe('Seiten', () => {
     const quer = page.frameLocator('iframe[title="Live-Vorschau von Entwurf, quer"]');
     await expect(quer.getByTestId('folie-seite')).toBeVisible({ timeout: 20_000 });
     await expect(quer.getByTestId('zone-haupt')).toContainText('Garderobe im Erdgeschoss');
+    // alignment (from 0.86.0): left and middle by default, the preview follows
+    const quer_ = haupt.getByRole('group', { name: 'Ausrichtung' });
+    await expect(quer_.getByRole('radio', { name: 'Links' })).toBeChecked();
+    await quer_.getByRole('radio', { name: 'Rechts' }).check();
+    await haupt
+      .getByRole('group', { name: 'Senkrecht' })
+      .getByRole('radio', { name: 'Oben' })
+      .check();
+    await page.getByTestId('live-vorschau').scrollIntoViewIfNeeded();
+    const text = quer.getByTestId('zone-haupt').getByTestId('zone-text');
+    await expect(text).toHaveAttribute('data-ausrichtung', 'rechts');
+    await expect(text).toHaveAttribute('data-senkrecht', 'oben');
     await expectNoSeriousA11yViolations(page);
 
     // a click on a zone of the preview opens its fields
@@ -72,6 +84,12 @@ test.describe('Seiten', () => {
       'Wähle mindestens einen Inhalt für die Fußleiste.',
     );
     await fuss.getByLabel('Nächste Vorstellung').check();
+    // the week lists today's performance already: the foot leaves it out and says so
+    await expect(fuss).toContainText('steht schon in „Woche“ und wird hier weggelassen');
+    const anordnung = fuss.getByRole('group', { name: 'Anordnung' });
+    await expect(anordnung.getByRole('radio', { name: 'Verteilt' })).toBeChecked();
+    await anordnung.getByRole('radio', { name: 'Mitte' }).check();
+    await expectNoSeriousA11yViolations(page);
     await page.getByRole('button', { name: 'Seite anlegen' }).click();
 
     // created: the same editor, now with „Speichern“
@@ -93,9 +111,18 @@ test.describe('Seiten', () => {
     await expect(page.getByTestId('zone-haupt').getByLabel('Titel')).toHaveValue(
       'Garderobe im 1. Rang',
     );
+    // the main zone is closed: its fields are hidden, but still there
+    await expect(page.locator('input[name="z0_ausrichtung"][value="rechts"]')).toBeChecked();
+    await expect(page.locator('input[name="z0_senkrecht"][value="oben"]')).toBeChecked();
     await page.getByRole('button', { name: /Fußleiste.*Nächste Vorstellung/ }).click();
     await expect(page.getByTestId('zone-fuss').getByLabel('Nächste Vorstellung')).toBeChecked();
     await expect(page.getByTestId('zone-fuss').getByLabel('Logo')).not.toBeChecked();
+    await expect(
+      page
+        .getByTestId('zone-fuss')
+        .getByRole('group', { name: 'Anordnung' })
+        .getByRole('radio', { name: 'Mitte' }),
+    ).toBeChecked();
 
     // portrait in full size
     await page.getByRole('radio', { name: 'Hochkant' }).check();

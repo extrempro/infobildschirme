@@ -121,12 +121,24 @@ export function zonenAusrichtung(
   return g && g.breite >= g.hoehe ? 'quer' : 'hoch';
 }
 
+/** Alignment of a text block (from 0.86.0): across and from top to bottom. */
+export const AUSRICHTUNGEN = ['links', 'mitte', 'rechts'] as const;
+export type Ausrichtung = (typeof AUSRICHTUNGEN)[number];
+export const SENKRECHT = ['oben', 'mitte', 'unten'] as const;
+export type Senkrecht = (typeof SENKRECHT)[number];
+/** Arrangement of the foot strip (from 0.86.0); „verteilt“ spreads the parts over the width. */
+export const VERTEILUNGEN = ['links', 'mitte', 'rechts', 'verteilt'] as const;
+export type Verteilung = (typeof VERTEILUNGEN)[number];
+
 export const textZone = z.strictObject({
   art: z.literal('text'),
   oberzeile: text(60).nullable(),
   titel: text(120),
   text: text(400).nullable(),
   hinweis: text(120).nullable(),
+  /** From 0.86.0; missing = left, centred vertically (as before). */
+  ausrichtung: z.enum(AUSRICHTUNGEN).optional(),
+  senkrecht: z.enum(SENKRECHT).optional(),
 });
 
 export const mediumZone = z.strictObject({
@@ -178,6 +190,8 @@ export const fussZone = z.strictObject({
   uhr: z.boolean(),
   adresse: z.boolean(),
   logo: z.boolean(),
+  /** From 0.86.0; missing = left (as before). */
+  verteilung: z.enum(VERTEILUNGEN).optional(),
 });
 
 export const zoneSchema = z.union([textZone, mediumZone, bausteinZone, fussZone]);

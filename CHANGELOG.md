@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.86.0] – 2026-12-13
+
+### Neu
+
+- **Text ausrichten:** In der Text-Zone einer Seite und bei Hinweisen lässt sich der Text links, mittig oder rechts und oben, mittig oder unten ausrichten.
+- **Fußleiste anordnen:** Links, Mitte, Rechts oder Verteilt (Logo, Uhr und Adresse über die ganze Breite). Neue Fußleisten sind verteilt, bestehende bleiben, wie sie sind.
+
+### Geändert
+
+- **Keine doppelte Vorstellung:** Die Fußleiste lässt die nächste Vorstellung weg, wenn die Seite schon „Heute“ oder „Woche“ zeigt oder die Vorstellung zur Produktion einer anderen Zone gehört. Der Editor weist darauf hin.
+- Ausrichtung und Anordnung zeigen Player ab 0.86.0; ältere bleiben links.
+
 ## [0.85.0] – 2026-12-13
 
 ### Neu

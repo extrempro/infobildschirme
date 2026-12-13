@@ -67,6 +67,15 @@ export const ICONS = {
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2ZM10 21h4"/>',
   note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8 9h8M8 12h5"/>',
   activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  // alignment of text and the foot strip (from 0.86.0)
+  alignleft: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>',
+  aligncenter: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>',
+  alignright: '<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>',
+  aligntop: '<path d="M4 4h16"/><rect x="7" y="7" width="10" height="7" rx="1"/>',
+  alignmiddle: '<path d="M4 12h3M17 12h3"/><rect x="7" y="8.5" width="10" height="7" rx="1"/>',
+  alignbottom: '<path d="M4 20h16"/><rect x="7" y="10" width="10" height="7" rx="1"/>',
+  aligndistribute:
+    '<path d="M4 4v16M20 4v16"/><rect x="7" y="9" width="3" height="6" rx="0.5"/><rect x="14" y="9" width="3" height="6" rx="0.5"/>',
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -797,3 +797,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Maße des Originals:** Der Worker trägt Breite, Höhe und Dauer des Originals beim Umrechnen nach (Recht nur auf diese Spalten). Bereits umgerechnete Medien zeigen die Werte erst nach einem neuen Zuschnitt.
 - **Sammel-Löschen mit Rückfrage**, verwendete Medien bleiben stehen; `Bestaetigen` meldet dafür das Ergebnis an die Seite (`fertig`) und lässt sich sperren (`gesperrt`).
 
+## 2026-12 – Ausrichtung und Fußleiste (0.86.0)
+
+- **Feste Ausrichtungen statt freier Gestaltung:** je drei Werte waagerecht und senkrecht, für den ganzen Textblock; einzelne Absätze nicht, damit Bildschirme ruhig bleiben.
+- **Vorgaben ohne sichtbare Änderung:** Gespeicherte Text-Zonen und Hinweise lesen sich als Links/Mitte, gespeicherte Fußleisten als Links. Neue Fußleisten sind „Verteilt“.
+- **Nächste Vorstellung in der Fußleiste:** Neben „Heute“ oder „Woche“ lässt sie der Server weg (wirkt sofort auch auf alten Playern). Ob sie zur Produktion einer anderen Zone gehört, entscheidet sich erst zur Laufzeit – das macht der Player (ab 0.86.0). Keine Sperre im Editor, nur ein Hinweis, damit beim Umbauen nichts verloren geht.
+- **Ältere Player** bekommen die neuen Felder nicht (Manifest-Schema ist streng); sie zeigen wie bisher links.
+

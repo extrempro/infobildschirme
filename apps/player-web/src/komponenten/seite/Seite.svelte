@@ -4,6 +4,7 @@
   // wide: with image). Text keeps the screen's scale (minimum size after reading distance).
   import type { Manifest, SeiteFolie } from '@infobildschirme/manifest';
   import { RASTER_ZONEN } from '@infobildschirme/manifest';
+  import { seitenProduktionen } from '../../lib/seite.ts';
   import Zone from './Zone.svelte';
 
   let {
@@ -23,6 +24,7 @@
   } = $props();
 
   const ids = $derived(RASTER_ZONEN[folie.raster]);
+  const ohne = $derived(seitenProduktionen(folie.zonen));
 </script>
 
 <div
@@ -33,7 +35,15 @@
 >
   {#each folie.zonen as zone, i (i)}
     <div class={`zone ${ids[i]}`} data-testid={`zone-${ids[i]}`} data-art={zone.art}>
-      <Zone {zone} {manifest} {logo} {jetzt} {dauer_ms} gross={folie.raster === 'vollbild'} />
+      <Zone
+        {zone}
+        {manifest}
+        {logo}
+        {jetzt}
+        {dauer_ms}
+        {ohne}
+        gross={folie.raster === 'vollbild'}
+      />
     </div>
   {/each}
 </div>

@@ -1,6 +1,13 @@
 import type { BausteinZone, Manifest, SeiteFolie } from '@infobildschirme/manifest';
 import { describe, expect, it } from 'vitest';
-import { naechsteHeute, premiereDaten, seiteZeigbar, termineListe, wocheTage } from './seite.ts';
+import {
+  naechsteHeute,
+  premiereDaten,
+  seitenProduktionen,
+  seiteZeigbar,
+  termineListe,
+  wocheTage,
+} from './seite.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const X = id(401);
@@ -146,6 +153,25 @@ describe('naechsteHeute und seiteZeigbar', () => {
   it('nennt die nächste Vorstellung von heute', () => {
     expect(naechsteHeute(manifest(), jetzt)).toMatchObject({ id: '201', titel: 'Produktion Y' });
     expect(naechsteHeute(manifest(), new Date('2027-01-13T22:00:00Z'))).toBeNull();
+  });
+  it('lässt die Vorstellung weg, wenn eine andere Zone ihre Produktion zeigt (0.86.0)', () => {
+    expect(naechsteHeute(manifest(), jetzt, [Y])).toBeNull();
+    expect(naechsteHeute(manifest(), jetzt, [X])).toMatchObject({ titel: 'Produktion Y' });
+    expect(
+      seitenProduktionen([
+        { art: 'baustein', baustein: 'produktion', produktion: X },
+        { art: 'baustein', baustein: 'premiere', produktion: null, beginn: null },
+        {
+          art: 'baustein',
+          baustein: 'termine',
+          spielstaette: null,
+          sparte: null,
+          produktion: Y,
+          kartenstatus: true,
+        },
+        { art: 'baustein', baustein: 'woche', woche: 'diese' },
+      ]),
+    ).toEqual([X, Y]);
   });
   it('überspringt leere Heute-Seiten und verlorene Produktionen', () => {
     const m = manifest();

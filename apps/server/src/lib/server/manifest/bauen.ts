@@ -690,6 +690,8 @@ function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
       text: h.data.text,
       symbol: h.data.symbol,
       bis: h.data.bis,
+      ausrichtung: h.data.ausrichtung,
+      senkrecht: h.data.senkrecht,
     };
   }
   if (v.vorlage === 'monat') {
@@ -886,6 +888,8 @@ export const AB_VERSION = {
   spielstaetten: [0, 73, 0],
   /** Notes of the staff (from 0.76.0) */
   hinweise: [0, 76, 0],
+  /** Alignment of text zones and notes, arrangement of the foot strip (from 0.86.0) */
+  ausrichtung: [0, 86, 0],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type Faehigkeiten = Record<keyof typeof AB_VERSION, boolean>;
@@ -1081,6 +1085,13 @@ export function manifestFuer(
           // Older players know no „Monatsspielplan“ and no notes.
           if (f.vorlage === 'monat' && !kann.monat) return [];
           if (f.vorlage === 'hinweis' && !kann.hinweise) return [];
+          // Players before 0.86.0 know no alignment of a note (left, as before).
+          if (f.vorlage === 'hinweis' && !kann.ausrichtung) {
+            const alt = { ...f };
+            delete alt.ausrichtung;
+            delete alt.senkrecht;
+            return [[v.position, alt]];
+          }
           // Older players know at most 5 dates and no cast.
           if (f.vorlage === 'fokus' && !kann.darstellung) return [[v.position, ohneDarstellung(f)]];
           return [[v.position, f]];

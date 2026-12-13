@@ -7,6 +7,8 @@
   import LiveVorschau from '#lib/components/LiveVorschau.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
   import RasterBild from '#lib/components/RasterBild.svelte';
+  import AusrichtungWahl from '#lib/components/AusrichtungWahl.svelte';
+  import { QUER_OPTIONEN, SENKRECHT_OPTIONEN, VERTEILUNG_OPTIONEN } from '#lib/ausrichtung.ts';
   import { flaeche, type Flaeche } from '#lib/lage.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
@@ -74,6 +76,8 @@
     titel: string;
     text: string;
     hinweis: string;
+    ausrichtung: string;
+    senkrecht: string;
     baustein: string;
     produktion: string;
     spielstaette: string;
@@ -85,6 +89,7 @@
     uhr: boolean;
     adresse: boolean;
     logo: boolean;
+    verteilung: string;
   }
   const LEER: ZoneForm = {
     art: 'text',
@@ -93,6 +98,8 @@
     titel: '',
     text: '',
     hinweis: '',
+    ausrichtung: 'links',
+    senkrecht: 'mitte',
     baustein: 'produktion',
     produktion: '',
     spielstaette: '',
@@ -104,6 +111,7 @@
     uhr: true,
     adresse: false,
     logo: true,
+    verteilung: 'verteilt',
   };
   const wort = (x: unknown) => (typeof x === 'string' ? x : '');
   function alsForm(z: Record<string, unknown> | undefined): ZoneForm {
@@ -118,6 +126,10 @@
       titel: wort(z.titel),
       text: wort(z.text),
       hinweis: wort(z.hinweis),
+      ausrichtung: wort(z.ausrichtung) || 'links',
+      senkrecht: wort(z.senkrecht) || 'mitte',
+      // stored strips without it stay as before (left); new ones are spread out
+      verteilung: wort(z.verteilung) || (art === 'fuss' ? 'links' : 'verteilt'),
       baustein: wort(z.baustein) || 'produktion',
       produktion: wort(z.produktion),
       spielstaette: wort(z.spielstaette),
@@ -167,6 +179,15 @@
   });
 
   const medien = $derived(daten.medien.filter((m) => m.bereich_id === bereich));
+  // The foot leaves out the next performance when another zone shows it (from 0.86.0).
+  const doppelt = $derived.by(() => {
+    const b = zonen.filter((z) => z.art === 'baustein').map((z) => z.baustein);
+    const liste = b.find((x) => x === 'heute' || x === 'woche');
+    if (liste) return `steht schon in „${bausteinText(liste)}“ und wird hier weggelassen`;
+    if (b.some((x) => x === 'produktion' || x === 'premiere' || x === 'termine'))
+      return 'wird weggelassen, wenn sie zur Produktion einer anderen Zone gehört';
+    return null;
+  });
   const produktionName = (id: string) => daten.produktionen.find((p) => p.id === id)?.name;
   const bausteinText = (b: string) => daten.bausteine.find((x) => x.wert === b)?.text ?? b;
   function zusammenfassung(z: ZoneForm): string {
@@ -391,6 +412,18 @@
                   Logo
                 </label>
               </div>
+              {#if z.vorstellung && doppelt}
+                <p class="sg-meta" id={`fuss-doppelt${i}`}>
+                  Die nächste Vorstellung {doppelt}.
+                </p>
+              {/if}
+              <AusrichtungWahl
+                name={`z${i}_verteilung`}
+                legende="Anordnung"
+                optionen={VERTEILUNG_OPTIONEN}
+                bind:wert={z.verteilung}
+                hinweis="„Verteilt“ setzt Logo, Uhr und Adresse an den linken Rand, in die Mitte und an den rechten Rand."
+              />
             {:else}
               <div
                 class="haken-reihe"
@@ -477,6 +510,20 @@
                     name={`z${i}_hinweis`}
                     maxlength="120"
                     bind:value={z.hinweis}
+                  />
+                </div>
+                <div class="zwei">
+                  <AusrichtungWahl
+                    name={`z${i}_ausrichtung`}
+                    legende="Ausrichtung"
+                    optionen={QUER_OPTIONEN}
+                    bind:wert={z.ausrichtung}
+                  />
+                  <AusrichtungWahl
+                    name={`z${i}_senkrecht`}
+                    legende="Senkrecht"
+                    optionen={SENKRECHT_OPTIONEN}
+                    bind:wert={z.senkrecht}
                   />
                 </div>
               {:else}

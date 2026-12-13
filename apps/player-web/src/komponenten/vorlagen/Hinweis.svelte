@@ -8,7 +8,13 @@
   const stufe = $derived(folie.titel.length <= 28 ? 1 : folie.titel.length <= 52 ? 0.78 : 0.62);
 </script>
 
-<div class="hinweis" class:hoch data-testid="hinweis">
+<div
+  class={`hinweis quer-${folie.ausrichtung ?? 'links'} senkrecht-${folie.senkrecht ?? 'mitte'}`}
+  class:hoch
+  data-testid="hinweis"
+  data-ausrichtung={folie.ausrichtung ?? 'links'}
+  data-senkrecht={folie.senkrecht ?? 'mitte'}
+>
   {#if folie.symbol}
     <div class="symbol-feld"><Piktogramm art={folie.symbol} an={true} /></div>
   {/if}
@@ -70,5 +76,45 @@
     font-size: max(calc(30 * var(--px)), min(calc(48 * var(--px)), 4.4cqw));
     line-height: 1.35;
     max-width: 32em;
+  }
+  /* Alignment (from 0.86.0); missing = left, middle. Landscape: symbol and text side by side,
+     the group moves; portrait: one under the other. */
+  .quer-mitte {
+    justify-content: center;
+    text-align: center;
+  }
+  .quer-rechts {
+    justify-content: flex-end;
+    text-align: right;
+  }
+  .senkrecht-oben {
+    align-items: flex-start;
+  }
+  .senkrecht-unten {
+    align-items: flex-end;
+  }
+  .hinweis.hoch.quer-links {
+    align-items: flex-start;
+  }
+  .hinweis.hoch.quer-mitte {
+    align-items: center;
+  }
+  .hinweis.hoch.quer-rechts {
+    align-items: flex-end;
+  }
+  .hinweis.hoch.senkrecht-oben {
+    justify-content: flex-start;
+  }
+  .hinweis.hoch.senkrecht-mitte {
+    justify-content: center;
+  }
+  .hinweis.hoch.senkrecht-unten {
+    justify-content: flex-end;
+  }
+  .quer-mitte .fliess {
+    margin-inline: auto;
+  }
+  .quer-rechts .fliess {
+    margin-left: auto;
   }
 </style>
