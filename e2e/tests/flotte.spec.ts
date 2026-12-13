@@ -117,6 +117,9 @@ test.describe('Flotte & Diagnose', () => {
     }
     await expect(page.getByText('noch nicht gemeldet').first()).toBeVisible();
     await expect(page.getByText('Arbeitsspeicher · 24 Std.')).toBeVisible();
+    // largest programs on demand (from 0.81.0)
+    await expect(page.getByRole('heading', { level: 3, name: 'Größte Programme' })).toBeVisible();
+    await expect(page.getByText('Noch nicht abgefragt.')).toBeVisible();
     await expect(page.getByText('CPU-Last · 24 Std.')).toBeVisible();
     await expect(page.getByText('Keine Werte in diesem Zeitraum.').first()).toBeVisible();
     // reachability and 7-day view (from 0.70.0)
@@ -230,6 +233,15 @@ test.describe('Flotte & Diagnose', () => {
     ).toBeVisible();
 
     // Test pattern from the diagnosis; display on/off only with HDMI-CEC (not reported here).
+    await page
+      .getByRole('region', { name: 'Fernaktionen' })
+      .getByRole('button', { name: 'Prozesse anzeigen' })
+      .click();
+    await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
+    await page.reload();
+    await expect(
+      ereignisse.getByRole('row').filter({ hasText: '„Prozesse“ gesendet' }),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Testbild' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Display (aus|an)$/ })).toHaveCount(0);

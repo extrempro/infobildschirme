@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.81.0] – 2026-12-13
+
+### Neu
+
+- **Größte Programme:** In der Diagnose (System) und unter Fernaktionen › Prüfen zeigt „Prozesse anzeigen“, welche Programme Arbeitsspeicher und CPU belegen. Gemessen wird über 2 Sekunden, gleiche Programme sind zusammengefasst (Chromium besteht aus vielen Prozessen).
+- **Hohe Last von selbst erfasst:** Liegen Arbeitsspeicher oder CPU 5 Minuten über 90 %, schickt der Player die größten Programme einmal mit (höchstens einmal je Stunde); sie stehen als Ereignis „Hohe Last“ in der Diagnose. Braucht Agent ab 0.81.0.
+
+### Behoben
+
+- Die CPU-Last ist die Last der letzten Minute; die Diagnose nannte sie „Mittel seit der letzten Meldung“.
+
 ## [0.80.0] – 2026-12-13
 
 ### Geändert

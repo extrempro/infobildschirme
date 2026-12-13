@@ -27,6 +27,7 @@ export const BEFEHLE = [
   'display_aus',
   'display_an',
   'update_jetzt',
+  'prozesse',
 ] as const;
 export type Befehl = (typeof BEFEHLE)[number];
 /** Commands at the screen page (control right); screenshot and logs only in the diagnosis (IT). */
@@ -187,6 +188,8 @@ const messwerteSchema = z
           .optional(),
       })
       .optional(),
+    // from agent 0.81.0: the largest programs, once after a long high load
+    prozesse: z.string().min(1).max(300).optional(),
   })
   .strict();
 export type Messwerte = z.infer<typeof messwerteSchema>;

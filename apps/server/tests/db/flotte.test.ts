@@ -323,6 +323,20 @@ describe('Hardware und Sync im Protokoll (Migration 0044)', () => {
   });
 });
 
+describe('Hohe Last im Protokoll (Migration 0049)', () => {
+  it('die Prozessliste aus dem Heartbeat steht einmal als Ereignis', async () => {
+    const start = { grund: 'sauber', zeit: '2026-12-04T08:00:00Z' };
+    await heartbeat({ start, ram_belegt_prozent: 95, prozesse: 'Chromium ×3: 900 MB, 80 %' });
+    await heartbeat({ start, ram_belegt_prozent: 95 });
+    const { rows } = await db.owner.query<{ details: { prozesse: string; ram: number } }>(
+      "SELECT details FROM audit_log WHERE aktion = 'hohe_last' AND objekt = $1",
+      [bildschirm],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.details).toMatchObject({ prozesse: 'Chromium ×3: 900 MB, 80 %', ram: 95 });
+  });
+});
+
 describe('Messwerte je Bildschirm (0.72.0)', () => {
   it('der Endpunkt liefert den Bildschirm mit Kürzel und seinen Werten', async () => {
     await heartbeat({ temperatur_c: 47, start: { grund: 'sauber', zeit: '2026-12-04T08:00:00Z' } });

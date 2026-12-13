@@ -38,6 +38,7 @@ import (
 	"github.com/extrempro/infobildschirme/agent/internal/manifest"
 	"github.com/extrempro/infobildschirme/agent/internal/metrics"
 	"github.com/extrempro/infobildschirme/agent/internal/pairing"
+	"github.com/extrempro/infobildschirme/agent/internal/prozesse"
 	"github.com/extrempro/infobildschirme/agent/internal/store"
 	"github.com/extrempro/infobildschirme/agent/internal/syncer"
 	"github.com/extrempro/infobildschirme/agent/internal/version"
@@ -413,6 +414,17 @@ func run(ctx context.Context, cfg *config.Config) error {
 		}
 	}()
 	ctl.BeforeReboot = start.Markers{Dir: cfg.DataDir}.RebootOrdered
+	// Largest programs on demand and once on its own after 5 minutes over 90 % (0.81.0).
+	pl := prozesse.Neu()
+	ctl.Prozesse = func() (bool, string) {
+		t := prozesse.Text(pl.Messen(ctx, 2*time.Second), 5)
+		if t == "" {
+			return false, "Keine Prozesse gefunden"
+		}
+		return true, t
+	}
+	waechter := &prozesse.Waechter{Grenze: 90, Dauer: 5 * time.Minute, Pause: time.Hour,
+		Messen: func(c context.Context) string { return prozesse.Text(pl.Messen(c, 2*time.Second), 5) }}
 	ctl.Selbsttest = func() (bool, string) {
 		return selbsttest(ctx, cfg, reader, p.Zertifikat, sy.ActiveVersion() != "")
 	}
@@ -423,6 +435,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 			v.ManifestVersion = sy.ActiveVersion()
 			v.Start = startInfo
 			v.UhrMs = time.Now().UnixMilli()
+			v.Prozesse = waechter.Pruefen(time.Now(), v.RAMBelegtProzent, v.CPULastProzent)
 			if h := hdmi.Read("/sys"); h != nil {
 				v.HDMI = h
 			}

@@ -17,7 +17,13 @@ import { BEFEHLE } from '#lib/server/gateway/protocol.ts';
 import { handelnd, mitKontext, requireRight, type Angemeldet } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
 import { MONTAGEN, montageVon } from '#lib/montage.ts';
-import { imageVersion, mittelMax, selbsttestPunkte, versionAelter } from '#lib/diagnose.ts';
+import {
+  imageVersion,
+  mittelMax,
+  prozessZeilen,
+  selbsttestPunkte,
+  versionAelter,
+} from '#lib/diagnose.ts';
 import { erreichbarkeit, luecken, verfuegbarkeit } from '#lib/verlauf.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -119,6 +125,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   const tag = verlauf.filter((v) => v.zeit.getTime() >= now - 24 * 3600_000);
   const latenz24 = mittelMax(tag.map((v) => v.latenz_ms));
   const imageStand = imageVersion(image);
+  const prozesse = befehle.find((x) => x.art === 'prozesse' && x.status === 'ok');
   const selbsttest = befehle.find(
     (x) => x.art === 'selbsttest' && (x.status === 'ok' || x.status === 'fehler'),
   );
@@ -173,6 +180,9 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     ereignisse: alle.filter((e) => gehoert(art, e)).slice(0, 50),
     art,
     anzahl,
+    prozesse: prozesse
+      ? { zeit: prozesse.erstellt_am, zeilen: prozessZeilen(prozesse.meldung) }
+      : null,
     selbsttest: selbsttest
       ? { zeit: selbsttest.erstellt_am, punkte: selbsttestPunkte(selbsttest.meldung) }
       : null,

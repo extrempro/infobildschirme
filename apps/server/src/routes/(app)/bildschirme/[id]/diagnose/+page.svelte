@@ -385,7 +385,7 @@
               m:
                 z.cpuKerne === null
                   ? `Kerne ${fehltGrund('ramCpu', agent)}`
-                  : `${z.cpuKerne} ${z.cpuKerne === 1 ? 'Kern' : 'Kerne'} · Mittel seit der letzten Meldung`,
+                  : `${z.cpuKerne} ${z.cpuKerne === 1 ? 'Kern' : 'Kerne'} · Last der letzten Minute`,
             },
         !hw
           ? fehlt('Datenträger', 'hardware')
@@ -423,6 +423,52 @@
                   : 'ok',
             },
       ])}
+      <section class="abschnitt" aria-labelledby="prozesse-titel">
+        <div class="abschnitt-kopf">
+          <h3 id="prozesse-titel">Größte Programme</h3>
+          {#if data.darfSteuern}
+            <form method="POST" action="?reiter=system&/befehl" use:enhance>
+              <button class="sg-btn sg-btn--secondary" name="befehl" value="prozesse">
+                <Icon fuer="Prozesse anzeigen" />Prozesse anzeigen
+              </button>
+            </form>
+          {/if}
+        </div>
+        {#if data.prozesse?.zeilen}
+          <table class="prozesse">
+            <caption class="sg-meta">
+              Gemessen {datumZeit(data.prozesse.zeit)} über 2 Sekunden · gleiche Programme zusammengefasst
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Programm</th>
+                <th scope="col" class="zahl">Arbeitsspeicher</th>
+                <th scope="col" class="zahl">CPU</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each data.prozesse.zeilen as p (p.name)}
+                <tr>
+                  <th scope="row">
+                    {p.name}{#if p.anzahl > 1}<span class="sg-meta">
+                        · {p.anzahl} Prozesse
+                      </span>{/if}
+                  </th>
+                  <td class="zahl">{p.ramMb.toLocaleString('de-DE')} MB</td>
+                  <td class="zahl">{p.cpu.toLocaleString('de-DE')} %</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {:else}
+          <p class="sg-meta">
+            Zeigt, welche Programme Arbeitsspeicher und CPU belegen.
+            {#if versionAelter(z.version, AB_AGENT.prozesse)}Braucht Agent ab {AB_AGENT.prozesse},
+              der Player hat {z.version}.{:else}Noch nicht abgefragt.{/if}
+            Bleibt die Last 5 Minuten über 90 %, steht die Liste von selbst unter „Ereignisse“.
+          </p>
+        {/if}
+      </section>
       <section class="abschnitt" aria-labelledby="verlauf-titel">
         <div class="abschnitt-kopf">
           <h3 id="verlauf-titel">Verlauf</h3>
@@ -809,6 +855,9 @@
           <button class="sg-btn sg-btn--secondary" name="befehl" value="testbild">
             <Icon fuer="Testbild" />Testbild
           </button>
+          <button class="sg-btn sg-btn--secondary" name="befehl" value="prozesse">
+            <Icon fuer="Prozesse anzeigen" />Prozesse anzeigen
+          </button>
         </form>
         <h3>Eingreifen</h3>
         <div class="knoepfe">
@@ -874,7 +923,7 @@
               <span class="sg-meta block">
                 {datumZeit(x.erstellt_am)}{#if unbekannt}
                   · braucht Agent ab {befehlAb(x.art) ?? 'neuer'}{#if z.version}, der Player hat
-                    {z.version}{/if}{:else if x.meldung && !selbsttestZeile(x.meldung)}
+                    {z.version}{/if}{:else if x.meldung && !selbsttestZeile(x.meldung) && x.art !== 'prozesse'}
                   · {x.meldung}{/if}
               </span>
             </li>
@@ -988,6 +1037,16 @@
   .art--befehl {
     background: var(--accent-soft);
     color: var(--accent-strong);
+  }
+  .prozesse {
+    width: 100%;
+  }
+  .prozesse caption {
+    text-align: left;
+    margin-bottom: var(--space-1);
+  }
+  .prozesse th[scope='row'] {
+    font-weight: 600;
   }
   .pruefungen {
     list-style: none;
