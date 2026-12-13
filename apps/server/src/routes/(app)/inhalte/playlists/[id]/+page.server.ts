@@ -115,7 +115,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       bereich: p.bereich,
       hinweise: p.hinweise,
       fussleiste: p.fussleiste_id,
-      fussleistePruefen: p.fussleiste_pruefen,
       dauer_ms: p.dauer_ms,
       folien: p.folienliste.map((f) => ({
         id: f.id,
@@ -243,17 +242,6 @@ export const actions: Actions = {
         }
       });
       return 'Gespeichert.';
-    }),
-
-  fussleiste_passt: (event) =>
-    aktion(event, async (a) => {
-      await mitInhaltsKontext(a, async (c) => {
-        const p = await getPlaylist(c, id(event.params));
-        if (p) {
-          await setPlaylistFussleiste(c, p.id, p.fussleiste_id, handelnd(a), clientIp(event));
-        }
-      });
-      return 'Fußleiste bestätigt.';
     }),
 
   // Media and pages, several at once, at the end or after a slide (from 0.91.0).

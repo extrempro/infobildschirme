@@ -10,7 +10,6 @@ const zeile = (teil: Partial<VorlagenZeile> = {}): VorlagenZeile => ({
   produktion: 'Produktion X',
   gruppe_id: 'g1',
   gruppe: 'Gruppe A',
-  pruefen: false,
   termine: 0,
   ...teil,
 });
@@ -42,18 +41,5 @@ describe('vorlagenHinweise', () => {
         zeile({ vorlage: 'heute', leer: 'hinweis' }),
       ]),
     ).toEqual([]);
-  });
-
-  it('übernommene Spielstätten: ein Hinweis „Bitte prüfen“ je Folie und Gruppe', () => {
-    const h = vorlagenHinweise([
-      zeile({ pruefen: true, termine: 2 }),
-      zeile({ pruefen: true, termine: 2 }),
-      zeile({ pruefen: true, termine: 2, gruppe_id: 'g2', gruppe: 'Gruppe B' }),
-    ]);
-    expect(h.map((x) => [x.gruppe_id, x.folie_id, x.schwere])).toEqual([
-      ['g1', 'f1', 'info'],
-      ['g2', 'f1', 'info'],
-    ]);
-    expect(h[0]!.text).toContain('Spielstätten bitte prüfen');
   });
 });

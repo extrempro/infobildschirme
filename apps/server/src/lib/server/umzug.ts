@@ -200,7 +200,6 @@ async function playlistKopieren(c: PoolClient, l: Lauf, id: string): Promise<str
       ...neuAngelegt(l),
       name,
       fussleiste_id: null,
-      fussleiste_pruefen: false,
     })
   ).get(id)!;
   const pf = await c.query<{ folie_id: string; position: number }>(

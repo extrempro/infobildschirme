@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { runner } from 'node-pg-migrate';
 
 // In the container image the services are bundled; MIGRATIONS_PFAD points to the folder.
-export const MIGRATIONS_DIR =
+const MIGRATIONS_DIR =
   process.env.MIGRATIONS_PFAD ?? fileURLToPath(new URL('../../../../migrations', import.meta.url));
 
 /**

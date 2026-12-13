@@ -155,8 +155,6 @@ export function formularWerte(art: VorlageArt, e: Record<string, unknown> = {}) 
     anzahl: 10,
     tage: 30,
     ausschliessen: [] as string[],
-    /** Venues taken over from the former display groups, not yet confirmed (from 0.73.0). */
-    pruefen: e.pruefen === true,
   };
   if (art === 'fokus') {
     return {

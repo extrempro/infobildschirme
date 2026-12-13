@@ -415,12 +415,11 @@ export interface PlaylistZeile {
   hinweise: boolean;
   /** Foot strip under all slides (from 0.88.0) and whether the update asks to check it. */
   fussleiste_id: string | null;
-  fussleiste_pruefen: boolean;
 }
 
 const SELECT_PLAYLIST = `
   SELECT p.id, p.nummer, p.name, p.ausrichtung, p.bereich_id, b.name AS bereich, p.hinweise,
-         p.fussleiste_id, p.fussleiste_pruefen,
+         p.fussleiste_id,
          (SELECT count(*)::int FROM playlist_folien pf WHERE pf.playlist_id = p.id) AS folien,
          (SELECT coalesce(sum(coalesce(f.dauer_ms, (SELECT s.dauer_ms FROM seiten s WHERE s.id = f.seite_id), (
                    SELECT d.dauer_ms FROM medien_varianten v JOIN dateien d ON d.sha256 = v.sha256

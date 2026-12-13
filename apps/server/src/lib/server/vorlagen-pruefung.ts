@@ -16,8 +16,6 @@ export interface VorlagenZeile {
   produktion: string | null;
   gruppe_id: string;
   gruppe: string;
-  /** Venues taken over from the former display groups, not yet confirmed (from 0.73.0). */
-  pruefen: boolean;
   /** Performances of the production in the window that the group shows; for an automatic
    *  selection the number of matching productions. */
   termine: number;
@@ -61,7 +59,6 @@ export async function vorlagenZeilen(
      )
      SELECT f.playlist_id, f.playlist, f.id AS folie_id, f.vorlage, f.leer, f.produktion,
             g.id AS gruppe_id, g.name AS gruppe,
-            coalesce((f.einstellungen ->> 'pruefen')::boolean, false) AS pruefen,
             CASE WHEN f.vorlage = 'auswahl' THEN
               (SELECT count(DISTINCT t.produktion_id)::int
                  FROM spielplan_termine t
@@ -99,21 +96,10 @@ export function folienName(z: Pick<VorlagenZeile, 'vorlage' | 'produktion'>): st
   return `${VORLAGEN.fokus}: ${z.produktion ?? 'Produktion fehlt'}`;
 }
 
-/** Hints from the rows: venues to confirm, slides without dates. */
+/** Hints from the rows: slides without dates. */
 export function vorlagenHinweise(zeilen: VorlagenZeile[]): VorlagenHinweis[] {
   const h: VorlagenHinweis[] = [];
-  const bestaetigen = new Set<string>();
   for (const z of zeilen) {
-    if (z.pruefen && !bestaetigen.has(`${z.gruppe_id}|${z.folie_id}`)) {
-      bestaetigen.add(`${z.gruppe_id}|${z.folie_id}`);
-      h.push({
-        playlist_id: z.playlist_id,
-        folie_id: z.folie_id,
-        gruppe_id: z.gruppe_id,
-        schwere: 'info',
-        text: `„${folienName(z)}“ (in „${z.playlist}“): Spielstätten bitte prüfen – beim Umstieg aus den früheren Anzeigegruppen übernommen. Speichern bestätigt sie.`,
-      });
-    }
     if (z.vorlage === 'auswahl') {
       if (z.termine > 0) continue;
       h.push({

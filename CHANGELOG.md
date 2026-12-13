@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.92.1] – 2026-12-13
+
+### Entfernt
+
+- **„Bitte prüfen“ aus früheren Umstellungen:** der Hinweis zu übernommenen Spielstätten an Vorlagen-Folien (Umstieg von Anzeigegruppen, 0.73.0) und „Bitte Fußleiste prüfen“ mit „Passt so“ in den Playlist-Einstellungen (Umstieg auf Fußleisten je Playlist, 0.88.0). Es war keiner mehr offen.
+
 ## [0.92.0] – 2026-12-13
 
 ### Entfernt

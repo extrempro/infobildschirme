@@ -60,14 +60,6 @@
 
 <form method="POST" class="karte formular" use:enhance novalidate>
   <input type="hidden" name="art" value={data.art} />
-  {#if w.pruefen}
-    <div class="sg-notice sg-notice--warn abstand" role="note">
-      <span>
-        <strong>Bitte prüfen:</strong> Die Spielstätten wurden beim Umstieg aus den früheren Anzeigegruppen
-        der Gruppen übernommen, in denen die Playlist läuft. Speichern bestätigt die Auswahl.
-      </span>
-    </div>
-  {/if}
   <div class="abschnitt">
     <SpielstaettenWahl
       name="spielstaetten"
