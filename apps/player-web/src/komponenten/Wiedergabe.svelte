@@ -14,6 +14,8 @@
   import Heute from './vorlagen/Heute.svelte';
   import Monat from './vorlagen/Monat.svelte';
   import Seite from './seite/Seite.svelte';
+  import Fussleiste from './Fussleiste.svelte';
+  import { folienBezug } from '../lib/fussleiste.ts';
 
   let {
     playlist,
@@ -71,6 +73,12 @@
     if (aktuell) onfolie?.(aktuell.index);
   });
   const einzeln = $derived(playlist.folien.length === 1);
+  // Foot strip of the playlist (from 0.88.0): stays during the change; the templates leave
+  // out their own web address then.
+  const fuss = $derived(playlist.fuss ?? null);
+  const bezug = $derived(folienBezug(aktuell && playlist.folien[aktuell.index]));
+  const ohneFuss = <T extends { fuss: string | null }>(d: T): T =>
+    fuss ? { ...d, fuss: null } : d;
 
   /** A video slide, or a campaign showing a video (it ends by itself). */
   function istVideo(folie: Folie): boolean {
@@ -205,7 +213,7 @@
   });
 </script>
 
-<div class="buehne" data-testid="wiedergabe">
+<div class="buehne" class:mit-fuss={!!fuss} class:hoch data-testid="wiedergabe">
   {#each sichtbar as s (s.nr)}
     {@const folie = playlist.folien[s.index]}
     {#if folie}
@@ -213,7 +221,7 @@
         {#if folie.art === 'kampagne'}
           {@const k = kampagnenStart[s.nr]}
           {#if k?.art === 'fokus'}
-            <Fokus daten={k.daten} {hoch} {logo} />
+            <Fokus daten={ohneFuss(k.daten)} {hoch} {logo} />
           {:else if k}
             <div class="kampagne" data-testid="kampagne" data-kampagne={folie.kampagne}>
               <div class="bildfeld">
@@ -250,10 +258,10 @@
         {:else if folie.art === 'vorlage'}
           {@const v = daten(folie)}
           {#if v?.art === 'fokus' && v.d}
-            <Fokus daten={v.d} {hoch} {logo} />
+            <Fokus daten={ohneFuss(v.d)} {hoch} {logo} />
           {:else if v?.art === 'monat' && v.d}
             <Monat
-              daten={v.d}
+              daten={ohneFuss(v.d)}
               {hoch}
               {logo}
               dauer_ms={v.dauer}
@@ -291,12 +299,35 @@
     {/if}
   {/each}
 </div>
+{#if fuss}
+  <div class="fussfeld" class:hoch>
+    <Fussleiste {fuss} {manifest} {logo} {bezug} {hoch} />
+  </div>
+{/if}
 
 <style>
   .buehne,
   .folie {
     position: absolute;
     inset: 0;
+  }
+  /* With a foot strip the slides play above it; their scale stays the screen's. */
+  .buehne.mit-fuss {
+    bottom: calc(128 * var(--px));
+    container-type: size;
+    overflow: hidden;
+    --px: calc(100vmin / 1080);
+  }
+  .buehne.mit-fuss.hoch {
+    bottom: calc(160 * var(--px));
+  }
+  .fussfeld {
+    position: absolute;
+    inset: auto 0 0;
+    height: calc(128 * var(--px));
+  }
+  .fussfeld.hoch {
+    height: calc(160 * var(--px));
   }
   .folie {
     background: var(--screen-ink);

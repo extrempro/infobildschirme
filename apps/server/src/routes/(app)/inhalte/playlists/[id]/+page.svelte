@@ -368,6 +368,17 @@
 
 <section class="karte" aria-labelledby="einstellungen-titel">
   <h2 id="einstellungen-titel">Einstellungen</h2>
+  {#if p.fussleistePruefen}
+    <div class="sg-notice sg-notice--warn pruefen" role="status">
+      <span>
+        <strong>Bitte Fußleiste prüfen.</strong> Beim Update von den Seiten dieser Playlist übernommen;
+        sie hatten verschiedene Fußleisten. Wähle unten eine andere oder bestätige die Wahl.
+      </span>
+      <form method="POST" action="?/fussleiste_passt" use:enhance data-ohne-schutz>
+        <button class="sg-btn sg-btn--secondary"><Icon fuer="Bestätigen" />Passt so</button>
+      </form>
+    </div>
+  {/if}
   <form method="POST" action="?/speichern" class="formular-zeile" use:enhance novalidate>
     <div class="sg-field">
       <label class="sg-field__label" for="name">Name</label>
@@ -380,6 +391,26 @@
           <option value={wert}>{text}</option>
         {/each}
       </select>
+    </div>
+    <input type="hidden" name="fussleiste_feld" value="1" />
+    <div class="sg-field">
+      <label class="sg-field__label" for="fussleiste">Fußleiste</label>
+      <select
+        class="sg-field__input"
+        id="fussleiste"
+        name="fussleiste"
+        value={p.fussleiste ?? ''}
+        aria-describedby="fussleiste-hinweis"
+      >
+        <option value="">Keine Fußleiste</option>
+        {#each data.fussleisten as f (f.id)}
+          <option value={f.id}>{f.name} ({f.plaetze})</option>
+        {/each}
+      </select>
+      <span class="sg-meta" id="fussleiste-hinweis">
+        Steht unter allen Folien und bleibt beim Wechsel stehen.
+        <a href="/inhalte/fussleisten">Fußleisten verwalten</a>
+      </span>
     </div>
     {#if data.funktionen.includes('hinweise')}
       <input type="hidden" name="hinweise_feld" value="1" />
@@ -479,5 +510,13 @@
     width: 20px;
     height: 20px;
     accent-color: var(--accent);
+  }
+  .pruefen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-3);
   }
 </style>

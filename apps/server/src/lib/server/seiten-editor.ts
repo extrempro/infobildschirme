@@ -5,7 +5,7 @@ import { listMedien, medienKuerzel } from './inhalte.ts';
 import {
   BAUSTEIN_TEXT,
   BAUSTEINE,
-  RASTER,
+  SEITEN_RASTER,
   RASTER_TEXT,
   RASTER_ZONEN,
   rasterLagen,
@@ -30,7 +30,7 @@ export async function editorDaten(c: PoolClient, bereiche: string[]) {
     })),
     spielstaetten: await spielstaetten(c),
     sparten: await sparten(c),
-    raster: RASTER.map((r) => ({ wert: r, text: RASTER_TEXT[r] })),
+    raster: SEITEN_RASTER.map((r) => ({ wert: r, text: RASTER_TEXT[r] })),
     rasterZonen: RASTER_ZONEN as Record<string, readonly string[]>,
     rasterLagen: rasterLagen(),
     zonenText: ZONEN_TEXT,

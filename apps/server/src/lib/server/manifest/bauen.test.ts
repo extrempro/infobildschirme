@@ -588,6 +588,22 @@ describe('Vorlagen im Manifest', () => {
     expect(folien('infobildschirme-agent/0.76.0')).toEqual([]);
   });
 
+  it('Fußleiste der Playlist, erst ab Player 0.88.0; kaputte Plätze fallen weg', () => {
+    const b = mitVorlagen();
+    const fuss = (version: string) =>
+      manifestPruefen(manifestFuer({ ...b.bildschirme[0]!, player_version: version }, b))
+        .playlists[0]!.fuss;
+    b.playlists[0]!.fuss_plaetze = ['logo', 'vorstellung', 'uhr'];
+    expect(fuss('infobildschirme-agent/0.88.0')).toEqual({
+      plaetze: ['logo', 'vorstellung', 'uhr'],
+    });
+    expect(fuss('infobildschirme-agent/0.87.0')).toBeUndefined();
+    b.playlists[0]!.fuss_plaetze = ['leer', 'leer', 'leer'];
+    expect(fuss('infobildschirme-agent/0.88.0')).toBeUndefined();
+    b.playlists[0]!.fuss_plaetze = ['logo', 'ticker', 'uhr'];
+    expect(fuss('infobildschirme-agent/0.88.0')).toBeUndefined();
+  });
+
   describe('versionHinweis', () => {
     const mitMonat = () => {
       const b = mitVorlagen();
@@ -855,6 +871,7 @@ describe('Manifest je Player-Version', () => {
       spielstaetten = mitnutzung,
       hinweise = spielstaetten,
       ausrichtung = hinweise,
+      fussleisten = ausrichtung,
     ) => ({
       vorlagen,
       drehung,
@@ -874,6 +891,7 @@ describe('Manifest je Player-Version', () => {
       spielstaetten,
       hinweise,
       ausrichtung,
+      fussleisten,
     });
     expect(k(null)).toEqual(f(false, false, false, false, false));
     expect(k('infobildschirme-agent/0.6.0')).toEqual(f(false, false, false, false, false));
@@ -952,8 +970,13 @@ describe('Manifest je Player-Version', () => {
     expect(k('infobildschirme-agent/0.76.0')).toEqual({
       ...f(true, true, true, true, true),
       ausrichtung: false,
+      fussleisten: false,
     });
-    expect(k('infobildschirme-agent/0.86.0')).toEqual(f(true, true, true, true, true));
+    expect(k('infobildschirme-agent/0.86.0')).toEqual({
+      ...f(true, true, true, true, true),
+      fussleisten: false,
+    });
+    expect(k('infobildschirme-agent/0.88.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/1.0.0')).toEqual(f(true, true, true, true, true));
     expect(k('infobildschirme-agent/dev')).toEqual(f(true, true, true, true, true));
   });

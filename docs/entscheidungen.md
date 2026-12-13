@@ -810,3 +810,12 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Kurz in Listen, lang in Auswahlen:** Chips zeigen „Quer“/„Hoch“; Auswahlen behalten den vollen Namen, damit die Wahl eindeutig bleibt. In Sätzen bleibt das Wort ohne Icon.
 - **„Hochkant“ entfällt** zugunsten von „Hoch“.
 
+## 2026-12 – Fußleiste gehört zur Playlist (0.88.0)
+
+- **Variante B:** Die Fußleiste ist ein eigener Inhalt je Bereich und hängt an der Playlist, nicht mehr an der Seite. So steht sie unter allen Folien (auch Medien und Vorlagen) und bleibt beim Wechsel stehen; vorher sprang sie mit jeder Seite. Seiten verlieren die Raster mit Fuß.
+- **Drei feste Plätze statt „Anordnung“:** Links, Mitte, Rechts mit je einem Inhalt. Die freie Anordnung aus 0.86.0 war unklar (was steht wo?) und brach die Vorstellung um; sie entfällt.
+- **Nächste Vorstellung nie leer:** Gibt es heute keine mehr oder zeigt die Folie sie schon, kommt die nächste danach statt einer Lücke. Das rechnet der Player je Folie, auch offline.
+- **Update ohne Verlust:** Fußzonen werden benannte Fußleisten (gleiche zusammengelegt), Playlists übernehmen die häufigste; wo die Seiten verschiedene hatten, bittet die Playlist um Prüfung statt still eine zu wählen.
+- **Ältere Player** bekommen das Feld nicht (Manifest-Schema streng) und spielen ohne Fußleiste; Flotte und Diagnose zeigen wie bei anderen Fähigkeiten den Versionshinweis.
+- Bereichswechsel: Eine Fußleiste gehört zu ihrem Bereich; eine Playlist, die in einen anderen Bereich geht, startet ohne.
+

@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.88.0] – 2026-12-13
+
+### Neu
+
+- **Fußleisten:** Unter Inhalte › Fußleisten legst du Fußleisten mit drei Plätzen an (Links, Mitte, Rechts: Logo, Uhr und Datum, Nächste Vorstellung, Web-Adresse mit QR-Code oder leer) und wählst sie in den Einstellungen einer Playlist. Die Fußleiste steht unter allen Folien und bleibt beim Wechsel stehen.
+- **Nächste Vorstellung nie leer:** Ist heute keine mehr oder zeigt die Folie sie schon, nennt die Fußleiste die nächste danach („Morgen 18:00“).
+
+### Geändert
+
+- **Seiten ohne Fußleiste:** Die Raster „Haupt + Fuß“ und „Haupt + Seite + Fuß“ entfallen. Das Update macht aus jeder Fußleiste einer Seite eine benannte Fußleiste und hängt sie an die Playlists; wo die Seiten verschiedene hatten, steht „Bitte Fußleiste prüfen“.
+- Die Anordnung der Fußleiste aus 0.86.0 entfällt zugunsten der drei Plätze.
+- Fußleisten zeigen Player ab 0.88.0; ältere spielen ohne.
+
 ## [0.87.0] – 2026-12-13
 
 ### Geändert

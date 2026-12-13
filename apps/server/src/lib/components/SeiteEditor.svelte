@@ -9,7 +9,7 @@
   import RasterBild from '#lib/components/RasterBild.svelte';
   import Format from '#lib/components/Format.svelte';
   import AusrichtungWahl from '#lib/components/AusrichtungWahl.svelte';
-  import { QUER_OPTIONEN, SENKRECHT_OPTIONEN, VERTEILUNG_OPTIONEN } from '#lib/ausrichtung.ts';
+  import { QUER_OPTIONEN, SENKRECHT_OPTIONEN } from '#lib/ausrichtung.ts';
   import { flaeche, type Flaeche } from '#lib/lage.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
@@ -71,7 +71,7 @@
   } = $props();
 
   interface ZoneForm {
-    art: 'medium' | 'text' | 'baustein' | 'fuss';
+    art: 'medium' | 'text' | 'baustein';
     medium: string;
     oberzeile: string;
     titel: string;
@@ -86,11 +86,6 @@
     kartenstatus: boolean;
     leer: string;
     woche: string;
-    vorstellung: boolean;
-    uhr: boolean;
-    adresse: boolean;
-    logo: boolean;
-    verteilung: string;
   }
   const LEER: ZoneForm = {
     art: 'text',
@@ -108,17 +103,11 @@
     kartenstatus: true,
     leer: 'hinweis',
     woche: 'diese',
-    vorstellung: false,
-    uhr: true,
-    adresse: false,
-    logo: true,
-    verteilung: 'verteilt',
   };
   const wort = (x: unknown) => (typeof x === 'string' ? x : '');
   function alsForm(z: Record<string, unknown> | undefined): ZoneForm {
     if (!z) return { ...LEER };
-    const art =
-      (['medium', 'text', 'baustein', 'fuss'] as const).find((a) => a === z.art) ?? 'text';
+    const art = (['medium', 'text', 'baustein'] as const).find((a) => a === z.art) ?? 'text';
     return {
       ...LEER,
       art,
@@ -130,7 +119,6 @@
       ausrichtung: wort(z.ausrichtung) || 'links',
       senkrecht: wort(z.senkrecht) || 'mitte',
       // stored strips without it stay as before (left); new ones are spread out
-      verteilung: wort(z.verteilung) || (art === 'fuss' ? 'links' : 'verteilt'),
       baustein: wort(z.baustein) || 'produktion',
       produktion: wort(z.produktion),
       spielstaette: wort(z.spielstaette),
@@ -138,10 +126,6 @@
       kartenstatus: z.kartenstatus !== false,
       leer: z.leer === 'ueberspringen' ? 'ueberspringen' : 'hinweis',
       woche: z.woche === 'naechste' ? 'naechste' : 'diese',
-      vorstellung: z.vorstellung === true,
-      uhr: art === 'fuss' ? z.uhr === true : true,
-      adresse: z.adresse === true,
-      logo: art === 'fuss' ? z.logo === true : true,
     };
   }
 
@@ -152,12 +136,11 @@
   let bereich = $state(untrack(() => bereichStart));
   let zonen = $state<ZoneForm[]>(anfang.zonen.map((z) => alsForm(z)));
   const ids = $derived(daten.rasterZonen[raster] ?? ['haupt']);
-  // Changing the grid keeps the contents of the zones by position; the foot gets its own.
+  // Changing the grid keeps the contents of the zones by position.
   $effect(() => {
-    const neu = ids.map((id, i) => {
+    const neu = ids.map((_id, i) => {
       const alt = untrack(() => zonen[i]);
-      if (id === 'fuss') return alt?.art === 'fuss' ? alt : { ...LEER, art: 'fuss' as const };
-      return alt && alt.art !== 'fuss' ? alt : { ...LEER };
+      return alt ?? { ...LEER };
     });
     untrack(() => {
       if (neu.length !== zonen.length || neu.some((z, i) => z !== zonen[i])) zonen = neu;
@@ -180,15 +163,6 @@
   });
 
   const medien = $derived(daten.medien.filter((m) => m.bereich_id === bereich));
-  // The foot leaves out the next performance when another zone shows it (from 0.86.0).
-  const doppelt = $derived.by(() => {
-    const b = zonen.filter((z) => z.art === 'baustein').map((z) => z.baustein);
-    const liste = b.find((x) => x === 'heute' || x === 'woche');
-    if (liste) return `steht schon in „${bausteinText(liste)}“ und wird hier weggelassen`;
-    if (b.some((x) => x === 'produktion' || x === 'premiere' || x === 'termine'))
-      return 'wird weggelassen, wenn sie zur Produktion einer anderen Zone gehört';
-    return null;
-  });
   const produktionName = (id: string) => daten.produktionen.find((p) => p.id === id)?.name;
   const bausteinText = (b: string) => daten.bausteine.find((x) => x.wert === b)?.text ?? b;
   function zusammenfassung(z: ZoneForm): string {
@@ -197,15 +171,6 @@
         return medien.find((m) => m.id === z.medium)?.name ?? 'Kein Medium gewählt';
       case 'text':
         return z.titel.trim() ? `Text: ${z.titel.trim()}` : 'Text ohne Titel';
-      case 'fuss': {
-        const teile = [
-          z.vorstellung && 'Nächste Vorstellung',
-          z.uhr && 'Uhr',
-          z.adresse && 'Adresse',
-          z.logo && 'Logo',
-        ].filter(Boolean);
-        return teile.length ? teile.join(', ') : 'Nichts gewählt';
-      }
       default: {
         const zusatz =
           z.baustein === 'produktion' || (z.baustein === 'termine' && z.produktion)
@@ -383,265 +348,221 @@
           <!-- hidden, not removed: closed zones still send their fields -->
           <fieldset class="felder" id={`zone-felder-${i}`} hidden={offen !== i}>
             <legend class="vh">{daten.zonenText[id]}</legend>
-            {#if id === 'fuss'}
-              <input type="hidden" name={`z${i}_art`} value="fuss" />
-              <div class="haken-reihe" role="group" aria-label="Inhalte der Fußleiste">
-                <label class="haken">
-                  <input
-                    type="checkbox"
-                    name={`z${i}_vorstellung`}
-                    value="ja"
-                    bind:checked={z.vorstellung}
-                  />
-                  Nächste Vorstellung
-                </label>
-                <label class="haken">
-                  <input type="checkbox" name={`z${i}_uhr`} value="ja" bind:checked={z.uhr} /> Uhr und
-                  Datum
-                </label>
-                <label class="haken">
-                  <input
-                    type="checkbox"
-                    name={`z${i}_adresse`}
-                    value="ja"
-                    bind:checked={z.adresse}
-                  />
-                  Adresse mit QR-Code
-                </label>
-                <label class="haken">
-                  <input type="checkbox" name={`z${i}_logo`} value="ja" bind:checked={z.logo} />
-                  Logo
-                </label>
+            <div
+              class="haken-reihe"
+              role="radiogroup"
+              aria-label={`Inhalt: ${daten.zonenText[id]}`}
+            >
+              <label class="haken">
+                <input type="radio" name={`z${i}_art`} value="medium" bind:group={z.art} /> Medium
+              </label>
+              <label class="haken">
+                <input type="radio" name={`z${i}_art`} value="text" bind:group={z.art} /> Text
+              </label>
+              <label class="haken">
+                <input type="radio" name={`z${i}_art`} value="baustein" bind:group={z.art} /> Baustein
+              </label>
+            </div>
+            {#if z.art === 'medium'}
+              <div class="sg-field">
+                <label class="sg-field__label" for={`z${i}_medium`}>Medium</label>
+                <select
+                  class="sg-field__input"
+                  id={`z${i}_medium`}
+                  name={`z${i}_medium`}
+                  bind:value={z.medium}
+                >
+                  <option value="">Bitte wählen</option>
+                  {#each medien as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+                </select>
+                {#if medien.length === 0}
+                  <span class="sg-field__hint">
+                    In diesem Bereich gibt es noch keine fertigen Medien.
+                    <a href="/inhalte/medien">Medien hochladen</a>
+                  </span>
+                {/if}
               </div>
-              {#if z.vorstellung && doppelt}
-                <p class="sg-meta" id={`fuss-doppelt${i}`}>
-                  Die nächste Vorstellung {doppelt}.
-                </p>
-              {/if}
-              <AusrichtungWahl
-                name={`z${i}_verteilung`}
-                legende="Anordnung"
-                optionen={VERTEILUNG_OPTIONEN}
-                bind:wert={z.verteilung}
-                hinweis="„Verteilt“ setzt Logo, Uhr und Adresse an den linken Rand, in die Mitte und an den rechten Rand."
-              />
+            {:else if z.art === 'text'}
+              <div class="sg-field">
+                <label class="sg-field__label" for={`z${i}_oberzeile`}>
+                  Oberzeile (optional)
+                </label>
+                <input
+                  class="sg-field__input"
+                  id={`z${i}_oberzeile`}
+                  name={`z${i}_oberzeile`}
+                  maxlength="60"
+                  bind:value={z.oberzeile}
+                />
+              </div>
+              <div class="sg-field">
+                <label class="sg-field__label" for={`z${i}_titel`}>Titel</label>
+                <input
+                  class="sg-field__input"
+                  id={`z${i}_titel`}
+                  name={`z${i}_titel`}
+                  maxlength="120"
+                  bind:value={z.titel}
+                  aria-describedby={`hilfe-titel${i}`}
+                />
+                <span class="sg-field__hint" id={`hilfe-titel${i}`}>
+                  Lange Titel werden kleiner, nie abgeschnitten.
+                </span>
+              </div>
+              <div class="sg-field">
+                <label class="sg-field__label" for={`z${i}_text`}>Text (optional)</label>
+                <textarea
+                  class="sg-field__input"
+                  id={`z${i}_text`}
+                  name={`z${i}_text`}
+                  maxlength="400"
+                  rows="3"
+                  bind:value={z.text}
+                  aria-describedby={`zeichen${i}`}></textarea>
+                <span class="sg-field__hint" id={`zeichen${i}`}>
+                  {z.text.length} von 400 Zeichen
+                </span>
+              </div>
+              <div class="sg-field">
+                <label class="sg-field__label" for={`z${i}_hinweis`}>
+                  Hinweiszeile (optional)
+                </label>
+                <input
+                  class="sg-field__input"
+                  id={`z${i}_hinweis`}
+                  name={`z${i}_hinweis`}
+                  maxlength="120"
+                  bind:value={z.hinweis}
+                />
+              </div>
+              <div class="zwei">
+                <AusrichtungWahl
+                  name={`z${i}_ausrichtung`}
+                  legende="Ausrichtung"
+                  optionen={QUER_OPTIONEN}
+                  bind:wert={z.ausrichtung}
+                />
+                <AusrichtungWahl
+                  name={`z${i}_senkrecht`}
+                  legende="Senkrecht"
+                  optionen={SENKRECHT_OPTIONEN}
+                  bind:wert={z.senkrecht}
+                />
+              </div>
             {:else}
-              <div
-                class="haken-reihe"
-                role="radiogroup"
-                aria-label={`Inhalt: ${daten.zonenText[id]}`}
-              >
-                <label class="haken">
-                  <input type="radio" name={`z${i}_art`} value="medium" bind:group={z.art} /> Medium
-                </label>
-                <label class="haken">
-                  <input type="radio" name={`z${i}_art`} value="text" bind:group={z.art} /> Text
-                </label>
-                <label class="haken">
-                  <input type="radio" name={`z${i}_art`} value="baustein" bind:group={z.art} /> Baustein
-                </label>
-              </div>
-              {#if z.art === 'medium'}
+              <div class="zwei">
                 <div class="sg-field">
-                  <label class="sg-field__label" for={`z${i}_medium`}>Medium</label>
+                  <label class="sg-field__label" for={`z${i}_baustein`}>Baustein</label>
                   <select
                     class="sg-field__input"
-                    id={`z${i}_medium`}
-                    name={`z${i}_medium`}
-                    bind:value={z.medium}
+                    id={`z${i}_baustein`}
+                    name={`z${i}_baustein`}
+                    bind:value={z.baustein}
                   >
-                    <option value="">Bitte wählen</option>
-                    {#each medien as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+                    {#each daten.bausteine as b (b.wert)}<option value={b.wert}>
+                        {b.text}
+                      </option>{/each}
                   </select>
-                  {#if medien.length === 0}
-                    <span class="sg-field__hint">
-                      In diesem Bereich gibt es noch keine fertigen Medien.
-                      <a href="/inhalte/medien">Medien hochladen</a>
-                    </span>
-                  {/if}
                 </div>
-              {:else if z.art === 'text'}
-                <div class="sg-field">
-                  <label class="sg-field__label" for={`z${i}_oberzeile`}>
-                    Oberzeile (optional)
-                  </label>
-                  <input
-                    class="sg-field__input"
-                    id={`z${i}_oberzeile`}
-                    name={`z${i}_oberzeile`}
-                    maxlength="60"
-                    bind:value={z.oberzeile}
-                  />
-                </div>
-                <div class="sg-field">
-                  <label class="sg-field__label" for={`z${i}_titel`}>Titel</label>
-                  <input
-                    class="sg-field__input"
-                    id={`z${i}_titel`}
-                    name={`z${i}_titel`}
-                    maxlength="120"
-                    bind:value={z.titel}
-                    aria-describedby={`hilfe-titel${i}`}
-                  />
-                  <span class="sg-field__hint" id={`hilfe-titel${i}`}>
-                    Lange Titel werden kleiner, nie abgeschnitten.
-                  </span>
-                </div>
-                <div class="sg-field">
-                  <label class="sg-field__label" for={`z${i}_text`}>Text (optional)</label>
-                  <textarea
-                    class="sg-field__input"
-                    id={`z${i}_text`}
-                    name={`z${i}_text`}
-                    maxlength="400"
-                    rows="3"
-                    bind:value={z.text}
-                    aria-describedby={`zeichen${i}`}></textarea>
-                  <span class="sg-field__hint" id={`zeichen${i}`}>
-                    {z.text.length} von 400 Zeichen
-                  </span>
-                </div>
-                <div class="sg-field">
-                  <label class="sg-field__label" for={`z${i}_hinweis`}>
-                    Hinweiszeile (optional)
-                  </label>
-                  <input
-                    class="sg-field__input"
-                    id={`z${i}_hinweis`}
-                    name={`z${i}_hinweis`}
-                    maxlength="120"
-                    bind:value={z.hinweis}
-                  />
-                </div>
-                <div class="zwei">
-                  <AusrichtungWahl
-                    name={`z${i}_ausrichtung`}
-                    legende="Ausrichtung"
-                    optionen={QUER_OPTIONEN}
-                    bind:wert={z.ausrichtung}
-                  />
-                  <AusrichtungWahl
-                    name={`z${i}_senkrecht`}
-                    legende="Senkrecht"
-                    optionen={SENKRECHT_OPTIONEN}
-                    bind:wert={z.senkrecht}
-                  />
-                </div>
-              {:else}
-                <div class="zwei">
+                {#if z.baustein === 'produktion' || z.baustein === 'termine'}
                   <div class="sg-field">
-                    <label class="sg-field__label" for={`z${i}_baustein`}>Baustein</label>
+                    <label class="sg-field__label" for={`z${i}_produktion`}>
+                      Produktion{z.baustein === 'termine' ? ' (optional)' : ''}
+                    </label>
                     <select
                       class="sg-field__input"
-                      id={`z${i}_baustein`}
-                      name={`z${i}_baustein`}
-                      bind:value={z.baustein}
+                      id={`z${i}_produktion`}
+                      name={`z${i}_produktion`}
+                      bind:value={z.produktion}
+                      aria-invalid={zfehler && z.baustein === 'produktion' && !z.produktion
+                        ? 'true'
+                        : undefined}
+                      aria-describedby={zfehler ? `fehler-zone${i}` : undefined}
                     >
-                      {#each daten.bausteine as b (b.wert)}<option value={b.wert}>
-                          {b.text}
+                      <option value="">
+                        {z.baustein === 'termine' ? 'Alle' : 'Bitte wählen'}
+                      </option>
+                      {#each daten.produktionen as p (p.id)}<option value={p.id}>
+                          {p.name}
                         </option>{/each}
                     </select>
                   </div>
-                  {#if z.baustein === 'produktion' || z.baustein === 'termine'}
-                    <div class="sg-field">
-                      <label class="sg-field__label" for={`z${i}_produktion`}>
-                        Produktion{z.baustein === 'termine' ? ' (optional)' : ''}
-                      </label>
-                      <select
-                        class="sg-field__input"
-                        id={`z${i}_produktion`}
-                        name={`z${i}_produktion`}
-                        bind:value={z.produktion}
-                        aria-invalid={zfehler && z.baustein === 'produktion' && !z.produktion
-                          ? 'true'
-                          : undefined}
-                        aria-describedby={zfehler ? `fehler-zone${i}` : undefined}
-                      >
-                        <option value="">
-                          {z.baustein === 'termine' ? 'Alle' : 'Bitte wählen'}
-                        </option>
-                        {#each daten.produktionen as p (p.id)}<option value={p.id}>
-                            {p.name}
-                          </option>{/each}
-                      </select>
-                    </div>
-                  {/if}
-                  {#if z.baustein === 'termine' || z.baustein === 'heute'}
-                    <div class="sg-field">
-                      <label class="sg-field__label" for={`z${i}_spielstaette`}>Spielstätte</label>
-                      <select
-                        class="sg-field__input"
-                        id={`z${i}_spielstaette`}
-                        name={`z${i}_spielstaette`}
-                        bind:value={z.spielstaette}
-                      >
-                        <option value="">Alle</option>
-                        {#each daten.spielstaetten as s (s)}<option value={s}>{s}</option>{/each}
-                      </select>
-                    </div>
-                  {/if}
-                  {#if z.baustein === 'termine' || z.baustein === 'premiere'}
-                    <div class="sg-field">
-                      <label class="sg-field__label" for={`z${i}_sparte`}>Sparte</label>
-                      <select
-                        class="sg-field__input"
-                        id={`z${i}_sparte`}
-                        name={`z${i}_sparte`}
-                        bind:value={z.sparte}
-                      >
-                        <option value="">Alle</option>
-                        {#each daten.sparten as s (s)}<option value={s}>{s}</option>{/each}
-                      </select>
-                    </div>
-                  {/if}
-                  {#if z.baustein === 'woche'}
-                    <div class="sg-field">
-                      <label class="sg-field__label" for={`z${i}_woche`}>Woche</label>
-                      <select
-                        class="sg-field__input"
-                        id={`z${i}_woche`}
-                        name={`z${i}_woche`}
-                        bind:value={z.woche}
-                      >
-                        <option value="diese">Diese Woche (ab heute)</option>
-                        <option value="naechste">Nächste Woche</option>
-                      </select>
-                    </div>
-                  {/if}
-                </div>
-                {#if z.baustein === 'termine'}
+                {/if}
+                {#if z.baustein === 'termine' || z.baustein === 'heute'}
+                  <div class="sg-field">
+                    <label class="sg-field__label" for={`z${i}_spielstaette`}>Spielstätte</label>
+                    <select
+                      class="sg-field__input"
+                      id={`z${i}_spielstaette`}
+                      name={`z${i}_spielstaette`}
+                      bind:value={z.spielstaette}
+                    >
+                      <option value="">Alle</option>
+                      {#each daten.spielstaetten as s (s)}<option value={s}>{s}</option>{/each}
+                    </select>
+                  </div>
+                {/if}
+                {#if z.baustein === 'termine' || z.baustein === 'premiere'}
+                  <div class="sg-field">
+                    <label class="sg-field__label" for={`z${i}_sparte`}>Sparte</label>
+                    <select
+                      class="sg-field__input"
+                      id={`z${i}_sparte`}
+                      name={`z${i}_sparte`}
+                      bind:value={z.sparte}
+                    >
+                      <option value="">Alle</option>
+                      {#each daten.sparten as s (s)}<option value={s}>{s}</option>{/each}
+                    </select>
+                  </div>
+                {/if}
+                {#if z.baustein === 'woche'}
+                  <div class="sg-field">
+                    <label class="sg-field__label" for={`z${i}_woche`}>Woche</label>
+                    <select
+                      class="sg-field__input"
+                      id={`z${i}_woche`}
+                      name={`z${i}_woche`}
+                      bind:value={z.woche}
+                    >
+                      <option value="diese">Diese Woche (ab heute)</option>
+                      <option value="naechste">Nächste Woche</option>
+                    </select>
+                  </div>
+                {/if}
+              </div>
+              {#if z.baustein === 'termine'}
+                <label class="haken">
+                  <input
+                    type="checkbox"
+                    name={`z${i}_kartenstatus`}
+                    value="ja"
+                    bind:checked={z.kartenstatus}
+                  />
+                  Kartenstatus zeigen („Restkarten“, „ausverkauft“)
+                </label>
+              {/if}
+              {#if z.baustein === 'heute'}
+                <fieldset class="haken-reihe innen">
+                  <legend class="sg-field__label">Heute nichts mehr</legend>
+                  <label class="haken">
+                    <input type="radio" name={`z${i}_leer`} value="hinweis" bind:group={z.leer} />
+                    Hinweis zeigen
+                  </label>
                   <label class="haken">
                     <input
-                      type="checkbox"
-                      name={`z${i}_kartenstatus`}
-                      value="ja"
-                      bind:checked={z.kartenstatus}
-                    />
-                    Kartenstatus zeigen („Restkarten“, „ausverkauft“)
+                      type="radio"
+                      name={`z${i}_leer`}
+                      value="ueberspringen"
+                      bind:group={z.leer}
+                    /> Seite überspringen
                   </label>
-                {/if}
-                {#if z.baustein === 'heute'}
-                  <fieldset class="haken-reihe innen">
-                    <legend class="sg-field__label">Heute nichts mehr</legend>
-                    <label class="haken">
-                      <input type="radio" name={`z${i}_leer`} value="hinweis" bind:group={z.leer} />
-                      Hinweis zeigen
-                    </label>
-                    <label class="haken">
-                      <input
-                        type="radio"
-                        name={`z${i}_leer`}
-                        value="ueberspringen"
-                        bind:group={z.leer}
-                      /> Seite überspringen
-                    </label>
-                  </fieldset>
-                {/if}
-                {#if z.baustein === 'premiere'}
-                  <p class="sg-meta">
-                    Zeigt automatisch die nächste Premiere und zählt die Tage bis dahin.
-                  </p>
-                {/if}
+                </fieldset>
+              {/if}
+              {#if z.baustein === 'premiere'}
+                <p class="sg-meta">
+                  Zeigt automatisch die nächste Premiere und zählt die Tage bis dahin.
+                </p>
               {/if}
             {/if}
           </fieldset>

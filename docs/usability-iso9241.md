@@ -161,3 +161,11 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Aufgabenangemessenheit:** Bauen, Prüfen und Freigeben an einer Stelle; kein eigener Bau-Rechner nötig.
 - **Fehlertoleranz:** Gebaut wird immer die Version des Servers; ein Bau-Dienst anderer Version lehnt ab. Das Update ist danach nicht freigegeben.
 - **Selbstbeschreibungsfähigkeit:** Zustand und Protokoll des Baus live auf der Seite; Hinweis, dass der Stick Schlüssel enthält und nach 24 Stunden verschwindet.
+
+## 0.88.0 – Fußleiste an der Playlist (13.12.2026)
+
+- **Aufgabenangemessenheit:** Eine Fußleiste wird einmal angelegt und an Playlists gewählt; sie steht unter allen Folien, statt auf jeder Seite neu eingestellt zu werden.
+- **Erwartungskonformität:** Drei feste Plätze (Links, Mitte, Rechts) zeigen genau, was wo steht; die frühere „Anordnung“ entfällt.
+- **Fehlertoleranz:** Doppelte Inhalte oder eine leere Fußleiste werden am Platz abgelehnt, die Eingaben bleiben stehen; eine verwendete Fußleiste lässt sich nicht löschen. Das Update wählt nicht still: Hatten die Seiten verschiedene Fußleisten, bittet die Playlist um Prüfung.
+- **Selbstbeschreibungsfähigkeit:** Die Liste nennt die Plätze im Klartext und wo die Fußleiste läuft.
+

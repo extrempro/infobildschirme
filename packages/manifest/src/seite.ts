@@ -9,6 +9,19 @@ const text = (max: number) => z.string().min(1).max(max);
 /** Grids; the player stacks the zones on portrait screens. */
 export const RASTER = ['vollbild', 'fuss', 'seite', 'halb', 'seite_fuss'] as const;
 export type Raster = (typeof RASTER)[number];
+/** Grids offered for new pages (from 0.88.0): the foot strip belongs to the playlist now. */
+export const SEITEN_RASTER = ['vollbild', 'seite', 'halb'] as const satisfies readonly Raster[];
+export type SeitenRaster = (typeof SEITEN_RASTER)[number];
+
+/** Contents of a place of a foot strip (from 0.88.0), left to right. */
+export const FUSS_INHALTE = ['logo', 'uhr', 'vorstellung', 'adresse', 'leer'] as const;
+export type FussInhalt = (typeof FUSS_INHALTE)[number];
+const fussInhalt = z.enum(FUSS_INHALTE);
+/** Foot strip of a playlist: under all its slides, standing still on a change. */
+export const fussleisteSchema = z.strictObject({
+  plaetze: z.tuple([fussInhalt, fussInhalt, fussInhalt]),
+});
+export type Fussleiste = z.infer<typeof fussleisteSchema>;
 
 /** Zones of each grid in order; „fuss“ is always a flat strip of small blocks. */
 export const RASTER_ZONEN: Record<

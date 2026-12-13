@@ -18,6 +18,7 @@ import {
   updatePlaylist,
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
+import { listFussleisten, plaetzeText, setPlaylistFussleiste } from '#lib/server/fussleisten.ts';
 import { VORLAGEN } from '#lib/server/vorlagen.ts';
 import { addSeite, listSeiten, RASTER_TEXT, seitenKuerzel } from '#lib/server/seiten.ts';
 import { vorlagenHinweise, vorlagenZeilen } from '#lib/server/vorlagen-pruefung.ts';
@@ -86,9 +87,10 @@ function id(params: { id: string }): string {
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   const a = requireRight(locals, 'inhalte');
-  const { p, medien, seiten, gruppenHinweise, versionHinweise, mitnutzung } =
+  const { p, medien, seiten, gruppenHinweise, versionHinweise, mitnutzung, fussleisten } =
     await mitInhaltsKontext(a, async (c) => ({
       p: await getPlaylist(c, id(params)),
+      fussleisten: await listFussleisten(c),
       medien: await listMedien(c),
       seiten: await listSeiten(c),
       gruppenHinweise: vorlagenHinweise(await vorlagenZeilen(c, [params.id])),
@@ -98,6 +100,10 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   if (!p) error(404, 'Diese Playlist gibt es nicht.');
   return {
     umzug: await umzugDaten(a, 'playlist', p.id, p.bereich_id),
+    // foot strips of the playlist's area (from 0.88.0)
+    fussleisten: fussleisten
+      .filter((f) => f.bereich_id === p.bereich_id)
+      .map((f) => ({ id: f.id, name: f.name, plaetze: plaetzeText(f.plaetze) })),
     playlist: {
       id: p.id,
       kuerzel: playlistKuerzel(p.nummer),
@@ -105,6 +111,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       ausrichtung: p.ausrichtung,
       bereich: p.bereich,
       hinweise: p.hinweise,
+      fussleiste: p.fussleiste_id,
+      fussleistePruefen: p.fussleiste_pruefen,
       dauer_ms: p.dauer_ms,
       folien: p.folienliste.map((f) => ({
         id: f.id,
@@ -206,10 +214,33 @@ export const actions: Actions = {
         .parse(Object.fromEntries(form));
       // the box exists only with the function „Hinweise“ (from 0.76.0)
       const hinweise = form.has('hinweise_feld') ? form.get('hinweise') === 'on' : undefined;
-      await mitInhaltsKontext(a, (c) =>
-        updatePlaylist(c, id(event.params), { ...d, hinweise }, handelnd(a), clientIp(event)),
-      );
+      // the foot strip (from 0.88.0): empty = none
+      const fuss = form.has('fussleiste_feld') ? String(form.get('fussleiste') ?? '') : undefined;
+      if (fuss) z.uuid('Wähle eine Fußleiste.').parse(fuss);
+      await mitInhaltsKontext(a, async (c) => {
+        await updatePlaylist(c, id(event.params), { ...d, hinweise }, handelnd(a), clientIp(event));
+        if (fuss !== undefined) {
+          await setPlaylistFussleiste(
+            c,
+            id(event.params),
+            fuss || null,
+            handelnd(a),
+            clientIp(event),
+          );
+        }
+      });
       return 'Gespeichert.';
+    }),
+
+  fussleiste_passt: (event) =>
+    aktion(event, async (a) => {
+      await mitInhaltsKontext(a, async (c) => {
+        const p = await getPlaylist(c, id(event.params));
+        if (p) {
+          await setPlaylistFussleiste(c, p.id, p.fussleiste_id, handelnd(a), clientIp(event));
+        }
+      });
+      return 'Fußleiste bestätigt.';
     }),
 
   hinzufuegen: (event) =>

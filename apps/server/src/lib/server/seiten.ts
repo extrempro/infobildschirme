@@ -5,8 +5,8 @@ import {
   AUSRICHTUNGEN,
   RASTER,
   RASTER_ZONEN,
+  SEITEN_RASTER,
   SENKRECHT,
-  VERTEILUNGEN,
   zonenAusrichtung,
   zonenLage,
   type Raster,
@@ -18,7 +18,7 @@ import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
 import { funktionPruefen, InhaltFehler, namePruefen, playlistKuerzel } from './inhalte.ts';
 
-export { RASTER, RASTER_ZONEN, type Raster };
+export { RASTER, RASTER_ZONEN, SEITEN_RASTER, type Raster };
 
 /** Places of the zones per grid and orientation in percent (marks on the editor preview). */
 export function rasterLagen(): Record<Raster, Record<'quer' | 'hoch', ZonenLage[]>> {
@@ -107,22 +107,14 @@ export const zoneSchema = z.discriminatedUnion('art', [
     leer: z.enum(['ueberspringen', 'hinweis']).default('hinweis'),
     woche: z.enum(['diese', 'naechste']).default('diese'),
   }),
-  z.object({
-    art: z.literal('fuss'),
-    vorstellung: z.boolean(),
-    uhr: z.boolean(),
-    adresse: z.boolean(),
-    logo: z.boolean(),
-    // from 0.86.0; stored strips without it stay left-aligned as before
-    verteilung: z.enum(VERTEILUNGEN).default('links'),
-  }),
 ]);
 export type SeitenZone = z.infer<typeof zoneSchema>;
 
 export const seiteSchema = z
   .object({
     name: z.string(),
-    raster: z.enum(RASTER, 'Wähle ein Raster.'),
+    // from 0.88.0 without the foot grids: the foot strip belongs to the playlist
+    raster: z.enum(SEITEN_RASTER, 'Wähle ein Raster.'),
     dauer_s: z.coerce
       .number('Gib die Dauer in Sekunden an.')
       .int('Gib die Dauer in ganzen Sekunden an.')
@@ -141,23 +133,6 @@ export const seiteSchema = z
       return;
     }
     s.zonen.forEach((z, i) => {
-      const fuss = ids[i] === 'fuss';
-      if (fuss !== (z.art === 'fuss')) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['zonen', i],
-          message: fuss
-            ? 'Die Fußleiste nimmt nur kleine Bausteine auf.'
-            : 'Kleine Bausteine gehören in die Fußleiste.',
-        });
-      }
-      if (z.art === 'fuss' && !z.vorstellung && !z.uhr && !z.adresse && !z.logo) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['zonen', i],
-          message: 'Wähle mindestens einen Inhalt für die Fußleiste.',
-        });
-      }
       if (z.art === 'baustein' && z.baustein === 'produktion' && !z.produktion) {
         ctx.addIssue({ code: 'custom', path: ['zonen', i], message: 'Wähle eine Produktion.' });
       }
@@ -202,17 +177,8 @@ export function seiteLesen(form: FormData): SeiteGelesen {
   };
 }
 
-/** Default content of a zone: text in content zones, clock and logo in the foot. */
-export function leereZone(id: string): SeitenZone {
-  if (id === 'fuss')
-    return {
-      art: 'fuss',
-      vorstellung: false,
-      uhr: true,
-      adresse: false,
-      logo: true,
-      verteilung: 'verteilt',
-    };
+/** Default content of a zone: an empty text. */
+export function leereZone(_id?: string): SeitenZone {
   return {
     art: 'text',
     oberzeile: null,
@@ -242,18 +208,8 @@ export function leererBaustein(b: Baustein): SeitenZone {
 export function zonenAusFormular(raster: Raster, form: FormData): unknown[] {
   const wert = (n: string) => String(form.get(n) ?? '');
   const an = (n: string) => form.get(n) === 'ja';
-  return RASTER_ZONEN[raster].map((id, i) => {
+  return RASTER_ZONEN[raster].map((_id, i) => {
     const p = `z${i}_`;
-    if (id === 'fuss') {
-      return {
-        art: 'fuss',
-        vorstellung: an(`${p}vorstellung`),
-        uhr: an(`${p}uhr`),
-        adresse: an(`${p}adresse`),
-        logo: an(`${p}logo`),
-        verteilung: wert(`${p}verteilung`) || undefined,
-      };
-    }
     const art = wert(`${p}art`);
     if (art === 'medium') return { art, medium: wert(`${p}medium`) };
     if (art === 'baustein') {
@@ -544,20 +500,13 @@ export async function addSeite(
   });
 }
 
-/** Short description of the zones, e.g. „Bild · Text · Fuß: Uhr, Logo“. */
+/** Short description of the zones, e.g. „Bild · Text · Heute“. */
 export function zonenText(zonen: SeitenZone[], medien: Map<string, string> = new Map()): string {
   return zonen
     .map((z) => {
       if (z.art === 'medium') return medien.get(z.medium) ?? 'Medium';
       if (z.art === 'text') return 'Text';
-      if (z.art === 'baustein') return BAUSTEIN_TEXT[z.baustein];
-      const teile = [
-        z.vorstellung ? 'nächste Vorstellung' : null,
-        z.uhr ? 'Uhr' : null,
-        z.adresse ? 'Adresse' : null,
-        z.logo ? 'Logo' : null,
-      ].filter(Boolean);
-      return `Fuß: ${teile.join(', ')}`;
+      return BAUSTEIN_TEXT[z.baustein];
     })
     .join(' · ');
 }

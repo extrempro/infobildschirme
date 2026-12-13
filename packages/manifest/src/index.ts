@@ -8,7 +8,7 @@ export * from './kampagne.ts';
 export * from './mitnutzung.ts';
 export * from './seite.ts';
 export * from './wegweiser.ts';
-import { AUSRICHTUNGEN, SENKRECHT, seiteFolieSchema } from './seite.ts';
+import { AUSRICHTUNGEN, fussleisteSchema, SENKRECHT, seiteFolieSchema } from './seite.ts';
 import { SYMBOLE, wegweiserSchema } from './wegweiser.ts';
 
 export const MANIFEST_SCHEMA = 1;
@@ -152,6 +152,8 @@ export const playlistSchema = z.strictObject({
   id,
   name: z.string().min(1).max(80),
   folien: z.array(folieSchema).max(500),
+  /** Foot strip under all slides (from 0.88.0); missing = slides use the whole screen. */
+  fuss: fussleisteSchema.optional(),
 });
 
 const text = (max: number) => z.string().min(1).max(max);

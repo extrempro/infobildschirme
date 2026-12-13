@@ -56,8 +56,16 @@ beforeAll(async () => {
       ],
     )
   ).rows[0].id;
+  // with a foot strip of its area (from 0.88.0): it stays behind when copied away
+  const fuss = await q(
+    `INSERT INTO fussleisten (bereich_id, name, plaetze) VALUES ($1, 'Foyer', '["logo","leer","uhr"]') RETURNING id`,
+    [a],
+  );
   playlist = (
-    await q("INSERT INTO playlists (bereich_id, name) VALUES ($1, 'Foyer') RETURNING id", [a])
+    await q(
+      "INSERT INTO playlists (bereich_id, name, fussleiste_id) VALUES ($1, 'Foyer', $2) RETURNING id",
+      [a, fuss.rows[0].id],
+    )
   ).rows[0].id;
   const f = await q(
     `INSERT INTO folien (bereich_id, art, medium_id, dauer_ms) VALUES ($1, 'bild', $2, 8000) RETURNING id`,
@@ -90,8 +98,10 @@ describe('Kopieren in einen anderen Bereich', () => {
   it('Playlist mit Folien, Medium (einmal) und Seite; das Original bleibt', async () => {
     const r = await voll((c) => inBereichKopieren(c, 'playlist', playlist, b, it_, null));
     expect(r.mitgenommen).toBe(2); // the medium (once, also used by the page) and the page
-    const p = await q('SELECT bereich_id, name FROM playlists WHERE id = $1', [r.id]);
-    expect(p.rows[0]).toEqual({ bereich_id: b, name: 'Foyer' });
+    const p = await q('SELECT bereich_id, name, fussleiste_id FROM playlists WHERE id = $1', [
+      r.id,
+    ]);
+    expect(p.rows[0]).toEqual({ bereich_id: b, name: 'Foyer', fussleiste_id: null });
     const folien = await q(
       `SELECT f.bereich_id, f.art, f.medium_id, f.seite_id, pf.position FROM playlist_folien pf
          JOIN folien f ON f.id = pf.folie_id WHERE pf.playlist_id = $1 ORDER BY pf.position`,

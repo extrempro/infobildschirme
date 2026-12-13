@@ -413,10 +413,14 @@ export interface PlaylistZeile {
   zuweisungen: number;
   /** Released for notes of the staff (from 0.76.0). */
   hinweise: boolean;
+  /** Foot strip under all slides (from 0.88.0) and whether the update asks to check it. */
+  fussleiste_id: string | null;
+  fussleiste_pruefen: boolean;
 }
 
 const SELECT_PLAYLIST = `
   SELECT p.id, p.nummer, p.name, p.ausrichtung, p.bereich_id, b.name AS bereich, p.hinweise,
+         p.fussleiste_id, p.fussleiste_pruefen,
          (SELECT count(*)::int FROM playlist_folien pf WHERE pf.playlist_id = p.id) AS folien,
          (SELECT coalesce(sum(coalesce(f.dauer_ms, (SELECT s.dauer_ms FROM seiten s WHERE s.id = f.seite_id), (
                    SELECT d.dauer_ms FROM medien_varianten v JOIN dateien d ON d.sha256 = v.sha256
@@ -507,10 +511,12 @@ export async function getPlaylist(c: PoolClient, id: string): Promise<PlaylistDe
 }
 
 async function playlistZeile(c: PoolClient, id: string) {
-  const r = await c.query<{ nummer: number; name: string; bereich_id: string }>(
-    'SELECT nummer, name, bereich_id FROM playlists WHERE id = $1',
-    [id],
-  );
+  const r = await c.query<{
+    nummer: number;
+    name: string;
+    bereich_id: string;
+    fussleiste_id: string | null;
+  }>('SELECT nummer, name, bereich_id, fussleiste_id FROM playlists WHERE id = $1', [id]);
   const p = r.rows[0];
   if (!p) throw new InhaltFehler('Diese Playlist gibt es nicht mehr.');
   return p;
@@ -532,20 +538,20 @@ export async function createPlaylist(
 ): Promise<{ id: string }> {
   const name = namePruefen(e.name, 80);
   if (!AUSRICHTUNGEN.includes(e.ausrichtung)) throw new InhaltFehler('Wähle eine Ausrichtung.');
-  let quelle: { id: string; nummer: number } | null = null;
+  let quelle: { id: string; nummer: number; fussleiste: string | null } | null = null;
   if (e.kopieVon) {
     const q = await playlistZeile(c, e.kopieVon);
     if (q.bereich_id !== e.bereichId) {
       throw new InhaltFehler('Die Playlist zum Kopieren gehört zu einem anderen Bereich.');
     }
-    quelle = { id: e.kopieVon, nummer: q.nummer };
+    quelle = { id: e.kopieVon, nummer: q.nummer, fussleiste: q.fussleiste_id };
   }
   try {
     await c.query('SAVEPOINT playlist_neu');
     const r = await c.query<{ id: string; nummer: number }>(
-      `INSERT INTO playlists (bereich_id, name, ausrichtung, erstellt_von)
-       VALUES ($1, $2, $3, $4) RETURNING id, nummer`,
-      [e.bereichId, name, e.ausrichtung, von.id],
+      `INSERT INTO playlists (bereich_id, name, ausrichtung, erstellt_von, fussleiste_id)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id, nummer`,
+      [e.bereichId, name, e.ausrichtung, von.id, quelle?.fussleiste ?? null],
     );
     const p = r.rows[0]!;
     if (quelle) {

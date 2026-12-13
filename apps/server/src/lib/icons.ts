@@ -74,6 +74,9 @@ export const ICONS = {
   aligntop: '<path d="M4 4h16"/><rect x="7" y="7" width="10" height="7" rx="1"/>',
   alignmiddle: '<path d="M4 12h3M17 12h3"/><rect x="7" y="8.5" width="10" height="7" rx="1"/>',
   alignbottom: '<path d="M4 20h16"/><rect x="7" y="10" width="10" height="7" rx="1"/>',
+  // foot strip of a playlist (from 0.88.0)
+  fussleiste:
+    '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18M6 17.5h3M11 17.5h7"/>',
   // screen format (from 0.87.0): the shape of the screen
   formatquer: '<rect x="3" y="6.5" width="18" height="11" rx="2"/>',
   formathoch: '<rect x="6.5" y="3" width="11" height="18" rx="2"/>',

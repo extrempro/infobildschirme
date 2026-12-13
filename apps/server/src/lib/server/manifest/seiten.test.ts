@@ -59,52 +59,24 @@ describe('seiteFolie', () => {
     expect(seitenProduktionen(s)).toEqual([ID(5)]);
   });
 
-  it('Ausrichtung nur für Player ab 0.86.0; Vorstellung fehlt neben „Heute“ und „Woche“', () => {
-    const s = bestand(
-      [
-        {
-          art: 'text',
-          oberzeile: null,
-          titel: 'T',
-          text: null,
-          hinweis: null,
-          ausrichtung: 'rechts',
-          senkrecht: 'oben',
-        },
-        {
-          art: 'fuss',
-          vorstellung: true,
-          uhr: true,
-          adresse: false,
-          logo: false,
-          verteilung: 'mitte',
-        },
-      ],
-      'fuss' as 'vollbild',
-    );
+  it('Ausrichtung nur für Player ab 0.86.0', () => {
+    const s = bestand([
+      {
+        art: 'text',
+        oberzeile: null,
+        titel: 'T',
+        text: null,
+        hinweis: null,
+        ausrichtung: 'rechts',
+        senkrecht: 'oben',
+      },
+    ]);
     const neu = seiteFolie(s.seiten[0]!, s, b, new Map(), { ...kann, ausrichtung: true });
     expect(neu).toMatchObject({
-      zonen: [
-        { art: 'text', ausrichtung: 'rechts', senkrecht: 'oben' },
-        { art: 'fuss', vorstellung: true, verteilung: 'mitte' },
-      ],
+      zonen: [{ art: 'text', ausrichtung: 'rechts', senkrecht: 'oben' }],
     });
     const alt = seiteFolie(s.seiten[0]!, s, b, new Map(), kann) as { zonen: object[] };
     expect(alt.zonen[0]).not.toHaveProperty('ausrichtung');
-    expect(alt.zonen[1]).not.toHaveProperty('verteilung');
-
-    for (const baustein of [
-      { art: 'baustein', baustein: 'heute', spielstaette: null, leer: 'hinweis' },
-      { art: 'baustein', baustein: 'woche', woche: 'diese' },
-    ]) {
-      const h = bestand(
-        [baustein, { art: 'fuss', vorstellung: true, uhr: true, adresse: false, logo: false }],
-        'fuss' as 'vollbild',
-      );
-      expect(seiteFolie(h.seiten[0]!, h, b, new Map(), kann)).toMatchObject({
-        zonen: [{}, { art: 'fuss', vorstellung: false, uhr: true }],
-      });
-    }
   });
 
   it('ältere Player ohne Vorlagen bekommen keine Seite', () => {

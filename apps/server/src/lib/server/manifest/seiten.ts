@@ -147,8 +147,6 @@ function zoneFuer(
   bestand: SeitenBestand,
   dateien: Map<string, Datei>,
   kann: { ausrichtung?: boolean } = {},
-  /** The page lists today's performances in another zone („Heute“, „Woche“). */
-  mitTagesliste = false,
 ): { zone: Zone; video_ms?: number } | null {
   switch (z.art) {
     case 'text':
@@ -160,18 +158,6 @@ function zoneFuer(
           text: z.text,
           hinweis: z.hinweis,
           ...(kann.ausrichtung ? { ausrichtung: z.ausrichtung, senkrecht: z.senkrecht } : {}),
-        },
-      };
-    case 'fuss':
-      return {
-        zone: {
-          art: 'fuss',
-          // from 0.86.0: left out when another zone lists today's performances anyway
-          vorstellung: z.vorstellung && !mitTagesliste,
-          uhr: z.uhr,
-          adresse: z.adresse,
-          logo: z.logo,
-          ...(kann.ausrichtung ? { verteilung: z.verteilung } : {}),
         },
       };
     case 'medium': {
@@ -261,14 +247,11 @@ export function seiteFolie(
     }
     return null;
   }
-  const mitTagesliste = zonen.some(
-    (z) => z.art === 'baustein' && (z.baustein === 'heute' || z.baustein === 'woche'),
-  );
   const neu = new Map<string, Datei>();
   const fertig: Zone[] = [];
   let video = 0;
   for (const [i, z] of zonen.entries()) {
-    const r = zoneFuer(z, i, s.raster, b.ausrichtung, bestand, neu, kann, mitTagesliste);
+    const r = zoneFuer(z, i, s.raster, b.ausrichtung, bestand, neu, kann);
     if (!r) return null;
     fertig.push(r.zone);
     video = Math.max(video, r.video_ms ?? 0);
@@ -286,10 +269,7 @@ export function seiteFolie(
 
 /** Whether a slide needs the performance schedule (blocks or the next performance). */
 export function seiteBrauchtSpielplan(f: Folie): boolean {
-  return (
-    f.art === 'seite' &&
-    f.zonen.some((z) => z.art === 'baustein' || (z.art === 'fuss' && (z.vorstellung || z.adresse)))
-  );
+  return f.art === 'seite' && f.zonen.some((z) => z.art === 'baustein');
 }
 
 /** Productions of a page slide whose image is shown (block „Produktion“). */
