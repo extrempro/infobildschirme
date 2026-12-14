@@ -619,7 +619,13 @@
 
     <section class="karte" aria-labelledby="einstellungen-titel">
       <h2 id="einstellungen-titel">Einstellungen</h2>
-      <form method="POST" action="?/speichern" class="einstellungen" use:enhance novalidate>
+      <form
+        method="POST"
+        action="?/speichern"
+        class="einstellungen"
+        use:enhance={behalten}
+        novalidate
+      >
         <div class="sg-field">
           <label class="sg-field__label" for="name">Name</label>
           <input

@@ -57,6 +57,9 @@ test.describe('Bereiche', () => {
     await page.getByLabel('Seiten').check();
     await page.getByRole('button', { name: 'Speichern' }).click();
     await toast(page, 'Bereich gespeichert.');
+    // ticks keep their state right after saving (no reset of the form)
+    await expect(page.getByLabel('Seiten')).toBeChecked();
+    await expect(page.getByLabel('Wegweiser')).toBeChecked();
 
     // archive, reactivate, delete (never used)
     await page.getByRole('button', { name: 'Archivieren' }).click();

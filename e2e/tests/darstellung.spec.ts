@@ -105,11 +105,7 @@ test.describe('Verwaltung › Darstellung', () => {
       mimeType: 'font/woff2',
       buffer: Buffer.from('keine Schrift, nur Text'.repeat(10)),
     });
-    const hochladen = page
-      .locator('form')
-      .filter({ has: feld })
-      .getByRole('button', { name: 'Hochladen' });
-    await hochladen.click();
+    // choosing a file sends it at once
     await expect(page.getByRole('alert')).toContainText('keine WOFF2-Datei');
     await expect(feld).toHaveAttribute('aria-invalid', 'true');
 
@@ -118,7 +114,6 @@ test.describe('Verwaltung › Darstellung', () => {
       mimeType: 'font/woff2',
       buffer: Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(200, 7)]),
     });
-    await hochladen.click();
     await expect(
       page.getByRole('status').filter({ hasText: 'Schrift gespeichert.' }),
     ).toBeVisible();
@@ -139,16 +134,12 @@ test.describe('Verwaltung › Darstellung', () => {
     await ssoLogin(page, 'it');
     await page.goto('/verwaltung/darstellung');
     const feld = page.getByLabel('Logodatei');
-    const hochladen = page
-      .locator('form')
-      .filter({ has: feld })
-      .getByRole('button', { name: 'Hochladen' });
+    await expect(page.getByText('Logo hierher ziehen')).toBeVisible();
     await feld.setInputFiles({
       name: 'logo.png',
       mimeType: 'image/png',
       buffer: Buffer.from('kein Bild, nur Text'.repeat(10)),
     });
-    await hochladen.click();
     await expect(page.getByRole('alert')).toContainText('kein SVG, PNG oder WebP');
     await expect(feld).toHaveAttribute('aria-invalid', 'true');
 
@@ -159,7 +150,6 @@ test.describe('Verwaltung › Darstellung', () => {
         '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#123456"/></svg>',
       ),
     });
-    await hochladen.click();
     await expect(page.getByRole('status').filter({ hasText: 'Logo hochgeladen.' })).toBeVisible();
     // the worker converts it in the background; the page shows it once it is done
     const vorschau = page.getByTestId('logo-vorschau');

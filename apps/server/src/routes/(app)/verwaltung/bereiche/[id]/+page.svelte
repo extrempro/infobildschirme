@@ -2,6 +2,7 @@
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
+  import { behalten } from '#lib/behalten.ts';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
@@ -62,7 +63,7 @@
 {/if}
 
 <div class="raster">
-  <form method="POST" action="?/speichern" class="links" use:enhance novalidate>
+  <form method="POST" action="?/speichern" class="links" use:enhance={behalten} novalidate>
     <section class="karte">
       <h2>Grunddaten</h2>
       <div class="sg-field" class:sg-field--error={feld === 'name'}>

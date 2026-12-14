@@ -3,6 +3,7 @@
   // a live preview on the right with placeholders (Fokus, page with foot strip, fallback), one
   // „Speichern“ for colours, brand line, web address and the colour „Wichtig“. Logo and fonts
   // are files and take effect at once.
+  import DateiAblage from '#lib/components/DateiAblage.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import FarbWahl from '#lib/components/FarbWahl.svelte';
   import Format from '#lib/components/Format.svelte';
@@ -172,20 +173,14 @@
             class="hochladen"
             data-ohne-schutz
           >
-            <div class="sg-field">
-              <label class="sg-field__label" for="datei-logo">Logodatei</label>
-              <input
-                class="sg-field__input"
-                id="datei-logo"
-                name="datei"
-                type="file"
-                accept=".svg,.png,.webp,image/svg+xml,image/png,image/webp"
-                aria-invalid={logoFeld ? 'true' : undefined}
-              />
-            </div>
-            <button class="sg-btn sg-btn--secondary">
-              <Icon fuer="Hochladen" />{data.logo ? 'Ersetzen' : 'Hochladen'}
-            </button>
+            <DateiAblage
+              id="datei-logo"
+              accept=".svg,.png,.webp,image/svg+xml,image/png,image/webp"
+              titel={data.logo ? 'Neues Logo hierher ziehen' : 'Logo hierher ziehen'}
+              knopf={data.logo ? 'Logo ersetzen' : 'Logo auswählen'}
+              ungueltig={logoFeld}
+              beschriftung="Logodatei"
+            />
           </form>
           {#if data.logo}
             <Bestaetigen
@@ -407,22 +402,14 @@
               data-ohne-schutz
             >
               <input type="hidden" name="art" value={art} />
-              <div class="sg-field">
-                <label class="sg-field__label" for={`datei-${art}`}>
-                  Datei für {SCHRIFT_TEXT[art].name}
-                </label>
-                <input
-                  class="sg-field__input"
-                  id={`datei-${art}`}
-                  name="datei"
-                  type="file"
-                  accept=".woff2,font/woff2"
-                  aria-invalid={schriftFeld === art ? 'true' : undefined}
-                />
-              </div>
-              <button class="sg-btn sg-btn--secondary">
-                <Icon fuer="Hochladen" />{s ? 'Ersetzen' : 'Hochladen'}
-              </button>
+              <DateiAblage
+                id={`datei-${art}`}
+                accept=".woff2,font/woff2"
+                titel={`${SCHRIFT_TEXT[art].name} hierher ziehen`}
+                knopf={s ? 'Schrift ersetzen' : 'Schrift auswählen'}
+                ungueltig={schriftFeld === art}
+                beschriftung={`Datei für ${SCHRIFT_TEXT[art].name}`}
+              />
             </form>
             {#if s}
               <Bestaetigen
@@ -634,15 +621,13 @@
   .logo-aktionen {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    align-items: flex-start;
+    gap: var(--space-3);
     min-width: 0;
     flex: 1 1 16rem;
   }
   .hochladen {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--space-3);
+    align-self: stretch;
   }
   .kacheln {
     list-style: none;
@@ -732,6 +717,7 @@
     border-radius: var(--radius-sm);
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: var(--space-2);
   }
   .schrift h3,

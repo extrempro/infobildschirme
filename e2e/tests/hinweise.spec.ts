@@ -22,6 +22,12 @@ async function freigegebenePlaylist(page: Page, name: string) {
   await expect(
     einstellungen.getByRole('checkbox', { name: 'Für Hinweise freigeben' }),
   ).toBeChecked();
+  // saving again keeps the unchanged tick (no form reset)
+  await einstellungen.getByRole('button', { name: 'Speichern' }).click();
+  await toast(page, 'Gespeichert.');
+  await expect(
+    einstellungen.getByRole('checkbox', { name: 'Für Hinweise freigeben' }),
+  ).toBeChecked();
   return url;
 }
 

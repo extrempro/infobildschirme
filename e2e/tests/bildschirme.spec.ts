@@ -157,6 +157,13 @@ test.describe('Bildschirme koppeln und steuern', () => {
     await expect(
       page.getByRole('status').filter({ hasText: 'Das Gerät dreht die Anzeige' }),
     ).toBeVisible();
+    // stays chosen right after saving, without reload (no form reset)
+    await expect(montage.getByLabel('Hochformat, um 270° gedreht')).toBeChecked();
+    await montage.getByRole('button', { name: 'Speichern' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Das Gerät dreht die Anzeige' }),
+    ).toBeVisible();
+    await expect(montage.getByLabel('Hochformat, um 270° gedreht')).toBeChecked();
     await page.reload();
     await expect(montage.getByLabel('Hochformat, um 270° gedreht')).toBeChecked();
     await expect(page.getByText('Hochformat, um 270° gedreht').first()).toBeVisible();

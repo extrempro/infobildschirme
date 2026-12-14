@@ -4,6 +4,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import { MONTAGEN, MONTAGE_WERTE } from '#lib/montage.ts';
   import { enhance } from '$app/forms';
+  import { behalten } from '#lib/behalten.ts';
   import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
@@ -242,7 +243,7 @@
   {#if data.gruppen.length > 0}
     <section class="karte" aria-labelledby="gruppe-titel">
       <h2 id="gruppe-titel">Gruppe</h2>
-      <form method="POST" action="?/gruppe" use:enhance>
+      <form method="POST" action="?/gruppe" use:enhance={behalten}>
         <div class="sg-field">
           <label class="sg-field__label" for="gruppe">Gruppe des Bildschirms</label>
           <select
@@ -267,7 +268,7 @@
   {#if data.anzeige}
     <section class="karte" aria-labelledby="anzeige-titel">
       <h2 id="anzeige-titel">Anzeige</h2>
-      <form method="POST" action="?/anzeige" use:enhance>
+      <form method="POST" action="?/anzeige" use:enhance={behalten}>
         <div class="sg-field">
           <label class="sg-field__label" for="anzeige">Was zeigt der Bildschirm?</label>
           <select
@@ -456,7 +457,7 @@
   {#if data.darfMontage}
     <section class="karte" aria-labelledby="montage-titel">
       <h2 id="montage-titel">Montage</h2>
-      <form method="POST" action="?/montage" use:enhance>
+      <form method="POST" action="?/montage" use:enhance={behalten}>
         <fieldset class="montage" aria-describedby="montage-hinweis">
           <legend class="sg-field__label">Wie hängt das Display?</legend>
           {#each MONTAGE_WERTE as m (m)}
