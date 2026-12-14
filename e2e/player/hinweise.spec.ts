@@ -1,7 +1,7 @@
 import type { Hinweis, Manifest } from '@infobildschirme/manifest';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from '../tests/a11y.ts';
-import { agent, beispiel, FOLIE, PLAYLIST, type AgentZustand, type Ausrichtung } from './agent.ts';
+import { agent, beispiel, FOLIE, type AgentZustand, type Ausrichtung } from './agent.ts';
 
 // Notes (0.98.0) against example manifests: a band above the foot strip over every slide, or a
 // slide of its own after every third slide; from „ab“ until „bis“ by the player's clock – also
