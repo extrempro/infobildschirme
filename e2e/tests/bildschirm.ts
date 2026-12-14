@@ -26,7 +26,7 @@ export async function bildschirmKoppeln(page: Page, request: Page['request'], pr
   await page
     .getByRole('combobox', { name: 'Gruppe' })
     .selectOption({ label: `${gruppe} (Öffentlich)` });
-  await page.getByRole('button', { name: 'Koppeln' }).click();
+  await page.getByRole('button', { name: 'Koppeln', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   return { name, url: page.url() };
 }

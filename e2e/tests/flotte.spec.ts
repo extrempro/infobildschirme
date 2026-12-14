@@ -37,7 +37,7 @@ test.describe('Flotte & Diagnose', () => {
     await page
       .getByRole('combobox', { name: 'Gruppe' })
       .selectOption({ label: `${gruppe} (Öffentlich)` });
-    await page.getByRole('button', { name: 'Koppeln' }).click();
+    await page.getByRole('button', { name: 'Koppeln', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
     // Fleet via the sub navigation (visible on every width)

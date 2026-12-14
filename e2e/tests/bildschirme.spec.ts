@@ -51,7 +51,7 @@ test.describe('Bildschirme koppeln und steuern', () => {
     await page
       .getByRole('combobox', { name: 'Gruppe' })
       .selectOption({ label: `${gruppe} (Öffentlich)` });
-    await page.getByRole('button', { name: 'Koppeln' }).click();
+    await page.getByRole('button', { name: 'Koppeln', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     const detail = page.url();
     const bereich = page.getByRole('region', { name: 'Neu koppeln und Gerät tauschen' });
@@ -139,7 +139,7 @@ test.describe('Bildschirme koppeln und steuern', () => {
     await page
       .getByRole('combobox', { name: 'Gruppe' })
       .selectOption({ label: `${gruppe} (Öffentlich)` });
-    await page.getByRole('button', { name: 'Koppeln' }).click();
+    await page.getByRole('button', { name: 'Koppeln', exact: true }).click();
 
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(page.locator('.sg-chip')).toHaveText('Noch nie verbunden');
@@ -266,7 +266,7 @@ test.describe('Bildschirme: Rechte der Redaktion', () => {
     await page.getByRole('link', { name: 'Bildschirme', exact: true }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: 'Bildschirme' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Bildschirm koppeln' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Koppeln' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Koppeln', exact: true })).toHaveCount(0);
     await expectNoSeriousA11yViolations(page);
     await expect(page.getByRole('link', { name: 'Flotte', exact: true })).toHaveCount(0);
     for (const path of [
