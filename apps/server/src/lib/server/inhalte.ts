@@ -411,14 +411,12 @@ export interface PlaylistZeile {
   folien: number;
   dauer_ms: number;
   zuweisungen: number;
-  /** Released for notes of the staff. */
-  hinweise: boolean;
   /** Foot strip under all slides and whether the update asks to check it. */
   fussleiste_id: string | null;
 }
 
 const SELECT_PLAYLIST = `
-  SELECT p.id, p.nummer, p.name, p.ausrichtung, p.bereich_id, b.name AS bereich, p.hinweise,
+  SELECT p.id, p.nummer, p.name, p.ausrichtung, p.bereich_id, b.name AS bereich,
          p.fussleiste_id,
          (SELECT count(*)::int FROM playlist_folien pf WHERE pf.playlist_id = p.id) AS folien,
          (SELECT coalesce(sum(coalesce(f.dauer_ms, (SELECT s.dauer_ms FROM seiten s WHERE s.id = f.seite_id), (
@@ -453,7 +451,7 @@ export interface FolieZeile {
   hochformat: boolean;
   querformat: boolean;
   video_dauer_ms: number | null;
-  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat' | 'hinweis' | null;
+  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat' | null;
   einstellungen: Record<string, unknown>;
   /** Template "Fokus": title of the production; null = no longer in the API. */
   produktion: string | null;
@@ -616,7 +614,7 @@ export async function createPlaylist(
 export async function updatePlaylist(
   c: PoolClient,
   id: string,
-  e: { name: string; ausrichtung: Ausrichtung; hinweise?: boolean },
+  e: { name: string; ausrichtung: Ausrichtung },
   von: Handelnd,
   ip: string | null,
 ): Promise<void> {
@@ -626,9 +624,8 @@ export async function updatePlaylist(
   try {
     await c.query('SAVEPOINT playlist_aendern');
     await c.query(
-      `UPDATE playlists SET name = $2, ausrichtung = $3, hinweise = coalesce($4, hinweise),
-              geaendert_am = now() WHERE id = $1`,
-      [id, name, e.ausrichtung, e.hinweise ?? null],
+      `UPDATE playlists SET name = $2, ausrichtung = $3, geaendert_am = now() WHERE id = $1`,
+      [id, name, e.ausrichtung],
     );
   } catch (err) {
     if (eindeutig(err)) {
@@ -646,11 +643,7 @@ export async function updatePlaylist(
     ergebnis: 'ok',
     details: {
       vorher: { name: p.name },
-      nachher: {
-        name,
-        ausrichtung: e.ausrichtung,
-        ...(e.hinweise === undefined ? {} : { hinweise: e.hinweise }),
-      },
+      nachher: { name, ausrichtung: e.ausrichtung },
     },
     ip,
   });

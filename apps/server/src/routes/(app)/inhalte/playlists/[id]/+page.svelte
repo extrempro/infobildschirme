@@ -452,9 +452,7 @@
                 <span class={`platzhalter platzhalter--${f.art}`} aria-hidden="true"></span>
               {/if}
               <span class="titel">
-                {#if f.art === 'vorlage' && f.vorlage === 'hinweis'}
-                  <a class="sg-link--objekt" href={`/inhalte/hinweise/${f.id}`}>{f.medium}</a>
-                {:else if f.art === 'vorlage'}
+                {#if f.art === 'vorlage'}
                   <a
                     class="sg-link--objekt"
                     href={`/inhalte/playlists/${p.id}/vorlage?folie=${f.id}`}
@@ -629,22 +627,6 @@
             <a class="sg-link--mehr" href="/inhalte/fussleisten">Fußleisten verwalten</a>
           </span>
         </div>
-        {#if data.funktionen.includes('hinweise')}
-          <input type="hidden" name="hinweise_feld" value="1" />
-          <label class="haken">
-            <input
-              type="checkbox"
-              name="hinweise"
-              checked={p.hinweise}
-              aria-describedby="hinweise-hinweis"
-            />
-            Für Hinweise freigeben
-          </label>
-          <span class="sg-meta" id="hinweise-hinweis">
-            Wer die Rolle „Hinweise schreiben“ hat, kann hier eigene Hinweise einstellen – sie
-            laufen zwischen den anderen Folien.
-          </span>
-        {/if}
         <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" />Speichern</button>
       </form>
       {#if p.eintraege.length === 0}
@@ -989,11 +971,6 @@
     align-items: center;
     gap: var(--space-2);
     min-height: var(--size-touch);
-  }
-  .haken input {
-    width: 20px;
-    height: 20px;
-    accent-color: var(--accent);
   }
   @media (max-width: 1100px) {
     .zweispaltig {

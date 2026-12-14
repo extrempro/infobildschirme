@@ -4,42 +4,54 @@ import { z } from 'zod';
 import { nurSchmal } from '#lib/server/auth/rights.ts';
 import { handelnd, mitHinweisKontext, requireRight } from '#lib/server/guard.ts';
 import {
-  heuteOrt,
-  HINWEIS_TAGE_MAX,
+  endeTexte,
   hinweisAnlegen,
-  hinweisPlaylists,
+  hinweisLaden,
+  hinweisOrte,
   hinweisPruefen,
-  plusTage,
+  neueWerte,
+  ortsDatum,
   SYMBOL_NAME,
+  vorlageLaden,
+  werteVon,
 } from '#lib/server/hinweise.ts';
 import { InhaltFehler } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-function playlistId(url: URL): string {
-  const id = url.searchParams.get('playlist') ?? '';
-  if (!z.uuid().safeParse(id).success) error(404, 'Diese Playlist gibt es nicht.');
-  return id;
-}
-
+// Write a note: from a template (?vorlage=), again from an ended one (?von=) or own text.
 export const load: PageServerLoad = async ({ locals, url }) => {
   const a = requireRight(locals, 'hinweise');
-  const id = playlistId(url);
-  const p = (await mitHinweisKontext(a, (c) => hinweisPlaylists(c))).find((x) => x.id === id);
-  if (!p) error(404, 'Diese Playlist ist nicht für Hinweise freigegeben.');
-  const heute = heuteOrt();
+  const id = (name: string) => {
+    const v = url.searchParams.get(name);
+    if (v === null) return null;
+    if (!z.uuid().safeParse(v).success) error(404, 'Diese Vorlage gibt es nicht.');
+    return v;
+  };
+  const vorlageId = id('vorlage');
+  const vonId = id('von');
+  const jetzt = new Date();
+  const { bereiche, vorlage, von } = await mitHinweisKontext(a, async (c) => ({
+    bereiche: await hinweisOrte(c),
+    vorlage: vorlageId ? await vorlageLaden(c, vorlageId) : null,
+    von: vonId ? await hinweisLaden(c, vonId, jetzt) : null,
+  }));
+  if (vorlageId && !vorlage) error(404, 'Diese Vorlage gibt es nicht.');
+  if (vonId && !von) error(404, 'Diesen Hinweis gibt es nicht mehr.');
+  const alle = bereiche.flatMap((b) => b.gruppen);
+  // With a template only the groups of its area; with a single place it is chosen already.
+  const passend = vorlage ? bereiche.filter((b) => b.id === vorlage.bereich_id) : bereiche;
+  const einziger = passend.flatMap((b) => b.gruppen);
+  const werte = von
+    ? { ...werteVon(von, jetzt), start: 'sofort', ende: 'heute', bis_datum: '' }
+    : neueWerte(vorlage, einziger.length === 1 ? [einziger[0]!.id] : [], jetzt);
   return {
-    playlist: { id: p.id, name: p.name },
-    heute,
-    bisMax: plusTage(heute, HINWEIS_TAGE_MAX),
-    werte: {
-      titel: '',
-      text: '',
-      symbol: '',
-      bis: plusTage(heute, 7),
-      ausrichtung: 'links',
-      senkrecht: 'mitte',
-    },
+    bereiche: passend,
+    keineOrte: alle.length === 0,
+    vorlage: vorlage?.titel ?? null,
+    werte,
+    endeTexte: endeTexte(jetzt),
+    heute: ortsDatum(jetzt).datum,
     symbole: SYMBOL_NAME,
     titelMax: HINWEIS_TITEL_MAX,
     textMax: HINWEIS_TEXT_MAX,
@@ -50,18 +62,18 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 export const actions: Actions = {
   default: async (event) => {
     const a = requireRight(event.locals, 'hinweise');
-    const id = playlistId(event.url);
-    const r = hinweisPruefen(await event.request.formData());
-    if (!r.ok) return fail(400, { feld: r.feld, fehler: r.fehler, werte: r.werte });
+    const jetzt = new Date();
+    const r = hinweisPruefen(await event.request.formData(), jetzt);
+    if (!r.ok) return fail(400, { feld: r.feld, fehler: r.fehler });
     try {
-      await mitHinweisKontext(a, (c) =>
-        hinweisAnlegen(c, id, r.hinweis, handelnd(a), clientIp(event)),
-      );
+      await mitHinweisKontext(a, (c) => hinweisAnlegen(c, r.hinweis, handelnd(a), clientIp(event)));
     } catch (err) {
-      if (err instanceof InhaltFehler)
-        return fail(400, { feld: null, fehler: err.message, werte: null });
+      if (err instanceof InhaltFehler) return fail(400, { feld: null, fehler: err.message });
       throw err;
     }
-    redirect(303, '/inhalte/hinweise?gespeichert=neu');
+    redirect(
+      303,
+      `/inhalte/hinweise?gespeichert=${r.hinweis.ab.getTime() > jetzt.getTime() ? 'geplant' : 'neu'}`,
+    );
   },
 };

@@ -67,6 +67,14 @@ export function playlistSchluessel(p: Playlist): string {
     .join(',')}`;
 }
 
+/** Notes shown as slides change the order of the slides; a band does not (it follows by itself). */
+export function hinweisSchluessel(m: Manifest | null): string {
+  return (m?.hinweise ?? [])
+    .filter((h) => h.art === 'folie')
+    .map((h) => `${h.id}/${h.ab}/${h.bis}/${h.titel}/${h.text ?? ''}/${h.symbol ?? ''}`)
+    .join(',');
+}
+
 export function medienUrl(sha256: string): string {
   return `medien/${sha256}`;
 }

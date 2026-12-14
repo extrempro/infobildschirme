@@ -1,0 +1,15 @@
+---
+id: hinweise.vorlagen
+titel: Vorlagen für Hinweise
+kurz: Häufige Hinweise einmal anlegen – wer einen Hinweis schreibt, wählt sie mit einem Klick.
+seite: /inhalte/hinweise/vorlagen | Vorlagen öffnen
+---
+## So geht's
+1. Unter **Inhalte › Hinweise** „Vorlagen bearbeiten“ wählen.
+2. „Vorlage anlegen“: Titel, bei Bedarf Text und Symbol.
+3. Die Vorlage erscheint auf der Seite Hinweise unter „Schnell aus einer Vorlage“.
+
+## Gut zu wissen
+- Höchstens 12 Vorlagen je Bereich; Titel gibt es je Bereich nur einmal.
+- Eine Vorlage ändern oder löschen ändert keine Hinweise, die schon laufen.
+- Siehe auch [Hinweise schreiben](thema:hinweise.schreiben) und [Hinweise am Ort](thema:zeitplan.hinweise).

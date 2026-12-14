@@ -25,6 +25,7 @@ import {
   wiedergabeSetzen,
 } from '#lib/server/gruppe-wiedergabe.ts';
 import { spielstaetten } from '#lib/server/spielplan/lesen.ts';
+import { gruppeHinweiseSetzen } from '#lib/server/hinweise.ts';
 import { playerWebPfad } from '#lib/server/vorschau.ts';
 import {
   abschaltPruefen,
@@ -81,11 +82,20 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       ? `Wähle ein Datum von heute bis in ${WOCHEN_VORAUS} Wochen und eine Uhrzeit.`
       : null;
 
-  const { gp, playlists, orte, wiedergabe } = await mitInhaltsKontext(a, async (c) => ({
+  const { gp, playlists, orte, wiedergabe, hinweise } = await mitInhaltsKontext(a, async (c) => ({
     gp: await gruppenPlan(c, params.id, heute, ende),
     playlists: await listPlaylists(c),
     orte: await spielstaetten(c),
     wiedergabe: await wiedergabeLaden(c, params.id),
+    hinweise: (
+      await c.query<{ erlaubt: boolean; funktion: boolean; laufen: number }>(
+        `SELECT g.hinweise AS erlaubt, 'hinweise' = ANY (b.funktionen) AS funktion,
+                (SELECT count(*)::int FROM hinweis_gruppen hg JOIN hinweise h ON h.id = hg.hinweis_id
+                  WHERE hg.gruppe_id = g.id AND h.ab <= now() AND h.bis > now()) AS laufen
+           FROM gruppen g JOIN bereiche b ON b.id = g.bereich_id WHERE g.id = $1`,
+        [params.id],
+      )
+    ).rows[0],
   }));
   if (!gp) error(404, 'Diese Gruppe gibt es nicht.');
   const eigene = playlists
@@ -141,6 +151,9 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     bildschirme: gp.bildschirme,
     abschaltzeit: gp.plan.abschaltzeit,
     wiedergabe: wiedergabe ?? { versetzt: false, bildschirme: [], einzeln: [] },
+    hinweisFreigabe: hinweise?.funktion
+      ? { erlaubt: hinweise.erlaubt, laufen: hinweise.laufen }
+      : null,
     eintraege: gp.eintraege.filter((e) => e.art !== 'sonder' || (e.datum ?? '') >= heute),
     playlists: eigene,
     montag,
@@ -274,6 +287,24 @@ export const actions: Actions = {
       throw err;
     }
     return { toast: r.abschaltzeit ? 'Abschaltzeit gespeichert.' : 'Abschaltzeit entfernt.' };
+  },
+
+  hinweise: async (event) => {
+    const a = requireRight(event.locals, 'inhalte');
+    const an = (await event.request.formData()).get('erlaubt') === 'on';
+    try {
+      await mitInhaltsKontext(a, (c) =>
+        gruppeHinweiseSetzen(c, event.params.id, an, handelnd(a), clientIp(event)),
+      );
+    } catch (err) {
+      if (err instanceof InhaltFehler) return fail(400, { form: 'hinweise', fehler: err.message });
+      throw err;
+    }
+    return {
+      toast: an
+        ? 'Das Personal darf hier Hinweise zeigen.'
+        : 'Hinweise nur noch durch die Redaktion.',
+    };
   },
 
   wiedergabe: async (event) => {

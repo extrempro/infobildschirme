@@ -4,38 +4,49 @@
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
-  const werte = $derived(form?.werte ?? data.werte);
   const allgemein = $derived(form && !form.feld ? form.fehler : null);
 </script>
 
 <svelte:head>
-  <title>Hinweis anlegen – Hinweise – Infobildschirme</title>
+  <title>Hinweis schreiben – Hinweise – Infobildschirme</title>
 </svelte:head>
 
 <Pfad
   teile={[
     ...(data.nurSchmal ? [] : [{ text: 'Inhalte', href: '/inhalte' }]),
     { text: 'Hinweise', href: '/inhalte/hinweise' },
-    { text: 'Hinweis anlegen' },
+    { text: 'Hinweis schreiben' },
   ]}
 />
-<h1>Hinweis anlegen</h1>
-<p class="einleitung">Für „{data.playlist.name}“. Der Hinweis kommt ans Ende der Playlist.</p>
-{#if allgemein}
-  <div class="sg-notice sg-notice--error abstand" role="alert"><span>{allgemein}</span></div>
+<h1>Hinweis schreiben</h1>
+{#if data.vorlage}
+  <p class="einleitung">Aus der Vorlage „{data.vorlage}“ – du kannst alles noch ändern.</p>
 {/if}
-<HinweisFormular
-  {werte}
-  feld={form?.feld ?? null}
-  fehler={form?.fehler ?? null}
-  symbole={data.symbole}
-  heute={data.heute}
-  bisMax={data.bisMax}
-  titelMax={data.titelMax}
-  textMax={data.textMax}
-  knopf="Anlegen"
-  abbrechen="/inhalte/hinweise"
-/>
+{#if data.keineOrte}
+  <div class="sg-notice sg-notice--info abstand">
+    <span>
+      Noch ist kein Ort für Hinweise freigegeben. Die Redaktion schaltet das auf der Seite Zeitplan
+      einer Gruppe unter „Hinweise“ ein.
+    </span>
+  </div>
+{:else}
+  {#if allgemein}
+    <div class="sg-notice sg-notice--error abstand" role="alert"><span>{allgemein}</span></div>
+  {/if}
+  <HinweisFormular
+    werte={data.werte}
+    feld={form?.feld ?? null}
+    fehler={form?.fehler ?? null}
+    bereiche={data.bereiche}
+    symbole={data.symbole}
+    titelMax={data.titelMax}
+    textMax={data.textMax}
+    endeTexte={data.endeTexte}
+    heute={data.heute}
+    knopf="Hinweis zeigen"
+    abbrechen="/inhalte/hinweise"
+  />
+{/if}
 
 <style>
   .abstand {

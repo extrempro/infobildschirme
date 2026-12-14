@@ -8,7 +8,6 @@ import {
   fokusDaten,
   heuteDaten,
   kopfFuer,
-  hinweisAktiv,
   monatDaten,
   passt,
   zeigbar,
@@ -479,7 +478,7 @@ describe('Spielstätten und Sparten je Folie (0.73.0)', () => {
   });
 });
 
-describe('Hinweis (0.76.0)', () => {
+describe('Hinweis als Folie (0.98.0)', () => {
   const hinweis = {
     id: id(401),
     art: 'vorlage' as const,
@@ -488,13 +487,12 @@ describe('Hinweis (0.76.0)', () => {
     titel: 'Garderobe heute im 1. Rang',
     text: null,
     symbol: 'garderobe' as const,
-    bis: '2027-01-14',
+    ab: '2027-01-13T08:00:00Z',
+    bis: '2027-01-14T23:00:00Z',
   };
-  it('läuft bis einschließlich „bis“ in der Zeitzone des Bildschirms', () => {
-    expect(hinweisAktiv(hinweis, um('2027-01-14T22:30:00Z'), 'Europe/Berlin')).toBe(true);
-    // 00:30 local on the 15th
-    expect(hinweisAktiv(hinweis, um('2027-01-14T23:30:00Z'), 'Europe/Berlin')).toBe(false);
+  it('zeigbar von „ab“ bis vor „bis“', () => {
+    expect(zeigbar(manifest(), hinweis, um('2027-01-13T07:00:00Z'))).toBe(false);
     expect(zeigbar(manifest(), hinweis, um('2027-01-13T12:00:00Z'))).toBe(true);
-    expect(zeigbar(manifest(), hinweis, um('2027-02-01T12:00:00Z'))).toBe(false);
+    expect(zeigbar(manifest(), hinweis, um('2027-01-14T23:30:00Z'))).toBe(false);
   });
 });

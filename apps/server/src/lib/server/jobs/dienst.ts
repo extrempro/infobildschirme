@@ -3,6 +3,7 @@
 // The server never talks to pg-boss: database triggers notify the worker (LISTEN) about new
 // media and changed contents, and the worker turns that into jobs.
 import { PgBoss } from 'pg-boss';
+import { hinweiseAufraeumen } from '../hinweise.ts';
 import pg from 'pg';
 import {
   anmeldungAufraeumen,
@@ -61,6 +62,8 @@ export const QUEUES = {
   'bau.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 300 },
   // Company accounts without a role after the set number of days (Verwaltung › Benutzer)
   'benutzer.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 600 },
+  // Notes ended more than 30 days ago (spec 7.4, 0.98.0)
+  'hinweise.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 600 },
 } as const;
 export type QueueName = keyof typeof QUEUES;
 
@@ -79,6 +82,7 @@ const ZEITPLAENE: [QueueName, string][] = [
   ['kampagnen.beenden', '2 * * * *'],
   ['fokus.aufraeumen', '20 4 * * *'],
   ['benutzer.aufraeumen', '35 4 * * *'],
+  ['hinweise.aufraeumen', '45 4 * * *'],
 ];
 
 /** Seconds in which changes are collected before manifests are built. */
@@ -217,6 +221,10 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
   await boss.work('benutzer.aufraeumen', async () => {
     const n = await benutzerAufraeumen(pool);
     if (n > 0) log(`Benutzer ohne Rolle aufgeräumt: ${n}`);
+  });
+  await boss.work('hinweise.aufraeumen', async () => {
+    const n = await hinweiseAufraeumen(pool);
+    if (n > 0) log(`Abgelaufene Hinweise entfernt: ${n}`);
   });
   await boss.work('dateien.aufraeumen', async () => {
     if (root) await dateienAufraeumen(pool, root);
