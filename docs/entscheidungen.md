@@ -856,3 +856,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Künftige Stufen nur befristet:** Braucht ein neues Feature eine Stufe, kommt sie gezielt für dieses Feature und wird nach dem Rollout wieder entfernt, statt sich anzusammeln.
 - **Schema-Migrationen bleiben:** Sie bauen jede frische Datenbank auf (Tests, CI, Wiederherstellung) und stehen in `pgmigrations` der Produktion. Zusammenfassen hieße die Produktion per Hand anzupassen – kein Nutzen, der das Risiko trägt.
 - **Übergangsmarken entfernt (0.92.1):** „Bitte prüfen“ für übernommene Spielstätten und Fußleisten fällt weg, nachdem in der Produktion keine Marke mehr offen war (Migration 0055). Die Tests, die nur diese früheren Umstellungen prüften (`migration-*.test.ts`), entfallen mit ihnen; die Migrationsdateien selbst bleiben.
+
+## 2026-12 – Anmeldeseite (0.92.2)
+
+- **Keine Interna vor der Anmeldung:** Der Name eines Bereichs stand als Trenner über dem lokalen Konto und verriet die Aufteilung; zudem nutzt auch die IT das lokale Konto als Notzugang. Jetzt „oder“ mit einem allgemeinen Hinweis.
+- **Kurz und ohne Fachbegriffe:** Name und Untertitel in der Karte entfallen (der Name steht links), „Identity Provider“ heißt auf der Seite „Firmenkonto“, die unbeschrifteten Bereichs-Symbole links entfallen.
+- Ein einstellbarer Kontakt für „Passwort vergessen“ wurde erwogen und nicht umgesetzt.
+

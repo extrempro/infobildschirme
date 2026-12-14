@@ -2,7 +2,7 @@
 
 Prüfung bei jedem größeren Feature und vor jedem Minor-Release. Grundlage: ISO 9241-110 (Interaktionsprinzipien) und ISO 9241-11 (Effektivität, Effizienz, Zufriedenstellung, Messung vor Version 1.0).
 
-> **Stand:** Etappe 1, Phase 3. Anmeldung, Benutzerverwaltung und Koppeln selbst geprüft; Prüfung mit Testpersonen steht aus.
+> **Stand:** Etappen 1 bis 3, je Funktion selbst geprüft (Tabelle und Abschnitte unten); Prüfung mit Testpersonen steht aus.
 
 Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 | Kampagnen (Verwaltung) | 7.5 | 11.12.2026 (selbst) | Aufgabenangemessen: fünf Schritte in der Reihenfolge der Arbeit, Hochladen direkt im Schritt Material. Selbstbeschreibend: jede Hochformat-Option mit einem Satz Erklärung, Vorschau der Leiste. Fehlertolerant: Fehlendes rot mit Link zum Schritt, Veröffentlichen erst vollständig, Beenden mit Bestätigung. Erwartungskonform: Ende ergibt sich automatisch und steht in der Liste |
@@ -193,4 +193,9 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Selbstbeschreibungsfähigkeit:** Die Liste zeigt je Standort Zustand der Bildschirme, Gruppen und wer pflegen darf; Zustände immer als Wort.
 - **Aufgabenangemessenheit:** Bildschirme gesammelt an einen anderen Standort verschieben; Kürzel wird vorgeschlagen.
 - **Fehlertoleranz:** Vergebenes Kürzel am Feld; Löschen nur leer und mit Bestätigung, sonst mit Grund.
+
+## 0.92.2 – Anmeldeseite (14.12.2026)
+
+- **Selbstbeschreibungsfähigkeit:** Die Karte beginnt mit der Aufgabe („Bei Infobildschirme anmelden“) und dem Hauptweg; Hinweise ohne Fachbegriffe („Firmenkonto“ statt „Identity Provider“).
+- **Erwartungskonformität:** Das lokale Konto steht nach „oder“ mit dem Zweck („Für eingeladene Partner und den Notzugang der IT“), nicht unter dem Namen eines Bereichs.
 

@@ -16,7 +16,7 @@
       ? 'Du bist abgemeldet'
       : data.status === 'abgelaufen'
         ? 'Erneut anmelden'
-        : 'Anmelden',
+        : 'Bei Infobildschirme anmelden',
   );
 
   function openLocal() {
@@ -33,15 +33,12 @@
   <LoginArt />
   <main class="sg-login__main">
     <div class="sg-login__card">
-      <p class="sg-login__name">Infobildschirme</p>
-      <p class="sg-login__sub">Verwaltung der Bildschirme und Inhalte</p>
       <h1 class="sg-login__heading">{heading}</h1>
 
       {#if data.status === 'abgemeldet'}
         <div class="sg-notice sg-notice--ok hinweis" role="status">
           <span>
-            Die Anmeldung beim Identity Provider bleibt bestehen. Schließe den Browser, wenn du an
-            einem geteilten Gerät arbeitest.
+            Beim Firmenkonto bleibst du angemeldet. An einem geteilten Gerät: Browser schließen.
           </span>
         </div>
       {:else if data.status === 'abgelaufen'}
@@ -50,12 +47,8 @@
             Deine Sitzung ist abgelaufen. Nach der Anmeldung geht es auf derselben Seite weiter.
           </span>
         </div>
-      {:else}
-        <p class="sg-login__text">
-          {data.ssoVerfuegbar
-            ? 'Melde dich mit deinem Firmenkonto an.'
-            : 'Melde dich mit deinem lokalen Konto an.'}
-        </p>
+      {:else if !data.ssoVerfuegbar}
+        <p class="sg-login__text">Melde dich mit deinem lokalen Konto an.</p>
       {/if}
 
       {#if data.fehler}
@@ -70,26 +63,13 @@
           href={`/anmelden/sso${data.weiter !== '/' ? `?weiter=${encodeURIComponent(data.weiter)}` : ''}`}
           data-sveltekit-reload
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="M10 16l4-4-4-4" /><path
-              d="M14 12H4"
-            />
-          </svg>
+          <Icon fuer="Mit Firmenkonto anmelden" />
           {data.status === 'abgemeldet' ? 'Wieder anmelden' : 'Mit Firmenkonto anmelden'}
         </a>
         <p class="sg-login__hint">
-          Du wirst zur Anmeldung beim Identity Provider weitergeleitet und danach automatisch
-          zurückgebracht. Die Verwaltung sieht dein Passwort nie.
+          Du meldest dich beim Firmenkonto an und kommst danach hierher zurück.
         </p>
-        <div class="sg-login__sep">Bereich C, externe Partner</div>
+        <div class="sg-login__sep">oder</div>
       {/if}
 
       {#if !offen}
@@ -102,6 +82,9 @@
         >
           <Icon fuer="Mit lokalem Konto anmelden" />Mit lokalem Konto anmelden
         </button>
+        {#if data.ssoVerfuegbar}
+          <p class="sg-login__hint">Für eingeladene Partner und den Notzugang der IT.</p>
+        {/if}
       {/if}
 
       <form id="lokal" class="lokal" method="POST" action="?/lokal" hidden={!offen} use:enhance>
@@ -158,13 +141,6 @@
   .sg-login {
     min-height: 100vh;
   }
-  .sg-login__name,
-  .sg-login__sub {
-    margin: 0;
-  }
-  .sg-login__sub {
-    margin: 3px 0 var(--space-5);
-  }
   .hinweis {
     margin-top: var(--space-3);
   }
@@ -198,8 +174,7 @@
       align-items: center;
       padding: var(--space-3) var(--space-4);
     }
-    .sg-login :global(.sg-login__art-wrap),
-    .sg-login :global(.sg-login__areas) {
+    .sg-login :global(.sg-login__art-wrap) {
       display: none;
     }
     .sg-login__main {
