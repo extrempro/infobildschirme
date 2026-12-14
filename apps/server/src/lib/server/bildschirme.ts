@@ -238,6 +238,38 @@ export async function retireBildschirm(
 }
 
 /** How the display is mounted: orientation of the contents and rotation of the picture. */
+/** Longest name of a screen (as at pairing and in the manifest). */
+export const BILDSCHIRM_NAME_MAX = 80;
+
+/** Renames a screen (IT); the manifest follows, the short name `S-xx` stays. */
+export async function umbenennen(
+  c: PoolClient,
+  b: { id: string; bereich_id: string; name: string },
+  neu: string,
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const name = neu.trim();
+  if (!name) throw new BildschirmFehler('Gib einen Namen ein.');
+  if (name.length > BILDSCHIRM_NAME_MAX) throw new BildschirmFehler('Der Name ist zu lang.');
+  if (name === b.name) return;
+  const r = await c.query(
+    'UPDATE bildschirme SET name = $2 WHERE id = $1 AND ausgemustert_am IS NULL',
+    [b.id, name],
+  );
+  if (r.rowCount === 0) throw new BildschirmFehler('Diesen Bildschirm gibt es nicht mehr.');
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: b.bereich_id,
+    modul: 'bildschirme',
+    aktion: 'umbenannt',
+    objekt: b.id,
+    ergebnis: 'ok',
+    details: { vorher: b.name, nachher: name },
+    ip,
+  });
+}
+
 export async function setMontage(
   c: PoolClient,
   b: {

@@ -14,3 +14,4 @@ seite: /bildschirme/koppeln | Player koppeln
 ## Gut zu wissen
 - Zertifikate erneuert der Player selbst ab 30 Tagen vor Ablauf.
 - „Neu koppeln“ und „Gerät tauschen“ stehen auf der Seite des Bildschirms.
+- Den Namen änderst du dort mit **Umbenennen**; das Kürzel S-xx bleibt.

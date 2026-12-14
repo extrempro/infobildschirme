@@ -149,6 +149,50 @@ test.describe('Bildschirme koppeln und steuern', () => {
     await expect(page.getByText('1080 × 1920')).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
+    // Rename (IT): the short name stays, the new name is the heading right away
+    await page.getByRole('button', { name: 'Umbenennen' }).click();
+    const feld = page
+      .getByRole('region', { name: 'Umbenennen' })
+      .getByLabel('Name', { exact: true });
+    await expect(feld).toBeFocused();
+    await feld.fill('');
+    await page
+      .getByRole('region', { name: 'Umbenennen' })
+      .getByRole('button', { name: 'Speichern' })
+      .click();
+    await expect(page.getByText('Gib einen Namen ein.')).toBeVisible();
+    await expect(feld).toHaveAttribute('aria-invalid', 'true');
+    const neuerName = `${await page.getByRole('heading', { level: 1 }).innerText()} Ost`;
+    await feld.fill(neuerName);
+    // leaving with an unsaved name asks first
+    await page
+      .getByRole('navigation', { name: 'Pfad' })
+      .getByRole('link', { name: 'Bildschirme' })
+      .click();
+    const frage = page.getByRole('dialog', { name: 'Seite verlassen?' });
+    await expect(frage).toBeVisible();
+    await frage.getByRole('button', { name: 'Bleiben' }).click();
+    await page
+      .getByRole('region', { name: 'Umbenennen' })
+      .getByRole('button', { name: 'Speichern' })
+      .click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Bildschirm umbenannt.' }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: neuerName })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Umbenennen' })).toBeHidden();
+    // and back (the later steps use the original name)
+    await page.getByRole('button', { name: 'Umbenennen' }).click();
+    await expect(feld).toHaveValue(neuerName);
+    await feld.fill(neuerName.replace(/ Ost$/, ''));
+    await page
+      .getByRole('region', { name: 'Umbenennen' })
+      .getByRole('button', { name: 'Speichern' })
+      .click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: neuerName.replace(/ Ost$/, '') }),
+    ).toBeVisible();
+
     // Mounting: shown and changeable (IT); the other portrait variant if upside down.
     const montage = page.getByRole('region', { name: 'Montage' });
     await expect(montage.getByLabel('Hochformat, um 90° gedreht')).toBeChecked();

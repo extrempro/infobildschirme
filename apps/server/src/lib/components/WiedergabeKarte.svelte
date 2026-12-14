@@ -3,8 +3,9 @@
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
 
-  // „Wiedergabe“ of a group on its schedule page (spec 9.1): all the same, or offset – every
-  // screen starts at another slide; the order of the screens sets the start slide.
+  // „Wiedergabe“ of a group on its schedule page (spec 9.1): one switch „Versetzt abspielen“;
+  // the order of the screens (start slide) follows their short names and can be changed on
+  // request.
   let {
     wiedergabe,
     fehler = null,
@@ -12,19 +13,22 @@
     wiedergabe: {
       versetzt: boolean;
       bildschirme: { id: string; kuerzel: string; name: string }[];
+      einzeln: string[];
     };
     fehler?: string | null;
   } = $props();
 
   let offen = $state(false);
   // svelte-ignore state_referenced_locally
-  let art = $state<'gleich' | 'versetzt'>(wiedergabe.versetzt ? 'versetzt' : 'gleich');
+  let versetzt = $state(wiedergabe.versetzt);
   // svelte-ignore state_referenced_locally
   let reihe = $state([...wiedergabe.bildschirme]);
+  let reiheOffen = $state(false);
 
   function zuruecksetzen() {
-    art = wiedergabe.versetzt ? 'versetzt' : 'gleich';
+    versetzt = wiedergabe.versetzt;
     reihe = [...wiedergabe.bildschirme];
+    reiheOffen = false;
   }
   function schieben(i: number, um: -1 | 1) {
     const j = i + um;
@@ -33,6 +37,8 @@
     [neu[i], neu[j]] = [neu[j]!, neu[i]!];
     reihe = neu;
   }
+  const kuerzel = (l: { kuerzel: string }[]) => l.map((b) => b.kuerzel).join(', ');
+  const einzelnText = $derived(wiedergabe.einzeln.map((n) => `„${n}“`).join(', '));
 </script>
 
 <section class="karte" aria-labelledby="wiedergabe-titel">
@@ -46,8 +52,9 @@
         {#if wiedergabe.versetzt}
           <b>Versetzt</b>
           <small>
-            Jeder Bildschirm beginnt an einer anderen Folie:
-            {wiedergabe.bildschirme.map((b) => b.kuerzel).join(', ')}.
+            Jeder Bildschirm beginnt an einer anderen Folie{wiedergabe.bildschirme.length
+              ? ` (${kuerzel(wiedergabe.bildschirme)})`
+              : ''}.
           </small>
         {:else}
           <b>Alle gleich</b><small>Jeder Bildschirm spielt die Playlist von vorn.</small>
@@ -65,6 +72,11 @@
         <Icon name="pencil" />Ändern
       </button>
     </div>
+    {#if wiedergabe.versetzt && wiedergabe.einzeln.length}
+      <p class="sg-meta einzeln">
+        Nur eine Folie: {einzelnText} – dort zeigen alle Bildschirme dasselbe.
+      </p>
+    {/if}
   {:else}
     <form
       method="POST"
@@ -77,76 +89,79 @@
         }}
       novalidate
     >
-      <fieldset class="wahl">
-        <legend class="vh">Wie die Bildschirme abspielen</legend>
-        <label class="option" class:gewaehlt={art === 'gleich'}>
-          <input type="radio" name="art" value="gleich" bind:group={art} />
-          <span>
-            <b>Alle gleich</b>
-            <small>Jeder Bildschirm spielt die Playlist von vorn.</small>
-          </span>
-        </label>
-        <label class="option" class:gewaehlt={art === 'versetzt'}>
-          <input type="radio" name="art" value="versetzt" bind:group={art} />
-          <span>
-            <b>Versetzt</b>
-            <small>
-              Jeder Bildschirm beginnt an einer anderen Folie – nebeneinander zeigen sie nicht
-              dasselbe.
-            </small>
-          </span>
-        </label>
-      </fieldset>
+      <label class="schalter">
+        <input type="checkbox" name="art" value="versetzt" bind:checked={versetzt} />
+        <span>
+          <b>Versetzt abspielen</b>
+          <small>
+            Jeder Bildschirm beginnt an einer anderen Folie – nebeneinander zeigen sie nicht
+            dasselbe. Aus: Alle spielen die Playlist von vorn.
+          </small>
+        </span>
+      </label>
 
       {#each reihe as b (b.id)}<input type="hidden" name="bildschirm" value={b.id} />{/each}
 
-      {#if art === 'versetzt'}
-        <div>
-          <h3 id="reihe-titel">Reihenfolge</h3>
-          <p class="sg-meta">
-            Bestimmt, bei welcher Folie jeder Bildschirm beginnt. Am besten so, wie man an ihnen
-            vorbeigeht.
-          </p>
+      {#if versetzt}
+        <div class="reihe-block">
           {#if reihe.length === 0}
             <p class="sg-meta">Die Gruppe hat noch keine Bildschirme.</p>
           {:else}
-            <ol class="reihe" aria-labelledby="reihe-titel">
-              {#each reihe as b, i (b.id)}
-                <li>
-                  <span class="platz" aria-hidden="true">{i + 1}</span>
-                  <span class="name"><b>{b.kuerzel}</b> <small>{b.name}</small></span>
-                  <span class="sg-meta">beginnt bei Folie {i + 1}</span>
-                  <span class="pfeile">
-                    <button
-                      type="button"
-                      class="sg-btn sg-btn--ghost sg-btn--symbol"
-                      aria-label={`${b.kuerzel} nach oben`}
-                      data-tip="Nach oben"
-                      disabled={i === 0}
-                      onclick={() => schieben(i, -1)}
-                    >
-                      <Icon fuer="Nach oben" />
-                    </button>
-                    <button
-                      type="button"
-                      class="sg-btn sg-btn--ghost sg-btn--symbol"
-                      aria-label={`${b.kuerzel} nach unten`}
-                      data-tip="Nach unten"
-                      disabled={i === reihe.length - 1}
-                      onclick={() => schieben(i, 1)}
-                    >
-                      <Icon fuer="Nach unten" />
-                    </button>
-                  </span>
-                </li>
-              {/each}
-            </ol>
+            <p class="sg-meta">
+              Reihenfolge: {reihe.map((b, i) => `${b.kuerzel} bei Folie ${i + 1}`).join(', ')}.
+            </p>
+            <button
+              type="button"
+              class="sg-btn sg-btn--ghost"
+              aria-expanded={reiheOffen}
+              aria-controls="reihe-liste"
+              onclick={() => (reiheOffen = !reiheOffen)}
+            >
+              <Icon fuer="Bearbeiten" />Reihenfolge ändern
+            </button>
+            {#if reiheOffen}
+              <ol class="reihe" id="reihe-liste" aria-label="Reihenfolge der Bildschirme">
+                {#each reihe as b, i (b.id)}
+                  <li>
+                    <span class="platz" aria-hidden="true">{i + 1}</span>
+                    <span class="name"><b>{b.kuerzel}</b> <small>{b.name}</small></span>
+                    <span class="sg-meta">beginnt bei Folie {i + 1}</span>
+                    <span class="pfeile">
+                      <button
+                        type="button"
+                        class="sg-btn sg-btn--ghost sg-btn--symbol"
+                        aria-label={`${b.kuerzel} nach oben`}
+                        data-tip="Nach oben"
+                        disabled={i === 0}
+                        onclick={() => schieben(i, -1)}
+                      >
+                        <Icon fuer="Nach oben" />
+                      </button>
+                      <button
+                        type="button"
+                        class="sg-btn sg-btn--ghost sg-btn--symbol"
+                        aria-label={`${b.kuerzel} nach unten`}
+                        data-tip="Nach unten"
+                        disabled={i === reihe.length - 1}
+                        onclick={() => schieben(i, 1)}
+                      >
+                        <Icon fuer="Nach unten" />
+                      </button>
+                    </span>
+                  </li>
+                {/each}
+              </ol>
+            {/if}
           {/if}
         </div>
+        {#if wiedergabe.einzeln.length}
+          <div class="sg-notice sg-notice--warn" role="note">
+            <span>Nur eine Folie: {einzelnText} – dort zeigen alle Bildschirme dasselbe.</span>
+          </div>
+        {/if}
         <p class="sg-meta">
-          Hat die Playlist weniger Folien als die Gruppe Bildschirme, zeigen manche dieselbe Folie.
-          Die Bildschirme wechseln gemeinsam nach der Uhr; ein Video oder ein Spielplan mit mehreren
-          Seiten wird dabei zum Wechsel abgelöst.
+          Hat eine Playlist weniger Folien als die Gruppe Bildschirme, zeigen manche dieselbe Folie.
+          „Produktionen im Fokus (automatisch)“ zählt mit jeder Produktion als eigene Folie.
         </p>
       {/if}
 
@@ -183,50 +198,42 @@
     flex-direction: column;
     gap: var(--space-1);
   }
+  .einzeln {
+    margin: var(--space-3) 0 0;
+  }
   .formular {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
   }
-  .wahl {
-    border: 0;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-    gap: var(--space-3);
-  }
-  .option {
+  .schalter {
     display: flex;
     gap: var(--space-3);
     align-items: flex-start;
-    padding: var(--space-4);
-    border: 1px solid var(--line-control);
-    border-radius: var(--radius-lg);
+    min-height: 44px;
     cursor: pointer;
   }
-  .option.gewaehlt {
-    border-color: var(--accent);
-    background: var(--surface-selected);
-  }
-  .option input {
+  .schalter input {
     width: 20px;
     height: 20px;
     margin: 2px 0 0;
     flex: none;
   }
-  .option span {
+  .schalter span {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
   }
-  h3 {
-    margin: 0 0 var(--space-1);
-    font-size: 1rem;
+  .reihe-block {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
   }
   .reihe {
+    align-self: stretch;
     list-style: none;
-    margin: var(--space-2) 0 0;
+    margin: 0;
     padding: 0;
   }
   .reihe li {

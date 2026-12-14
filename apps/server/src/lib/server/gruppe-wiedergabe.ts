@@ -18,6 +18,11 @@ export interface Wiedergabe {
   versetzt: boolean;
   /** Screens of the group in their order (position = start slide). */
   bildschirme: WiedergabeBildschirm[];
+  /**
+   * Playlists in the group's schedule with only one slide: there all screens show the same.
+   * An automatic focus selection counts as many slides (one per production).
+   */
+  einzeln: string[];
 }
 
 /** Order: by the stored list, the rest by number (same rule as the manifest). */
@@ -43,7 +48,17 @@ export async function wiedergabeLaden(c: PoolClient, gruppeId: string): Promise<
       WHERE gruppe_id = $1 AND ausgemustert_am IS NULL ORDER BY nummer`,
     [gruppeId],
   );
+  const e = await c.query<{ name: string }>(
+    `SELECT DISTINCT p.name FROM zeitplan_eintraege e JOIN playlists p ON p.id = e.playlist_id
+      WHERE e.gruppe_id = $1
+        AND (SELECT count(*) FROM playlist_folien pf WHERE pf.playlist_id = p.id) = 1
+        AND NOT EXISTS (SELECT 1 FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id
+                         WHERE pf.playlist_id = p.id AND f.vorlage = 'auswahl')
+      ORDER BY p.name`,
+    [gruppeId],
+  );
   return {
+    einzeln: e.rows.map((r) => r.name),
     versetzt: g.rows[0].versetzt,
     bildschirme: ordnen(b.rows, g.rows[0].reihenfolge).map((x) => ({
       id: x.id,

@@ -909,3 +909,9 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **„i“ nur an Seiten und Karten**, nicht an jedem Feld – Feldhinweise bleiben als Text unter dem Feld.
 - **Texte als Markdown im Repo** mit eigenem kleinen Leser (keine neue Abhängigkeit, kein HTML); Pflege mit jeder Änderung an einer Funktion.
 - **Ausnahme von „Icon und Wort“:** Das „i“ ist ein reiner Symbol-Knopf (mit vollem Namen „Hilfe: …“ und Tooltip), wie Schließen.
+
+## 2026-12 – Umbenennen und „Versetzt“ vereinfacht (0.97.0)
+
+- **Bildschirme umbenennen** nur durch die IT (wie Montage und Gruppe); das Kürzel `S-xx` bleibt, das Manifest folgt, Protokoll vorher/nachher.
+- **„Versetzt“ als ein Schalter:** Einschalten genügt, die Reihenfolge folgt dem Kürzel; Sortieren nur auf Wunsch.
+- **Kein Zufall:** Eine zufällige Reihenfolge je Bildschirm würde Nachbarn oft dasselbe zeigen lassen und die Abstände der Kampagnen auflösen.

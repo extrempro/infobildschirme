@@ -112,6 +112,37 @@ describe('Gruppe versetzt abspielen', () => {
     expect(g.rows[0]!.versetzt).toBe(true);
   });
 
+  it('nennt Playlists mit nur einer Folie, die automatische Auswahl zählt nicht', async () => {
+    const bereich = ctx.bereiche[0]!;
+    const pl = async (name: string, vorlagen: (string | null)[]) => {
+      const p = await db.owner.query<{ id: string }>(
+        "INSERT INTO playlists (bereich_id, name, ausrichtung) VALUES ($1, $2, 'beides') RETURNING id",
+        [bereich, name],
+      );
+      for (const [i, v] of vorlagen.entries()) {
+        const f = await db.owner.query<{ id: string }>(
+          v
+            ? "INSERT INTO folien (bereich_id, art, vorlage, dauer_ms) VALUES ($1, 'vorlage', $2, 10000) RETURNING id"
+            : "INSERT INTO folien (bereich_id, art, vorlage, dauer_ms) VALUES ($1, 'vorlage', 'monat', 10000) RETURNING id",
+          v ? [bereich, v] : [bereich],
+        );
+        await db.owner.query(
+          'INSERT INTO playlist_folien (playlist_id, folie_id, bereich_id, position) VALUES ($1, $2, $3, $4)',
+          [p.rows[0]!.id, f.rows[0]!.id, bereich, i],
+        );
+      }
+      await db.owner.query(
+        "INSERT INTO zeitplan_eintraege (bereich_id, gruppe_id, playlist_id, tage, von, bis) VALUES ($1, $2, $3, '{1}', '08:00', '09:00')",
+        [bereich, gruppe, p.rows[0]!.id],
+      );
+    };
+    await pl('Eine Folie', [null]);
+    await pl('Auswahl', ['auswahl']);
+    await pl('Zwei Folien', [null, null]);
+    const w = await withContext(db.appPool, ctx, (c) => wiedergabeLaden(c, gruppe));
+    expect(w?.einzeln).toEqual(['Eine Folie']);
+  });
+
   it('wieder „Alle gleich“ entfernt den Versatz', async () => {
     await withContext(db.appPool, ctx, (c) => wiedergabeSetzen(c, gruppe, false, s, red, null));
     expect(Object.values(await versatzImManifest())).toEqual([undefined, undefined, undefined]);
