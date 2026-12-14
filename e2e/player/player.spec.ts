@@ -49,6 +49,25 @@ test.describe('Player-Oberfläche', () => {
     }
   });
 
+  test('versetzte Gruppe: nach der Uhr, jeder Bildschirm eine Folie weiter', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    const folien = z.manifest!.playlists[0]!.folien;
+    const ids = folien.map((f) => f.id);
+    const dauern = folien.map((f) => f.dauer_ms);
+    const zeit = um('10:00');
+    // Position in the cycle aligned to the clock (same rule as the player)
+    const summe = dauern.reduce((a, b) => a + b, 0);
+    let t = zeit.getTime() % summe;
+    let k = 0;
+    while (t >= dauern[k]!) t -= dauern[k++]!;
+    z.manifest!.bildschirm.versatz = 1;
+    await starten(page, zeit);
+    await expect(oben(page)).toHaveAttribute('data-folie', ids[(k + 1) % ids.length]!);
+    // changes together with the others when the slot ends, not after its own duration
+    await page.clock.runFor(dauern[k]! - t + 200);
+    await expect(oben(page)).toHaveAttribute('data-folie', ids[(k + 2) % ids.length]!);
+  });
+
   test('Kopplung nötig: spielt weiter und zeigt den Code klein im Sicherheitsrand', async ({
     page,
   }) => {

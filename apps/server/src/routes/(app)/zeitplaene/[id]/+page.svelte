@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WiedergabeKarte from '#lib/components/WiedergabeKarte.svelte';
   import Format from '#lib/components/Format.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
   import OrteWahl from '#lib/components/OrteWahl.svelte';
@@ -42,6 +43,7 @@
   );
   const eintragFehler = $derived(f?.form === 'eintrag' ? f : null);
   const abschaltFehler = $derived(f?.form === 'abschaltzeit' ? f : null);
+  const wiedergabeFehler = $derived(f?.form === 'wiedergabe' ? f.fehler : null);
   const listenFehler = $derived(f?.form === 'liste' ? f.fehler : null);
   type Werte = NonNullable<PageData['panel']>['werte'];
   const werte = $derived((eintragFehler?.werte as Werte | undefined) ?? data.panel?.werte ?? null);
@@ -570,6 +572,8 @@
         </form>
       {/if}
     </section>
+
+    <WiedergabeKarte wiedergabe={data.wiedergabe} fehler={wiedergabeFehler} />
   </div>
 </div>
 

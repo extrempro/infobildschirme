@@ -39,6 +39,7 @@ export interface GruppenKarte extends JetztDanach {
   bereich: string;
   bereich_id: string;
   beschreibung: string | null;
+  versetzt: boolean;
   bildschirme: number;
   eintraege: number;
   laenge: number;
@@ -63,6 +64,7 @@ export async function gruppenKarten(
       bereich: gp.gruppe.bereich,
       bereich_id: g.bereich_id,
       beschreibung: g.beschreibung,
+      versetzt: g.versetzt,
       bildschirme: g.bildschirme,
       eintraege: gp.eintraege.length,
       laenge: t.laenge,

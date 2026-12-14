@@ -277,6 +277,17 @@ describe('manifestPruefen', () => {
     expect(() => manifestPruefen(falsch)).toThrow();
   });
 
+  it('accepts the position of an offset group (0–199)', () => {
+    const m = beispiel();
+    m.bildschirm.versatz = 2;
+    expect(manifestPruefen(m).bildschirm.versatz).toBe(2);
+    const falsch = beispiel() as unknown as { bildschirm: { versatz: number } };
+    falsch.bildschirm.versatz = -1;
+    expect(() => manifestPruefen(falsch)).toThrow();
+    falsch.bildschirm.versatz = 1.5;
+    expect(() => manifestPruefen(falsch)).toThrow();
+  });
+
   it('allows 24:00 only as the end', () => {
     const ende = beispiel();
     fest(ende).bis = '24:00';

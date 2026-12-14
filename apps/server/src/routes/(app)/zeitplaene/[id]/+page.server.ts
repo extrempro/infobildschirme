@@ -19,6 +19,11 @@ import {
   type NeuerEintrag,
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
+import {
+  WiedergabeFehler,
+  wiedergabeLaden,
+  wiedergabeSetzen,
+} from '#lib/server/gruppe-wiedergabe.ts';
 import { spielstaetten } from '#lib/server/spielplan/lesen.ts';
 import { playerWebPfad } from '#lib/server/vorschau.ts';
 import {
@@ -76,10 +81,11 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       ? `Wähle ein Datum von heute bis in ${WOCHEN_VORAUS} Wochen und eine Uhrzeit.`
       : null;
 
-  const { gp, playlists, orte } = await mitInhaltsKontext(a, async (c) => ({
+  const { gp, playlists, orte, wiedergabe } = await mitInhaltsKontext(a, async (c) => ({
     gp: await gruppenPlan(c, params.id, heute, ende),
     playlists: await listPlaylists(c),
     orte: await spielstaetten(c),
+    wiedergabe: await wiedergabeLaden(c, params.id),
   }));
   if (!gp) error(404, 'Diese Gruppe gibt es nicht.');
   const eigene = playlists
@@ -134,6 +140,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     gruppe: gp.gruppe,
     bildschirme: gp.bildschirme,
     abschaltzeit: gp.plan.abschaltzeit,
+    wiedergabe: wiedergabe ?? { versetzt: false, bildschirme: [] },
     eintraege: gp.eintraege.filter((e) => e.art !== 'sonder' || (e.datum ?? '') >= heute),
     playlists: eigene,
     montag,
@@ -267,5 +274,26 @@ export const actions: Actions = {
       throw err;
     }
     return { toast: r.abschaltzeit ? 'Abschaltzeit gespeichert.' : 'Abschaltzeit entfernt.' };
+  },
+
+  wiedergabe: async (event) => {
+    const a = requireRight(event.locals, 'inhalte');
+    const fd = await event.request.formData();
+    const versetzt = fd.get('art') === 'versetzt';
+    const reihenfolge = fd.getAll('bildschirm').map(String);
+    if (reihenfolge.length > 200 || !reihenfolge.every((id) => z.uuid().safeParse(id).success)) {
+      return fail(400, { form: 'wiedergabe', fehler: 'Die Reihenfolge ist ungültig.' });
+    }
+    try {
+      await mitInhaltsKontext(a, (c) =>
+        wiedergabeSetzen(c, event.params.id, versetzt, reihenfolge, handelnd(a), clientIp(event)),
+      );
+    } catch (err) {
+      if (err instanceof WiedergabeFehler) {
+        return fail(400, { form: 'wiedergabe', fehler: err.message });
+      }
+      throw err;
+    }
+    return { toast: 'Wiedergabe gespeichert.' };
   },
 };

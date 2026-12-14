@@ -72,6 +72,8 @@ export interface BildschirmZeile {
   update_ring: number;
   /** Wayfinding view shown all the time; null = playlists by schedule. */
   wegweiser_id?: string | null;
+  /** Position in a group that plays offset (from 0); null = all the same. */
+  versatz?: number | null;
 }
 
 export interface EintragZeile {
@@ -344,7 +346,11 @@ export async function bestandLaden(
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(g.abschalt_bis, 'HH24:MI') AS abschalt_bis,
             g.abschalt_wochenende, g.abschalt_verlaengern, g.abschalt_spielstaetten,
-            b.update_ring, be.einlass_minuten, b.wegweiser_id
+            b.update_ring, be.einlass_minuten, b.wegweiser_id,
+            CASE WHEN g.versetzt THEN (row_number() OVER (
+              PARTITION BY b.gruppe_id
+              ORDER BY coalesce(array_position(g.reihenfolge, b.id), 2147483647), b.nummer
+            ) - 1)::int END AS versatz
        FROM bildschirme b JOIN gruppen g ON g.id = b.gruppe_id
        JOIN bereiche be ON be.id = b.bereich_id
       WHERE b.ausgemustert_am IS NULL
@@ -1043,6 +1049,7 @@ export function manifestFuer(bildschirm: BildschirmZeile, bestand: Bestand): Man
       aufloesung: aufloesung(b.aufloesung, bildschirm.ausrichtung),
       zeitzone: ZEITZONE,
       ...(b.drehung === 90 || b.drehung === 180 || b.drehung === 270 ? { drehung: b.drehung } : {}),
+      ...(b.versatz !== null && b.versatz !== undefined ? { versatz: b.versatz } : {}),
     },
     abschaltzeit:
       ab.von && ab.bis

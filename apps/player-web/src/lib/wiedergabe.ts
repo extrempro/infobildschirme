@@ -108,3 +108,27 @@ export function logoQuelle(
   if (sha) return medienUrl(sha);
   return geraet ? 'logo' : null;
 }
+
+/**
+ * Start of an offset group (spec 9.1): the slides run on a cycle aligned to the clock (from
+ * 1 Jan 1970), so every screen of the group computes the same position; this screen starts
+ * `versatz` slides further on. Returns the slide and how long it stays until the next change.
+ * Video endings and multi-page plans lengthen a cycle on one screen; the next start of the
+ * playlist aligns it again.
+ */
+export function versetzterStart(
+  dauern: readonly number[],
+  versatz: number,
+  jetztMs: number,
+): { index: number; restMs: number } {
+  const n = dauern.length;
+  if (n === 0) return { index: 0, restMs: 0 };
+  const summe = dauern.reduce((a, b) => a + b, 0);
+  let t = ((jetztMs % summe) + summe) % summe;
+  let k = 0;
+  while (t >= dauern[k]!) {
+    t -= dauern[k]!;
+    k += 1;
+  }
+  return { index: (k + versatz) % n, restMs: dauern[k]! - t };
+}

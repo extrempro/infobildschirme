@@ -14,6 +14,7 @@ import {
 } from '#lib/server/bildschirme.ts';
 import { abschaltText, minuteHeute, zusaetzlich } from '#lib/server/gruppen-seite.ts';
 import { handelnd, mitKontext, requireRight } from '#lib/server/guard.ts';
+import { wiedergabeLaden } from '#lib/server/gruppe-wiedergabe.ts';
 import { clientIp } from '#lib/server/request.ts';
 import { fenster, gruppenPlan, jetztDanach, wochenTag } from '#lib/server/zeitplan-ansicht.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -37,6 +38,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     return {
       gp,
       beschreibung: zeile?.beschreibung ?? null,
+      wiedergabe: await wiedergabeLaden(c, id),
       bildschirme: await listBildschirme(c, id),
       zusaetzlich: await zusaetzlich(c, id, gp.gruppe.bereich_id, heute),
     };
@@ -52,6 +54,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       bereich: d.gp.gruppe.bereich,
       beschreibung: d.beschreibung,
     },
+    wiedergabe: d.wiedergabe ?? { versetzt: false, bildschirme: [] },
     minute,
     laenge: t.laenge,
     balken: t.balken,
