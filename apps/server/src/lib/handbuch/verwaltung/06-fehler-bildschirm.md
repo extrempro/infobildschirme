@@ -16,6 +16,7 @@ gruppe: Fehlersuche
 - Ein Player mit zu altem Image versteht neue Teile des Manifests nicht und zeigt den Rückfall, bis er aktualisiert ist – in der Flotte als „Agent veraltet“.
 
 ## Startbild bleibt stehen
+- Erst die [Geräte-Info](thema:bildschirme.geraete-info) öffnen (`Strg+Alt+I`) – sie nennt den Schritt, an dem es hängt.
 - **„Netzwerk wird verbunden …“** – kein Netz: Kabel, Switch-Port, DHCP.
 - **„VPN-Anmeldung …“** – das Gerät erreicht das VPN nicht oder die Anmeldung schlägt fehl.
 - **„Startfehler – bitte IT informieren“** – die Oberfläche startet nicht. Player neu starten; hilft das nicht, Logs anfordern oder Gerät neu aufsetzen.

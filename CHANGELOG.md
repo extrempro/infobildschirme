@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.100.0] – 2026-12-14
+
+### Sicherheit
+
+- **Bootmenü der Player gesperrt:** Beim Start lässt sich die Kernel-Kommandozeile nicht mehr ändern; eine Konsole ohne Passwort ist damit nicht mehr möglich. Bestehende Player übernehmen das beim ersten Start nach dem Update.
+- **Notfall-Konsole mit Wartungspasswort:** `Strg+Alt+F9` am Player zeigt eine Anmeldung für root mit dem Wartungspasswort aus den lokalen Bau-Einstellungen (nur als Hash). Ohne Passwort im Image bleibt root gesperrt. Andere Textkonsolen haben keine Anmeldung.
+
+### Neu
+
+- **Handbuch:** Geräte-Info (`Strg+Alt+I`) und Notfall-Konsole als Themen der Fehlersuche; Einstieg 3 der IT nennt Firmware-Passwort und USB-Sperre als Schritt je Gerät.
+
 ## [0.99.0] – 2026-12-14
 
 ### Neu

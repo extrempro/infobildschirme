@@ -10,6 +10,11 @@ seite: /bildschirme/koppeln | Player koppeln
 2. Den Player vom Stick starten. Der Installer bietet nur eingebaute Datenträger an, schreibt erst nach Eingabe „JA“ und prüft das Geschriebene.
 3. Stick ziehen und neu starten.
 
+## Absichern (je Gerät einmal)
+1. Im BIOS/UEFI ein **Firmware-Passwort** setzen (im Passwort-Tresor ablegen).
+2. **Nur von der internen Platte starten**, Start von USB ausschalten.
+- Ohne diese Sperre könnte jemand von einem eigenen Stick starten und die Daten des Players lesen, z. B. die VPN-Identität. Zum Neuaufsetzen mit dem Installations-Stick die Sperre kurz aufheben.
+
 ## Erster Start
 - Das **Startbild** (weißer Grund, Logo) zeigt den Fortschritt: „System startet …“, „Netzwerk wird verbunden …“, „VPN-Anmeldung …“, „Anzeige startet …“.
 - Bleibt es bei **„Startfehler – bitte IT informieren“** stehen, startet die Oberfläche nicht.
@@ -26,6 +31,7 @@ seite: /bildschirme/koppeln | Player koppeln
 2. „Identifizieren“ blendet den Namen groß ein – so prüfst du, ob der richtige Bildschirm gemeint ist.
 3. „Testbild“ zeigt 60 Sekunden ein Prüfbild für Format, Drehung und Schärfe.
 4. Die **Diagnose** zeigt Netz, Inhalte und Hardware; „Selbsttest“ prüft DNS, Zeit, Speicher, HDMI, Zertifikat und Inhalte.
+5. Vor Ort hilft die [Geräte-Info](thema:bildschirme.geraete-info) (`Strg+Alt+I`).
 
 ## Weiter
 [Einstieg 4: Täglicher Betrieb](thema:tutorial.it-betrieb).

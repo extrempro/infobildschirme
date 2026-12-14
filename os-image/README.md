@@ -115,6 +115,27 @@ Firmware für gängige WLAN-Chips liegt im Image (Intel, Realtek, MediaTek/Ralin
 
 Kabel und WLAN dürfen gleichzeitig verbunden sein; Verkehr geht dann übers Kabel. Die Funk-Region ist fest Deutschland (`cfg80211.ieee80211_regdom=DE`). Die Geräte-Info zeigt im Schritt „Netzwerk“ Name und Signalstärke (z. B. „WLAN „Test A“ verbunden · -62 dBm“; besser als -67 dBm ist gut, schlechter als -75 dBm wackelig). Der Rechnername kommt weiter von der kabelgebundenen Karte; ein Gerät ohne Kabelkarte heißt `player`.
 
+### Notfall-Konsole und Bootmenü
+
+Für den Fall, dass weder VPN noch SSH gehen, gibt es am Gerät eine Textkonsole – geschützt durch ein **Wartungspasswort** (Spec 3.3). In `os-image/lokal/bau.conf` steht nur sein Hash, in **einfachen** Anführungszeichen (sonst wertet die Shell die `$` aus):
+
+```sh
+# Hash erzeugen (Passwort wird abgefragt, erscheint nirgends):
+#   mkpasswd -m yescrypt        (Paket whois)
+#   openssl passwd -6           (SHA-512, wenn mkpasswd fehlt)
+WARTUNG_PASSWORT_HASH='$y$j9T$...'
+```
+
+- Das Passwort selbst gehört in den Passwort-Tresor – lang und zufällig, denn es gilt für alle Player mit diesem Image. Wechseln: neuen Hash eintragen, Image bzw. Update bauen und ausrollen.
+- Ohne `WARTUNG_PASSWORT_HASH` bleibt root gesperrt; dann gibt es am Gerät keine Anmeldung.
+- Der Bau nimmt nur Hashes (`$y$…`, `$6$…`) und bricht bei einem Klartext-Passwort ab.
+
+**Benutzen:** Tastatur anschließen, `Strg+Alt+F9` → Anmeldung als `root` mit dem Wartungspasswort. Zurück zum Bild mit `Strg+Alt+F1` (Abmelden vorher mit `exit`) oder `reboot`. Nützlich: `systemctl status infobildschirme-agent infobildschirme-kiosk`, `journalctl -b -p warning`, `ip addr`, `networkctl`, Status des VPN-Clients. Andere Textkonsolen (`Strg+Alt+F2` …) haben keine Anmeldung. Startet das System nicht, bleibt das Startbild mit „Startfehler – bitte IT informieren“ stehen; der Rettungsmodus dahinter verlangt ebenfalls das Wartungspasswort (am Gerät noch zu prüfen, siehe Prüfliste).
+
+**Bootmenü:** Es bleibt verborgen und lässt sich nicht bearbeiten (`/efi/loader/loader.conf`: `timeout 0`, `editor no`, `auto-firmware no`). Damit kann niemand beim Start Kernel-Parameter wie `systemd.debug-shell=1` setzen. Geräte, die vor dieser Version installiert wurden, bekommen die Datei beim ersten Start nach dem Update (`infobildschirme-bootmenue.service`, stellt sie auch wieder her, falls sie jemand ändert).
+
+Ganz zu ist das Gerät erst mit **Firmware-Passwort und gesperrtem Start von USB** (je Gerät im BIOS/UEFI, siehe Prüfliste) – sonst kann jemand von einem eigenen Stick starten und die Datenpartition lesen. Secure Boot und ein verschlüsselter Datenträger folgen (Abschnitt „Offen“).
+
 ### Logo
 
 **Einfacher:** Das Logo unter **Verwaltung › Darstellung** hochladen. Es kommt mit dem nächsten Abgleich auf alle Player und gilt dort vor dem Logo des Geräts – nur das Startbild nimmt weiter das Logo aus dem Image. Die folgenden Schritte braucht es nur für das Startbild.
@@ -177,10 +198,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.99.0 --installer
+os-image/build-im-container.sh 0.100.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.99.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.100.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -262,7 +283,10 @@ Abgelehnt wird: falsche Signatur oder fremde Wurzel, veränderte Dateien, diesel
 | Installations-Stick | Stick am Gerät mit eMMC starten: Assistent zeigt nur `/dev/mmcblk0` (nicht den Stick, nicht `boot0`/`boot1`), Größe und Modell stimmen. Etwas anderes als `JA` → „Abgebrochen. Nichts geschrieben.“. Mit `JA`: Fortschritt, dann „geschrieben und geprüft“. Stick ab, Player startet vom eMMC. Gerät mit eingebauter SSD und eMMC → Auswahl per Nummer |
 | WLAN | Image mit `WLAN_SSID`/`WLAN_PASSWORT`, Kabel ziehen: nach wenigen Sekunden „Online“ über WLAN, Geräte-Info „Netzwerk ✓ WLAN „…“ verbunden · -NN dBm“. Falsches Passwort → „Netzwerk ✗ kein Kabel, WLAN „…“ nicht verbunden“. Kabel wieder einstecken → Verkehr übers Kabel (`ip route`: Metrik 100 vor 600) |
 | Geräte-Info | Tastatur anschließen, `Strg+Alt+I`: Prüfkette von Netzwerk bis Gateway. Kabel ziehen (ohne WLAN) → „Netzwerk ✗ kein Netzwerkkabel erkannt“, Rest „nicht geprüft“. Falscher Anmeldeschlüssel → „VPN-Anmeldung ✗ fehlgeschlagen: Anmeldedaten ungültig oder abgelaufen (n Versuche)“. TCP zum VPN-Server in der Firewall sperren → „VPN-Server ✗ Zeitüberschreitung“ mit Hinweis auf die Firewall. NTP sperren → „Uhrzeit !“. `T` prüft sofort neu; schließt mit `Esc` und nach einer Minute. `Strg+Shift+I` öffnet **keine** Entwicklerwerkzeuge |
-| Tastatur | In der Notfall-Konsole (`systemd.debug-shell=1`, `Strg+Alt+F9`) tippen: `y`/`z`, `ß`, `-` und `/` liegen wie auf einer deutschen Tastatur; `cat /etc/vconsole.conf` zeigt `de-latin1-nodeadkeys` |
+| Notfall-Konsole | Image mit `WARTUNG_PASSWORT_HASH`: `Strg+Alt+F9` zeigt eine Anmeldung, root mit dem Wartungspasswort klappt, falsches Passwort nicht; `Strg+Alt+F2` zeigt keine Anmeldung; `Strg+Alt+F1` führt zurück zum Kiosk. Ohne Hash: Anmeldung als root scheitert. `systemctl rescue` in der Notfall-Konsole: Der Rettungsmodus fragt nach dem Wartungspasswort |
+| Bootmenü | Beim Start eine Taste halten (z. B. Leertaste): Das Menü erscheint, `e` öffnet **keinen** Editor; kein Eintrag „Reboot into Firmware“. `loader/loader.conf` auf der Startpartition enthält `editor no`. Datei auf einem alten Gerät löschen → nach dem nächsten Start wieder da |
+| Firmware-Sperre | Im BIOS/UEFI ein Passwort setzen, nur von der internen Platte starten, Start von USB aus; danach startet ein fremder Stick nicht. Für den Installations-Stick die Sperre kurz aufheben |
+| Tastatur | In der Notfall-Konsole (`Strg+Alt+F9`) tippen: `y`/`z`, `ß`, `-` und `/` liegen wie auf einer deutschen Tastatur; `cat /etc/vconsole.conf` zeigt `de-latin1-nodeadkeys` |
 | Rechnername | `hostname` zeigt `player-` und die letzten vier Stellen der MAC (`ip link`); gleicher Name im VPN und beim DHCP-Server |
 | Kiosk ohne Browser-Leisten | keine Übersetzungs-Leiste, keine Anmelde- oder Passwort-Abfragen (Richtlinien in `/etc/chromium/policies/managed/`) |
 | Startbild | nach dem BIOS-Logo weißer Grund mit Logo und Statuszeile, ohne schwarze Lücke bis zum Kiosk; Logo scharf und nicht verzerrt (Hoch- und Querformat) |
@@ -278,5 +302,5 @@ Debian 13 liefert `cage` 0.2.0 (mit wlroots 0.18). Für den Kiosk wird nur gebra
 ## Offen
 
 - **TPM:** Der Geräteschlüssel liegt als Datei in `/var/lib/infobildschirme/schluessel` (Modus 0600, eigenes Konto). Die TPM-Anbindung folgt mit echter Hardware; die Schnittstelle steht (`agent/internal/keystore`).
-- Secure Boot, verschlüsselter Datenträger, USB- und BIOS-Sperre (Spec 3.3) – brauchen die Zielgeräte.
+- Secure Boot (mit signiertem Kernel-Paket ist die Kommandozeile auch ohne `editor no` fest) und verschlüsselter Datenträger (Spec 3.3) – brauchen die Zielgeräte und eigene Schlüssel im Bau. Firmware-Passwort und USB-Sperre stellt die IT je Gerät ein (Prüfliste).
 - Gleiche Maschinen-ID auf allen Geräten vermeiden: Das Image wird ohne `/etc/machine-id` ausgeliefert; bei schreibgeschützter Wurzel vergibt systemd sie je Start neu. Am Gerät prüfen, ob eine feste Kennung auf der Datenpartition nötig ist.

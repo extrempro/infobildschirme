@@ -30,7 +30,7 @@ Die meisten Störungen sind schnell gefunden, wenn du in dieser Reihenfolge vorg
 1. **Seite neu laden** (Oberfläche startet neu, Gerät bleibt an).
 2. **Player neu starten**.
 3. **Logs der letzten Stunde anfordern** und lesen.
-4. Vor Ort: Kabel, Strom, Netzwerkdose, Display-Eingang prüfen.
+4. Vor Ort: Kabel, Strom, Netzwerkdose, Display-Eingang prüfen; [Geräte-Info](thema:bildschirme.geraete-info) mit `Strg+Alt+I`, als letzter Ausweg die [Notfall-Konsole](thema:bildschirme.notfall-konsole).
 5. **Neu koppeln** oder **Gerät tauschen**, wenn Zertifikat oder Hardware das Problem sind.
 
 > Was du am Gerät änderst, steht im Protokoll. Notiere dir bei längeren Störungen Zeitpunkt und Schritte – das hilft beim nächsten Mal.

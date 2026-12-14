@@ -58,6 +58,18 @@ enthaelt "$extra/etc/infobildschirme/image.env" "INFOBILDSCHIRME_IMAGE=debian-13
 test -f "$tmp/repo/os-image/infobildschirme-player_1.2.3.raw" || fehler "Image nicht mit Version abgelegt"
 test ! -e "$tmp/repo/os-image/infobildschirme-player.raw" || fehler "Image ohne Version liegt noch da"
 enthaelt "$extra/etc/nftables.conf" "# VPN-REGELN"
+# Bootmenü und Notfall-Konsole (Spec 3.3): Kernel-Kommandozeile nicht änderbar, Menü verborgen;
+# Anmeldung nur auf tty9 und ohne Wartungspasswort gar nicht (root gesperrt).
+enthaelt "$extra/efi/loader/loader.conf" "editor no"
+enthaelt "$extra/efi/loader/loader.conf" "timeout 0"
+enthaelt "$quelle/repart/00-esp.conf" "CopyFiles=/efi:/"
+enthaelt "$extra/etc/systemd/system-preset/50-infobildschirme.preset" "enable getty@.service tty9"
+enthaelt "$extra/etc/systemd/system-preset/50-infobildschirme.preset" "enable infobildschirme-bootmenue.service"
+enthaelt "$extra/etc/systemd/system/infobildschirme-bootmenue.service" "bootmenue-sichern"
+enthaelt "$extra/etc/systemd/logind.conf.d/50-infobildschirme.conf" "NAutoVTs=0"
+enthaelt "$quelle/mkosi.conf" "RootPassword=!locked"
+fehlt "$tmp/mkosi-aufruf" "--root-password"
+if grep -rqs "debug-shell" "$extra/etc/systemd/system-preset" "$quelle/mkosi.conf"; then fehler "Debug-Shell darf nicht eingeschaltet sein"; fi
 # /var wird über den Partitionsnamen eingehängt; Name in repart/ und repart.d gleich.
 label="$(sed -n 's/^Label=//p' "$quelle/repart/20-var.conf")"
 [ -n "$label" ] || fehler "repart/20-var.conf ohne Label"
@@ -270,6 +282,22 @@ fi
 [ "$(stat -c %a "$extra/var/lib/infobildschirme-vpn")" = 700 ] || fehler "Verzeichnis nicht 0700"
 [ "$(stat -c %a "$extra/var/lib/infobildschirme-vpn/schluessel")" = 600 ] || fehler "Schlüssel nicht 0600"
 [ "$(stat -c %a "$extra/var/lib/infobildschirme-vpn/anmelden")" = 700 ] || fehler "Skript nicht 0700"
+
+# Wartungspasswort nur als Hash, auf der Kommandozeile von mkosi (geht RootPassword=!locked vor).
+cp "$lokal/bau.conf" "$tmp/bau.conf.vorher"
+# shellcheck disable=SC2016 # der Hash enthält $ und steht wie in bau.conf in einfachen Anführungszeichen
+echo 'WARTUNG_PASSWORT_HASH='"'"'$y$j9T$abc./DEF$ghi/JKL.mno'"'" >> "$lokal/bau.conf"
+sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null
+# shellcheck disable=SC2016
+enthaelt "$tmp/mkosi-aufruf" '--root-password=hashed:$y$j9T$abc./DEF$ghi/JKL.mno'
+fehlt "$extra/etc/infobildschirme/agent.env" "WARTUNG"
+echo 'WARTUNG_PASSWORT_HASH="geheim123"' >> "$lokal/bau.conf"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2> "$tmp/fehler"; then fehler "Klartext-Passwort angenommen"; fi
+enthaelt "$tmp/fehler" "kein Passwort"
+# shellcheck disable=SC2016
+echo 'WARTUNG_PASSWORT_HASH='"'"'$6$abc;reboot'"'" >> "$lokal/bau.conf"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "Hash mit Sonderzeichen angenommen"; fi
+cp "$tmp/bau.conf.vorher" "$lokal/bau.conf"
 
 # 3. Ungültige Werte brechen ab.
 echo 'VPN_SCHNITTSTELLE="vpn0; drop"' > "$lokal/bau.conf"

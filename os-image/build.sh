@@ -58,6 +58,7 @@ VPN_UDP_PORT=""
 VPN_SERVER=""
 WLAN_SSID=""
 WLAN_PASSWORT=""
+WARTUNG_PASSWORT_HASH=""
 BEHALTEN=""
 if [ -d lokal ]; then
   cp -a lokal/. "$staging/"
@@ -113,6 +114,17 @@ case "$VPN_SERVER" in
 esac
 case "$VPN_UDP_PORT" in
   *[!0-9]*) echo "Fehler: VPN_UDP_PORT muss eine Zahl sein." >&2; exit 1 ;;
+esac
+# Wartungspasswort nur als Hash (yescrypt „$y$…“ oder SHA-512 „$6$…“, z. B. mkpasswd).
+# shellcheck disable=SC2016 # gesucht wird der Text „$y$“ bzw. „$6$“
+case "$WARTUNG_PASSWORT_HASH" in
+  "") ;;
+  '$y$'* | '$6$'*)
+    case "$WARTUNG_PASSWORT_HASH" in
+      *[!A-Za-z0-9./\$]*) echo "Fehler: WARTUNG_PASSWORT_HASH enthält ungültige Zeichen." >&2; exit 1 ;;
+    esac
+    ;;
+  *) echo "Fehler: WARTUNG_PASSWORT_HASH muss ein Hash sein (\$y\$… oder \$6\$…, siehe README.md), kein Passwort." >&2; exit 1 ;;
 esac
 mkosi_pakete=""
 for paket in $VPN_PAKETE; do
@@ -249,9 +261,16 @@ for datei in repart/*.conf; do
 done
 printf '[Output]\nRepartDirectories=%s\n\n[Content]\nKernelCommandLine=root=PARTLABEL=%s\n' \
   "$repart" "$systemname" > "$build/version.conf"
+# Notfall-Konsole (Spec 3.3): root nur mit dem Wartungspasswort, das als Hash aus den lokalen
+# Einstellungen kommt (nie im Klartext, nie im Repository). Ohne Hash bleibt root gesperrt
+# (RootPassword=!locked in mkosi.conf); die Angabe auf der Kommandozeile geht ihr vor.
+mkosi_root=""
+if [ -n "$WARTUNG_PASSWORT_HASH" ]; then
+  mkosi_root="--root-password=hashed:$WARTUNG_PASSWORT_HASH"
+fi
 
 # shellcheck disable=SC2086 # bewusst mehrere Wörter oder leer
-mkosi ${MKOSI_ARGS:-} $mkosi_sandbox $mkosi_pakete --image-version "$version" \
+mkosi ${MKOSI_ARGS:-} $mkosi_sandbox $mkosi_pakete $mkosi_root --image-version "$version" \
   --include "$build/version.conf" --extra-tree "$staging" --force build
 # mkosi schreibt die Datei ohne Version (Output= in mkosi.conf); hier mit Version ablegen.
 ziel="infobildschirme-player_${version}.raw"

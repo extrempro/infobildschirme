@@ -106,3 +106,24 @@ func newUpdater(cfg *config.Config, sy *syncer.Syncer) *update.Updater {
 	}
 	return u
 }
+
+// bootmenueRunDir is the private runtime directory of infobildschirme-bootmenue.service.
+const bootmenueRunDir = "/run/infobildschirme-bootmenue"
+
+// bootmenueCommand runs "bootmenue-sichern" (root, at every start): the boot menu stays
+// hidden and its kernel command line cannot be edited (spec 3.3).
+func bootmenueCommand(dev *update.Device, stdout, stderr io.Writer) int {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	changed, err := dev.SecureBootMenu(ctx)
+	if err != nil {
+		fmt.Fprintf(stderr, "Bootmenü nicht gesichert: %v\n", err)
+		return 1
+	}
+	if changed {
+		fmt.Fprintln(stdout, "Bootmenü gesichert: Kernel-Kommandozeile nicht mehr änderbar")
+	} else {
+		fmt.Fprintln(stdout, "Bootmenü bereits gesichert")
+	}
+	return 0
+}
