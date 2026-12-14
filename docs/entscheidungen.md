@@ -872,3 +872,8 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Drei Arten statt Browser-Vorgabe:** Bisher war jeder Link blau und unterstrichen (69 Stellen). Namen von Objekten brauchen keine Linie – die Zeile oder Karte ist ohnehin klickbar, Fettdruck und Linie bei Maus/Fokus zeigen es. „Mehr“-Links bekommen Akzent und ›. Nur Links mitten im Satz behalten die Linie, weil sie dort ohne Farbe erkennbar sein müssen (WCAG 1.4.1); sie ist feiner (1 px, halb transparent, Abstand 3 px).
 - **Aktionen sind Knöpfe** (wie die Bedienregeln es vorsehen), Umschalter Pillen. Ein Unit-Test (`lib/links.test.ts`) prüft Namen in Tabellenzeilen und Aktionen als Textlink.
 
+## 2026-12 – Baustein „Woche“ in schmalen Zonen (0.93.1)
+
+- **Tag als Kopfzeile statt eigener Spalte**, sobald die Zone schmaler als etwa 900 Bildpunkte ist (Container-Abfrage in `em` der Zonenschrift, gilt auch in der Vorschau). Die Tagesspalte nahm in der Seitenspalte rund ein Drittel der Breite; Titel brachen dreifach um und der Status rutschte mit „·“ in eine eigene Zeile. Kosten: eine Zeile mehr je Tag, „+ N weitere“ kommt etwas früher.
+- Status nie nur als Symbol (Bedienregel „Status nie nur über Farbe/Zeichen“).
+

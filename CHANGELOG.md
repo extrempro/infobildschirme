@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.93.1] – 2026-12-14
+
+### Geändert
+
+- **Baustein „Woche“ in schmalen Zonen** (Seitenspalte im Querformat): Der Tag steht als Kopfzeile über seinen Vorstellungen, darunter nur Uhrzeit und Titel; der Status („Ausverkauft“) steht klein unter dem Titel. Titel bekommen so deutlich mehr Breite und brechen ausgeglichener um. Breite Zonen bleiben eine Tabelle; „spielfrei“ steht jetzt bündig mit den Titeln.
+
 ## [0.93.0] – 2026-12-14
 
 ### Geändert

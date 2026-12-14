@@ -297,7 +297,7 @@ test.describe('Seiten', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
-  test('Woche in der Seitenspalte: der Kartenstatus bricht um statt abgeschnitten', async ({
+  test('Woche: schmal mit dem Tag als Kopfzeile, breit als Tabelle; der Status bleibt im Rahmen', async ({
     page,
   }) => {
     const z = await agent(page, ausrichtung);
@@ -320,6 +320,22 @@ test.describe('Seiten', () => {
     const rahmen = (await w.boundingBox())!;
     const n = (await notiz.boundingBox())!;
     expect(n.x + n.width).toBeLessThanOrEqual(rahmen.x + rahmen.width + 0.5);
+
+    // landscape: the side column is narrow – the day is a heading above the time, the
+    // note a line of its own under the title; portrait: the zone is wide – a table row
+    const zeile = w.locator('li').first();
+    const tag = (await zeile.locator('.tag').boundingBox())!;
+    const zeit = (await zeile.locator('.zeit').boundingBox())!;
+    const titel = (await zeile.locator('.name').boundingBox())!;
+    if (ausrichtung === 'quer') {
+      expect(tag.y + tag.height).toBeLessThanOrEqual(zeit.y + 0.5);
+      expect(n.x).toBeLessThan(titel.x + 2);
+      await expect(zeile.locator('.punkt')).toBeHidden();
+    } else {
+      expect(tag.x + tag.width).toBeLessThanOrEqual(zeit.x + 0.5);
+      expect(Math.abs(tag.y - zeit.y)).toBeLessThan(4);
+    }
+    await expectNoSeriousA11yViolations(page);
   });
 
   test('Ausrichtung von Text (0.86.0)', async ({ page }) => {
