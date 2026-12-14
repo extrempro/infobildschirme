@@ -175,7 +175,7 @@
       {#each data.bildschirme as b (b.id)}
         <li>
           <span>
-            <a href={`/bildschirme/${b.id}`}><strong>{b.name}</strong></a>
+            <a class="sg-link--objekt" href={`/bildschirme/${b.id}`}><strong>{b.name}</strong></a>
             <span class="sg-meta block">
               {b.kuerzel} · {b.standort}
               <Format art={b.ausrichtung} />

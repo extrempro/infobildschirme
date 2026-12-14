@@ -130,7 +130,7 @@
         {#each data.standorte as s (s.id)}
           <tr>
             <th scope="row">
-              <a href={`/verwaltung/standorte/${s.id}`}>{s.name}</a>
+              <a class="sg-link--objekt" href={`/verwaltung/standorte/${s.id}`}>{s.name}</a>
               <span class="sg-meta block">{s.kuerzel}</span>
             </th>
             <td data-label="Bildschirme">

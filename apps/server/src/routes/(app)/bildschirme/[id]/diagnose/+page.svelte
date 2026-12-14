@@ -767,7 +767,13 @@
       {#if data.logs}
         <p class="sg-meta">
           Stand {datumZeit(data.logs.zeit)} · {data.logs.anzahl.toLocaleString('de-DE')} Zeilen ·
-          <a href={`/bildschirme/${z.id}/diagnose/logs/${data.logs.id}`} download>Herunterladen</a>
+          <a
+            class="sg-btn sg-btn--secondary"
+            href={`/bildschirme/${z.id}/diagnose/logs/${data.logs.id}`}
+            download
+          >
+            <Icon fuer="Herunterladen" />Herunterladen
+          </a>
         </p>
         <nav class="reiter" aria-label="Logs filtern">
           {#each LOG_FILTER as [wert, text] (wert)}

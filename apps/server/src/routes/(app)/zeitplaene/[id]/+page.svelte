@@ -184,9 +184,11 @@
       </a>
     </div>
     {#if data.playlists.length === 0}
-      <p class="sg-meta">
+      <p class="sg-meta leer">
         Für Einträge brauchst du eine Playlist in diesem Bereich.
-        <a href="/inhalte/playlists/neu">Playlist anlegen</a>
+        <a class="sg-btn sg-btn--secondary" href="/inhalte/playlists/neu">
+          <Icon fuer="Playlist anlegen" />Playlist anlegen
+        </a>
       </p>
     {:else}
       {#key data.panel.id ?? 'neu'}
@@ -415,7 +417,9 @@
             <li class:gewaehlt={data.panel?.id === e.id}>
               <span class={`farbe ebene-${e.art}`} aria-hidden="true"></span>
               <span class="was">
-                <a href={`/inhalte/playlists/${e.playlist_id}`}>{e.playlist}</a>
+                <a class="sg-link--objekt" href={`/inhalte/playlists/${e.playlist_id}`}>
+                  {e.playlist}
+                </a>
                 <small>{EINTRAG_ART_TEXT[e.art]} · {wann(e)}</small>
               </span>
               <span class="zeile-aktionen">
@@ -952,5 +956,11 @@
   }
   .entscheidet {
     background: var(--surface-selected);
+  }
+  .leer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
   }
 </style>

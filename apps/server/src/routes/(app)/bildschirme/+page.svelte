@@ -257,9 +257,13 @@
   <div class="sg-notice sg-notice--info">
     <span>
       {#if data.darfKoppeln}Noch keine Bildschirme. Starte einen Player und gib den Code vom Display
-        ein: <a href="/bildschirme/koppeln">Player koppeln</a> (auch in der Flotte).{:else}Noch
-        keine Bildschirme in deinem Bereich.{/if}
+        ein (auch in der Flotte).{:else}Noch keine Bildschirme in deinem Bereich.{/if}
     </span>
+    {#if data.darfKoppeln}
+      <a class="sg-btn sg-btn--secondary" href="/bildschirme/koppeln">
+        <Icon fuer="Player koppeln" />Player koppeln
+      </a>
+    {/if}
   </div>
 {:else if data.ansicht === 'wand'}
   <p class="sg-meta abstand">Alle Bildschirme auf einen Blick – Klick öffnet die Großansicht.</p>
@@ -339,7 +343,9 @@
             </div>
             <div class="text">
               <div class="zeile">
-                <a class="name" href={`/bildschirme/${b.id}`} data-karten-link>{b.name}</a>
+                <a class="name sg-link--objekt" href={`/bildschirme/${b.id}`} data-karten-link>
+                  {b.name}
+                </a>
                 <span class={`sg-chip ${z.chip}`}>{z.wort}</span>
               </div>
               <small>{b.kuerzel} <Format art={b.ausrichtung === 'hoch' ? 'hoch' : 'quer'} /></small>

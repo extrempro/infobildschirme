@@ -867,3 +867,8 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 
 - Formulare in Bestätigungsdialogen zählen nicht als ungespeicherte Änderung: Abbrechen ist eine Entscheidung, und solange der Dialog offen ist, lässt sich die Seite nicht über Links verlassen. Vorher galt so ein Formular als geändert, wenn sich nach dem Abbrechen versteckte Felder änderten (Auswahl, neu geladene Daten), und „Seite verlassen?“ erschien ohne sichtbaren Grund.
 
+## 2026-12 – Links (0.93.0)
+
+- **Drei Arten statt Browser-Vorgabe:** Bisher war jeder Link blau und unterstrichen (69 Stellen). Namen von Objekten brauchen keine Linie – die Zeile oder Karte ist ohnehin klickbar, Fettdruck und Linie bei Maus/Fokus zeigen es. „Mehr“-Links bekommen Akzent und ›. Nur Links mitten im Satz behalten die Linie, weil sie dort ohne Farbe erkennbar sein müssen (WCAG 1.4.1); sie ist feiner (1 px, halb transparent, Abstand 3 px).
+- **Aktionen sind Knöpfe** (wie die Bedienregeln es vorsehen), Umschalter Pillen. Ein Unit-Test (`lib/links.test.ts`) prüft Namen in Tabellenzeilen und Aktionen als Textlink.
+

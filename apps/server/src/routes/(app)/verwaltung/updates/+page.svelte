@@ -915,7 +915,7 @@
                 />
               </td>
               <th scope="row">
-                <a href={`/bildschirme/${b.id}`}>{b.name}</a>
+                <a class="sg-link--objekt" href={`/bildschirme/${b.id}`}>{b.name}</a>
                 <span class="sg-meta block">{b.kuerzel}</span>
               </th>
               <td data-label="Ring" data-testid={`ring-${b.kuerzel}`}>{RING[b.ring]}</td>

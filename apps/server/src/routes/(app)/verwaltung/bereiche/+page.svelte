@@ -33,11 +33,15 @@
 </p>
 
 <nav class="filter" aria-label="Stand der Bereiche">
-  <a href="/verwaltung/bereiche" aria-current={data.archiv ? undefined : 'page'}>
-    Aktiv ({data.aktiv})
+  <a class="sg-pill" href="/verwaltung/bereiche" aria-current={data.archiv ? undefined : 'page'}>
+    Aktiv <span class="sg-pill__count">{data.aktiv}</span>
   </a>
-  <a href="/verwaltung/bereiche?stand=archiviert" aria-current={data.archiv ? 'page' : undefined}>
-    Archiviert ({data.archiviert})
+  <a
+    class="sg-pill"
+    href="/verwaltung/bereiche?stand=archiviert"
+    aria-current={data.archiv ? 'page' : undefined}
+  >
+    Archiviert <span class="sg-pill__count">{data.archiviert}</span>
   </a>
 </nav>
 
@@ -60,7 +64,7 @@
         {#each data.bereiche as b (b.id)}
           <tr>
             <th scope="row">
-              <a href={`/verwaltung/bereiche/${b.id}`}>{b.name}</a>
+              <a class="sg-link--objekt" href={`/verwaltung/bereiche/${b.id}`}>{b.name}</a>
               <span class="sg-meta block">{b.kuerzel}</span>
             </th>
             <td data-label="Funktionen">
@@ -120,19 +124,6 @@
     display: flex;
     gap: var(--space-2);
     margin-bottom: var(--space-3);
-  }
-  .filter a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 var(--space-3);
-    border-radius: var(--radius-pill);
-    color: inherit;
-    text-decoration: none;
-  }
-  .filter a[aria-current='page'] {
-    background: var(--surface-selected);
-    font-weight: 600;
   }
   .funktionen {
     display: flex;

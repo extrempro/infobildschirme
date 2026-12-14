@@ -50,7 +50,7 @@
         {#each data.leisten as f (f.id)}
           <tr>
             <th scope="row">
-              <a href={`/inhalte/fussleisten/${f.id}`}>{f.name}</a>
+              <a class="sg-link--objekt" href={`/inhalte/fussleisten/${f.id}`}>{f.name}</a>
               <span class="sg-meta block">{f.kuerzel}</span>
             </th>
             <td data-label="Inhalt">

@@ -63,7 +63,10 @@
         {#each data.kampagnen as k (k.id)}
           <tr>
             <th scope="row">
-              <a href={`/inhalte/kampagnen/${k.id}${k.status === 'entwurf' ? '' : '/pruefen'}`}>
+              <a
+                class="sg-link--objekt"
+                href={`/inhalte/kampagnen/${k.id}${k.status === 'entwurf' ? '' : '/pruefen'}`}
+              >
                 {k.produktion}
               </a>
               <span class="sg-meta block">{k.kuerzel}</span>

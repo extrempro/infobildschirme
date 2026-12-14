@@ -52,7 +52,7 @@
         {#each data.seiten as s (s.id)}
           <tr>
             <th scope="row">
-              <a href={`/inhalte/seiten/${s.id}`}>{s.name}</a>
+              <a class="sg-link--objekt" href={`/inhalte/seiten/${s.id}`}>{s.name}</a>
               <span class="sg-meta block">{s.kuerzel} · {s.dauer_s} s</span>
             </th>
             <td data-label="Raster">

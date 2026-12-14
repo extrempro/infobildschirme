@@ -378,7 +378,7 @@
                 {#if medien.length === 0}
                   <span class="sg-field__hint">
                     In diesem Bereich gibt es noch keine fertigen Medien.
-                    <a href="/inhalte/medien">Medien hochladen</a>
+                    <a class="sg-link--mehr" href="/inhalte/medien">Medien hochladen</a>
                   </span>
                 {/if}
               </div>

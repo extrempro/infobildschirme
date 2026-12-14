@@ -66,8 +66,50 @@ h2 {
   font-weight: var(--type-section-title-weight);
 }
 
+/* Links (12/2026): a link in running text keeps a fine underline (WCAG 1.4.1), names of
+   objects (.sg-link--objekt) and „more“ links (.sg-link--mehr) have none until hover/focus;
+   actions are buttons. */
 a {
   color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+}
+a:hover {
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+.sg-link--objekt {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.sg-link--objekt:hover,
+.sg-link--objekt:focus-visible,
+tr:hover .sg-link--objekt {
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+.sg-link--mehr {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.sg-link--mehr::after {
+  content: '›' / '';
+  font-size: 1.2em;
+  line-height: 1;
+}
+.sg-link--mehr:hover,
+.sg-link--mehr:focus-visible {
+  text-decoration: underline;
+}
+.sg-link--mehr.sg-stat__hint--warn {
+  color: var(--warning);
 }
 
 .kopfzeile {

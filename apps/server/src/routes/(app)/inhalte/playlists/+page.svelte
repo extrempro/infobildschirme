@@ -57,7 +57,7 @@
         {#each data.playlists as p (p.id)}
           <tr>
             <th scope="row">
-              <a href={`/inhalte/playlists/${p.id}`}>{p.name}</a>
+              <a class="sg-link--objekt" href={`/inhalte/playlists/${p.id}`}>{p.name}</a>
               <span class="sg-meta block">{p.kuerzel}</span>
             </th>
             <td data-label="Ausrichtung"><Format art={p.ausrichtung} /></td>

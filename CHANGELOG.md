@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.93.0] – 2026-12-14
+
+### Geändert
+
+- **Links neu gestaltet:** Namen in Tabellen, Karten und Kacheln stehen fett in Schriftfarbe ohne Unterstreichung (Linie bei Maus oder Fokus). „Mehr“-Links („Alle Ausnahmen“, Hinweise unter den Kennzahlen der Übersicht) in Akzentfarbe mit ›. Links mitten im Satz behalten eine feinere Linie.
+- **Aktionen als Knöpfe:** „Medien hochladen“, „Seite anlegen“, „Playlist anlegen“, „Player koppeln“, „Herunterladen“ (Logs), „SSO-Gruppen verwalten“, „Gruppen öffnen“ und „Abbrechen“ beim zweiten Faktor sind Knöpfe statt Textlinks.
+- **Bereiche:** „Aktiv“ und „Archiviert“ als Pillen mit Anzahl.
+
 ## [0.92.3] – 2026-12-14
 
 ### Behoben

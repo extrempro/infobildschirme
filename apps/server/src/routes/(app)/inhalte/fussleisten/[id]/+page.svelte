@@ -73,7 +73,7 @@
     <ul class="verwendung">
       {#each data.playlists as p (p.id)}
         <li>
-          <a href={`/inhalte/playlists/${p.id}`}>{p.name}</a>
+          <a class="sg-link--objekt" href={`/inhalte/playlists/${p.id}`}>{p.name}</a>
           <span class="sg-meta">
             {p.kuerzel} · {p.folien === 1 ? '1 Folie' : `${p.folien} Folien`}
           </span>

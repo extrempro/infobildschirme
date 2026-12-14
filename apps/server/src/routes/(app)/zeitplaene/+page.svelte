@@ -123,7 +123,7 @@
             {@const c = g.jetzt ? chip(g.jetzt.ebene, g.eintraege) : null}
             <tr>
               <th scope="row">
-                <a href={ziel(g.id)}>{g.name}</a>
+                <a class="sg-link--objekt" href={ziel(g.id)}>{g.name}</a>
                 <small>
                   {data.mehrereBereiche ? `${g.bereich} · ` : ''}{g.bildschirme === 1
                     ? '1 Bildschirm'
@@ -167,7 +167,7 @@
 <section class="karte" aria-labelledby="ausnahmen-titel">
   <div class="karten-kopf">
     <h2 id="ausnahmen-titel">Nächste Ausnahmen</h2>
-    <a href="/zeitplaene/ausnahmen">Alle Ausnahmen</a>
+    <a class="sg-link--mehr" href="/zeitplaene/ausnahmen">Alle Ausnahmen</a>
   </div>
   {#if data.ausnahmen.length === 0}
     <p class="sg-meta">Keine anstehenden Ausnahmen wie Schließtage oder Spielpausen.</p>
