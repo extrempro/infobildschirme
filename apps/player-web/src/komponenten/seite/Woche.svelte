@@ -54,7 +54,9 @@
         <span class="tag">{z.tag}</span>
         <span class="zeit">{z.uhrzeit}</span>
         <span class="name">
-          {z.titel}{#if z.hinweis}<span class="notiz">&#32;·&nbsp;{z.hinweis}</span>{/if}
+          {z.titel}{#if z.hinweis}<span class="notiz">
+              <span class="punkt">&#32;·&nbsp;</span>{z.hinweis}
+            </span>{/if}
         </span>
       </li>
     {/each}
@@ -75,6 +77,7 @@
     font-size: calc(32 * var(--px));
     line-height: 1.25;
     overflow: hidden;
+    container: woche / inline-size;
   }
   p,
   ul {
@@ -96,7 +99,7 @@
   }
   li {
     display: grid;
-    grid-template-columns: calc(150 * var(--px)) auto 1fr;
+    grid-template-columns: calc(150 * var(--px)) minmax(2.8em, auto) minmax(0, 1fr);
     column-gap: calc(18 * var(--px));
     padding: calc(8 * var(--px)) 0;
   }
@@ -107,10 +110,10 @@
   .zeit {
     font-variant-numeric: tabular-nums;
   }
-  /* A narrow zone wraps before the dot instead of cutting „Ausverkauft“ off. */
   .name {
     min-width: 0;
     overflow-wrap: break-word;
+    text-wrap: pretty;
   }
   .frei .name {
     opacity: 0.7;
@@ -122,5 +125,32 @@
   }
   .mehr {
     font-size: calc(30 * var(--px));
+  }
+  /* Narrow zone (side column; up to about 900 screen px): the day becomes a heading line
+     above its performances, the note („Ausverkauft“) a small line under the title. The
+     condition is in em of the zone's type (32 px), so it holds in the preview too. */
+  @container woche (max-width: 28em) {
+    li {
+      grid-template-columns: minmax(2.8em, auto) minmax(0, 1fr);
+      row-gap: calc(4 * var(--px));
+    }
+    .tag {
+      grid-column: 1 / -1;
+      padding-bottom: calc(4 * var(--px));
+      border-bottom: calc(2 * var(--px)) solid color-mix(in srgb, currentColor 20%, transparent);
+    }
+    .tag:empty {
+      display: none;
+    }
+    li:has(.tag:not(:empty)):not(:first-child) {
+      padding-top: calc(16 * var(--px));
+    }
+    .notiz {
+      display: block;
+      font-size: calc(26 * var(--px));
+    }
+    .punkt {
+      display: none;
+    }
   }
 </style>
