@@ -6,6 +6,7 @@ import { PgBoss } from 'pg-boss';
 import pg from 'pg';
 import {
   anmeldungAufraeumen,
+  benutzerAufraeumen,
   fokusAufraeumen,
   dateienAufraeumen,
   kopplungenAufraeumen,
@@ -58,6 +59,8 @@ export const QUEUES = {
   'fokus.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 600 },
   // Build from the admin UI (0.84.0): sticks after 24 hours, stuck jobs after 3 hours
   'bau.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 300 },
+  // Company accounts without a role after the set number of days (Verwaltung › Benutzer)
+  'benutzer.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 600 },
 } as const;
 export type QueueName = keyof typeof QUEUES;
 
@@ -75,6 +78,7 @@ const ZEITPLAENE: [QueueName, string][] = [
   ['sicherung.pruefen', '* * * * *'],
   ['kampagnen.beenden', '2 * * * *'],
   ['fokus.aufraeumen', '20 4 * * *'],
+  ['benutzer.aufraeumen', '35 4 * * *'],
 ];
 
 /** Seconds in which changes are collected before manifests are built. */
@@ -209,6 +213,10 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
   await boss.work('fokus.aufraeumen', async () => {
     const n = await fokusAufraeumen(pool);
     if (n > 0) log(`Fokus-Folien ohne Termine entfernt: ${n}`);
+  });
+  await boss.work('benutzer.aufraeumen', async () => {
+    const n = await benutzerAufraeumen(pool);
+    if (n > 0) log(`Benutzer ohne Rolle aufgeräumt: ${n}`);
   });
   await boss.work('dateien.aufraeumen', async () => {
     if (root) await dateienAufraeumen(pool, root);

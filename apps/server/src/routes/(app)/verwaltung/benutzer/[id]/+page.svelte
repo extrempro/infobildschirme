@@ -141,6 +141,37 @@
   </section>
 {/if}
 
+<section class="karte" aria-labelledby="loeschen-titel">
+  <h2 id="loeschen-titel">Konto löschen</h2>
+  {#if data.loeschen.sperre}
+    <p class="sg-meta">{data.loeschen.sperre}</p>
+  {:else}
+    <p class="sg-meta abstand-unten">
+      Entfernt das Konto mit Rollen, Sitzungen und Anmeldedaten{data.loeschen.einladungOffen
+        ? '; der Link der offenen Einladung gilt dann nicht mehr'
+        : ''}. Im Protokoll bleiben Name und Aktionen erhalten.
+    </p>
+    {#if data.loeschen.ssoRollen}
+      <div class="sg-notice sg-notice--warn abstand-unten" role="note">
+        <span>
+          <strong>Noch in einer SSO-Gruppe.</strong> Meldet sich die Person wieder an, entsteht das Konto
+          neu. Nimm sie zuerst beim Identity Provider aus der Gruppe.
+        </span>
+      </div>
+    {/if}
+    <Bestaetigen
+      knopf={data.loeschen.ssoRollen ? 'Konto trotzdem löschen' : 'Konto löschen'}
+      titel="Konto löschen?"
+      text={`${data.konto.anzeigename} wird sofort abgemeldet. Rollen, Sitzungen und Anmeldedaten werden entfernt; das lässt sich nicht rückgängig machen. Im Protokoll bleiben Name und Aktionen erhalten.`}
+      warnung={data.konto.art === 'sso'
+        ? 'Meldet sich die Person mit Firmenkonto wieder an und ist noch in einer SSO-Gruppe, entsteht das Konto neu.'
+        : undefined}
+      bestaetigen="Löschen"
+      action="?/loeschen"
+    />
+  {/if}
+</section>
+
 <style>
   .abstand {
     margin-bottom: var(--space-4);

@@ -888,3 +888,9 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 
 - **Höhe statt Breite als Maß:** Das Logo füllt 80 % der Leistenhöhe und behält sein Seitenverhältnis; begrenzt wird es nur durch die Breite seines Platzes. Die Grenze von 60 % der Breite gilt nur für die Rückfall-Anzeige.
 - **Durchsichtiger Rand in der Datei** bleibt sichtbar als Abstand; ein automatisches Zuschneiden beim Hochladen ist nicht umgesetzt.
+
+## 2026-12 – Konten löschen und aufräumen (0.94.0)
+
+- **Löschen statt Deaktivieren:** Ein gelöschtes Konto ist weg (Rollen, Sitzungen, Anmeldedaten); das Protokoll behält Name und Aktionen. Den Zugang eines Firmenkontos entzieht der Identity Provider; die App räumt nur auf.
+- **Schutz vor Aussperren:** Nie das eigene Konto, nie das letzte aktive Konto mit der Rolle Verwaltung (IT).
+- **Aufräumen nur Firmenkonten ohne Rolle, nur auf Wunsch:** Vorgabe aus, 90 Tage. Lokale Konten (eingeladene Partner, Notzugang) löscht nur die IT von Hand.

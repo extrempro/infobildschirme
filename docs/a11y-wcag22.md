@@ -16,7 +16,7 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 | Einladung: Passwort festlegen | ✅ `lokal.spec.ts` | ❌ | |
 | Einladung: zweiten Faktor einrichten | ✅ `lokal.spec.ts` | ❌ | QR-Code mit Schlüssel als Text |
 | Übersicht | ✅ `uebersicht.spec.ts` | ❌ | Fußzeile mit Version als `footer` (contentinfo) auf allen Seiten nach der Anmeldung. Kennzahlen als Liste, Bereiche als benannte Regionen mit Überschrift; Status immer als Wort (Chip) neben der Farbe; Zeitleiste `aria-hidden`, dieselben Angaben als versteckte Liste und als Satz „Jetzt: … · danach …“; Player-Kästchen 44 px mit Zeichen und Nummer, Name und Zustand als zugänglicher Name (`label-content-name-mismatch` geprüft); unter 40 rem untereinander, kein Seitwärts-Scrollen; leere Liste als „Alles in Ordnung“ |
-| Verwaltung › Benutzer, Benutzer-Detail | ✅ `lokal.spec.ts` | ❌ | |
+| Verwaltung › Benutzer, Benutzer-Detail (Filter, Auswahl, Aufräumen, Löschen mit Dialog) | ✅ `lokal.spec.ts`, `benutzer.spec.ts` | ❌ | |
 | Verwaltung › Einladungen | ✅ `lokal.spec.ts` | ❌ | Einmal angezeigter Link |
 | Verwaltung › SSO-Gruppen | ✅ `lokal.spec.ts` | ❌ | |
 | Konto und Sicherheit | ✅ `lokal.spec.ts` | ❌ | |

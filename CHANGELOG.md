@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.94.0] – 2026-12-14
+
+### Neu
+
+- **Konten löschen:** Unter Verwaltung › Benutzer auf der Seite eines Kontos („Konto löschen“) oder per Auswahl in der Liste, mit Bestätigung. Rollen, Sitzungen und Anmeldedaten gehen mit, das Protokoll behält den Namen. Das eigene Konto und das letzte IT-Konto lassen sich nicht löschen. Ist ein Firmenkonto noch in einer SSO-Gruppe, weist die Seite darauf hin, dass es bei der nächsten Anmeldung neu entsteht.
+- **Automatisch aufräumen:** Firmenkonten ohne Rolle, die sich eine einstellbare Zeit nicht angemeldet haben (30–730 Tage), löscht auf Wunsch ein nächtlicher Auftrag (Migration 0057). Betroffene Konten tragen „Wird aufgeräumt“.
+- **Filter in der Benutzerliste:** Alle, Ohne Rolle, Länger nicht angemeldet – mit Anzahl. Die Art des Kontos steht jetzt klein unter dem Namen.
+
 ## [0.93.3] – 2026-12-14
 
 ### Behoben

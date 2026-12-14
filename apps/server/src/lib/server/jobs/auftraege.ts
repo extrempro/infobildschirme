@@ -215,6 +215,12 @@ export async function fokusAufraeumen(pool: Pool, tage = FOKUS_FRIST_TAGE): Prom
   return Number(r.rows[0]?.n ?? 0);
 }
 
+/** Company accounts without a role after the set days, when switched on (benutzer_aufraeumen). */
+export async function benutzerAufraeumen(pool: Pool): Promise<number> {
+  const r = await pool.query<{ n: number }>('SELECT benutzer_aufraeumen() AS n');
+  return Number(r.rows[0]?.n ?? 0);
+}
+
 /** Expired sessions (idle limit from spec 5.3) and login steps. */
 export async function anmeldungAufraeumen(pool: Pool, leerlaufMin = 30): Promise<number> {
   const r = await pool.query<{ n: string }>('SELECT anmeldung_aufraeumen($1) AS n', [leerlaufMin]);

@@ -1,5 +1,6 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
+import { benutzerLoeschen, LoeschFehler, loeschSperre } from '#lib/server/benutzer-loeschen.ts';
 import { EinladungsFehler, resetAccess } from '#lib/server/auth/einladungen.ts';
 import { loadMethoden } from '#lib/server/auth/local.ts';
 import { BEREICHS_ROLLEN, ROLLEN_NAMEN, rolleText } from '#lib/server/auth/rights.ts';
@@ -27,6 +28,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     const zuweisungen = await listZuweisungen(c, b.id);
     const standorte = await listStandorte(c);
     const methoden = await loadMethoden(c, b.id);
+    const sperre = await loeschSperre(c, b.id, a.sitzung.benutzer.id);
     return {
       konto: {
         id: b.id,
@@ -50,6 +52,12 @@ export const load: PageServerLoad = async ({ locals, params }) => {
         b.id !== a.sitzung.benutzer.id &&
         zuweisungen.length > 0 &&
         !zuweisungen.some((z) => z.rolle === 'verwaltung'),
+      loeschen: {
+        sperre,
+        // A company account still in an SSO group comes back at the next login.
+        ssoRollen: b.art === 'sso' && zuweisungen.some((z) => z.quelle === 'sso'),
+        einladungOffen: b.art === 'lokal' && !b.eingerichtet,
+      },
       rollenAuswahl: BEREICHS_ROLLEN.map((r) => ({ wert: r, name: ROLLEN_NAMEN[r] })),
       bereiche: a.zugriff.bereiche.map((x) => ({ id: x.id, name: x.name })),
     };
@@ -110,5 +118,19 @@ export const actions: Actions = {
       toast: 'Zugang zurückgesetzt.',
       link: new URL(`/einladung/${token}`, settings().publicUrl).toString(),
     };
+  },
+
+  loeschen: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    if (!uuid.safeParse(event.params.id).success) error(404, 'Dieses Konto gibt es nicht.');
+    try {
+      await mitKontext(a, (c) =>
+        benutzerLoeschen(c, [event.params.id], handelnd(a), clientIp(event)),
+      );
+    } catch (err) {
+      if (err instanceof LoeschFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    redirect(303, '/verwaltung/benutzer?geloescht=1');
   },
 };

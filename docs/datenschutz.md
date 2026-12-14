@@ -14,7 +14,7 @@
 
 | Daten | Tabelle | Herkunft | Zweck | Speicherdauer | Status |
 |---|---|---|---|---|---|
-| Anzeigename, E-Mail, Kennung beim Identity Provider (`oidc_sub`) | `benutzer` | Anmeldung (SSO) oder Einladung | Anmeldung, Zuordnung von Aktionen | solange Zugang besteht **[OFFEN]** | in Betrieb |
+| Anzeigename, E-Mail, Kennung beim Identity Provider (`oidc_sub`) | `benutzer` | Anmeldung (SSO) oder Einladung | Anmeldung, Zuordnung von Aktionen | bis zum Löschen durch die IT (Verwaltung › Benutzer); Firmenkonten ohne Rolle auf Wunsch automatisch nach 30–730 Tagen ohne Anmeldung (Spec 5.2a). Das Protokoll behält den Namen bis zu seiner Aufbewahrungsfrist | in Betrieb |
 | Gruppen-Kennungen aus der letzten SSO-Anmeldung | `benutzer.idp_gruppen` | ID-Token | Rollen sofort anpassen, wenn sich die Zuordnung ändert | bis zur nächsten Anmeldung | in Betrieb |
 | Passwort-Hash (Argon2id), Fehlversuche, Sperre | `benutzer` | lokale Konten | Anmeldung, Schutz vor Raten | solange Zugang besteht | in Betrieb |
 | Passkeys (öffentlicher Schlüssel, Name, Zeitpunkte), TOTP-Geheimnis (verschlüsselt) | `passkeys`, `totp` | lokale Konten | zweiter Faktor | solange Zugang besteht oder bis zum Zurücksetzen | in Betrieb |

@@ -142,6 +142,12 @@ Rollen werden je Bereich vergeben. Personen mit Firmenkonto erhalten sie über G
 - „Passwort vergessen“: In v1 setzt die IT den Zugang zurück („Zugang zurücksetzen“: Passwort, Passkeys, TOTP und Sitzungen werden gelöscht, neuer Link zum Einrichten).
 - Felder mit `autocomplete` (`username`, `current-password`, `one-time-code`), Einfügen erlaubt (WCAG 3.3.8).
 
+### 5.2a Konten löschen und aufräumen
+- **Löschen von Hand** (nur Verwaltung): auf der Seite eines Kontos („Konto löschen“) oder in der Liste per Auswahl und „Auswahl löschen“, immer mit Bestätigung. Mit dem Konto gehen Rollen, Sitzungen (sofort abgemeldet), Passwort, Passkeys, TOTP und offene Einladungen; das Protokoll behält Name und Aktionen (Eintrag `benutzer · geloescht`). Nie das eigene Konto, nie das letzte aktive Konto mit der Rolle Verwaltung (IT) – auch nicht mehrere auf einmal; diese Konten haben weder Knopf noch Auswahlfeld, die Seite nennt den Grund.
+- **Firmenkonto noch in einer SSO-Gruppe:** Hinweis auf der Seite und im Dialog, dass das Konto bei der nächsten Anmeldung neu entsteht; der Knopf heißt dann „Konto trotzdem löschen“. Entzug des Zugangs geschieht beim Identity Provider (Gruppe), Löschen räumt nur die App auf.
+- **Automatisch aufräumen:** Karte auf Verwaltung › Benutzer mit Schalter und Tagen (30–730, Vorgabe aus und 90 Tage). Ist es eingeschaltet, löscht der nächtliche Auftrag `benutzer.aufraeumen` (4:35 Uhr) Firmenkonten ohne Rolle, die sich so lange nicht angemeldet haben (nie angemeldet: ab dem Anlegen); lokale Konten und Konten mit Rolle bleiben. Betroffene Konten tragen in der Liste „Wird aufgeräumt“, die Karte nennt ihre Zahl; jeder gelöschte Eintrag steht im Protokoll (`benutzer · aufgeraeumt`), die Einstellung auch (vorher/nachher).
+- **Filter der Liste:** Alle · Ohne Rolle · Länger als *Tage* nicht angemeldet, jeweils mit Anzahl.
+
 ### 5.3 Sitzungen
 - Sitzungs-Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, serverseitig gespeichert (nur der Hash des Tokens).
 - Gültig bis 30 Minuten ohne Aktivität, höchstens 8 Stunden (Entscheidung 12/2026).
@@ -530,6 +536,7 @@ Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, d
 | `anmeldung.aufraeumen` (abgelaufene Sitzungen und Anmeldevorgänge) | stündlich |
 | `fokus.aufraeumen` (einzelne Fokus-Folien ohne Termine, nach 14 Tagen) | täglich 4:20 Uhr |
 | `dateien.aufraeumen` (Dateien ohne Medium nach einem Tag, Reste abgebrochener Uploads) | täglich |
+| `benutzer.aufraeumen` (Firmenkonten ohne Rolle nach der eingestellten Frist, nur wenn eingeschaltet) | täglich 4:35 Uhr |
 
 ### 15.4 Monitoring
 Prometheus-Endpunkt mit: Player je Status, letzter Heartbeat, Temperatur, Speicher; Alter des letzten erfolgreichen API-Abrufs; Länge der Job-Warteschlange; letzte Sicherung und Kopie außer Haus; Ablaufdatum von Gateway-, Manifest- und Zwischen-CA-Zertifikat. Alarme regelt das Monitoring.
