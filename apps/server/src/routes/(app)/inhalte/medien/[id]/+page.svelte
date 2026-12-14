@@ -431,7 +431,7 @@
           {#each data.verwendung as v (`${v.art}-${v.id}`)}
             <li>
               <span class="art-chip">{VERWENDUNG_ART[v.art].text}</span>
-              <a href={`${VERWENDUNG_ART[v.art].pfad}/${v.id}`}>{v.name}</a>
+              <a class="sg-link--objekt" href={`${VERWENDUNG_ART[v.art].pfad}/${v.id}`}>{v.name}</a>
               <span class="sg-meta">{v.stelle}</span>
             </li>
           {/each}

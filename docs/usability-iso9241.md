@@ -199,3 +199,8 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Selbstbeschreibungsfähigkeit:** Die Karte beginnt mit der Aufgabe („Bei Infobildschirme anmelden“) und dem Hauptweg; Hinweise ohne Fachbegriffe („Firmenkonto“ statt „Identity Provider“).
 - **Erwartungskonformität:** Das lokale Konto steht nach „oder“ mit dem Zweck („Für eingeladene Partner und den Notzugang der IT“), nicht unter dem Namen eines Bereichs.
 
+## 0.93.0 – Links (14.12.2026)
+
+- **Selbstbeschreibungsfähigkeit:** Jede Art von Link sieht gleich aus: Namen fett, „Mehr“ mit ›, Aktionen als Knopf mit Icon und Verb.
+- **Erwartungskonformität:** Unterstrichen ist nur noch, was mitten im Satz steht; Tabellen und Karten wirken ruhiger.
+

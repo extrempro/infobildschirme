@@ -146,7 +146,9 @@
     </ul>
     {#if data.aufmerksamkeit.length > 5}
       <p class="sg-meta">
-        <a href="?filter=hinweise">Alle {data.aufmerksamkeit.length} mit Hinweisen anzeigen</a>
+        <a class="sg-link--mehr" href="?filter=hinweise">
+          Alle {data.aufmerksamkeit.length} mit Hinweisen anzeigen
+        </a>
       </p>
     {/if}
   </section>
@@ -221,7 +223,7 @@
                   />
                 </td>
                 <th scope="row">
-                  <a href={`/bildschirme/${p.id}/diagnose`}>{p.name}</a>
+                  <a class="sg-link--objekt" href={`/bildschirme/${p.id}/diagnose`}>{p.name}</a>
                   <span class="sg-meta block">{p.kuerzel} · {p.standort}</span>
                 </th>
                 <td data-label="Zustand">

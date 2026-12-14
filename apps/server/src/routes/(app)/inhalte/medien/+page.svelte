@@ -733,7 +733,9 @@
             />
           </label>
         </div>
-        <a class="name" href={`/inhalte/medien/${m.id}`} data-karten-link>{m.name}</a>
+        <a class="name sg-link--objekt" href={`/inhalte/medien/${m.id}`} data-karten-link>
+          {m.name}
+        </a>
         <span class="sg-meta">
           {m.kuerzel} · {groesseText(m.groesse)}{data.bereiche.length > 1 ? ` · ${m.bereich}` : ''}
         </span>
@@ -780,7 +782,7 @@
                   <span class="platzhalter klein" aria-hidden="true"></span>
                 {/if}
                 <span>
-                  <a href={`/inhalte/medien/${m.id}`}>{m.name}</a>
+                  <a class="sg-link--objekt" href={`/inhalte/medien/${m.id}`}>{m.name}</a>
                   <span class="sg-meta block">
                     {m.kuerzel} ·
                     <span class={`sg-kind ${ART_KLASSE[m.art]}`}>{ART_TEXT[m.art]}</span>

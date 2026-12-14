@@ -96,7 +96,7 @@
         <span class="sg-stat__value" data-testid="zahl-online">
           {zahl(u.zahlen.online ?? 0)} von {zahl(u.zahlen.gesamt)}
         </span>
-        <a class="sg-stat__hint" href="/bildschirme/flotte">
+        <a class="sg-stat__hint sg-link--mehr" href="/bildschirme/flotte">
           {u.zahlen.offline ?? 0} offline, {u.zahlen.warnung ?? 0} mit Warnung
         </a>
       </li>
@@ -106,24 +106,24 @@
       <span class="sg-stat__value" data-testid="zahl-luecken">{zahl(u.zahlen.luecken.anzahl)}</span>
       {#if u.zahlen.luecken.erste}
         {@const l = u.zahlen.luecken.erste}
-        <a class="sg-stat__hint sg-stat__hint--warn" href={`/zeitplaene/${l.id}`}>
+        <a class="sg-stat__hint sg-stat__hint--warn sg-link--mehr" href={`/zeitplaene/${l.id}`}>
           {l.gruppe}: {l.ab}{u.zahlen.luecken.anzahl > 1
             ? ` · +${u.zahlen.luecken.anzahl - 1} weitere`
             : ''}
         </a>
       {:else}
-        <a class="sg-stat__hint" href="/zeitplaene">Alles geplant</a>
+        <a class="sg-stat__hint sg-link--mehr" href="/zeitplaene">Alles geplant</a>
       {/if}
     </li>
     <li class="sg-stat">
       <span class="sg-stat__label">Kampagnen aktiv</span>
       <span class="sg-stat__value" data-testid="zahl-kampagnen">{zahl(u.zahlen.kampagnen)}</span>
-      <a class="sg-stat__hint" href="/inhalte/kampagnen">Kampagnen</a>
+      <a class="sg-stat__hint sg-link--mehr" href="/inhalte/kampagnen">Kampagnen</a>
     </li>
     <li class="sg-stat">
       <span class="sg-stat__label">Folien im Umlauf</span>
       <span class="sg-stat__value" data-testid="zahl-folien">{zahl(u.zahlen.folien)}</span>
-      <a class="sg-stat__hint" href="/inhalte/playlists">
+      <a class="sg-stat__hint sg-link--mehr" href="/inhalte/playlists">
         in {zahl(u.zahlen.playlists)}
         {u.zahlen.playlists === 1 ? 'Playlist' : 'Playlists'}
       </a>
@@ -215,7 +215,7 @@
       <section class="karte" aria-labelledby="heute-titel">
         <div class="kopf">
           <h2 id="heute-titel">Heute je Gruppe</h2>
-          <a href={data.it ? '/bildschirme?ansicht=wand' : '/zeitplaene'}>
+          <a class="sg-link--mehr" href={data.it ? '/bildschirme?ansicht=wand' : '/zeitplaene'}>
             {data.it ? 'Wand öffnen' : 'Zeitpläne'}
           </a>
         </div>
@@ -227,7 +227,7 @@
           </div>
           {#each u.gruppen as g (g.id)}
             <div class="zeile" data-testid="gruppe-heute">
-              <a class="name" href={`/zeitplaene/${g.id}`}>{g.name}</a>
+              <a class="name sg-link--objekt" href={`/zeitplaene/${g.id}`}>{g.name}</a>
               <div class="balken" aria-hidden="true">
                 {#each g.leiste.stuecke as st (st.links)}
                   <span
@@ -277,7 +277,9 @@
         </div>
         {#if u.weitereGruppen > 0}
           <p class="sg-meta mehr">
-            <a href="/zeitplaene">Alle Gruppen ({zahl(u.gruppen.length + u.weitereGruppen)})</a>
+            <a class="sg-link--mehr" href="/zeitplaene">
+              Alle Gruppen ({zahl(u.gruppen.length + u.weitereGruppen)})
+            </a>
           </p>
         {/if}
         <ul class="legende" aria-hidden="true">
@@ -304,7 +306,7 @@
         <section class="karte" aria-labelledby="kampagnen-titel">
           <div class="kopf">
             <h2 id="kampagnen-titel">Kampagnen</h2>
-            <a href="/inhalte/kampagnen">Alle</a>
+            <a class="sg-link--mehr" href="/inhalte/kampagnen">Alle</a>
           </div>
           {#if u.kampagnen.length === 0 && u.geplant.length === 0}
             <p class="sg-meta">Gerade läuft keine Kampagne.</p>
@@ -312,7 +314,7 @@
             <ul class="liste kampagnen" data-testid="kampagnen">
               {#each u.kampagnen as k (k.id)}
                 <li>
-                  <a href={`/inhalte/kampagnen/${k.id}`}>{k.titel}</a>
+                  <a class="sg-link--objekt" href={`/inhalte/kampagnen/${k.id}`}>{k.titel}</a>
                   <small>
                     {gruppenText(k.gruppen)} · {k.ende
                       ? `bis ${kurz(k.ende)}`
@@ -323,7 +325,7 @@
               {#each u.geplant as k (k.id)}
                 <li>
                   <span class="sg-chip sg-chip--idle">Geplant</span>
-                  <a href={`/inhalte/kampagnen/${k.id}`}>{k.titel}</a>
+                  <a class="sg-link--objekt" href={`/inhalte/kampagnen/${k.id}`}>{k.titel}</a>
                   <small>startet am {kurz(k.start)}</small>
                 </li>
               {/each}
@@ -367,7 +369,7 @@
                         : 'Keine'}
                 </span>
                 <p>
-                  <a href="/verwaltung/sicherung">Datensicherung</a>
+                  <a class="sg-link--objekt" href="/verwaltung/sicherung">Datensicherung</a>
                   <small>
                     {s.sicherung ? datumZeit(s.sicherung.zeit) : 'noch keine Sicherung'}
                   </small>

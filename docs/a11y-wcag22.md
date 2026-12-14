@@ -103,6 +103,8 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 | Hilfe | Hilfe an gleicher Stelle (3.2.6) | ❌ | Handbuch in der App folgt |
 | Lighthouse | Barrierefreiheit ≥ 95 | ❌ | Lighthouse CI noch nicht eingerichtet |
 
+
+- **Links (0.93.0, 1.4.1 / 2.4.7):** Links im Fließtext bleiben unterstrichen. Namen in Tabellen, Karten und Kacheln sind fett und stehen in ihrer Zeile oder Karte (Kontext); Linie bei Maus und bei Tastaturfokus zusätzlich zum Fokusring. „Mehr“-Links haben das Zeichen › (für Screenreader stumm, `content: '›' / ''`).
 ## Übergreifend
 
 | Thema | Nachweis | Umsetzung |

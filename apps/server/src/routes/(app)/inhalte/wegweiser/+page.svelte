@@ -50,7 +50,7 @@
         {#each data.wegweiser as w (w.id)}
           <tr>
             <th scope="row">
-              <a href={`/inhalte/wegweiser/${w.id}`}>{w.name}</a>
+              <a class="sg-link--objekt" href={`/inhalte/wegweiser/${w.id}`}>{w.name}</a>
               <span class="sg-meta block">{w.kuerzel}</span>
             </th>
             <td data-label="Aufbau">

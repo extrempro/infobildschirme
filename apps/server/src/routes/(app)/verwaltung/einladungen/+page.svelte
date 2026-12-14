@@ -124,7 +124,9 @@
         {#each data.einladungen as e (e.id)}
           <tr>
             <th scope="row">
-              <a href={`/verwaltung/benutzer/${e.benutzerId}`}>{e.anzeigename}</a>
+              <a class="sg-link--objekt" href={`/verwaltung/benutzer/${e.benutzerId}`}>
+                {e.anzeigename}
+              </a>
               <span class="sg-meta block">{e.email}</span>
             </th>
             <td data-label="Art">{e.art === 'neu' ? 'Einladung' : 'Zurücksetzen'}</td>

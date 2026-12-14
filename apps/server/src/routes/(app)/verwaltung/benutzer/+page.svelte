@@ -43,7 +43,7 @@
         {#each data.benutzer as b (b.id)}
           <tr>
             <th scope="row">
-              <a href={`/verwaltung/benutzer/${b.id}`}>{b.anzeigename}</a>
+              <a class="sg-link--objekt" href={`/verwaltung/benutzer/${b.id}`}>{b.anzeigename}</a>
               {#if b.email}<span class="sg-meta block">{b.email}</span>{/if}
             </th>
             <td data-label="Konto">{b.art === 'sso' ? 'Firmenkonto' : 'Lokal'}</td>

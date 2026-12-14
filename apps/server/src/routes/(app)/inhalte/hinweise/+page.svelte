@@ -70,7 +70,9 @@
           {@const vorbei = h.bis < data.heute}
           <li>
             <span class="inhalt">
-              <a href={`/inhalte/hinweise/${h.id}`}><strong>{h.titel}</strong></a>
+              <a class="sg-link--objekt" href={`/inhalte/hinweise/${h.id}`}>
+                <strong>{h.titel}</strong>
+              </a>
               <span class="sg-meta block">
                 {h.symbol ? `${data.symbole[h.symbol]} · ` : ''}{h.text ?? 'ohne Text'}
               </span>

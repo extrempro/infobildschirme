@@ -105,7 +105,9 @@
         <button class="sg-btn sg-btn--dark voll"><Icon fuer="Bestätigen" /> Bestätigen</button>
       </form>
     {/if}
-    <a class="abbrechen" href="/anmelden?lokal=1">Abbrechen</a>
+    <a class="sg-btn sg-btn--ghost abbrechen" href="/anmelden?lokal=1">
+      <Icon fuer="Abbrechen" />Abbrechen
+    </a>
   {/if}
 </AuthCard>
 
@@ -121,9 +123,5 @@
   }
   .abbrechen {
     align-self: flex-start;
-    min-height: var(--size-touch);
-    display: inline-flex;
-    align-items: center;
-    color: var(--accent);
   }
 </style>

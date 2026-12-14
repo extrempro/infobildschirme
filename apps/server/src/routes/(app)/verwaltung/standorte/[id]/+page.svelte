@@ -130,7 +130,7 @@
                     : auswahl.filter((x) => x !== b.id))}
               />
               <span class="name">
-                <a href={`/bildschirme/${b.id}`}>{b.name}</a>
+                <a class="sg-link--objekt" href={`/bildschirme/${b.id}`}>{b.name}</a>
                 <span class="sg-meta">{b.kuerzel}</span>
               </span>
               <Format art={b.ausrichtung} />
@@ -194,7 +194,7 @@
           {#each s.pflege as x (x.id)}
             <li>
               {#if x.art === 'benutzer'}
-                <a href={`/verwaltung/benutzer/${x.id}`}>{x.name}</a>
+                <a class="sg-link--objekt" href={`/verwaltung/benutzer/${x.id}`}>{x.name}</a>
                 <span class="sg-meta">Person</span>
               {:else}
                 <span>{x.name}</span><span class="sg-meta">SSO-Gruppe</span>

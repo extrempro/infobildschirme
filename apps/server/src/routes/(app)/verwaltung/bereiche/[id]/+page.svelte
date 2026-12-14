@@ -143,7 +143,11 @@
           {/each}
         </ul>
       {/if}
-      <p><a href="/verwaltung/gruppen">SSO-Gruppen verwalten</a></p>
+      <p>
+        <a class="sg-btn sg-btn--secondary" href="/verwaltung/gruppen">
+          <Icon fuer="SSO-Gruppen verwalten" />SSO-Gruppen verwalten
+        </a>
+      </p>
     </section>
     <section class="karte" aria-labelledby="bildschirme-titel">
       <h2 id="bildschirme-titel">Bildschirme</h2>
@@ -156,7 +160,11 @@
         Ein Bildschirm gehört über seine Gruppe zu genau einem Bereich. Andere Bereiche können ihn
         mitnutzen (auf der Seite des Bildschirms).
       </p>
-      <p><a href="/bildschirme/gruppen">Gruppen</a></p>
+      <p>
+        <a class="sg-btn sg-btn--secondary" href="/bildschirme/gruppen">
+          <Icon fuer="Gruppen öffnen" />Gruppen öffnen
+        </a>
+      </p>
     </section>
     <section class="karte" aria-labelledby="stand-titel">
       <h2 id="stand-titel">Archivieren oder löschen</h2>

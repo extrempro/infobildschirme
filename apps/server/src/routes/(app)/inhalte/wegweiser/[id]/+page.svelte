@@ -544,7 +544,7 @@
           {x.name}
           {#if x.abweichungen > 0}
             <span class="sg-chip sg-chip--warn">{x.abweichungen} abweichend</span>
-            <a href={link(x.id)}>Abweichungen ansehen</a>
+            <a class="sg-link--mehr" href={link(x.id)}>Abweichungen ansehen</a>
           {:else}
             <span class="sg-chip sg-chip--ok">wie alle</span>
           {/if}

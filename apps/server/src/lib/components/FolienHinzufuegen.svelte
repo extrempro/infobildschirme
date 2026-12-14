@@ -164,8 +164,11 @@
 
   <div hidden={art !== 'medien'}>
     {#if medien.length === 0}
-      <p class="sg-meta">
-        Noch keine Medien in diesem Bereich. <a href="/inhalte/medien">Medien hochladen</a>
+      <p class="sg-meta leer">
+        Noch keine Medien in diesem Bereich.
+        <a class="sg-btn sg-btn--secondary" href="/inhalte/medien">
+          <Icon fuer="Medien hochladen" />Medien hochladen
+        </a>
       </p>
     {:else if sichtbareMedien.length === 0}
       <p class="sg-meta">Keine Medien zu dieser Suche.</p>
@@ -208,8 +211,11 @@
   {#if seiten}
     <div hidden={art !== 'seiten'}>
       {#if seiten.length === 0}
-        <p class="sg-meta">
-          Noch keine Seiten in diesem Bereich. <a href="/inhalte/seiten/neu">Seite anlegen</a>
+        <p class="sg-meta leer">
+          Noch keine Seiten in diesem Bereich.
+          <a class="sg-btn sg-btn--secondary" href="/inhalte/seiten/neu">
+            <Icon fuer="Seite anlegen" />Seite anlegen
+          </a>
         </p>
       {/if}
       <ul class="kacheln" aria-label="Seiten">
@@ -386,6 +392,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
+    gap: var(--space-2) var(--space-3);
+  }
+  .leer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2) var(--space-3);
   }
 </style>

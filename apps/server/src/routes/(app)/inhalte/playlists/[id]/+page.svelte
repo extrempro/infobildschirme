@@ -449,13 +449,18 @@
               {/if}
               <span class="titel">
                 {#if f.art === 'vorlage' && f.vorlage === 'hinweis'}
-                  <a href={`/inhalte/hinweise/${f.id}`}>{f.medium}</a>
+                  <a class="sg-link--objekt" href={`/inhalte/hinweise/${f.id}`}>{f.medium}</a>
                 {:else if f.art === 'vorlage'}
-                  <a href={`/inhalte/playlists/${p.id}/vorlage?folie=${f.id}`}>{f.medium}</a>
+                  <a
+                    class="sg-link--objekt"
+                    href={`/inhalte/playlists/${p.id}/vorlage?folie=${f.id}`}
+                  >
+                    {f.medium}
+                  </a>
                 {:else if f.art === 'seite'}
-                  <a href={`/inhalte/seiten/${f.seite_id}`}>{f.medium}</a>
+                  <a class="sg-link--objekt" href={`/inhalte/seiten/${f.seite_id}`}>{f.medium}</a>
                 {:else}
-                  <a href={`/inhalte/medien/${f.medium_id}`}>{f.medium}</a>
+                  <a class="sg-link--objekt" href={`/inhalte/medien/${f.medium_id}`}>{f.medium}</a>
                 {/if}
                 <span class="chips">
                   <span class={`sg-kind ${ART_KLASSE[f.art]}`}>{ART_TEXT[f.art]}</span>
@@ -651,7 +656,7 @@
           </select>
           <span class="sg-meta" id="fussleiste-hinweis">
             Steht unter allen Folien und bleibt beim Wechsel stehen.
-            <a href="/inhalte/fussleisten">Fußleisten verwalten</a>
+            <a class="sg-link--mehr" href="/inhalte/fussleisten">Fußleisten verwalten</a>
           </span>
         </div>
         {#if data.funktionen.includes('hinweise')}

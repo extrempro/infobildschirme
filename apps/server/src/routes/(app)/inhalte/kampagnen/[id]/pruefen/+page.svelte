@@ -95,7 +95,9 @@
             <strong>{SCHWERE[h.schwere][1]}:</strong>
             {h.text}
             {#if h.schritt !== null && k.status !== 'beendet'}
-              <a href={`/inhalte/kampagnen/${k.id}${SCHRITT[h.schritt]}`}>Ändern</a>
+              <a class="sg-link--mehr" href={`/inhalte/kampagnen/${k.id}${SCHRITT[h.schritt]}`}>
+                Ändern
+              </a>
             {/if}
           </span>
         </li>

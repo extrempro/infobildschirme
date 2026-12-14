@@ -330,8 +330,9 @@
         {/if}
         {#if data.playlists.length === 0}
           <p>
-            In diesem Bereich gibt es noch keine Playlist. <a href="/inhalte/playlists/neu">
-              Playlist anlegen
+            In diesem Bereich gibt es noch keine Playlist.
+            <a class="sg-btn sg-btn--secondary" href="/inhalte/playlists/neu">
+              <Icon fuer="Playlist anlegen" />Playlist anlegen
             </a>
           </p>
         {:else}
