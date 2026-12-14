@@ -11,4 +11,8 @@ enable infobildschirme-startstatus-netz.service
 enable infobildschirme-hostname.service
 enable unattended-upgrades.service
 disable getty@tty1.service
+# Notfall-Konsole (Strg+Alt+F9): Anmeldung als root mit dem Wartungspasswort aus
+# lokal/bau.conf (WARTUNG_PASSWORT_HASH); ohne Hash bleibt root gesperrt.
+enable getty@.service tty9
+enable infobildschirme-bootmenue.service
 enable infobildschirme-gesund.service

@@ -1,0 +1,26 @@
+# Bootmenü sichern (Spec 3.3): Die Startpartition bekommt bei jedem Start die loader.conf
+# aus dem Agent (Menü verborgen, „editor no“). Sonst könnte jemand mit Tastatur am Gerät
+# beim Start die Kernel-Kommandozeile ändern (z. B. systemd.debug-shell=1) und hätte eine
+# Root-Shell ohne Passwort. Neue Geräte bringen die Datei schon aus dem Image mit; dieser
+# Dienst holt Geräte nach, die vorher installiert wurden, und stellt eine geänderte Datei wieder her.
+[Unit]
+Description=Infobildschirme: Bootmenü sichern
+ConditionPathExists=/sys/firmware/efi/efivars
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/infobildschirme-agent bootmenue-sichern
+RuntimeDirectory=infobildschirme-bootmenue
+RuntimeDirectoryMode=0700
+TimeoutStartSec=2min
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectHome=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

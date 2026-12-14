@@ -924,3 +924,11 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Höchstens 3 gleichzeitig je Ort;** im Band wechseln sie alle 8 Sekunden (ein Schnitt, keine Bewegung).
 - **Vorlagen** pflegt die Redaktion (höchstens 12 je Bereich).
 - **Freigabe je Gruppe:** Die Redaktion schaltet auf der Zeitplan-Seite frei, ob das Personal dort Hinweise zeigen darf; sie selbst darf in jeder Gruppe ihres Bereichs. Die Rolle bleibt je Bereich (Gruppen gehören zu einem Bereich), nicht je Standort.
+
+## 2026-12 – Notfall-Konsole absichern, Stufe 1 (0.100.0)
+
+- **Bootmenü gesperrt:** `editor no` statt offener Kernel-Kommandozeile; damit gibt es keine Root-Shell ohne Passwort mehr per `systemd.debug-shell=1`.
+- **Notfall-Konsole auf tty9 mit Wartungspasswort** statt Debug-Shell: ein gemeinsames Passwort für alle Player (Hash in den lokalen Bau-Einstellungen, Passwort im Tresor); ein Passwort je Gerät wäre sicherer, im Alltag aber umständlich (abgestimmt: Empfehlung übernommen). Ohne Hash bleibt root gesperrt.
+- **Bestehende Geräte** bekommen die Sperre per Dienst beim Start, nicht erst mit dem übernächsten Update (der einspielende Agent ist noch der alte).
+- **Grenzen:** Ohne Firmware-Passwort und USB-Sperre (Stufe 2, je Gerät) kann jemand von einem eigenen Stick starten und die Datenpartition lesen – auch den Geräteschlüssel, der bis zur TPM-Anbindung als Datei in `/var` liegt. Secure Boot und Verschlüsselung (Stufe 3) folgen gesondert. Unabhängig davon empfohlen: Player-Geräte im VPN nur zu Gateway und Server lassen.
+

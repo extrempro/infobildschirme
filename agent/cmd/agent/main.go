@@ -41,12 +41,16 @@ import (
 	"github.com/extrempro/infobildschirme/agent/internal/prozesse"
 	"github.com/extrempro/infobildschirme/agent/internal/store"
 	"github.com/extrempro/infobildschirme/agent/internal/syncer"
+	"github.com/extrempro/infobildschirme/agent/internal/update"
 	"github.com/extrempro/infobildschirme/agent/internal/version"
 )
 
 func main() {
 	if len(os.Args) > 1 && (os.Args[1] == "update-pruefen" || os.Args[1] == "update-einspielen") {
 		os.Exit(updateCommand(os.Args[1], os.Args[2:], os.Stdout, os.Stderr))
+	}
+	if len(os.Args) == 2 && os.Args[1] == "bootmenue-sichern" {
+		os.Exit(bootmenueCommand(update.Standard(bootmenueRunDir), os.Stdout, os.Stderr))
 	}
 	showVersion := flag.Bool("version", false, "Version ausgeben und beenden")
 	flag.Parse()
