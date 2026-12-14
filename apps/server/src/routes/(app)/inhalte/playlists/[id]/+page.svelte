@@ -574,49 +574,6 @@
   </section>
 
   <aside class="seitlich">
-    <section class="karte" aria-labelledby="vorschau-titel">
-      <h2 id="vorschau-titel">So läuft sie</h2>
-      {#if liste.length > 0}
-        <div class={`vorschau vorschau--${vorschauFormat}`}>
-          <LiveVorschau
-            id={p.id}
-            ausrichtung={vorschauFormat}
-            name={`Playlist ${p.name}, ${vorschauFormat}`}
-            quelle="playlist"
-          />
-        </div>
-        <p class="sg-meta">Zeigt den gespeicherten Stand mit Fußleiste.</p>
-      {:else}
-        <p class="sg-meta">Noch keine Folien.</p>
-      {/if}
-    </section>
-
-    <section class="karte" aria-labelledby="zeitplan-titel">
-      <h2 id="zeitplan-titel">Läuft auf</h2>
-      {#if p.eintraege.length === 0}
-        <p class="sg-meta">Noch keiner Gruppe zugewiesen (Entwurf).</p>
-      {:else}
-        <ul class="laeuft">
-          {#each p.eintraege as e (e.id)}
-            <li><strong>{e.gruppe}</strong> <span class="sg-meta">{eintragText(e)}</span></li>
-          {/each}
-        </ul>
-      {/if}
-      {#if data.mitnutzung.length > 0}
-        <h3>Auch auf Bildschirmen anderer Bereiche</h3>
-        <ul class="laeuft">
-          {#each data.mitnutzung as m, i (i)}
-            <li><strong>{m.bildschirm}</strong> <span class="sg-meta">{m.text}</span></li>
-          {/each}
-        </ul>
-      {/if}
-      <div class="knoepfe">
-        <a class="sg-btn sg-btn--secondary" href={`/zeitplaene?playlist=${p.id}`}>
-          <Icon fuer="Im Zeitplan zuweisen" />Im Zeitplan zuweisen
-        </a>
-      </div>
-    </section>
-
     <section class="karte" aria-labelledby="einstellungen-titel">
       <h2 id="einstellungen-titel">Einstellungen</h2>
       <form
@@ -694,6 +651,48 @@
           />
         </div>
       {/if}
+    </section>
+    <section class="karte" aria-labelledby="vorschau-titel">
+      <h2 id="vorschau-titel">So läuft sie</h2>
+      {#if liste.length > 0}
+        <div class={`vorschau vorschau--${vorschauFormat}`}>
+          <LiveVorschau
+            id={p.id}
+            ausrichtung={vorschauFormat}
+            name={`Playlist ${p.name}, ${vorschauFormat}`}
+            quelle="playlist"
+          />
+        </div>
+        <p class="sg-meta">Zeigt den gespeicherten Stand mit Fußleiste.</p>
+      {:else}
+        <p class="sg-meta">Noch keine Folien.</p>
+      {/if}
+    </section>
+
+    <section class="karte" aria-labelledby="zeitplan-titel">
+      <h2 id="zeitplan-titel">Läuft auf</h2>
+      {#if p.eintraege.length === 0}
+        <p class="sg-meta">Noch keiner Gruppe zugewiesen (Entwurf).</p>
+      {:else}
+        <ul class="laeuft">
+          {#each p.eintraege as e (e.id)}
+            <li><strong>{e.gruppe}</strong> <span class="sg-meta">{eintragText(e)}</span></li>
+          {/each}
+        </ul>
+      {/if}
+      {#if data.mitnutzung.length > 0}
+        <h3>Auch auf Bildschirmen anderer Bereiche</h3>
+        <ul class="laeuft">
+          {#each data.mitnutzung as m, i (i)}
+            <li><strong>{m.bildschirm}</strong> <span class="sg-meta">{m.text}</span></li>
+          {/each}
+        </ul>
+      {/if}
+      <div class="knoepfe">
+        <a class="sg-btn sg-btn--secondary" href={`/zeitplaene?playlist=${p.id}`}>
+          <Icon fuer="Im Zeitplan zuweisen" />Im Zeitplan zuweisen
+        </a>
+      </div>
     </section>
   </aside>
 </div>
