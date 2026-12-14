@@ -297,6 +297,31 @@ test.describe('Seiten', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
+  test('Woche in der Seitenspalte: der Kartenstatus bricht um statt abgeschnitten', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung, [
+      seite(8, 'seite', [
+        { art: 'medium', medium: 'bild', datei: beispiel(ausrichtung).manifest.dateien[0]!.sha256 },
+        { art: 'baustein', baustein: 'woche', woche: 'diese' },
+      ]),
+    ]);
+    m.spielplan!.produktionen[0]!.titel = 'Führung durch das Haus am Vormittag';
+    m.spielplan!.termine[0] = {
+      ...m.spielplan!.termine[0]!,
+      hinweis: null,
+      kartenstatus: 'Ausverkauft',
+    };
+    await starten(page, z, m);
+    const w = page.getByTestId('baustein-woche');
+    const notiz = w.getByText('Ausverkauft').first();
+    await expect(notiz).toBeVisible();
+    const rahmen = (await w.boundingBox())!;
+    const n = (await notiz.boundingBox())!;
+    expect(n.x + n.width).toBeLessThanOrEqual(rahmen.x + rahmen.width + 0.5);
+  });
+
   test('Ausrichtung von Text (0.86.0)', async ({ page }) => {
     const z = await agent(page, ausrichtung);
     await starten(

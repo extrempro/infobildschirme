@@ -1,7 +1,7 @@
 {
   "name": "infobildschirme",
   "private": true,
-  "version": "0.92.2",
+  "version": "0.92.3",
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@10.28.0",

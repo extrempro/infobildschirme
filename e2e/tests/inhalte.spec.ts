@@ -197,9 +197,27 @@ test.describe('Inhalte und Zeitpläne', () => {
     await leiste.getByRole('button', { name: 'Speichern' }).click();
     await expect(leiste).toHaveCount(0);
 
+    // A cancelled confirmation is no unsaved change: after changing the selection,
+    // leaving does not ask
+    const hier = page.url();
+    const auswahl = page.getByRole('toolbar', { name: 'Auswahl' });
+    await page.getByRole('checkbox', { name: `Folie 2 „${b}“ auswählen` }).check();
+    await auswahl.getByRole('button', { name: 'Entfernen' }).click();
+    await page
+      .getByRole('dialog', { name: 'Folie entfernen?' })
+      .getByRole('button', { name: 'Abbrechen' })
+      .click();
+    await page.getByRole('checkbox', { name: `Folie 1 „${a}“ auswählen` }).check();
+    await page
+      .getByRole('navigation', { name: 'Pfad' })
+      .getByRole('link', { name: 'Playlists' })
+      .click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Playlists' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Seite verlassen?' })).toHaveCount(0);
+    await page.goto(hier);
+
     // Removing over the selection asks first
     await page.getByRole('checkbox', { name: `Folie 2 „${b}“ auswählen` }).check();
-    const auswahl = page.getByRole('toolbar', { name: 'Auswahl' });
     await auswahl.getByRole('button', { name: 'Entfernen' }).click();
     await page
       .getByRole('dialog', { name: 'Folie entfernen?' })
