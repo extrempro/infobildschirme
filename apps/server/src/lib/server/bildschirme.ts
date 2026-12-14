@@ -280,11 +280,13 @@ export interface GruppeZeile {
   bildschirme: number;
   /** Short note for the group list and page. */
   beschreibung: string | null;
+  /** Screens start at different slides (spec 9.1). */
+  versetzt: boolean;
 }
 
 export async function listGruppenMitAnzahl(c: PoolClient): Promise<GruppeZeile[]> {
   const { rows } = await c.query<GruppeZeile>(
-    `SELECT g.id, g.name, g.bereich_id, g.beschreibung,
+    `SELECT g.id, g.name, g.bereich_id, g.beschreibung, g.versetzt,
             (SELECT count(*)::int FROM bildschirme b WHERE b.gruppe_id = g.id AND b.ausgemustert_am IS NULL) AS bildschirme
        FROM gruppen g ORDER BY lower(g.name)`,
   );

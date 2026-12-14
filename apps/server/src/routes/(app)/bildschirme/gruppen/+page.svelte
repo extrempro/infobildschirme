@@ -119,7 +119,10 @@
   <ul class="karten">
     {#each gezeigt as g (g.id)}
       <li class="karte gruppe">
-        <h2><a class="sg-link--objekt" href={`/bildschirme/gruppen/${g.id}`}>{g.name}</a></h2>
+        <h2>
+          <a class="sg-link--objekt" href={`/bildschirme/gruppen/${g.id}`}>{g.name}</a>
+          {#if g.versetzt}<span class="sg-chip sg-chip--plan">Versetzt</span>{/if}
+        </h2>
         <p class="sg-meta">
           {g.bereich} · {bildschirmeText(g.bildschirme)}{g.beschreibung
             ? ` · ${g.beschreibung}`

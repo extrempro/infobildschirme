@@ -417,6 +417,11 @@ export const manifestSchema = z
        * `ausrichtung`.
        */
       drehung: z.union([z.literal(90), z.literal(180), z.literal(270)]).optional(),
+      /**
+       * Only in a group that plays offset: position of the screen in the group (from 0). The
+       * player aligns the slides to the clock and starts this many slides further on.
+       */
+      versatz: z.int().min(0).max(199).optional(),
     }),
     abschaltzeit: abschaltzeitSchema.nullable(),
     /** Active emergency; only present while one applies to this screen. */

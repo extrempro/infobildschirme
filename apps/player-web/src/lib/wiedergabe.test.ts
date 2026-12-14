@@ -2,6 +2,7 @@ import type { Manifest } from '@infobildschirme/manifest';
 import { describe, expect, it } from 'vitest';
 import {
   anzeigeFuer,
+  versetzterStart,
   codeGruppen,
   datumLang,
   logoQuelle,
@@ -171,5 +172,27 @@ describe('mitGaesten', () => {
     expect(p.folien.map((f) => f.id.slice(-3))).toEqual(['601', '602', '701', '603', '604', '701']);
     // outside the window: unchanged, same object
     expect(mitGaesten(eigene, m, new Date('2027-01-13T17:00:00Z'), 'Europe/Berlin')).toBe(eigene);
+  });
+});
+
+describe('versetzterStart', () => {
+  const dauern = [10_000, 10_000, 10_000];
+  it('richtet sich nach der Uhr und versetzt um die Position in der Gruppe', () => {
+    expect(versetzterStart(dauern, 0, 0)).toEqual({ index: 0, restMs: 10_000 });
+    expect(versetzterStart(dauern, 1, 0)).toEqual({ index: 1, restMs: 10_000 });
+    expect(versetzterStart(dauern, 2, 4_000)).toEqual({ index: 2, restMs: 6_000 });
+    expect(versetzterStart(dauern, 0, 25_000)).toEqual({ index: 2, restMs: 5_000 });
+    expect(versetzterStart(dauern, 1, 25_000)).toEqual({ index: 0, restMs: 5_000 });
+  });
+  it('wiederholt den Zyklus und behandelt mehr Bildschirme als Folien', () => {
+    expect(versetzterStart(dauern, 0, 30_000 * 1000 + 12_000)).toEqual({ index: 1, restMs: 8_000 });
+    expect(versetzterStart(dauern, 4, 0)).toEqual({ index: 1, restMs: 10_000 });
+  });
+  it('rechnet mit verschieden langen Folien', () => {
+    expect(versetzterStart([5_000, 20_000], 0, 6_000)).toEqual({ index: 1, restMs: 19_000 });
+    expect(versetzterStart([5_000, 20_000], 1, 6_000)).toEqual({ index: 0, restMs: 19_000 });
+  });
+  it('leere Playlist', () => {
+    expect(versetzterStart([], 1, 0)).toEqual({ index: 0, restMs: 0 });
   });
 });

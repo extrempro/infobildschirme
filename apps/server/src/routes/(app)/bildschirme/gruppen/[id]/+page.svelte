@@ -212,6 +212,20 @@
   <p class="sg-meta">Ändern im Zeitplan der Gruppe.</p>
 </section>
 
+<section class="karte abstand" aria-labelledby="wiedergabe-titel">
+  <h2 id="wiedergabe-titel">Wiedergabe</h2>
+  {#if data.wiedergabe.versetzt}
+    <p>
+      <b>Versetzt:</b> Jeder Bildschirm beginnt an einer anderen Folie ({data.wiedergabe.bildschirme
+        .map((b) => b.kuerzel)
+        .join(', ')}).
+    </p>
+  {:else}
+    <p><b>Alle gleich:</b> Jeder Bildschirm spielt die Playlist von vorn.</p>
+  {/if}
+  <p class="sg-meta">Ändern im Zeitplan der Gruppe.</p>
+</section>
+
 <section class="karte abstand" aria-labelledby="zusaetzlich-titel">
   <h2 id="zusaetzlich-titel">Wirkt auf diese Gruppe</h2>
   {#if nichtsZusaetzlich}

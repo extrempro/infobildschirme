@@ -894,3 +894,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Löschen statt Deaktivieren:** Ein gelöschtes Konto ist weg (Rollen, Sitzungen, Anmeldedaten); das Protokoll behält Name und Aktionen. Den Zugang eines Firmenkontos entzieht der Identity Provider; die App räumt nur auf.
 - **Schutz vor Aussperren:** Nie das eigene Konto, nie das letzte aktive Konto mit der Rolle Verwaltung (IT).
 - **Aufräumen nur Firmenkonten ohne Rolle, nur auf Wunsch:** Vorgabe aus, 90 Tage. Lokale Konten (eingeladene Partner, Notzugang) löscht nur die IT von Hand.
+
+## 2026-12 – Gruppe versetzt abspielen (0.95.0)
+
+- **Je Gruppe, nicht je Eintrag:** Eine Gruppe bleibt „ein Zeitplan“; versetzt ist nur der Startpunkt je Bildschirm. Bildschirme mit eigenem Programm bekommen weiter eine eigene Gruppe.
+- **Takt nach der Uhr:** Alle Player rechnen dieselbe Stelle aus der Uhrzeit, ohne Abstimmung untereinander; so bleibt der Versatz auch nach Neustarts. Videos und mehrseitige Spielpläne ordnen sich dem Takt unter.
+- **Redaktion darf umschalten** (wie die Abschaltzeit); die Reihenfolge steht an der Gruppe, nicht an den Bildschirmen, damit dafür kein Recht auf die Bildschirme nötig ist.
+- **Ältere Player** kennen `versatz` nicht und spielen wie bisher alle gleich.

@@ -8,7 +8,7 @@
   import { kampagnenDaten } from '../lib/kampagnen.ts';
   import { fokusDaten, heuteDaten, monatDaten, zeigbar } from '../lib/vorlagen.ts';
   import { jetzt, standbild } from '../lib/uhr.ts';
-  import { medienUrl } from '../lib/wiedergabe.ts';
+  import { medienUrl, versetzterStart } from '../lib/wiedergabe.ts';
   import Hinweis from './vorlagen/Hinweis.svelte';
   import Fokus from './vorlagen/Fokus.svelte';
   import Heute from './vorlagen/Heute.svelte';
@@ -52,7 +52,27 @@
     }
     return null;
   }
-  const start = naechsterZeigbarer(0, true);
+  // Offset group (spec 9.1): slides follow a cycle aligned to the clock, this screen
+  // `versatz` slides further on; every change takes the position from the clock again, so
+  // the screens stay apart even after a restart or a longer slide.
+  // (The component is created anew for every playlist and manifest, see App.svelte.)
+  const versetzt = (): boolean =>
+    manifest.bildschirm.versatz !== undefined && playlist.folien.length > 1;
+  /** Small lead so a change at the end of a slot does not land in the old slot. */
+  const VORLAUF_MS = 100;
+  function takt(vorlauf = 0) {
+    return versetzterStart(
+      playlist.folien.map((f) => f.dauer_ms),
+      manifest.bildschirm.versatz ?? 0,
+      jetzt().getTime() + vorlauf,
+    );
+  }
+  /** First slide that can be shown from the slot the clock gives now. */
+  function ausDemTakt(vorlauf = 0): number | null {
+    const n = playlist.folien.length;
+    return naechsterZeigbarer((takt(vorlauf).index + n - 1) % n);
+  }
+  const start = versetzt() ? ausDemTakt() : naechsterZeigbarer(0, true);
 
   const WECHSEL_MS = 400;
   /** Extra time for a video that never reports its end. */
@@ -98,6 +118,10 @@
     // A single image simply stays; a single video loops by itself. A single template is
     // checked again after its duration (it may have nothing left to show).
     if (einzeln && (folie.art === 'bild' || folie.art === 'video')) return;
+    if (versetzt()) {
+      timer = setTimeout(weiter, takt().restMs);
+      return;
+    }
     timer = setTimeout(
       weiter,
       folie.dauer_ms + (istVideo(folie) && !standbild ? VIDEO_RESERVE_MS : 0),
@@ -112,9 +136,9 @@
     timer = setTimeout(weiter, Math.max(0, n * folie.dauer_ms - (Date.now() - seit)));
   }
 
-  function weiter() {
+  function weiter(ausTakt = versetzt()) {
     if (!aktuell) return;
-    const index = naechsterZeigbarer(aktuell.index);
+    const index = ausTakt ? ausDemTakt(VORLAUF_MS) : naechsterZeigbarer(aktuell.index);
     if (index === null) {
       clearTimeout(timer);
       onleer();
@@ -189,11 +213,12 @@
       onleer();
       return;
     }
-    weiter();
+    weiter(false);
   }
 
   function beendet(nr: number) {
-    if (nr === aktuell?.nr && !einzeln) weiter();
+    // Offset: the clock decides the change, not the end of a video.
+    if (nr === aktuell?.nr && !einzeln && !versetzt()) weiter();
   }
 
   // The component is created anew for every playlist (keyed in App.svelte).

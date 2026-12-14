@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.95.0] – 2026-12-14
+
+### Neu
+
+- **Gruppe versetzt abspielen:** Auf der Zeitplan-Seite einer Gruppe wählt die Redaktion unter „Wiedergabe“ zwischen „Alle gleich“ und „Versetzt“: Jeder Bildschirm beginnt an einer anderen Folie, sodass nebeneinander hängende Bildschirme nicht dasselbe zeigen. Die Reihenfolge der Bildschirme lässt sich ändern. Die Bildschirme wechseln gemeinsam nach der Uhr, auch nach einem Neustart. Die Seite der Gruppe und die Liste der Gruppen zeigen den Stand (Migration 0058; braucht das aktuelle Player-Image).
+
 ## [0.94.2] – 2026-12-14
 
 ### Geändert
