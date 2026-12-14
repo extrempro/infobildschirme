@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.93.3] – 2026-12-14
+
+### Behoben
+
+- **Logo in der Fußleiste zu klein:** Das Logo füllt jetzt 80 % der Leistenhöhe, behält sein Seitenverhältnis und darf so breit werden wie sein Platz (links bündig links, rechts bündig rechts). Bisher griff die Breitengrenze der Rückfall-Anzeige mit, ein rundes Logo wurde gestaucht und ein breiter Schriftzug nur etwa halb so hoch gezeichnet.
+
 ## [0.93.2] – 2026-12-14
 
 ### Geändert

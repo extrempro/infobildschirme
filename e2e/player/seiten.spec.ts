@@ -338,6 +338,38 @@ test.describe('Seiten', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
+  test('Logo in der Fußleiste: 80 % der Höhe, Seitenverhältnis bleibt', async ({ page }) => {
+    for (const breit of [false, true]) {
+      const z = await agent(page, ausrichtung);
+      z.status.logo = true;
+      z.status.logoBreit = breit;
+      const m = manifest(ausrichtung, [
+        seite(11, 'vollbild', [{ art: 'baustein', baustein: 'produktion', produktion: X }]),
+      ]);
+      m.playlists[0]!.fuss = { plaetze: ['logo', 'leer', 'uhr'] };
+      await starten(page, z, m);
+      const fuss = page.getByTestId('fussleiste');
+      const img = fuss.locator('img');
+      await expect(img).toBeVisible();
+      const leiste = (await fuss.boundingBox())!;
+      const l = (await img.boundingBox())!;
+      const [nb, nh] = await img.evaluate((e: HTMLImageElement) => [
+        e.naturalWidth,
+        e.naturalHeight,
+      ]);
+      // tall enough: well over half of the strip
+      expect(l.height).toBeGreaterThan(leiste.height * 0.6);
+      if (!breit) {
+        // a round logo keeps its proportions (before: squeezed to 60 % of its width)
+        expect(Math.abs(l.width / l.height - nb! / nh!)).toBeLessThan(0.02);
+      } else {
+        // a wide word mark uses the place instead of a third of its height
+        expect(l.width).toBeGreaterThan(leiste.width * 0.25);
+      }
+      expect(l.x + l.width).toBeLessThanOrEqual(leiste.x + leiste.width / 2);
+    }
+  });
+
   test('Ausrichtung von Text (0.86.0)', async ({ page }) => {
     const z = await agent(page, ausrichtung);
     await starten(

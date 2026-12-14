@@ -883,3 +883,8 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Paket-Zwischenspeicher** wird mit dem mkosi-Zwischenspeicher nach spätestens 7 Tagen geleert (wuchs sonst ohne Grenze); der nächste Bau dauert dann einmal länger.
 - **Letzte 20 Bau-Aufträge** bleiben in der Datenbank; wer wann gebaut hat, bleibt im Protokoll (`bau_gestartet`, `bau_beendet`). Recht `DELETE` nur für die Rolle des Workers.
 
+
+## 2026-12 – Logo in der Fußleiste (0.93.3)
+
+- **Höhe statt Breite als Maß:** Das Logo füllt 80 % der Leistenhöhe und behält sein Seitenverhältnis; begrenzt wird es nur durch die Breite seines Platzes. Die Grenze von 60 % der Breite gilt nur für die Rückfall-Anzeige.
+- **Durchsichtiger Rand in der Datei** bleibt sichtbar als Abstand; ein automatisches Zuschneiden beim Hochladen ist nicht umgesetzt.
