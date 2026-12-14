@@ -19,7 +19,7 @@ test('Redaktion schaltet eine Gruppe auf versetzt', async ({ page }, info) => {
   const karte = page.getByRole('region', { name: 'Wiedergabe' });
   await expect(karte).toContainText('Alle gleich');
   await karte.getByRole('button', { name: 'Wiedergabe ändern' }).click();
-  await karte.getByRole('radio', { name: /^Versetzt/ }).check();
+  await karte.getByRole('checkbox', { name: /Versetzt abspielen/ }).check();
   await expect(karte).toContainText('Die Gruppe hat noch keine Bildschirme.');
   await expectNoSeriousA11yViolations(page);
 
@@ -37,7 +37,7 @@ test('Redaktion schaltet eine Gruppe auf versetzt', async ({ page }, info) => {
   await expect(karte.getByRole('button', { name: 'Wiedergabe ändern' })).toBeVisible();
   // the choice is kept when opening again
   await karte.getByRole('button', { name: 'Wiedergabe ändern' }).click();
-  await expect(karte.getByRole('radio', { name: /^Versetzt/ })).toBeChecked();
+  await expect(karte.getByRole('checkbox', { name: /Versetzt abspielen/ })).toBeChecked();
   await karte.getByRole('button', { name: 'Abbrechen' }).click();
   await logout(page);
 

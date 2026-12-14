@@ -6,6 +6,7 @@ import {
   retireBildschirm,
   setGruppe,
   setMontage,
+  umbenennen,
 } from '../../src/lib/server/bildschirme.ts';
 import { withContext } from '../../src/lib/server/db/context.ts';
 import { bestandLaden, manifestFuer } from '../../src/lib/server/manifest/bauen.ts';
@@ -69,6 +70,27 @@ describe('Montage', () => {
       ausrichtung: 'hoch',
       drehung: 270,
     });
+  });
+
+  it('Umbenennen: prüft den Namen, schreibt Protokoll, Manifest folgt', async () => {
+    const ctx = { bereiche: [b.bereich_id], voll: true, standorte: [] };
+    await expect(
+      withContext(db.appPool, ctx, (c) => umbenennen(c, b, '  ', it_, null)),
+    ).rejects.toThrow(/Namen/);
+    await expect(
+      withContext(db.appPool, ctx, (c) => umbenennen(c, b, 'x'.repeat(81), it_, null)),
+    ).rejects.toThrow(/zu lang/);
+    await withContext(db.appPool, ctx, (c) => umbenennen(c, b, '  Stele Ost ', it_, null));
+    const a = await db.owner.query<{ details: { vorher: string; nachher: string } }>(
+      "SELECT details FROM audit_log WHERE aktion = 'umbenannt'",
+    );
+    expect(a.rows[0]!.details).toEqual({ vorher: 'Stele', nachher: 'Stele Ost' });
+    const bestand = await bestandLaden(db.jobsPool);
+    const zeile = bestand.bildschirme.find((z) => z.id === b.id)!;
+    expect(manifestFuer(zeile, bestand).bildschirm.name).toBe('Stele Ost');
+    await withContext(db.appPool, ctx, (c) =>
+      umbenennen(c, { ...b, name: 'Stele Ost' }, 'Stele', it_, null),
+    );
   });
 
   it('Gruppe wechseln: auch in einen anderen Bereich, mit Protokoll und neuem Manifest', async () => {

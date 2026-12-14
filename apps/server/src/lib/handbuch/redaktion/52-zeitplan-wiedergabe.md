@@ -9,11 +9,12 @@ Hängen mehrere Bildschirme nebeneinander, wirkt es lebendiger, wenn sie nicht a
 
 ## So geht's
 1. In der Karte **Wiedergabe** „Ändern“ wählen.
-2. „Versetzt“ wählen.
-3. Mit den Pfeilen die Reihenfolge der Bildschirme festlegen – am besten so, wie man an ihnen vorbeigeht.
+2. „Versetzt abspielen“ anhaken. Die Bildschirme beginnen nach ihrem Kürzel: S-01 bei Folie 1, S-02 bei Folie 2 und so weiter.
+3. Nur wenn nötig: „Reihenfolge ändern“ und mit den Pfeilen sortieren – am besten so, wie man an den Bildschirmen vorbeigeht.
 4. „Wiedergabe speichern“.
 
 ## Gut zu wissen
 - Die Bildschirme wechseln gemeinsam nach der Uhr, auch nach einem Neustart.
-- Hat die Playlist weniger Folien als die Gruppe Bildschirme, zeigen manche dieselbe Folie.
+- Hat die Playlist weniger Folien als die Gruppe Bildschirme, zeigen manche dieselbe Folie. Playlists mit nur einer Folie nennt die Karte.
+- „Produktionen im Fokus (automatisch)“ zählt mit jeder Produktion als eigene Folie.
 - Ein Video oder ein mehrseitiger Spielplan wird beim gemeinsamen Wechsel abgelöst.

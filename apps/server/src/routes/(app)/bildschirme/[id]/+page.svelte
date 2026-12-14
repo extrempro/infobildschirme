@@ -13,6 +13,7 @@
   import { datum, datumZeit } from '#lib/format.ts';
   import { BEFEHL_TEXT } from '#lib/befehle.ts';
   import { toast } from '#lib/toast.svelte.ts';
+  import { tick } from 'svelte';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -28,6 +29,26 @@
     if (mnForm) mnOffen = true;
   });
   const b = $derived(data.bildschirm);
+
+  // Rename (IT): area under the title, like the group page.
+  const nameFehler = $derived(
+    form && 'feld' in form && form.feld === 'name' && 'fehler' in form ? form.fehler : null,
+  );
+  // svelte-ignore state_referenced_locally
+  let umbenennenOffen = $state(!!nameFehler);
+  // svelte-ignore state_referenced_locally
+  let neuerName = $state(data.bildschirm.name);
+  $effect(() => {
+    if (form && 'umbenannt' in form && form.umbenannt) umbenennenOffen = false;
+  });
+  async function umbenennenAuf() {
+    umbenennenOffen = !umbenennenOffen;
+    if (umbenennenOffen) {
+      neuerName = b.name;
+      await tick();
+      document.getElementById('bildschirm-name')?.focus();
+    }
+  }
 
   $effect(() => {
     if (form && 'toast' in form && form.toast) toast.show(form.toast);
@@ -78,6 +99,17 @@
   <h1>{b.name}</h1>
   <StatusChip status={b.status} text={b.statusText} />
   <div class="sg-titel-knoepfe">
+    {#if data.darfUmbenennen}
+      <button
+        type="button"
+        class="sg-btn sg-btn--secondary"
+        aria-expanded={umbenennenOffen}
+        aria-controls="umbenennen"
+        onclick={umbenennenAuf}
+      >
+        <Icon fuer="Bearbeiten" />Umbenennen
+      </button>
+    {/if}
     <a class="sg-btn sg-btn--secondary" href={`/bildschirme/${b.id}/gross`}>
       <Icon name="maximize" />Großansicht öffnen
     </a>
@@ -90,7 +122,50 @@
 </div>
 <p class="einleitung">{b.kuerzel} · {b.gruppe ?? 'ohne Gruppe'} · {b.standort}</p>
 
-{#if form && 'fehler' in form && form.fehler && !('feld' in form && form.feld === 'tausch')}
+{#if data.darfUmbenennen}
+  <section
+    class="karte abstand"
+    id="umbenennen"
+    aria-labelledby="umbenennen-titel"
+    hidden={!umbenennenOffen}
+  >
+    <h2 id="umbenennen-titel">Umbenennen</h2>
+    <form method="POST" action="?/umbenennen" class="umbenennen" use:enhance={behalten} novalidate>
+      <div class="sg-field" class:sg-field--error={!!nameFehler}>
+        <label class="sg-field__label" for="bildschirm-name">Name</label>
+        <input
+          class="sg-field__input"
+          id="bildschirm-name"
+          name="name"
+          required
+          maxlength={data.nameMax}
+          bind:value={neuerName}
+          aria-invalid={nameFehler ? 'true' : undefined}
+          aria-describedby={nameFehler ? 'name-fehler' : 'name-hinweis'}
+        />
+        {#if nameFehler}<span class="sg-field__hint" id="name-fehler">{nameFehler}</span>
+        {:else}<span class="sg-field__hint" id="name-hinweis">
+            Das Kürzel {b.kuerzel} bleibt. Höchstens {data.nameMax} Zeichen.
+          </span>{/if}
+      </div>
+      <div class="knoepfe-zeile">
+        <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" />Speichern</button>
+        <button
+          type="button"
+          class="sg-btn sg-btn--ghost"
+          onclick={() => {
+            neuerName = b.name;
+            umbenennenOffen = false;
+          }}
+        >
+          <Icon fuer="Abbrechen" />Abbrechen
+        </button>
+      </div>
+    </form>
+  </section>
+{/if}
+
+{#if form && 'fehler' in form && form.fehler && !('feld' in form && (form.feld === 'tausch' || form.feld === 'name'))}
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{form.fehler}</span></div>
 {/if}
 {#if b.gruende.length}
@@ -629,5 +704,16 @@
   }
   .schmal {
     max-width: 12rem;
+  }
+  .umbenennen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    max-width: 32rem;
+  }
+  .knoepfe-zeile {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
 </style>

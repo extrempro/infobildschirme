@@ -54,7 +54,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       bereich: d.gp.gruppe.bereich,
       beschreibung: d.beschreibung,
     },
-    wiedergabe: d.wiedergabe ?? { versetzt: false, bildschirme: [] },
+    wiedergabe: d.wiedergabe ?? { versetzt: false, bildschirme: [], einzeln: [] },
     minute,
     laenge: t.laenge,
     balken: t.balken,

@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.97.0] – 2026-12-14
+
+### Neu
+
+- **Bildschirme umbenennen:** „Umbenennen“ in der Titelzeile eines Bildschirms (IT). Das Kürzel bleibt, die Bildschirme bekommen den neuen Namen mit dem nächsten Manifest.
+
+### Geändert
+
+- **„Versetzt abspielen“ einfacher:** ein Schalter; die Reihenfolge folgt dem Kürzel und lässt sich bei Bedarf mit „Reihenfolge ändern“ sortieren. Playlists mit nur einer Folie nennt die Karte, weil dort alle Bildschirme dasselbe zeigen.
+
 ## [0.96.0] – 2026-12-14
 
 ### Neu

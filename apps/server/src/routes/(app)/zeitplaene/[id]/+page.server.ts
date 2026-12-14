@@ -140,7 +140,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     gruppe: gp.gruppe,
     bildschirme: gp.bildschirme,
     abschaltzeit: gp.plan.abschaltzeit,
-    wiedergabe: wiedergabe ?? { versetzt: false, bildschirme: [] },
+    wiedergabe: wiedergabe ?? { versetzt: false, bildschirme: [], einzeln: [] },
     eintraege: gp.eintraege.filter((e) => e.art !== 'sonder' || (e.datum ?? '') >= heute),
     playlists: eigene,
     montag,

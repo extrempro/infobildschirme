@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { darf, darfSteuern } from '#lib/server/auth/rights.ts';
 import { bildschirmStatus, STATUS_TEXT } from '#lib/server/bildschirm-status.ts';
 import {
+  BILDSCHIRM_NAME_MAX,
   BildschirmFehler,
   getBildschirm,
   kuerzel,
@@ -13,6 +14,7 @@ import {
   setGruppe,
   sendBefehl,
   setMontage,
+  umbenennen,
 } from '#lib/server/bildschirme.ts';
 import { MONTAGE_WERTE, montageVon } from '#lib/montage.ts';
 import { STEUER_BEFEHLE } from '#lib/server/gateway/protocol.ts';
@@ -160,6 +162,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     darfSteuern: darfSteuern(a.zugriff, b) && !!b.player_id,
     darfSperren: darf(a.zugriff, 'verwaltung') && !!b.player_id,
     darfMontage: darf(a.zugriff, 'verwaltung'),
+    darfUmbenennen: darf(a.zugriff, 'verwaltung'),
+    nameMax: BILDSCHIRM_NAME_MAX,
     anzeige,
     mitnutzung,
     darfAusmustern: darf(a.zugriff, 'verwaltung'),
@@ -194,6 +198,21 @@ export const actions: Actions = {
     if (!b.player_id) return fail(400, { fehler: 'Dieser Bildschirm hat kein aktives Gerät.' });
     await mitKontext(a, (c) => sendBefehl(c, b, art.data, handelnd(a), clientIp(event)));
     return { toast: 'Befehl gesendet.' };
+  },
+
+  umbenennen: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const b = await laden(a, event.params.id);
+    const name = String((await event.request.formData()).get('name') ?? '');
+    try {
+      await mitKontext(a, (c) => umbenennen(c, b, name, handelnd(a), clientIp(event)));
+    } catch (err) {
+      if (err instanceof BildschirmFehler) {
+        return fail(400, { feld: 'name', fehler: err.message, werte: { name } });
+      }
+      throw err;
+    }
+    return { toast: 'Bildschirm umbenannt.', umbenannt: true };
   },
 
   montage: async (event) => {
