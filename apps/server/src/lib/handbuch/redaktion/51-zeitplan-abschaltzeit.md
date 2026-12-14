@@ -1,19 +1,20 @@
 ---
 id: zeitplan.abschaltzeit
 titel: Abschaltzeit
-kurz: In der Abschaltzeit sind alle Bildschirme der Gruppe aus.
+kurz: Nachts und am Wochenende aus – auf Wunsch an, solange Vorstellungen sind.
 gruppe: Zeitpläne
 seite: /zeitplaene | Zeitpläne öffnen
 ---
-Das spart Strom und schont die Displays. Die Abschaltzeit gilt je Gruppe und steht auf der Zeitplan-Seite der Gruppe.
+In der Abschaltzeit sind alle Bildschirme der Gruppe aus. Das spart Strom, schont die Displays und verhindert Einbrennen.
 
 ## So geht's
-1. In der Karte **Abschaltzeit** „Ändern“ wählen.
-2. „Aus zu festen Zeiten“ wählen und **Aus ab** und **An um** eintragen.
-3. Bei Bedarf „Am Wochenende aus“ und „Bei Vorstellungen an“ mit den Spielstätten.
-4. „Abschaltzeit speichern“.
+1. Auf der Zeitplan-Seite der Gruppe in der Karte **Abschaltzeit** „Ändern“.
+2. „Aus zu festen Zeiten“: **Aus ab** und **An um**, z. B. 23:00 bis 07:00.
+3. Bei Bedarf **Am Wochenende aus** (ganz).
+4. Bei Bedarf **Bei Vorstellungen an** mit den Spielstätten: ab Einlass bis 30 Minuten nach Ende bleiben die Bildschirme an, auch wenn das in die Abschaltzeit fällt.
+5. „Abschaltzeit speichern“. „Keine“ lässt die Bildschirme immer an.
 
 ## Gut zu wissen
-- Ein [Sonder-Eintrag](thema:zeitplan.eintraege) schaltet die Bildschirme auch in der Abschaltzeit ein.
-- „Bei Vorstellungen an“: ab Einlass bis 30 Minuten nach Vorstellungsende.
-- Ein Notfall schaltet die Bildschirme immer ein.
+- Ein **Sonder-Eintrag** und ein **Notfall** schalten die Bildschirme auch in der Abschaltzeit ein.
+- Ein Bildschirm schaltet das Display über das Kabel aus; geht das bei einem Gerät nicht, zeigt er schwarz.
+- In der Woche ist die Abschaltzeit grau hinterlegt.

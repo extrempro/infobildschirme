@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Format from '#lib/components/Format.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -96,7 +97,10 @@
 
 <Pfad teile={[{ text: 'Bildschirme', href: '/bildschirme' }, { text: b.name }]} />
 <div class="kopfzeile">
-  <h1>{b.name}</h1>
+  <div class="mit-hilfe">
+    <h1>{b.name}</h1>
+    <Hilfe thema="bildschirme.einstellungen" name="Bildschirm" />
+  </div>
   <StatusChip status={b.status} text={b.statusText} />
   <div class="sg-titel-knoepfe">
     {#if data.darfUmbenennen}

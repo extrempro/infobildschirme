@@ -1,16 +1,24 @@
 ---
 id: verwaltung.benutzer
 titel: Benutzer
-kurz: Konten ansehen, Rollen prüfen, Konten löschen und aufräumen.
+kurz: Konten ansehen, Rollen und Herkunft prüfen, Konten löschen und automatisch aufräumen.
 gruppe: Zugang
 seite: /verwaltung/benutzer | Benutzer öffnen
 ---
-## So geht's
-1. Unter [Verwaltung › Benutzer](/verwaltung/benutzer) siehst du alle Konten mit Rollen und letzter Anmeldung.
-2. Filter: Alle, Ohne Rolle, Länger nicht angemeldet.
-3. Löschen auf der Seite eines Kontos oder über die Auswahl in der Liste.
-4. **Automatisch aufräumen** löscht nachts Firmenkonten ohne Rolle nach der eingestellten Zahl von Tagen.
+## Die Liste
+- Alle Konten mit Art (Firmenkonto oder lokal), Rollen und letzter Anmeldung.
+- Filter: Alle, Ohne Rolle, Länger nicht angemeldet.
+- Rollen stehen als Text („Redaktion · Öffentlich“) mit ihrer Herkunft, z. B. aus einer SSO-Gruppe oder einer Einladung.
+
+## Löschen
+1. Auf der Seite eines Kontos „Konto löschen“ – oder mehrere in der Liste auswählen und „Auswahl löschen“.
+2. Die Bestätigung nennt, was wegfällt. Protokolleinträge bleiben.
+
+## Automatisch aufräumen
+- Karte **Automatisch aufräumen**: löscht nachts Firmenkonten ohne Rolle, die sich so viele Tage nicht angemeldet haben (30–730, Vorgabe 90). Lokale Konten und Konten mit Rolle bleiben.
+- Jede Löschung steht im Protokoll.
 
 ## Gut zu wissen
 - Das eigene Konto und das letzte IT-Konto lassen sich nicht löschen.
-- Den Zugang eines Firmenkontos entziehst du beim Identity Provider (Gruppe); sonst entsteht das Konto bei der nächsten Anmeldung neu.
+- Ist ein Firmenkonto noch in einer SSO-Gruppe, entsteht es bei der nächsten Anmeldung neu. Den Zugang entziehst du beim Identity Provider.
+- Auf der Seite eines Kontos startet „Ansicht als“ die Sicht dieser Person.

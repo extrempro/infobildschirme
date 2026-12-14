@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.99.0] – 2026-12-14
+
+### Neu
+
+- **Handbuch mit Einstieg:** Redaktion und IT lesen sich in vier kurzen Teilen ein – wie das System denkt, die erste Playlist, prüfen, was läuft, typische Aufgaben bzw. Aufbau, Einrichten, ein Player vom Auspacken bis zum Betrieb, täglicher Betrieb. Für „Hinweise schreiben“ gibt es einen kurzen Einstieg.
+- **Kombinieren (Redaktion):** was mit was zusammenspielt, Rezepte für Foyer, Kasse, Flure und Bildschirmwände, und die Rangfolge von Notfall bis Rückfall.
+- **Fehlersuche (IT):** Vorgehen vom Symptom zur Ursache, was der Bildschirm zeigt, jeder Hinweis der Flotte erklärt, „Inhalt erscheint nicht“, Anmeldung und Rechte; dazu Diagnose, Monitoring, Ansicht als, Notfall-Texte und die Einstellungen eines Bildschirms als eigene Themen.
+- „i“ an Diagnose, Bildschirm, Ansicht als, Notfall-Texte und Wegweiser.
+
+### Geändert
+
+- Alle Themen des Handbuchs ausführlicher: was eine Funktion ist, wann man sie braucht, Schritte, Grenzen und typische Fehler.
+
 ## [0.98.0] – 2026-12-14
 
 ### Neu

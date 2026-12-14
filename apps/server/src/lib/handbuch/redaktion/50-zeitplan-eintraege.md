@@ -1,23 +1,29 @@
 ---
 id: zeitplan.eintraege
 titel: Einträge im Zeitplan
-kurz: Wann eine Gruppe welche Playlist zeigt.
+kurz: Feste Uhrzeit, Aus dem Spielplan, Sonder – wann eine Gruppe welche Playlist zeigt.
 gruppe: Zeitpläne
 seite: /zeitplaene | Zeitpläne öffnen
 ---
-Jede Gruppe von Bildschirmen hat einen Zeitplan. Er besteht aus Einträgen.
+Jede Gruppe hat einen Zeitplan aus Einträgen. [Zeitpläne](/zeitplaene) zeigt einen Tag für alle Gruppen; ein Klick auf eine Zeile öffnet die Gruppe mit ihrer Woche.
 
 ## Eintragsarten
-- **Feste Uhrzeit** – Tage und von–bis.
-- **Aus dem Spielplan** – an Vorstellungstagen ab Einlass bis Vorstellungsende.
-- **Sonder** – ein Datum mit Uhrzeit, geht allem anderen vor.
+- **Feste Uhrzeit** – Tage (täglich, Mo–Fr, Sa–So oder einzeln) und von–bis, z. B. täglich 10–22 Uhr. Die Grundlage fast jeder Gruppe.
+- **Aus dem Spielplan** – nur an Tagen mit Vorstellung in den gewählten Spielstätten, ab Einlass bis Vorstellungsende. Den Einlass (Minuten vor Beginn) stellt die IT je Bereich ein. Ohne Ende im Spielplan gilt eine Vorstellung 3 Stunden.
+- **Sonder** – ein Datum mit von–bis. Geht allem vor, auch der Abschaltzeit.
 
 ## So geht's
-1. Unter [Zeitpläne](/zeitplaene) die Gruppe öffnen.
-2. Eine Eintragsart wählen.
-3. Playlist wählen und speichern.
+1. Die Gruppe öffnen und „Eintrag hinzufügen“.
+2. Art, Playlist, Tage und Zeit wählen. Die Woche zeigt den Eintrag gestrichelt, bevor du speicherst.
+3. Speichern. Bearbeiten und Beenden über die Symbole in der Liste der Einträge.
+
+## Prüfung
+- **Überschneidung:** Zwei feste Einträge in derselben Zeit werden nicht gespeichert; die Meldung nennt den anderen.
+- **Lücke:** Sendezeit ohne Playlist – dort läuft nur der Rückfall (Logo, Uhr, Datum).
+- **In der Abschaltzeit:** Ein Eintrag, der in die Abschaltzeit reicht, läuft dort nicht (außer Sonder).
+- **Leer oder unpassend:** Playlist ohne Folien oder ohne Folien im Format der Bildschirme.
 
 ## Gut zu wissen
-- Überschneiden sich zwei feste Einträge, wird nicht gespeichert; die Meldung nennt den anderen Eintrag.
-- Lücken zeigt die Prüfung; dort laufen Logo, Uhr und Datum.
-- Die **Zeitreise** zeigt, was zu einem beliebigen Zeitpunkt läuft.
+- Fester Eintrag und „Aus dem Spielplan“ dürfen sich überschneiden: Im Fenster der Vorstellung gewinnt der Spielplan-Eintrag.
+- Die **Zeitreise** zeigt für jeden Zeitpunkt, was läuft und warum. Siehe auch [Was gewinnt?](thema:kombinieren.vorrang).
+- „Beenden“ entfernt einen Eintrag ab sofort; vergangene Sonder-Einträge verschwinden von selbst.

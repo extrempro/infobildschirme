@@ -1,21 +1,29 @@
 ---
 id: notfall.ausloesen
 titel: Notfall auslösen
-kurz: Eine Meldung sofort vollflächig auf alle betroffenen Bildschirme bringen.
+kurz: Eine Meldung sofort vollflächig auf alle betroffenen Bildschirme bringen – und wieder beenden.
 seite: /notfall | Notfall öffnen
 ---
 > Die Einblendung ergänzt die Alarmierung im Haus und ersetzt sie nie.
 
 ## So geht's
 1. Oben rechts **Notfall** wählen.
-2. Bereich und Ziel wählen: alle Bildschirme, ein Standort oder eine Gruppe.
-3. Einen vorbereiteten Text wählen oder selbst schreiben (höchstens 300 Zeichen).
-4. Die Prüfung nennt die betroffenen Bildschirme und wie viele gerade nicht verbunden sind.
-5. Bestätigen – die Meldung erscheint sofort, auch auf ausgeschalteten Displays.
+2. **Bereich** und **Ziel** wählen: alle Bildschirme des Bereichs, ein Standort oder eine Gruppe.
+3. Einen vorbereiteten **Text** wählen oder selbst schreiben (höchstens 300 Zeichen). Die Vorschau zeigt ihn im Format der Bildschirme.
+4. Die **Prüfung** nennt die betroffenen Bildschirme und wie viele gerade nicht verbunden sind.
+5. Bestätigen – die Meldung erscheint in der Regel nach wenigen Sekunden.
+
+## Was dann passiert
+- Die Bildschirme zeigen nur noch die Meldung: vollflächig, ohne Wechsel, ohne Logo.
+- Sie schalten sich dafür ein – auch in der Abschaltzeit und wenn das Display ausgeschaltet war.
+- Ein Band oben auf jeder Seite der Verwaltung zeigt allen, die den Bereich sehen, dass ein Notfall läuft.
+- Bildschirme ohne Verbindung bekommen die Meldung erst, wenn sie wieder online sind – deshalb nennt die Prüfung ihre Zahl.
 
 ## Beenden
 1. Auf der Seite **Notfall** „Notfall beenden“ wählen.
+2. Die Bildschirme kehren zu ihrem normalen Programm zurück.
 
 ## Gut zu wissen
-- Ein aktiver Notfall steht als Band auf jeder Seite der Verwaltung.
-- Auslösen und Beenden stehen im Protokoll.
+- Auslösen und Beenden stehen mit Text, Ziel und Dauer im Protokoll.
+- Die vorbereiteten Texte pflegt die IT.
+- Zum Üben eine Gruppe ohne Publikum wählen und vorher Bescheid geben.
