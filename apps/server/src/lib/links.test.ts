@@ -12,9 +12,21 @@ function dateien(dir: string): string[] {
   });
 }
 
+/** The source without one kind of block (`script`, `style`), cut by position. */
+function ohne(s: string, tag: string): string {
+  let rest = '';
+  let i = 0;
+  for (;;) {
+    const a = s.indexOf(`<${tag}`, i);
+    if (a < 0) return rest + s.slice(i);
+    rest += s.slice(i, a);
+    const e = s.indexOf(`</${tag}>`, a);
+    i = e < 0 ? s.length : e + tag.length + 3;
+  }
+}
+
 /** Template of a component: without script and style. */
-const markup = (s: string) =>
-  s.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
+const markup = (s: string) => ohne(ohne(s, 'script'), 'style');
 
 const links = (s: string) =>
   [...markup(s).matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({
