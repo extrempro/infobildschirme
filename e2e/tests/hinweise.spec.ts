@@ -1,123 +1,164 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
-import { ssoLogin } from './helpers.ts';
+import { gruppeAnlegenSeite, logout, ssoLogin } from './helpers.ts';
 
-// Notes (0.76.0): editors release a playlist, the staff put short notes into it.
+// Notes (0.98.0): notes run at places (groups) as a band or a slide of their own. The editors
+// release a group for the staff and keep templates; the staff write notes from them.
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 const toast = (page: Page, text: string) =>
   expect(page.getByRole('status').filter({ hasText: text })).toBeVisible();
 
-async function freigegebenePlaylist(page: Page, name: string) {
-  await page.goto('/inhalte/playlists/neu');
-  await page.getByLabel('Name', { exact: true }).fill(name);
-  const bereich = page.getByRole('combobox', { name: 'Bereich' });
-  if (await bereich.count()) await bereich.selectOption({ label: 'Öffentlich' });
-  await page.getByRole('button', { name: 'Weiter: Folien' }).click();
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-  const url = page.url().split('?')[0]!;
-  const einstellungen = page.getByRole('region', { name: 'Einstellungen' });
-  await einstellungen.getByRole('checkbox', { name: 'Für Hinweise freigeben' }).check();
-  await einstellungen.getByRole('button', { name: 'Speichern' }).click();
-  await toast(page, 'Gespeichert.');
+/** A group in „Öffentlich“ (as IT); returns the address of its schedule. */
+async function ort(page: Page, name: string): Promise<string> {
+  await gruppeAnlegenSeite(page, name, 'Öffentlich');
+  return page.url().replace('/bildschirme/gruppen/', '/zeitplaene/');
+}
+
+async function freigeben(page: Page, zeitplan: string) {
+  await page.goto(zeitplan);
+  const karte = page.getByRole('region', { name: 'Hinweise' });
+  await karte.getByRole('checkbox', { name: /Personal darf hier Hinweise zeigen/ }).check();
+  await toast(page, 'Das Personal darf hier Hinweise zeigen.');
   await expect(
-    einstellungen.getByRole('checkbox', { name: 'Für Hinweise freigeben' }),
+    karte.getByRole('checkbox', { name: /Personal darf hier Hinweise zeigen/ }),
   ).toBeChecked();
-  // saving again keeps the unchanged tick (no form reset)
-  await einstellungen.getByRole('button', { name: 'Speichern' }).click();
-  await toast(page, 'Gespeichert.');
-  await expect(
-    einstellungen.getByRole('checkbox', { name: 'Für Hinweise freigeben' }),
-  ).toBeChecked();
-  return url;
 }
 
 test.describe('Hinweise', () => {
-  test('Redaktion gibt frei; Hinweis anlegen, ändern, löschen', async ({ page }) => {
-    await ssoLogin(page, 'redaktion');
-    const playlist = `Foyer ${rand()}`;
-    const url = await freigegebenePlaylist(page, playlist);
+  test('Redaktion: Ort freigeben, Vorlage, Hinweis zeigen, ändern, beenden', async ({
+    page,
+  }, info) => {
+    await ssoLogin(page, 'it');
+    const name = `Ort ${info.project.name} ${rand()}`;
+    const zeitplan = await ort(page, name);
+    await logout(page);
 
+    await ssoLogin(page, 'redaktion');
+    await freigeben(page, zeitplan);
+    await expect(page.getByRole('region', { name: 'Hinweise' })).toContainText(
+      'Gerade läuft hier kein Hinweis.',
+    );
+    await expectNoSeriousA11yViolations(page);
+
+    // a template
+    const vorlage = `Bar zu ${rand()}`;
+    await page.goto('/inhalte/hinweise/vorlagen');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Vorlagen für Hinweise' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Vorlage anlegen' }).click();
+    const neu = page.getByRole('region', { name: 'Neue Vorlage' });
+    const bereich = neu.getByRole('combobox', { name: 'Bereich' });
+    if (await bereich.count()) await bereich.selectOption({ label: 'Öffentlich' });
+    await neu.getByLabel('Titel').fill(vorlage);
+    await neu.getByRole('radio', { name: 'Bar' }).check();
+    await expectNoSeriousA11yViolations(page);
+    await neu.getByRole('button', { name: 'Anlegen' }).click();
+    await toast(page, `Vorlage „${vorlage}“ angelegt.`);
+    await expect(page.getByRole('link', { name: vorlage })).toBeVisible();
+
+    // the list starts from the template
     await page.goto('/inhalte/hinweise');
     await expect(page.getByRole('heading', { level: 1, name: 'Hinweise' })).toBeVisible();
-    const karte = page.getByRole('region', { name: new RegExp(playlist) });
-    await expect(karte).toContainText('Noch keine Hinweise');
+    await expectNoSeriousA11yViolations(page);
+    await page
+      .getByRole('region', { name: 'Schnell aus einer Vorlage' })
+      .getByRole('link', { name: vorlage })
+      .click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Hinweis schreiben' })).toBeVisible();
+    await expect(page.getByLabel('Titel')).toHaveValue(vorlage);
+    await expect(page.getByRole('radio', { name: 'Bar' })).toBeChecked();
+    const zusammenfassung = page.getByTestId('hinweis-zusammenfassung');
+    // a single place is chosen already
+    await page.getByRole('checkbox', { name: new RegExp(name) }).check();
+    await expect(zusammenfassung).toContainText(
+      `In ${name} hängt noch kein Bildschirm – der Hinweis erscheint dort, sobald einer hängt, bis heute 24 Uhr.`,
+    );
     await expectNoSeriousA11yViolations(page);
 
-    // empty title: message at the field, toast, focus
-    await karte.getByRole('link', { name: 'Hinweis anlegen' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Hinweis anlegen' })).toBeVisible();
-    await expectNoSeriousA11yViolations(page);
-    await page.getByRole('button', { name: 'Anlegen' }).click();
+    // leaving with changes asks first
+    await page.getByLabel('Text (freiwillig)').fill('Heute geschlossen.');
+    await page.getByRole('navigation', { name: 'Pfad' }).getByRole('link').first().click();
+    const frage = page.getByRole('dialog', { name: 'Seite verlassen?' });
+    await expect(frage).toBeVisible();
+    await frage.getByRole('button', { name: 'Bleiben' }).click();
+
+    // empty title: message at the field, toast, focus – the other choices stay
+    await page.getByLabel('Titel').fill('');
+    await page.getByRole('radio', { name: /Eigene Folie/ }).check();
+    await page.getByRole('button', { name: 'Hinweis zeigen' }).click();
     await toast(page, 'Nicht gespeichert – prüfe die markierten Felder.');
     await expect(page.getByLabel('Titel')).toBeFocused();
     await expect(page.getByText('Gib einen Titel ein.')).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Eigene Folie/ })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: new RegExp(name) })).toBeChecked();
+    await expect(page.getByTestId('hinweis-vorschau')).toHaveAttribute('data-art', 'folie');
 
-    const titel = `Garderobe ${rand()}`;
+    const titel = `Bar heute zu ${rand()}`;
     await page.getByLabel('Titel').fill(titel);
-    await page.getByLabel('Text (freiwillig)').fill('Bitte die untere Garderobe nutzen.');
-    await page.getByRole('radio', { name: 'Garderobe' }).check();
-    // alignment
-    await page
-      .getByRole('group', { name: 'Ausrichtung' })
-      .getByRole('radio', { name: 'Mitte' })
-      .check();
-    await page
-      .getByRole('group', { name: 'Senkrecht' })
-      .getByRole('radio', { name: 'Unten' })
-      .check();
-    await expectNoSeriousA11yViolations(page);
-    await page.getByRole('button', { name: 'Anlegen' }).click();
+    await page.getByRole('radio', { name: 'Morgen' }).check();
+    await page.getByRole('button', { name: 'Hinweis zeigen' }).click();
     await expect(page).toHaveURL(/\/inhalte\/hinweise\?gespeichert=neu$/);
-    await toast(page, 'Hinweis angelegt.');
-    await expect(karte.getByRole('link', { name: titel })).toBeVisible();
-    await expect(karte).toContainText('gilt bis');
+    await toast(page, 'Hinweis wird gezeigt.');
+    const zeile = page.getByTestId('laeuft').getByRole('listitem').filter({ hasText: titel });
+    await expect(zeile).toContainText(name);
+    await expect(zeile).toContainText('bis morgen 24 Uhr');
+    await expect(zeile).toContainText('Folie');
 
-    // the playlist shows the note as a slide with a link to it
-    await page.goto(url);
-    await expect(page.getByRole('link', { name: `Hinweis: ${titel}` })).toBeVisible();
-
-    // edit: values stay, leaving asks
-    await page.getByRole('link', { name: `Hinweis: ${titel}` }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Hinweis bearbeiten' })).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Garderobe' })).toBeChecked();
-    await expect(
-      page.getByRole('group', { name: 'Ausrichtung' }).getByRole('radio', { name: 'Mitte' }),
-    ).toBeChecked();
-    await expect(
-      page.getByRole('group', { name: 'Senkrecht' }).getByRole('radio', { name: 'Unten' }),
-    ).toBeChecked();
+    // change: values come back, saving keeps them
+    await zeile.getByRole('link', { name: titel }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Hinweis ändern' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Eigene Folie/ })).toBeChecked();
+    await expect(page.getByText(/Läuft seit heute/)).toBeVisible();
     await expectNoSeriousA11yViolations(page);
-    await page.getByLabel('Text (freiwillig)').fill('Geändert');
-    await page
-      .getByRole('navigation', { name: 'Pfad' })
-      .getByRole('link', { name: 'Hinweise' })
-      .click();
-    const dialog = page.getByRole('dialog', { name: 'Seite verlassen?' });
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Bleiben' }).click();
-    await page.getByRole('radio', { name: 'Kein Symbol' }).check();
+    await page.getByRole('radio', { name: /Band unten/ }).check();
+    await page.getByLabel('Text (freiwillig)').fill('Bitte die Bar im Foyer nutzen.');
     await page.getByRole('button', { name: 'Speichern' }).click();
     await toast(page, 'Hinweis gespeichert.');
-    await expect(karte).toContainText('Geändert');
-    await expect(karte).not.toContainText('Garderobe ·');
+    await expect(zeile).toContainText('Band');
 
-    // delete with confirmation
-    await karte.getByRole('button', { name: `Hinweis „${titel}“ löschen` }).click();
+    // the group's schedule counts it
+    await page.goto(zeitplan);
+    await expect(page.getByRole('region', { name: 'Hinweise' })).toContainText(
+      'Gerade läuft hier 1 Hinweis.',
+    );
+
+    // end it: it moves to „Abgelaufen“, from where it can run again
+    await page.goto('/inhalte/hinweise');
+    await zeile.getByRole('button', { name: 'Beenden' }).click();
     await page
-      .getByRole('dialog', { name: 'Hinweis löschen?' })
+      .getByRole('dialog', { name: 'Hinweis beenden?' })
+      .getByRole('button', { name: 'Beenden' })
+      .click();
+    await toast(page, `„${titel}“ beendet.`);
+    await expect(zeile).toHaveCount(0);
+    await page.getByRole('heading', { level: 2, name: /^Abgelaufen/ }).click();
+    const alt = page.getByTestId('abgelaufen').getByRole('listitem').filter({ hasText: titel });
+    await expect(alt).toContainText('endete heute');
+    await alt.getByRole('link', { name: 'Erneut zeigen' }).click();
+    await expect(page.getByLabel('Titel')).toHaveValue(titel);
+    await expect(page.getByRole('checkbox', { name: new RegExp(name) })).toBeChecked();
+
+    // clean up the template
+    await page.goto('/inhalte/hinweise/vorlagen');
+    await page.getByRole('button', { name: `Vorlage „${vorlage}“ löschen` }).click();
+    await page
+      .getByRole('dialog', { name: 'Vorlage löschen?' })
       .getByRole('button', { name: 'Löschen' })
       .click();
-    await toast(page, 'Hinweis gelöscht.');
-    await expect(karte.getByRole('link', { name: titel })).toHaveCount(0);
+    await toast(page, `Vorlage „${vorlage}“ gelöscht.`);
   });
 
-  test('Rolle „Hinweise schreiben“: nur Hinweise (Ansicht als)', async ({ page }) => {
-    await ssoLogin(page, 'redaktion');
-    const playlist = `Kasse ${rand()}`;
-    const url = await freigegebenePlaylist(page, playlist);
-    await page.context().clearCookies();
-
+  test('Rolle „Hinweise schreiben“: nur freigegebene Orte (Ansicht als)', async ({
+    page,
+  }, info) => {
     await ssoLogin(page, 'it');
+    const frei = `Frei ${info.project.name} ${rand()}`;
+    const zu = `Zu ${info.project.name} ${rand()}`;
+    const zeitplan = await ort(page, frei);
+    await ort(page, zu);
+    await freigeben(page, zeitplan);
+
     await page.goto('/verwaltung/ansicht');
     const rolle = page.getByRole('region', { name: 'Als Rolle' });
     await rolle.getByLabel('Rolle').selectOption({ label: 'Hinweise schreiben' });
@@ -125,20 +166,22 @@ test.describe('Hinweise', () => {
     await rolle.getByRole('button', { name: 'Ansicht starten' }).click();
 
     await expect(page).toHaveURL(/\/inhalte\/hinweise$/);
-    await expect(page.getByRole('region', { name: new RegExp(playlist) })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Vorlagen bearbeiten' })).toHaveCount(0);
     for (const n of ['Übersicht', 'Bildschirme', 'Inhalte', 'Zeitpläne', 'Verwaltung']) {
       await expect(page.getByRole('link', { name: n, exact: true })).toHaveCount(0);
     }
-    await expect(
-      page.getByRole('navigation', { name: 'Pfad' }).getByRole('link', { name: 'Inhalte' }),
-    ).toHaveCount(0);
+    await expectNoSeriousA11yViolations(page);
+
+    await page.getByRole('link', { name: 'Hinweis schreiben' }).first().click();
+    await expect(page.getByRole('checkbox', { name: new RegExp(frei) })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: new RegExp(zu) })).toHaveCount(0);
     await expectNoSeriousA11yViolations(page);
 
     for (const pfad of [
-      url,
+      zeitplan,
+      '/inhalte/hinweise/vorlagen',
       '/inhalte/medien',
       '/inhalte/playlists',
-      '/zeitplaene',
       '/bildschirme',
     ]) {
       const r = await page.goto(pfad);

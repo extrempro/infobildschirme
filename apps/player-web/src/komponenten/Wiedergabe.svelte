@@ -16,6 +16,8 @@
   import Seite from './seite/Seite.svelte';
   import Fussleiste from './Fussleiste.svelte';
   import { folienBezug } from '../lib/fussleiste.ts';
+  import { bandHinweise, mitHinweisen } from '../lib/hinweise.ts';
+  import HinweisBand from './HinweisBand.svelte';
 
   let {
     playlist,
@@ -41,14 +43,21 @@
   let uhr = $state(jetzt());
   const hoch = $derived((ausrichtung ?? manifest.bildschirm.ausrichtung) === 'hoch');
   const zone = $derived(manifest.bildschirm.zeitzone);
+  // Notes as slides are put between the playlist's slides (spec 7.4); the component is created
+  // anew when they change (key in App.svelte), so the order stays fixed while it plays.
+  // svelte-ignore state_referenced_locally
+  const reihe = mitHinweisen(playlist.folien, manifest.hinweise);
+  const folien = reihe.folien;
+  /** Bands running now; they follow the clock and a new manifest by themselves. */
+  const band = $derived(bandHinweise(manifest, uhr));
 
   /** Next slide after `index` that can be shown now; null = none. */
   function naechsterZeigbarer(index: number, auchSelbst = false): number | null {
-    const n = playlist.folien.length;
+    const n = folien.length;
     const zeitpunkt = jetzt();
     for (let i = auchSelbst ? 0 : 1; i <= n; i++) {
       const k = (index + i) % n;
-      if (zeigbar(manifest, playlist.folien[k]!, zeitpunkt)) return k;
+      if (zeigbar(manifest, folien[k]!, zeitpunkt)) return k;
     }
     return null;
   }
@@ -56,20 +65,19 @@
   // `versatz` slides further on; every change takes the position from the clock again, so
   // the screens stay apart even after a restart or a longer slide.
   // (The component is created anew for every playlist and manifest, see App.svelte.)
-  const versetzt = (): boolean =>
-    manifest.bildschirm.versatz !== undefined && playlist.folien.length > 1;
+  const versetzt = (): boolean => manifest.bildschirm.versatz !== undefined && folien.length > 1;
   /** Small lead so a change at the end of a slot does not land in the old slot. */
   const VORLAUF_MS = 100;
   function takt(vorlauf = 0) {
     return versetzterStart(
-      playlist.folien.map((f) => f.dauer_ms),
+      folien.map((f) => f.dauer_ms),
       manifest.bildschirm.versatz ?? 0,
       jetzt().getTime() + vorlauf,
     );
   }
   /** First slide that can be shown from the slot the clock gives now. */
   function ausDemTakt(vorlauf = 0): number | null {
-    const n = playlist.folien.length;
+    const n = folien.length;
     return naechsterZeigbarer((takt(vorlauf).index + n - 1) % n);
   }
   const start = versetzt() ? ausDemTakt() : naechsterZeigbarer(0, true);
@@ -90,13 +98,15 @@
 
   const aktuell = $derived(sichtbar[sichtbar.length - 1]);
   $effect(() => {
-    if (aktuell) onfolie?.(aktuell.index);
+    // the position in the playlist; a note is no slide of it
+    const i = aktuell ? reihe.herkunft[aktuell.index] : undefined;
+    if (i !== undefined && i >= 0) onfolie?.(i);
   });
-  const einzeln = $derived(playlist.folien.length === 1);
+  const einzeln = folien.length === 1;
   // Foot strip of the playlist: stays during the change; the templates leave
   // out their own web address then.
   const fuss = $derived(playlist.fuss ?? null);
-  const bezug = $derived(folienBezug(aktuell && playlist.folien[aktuell.index]));
+  const bezug = $derived(folienBezug(aktuell && folien[aktuell.index]));
   const ohneFuss = <T extends { fuss: string | null }>(d: T): T =>
     fuss ? { ...d, fuss: null } : d;
 
@@ -113,7 +123,7 @@
   function planen() {
     clearTimeout(timer);
     seit = Date.now();
-    const folie = aktuell && playlist.folien[aktuell.index];
+    const folie = aktuell && folien[aktuell.index];
     if (!folie) return;
     // A single image simply stays; a single video loops by itself. A single template is
     // checked again after its duration (it may have nothing left to show).
@@ -130,7 +140,7 @@
 
   /** A „Monatsspielplan“ with n pages stays n times its display time. */
   function seitenGemeldet(nr: number, n: number) {
-    const folie = aktuell && playlist.folien[aktuell.index];
+    const folie = aktuell && folien[aktuell.index];
     if (nr !== aktuell?.nr || !folie || n < 2) return;
     clearTimeout(timer);
     timer = setTimeout(weiter, Math.max(0, n * folie.dauer_ms - (Date.now() - seit)));
@@ -146,7 +156,7 @@
     }
     // A single template that can still be shown simply stays; a video plays again (the only
     // other slide, a campaign, does not play now).
-    const folie = playlist.folien[index]!;
+    const folie = folien[index]!;
     if (index === aktuell.index && !istVideo(folie)) {
       planen();
       return;
@@ -163,7 +173,7 @@
   }
 
   function vorladen(index: number | null) {
-    const folie = index === null ? undefined : playlist.folien[index];
+    const folie = index === null ? undefined : folien[index];
     if (folie?.art === 'bild') new Image().src = medienUrl(folie.datei);
     if (folie?.art === 'kampagne') {
       const k = kampagnenDaten(manifest, folie, jetzt());
@@ -195,7 +205,7 @@
   const kampagnenStart = $derived(
     Object.fromEntries(
       sichtbar.flatMap((s) => {
-        const f = playlist.folien[s.index];
+        const f = folien[s.index];
         return f?.art === 'kampagne' ? [[s.nr, kampagnenDaten(manifest, f, jetzt())]] : [];
       }),
     ) as Record<number, ReturnType<typeof kampagnenDaten>>,
@@ -208,7 +218,7 @@
   function defekt(nr: number) {
     if (nr !== aktuell?.nr) return;
     fehler += 1;
-    if (fehler >= playlist.folien.length) {
+    if (fehler >= folien.length) {
       clearTimeout(timer);
       onleer();
       return;
@@ -240,7 +250,7 @@
 
 <div class="buehne" class:mit-fuss={!!fuss} class:hoch data-testid="wiedergabe">
   {#each sichtbar as s (s.nr)}
-    {@const folie = playlist.folien[s.index]}
+    {@const folie = folien[s.index]}
     {#if folie}
       <div class="folie" class:neu={s.nr > 0} data-folie={folie.id} data-art={folie.art}>
         {#if folie.art === 'kampagne'}
@@ -324,6 +334,11 @@
     {/if}
   {/each}
 </div>
+{#if band.length > 0}
+  <div class="bandfeld" class:mit-fuss={!!fuss} class:hoch>
+    <HinweisBand hinweise={band} {hoch} />
+  </div>
+{/if}
 {#if fuss}
   <div class="fussfeld" class:hoch>
     <Fussleiste {fuss} {manifest} {logo} {bezug} {hoch} />
@@ -344,6 +359,17 @@
     --px: calc(100vmin / 1080);
   }
   .buehne.mit-fuss.hoch {
+    bottom: calc(160 * var(--px));
+  }
+  /* Band of notes: over the slides, right above the foot strip (or at the bottom). */
+  .bandfeld {
+    position: absolute;
+    inset: auto 0 0;
+  }
+  .bandfeld.mit-fuss {
+    bottom: calc(128 * var(--px));
+  }
+  .bandfeld.mit-fuss.hoch {
     bottom: calc(160 * var(--px));
   }
   .fussfeld {

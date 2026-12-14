@@ -1,7 +1,6 @@
 // Builds the manifest of every active screen (spec 6.5, 6.7). Runs in the worker with the
 // jobs role, which reads all areas. A manifest gets a new version only when its content
 // changes; the database then notifies the gateway (trigger manifest_melden).
-import { hinweisSchema } from '../hinweise.ts';
 import { texteLesen } from '../fussleisten.ts';
 import type { Funktion } from '../auth/rights.ts';
 import { createHash } from 'node:crypto';
@@ -34,6 +33,7 @@ import {
   type FokusFolie,
   type FussInhalt,
   type Fussleiste,
+  type Hinweis as ManifestHinweis,
   type Folie,
   type ManifestKampagne,
   type Manifest,
@@ -177,7 +177,7 @@ interface VorlageZeile {
   playlist_id: string;
   position: number;
   id: string;
-  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat' | 'hinweis';
+  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat';
   dauer_ms: number;
   einstellungen: Record<string, unknown>;
 }
@@ -295,6 +295,46 @@ export interface Bestand {
   funktionen?: Record<string, readonly string[]>;
   /** Other areas sharing screens; missing = none. */
   mitnutzung?: MitnutzungBestand[];
+  /** Notes that have not ended, with their groups; missing = none. */
+  hinweise?: HinweisZeile[];
+}
+
+export interface HinweisZeile {
+  id: string;
+  bereich_id: string;
+  gruppen: string[];
+  art: 'band' | 'folie';
+  titel: string;
+  text: string | null;
+  symbol: ManifestHinweis['symbol'];
+  ab: string;
+  bis: string;
+}
+
+/** Notes of a screen's group: those of its area that have not ended, soonest start first. */
+export function hinweiseFuer(
+  b: Pick<BildschirmZeile, 'gruppe_id' | 'bereich_id'>,
+  hinweise: readonly HinweisZeile[],
+  jetzt = new Date(),
+): ManifestHinweis[] {
+  return hinweise
+    .filter(
+      (h) =>
+        h.bereich_id === b.bereich_id &&
+        h.gruppen.includes(b.gruppe_id) &&
+        Date.parse(h.bis) > jetzt.getTime(),
+    )
+    .sort((x, y) => Date.parse(x.ab) - Date.parse(y.ab) || (x.id < y.id ? -1 : 1))
+    .slice(0, 50)
+    .map((h) => ({
+      id: h.id,
+      art: h.art,
+      titel: h.titel,
+      text: h.text,
+      symbol: h.symbol,
+      ab: h.ab,
+      bis: h.bis,
+    }));
 }
 
 export interface DarstellungBestand {
@@ -468,6 +508,18 @@ export async function bestandLaden(
         ? await darstellungBestand(pool)
         : undefined,
     seiten,
+    hinweise: nur
+      ? []
+      : (
+          await pool.query<HinweisZeile>(
+            `SELECT h.id, h.bereich_id, h.art, h.titel, h.text, h.symbol,
+                    to_char(h.ab AT TIME ZONE 'UTC', ${UTC_ISO}) AS ab,
+                    to_char(h.bis AT TIME ZONE 'UTC', ${UTC_ISO}) AS bis,
+                    array(SELECT hg.gruppe_id FROM hinweis_gruppen hg
+                           WHERE hg.hinweis_id = h.id ORDER BY hg.gruppe_id) AS gruppen
+               FROM hinweise h WHERE h.bis > now() ORDER BY h.ab, h.id`,
+          )
+        ).rows,
     updates: [],
     notfaelle: (
       await pool.query<NotfallZeile>(
@@ -735,22 +787,6 @@ export function besetzungText(roh: ProduktionZeile['besetzung']): string | null 
 function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
   const e = v.einstellungen;
   if (v.vorlage === 'auswahl') return null;
-  if (v.vorlage === 'hinweis') {
-    const h = hinweisSchema.safeParse(e);
-    if (!h.success) return null;
-    return {
-      id: v.id,
-      art: 'vorlage',
-      vorlage: 'hinweis',
-      dauer_ms: Math.min(Math.max(v.dauer_ms, 1000), 3_600_000),
-      titel: h.data.titel,
-      text: h.data.text,
-      symbol: h.data.symbol,
-      bis: h.data.bis,
-      ausrichtung: h.data.ausrichtung,
-      senkrecht: h.data.senkrecht,
-    };
-  }
   if (v.vorlage === 'monat') {
     return {
       id: v.id,
@@ -925,6 +961,10 @@ export function manifestFuer(bildschirm: BildschirmZeile, bestand: Bestand): Man
     ? kampagnenFuer(b, bestand.kampagnen ?? [], bestand.spielplan)
     : [];
   const mitKampagne = new Set(kampagnen.map((k) => k.zeile.produktion_id));
+  // Notes of the group (spec 7.4); the player shows them by its own clock.
+  const hinweise = kannBereich(b.bereich_id, 'hinweise')
+    ? hinweiseFuer(b, bestand.hinweise ?? [])
+    : [];
   // Places only in playlists of standard entries; special programmes come first (spec 7.5).
   const standard = new Set(eintraege.filter((e) => e.art === 'standard').map((e) => e.playlist_id));
   const playlists: Playlist[] = bestand.playlists
@@ -955,8 +995,7 @@ export function manifestFuer(bildschirm: BildschirmZeile, bestand: Bestand): Man
         .filter(
           (v) =>
             v.playlist_id === p.id &&
-            (v.vorlage === 'heute' ||
-              kannBereich(pb, (v.vorlage === 'hinweis' ? 'hinweise' : v.vorlage) as Funktion)),
+            (v.vorlage === 'heute' || kannBereich(pb, v.vorlage as Funktion)),
         )
         .flatMap((v): [number, Folie][] => {
           if (v.vorlage === 'auswahl') {
@@ -1083,6 +1122,7 @@ export function manifestFuer(bildschirm: BildschirmZeile, bestand: Bestand): Man
           })),
         }
       : {}),
+    ...(hinweise.length > 0 ? { hinweise } : {}),
     ...(notfall
       ? {
           notfall: {

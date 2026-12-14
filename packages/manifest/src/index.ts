@@ -9,7 +9,7 @@ export * from './mitnutzung.ts';
 export * from './seite.ts';
 export * from './fusstext.ts';
 export * from './wegweiser.ts';
-import { AUSRICHTUNGEN, fussleisteSchema, SENKRECHT, seiteFolieSchema } from './seite.ts';
+import { fussleisteSchema, seiteFolieSchema } from './seite.ts';
 import { SYMBOLE, wegweiserSchema } from './wegweiser.ts';
 
 export const MANIFEST_SCHEMA = 1;
@@ -116,10 +116,34 @@ export const monatFolieSchema = z.strictObject({
 export const HINWEIS_TITEL_MAX = 80;
 export const HINWEIS_TEXT_MAX = 300;
 
+/** How long a note shown as a slide stands; after how many slides it comes (spec 7.4). */
+export const HINWEIS_DAUER_MS = 10_000;
+export const HINWEIS_ABSTAND = 3;
+
 /**
- * „Hinweis“: a short text of the staff with an optional symbol, between the
- * other slides of a playlist. The player shows it up to and including `bis` (local date of the
- * screen) and skips it afterwards – also offline.
+ * „Hinweis“ (from 0.98.0): a short text of the staff with an optional symbol for the screens of
+ * a group, from `ab` until `bis`. `band`: a strip above the foot strip over every slide;
+ * `folie`: a slide of its own after every HINWEIS_ABSTAND slides, whatever playlist runs. The
+ * player decides by its own clock – also offline.
+ */
+export const hinweisSchema = z
+  .strictObject({
+    id,
+    art: z.enum(['band', 'folie']),
+    titel: z.string().min(1).max(HINWEIS_TITEL_MAX),
+    text: z.string().min(1).max(HINWEIS_TEXT_MAX).nullable(),
+    symbol: z.enum(SYMBOLE).nullable(),
+    ab: z.iso.datetime({ offset: true }),
+    bis: z.iso.datetime({ offset: true }),
+  })
+  .refine((h) => Date.parse(h.bis) > Date.parse(h.ab), {
+    message: '„bis“ vor „ab“',
+    path: ['bis'],
+  });
+
+/**
+ * A note as a slide. Not in the manifest's playlists: the player builds it from `hinweise`
+ * (art `folie`) and puts it between the slides.
  */
 export const hinweisFolieSchema = z.strictObject({
   id,
@@ -129,10 +153,8 @@ export const hinweisFolieSchema = z.strictObject({
   titel: z.string().min(1).max(HINWEIS_TITEL_MAX),
   text: z.string().min(1).max(HINWEIS_TEXT_MAX).nullable(),
   symbol: z.enum(SYMBOLE).nullable(),
-  bis: z.iso.date(),
-  /** From 0.86.0; missing = left, centred vertically (as before). */
-  ausrichtung: z.enum(AUSRICHTUNGEN).optional(),
-  senkrecht: z.enum(SENKRECHT).optional(),
+  ab: z.iso.datetime({ offset: true }),
+  bis: z.iso.datetime({ offset: true }),
 });
 
 export const vorlageFolieSchema = z.discriminatedUnion('vorlage', [
@@ -450,6 +472,8 @@ export const manifestSchema = z
     wegweiser: wegweiserSchema.optional(),
     /** Other areas sharing the screen; their playlists are in `playlists`. */
     mitnutzung: z.array(mitnutzungSchema).max(20).optional(),
+    /** Notes for this screen's group (from 0.98.0); ended ones are left out. */
+    hinweise: z.array(hinweisSchema).max(50).optional(),
   })
   .superRefine((m, ctx) => {
     const dateien = new Set(m.dateien.map((d) => d.sha256));
@@ -519,8 +543,13 @@ export const manifestSchema = z
           return;
         }
         if (f.art === 'vorlage') {
-          // notes need no programme
-          if (!m.spielplan && f.vorlage !== 'hinweis') {
+          if (f.vorlage === 'hinweis') {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['playlists', i, 'folien', j],
+              message: 'Hinweise stehen in „hinweise“, nicht in Playlists',
+            });
+          } else if (!m.spielplan) {
             ctx.addIssue({
               code: 'custom',
               path: ['playlists', i, 'folien', j],
@@ -598,6 +627,7 @@ export type Folie = z.infer<typeof folieSchema>;
 export type MedienFolie = z.infer<typeof medienFolieSchema>;
 export type VorlageFolie = z.infer<typeof vorlageFolieSchema>;
 export type HinweisFolie = z.infer<typeof hinweisFolieSchema>;
+export type Hinweis = z.infer<typeof hinweisSchema>;
 export type FokusFolie = z.infer<typeof fokusFolieSchema>;
 export type HeuteFolie = z.infer<typeof heuteFolieSchema>;
 export type MonatFolie = z.infer<typeof monatFolieSchema>;

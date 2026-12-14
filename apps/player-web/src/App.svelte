@@ -28,7 +28,13 @@
     type Status,
   } from './lib/api.ts';
   import { jetzt as uhrJetzt } from './lib/uhr.ts';
-  import { anzeigeFuer, logoQuelle, mitGaesten, playlistSchluessel } from './lib/wiedergabe.ts';
+  import {
+    anzeigeFuer,
+    logoQuelle,
+    mitGaesten,
+    playlistSchluessel,
+    hinweisSchluessel,
+  } from './lib/wiedergabe.ts';
 
   const STATUS_MS = 2000;
   const LEBENSZEICHEN_MS = 15_000;
@@ -181,7 +187,7 @@
     logo={manifest?.darstellung?.logo ? logo : null}
   />
 {:else if playlist}
-  {#key `${playlistSchluessel(playlist)}#${versuch}`}
+  {#key `${playlistSchluessel(playlist)}#${hinweisSchluessel(manifest)}#${versuch}`}
     <Wiedergabe
       {playlist}
       manifest={manifest!}

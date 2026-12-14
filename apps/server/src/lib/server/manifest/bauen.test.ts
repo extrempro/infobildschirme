@@ -525,47 +525,52 @@ describe('Vorlagen im Manifest', () => {
     });
   });
 
-  it('Hinweise: Folie mit Titel, Text, Symbol und „gilt bis“', () => {
+  it('Hinweise der Gruppe: nicht abgelaufen, nur im eigenen Bereich, nach Beginn', () => {
     const b = mitVorlagen();
-    const hinweis = (id: number, einstellungen: Record<string, unknown>) => ({
-      playlist_id: ID(30),
-      position: 7 + id,
+    const h = (id: number, x: Partial<NonNullable<Bestand['hinweise']>[number]> = {}) => ({
       id: ID(id),
-      vorlage: 'hinweis' as const,
-      dauer_ms: 10_000,
-      einstellungen,
+      bereich_id: b.bildschirme[0]!.bereich_id,
+      gruppen: [b.bildschirme[0]!.gruppe_id],
+      art: 'band' as const,
+      titel: `Hinweis ${id}`,
+      text: null,
+      symbol: null,
+      ab: '2026-01-01T08:00:00.000Z',
+      bis: '2099-12-31T23:00:00.000Z',
+      ...x,
     });
-    b.vorlagen = [
-      hinweis(46, {
-        titel: 'Garderobe',
-        text: 'Bitte unten.',
-        symbol: 'garderobe',
-        bis: '2099-12-31',
-      }),
-      // damaged settings are left out, never a broken slide
-      hinweis(47, { titel: '', text: null, symbol: null, bis: 'morgen' }),
+    b.hinweise = [
+      h(52, { art: 'folie', ab: '2026-02-01T08:00:00.000Z', symbol: 'wc', text: 'Bitte unten.' }),
+      h(51),
+      // ended, another group, another area: left out
+      h(53, { bis: '2026-01-02T00:00:00.000Z' }),
+      h(54, { gruppen: [ID(99)] }),
+      h(55, { bereich_id: ID(98) }),
     ];
-    const folien = () =>
-      manifestPruefen(manifestFuer(b.bildschirme[0]!, b)).playlists[0]!.folien.filter(
-        (f) => f.art === 'vorlage',
-      );
-    expect(folien()).toEqual([
+    const hinweise = () => manifestPruefen(manifestFuer(b.bildschirme[0]!, b)).hinweise;
+    expect(hinweise()).toEqual([
       {
-        id: ID(46),
-        art: 'vorlage',
-        vorlage: 'hinweis',
-        dauer_ms: 10_000,
-        titel: 'Garderobe',
+        id: ID(51),
+        art: 'band',
+        titel: 'Hinweis 51',
+        text: null,
+        symbol: null,
+        ab: '2026-01-01T08:00:00.000Z',
+        bis: '2099-12-31T23:00:00.000Z',
+      },
+      {
+        id: ID(52),
+        art: 'folie',
+        titel: 'Hinweis 52',
         text: 'Bitte unten.',
-        symbol: 'garderobe',
-        bis: '2099-12-31',
-        ausrichtung: 'links',
-        senkrecht: 'mitte',
+        symbol: 'wc',
+        ab: '2026-02-01T08:00:00.000Z',
+        bis: '2099-12-31T23:00:00.000Z',
       },
     ]);
     // switched off in the area: left out
-    b.funktionen = { [ID(90)]: ['fokus'] };
-    expect(folien()).toEqual([]);
+    b.funktionen = { [b.bildschirme[0]!.bereich_id]: ['fokus'] };
+    expect(hinweise()).toBeUndefined();
   });
 
   it('Fußleiste der Playlist; kaputte Plätze fallen weg', () => {

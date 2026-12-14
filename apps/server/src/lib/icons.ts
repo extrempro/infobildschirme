@@ -102,6 +102,8 @@ const REGELN: [RegExp, IconName][] = [
   [/vollbild beenden/, 'minimize'],
   [/vollbild/, 'maximize'],
   [/beenden/, 'x'],
+  [/hinweis zeigen|erneut zeigen/, 'send'],
+  [/hinweis schreiben/, 'plus'],
   [/schließen/, 'x'],
   [/abwählen/, 'x'],
   [/wählen$/, 'filter'],

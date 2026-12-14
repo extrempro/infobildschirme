@@ -915,3 +915,12 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Bildschirme umbenennen** nur durch die IT (wie Montage und Gruppe); das Kürzel `S-xx` bleibt, das Manifest folgt, Protokoll vorher/nachher.
 - **„Versetzt“ als ein Schalter:** Einschalten genügt, die Reihenfolge folgt dem Kürzel; Sortieren nur auf Wunsch.
 - **Kein Zufall:** Eine zufällige Reihenfolge je Bildschirm würde Nachbarn oft dasselbe zeigen lassen und die Abstände der Kampagnen auflösen.
+
+## 2026-12 – Hinweise neu (0.98.0)
+
+- **Am Ort statt in der Playlist:** Ein Hinweis gilt für Gruppen und läuft dort, egal welche Playlist gerade läuft. Die Freigabe einer Playlist entfällt; bestehende Hinweise wurden zu Bändern in den Gruppen ihrer Playlist.
+- **Band und Folie** (abgestimmt): Band über der Fußleiste über jeder Folie (Vorgabe), oder eigene Folie nach jeder dritten Folie für 10 Sekunden. Der Player entscheidet nach seiner Uhr, auch offline.
+- **Von – bis mit Uhrzeit:** „Ab sofort“ oder ab Zeitpunkt; „Bis“ heute, morgen, 1 Woche oder ein Tag – jeweils bis 24 Uhr. Beenden nimmt ihn sofort herunter; abgelaufene bleiben 30 Tage mit „Erneut zeigen“.
+- **Höchstens 3 gleichzeitig je Ort;** im Band wechseln sie alle 8 Sekunden (ein Schnitt, keine Bewegung).
+- **Vorlagen** pflegt die Redaktion (höchstens 12 je Bereich).
+- **Freigabe je Gruppe:** Die Redaktion schaltet auf der Zeitplan-Seite frei, ob das Personal dort Hinweise zeigen darf; sie selbst darf in jeder Gruppe ihres Bereichs. Die Rolle bleibt je Bereich (Gruppen gehören zu einem Bereich), nicht je Standort.

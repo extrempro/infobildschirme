@@ -41,10 +41,6 @@ function vorlageName(f: FolieZeile): string {
     return `${VORLAGEN.auswahl}: bis zu ${n} · ${teile.length ? teile.join(', ') : 'alle'} · ${typeof e.tage === 'number' ? e.tage : 30} Tage`;
   }
   if (f.vorlage === 'monat') return `${VORLAGEN.monat} (Dauer je Seite)`;
-  if (f.vorlage === 'hinweis') {
-    const t = f.einstellungen.titel;
-    return `Hinweis: ${typeof t === 'string' ? t : ''}`;
-  }
   return `${VORLAGEN.fokus}: ${f.produktion ?? 'Produktion fehlt'}`;
 }
 
@@ -113,7 +109,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       name: p.name,
       ausrichtung: p.ausrichtung,
       bereich: p.bereich,
-      hinweise: p.hinweise,
       fussleiste: p.fussleiste_id,
       dauer_ms: p.dauer_ms,
       folien: p.folienliste.map((f) => ({
@@ -224,13 +219,11 @@ export const actions: Actions = {
           ausrichtung: z.enum(AUSRICHTUNGEN, 'Wähle eine Ausrichtung.'),
         })
         .parse(Object.fromEntries(form));
-      // the box exists only with the function „Hinweise“
-      const hinweise = form.has('hinweise_feld') ? form.get('hinweise') === 'on' : undefined;
       // the foot strip: empty = none
       const fuss = form.has('fussleiste_feld') ? String(form.get('fussleiste') ?? '') : undefined;
       if (fuss) z.uuid('Wähle eine Fußleiste.').parse(fuss);
       await mitInhaltsKontext(a, async (c) => {
-        await updatePlaylist(c, id(event.params), { ...d, hinweise }, handelnd(a), clientIp(event));
+        await updatePlaylist(c, id(event.params), d, handelnd(a), clientIp(event));
         if (fuss !== undefined) {
           await setPlaylistFussleiste(
             c,
