@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { datum, datumZeit } from '#lib/format.ts';
@@ -35,7 +36,10 @@
   <title>Datensicherung – Verwaltung – Infobildschirme</title>
 </svelte:head>
 
-<h1>Datensicherung</h1>
+<div class="mit-hilfe">
+  <h1>Datensicherung</h1>
+  <Hilfe thema="verwaltung.datensicherung" name="Datensicherung" />
+</div>
 <p class="einleitung">
   Täglich um {data.einstellung.uhrzeit} Uhr sichert der Worker Datenbank und neue Dateien, verschlüsselt.
   Es bleiben die letzten {data.einstellung.aufbewahrung} Läufe (und was sie zum Zurückspielen brauchen).

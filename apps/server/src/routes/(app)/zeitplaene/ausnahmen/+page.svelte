@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -47,7 +48,10 @@
 <Pfad teile={[{ text: 'Zeitpläne', href: '/zeitplaene' }, { text: 'Ausnahmen' }]} />
 <div class="kopfzeile">
   <div>
-    <h1>Ausnahmen</h1>
+    <div class="mit-hilfe">
+      <h1>Ausnahmen</h1>
+      <Hilfe thema="zeitplan.ausnahmen" name="Ausnahmen" />
+    </div>
     <p class="einleitung">
       Schließtage wie Heiligabend, Spielpause oder Betriebsferien, ganze Tage. Sonder-Einträge und
       Notfälle gelten trotzdem. Eine Ausnahme für eine Gruppe geht der für alle Gruppen vor.

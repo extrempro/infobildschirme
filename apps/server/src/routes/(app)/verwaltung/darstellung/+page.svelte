@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   // Verwaltung › Darstellung (redesign 0.90.0, after the agreed mockup): settings on the left,
   // a live preview on the right with placeholders (Fokus, page with foot strip, fallback), one
   // „Speichern“ for colours, brand line, web address and the colour „Wichtig“. Logo and fonts
@@ -112,7 +113,10 @@
 </svelte:head>
 
 <div class="kopfzeile">
-  <h1>Darstellung</h1>
+  <div class="mit-hilfe">
+    <h1>Darstellung</h1>
+    <Hilfe thema="verwaltung.darstellung" name="Darstellung" />
+  </div>
   <div class="sg-titel-knoepfe">
     <span class="sg-meta stand" data-testid="darstellung-stand">
       {geaendert ? 'Ungespeicherte Änderungen' : 'Alles gespeichert'}

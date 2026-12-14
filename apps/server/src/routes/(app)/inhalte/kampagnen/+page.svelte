@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
   import { afterNavigate } from '$app/navigation';
@@ -30,7 +31,10 @@
   <title>Kampagnen – Inhalte – Infobildschirme</title>
 </svelte:head>
 
-<h1>Kampagnen</h1>
+<div class="mit-hilfe">
+  <h1>Kampagnen</h1>
+  <Hilfe thema="kampagnen.uebersicht" name="Kampagnen" />
+</div>
 <p class="einleitung">
   Trailer oder Plakat einer Produktion. Eine Kampagne belegt Plätze in den Standard-Playlists der
   gewählten Gruppen und endet von selbst – bei der letzten Vorstellung oder am Rechte-Ende.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
   import { afterNavigate } from '$app/navigation';
@@ -18,7 +19,10 @@
   <title>Seiten – Inhalte – Infobildschirme</title>
 </svelte:head>
 
-<h1>Seiten</h1>
+<div class="mit-hilfe">
+  <h1>Seiten</h1>
+  <Hilfe thema="seiten.uebersicht" name="Seiten" />
+</div>
 <p class="einleitung">
   Eine Seite teilt den Bildschirm in Zonen: Bild oder Video, Text oder Infos aus dem Spielplan. Du
   fügst sie wie ein Medium in Playlists ein.

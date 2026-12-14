@@ -545,6 +545,9 @@ Prometheus-Endpunkt mit: Player je Status, letzter Heartbeat, Temperatur, Speich
 
 ### 15.5 Handbuch
 Handbuch in der App (je Rolle). Bei jeder Änderung prüfen, ob das Handbuch angepasst werden muss.
+- **Umsetzung (0.96.0):** Seite **Handbuch** (`/handbuch/<thema>`), erreichbar über „Handbuch“ oben rechts (unter 1.360 px im Kontomenü) – kein sechster Hauptbereich. Kapitel je Rolle (Redaktion, Hinweise schreiben, Wegweiser schalten, Notfall auslösen, Bildschirme pflegen, Verwaltung); die eigenen Rollen zuerst, „Alle Rollen“ zeigt die übrigen (das Handbuch enthält keine Daten, gesperrt wird nichts). Lokale Redaktion liest das Kapitel der Redaktion. Suche über alle Themen; je Thema Knopf zur Seite („… öffnen“) und Weiterblättern im Kapitel.
+- **„i“ am Thema:** Symbol-Knopf neben Seiten- und Kartenüberschriften („Hilfe: …“) öffnet das passende Thema als Seitenleiste rechts – nicht modal, die Seite bleibt bedienbar, Eingaben bleiben erhalten; Esc und „Schließen“ geben den Fokus an den Knopf zurück; „Im Handbuch weiterlesen“ führt zur Seite. Nur an Seiten und Karten, nicht an jedem Feld.
+- **Inhalte** als Markdown-Dateien im Repo (`apps/server/src/lib/handbuch/<rolle>/<nr>-<thema>.md`, Kopf mit Kennung, Titel, Kurzsatz, Gruppe, Seite). Erlaubt ist nur eine sichere Teilmenge (Absätze, `##`, Schritte, Listen, „Gut zu wissen“, fett, Links auf eigene Seiten oder `thema:<kennung>`); kein HTML. Ein Test prüft, dass jedes „i“ ein Thema hat und jeder Link auf eine vorhandene Seite zeigt.
 
 ## 16. Datenschutz und Mitbestimmung
 - Auf Bildschirmen keine personenbezogenen Daten außer Bildnachweisen und Namen aus dem Spielplan (Leitung, Besetzung); Kürzel von Personen aus Plänen (Bereich C) nur auf Bildschirmen in Räumen für Beschäftigte.

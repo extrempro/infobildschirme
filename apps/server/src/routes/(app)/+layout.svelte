@@ -6,6 +6,7 @@
   import { activeItem, currentSub, gruppiert, navIcon } from '#lib/nav.ts';
   import { seiteBleiben } from '#lib/seite-bleiben.ts';
   import VerlassenDialog from '#lib/components/VerlassenDialog.svelte';
+  import HilfePanel from '#lib/components/HilfePanel.svelte';
   import { verlassenSchuetzen } from '#lib/verlassen.svelte.ts';
   import { fehlerMelden } from '#lib/fehler-melden.svelte.ts';
   import { tippSchliessbar } from '#lib/tipp.ts';
@@ -34,6 +35,7 @@
 
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
 <VerlassenDialog />
+<HilfePanel />
 
 {#if data.ansicht}
   {@const bis = new Date(data.ansicht.bis).toLocaleTimeString('de-DE', {
@@ -159,6 +161,14 @@
       <span class="bereich-fest">{data.bereiche[0]?.name}</span>
     {/if}
 
+    <a
+      class="sg-pill handbuch-knopf"
+      href="/handbuch"
+      aria-current={pathname.startsWith('/handbuch') ? 'page' : undefined}
+    >
+      <Icon fuer="Handbuch" />Handbuch
+    </a>
+
     <Disclosure
       id="menue-konto"
       buttonClass="sg-pill konto-knopf"
@@ -192,6 +202,11 @@
             aria-current={pathname === '/konto' ? 'page' : undefined}
           >
             <Icon name="lock" />Konto und Sicherheit
+          </a>
+        </li>
+        <li>
+          <a class="eintrag" href="/handbuch">
+            <Icon fuer="Handbuch" />Handbuch
           </a>
         </li>
         <li>
@@ -533,6 +548,10 @@
       white-space: nowrap;
     }
     :global(.konto-knopf) .konto-name {
+      display: none;
+    }
+    /* The handbook then sits only in the account menu. */
+    .handbuch-knopf {
       display: none;
     }
   }

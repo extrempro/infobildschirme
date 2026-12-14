@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import WiedergabeKarte from '#lib/components/WiedergabeKarte.svelte';
   import Format from '#lib/components/Format.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
@@ -126,7 +127,10 @@
 <Pfad teile={[{ text: 'Zeitpläne', href: '/zeitplaene' }, { text: data.gruppe.name }]} />
 <div class="kopfzeile">
   <div>
-    <h1>Zeitplan: {data.gruppe.name}</h1>
+    <div class="mit-hilfe">
+      <h1>Zeitplan: {data.gruppe.name}</h1>
+      <Hilfe thema="zeitplan.eintraege" name="Zeitplan" />
+    </div>
     <p class="einleitung">
       {data.bildschirme.length === 0
         ? 'Noch kein Bildschirm in dieser Gruppe.'
@@ -452,7 +456,10 @@
     </section>
 
     <section class="karte" aria-labelledby="abschalt-titel">
-      <h2 id="abschalt-titel">Abschaltzeit</h2>
+      <div class="mit-hilfe">
+        <h2 id="abschalt-titel">Abschaltzeit</h2>
+        <Hilfe thema="zeitplan.abschaltzeit" name="Abschaltzeit" />
+      </div>
       {#if !abschaltOffen}
         <div class="zusammenfassung">
           <span>

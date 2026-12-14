@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { behalten } from '#lib/behalten.ts';
@@ -44,7 +45,10 @@
   <title>Datenquelle – Verwaltung – Infobildschirme</title>
 </svelte:head>
 
-<h1>Datenquelle Spielplan</h1>
+<div class="mit-hilfe">
+  <h1>Datenquelle Spielplan</h1>
+  <Hilfe thema="verwaltung.datenquelle" name="Datenquelle" />
+</div>
 <p class="einleitung">
   Der Worker ruft die Spielplan-API alle 5 Minuten ab. Fällt sie aus oder liefert sie unplausible
   Daten, laufen die zuletzt bekannten weiter.

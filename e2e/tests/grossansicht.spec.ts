@@ -32,7 +32,7 @@ test.describe('Großansicht und Wand', () => {
     await page
       .getByRole('combobox', { name: 'Gruppe' })
       .selectOption({ label: `${gruppe} (Öffentlich)` });
-    await page.getByRole('button', { name: 'Koppeln' }).click();
+    await page.getByRole('button', { name: 'Koppeln', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
     // Large view from the detail page; the preview appears once the worker built the manifest.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { toast } from '#lib/toast.svelte.ts';
@@ -24,7 +25,10 @@
   <title>SSO-Gruppen – Verwaltung – Infobildschirme</title>
 </svelte:head>
 
-<h1>SSO-Gruppen</h1>
+<div class="mit-hilfe">
+  <h1>SSO-Gruppen</h1>
+  <Hilfe thema="verwaltung.sso-gruppen" name="SSO-Gruppen" />
+</div>
 <p class="einleitung">
   Welche Gruppe des Identity Providers welche Rolle ergibt. Die Gruppen kommen bei der Anmeldung aus
   dem Claim

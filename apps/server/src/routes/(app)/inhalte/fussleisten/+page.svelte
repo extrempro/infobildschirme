@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
   import { afterNavigate } from '$app/navigation';
@@ -18,7 +19,10 @@
 </svelte:head>
 
 <div class="kopfzeile">
-  <h1>Fußleisten</h1>
+  <div class="mit-hilfe">
+    <h1>Fußleisten</h1>
+    <Hilfe thema="fussleisten.uebersicht" name="Fußleisten" />
+  </div>
   {#if data.darfAnlegen}
     <div class="sg-titel-knoepfe">
       <a class="sg-btn sg-btn--primary" href="/inhalte/fussleisten/neu">

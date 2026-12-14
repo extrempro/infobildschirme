@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.96.0] – 2026-12-14
+
+### Neu
+
+- **Handbuch in der App:** Kapitel je Rolle (Redaktion, Hinweise schreiben, Wegweiser schalten, Notfall auslösen, Bildschirme pflegen, Verwaltung), eigene Rollen zuerst, Suche über alle Themen. Erreichbar über „Handbuch“ oben rechts bzw. im Kontomenü.
+- **„i“ an den Seiten und Karten:** öffnet das passende Thema als Seitenleiste, ohne die Seite zu verlassen; „Im Handbuch weiterlesen“ führt zum ganzen Kapitel.
+
 ## [0.95.0] – 2026-12-14
 
 ### Neu

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Format from '#lib/components/Format.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -24,7 +25,10 @@
     { text: 'Koppeln' },
   ]}
 />
-<h1>Bildschirm koppeln</h1>
+<div class="mit-hilfe">
+  <h1>Bildschirm koppeln</h1>
+  <Hilfe thema="bildschirme.koppeln" name="Bildschirm koppeln" />
+</div>
 <p class="einleitung">
   Ein neuer Player zeigt auf dem Display einen Code mit 6 Zeichen. Gib ihn hier ein, prüfe das Gerät
   und lege fest, wo der Bildschirm hängt.

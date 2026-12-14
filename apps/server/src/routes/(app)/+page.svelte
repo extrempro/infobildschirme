@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { datum, datumZeit } from '#lib/format.ts';
   import { lage } from '#lib/lage.ts';
@@ -85,7 +86,10 @@
   <title>Übersicht – Infobildschirme</title>
 </svelte:head>
 
-<h1>Übersicht</h1>
+<div class="mit-hilfe">
+  <h1>Übersicht</h1>
+  <Hilfe thema="start.redaktion" name="Erste Schritte" />
+</div>
 <p class="einleitung">Hallo {data.benutzer.anzeigename} · {heuteText}</p>
 
 {#if u}

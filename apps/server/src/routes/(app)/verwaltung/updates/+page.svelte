@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { schutz } from '#lib/verlassen.svelte.ts';
   import { zeilenLinks } from '#lib/zeilen.ts';
@@ -364,7 +365,10 @@
 </svelte:head>
 
 <div class="kopfzeile">
-  <h1>Updates</h1>
+  <div class="mit-hilfe">
+    <h1>Updates</h1>
+    <Hilfe thema="verwaltung.updates" name="Updates" />
+  </div>
   {#if data.eingerichtet}
     <button
       type="button"

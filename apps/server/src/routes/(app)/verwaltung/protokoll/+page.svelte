@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { datumZeit } from '#lib/format.ts';
@@ -25,7 +26,10 @@
   <title>Protokoll – Verwaltung – Infobildschirme</title>
 </svelte:head>
 
-<h1>Protokoll</h1>
+<div class="mit-hilfe">
+  <h1>Protokoll</h1>
+  <Hilfe thema="verwaltung.protokoll" name="Protokoll" />
+</div>
 <p class="einleitung">
   Wer wann was getan hat. Einträge lassen sich nicht ändern; nach {data.aufbewahrung} Tagen löscht ein
   stündlicher Auftrag sie.

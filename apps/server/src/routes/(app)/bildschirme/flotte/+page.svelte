@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import { stil } from '#lib/lage.ts';
   import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
@@ -84,7 +85,10 @@
 </svelte:head>
 
 <div class="kopfzeile">
-  <h1>Flotte</h1>
+  <div class="mit-hilfe">
+    <h1>Flotte</h1>
+    <Hilfe thema="bildschirme.flotte" name="Flotte" />
+  </div>
   <div class="kopf-knoepfe">
     <a class="sg-btn sg-btn--secondary" href="/bildschirme/flotte/export" download>
       <Icon fuer="Als Excel exportieren" />Als Excel exportieren

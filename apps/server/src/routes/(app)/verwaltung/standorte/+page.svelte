@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import { kuerzelAusName } from '#lib/kuerzel.ts';
   // Verwaltung › Standorte (overhaul 0.91.0, after the agreed mockup): one row per location
   // with the state of its screens, groups and who may look after them; „Standort anlegen“
@@ -37,7 +38,10 @@
 </svelte:head>
 
 <div class="kopfzeile">
-  <h1>Standorte</h1>
+  <div class="mit-hilfe">
+    <h1>Standorte</h1>
+    <Hilfe thema="verwaltung.standorte" name="Standorte" />
+  </div>
   <span class="sg-meta">
     {data.standorte.length === 1 ? '1 Standort' : `${data.standorte.length} Standorte`} ·
     {summe === 1 ? '1 Bildschirm' : `${summe} Bildschirme`}

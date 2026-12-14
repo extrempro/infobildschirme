@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   // Edit a playlist (overhaul 0.91.0, after the agreed mockup): slides on the left with a
   // timeline, live sorting (drag, arrows, keyboard) and durations – both saved together with
   // one „Speichern“; adding and removing take effect at once. On the right: preview, where it
@@ -291,7 +292,10 @@
 <div class="zweispaltig">
   <section class="karte folien" aria-labelledby="folien-titel">
     <div class="folien-kopf">
-      <h2 id="folien-titel">Folien</h2>
+      <div class="mit-hilfe">
+        <h2 id="folien-titel">Folien</h2>
+        <Hilfe thema="playlist.folien" name="Folien" />
+      </div>
       <span class="sg-meta">
         {liste.length === 1 ? '1 Folie' : `${liste.length} Folien`} · {dauerText(summe)} je Durchlauf
       </span>
@@ -575,7 +579,10 @@
 
   <aside class="seitlich">
     <section class="karte" aria-labelledby="einstellungen-titel">
-      <h2 id="einstellungen-titel">Einstellungen</h2>
+      <div class="mit-hilfe">
+        <h2 id="einstellungen-titel">Einstellungen</h2>
+        <Hilfe thema="playlist.einstellungen" name="Einstellungen der Playlist" />
+      </div>
       <form
         method="POST"
         action="?/speichern"

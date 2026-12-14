@@ -272,3 +272,18 @@ tbody th {
   outline: 3px solid var(--accent);
   outline-offset: -3px;
 }
+
+/* Heading with an „i“ for the handbook (spec 15.5). */
+.mit-hilfe {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0 0 var(--space-3);
+}
+.mit-hilfe > :is(h1, h2) {
+  margin: 0;
+}
+.kopfzeile .mit-hilfe {
+  margin: 0;
+}

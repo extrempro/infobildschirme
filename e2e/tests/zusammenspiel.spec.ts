@@ -116,7 +116,7 @@ test('ein gekoppelter Player spielt eine Playlist und übernimmt Änderungen', a
   await page
     .getByRole('combobox', { name: 'Gruppe' })
     .selectOption({ label: `${gruppe} (Öffentlich)` });
-  await page.getByRole('button', { name: 'Koppeln' }).click();
+  await page.getByRole('button', { name: 'Koppeln', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   const bildschirmUrl = new URL(page.url()).pathname;
 
