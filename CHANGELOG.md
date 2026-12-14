@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.94.1] – 2026-12-14
+
+### Behoben
+
+- **Haken und Auswahlen nach dem Speichern leer:** Nach „Speichern“ sprangen unveränderte Haken auf leer, z. B. Funktionen eines Bereichs (auch bei Montage, Gruppe und Anzeige eines Bildschirms und den Einstellungen einer Playlist). Die Formulare behalten jetzt ihren Stand.
+
+### Geändert
+
+- **Darstellung: Logo und Schriften hochladen** in einer Ablage wie bei den Medien (hierher ziehen oder „… auswählen“); die Datei geht gleich nach der Auswahl hoch. „Entfernen“ ist nur noch so breit wie sein Text.
+
 ## [0.94.0] – 2026-12-14
 
 ### Neu
