@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.94.2] – 2026-12-14
+
+### Geändert
+
+- **Playlist bearbeiten:** Die Karte „Einstellungen“ (Name, Format, Fußleiste, Hinweise) steht rechts ganz oben, vor „So läuft sie“ und „Läuft auf“ – ohne Scrollen sichtbar.
+
 ## [0.94.1] – 2026-12-14
 
 ### Behoben
