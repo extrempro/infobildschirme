@@ -47,13 +47,18 @@ func TestMessenFasstChromiumZusammenUndSortiert(t *testing.T) {
 	prozess(t, root, "11", "chrome_crashpad", 0, 25600)
 	prozess(t, root, "20", "infobildschirme", 0, 7680) // 30 MB
 	prozess(t, root, "30", "kworker/0:1", 0, 0)        // kernel thread
+	// The second sample is written while Messen waits; the test waits for it
+	// before returning so TempDir cleanup never races with the writes.
+	fertig := make(chan struct{})
 	go func() {
+		defer close(fertig)
 		time.Sleep(20 * time.Millisecond)
 		schreiben(t, filepath.Join(root, "stat"), "cpu 300 0 0 0 0 0 0 0\n")
 		prozess(t, root, "10", "chromium", 90, 51200)
 		prozess(t, root, "20", "infobildschirme", 10, 7680)
 	}()
-	g := l.Messen(context.Background(), 60*time.Millisecond)
+	g := l.Messen(context.Background(), 400*time.Millisecond)
+	<-fertig
 	if len(g) != 2 {
 		t.Fatalf("Gruppen: %+v", g)
 	}

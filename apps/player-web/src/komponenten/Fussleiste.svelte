@@ -218,13 +218,27 @@
   p {
     margin: 0;
   }
+  /* The logo takes the whole place (definite width) and 80 % of the strip's height; it keeps
+     its proportions and never gets the 60 % width limit of the fallback screen, which here
+     shrank round logos and drew wide word marks at a third of their height. */
   .logo {
     display: flex;
-    height: 70%;
+    justify-content: inherit;
+    width: 100%;
+    height: 80%;
   }
-  .logo :global(*) {
+  .logo :global(img),
+  .logo :global(svg) {
     height: 100%;
     width: auto;
+    max-width: 100%;
+    object-fit: contain;
+  }
+  .links .logo :global(img) {
+    object-position: left center;
+  }
+  .rechts .logo :global(img) {
+    object-position: right center;
   }
   .uhr {
     display: flex;
