@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
   import { enhance } from '$app/forms';
@@ -29,7 +30,10 @@
   <title>Einladungen – Verwaltung – Infobildschirme</title>
 </svelte:head>
 
-<h1>Einladungen</h1>
+<div class="mit-hilfe">
+  <h1>Einladungen</h1>
+  <Hilfe thema="verwaltung.einladungen" name="Einladungen" />
+</div>
 <p class="einleitung">
   Lokale Konten für Bereich C und externe Partner. Sie melden sich mit Passwort und zweitem Faktor
   an.

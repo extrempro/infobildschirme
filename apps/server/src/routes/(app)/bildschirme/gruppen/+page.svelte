@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import ZeitBalken from '#lib/components/ZeitBalken.svelte';
   import { enhance } from '$app/forms';
@@ -42,7 +43,10 @@
 </svelte:head>
 
 <div class="kopfzeile">
-  <h1>Gruppen</h1>
+  <div class="mit-hilfe">
+    <h1>Gruppen</h1>
+    <Hilfe thema="bildschirme.gruppen" name="Gruppen" />
+  </div>
   <div class="sg-titel-knoepfe">
     <button
       type="button"

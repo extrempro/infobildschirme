@@ -901,3 +901,11 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Takt nach der Uhr:** Alle Player rechnen dieselbe Stelle aus der Uhrzeit, ohne Abstimmung untereinander; so bleibt der Versatz auch nach Neustarts. Videos und mehrseitige Spielpläne ordnen sich dem Takt unter.
 - **Redaktion darf umschalten** (wie die Abschaltzeit); die Reihenfolge steht an der Gruppe, nicht an den Bildschirmen, damit dafür kein Recht auf die Bildschirme nötig ist.
 - **Ältere Player** kennen `versatz` nicht und spielen wie bisher alle gleich.
+
+## 2026-12 – Handbuch in der App (0.96.0)
+
+- **Ein Handbuch, Kapitel je Rolle**, eigene Rollen zuerst; andere Kapitel bleiben lesbar.
+- **Hilfe als Seitenleiste statt Aufklapp-Fenster:** Platz für Schritte und Hinweise, die Seite bleibt bedienbar.
+- **„i“ nur an Seiten und Karten**, nicht an jedem Feld – Feldhinweise bleiben als Text unter dem Feld.
+- **Texte als Markdown im Repo** mit eigenem kleinen Leser (keine neue Abhängigkeit, kein HTML); Pflege mit jeder Änderung an einer Funktion.
+- **Ausnahme von „Icon und Wort“:** Das „i“ ist ein reiner Symbol-Knopf (mit vollem Namen „Hilfe: …“ und Tooltip), wie Schließen.

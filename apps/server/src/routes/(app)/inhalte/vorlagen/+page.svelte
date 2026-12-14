@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Format from '#lib/components/Format.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -72,7 +73,10 @@
   <title>Vorlagen – Infobildschirme</title>
 </svelte:head>
 
-<h1>Vorlagen</h1>
+<div class="mit-hilfe">
+  <h1>Vorlagen</h1>
+  <Hilfe thema="vorlagen.uebersicht" name="Vorlagen" />
+</div>
 <p class="einleitung">
   Spiel jede Vorlage mit der echten Player-Oberfläche durch – Produktion für Produktion – und
   übernimm sie in eine Playlist.

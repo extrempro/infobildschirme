@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import { afterNavigate } from '$app/navigation';
@@ -57,7 +58,10 @@
 </svelte:head>
 
 <div class="kopfzeile">
-  <h1>Benutzer</h1>
+  <div class="mit-hilfe">
+    <h1>Benutzer</h1>
+    <Hilfe thema="verwaltung.benutzer" name="Benutzer" />
+  </div>
   <a class="sg-btn sg-btn--primary" href="/verwaltung/einladungen">
     <Icon fuer="Lokales Konto einladen" /> Lokales Konto einladen
   </a>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -24,7 +25,10 @@
   <title>Notfall – Infobildschirme</title>
 </svelte:head>
 
-<h1>Notfall</h1>
+<div class="mit-hilfe">
+  <h1>Notfall</h1>
+  <Hilfe thema="notfall.ausloesen" name="Notfall" />
+</div>
 <p class="einleitung">
   Vollflächige Meldung auf den Bildschirmen, bis sie jemand beendet. Sie <strong>ergänzt</strong>
   die Alarmierung und ersetzt sie nie.

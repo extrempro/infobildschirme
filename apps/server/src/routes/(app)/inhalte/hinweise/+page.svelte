@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
@@ -30,7 +31,10 @@
 {#if !data.nurSchmal}
   <Pfad teile={[{ text: 'Inhalte', href: '/inhalte' }, { text: 'Hinweise' }]} />
 {/if}
-<h1>Hinweise</h1>
+<div class="mit-hilfe">
+  <h1>Hinweise</h1>
+  <Hilfe thema="hinweise.schreiben" name="Hinweise" />
+</div>
 <p class="einleitung">
   Kurze Hinweise erscheinen zwischen den anderen Folien der Playlist. Nach dem Tag „Gilt bis“
   verschwinden sie von selbst.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import { behalten } from '#lib/behalten.ts';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -76,7 +77,10 @@
 />
 <div class="kopf">
   <div>
-    <h1>{data.wegweiser.name}</h1>
+    <div class="mit-hilfe">
+      <h1>{data.wegweiser.name}</h1>
+      <Hilfe thema="wegweiser.schalten" name="Wegweiser schalten" />
+    </div>
     <p class="sg-meta">{data.wegweiser.kuerzel} · {data.wegweiser.bereich}</p>
   </div>
   {#if data.darfBearbeiten}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Format from '#lib/components/Format.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
@@ -19,7 +20,10 @@
   <title>Playlists – Inhalte – Infobildschirme</title>
 </svelte:head>
 
-<h1>Playlists</h1>
+<div class="mit-hilfe">
+  <h1>Playlists</h1>
+  <Hilfe thema="playlist.anlegen" name="Playlists" />
+</div>
 <p class="einleitung">
   Eine Playlist ist eine Folge von Folien. Im Zeitplan legst du fest, wann sie auf welcher Gruppe
   läuft.

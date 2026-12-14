@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
 
@@ -35,7 +36,10 @@
 </script>
 
 <section class="karte" aria-labelledby="wiedergabe-titel">
-  <h2 id="wiedergabe-titel">Wiedergabe</h2>
+  <div class="mit-hilfe">
+    <h2 id="wiedergabe-titel">Wiedergabe</h2>
+    <Hilfe thema="zeitplan.wiedergabe" name="Wiedergabe" />
+  </div>
   {#if !offen}
     <div class="zusammenfassung">
       <span>

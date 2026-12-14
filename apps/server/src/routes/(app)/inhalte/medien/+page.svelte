@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Format from '#lib/components/Format.svelte';
   import { formatAus } from '#lib/bildformat.ts';
   import Icon from '#lib/components/Icon.svelte';
@@ -397,7 +398,10 @@
 </svelte:head>
 
 <div class="kopfzeile">
-  <h1>Medien</h1>
+  <div class="mit-hilfe">
+    <h1>Medien</h1>
+    <Hilfe thema="medien.hochladen" name="Medien" />
+  </div>
   <span class="sg-meta">
     {data.gesamt === 1 ? '1 Medium' : `${zahl(data.gesamt)} Medien`} · {groesseText(data.bytes)}
   </span>

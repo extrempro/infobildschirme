@@ -9,6 +9,8 @@ export const ICONS = {
   settings:
     '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 1 2-2h13M9 7h6"/>',
   minus: '<path d="M5 12h14"/>',
   griff:
     '<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>',
@@ -95,6 +97,8 @@ export type IconName = keyof typeof ICONS;
 
 /** Rules: first matching word in the label decides (lower case). */
 const REGELN: [RegExp, IconName][] = [
+  [/^hilfe/, 'info'],
+  [/handbuch/, 'book'],
   [/vollbild beenden/, 'minimize'],
   [/vollbild/, 'maximize'],
   [/beenden/, 'x'],

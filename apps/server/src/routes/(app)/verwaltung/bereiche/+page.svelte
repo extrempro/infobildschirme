@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -22,7 +23,10 @@
 </svelte:head>
 
 <div class="kopf">
-  <h1>Bereiche</h1>
+  <div class="mit-hilfe">
+    <h1>Bereiche</h1>
+    <Hilfe thema="verwaltung.bereiche" name="Bereiche" />
+  </div>
   <a class="sg-btn sg-btn--primary" href="/verwaltung/bereiche/neu">
     <Icon fuer="Bereich anlegen" /> Bereich anlegen
   </a>

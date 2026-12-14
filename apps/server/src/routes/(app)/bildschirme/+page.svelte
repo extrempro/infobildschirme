@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Format from '#lib/components/Format.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { afterNavigate } from '$app/navigation';
@@ -189,7 +190,10 @@
 {/snippet}
 
 <div class="kopfzeile">
-  <h1>Bildschirme</h1>
+  <div class="mit-hilfe">
+    <h1>Bildschirme</h1>
+    <Hilfe thema="bildschirme.pflegen" name="Bildschirme" />
+  </div>
 </div>
 {#if data.bildschirme.length > 0}
   <p class="einleitung">{zusammenfassung}</p>
