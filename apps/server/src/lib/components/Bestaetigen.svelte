@@ -67,9 +67,13 @@
 <dialog bind:this={dialog} aria-labelledby={`${id}-titel`} aria-describedby={`${id}-text`}>
   <h2 id={`${id}-titel`}>{titel}</h2>
   <p id={`${id}-text`}>{text}</p>
+  <!-- A confirmation loses nothing when left: cancelling is a decision, so the dialog's
+       form stays out of the leave guard (otherwise hidden fields such as a selection made
+       after cancelling would count as unsaved changes). -->
   <form
     method="POST"
     {action}
+    data-ohne-schutz
     use:enhance={() =>
       async ({ result, update }) => {
         dialog?.close();

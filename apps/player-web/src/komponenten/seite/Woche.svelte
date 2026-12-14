@@ -54,7 +54,7 @@
         <span class="tag">{z.tag}</span>
         <span class="zeit">{z.uhrzeit}</span>
         <span class="name">
-          {z.titel}{#if z.hinweis}<span class="notiz">&nbsp;·&nbsp;{z.hinweis}</span>{/if}
+          {z.titel}{#if z.hinweis}<span class="notiz">&#32;·&nbsp;{z.hinweis}</span>{/if}
         </span>
       </li>
     {/each}
@@ -107,10 +107,16 @@
   .zeit {
     font-variant-numeric: tabular-nums;
   }
+  /* A narrow zone wraps before the dot instead of cutting „Ausverkauft“ off. */
+  .name {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
   .frei .name {
     opacity: 0.7;
   }
   .notiz {
+    white-space: nowrap;
     color: var(--screen-accent);
     font-weight: 700;
   }

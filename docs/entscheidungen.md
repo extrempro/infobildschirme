@@ -863,3 +863,7 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Kurz und ohne Fachbegriffe:** Name und Untertitel in der Karte entfallen (der Name steht links), „Identity Provider“ heißt auf der Seite „Firmenkonto“, die unbeschrifteten Bereichs-Symbole links entfallen.
 - Ein einstellbarer Kontakt für „Passwort vergessen“ wurde erwogen und nicht umgesetzt.
 
+## 2026-12 – Bestätigungsdialoge ohne Verlassen-Schutz (0.92.3)
+
+- Formulare in Bestätigungsdialogen zählen nicht als ungespeicherte Änderung: Abbrechen ist eine Entscheidung, und solange der Dialog offen ist, lässt sich die Seite nicht über Links verlassen. Vorher galt so ein Formular als geändert, wenn sich nach dem Abbrechen versteckte Felder änderten (Auswahl, neu geladene Daten), und „Seite verlassen?“ erschien ohne sichtbaren Grund.
+

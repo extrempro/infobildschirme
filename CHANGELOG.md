@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.92.3] – 2026-12-14
+
+### Behoben
+
+- **„Seite verlassen?“ ohne sichtbaren Grund:** Ein abgebrochener Bestätigungsdialog (z. B. „Ring ändern“ oder „Freigabe ändern“ auf der Update-Seite, Auswahl-Leisten) galt später als ungespeicherte Änderung, sobald sich danach die Auswahl oder die Seite änderte. Bestätigungsdialoge sind jetzt vom Schutz beim Verlassen ausgenommen.
+- **Baustein „Woche“ in schmalen Zonen:** Zusätze wie „Ausverkauft“ wurden am rechten Rand abgeschnitten; sie brechen jetzt vor dem Punkt um.
+
+### Geändert
+
+- **Flotte:** Die Zeile mit freiem Speicher, Latenz und Laufzeit unter den Messwerten entfällt; die Werte stehen weiter in der Diagnose und im Excel-Export.
+
 ## [0.92.2] – 2026-12-14
 
 ### Geändert

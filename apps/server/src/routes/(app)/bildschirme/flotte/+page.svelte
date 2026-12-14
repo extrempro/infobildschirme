@@ -9,7 +9,6 @@
   import { toast } from '#lib/toast.svelte.ts';
   import StatusChip from '#lib/components/StatusChip.svelte';
   import { datumZeit } from '#lib/format.ts';
-  import { dauerText } from '#lib/verlauf.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -258,14 +257,6 @@
                       </div>
                     {/each}
                   </dl>
-                  <span class="sg-meta block">
-                    {p.speicherFreiGb === null
-                      ? ''
-                      : `${p.speicherFreiGb.toLocaleString('de-DE')} GB frei · `}Latenz {p.latenzMs ===
-                    null
-                      ? '–'
-                      : `${Math.round(p.latenzMs)} ms`} · Laufzeit {dauerText(p.laufzeitS)}
-                  </span>
                 </td>
                 <td data-label="Meldung">{datumZeit(p.letzteMeldung)}</td>
               </tr>
