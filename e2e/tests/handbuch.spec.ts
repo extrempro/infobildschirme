@@ -55,7 +55,9 @@ test('Hilfe am Thema und Handbuch je Rolle', async ({ page }) => {
 
   // /handbuch starts with the first topic of the own chapter
   await page.goto('/handbuch');
-  await expect(page.getByRole('heading', { level: 1, name: 'Erste Schritte' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Einstieg 1: So denkt das System' }),
+  ).toBeVisible();
 });
 
 test('IT sieht ihr Kapitel zuerst; unbekanntes Thema gibt 404', async ({ page }) => {

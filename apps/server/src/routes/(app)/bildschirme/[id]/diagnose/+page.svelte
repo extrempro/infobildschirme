@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -223,7 +224,10 @@
   ]}
 />
 <div class="kopfzeile">
-  <h1>{z.name}</h1>
+  <div class="mit-hilfe">
+    <h1>{z.name}</h1>
+    <Hilfe thema="bildschirme.diagnose" name="Diagnose" />
+  </div>
   <StatusChip status={z.status} text={z.statusText} />
   <div class="sg-titel-knoepfe">
     <a class="sg-btn sg-btn--secondary" href={`/bildschirme/${z.id}`}>

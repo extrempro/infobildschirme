@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
@@ -17,7 +18,10 @@
   <title>Notfall-Texte – Verwaltung – Infobildschirme</title>
 </svelte:head>
 
-<h1>Notfall-Texte</h1>
+<div class="mit-hilfe">
+  <h1>Notfall-Texte</h1>
+  <Hilfe thema="verwaltung.notfall-texte" name="Notfall-Texte" />
+</div>
 <p class="einleitung">
   Vorlagen für die Notfall-Meldung. Sie stehen beim Auslösen zuerst zur Wahl; eigener Text ist
   zusätzlich möglich. Texte mit Brandschutz und Sicherheitsbeauftragten abstimmen.

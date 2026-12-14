@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -17,7 +18,10 @@
   <title>Wegweiser – Inhalte – Infobildschirme</title>
 </svelte:head>
 
-<h1>Wegweiser</h1>
+<div class="mit-hilfe">
+  <h1>Wegweiser</h1>
+  <Hilfe thema="wegweiser.aufbauen" name="Wegweiser" />
+</div>
 <p class="einleitung">
   Ein Wegweiser zeigt Ebenen mit Symbolen links, in der Mitte und rechts – dauerhaft, ohne
   Folienwechsel. Symbole schaltest du von Hand, nach Zeitplan oder für einzelne Bildschirme.

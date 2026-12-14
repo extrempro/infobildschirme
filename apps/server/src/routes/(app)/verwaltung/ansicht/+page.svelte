@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import type { ActionData, PageData } from './$types';
 
@@ -15,7 +16,10 @@
   <title>Ansicht als … – Verwaltung – Infobildschirme</title>
 </svelte:head>
 
-<h1>Ansicht als …</h1>
+<div class="mit-hilfe">
+  <h1>Ansicht als …</h1>
+  <Hilfe thema="verwaltung.ansicht" name="Ansicht als" />
+</div>
 <p class="einleitung">
   Sieh die App so, wie ein Konto oder eine Rolle sie sieht – mit denselben Bereichen, Seiten und
   Berechnungen. Nur lesen: Gespeichert wird nichts. Die Ansicht endet nach {data.minuten} Minuten, mit

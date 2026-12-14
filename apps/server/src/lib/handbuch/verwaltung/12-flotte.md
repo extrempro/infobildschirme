@@ -1,14 +1,27 @@
 ---
 id: bildschirme.flotte
-titel: Flotte und Diagnose
-kurz: Zustand aller Player: Version, Temperatur, Speicher, Verbindung.
+titel: Flotte
+kurz: Zustand aller Player: Kennzahlen, Hinweise, Messwerte, Sammelaktionen und Export.
 gruppe: Bildschirme
 seite: /bildschirme/flotte | Flotte öffnen
 ---
-## So geht's
-1. Unter [Bildschirme › Flotte](/bildschirme/flotte) alle Player mit Messwerten ansehen.
-2. Mehrere auswählen und eine Sammelaktion senden.
-3. Die **Diagnose** eines Players zeigt System, Netzwerk, Wiedergabe, Ereignisse und Logs, dazu Screenshot und Selbsttest.
+Die Flotte beantwortet „Ist die Technik in Ordnung?“ – im Gegensatz zur Liste Bildschirme, die zeigt, was läuft.
+
+## Aufbau
+- **Kennzahlen:** Player, online, offline, mit Hinweisen, Update bereit.
+- **Braucht Aufmerksamkeit:** höchstens fünf, offline zuerst, je mit „Diagnose öffnen“.
+- **Filter:** Alle, Offline, Mit Hinweisen, Update bereit, Standort.
+- **Tabelle:** Player, Zustand, Software und Inhaltsstand, Messwerte als kleine Balken (Temperatur, Speicher, Arbeitsspeicher, CPU-Last) mit „hoch“ als Wort, freier Speicher, Latenz, Laufzeit, letzte Meldung.
+
+## Sammelaktionen
+1. Player in der Tabelle anhaken – oder alle, alle mit Hinweisen oder eine Gruppe.
+2. Aktion wählen: Seite neu laden, Identifizieren, Testbild, Player neu starten, Update jetzt einspielen.
+3. „Weiter“ – die Bestätigung nennt Anzahl und Namen.
+
+## Export
+- „Als Excel exportieren“ erzeugt eine Excel-Datei mit allen Zeilen und Hinweisen.
 
 ## Gut zu wissen
-- Alarme richtest du im Monitoring ein; die App liefert die Werte über `/metrics`.
+- Was die Hinweise bedeuten: [Hinweise in Flotte und Diagnose](thema:fehler.hinweise).
+- Werte kommen mit jeder Meldung des Players (alle 30 Sekunden); der Verlauf wird alle 5 Minuten gespeichert und 14 Tage aufbewahrt.
+- Alarme richtest du im Monitoring ein: [Monitoring](thema:verwaltung.monitoring).

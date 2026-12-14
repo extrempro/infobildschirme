@@ -1,16 +1,23 @@
 ---
 id: playlist.anlegen
 titel: Playlist anlegen
-kurz: Eine Playlist ist eine Folge von Folien, die ein Bildschirm in Schleife zeigt.
+kurz: Der Assistent in vier Schritten: Grunddaten, Folien, Zuweisen, Prüfen.
 gruppe: Playlists
 seite: /inhalte/playlists | Playlists öffnen
 ---
+Eine Playlist ist eine Folge von Folien, die ein Bildschirm in Schleife zeigt. „Playlist anlegen“ führt immer durch einen Assistenten.
+
 ## So geht's
-1. Unter [Inhalte › Playlists](/inhalte/playlists) „Playlist anlegen“ wählen.
-2. **Name**, **Ausrichtung** (Quer, Hoch oder beides) und den Bereich wählen; leer beginnen oder eine bestehende Playlist kopieren.
-3. Im nächsten Schritt Folien hinzufügen.
-4. Zum Schluss „Im Zeitplan zuweisen“.
+1. **Grunddaten:** Name, **Ausrichtung** (Quer, Hoch oder Beides) und Bereich. Leer beginnen oder eine bestehende Playlist desselben Bereichs kopieren.
+2. **Folien:** Medien, Seiten und Vorlagen hinzufügen (siehe [Folien einer Playlist](thema:playlist.folien)).
+3. **Zuweisen:** eine oder mehrere Gruppen, Eintragsart (Feste Uhrzeit, Aus dem Spielplan oder Sonder), Tage und Uhrzeit. Oder „ohne Zuweisung“ – dann bleibt die Playlist ein Entwurf.
+4. **Prüfen:** Zusammenfassung, Hinweise und eine Vorschau quer und hoch.
+
+## Welche Ausrichtung?
+- **Quer** oder **Hoch**: die Playlist läuft nur auf Bildschirmen dieses Formats.
+- **Beides**: läuft auf beiden. Bilder werden je Format zugeschnitten; Videos und Seiten ohne passende Fassung überspringt der Bildschirm – die Prüfung nennt, wo.
 
 ## Gut zu wissen
-- „Beides“ ist richtig, wenn die Playlist auf Quer- und Hochformat-Bildschirmen laufen soll; Folien ohne passende Fassung werden dort übersprungen.
-- Eine Kopie übernimmt die Folien; spätere Änderungen betreffen nur die Kopie.
+- Beim Zuweisen an mehrere Gruppen gilt: alles oder nichts. Überschneidet sich ein Eintrag in einer Gruppe, wird nichts gespeichert und die Meldung nennt die Gruppe.
+- Eine **Kopie** übernimmt die Folien; Änderungen danach betreffen nur die Kopie.
+- Eine Playlist ohne Zeitplan-Eintrag läuft nirgends. Löschen geht nur, solange sie nirgends eingeplant ist; die Medien bleiben.

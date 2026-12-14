@@ -1,0 +1,36 @@
+---
+id: fehler.hinweise
+titel: Hinweise in Flotte und Diagnose
+kurz: Jeder Hinweis der Flotte erklärt – was er bedeutet und was du tun kannst.
+gruppe: Fehlersuche
+seite: /bildschirme/flotte | Flotte öffnen
+---
+Die Flotte zeigt je Player Hinweise in Klartext. Der Filter „Mit Hinweisen“ zeigt nur diese Player.
+
+## Verbindung
+- **Keine Meldung seit mehr als 5 Minuten** – offline. Der Player spielt den letzten Stand. Strom, Netz, VPN prüfen; spielt er sichtbar weiter, liegt es meist am Netz.
+- **Noch nie verbunden** – gekoppelt, aber nie mit dem Gateway verbunden. Gateway-Port, VPN und Uhrzeit des Geräts prüfen.
+- **VPN …** – der VPN-Client meldet ein Problem (Dienst läuft nicht, Anmeldung fehlgeschlagen, nicht verbunden).
+- **Nur x % erreichbar in 7 Tagen** – häufige Aussetzer. Diagnose › Netzwerk zeigt den Streifen je Stunde.
+- **Paketverlust x %** (über 5 %) und **x Verbindungsabbrüche in 24 Std.** (ab 5) – Leitung, WLAN-Signal, Switch.
+- **Namensauflösung (DNS) fehlgeschlagen** – der Player findet den Server nicht. DNS im Netz des Standorts prüfen.
+
+## Gerät und Zertifikat
+- **Gerät gesperrt** – bewusst gesperrt; verbindet sich nicht mehr.
+- **Gerätezertifikat läuft bald ab** – die automatische Erneuerung hat nicht geklappt. Ist der Player online? Sonst nach Ablauf „Neu koppeln“.
+- **Uhr weicht um x s ab** – Zeitabgleich (NTP) funktioniert nicht; Einträge laufen zur falschen Zeit.
+- **Kein Bildschirm-Signal (HDMI)** – Kabel, Eingang, Display.
+- **Display von der IT ausgeschaltet** – mit „Display aus“; bleibt aus bis „Display an“ oder Neustart des Agents.
+
+## Wiedergabe
+- **Bild schwarz** / **Bild hängt** – die Bildprüfung auf dem Player hat ein schwarzes oder stehendes Bild erkannt. Seite neu laden, dann Player neu starten. Nicht geprüft wird in der Abschaltzeit.
+- **x Dateien mit falscher Prüfsumme verworfen** – Download beschädigt, wird erneut geladen. Gehäuft: Netz oder Datenträger.
+- **Neuer Inhaltsstand seit über 24 Std. nicht übernommen** – siehe [Was der Bildschirm zeigt](thema:fehler.bildschirm).
+
+## Updates
+- **Update x fehlgeschlagen** – Laden oder Einspielen ging schief. Unter Verwaltung › Updates steht der Grund.
+- **Update x zurückgesetzt** – die neue Version startete dreimal nicht sauber; der Player läuft wieder auf der vorigen. Version nicht weiter ausrollen, Logs prüfen.
+
+## Datenträger
+- **SSD meldet Fehler (SMART)**, **SSD zu x % verschlissen** (ab 80 %), **SSD: x Medienfehler**, **Lese-/Schreibfehler am Datenträger**, **Dateisystem meldet Fehler** – Austausch planen. Bis dahin läuft der Player meist weiter.
+- **System nicht schreibgeschützt** – die Systempartition ist beschreibbar eingehängt. Das sollte nur kurz bei Updates so sein; dauerhaft: Player neu starten, sonst neu aufsetzen.

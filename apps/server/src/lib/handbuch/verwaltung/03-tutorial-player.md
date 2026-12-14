@@ -1,0 +1,31 @@
+---
+id: tutorial.it-player
+titel: Einstieg 3: Ein Player vom Auspacken bis zum Betrieb
+kurz: Installieren, starten, koppeln, prüfen – und was das Gerät dabei anzeigt.
+gruppe: Einstieg
+seite: /bildschirme/koppeln | Player koppeln
+---
+## Installieren
+1. Unter [Verwaltung › Updates](/verwaltung/updates) mit „Image bauen“ einen **Installations-Stick** erzeugen (24 Stunden zum Herunterladen) und mit balenaEtcher auf einen Stick schreiben.
+2. Den Player vom Stick starten. Der Installer bietet nur eingebaute Datenträger an, schreibt erst nach Eingabe „JA“ und prüft das Geschriebene.
+3. Stick ziehen und neu starten.
+
+## Erster Start
+- Das **Startbild** (weißer Grund, Logo) zeigt den Fortschritt: „System startet …“, „Netzwerk wird verbunden …“, „VPN-Anmeldung …“, „Anzeige startet …“.
+- Bleibt es bei **„Startfehler – bitte IT informieren“** stehen, startet die Oberfläche nicht.
+- Der Rechnername ist `player-` plus die letzten vier Stellen der MAC-Adresse – so findest du das Gerät im VPN und beim DHCP-Server.
+
+## Koppeln
+1. Der Player zeigt einen **Kopplungscode** aus 6 Zeichen. Er verfällt nach 15 Minuten; das Gerät holt sich dann einen neuen.
+2. [Bildschirme › Player koppeln](/bildschirme/koppeln): Code eingeben, Gerät prüfen.
+3. Name, Standort, Gruppe und **Montage** festlegen: Querformat (0° oder 180°) oder Hochformat (90° oder 270°) – je nachdem, wie das Display hängt.
+4. Bestätigen. Der Player holt sein Zertifikat, verbindet sich mit dem Gateway und spielt ab.
+
+## Prüfen
+1. Die Seite des Bildschirms zeigt Status, Gerät und Zertifikat.
+2. „Identifizieren“ blendet den Namen groß ein – so prüfst du, ob der richtige Bildschirm gemeint ist.
+3. „Testbild“ zeigt 60 Sekunden ein Prüfbild für Format, Drehung und Schärfe.
+4. Die **Diagnose** zeigt Netz, Inhalte und Hardware; „Selbsttest“ prüft DNS, Zeit, Speicher, HDMI, Zertifikat und Inhalte.
+
+## Weiter
+[Einstieg 4: Täglicher Betrieb](thema:tutorial.it-betrieb).
