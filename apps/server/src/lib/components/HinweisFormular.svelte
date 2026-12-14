@@ -26,6 +26,7 @@
     heute,
     laeuftSeit = null,
     knopf,
+    action = undefined,
     abbrechen,
   }: {
     werte: {
@@ -52,6 +53,8 @@
     /** A running note: its start stays („Läuft seit …“). */
     laeuftSeit?: string | null;
     knopf: string;
+    /** Named action (a page with several actions); default: the page's only one. */
+    action?: string;
     abbrechen: string;
   } = $props();
 
@@ -84,7 +87,7 @@
   const ortWort = $derived(gewaehlt.map((g) => g.name).join(', '));
 </script>
 
-<form method="POST" class="raster" use:enhance={behalten} novalidate>
+<form method="POST" {action} class="raster" use:enhance={behalten} novalidate>
   <div class="schritte">
     <fieldset class="karte schritt">
       <legend><span class="nr" aria-hidden="true">1</span>Was</legend>
@@ -298,8 +301,13 @@
     <p class="zusammenfassung" role="status" data-testid="hinweis-zusammenfassung">
       {#if gewaehlt.length === 0}
         Wähle unter „Wo“, an welchen Orten der Hinweis erscheint.
+      {:else if anzahl === 0}
+        In {ortWort} hängt noch kein Bildschirm – der Hinweis erscheint dort, sobald einer hängt, {bisWort}.
       {:else}
-        Erscheint auf {bildschirmeText(anzahl)} ({ortWort}) {bisWort}.
+        Erscheint auf {anzahl === 1
+          ? '1 Bildschirm'
+          : `${anzahl.toLocaleString('de-DE')} Bildschirmen`}
+        ({ortWort}) {bisWort}.
       {/if}
     </p>
   </aside>

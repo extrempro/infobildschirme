@@ -48,6 +48,7 @@
   heute={data.heute}
   laeuftSeit={data.laeuftSeit}
   knopf="Speichern"
+  action="?/speichern"
   abbrechen="/inhalte/hinweise"
 />
 

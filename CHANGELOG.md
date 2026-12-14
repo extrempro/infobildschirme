@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.98.0] – 2026-12-14
+
+### Neu
+
+- **Hinweise neu:** Ein Hinweis hängt am Ort (Gruppen) statt an einer Playlist und läuft dort, egal welche Playlist gerade läuft – als **Band** über der Fußleiste oder als **eigene Folie** nach jeder dritten Folie. Schreiben in vier Schritten (Was, Wo, Wie, Wann) mit Vorschau quer/hoch; „Ab sofort“ oder geplant, „Bis“ heute, morgen, eine Woche oder ein Tag. Die Liste zeigt „Läuft jetzt“ (mit „Beenden“), „Geplant“ und „Abgelaufen“ (mit „Erneut zeigen“).
+- **Vorlagen für Hinweise:** Die Redaktion legt häufige Hinweise an; wer einen Hinweis schreibt, startet mit einem Klick.
+- **Hinweise am Ort freigeben:** Auf der Zeitplan-Seite einer Gruppe schaltet die Redaktion frei, ob das Personal dort Hinweise zeigen darf.
+
+### Geändert
+
+- Die Freigabe „Für Hinweise freigeben“ an der Playlist entfällt. Laufende Hinweise werden zu Bändern in den Gruppen, in denen ihre Playlist lief; diese Gruppen sind freigegeben (Migration 0059; braucht das aktuelle Player-Image).
+- Abgelaufene Hinweise verschwinden nach 30 Tagen aus der Liste.
+
 ## [0.97.0] – 2026-12-14
 
 ### Neu

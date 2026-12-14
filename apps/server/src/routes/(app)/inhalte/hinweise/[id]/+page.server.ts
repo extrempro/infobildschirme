@@ -50,7 +50,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 };
 
 export const actions: Actions = {
-  default: async (event) => {
+  speichern: async (event) => {
     const a = requireRight(event.locals, 'hinweise');
     const id = hinweisId(event.params);
     const jetzt = new Date();
