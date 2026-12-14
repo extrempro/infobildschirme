@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.93.2] – 2026-12-14
+
+### Geändert
+
+- **Bau-Dienst räumt nach jedem Bau auf**, auch nach einem fehlgeschlagenen: Arbeitsordner im Container geleert, im Volume `bau` nur die Dateien des Auftrags (keine fehlerhaften Images mehr). Der Paket-Zwischenspeicher wird mit dem wöchentlichen Neuaufbau geleert.
+- **Bau-Aufträge:** Die Datenbank behält die letzten 20 mit Protokoll; ältere löscht der stündliche Aufräumauftrag (Migration 0056).
+
 ## [0.93.1] – 2026-12-14
 
 ### Geändert

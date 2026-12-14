@@ -34,8 +34,13 @@ async function senden(pfad, daten) {
   return r.json();
 }
 
-/** Nur Dateien dieses Auftrags behalten; das Player-Image braucht hier niemand. */
+/**
+ * Nach jedem Bau, auch nach einem fehlgeschlagenen: nur die Dateien dieses Auftrags behalten
+ * (Player-Image und fehlerhafte Images braucht hier niemand, das Protokoll steht in der
+ * Verwaltung) und den Arbeitsordner /work leeren (mehrere GB im Container).
+ */
 async function aufraeumen(version, behalten) {
+  await rm('/work', { recursive: true, force: true });
   for (const name of await readdir(AUSGABE).catch(() => [])) {
     if (behalten.includes(name)) continue;
     if (name.startsWith('infobildschirme-installer_') && name.endsWith('.raw')) {
@@ -97,7 +102,7 @@ async function bauen(a) {
   const behalten = [];
   if (a.update) behalten.push(`infobildschirme-update_${a.version}.tar`);
   if (a.installer) behalten.push(`infobildschirme-installer_${a.version}.raw`);
-  if (status === 0) await aufraeumen(a.version, behalten);
+  await aufraeumen(a.version, status === 0 ? behalten : []);
   await senden(`auftrag/${a.id}/fertig`, {
     ok: status === 0,
     meldung:

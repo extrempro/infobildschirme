@@ -137,7 +137,7 @@ Skripte und Animationen laufen nicht. Ein neues Logo braucht ein neues Image (Sy
 Voraussetzung ist nur Docker: unter Linux die Docker Engine, unter Windows WSL2 mit Docker (siehe unten), unter macOS Docker Desktop. Aus dem Repository:
 
 ```sh
-os-image/build-im-container.sh 0.1.0
+os-image/build-im-container.sh <Version>
 ```
 
 Unter Windows den Befehl in WSL ausführen (Repository innerhalb von WSL auschecken, nicht unter `/mnt/c` – das ist deutlich schneller). Das Skript baut einmalig die Bau-Umgebung (`os-image/container/`: Debian 13 mit Node 24, Go und mkosi) und startet sie mit `--privileged` – mkosi braucht Root-Rechte für die Partitionen. Im Container wird der **eingecheckte Stand** gebaut (lokale Änderungen an versionierten Dateien zählen nicht), dazu `os-image/lokal/`. Ergebnis: `os-image/ausgabe/infobildschirme-player_<Version>.raw`. Pakete, Werkzeuge und – ab dem zweiten Bau – der Stand von Player und Stick direkt nach der Paketinstallation (mkosi `Incremental`) liegen im Docker-Volume `infobildschirme-image-cache`; ein zweiter Bau geht deutlich schneller. Eigene Dateien, Agent, Oberfläche und Skripte kommen bei jedem Bau neu dazu. Damit Pakete, vor allem der Kernel (der kommt nur mit neuen Images), nicht veralten, baut der Container den Zwischenspeicher nach spätestens **7 Tagen** neu auf; sofort mit `--frisch` (z. B. vor einem Release nach einer Sicherheitsmeldung zum Kernel). Ändert sich die Paketliste (`mkosi.conf`, `VPN_PAKETE`, WLAN), baut mkosi ihn ohnehin neu.
@@ -157,7 +157,7 @@ Nach jedem Bau prüft `uki-pruefen.sh`, dass in der Startpartition genau ein Ker
    oder Docker Desktop mit aktivierter WSL-Integration für „Debian“ (für Unternehmen ab einer gewissen Größe lizenzpflichtig).
 3. Repository **im WSL-Dateisystem** auschecken (`cd ~ && git clone …`), nicht unter `/mnt/c` – sonst ist der Bau sehr langsam.
 4. `os-image/lokal/` anlegen (siehe oben), Dateien mit LF.
-5. `os-image/build-im-container.sh 0.1.0`
+5. `os-image/build-im-container.sh <Version>`
 6. Image nach Windows kopieren (`cp os-image/ausgabe/*.raw /mnt/c/Users/<name>/Downloads/` oder im Explorer `\\wsl$\Debian\…`) und mit balenaEtcher schreiben; bietet Etcher `.raw` nicht an, in `.img` umbenennen.
 
 ### Auf einem Debian-Rechner
@@ -177,10 +177,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.93.1 --installer
+os-image/build-im-container.sh 0.93.2 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.93.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.93.2.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 

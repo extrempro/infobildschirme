@@ -23,7 +23,9 @@ set -- $weiter
 # oder mit --frisch wird er neu aufgebaut.
 stand=/cache/mkosi/.angelegt
 if [ "$frisch" = 1 ] || [ ! -f "$stand" ] || [ -n "$(find "$stand" -mtime +6 2> /dev/null)" ]; then
-  rm -rf /cache/mkosi
+  # Mit dem Zwischenspeicher auch die heruntergeladenen Pakete leeren, sonst sammeln sich
+  # alte Paketstände ohne Ende an.
+  rm -rf /cache/mkosi /cache/pakete
   mkdir -p /cache/mkosi
   touch "$stand"
   echo "Zwischenspeicher wird neu aufgebaut (Pakete auf aktuellem Stand)."

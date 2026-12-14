@@ -877,3 +877,9 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Tag als Kopfzeile statt eigener Spalte**, sobald die Zone schmaler als etwa 900 Bildpunkte ist (Container-Abfrage in `em` der Zonenschrift, gilt auch in der Vorschau). Die Tagesspalte nahm in der Seitenspalte rund ein Drittel der Breite; Titel brachen dreifach um und der Status rutschte mit „·“ in eine eigene Zeile. Kosten: eine Zeile mehr je Tag, „+ N weitere“ kommt etwas früher.
 - Status nie nur als Symbol (Bedienregel „Status nie nur über Farbe/Zeichen“).
 
+## 2026-12 – Bau-Dienst räumt auf (0.93.2)
+
+- **Aufräumen nach jedem Bau, nicht nur nach Erfolg:** Fehlgeschlagene Builds ließen Images mit `_fehlerhaft` (mehrere GB) im Volume und der Arbeitsordner `/work` blieb im Container bis zum nächsten Bau. Fehlerhafte Images entfallen ganz – zur Fehlersuche reicht das Protokoll in der Verwaltung; lokal (`build-im-container.sh`) bleiben sie wie bisher.
+- **Paket-Zwischenspeicher** wird mit dem mkosi-Zwischenspeicher nach spätestens 7 Tagen geleert (wuchs sonst ohne Grenze); der nächste Bau dauert dann einmal länger.
+- **Letzte 20 Bau-Aufträge** bleiben in der Datenbank; wer wann gebaut hat, bleibt im Protokoll (`bau_gestartet`, `bau_beendet`). Recht `DELETE` nur für die Rolle des Workers.
+
