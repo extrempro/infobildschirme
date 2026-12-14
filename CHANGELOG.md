@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.92.2] – 2026-12-14
+
+### Geändert
+
+- **Anmeldeseite:** kürzer und ohne Interna. Die Karte beginnt mit „Bei Infobildschirme anmelden“ und gleich dem Knopf fürs Firmenkonto; das lokale Konto steht nach „oder“ mit dem Hinweis „Für eingeladene Partner und den Notzugang der IT“ statt unter dem Namen eines Bereichs. Hinweise ohne „Identity Provider“; die unbeschrifteten Symbole links entfallen.
+
 ## [0.92.1] – 2026-12-13
 
 ### Entfernt

@@ -146,10 +146,10 @@ Rollen werden je Bereich vergeben. Personen mit Firmenkonto erhalten sie über G
 - Sitzungs-Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, serverseitig gespeichert (nur der Hash des Tokens).
 - Gültig bis 30 Minuten ohne Aktivität, höchstens 8 Stunden (Entscheidung 12/2026).
 - Läuft die Sitzung ab, erscheint die Anmeldeseite mit „Erneut anmelden“ und führt nach der Anmeldung auf dieselbe Seite zurück.
-- Nach dem Abmelden: „Du bist abgemeldet“ mit Hinweis, dass die Anmeldung beim Identity Provider bestehen bleibt.
+- Nach dem Abmelden: „Du bist abgemeldet“ mit Hinweis, dass die Anmeldung beim Firmenkonto bestehen bleibt.
 
 ### 5.4 Anmeldeseite
-Nach dem Baustein „Anmeldung“ der Design-Bausteine: links dunkle Fläche mit Bild (Querbildschirm an Deckenseilen, Stele auf Standfuß) und Bereichs-Symbolen, rechts die Karte mit „Mit Firmenkonto anmelden“ als Primärknopf; lokale Konten hinter „Mit lokalem Konto anmelden“. Das Bild wechselt weich die Folie, bei „Bewegung reduzieren“ steht es still. Bewusste Ausnahme zu WCAG 2.2.2 (kein Pause-Knopf), in der Checkliste geführt.
+Nach dem Baustein „Anmeldung“ der Design-Bausteine: links dunkle Fläche mit Namen und Bild (Querbildschirm an Deckenseilen, Stele auf Standfuß), rechts die Karte: Überschrift „Bei Infobildschirme anmelden“, darunter direkt „Mit Firmenkonto anmelden“ als Primärknopf, nach „oder“ die lokalen Konten hinter „Mit lokalem Konto anmelden“ („Für eingeladene Partner und den Notzugang der IT“). Die Seite nennt vor der Anmeldung keine Bereiche und keine Fachbegriffe wie „Identity Provider“. Das Bild wechselt weich die Folie, bei „Bewegung reduzieren“ steht es still. Bewusste Ausnahme zu WCAG 2.2.2 (kein Pause-Knopf), in der Checkliste geführt.
 
 ## 6. Bildschirme und Player
 

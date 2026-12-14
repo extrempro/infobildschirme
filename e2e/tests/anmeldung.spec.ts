@@ -7,9 +7,15 @@ test.describe('Anmeldeseite', () => {
     page,
   }) => {
     await page.goto('/anmelden');
-    await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Bei Infobildschirme anmelden' }),
+    ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Mit Firmenkonto anmelden' })).toBeVisible();
     await expect(page.getByLabel('E-Mail-Adresse')).toBeHidden();
+    // no internal structure before sign-in
+    await expect(page.getByText('Bereich C')).toHaveCount(0);
+    await expect(page.getByText('oder', { exact: true })).toBeVisible();
+    await expect(page.getByText('Für eingeladene Partner und den Notzugang der IT.')).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
     await page.getByRole('button', { name: 'Mit lokalem Konto anmelden' }).click();
@@ -22,9 +28,7 @@ test.describe('Anmeldeseite', () => {
   test('Zustände „abgemeldet“ und „Sitzung abgelaufen“', async ({ page }) => {
     await page.goto('/anmelden?abgemeldet=1');
     await expect(page.getByRole('heading', { level: 1, name: 'Du bist abgemeldet' })).toBeVisible();
-    await expect(
-      page.getByText('Die Anmeldung beim Identity Provider bleibt bestehen'),
-    ).toBeVisible();
+    await expect(page.getByText('Beim Firmenkonto bleibst du angemeldet.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Wieder anmelden' })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
