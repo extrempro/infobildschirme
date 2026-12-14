@@ -14,6 +14,8 @@ import type { Handelnd } from './auth/einladungen.ts';
 
 /** How long a built stick stays for download (it carries the VPN and WLAN keys). */
 export const INSTALLER_STUNDEN = 24;
+/** Finished jobs kept with their log; older ones are deleted by bau.aufraeumen. */
+export const AUFTRAEGE_BEHALTEN = 20;
 /** Downloading the stick (VPN and WLAN keys inside) needs a login from the last 15 minutes. */
 export const FRISCH_MS = 15 * 60_000;
 /** A build running longer than this is considered stuck. */
@@ -221,8 +223,8 @@ export function letzteZeilen(log: string, anzahl = 40): string[] {
 }
 
 /**
- * Worker job bau.aufraeumen (hourly): deletes sticks after 24 hours and ends jobs that ran
- * too long (build service stopped or lost).
+ * Worker job bau.aufraeumen (hourly): deletes sticks after 24 hours, ends jobs that ran
+ * too long (build service stopped or lost) and keeps only the latest finished jobs.
  */
 export async function bauAufraeumen(pool: Pool, ausgabe: string | undefined): Promise<number> {
   await pool.query(
@@ -243,6 +245,13 @@ export async function bauAufraeumen(pool: Pool, ausgabe: string | undefined): Pr
       [r.id],
     );
   }
+  // Who built what stays in the audit log; the job rows with their logs are trimmed.
+  await pool.query(
+    `DELETE FROM bau_auftraege
+      WHERE status IN ('fertig', 'fehler') AND installer_datei IS NULL
+        AND id NOT IN (SELECT id FROM bau_auftraege ORDER BY erstellt_am DESC LIMIT $1)`,
+    [AUFTRAEGE_BEHALTEN],
+  );
   return rows.length;
 }
 

@@ -9,6 +9,7 @@ import {
   auftragBeenden,
   auftragHolen,
   BauFehler,
+  AUFTRAEGE_BEHALTEN,
   bauAufraeumen,
   bauListe,
   installerFuerDownload,
@@ -141,5 +142,26 @@ describe('Bau-Aufträge', () => {
       'SELECT 1 FROM bau_auftraege WHERE installer_datei IS NOT NULL',
     );
     expect(n).toHaveLength(0);
+  });
+
+  it('behält nur die letzten Aufträge', async () => {
+    await db.owner.query(
+      `INSERT INTO bau_auftraege (version, mit_update, mit_installer, erstellt_von_name, status,
+                                  erstellt_am, beendet_am, log)
+       SELECT '9.' || g || '.0', true, false, '[Name IT]', 'fertig',
+              now() - make_interval(days => g), now() - make_interval(days => g), 'x'
+         FROM generate_series(1, 30) g`,
+    );
+    const vorher = Number(
+      (await db.owner.query<{ n: string }>('SELECT count(*) AS n FROM bau_auftraege')).rows[0]!.n,
+    );
+    expect(vorher).toBeGreaterThan(AUFTRAEGE_BEHALTEN);
+    await bauAufraeumen(db.jobsPool, ausgabe);
+    const { rows } = await db.owner.query<{ version: string }>(
+      'SELECT version FROM bau_auftraege ORDER BY erstellt_am DESC',
+    );
+    expect(rows).toHaveLength(AUFTRAEGE_BEHALTEN);
+    // the newest stay, the oldest are gone
+    expect(rows.some((r) => r.version === '9.30.0')).toBe(false);
   });
 });

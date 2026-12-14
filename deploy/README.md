@@ -2,7 +2,7 @@
 
 Server, Worker, Gateway und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
 
-> **Stand:** Version 0.93.1 (Etappen 1 bis 3) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Vorlagen, Kampagnen, Zeitplänen, Notfall, Updates und Hintergrundaufträgen. Datensicherung im Worker. Player: `os-image/README.md`.
+> **Stand:** Version 0.93.2 (Etappen 1 bis 3) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Vorlagen, Kampagnen, Zeitplänen, Notfall, Updates und Hintergrundaufträgen. Datensicherung im Worker. Player: `os-image/README.md`.
 
 ## Überblick
 
@@ -54,7 +54,7 @@ Mindestens anpassen:
 
 ```sh
 PUBLIC_URL=https://signage.example.com
-IMAGE=ghcr.io/extrempro/infobildschirme:0.93.1
+IMAGE=ghcr.io/extrempro/infobildschirme:0.93.2
 GATEWAY_URL=wss://gateway.signage.example.com:8443/v1/verbinden
 OIDC_ISSUER=…               # siehe „Anmeldung einrichten“
 OIDC_CLIENT_ID=…
@@ -114,7 +114,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | Variable | Bedeutung | Vorgabe |
 |---|---|---|
 | `PUBLIC_URL` | Öffentliche Adresse der Verwaltung (wird zu `ORIGIN`) | `http://localhost` |
-| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.93.1` oder `:latest` (siehe Tags) | lokal bauen |
+| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.93.2` oder `:latest` (siehe Tags) | lokal bauen |
 | `BIND`, `PORT` | Adresse und Port, an die der Server auf dem Host gebunden wird | `127.0.0.1` / `80` |
 | `OIDC_ISSUER` | Aussteller des Identity Providers (https); leer = nur lokale Konten | – |
 | `OIDC_CLIENT_ID` | Client-ID der App beim Identity Provider | – |
@@ -132,7 +132,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_PRAEFIX` | Bucket, Region (Vorgabe `us-east-1`; bei vielen Hostern der Standort aus der Adresse des Endpunkts) und Präfix der Schlüssel | – |
 | `BACKUP_S3_ADRESSIERUNG` | `virtuell` = `<bucket>.<endpoint>/<datei>` (so beschreiben es manche Hoster), sonst Pfad-Stil `<endpoint>/<bucket>/<datei>` | Pfad-Stil |
 | `METRICS_TOKEN` | Token für `/metrics` (Prometheus, `Authorization: Bearer …`); leer = aus | leer |
-| `BAU_IMAGE` | Image des Bau-Dienstes, **gleiche Version wie `IMAGE`**, z. B. `ghcr.io/extrempro/infobildschirme-bau:0.92.1` | lokal bauen |
+| `BAU_IMAGE` | Image des Bau-Dienstes, **gleiche Version wie `IMAGE`**, z. B. `ghcr.io/extrempro/infobildschirme-bau:<Version>` | lokal bauen |
 
 ## Anmeldung einrichten
 
@@ -148,7 +148,7 @@ Einmalig, **auf einem vertrauenswürdigen Rechner** (nicht auf dem Server). Das 
 ```sh
 mkdir ca-einrichtung && chmod 700 ca-einrichtung
 ca() { docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/ca-einrichtung:/ca" \
-  ghcr.io/extrempro/infobildschirme:0.93.1 node build-dienste/ca-cli.js "$@"; }
+  ghcr.io/extrempro/infobildschirme:0.93.2 node build-dienste/ca-cli.js "$@"; }
 
 # 1. Wurzel-CA (10 Jahre). Den Schlüssel danach verschlüsselt und offline im Passwort-Tresor ablegen und hier löschen.
 ca wurzel /ca
@@ -181,7 +181,7 @@ Der Workflow `.github/workflows/image.yml` baut das Image und legt es in der Con
 
 | Stand im Repository | Image |
 |---|---|
-| Versions-Tag, z. B. `v0.93.1` | `ghcr.io/extrempro/infobildschirme:0.93.1` und `:0.5` |
+| Versions-Tag, z. B. `v0.93.2` | `ghcr.io/extrempro/infobildschirme:0.93.2` und `:0.5` |
 | Merge in `main` | `ghcr.io/extrempro/infobildschirme:main` und `:sha-<commit>` |
 
 Den Versions-Tag legt `.github/workflows/release.yml` selbst an: Steht nach einem Merge in `main` eine neue Version in `package.json`, entstehen Tag `v<Version>`, ein GitHub-Release mit dem Abschnitt aus `CHANGELOG.md` und das Image dazu. Neue Versionen stehen also unter **Releases** im Repository.
@@ -190,7 +190,7 @@ Tags in der Registry:
 
 | Tag | Inhalt | Für |
 |---|---|---|
-| `0.93.1` | genau diese Version | Produktion (empfohlen) |
+| `0.93.2` | genau diese Version | Produktion (empfohlen) |
 | `0.26` | neuester Patch dieser Version | Produktion mit Patches |
 | `latest` | neueste veröffentlichte Version | Test/Staging: beim Aktualisieren bleibt die `.env` gleich |
 | `main` | neuester Stand von `main`, unveröffentlicht | Entwicklung |
@@ -225,6 +225,8 @@ Statt `build.sh` auf einem eigenen Rechner kann die IT Update-Paket und Installa
 4. Starten: `docker compose --profile bau up -d` (Server neu starten, damit er das Token liest).
 
 Ablauf: Die IT wählt Update-Paket und/oder Stick und klickt „<Version> bauen“. Der Dienst fragt alle 15 Sekunden nach, baut (etwa 10–20 Minuten, die Seite zeigt das Protokoll) und legt das Ergebnis ins Volume `bau`. Das Update-Paket geht wie ein Upload in die Prüfung und steht danach unter „Versionen“ – **nicht freigegeben**. Der Stick lässt sich 24 Stunden lang herunterladen, nur mit Recht Verwaltung und einer Anmeldung, die höchstens 15 Minuten alt ist; jeder Download steht im Protokoll. Danach löscht der Worker ihn. Ein Bau ohne Rückmeldung endet nach 3 Stunden als Fehler.
+
+**Aufräumen:** Nach jedem Bau – auch nach einem fehlgeschlagenen – leert der Bau-Dienst seinen Arbeitsordner und behält im Volume `bau` nur die Dateien des Auftrags (fehlerhafte Images nicht; das Protokoll steht in der Verwaltung). Das Update-Paket übernimmt der Server sofort, den Stick löscht er nach 24 Stunden. Der Zwischenspeicher (`bau_cache`) samt heruntergeladenen Paketen wird spätestens nach 7 Tagen neu aufgebaut. In der Datenbank bleiben die letzten 20 Aufträge mit Protokoll; wer wann gebaut hat, steht weiter im Protokoll der Verwaltung. Alte Images des Bau-Dienstes auf dem Host entfernt `docker image prune`.
 
 **Sicherheit:** Der Bau-Dienst läuft `privileged` (mkosi braucht Root-Rechte und Loop-Geräte) und hat damit praktisch Root-Rechte auf dem Host. Er nimmt keine Verbindungen an, holt nur Aufträge mit dem Token und baut nur den Quellstand aus seinem Image – die Verwaltung kann ihm keine Befehle oder Dateien schicken. Wer das auf dem Server nicht möchte, lässt das Profil aus und baut wie bisher mit `build.sh`. Der Stick enthält VPN-Anmelde- und WLAN-Schlüssel: nach dem Ausrollen löschen.
 
