@@ -44,6 +44,8 @@ func TestLesen(t *testing.T) {
 			t.Errorf("%q: %v, want %s", inhalt, got, want)
 		}
 	}
+	// no valid time: the field stays out of the heartbeat (null would be rejected)
+	os.WriteFile(pfad, []byte("gestern"), 0o644)
 	b, _ := json.Marshal(Lesen(pfad, jetzt))
 	if string(b) != "null" {
 		t.Errorf("JSON ohne Stand: %s", b)
