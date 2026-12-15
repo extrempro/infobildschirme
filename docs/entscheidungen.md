@@ -938,7 +938,7 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Mit „Protokolle auf USB-Stick sichern“** für Geräte ganz ohne Netz (abgestimmt). Eingehängt nur mit `nosuid,nodev,noexec`, danach ausgehängt.
 - **Anmeldung als Ereignis in Diagnose und Protokoll** (abgestimmt): Das Menü schreibt nur die Zeit, der Agent schickt sie im Heartbeat, der Server protokolliert jede neue Zeit einmal. Kein Benutzername (immer root), keine Auswahl im Menü (die steht im Journal des Geräts).
 - **Bewusst nicht im Menü:** Entkoppeln und Daten löschen. Der Rettungsmodus bleibt eine Shell (falls das Menü selbst nicht startet).
-- **Tastatur:** Das deutsche Layout lädt ein eigener Dienst vor der Anmeldung (`loadkeys` mit der Tabelle aus `/etc/vconsole.conf`). Am Gerät war es trotz `vconsole.conf` englisch; vermutete Ursache: Debian wendet die Datei nur in der Initrd an, und dort fehlt die Tabelle. Der Dienst wirkt unabhängig davon.
+- **Tastatur:** Das deutsche Layout lädt ein eigener Dienst vor der Anmeldung. Nachtrag 0.101.1: Am Gerät war `/etc/vconsole.conf` wieder Debians Verweis auf `/etc/default/keyboard` – ein späterer Bauschritt hatte die Datei aus `mkosi.postinst.chroot` ersetzt, und das Ziel fehlte. Deshalb bringt das Image jetzt `/etc/default/keyboard` mit (Verweis bleibt), und der Dienst lädt `de-latin1-nodeadkeys` mit festem Namen statt aus der Datei. Die frühere Vermutung (nur in der Initrd angewendet) stimmte nicht.
 
 ## 2026-12 – Monatsspielplan im Hochformat mit kleinerem Rand (0.100.1)
 

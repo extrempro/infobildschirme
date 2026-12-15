@@ -49,4 +49,4 @@ Jede Anmeldung am Menü steht in der [Diagnose](thema:bildschirme.diagnose) unte
 ## Gut zu wissen
 - Was du hier änderst, ist nach dem nächsten Neustart weg – das System ist schreibgeschützt. Dauerhaft ändert nur ein neues Image.
 - Andere Textkonsolen (`Strg+Alt+F2` …) haben keine Anmeldung.
-- Kommt beim Passwort trotzdem „Login incorrect“, prüfe die Tastatur: Bei englischer Belegung sind `y` und `z` vertauscht. Seit 0.101.0 lädt der Player die deutsche Belegung vor der Anmeldung.
+- Kommt beim Passwort trotzdem „Login incorrect“, prüfe die Tastatur: Bei englischer Belegung sind `y` und `z` vertauscht. Seit 0.101.1 lädt der Player die deutsche Belegung zuverlässig vor der Anmeldung.

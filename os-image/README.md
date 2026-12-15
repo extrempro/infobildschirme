@@ -198,10 +198,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.101.0 --installer
+os-image/build-im-container.sh 0.101.1 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.101.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.101.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -286,7 +286,7 @@ Abgelehnt wird: falsche Signatur oder fremde Wurzel, veränderte Dateien, diesel
 | Notfall-Konsole | Image mit `WARTUNG_PASSWORT_HASH`: `Strg+Alt+F9` zeigt eine Anmeldung, root mit dem Wartungspasswort klappt, falsches Passwort nicht; `Strg+Alt+F2` zeigt keine Anmeldung; `Strg+Alt+F1` führt zurück zum Kiosk. Ohne Hash: Anmeldung als root scheitert. `systemctl rescue` in der Notfall-Konsole: Der Rettungsmodus fragt nach dem Wartungspasswort |
 | Bootmenü | Beim Start eine Taste halten (z. B. Leertaste): Das Menü erscheint, `e` öffnet **keinen** Editor; kein Eintrag „Reboot into Firmware“. `loader/loader.conf` auf der Startpartition enthält `editor no`. Datei auf einem alten Gerät löschen → nach dem nächsten Start wieder da |
 | Firmware-Sperre | Im BIOS/UEFI ein Passwort setzen, nur von der internen Platte starten, Start von USB aus; danach startet ein fremder Stick nicht. Für den Installations-Stick die Sperre kurz aufheben |
-| Tastatur | Schon im Passwortfeld der Notfall-Konsole (`Strg+Alt+F9`) deutsch: Ein Passwort mit `y`/`z` klappt. In der Shell: `y`/`z`, `ß`, `-` und `/` liegen wie auf einer deutschen Tastatur; `systemctl status infobildschirme-tastatur` ist `active (exited)` ohne Fehler, `cat /etc/vconsole.conf` zeigt `de-latin1-nodeadkeys` |
+| Tastatur | Schon im Passwortfeld der Notfall-Konsole (`Strg+Alt+F9`) deutsch: Ein Passwort mit `y`/`z` klappt. In der Shell: `y`/`z`, `ß`, `-` und `/` liegen wie auf einer deutschen Tastatur; `systemctl status infobildschirme-tastatur` ist `active (exited)` ohne Fehler; `sudo dumpkeys -C /dev/tty9 | grep -m1 '^keycode  21'` zeigt `z` (US-Layout: `y`); `cat /etc/vconsole.conf` (Verweis auf `/etc/default/keyboard`) zeigt `KEYMAP="de-latin1-nodeadkeys"` |
 | Wartungsmenü | Nach der Anmeldung auf tty9 erscheint das Menü (keine Shell). `2` zeigt die Prüfkette wie `Strg+Alt+I`; `4` startet die Anzeige neu (Bild kommt nach wenigen Sekunden wieder); `8` mit FAT32-Stick: Ordner mit `journal.txt` u. a., „Der Stick kann jetzt ab.“; ohne Stick Hinweis. `9` öffnet eine Shell, `exit` führt ins Menü zurück. `N` und dann `n`: kein Neustart. 10 Minuten nichts tippen → zurück zum Bild. In der Diagnose des Bildschirms steht „An der Notfall-Konsole angemeldet“; mit gezogenem Kabel anmelden, Kabel wieder einstecken → Eintrag kommt nach, mit der Uhrzeit der Anmeldung. Rettungsmodus (`systemctl rescue`) zeigt weiter eine Shell, kein Menü |
 | Rechnername | `hostname` zeigt `player-` und die letzten vier Stellen der MAC (`ip link`); gleicher Name im VPN und beim DHCP-Server |
 | Kiosk ohne Browser-Leisten | keine Übersetzungs-Leiste, keine Anmelde- oder Passwort-Abfragen (Richtlinien in `/etc/chromium/policies/managed/`) |

@@ -1,7 +1,8 @@
 # Deutsches Tastaturlayout auf der Textkonsole (Notfall-Konsole, Strg+Alt+F9), bevor die
-# Anmeldung erscheint. Debian wendet /etc/vconsole.conf sonst unter Umständen nur in der
-# Initrd an, und dort fehlt die Tabelle – dann bleibt es beim US-Layout (z. B. y/z vertauscht
-# im Wartungspasswort). Die Tabelle bringen kbd und console-data mit (mkosi.conf).
+# Anmeldung erscheint – sonst US-Layout (z. B. y/z vertauscht im Wartungspasswort). Der Name
+# steht hier fest und nicht aus /etc/vconsole.conf: Dieser Verweis zeigte am Gerät ins Leere
+# (0.101.0). Gleicher Name wie in /etc/default/keyboard; die Tabelle bringen kbd und
+# console-data mit (mkosi.conf), mkosi.postinst.chroot prüft sie beim Bau.
 [Unit]
 Description=Infobildschirme: deutsches Tastaturlayout auf der Textkonsole
 DefaultDependencies=no
@@ -12,7 +13,7 @@ ConditionPathExists=/dev/tty0
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c '. /etc/vconsole.conf && exec loadkeys -q "$$KEYMAP"'
+ExecStart=/usr/bin/loadkeys -q de-latin1-nodeadkeys
 
 [Install]
 WantedBy=sysinit.target

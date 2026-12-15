@@ -3,13 +3,14 @@
 set -eu
 
 # Deutsches Tastaturlayout auf der Textkonsole (Notfall-Konsole, Startmeldungen).
-# „nodeadkeys“: ^ und ` erscheinen sofort, angenehmer für Befehle.
-# Hier geschrieben statt aus dateien/: Debian legt /etc/vconsole.conf als Verweis auf
-# /etc/default/keyboard an; ohne diese Datei ist der Verweis leer und das Kopieren
-# der Dateien beim Bau bricht ab. Der Verweis wird durch eine echte Datei ersetzt.
+# Die Belegung steht in /etc/default/keyboard (aus dateien/), auf die Debians Verweis
+# /etc/vconsole.conf zeigt. Den Verweis nicht ersetzen: Ein späterer Bauschritt legt ihn
+# wieder an (am Gerät gesehen, 0.101.0). Geladen wird sie von infobildschirme-tastatur.service.
 keymap=de-latin1-nodeadkeys
-rm -f /etc/vconsole.conf
-printf 'KEYMAP=%s\n' "$keymap" > /etc/vconsole.conf
+if ! grep -qx "KEYMAP=\"$keymap\"" /etc/default/keyboard; then
+  echo "Fehler: /etc/default/keyboard nennt nicht KEYMAP=\"$keymap\" (dateien/etc/default/keyboard)." >&2
+  exit 1
+fi
 
 # Tastaturtabelle: fehlt sie, bleibt die Konsole beim US-Layout.
 if ! find /usr/share/keymaps /usr/share/kbd/keymaps -name "$keymap.*map*" 2>/dev/null | grep -q .; then
