@@ -95,8 +95,7 @@ const idp = await startOidcMock({ port: idpPort, clientId, clientSecret });
 const api = await startSpielplanApi(apiPort);
 // Invented Zabbix (0.112.0): its token as „Docker secret“ in an own directory.
 const zabbix = await startZabbixApi(zabbixPort);
-const datenquellenSecrets = join(tmpdir(), `e2e-datenquellen-${process.pid}`);
-await mkdir(datenquellenSecrets, { recursive: true });
+const datenquellenSecrets = await mkdtemp(join(tmpdir(), 'signage-e2e-datenquellen-'));
 await writeFile(join(datenquellenSecrets, 'zabbix-token'), ZABBIX_TOKEN);
 
 const serverDir = fileURLToPath(new URL('../../apps/server/', import.meta.url));
