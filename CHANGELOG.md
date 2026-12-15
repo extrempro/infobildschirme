@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.101.2] – 2026-12-15
+
+### Behoben
+
+- **Vorlagen:** Die Formatwahl (Quer/Hoch) lief bei breiteren Fenstern in das Feld „Höchstens Produktionen“ daneben. Die Felder brechen jetzt um, statt sich zu überlagern.
+
 ## [0.101.1] – 2026-12-15
 
 ### Behoben
