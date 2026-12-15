@@ -68,6 +68,7 @@ enthaelt "$extra/etc/systemd/system-preset/50-infobildschirme.preset" "enable in
 enthaelt "$extra/etc/systemd/system/infobildschirme-bootmenue.service" "bootmenue-sichern"
 enthaelt "$extra/etc/systemd/logind.conf.d/50-infobildschirme.conf" "NAutoVTs=0"
 enthaelt "$quelle/mkosi.conf" "RootPassword=!locked"
+grep -qx "    login" "$quelle/mkosi.conf" || fehler "Paket login fehlt (Notfall-Konsole ohne Passwortabfrage)"
 fehlt "$tmp/mkosi-aufruf" "--root-password"
 if grep -rqs "debug-shell" "$extra/etc/systemd/system-preset" "$quelle/mkosi.conf"; then fehler "Debug-Shell darf nicht eingeschaltet sein"; fi
 # /var wird über den Partitionsnamen eingehängt; Name in repart/ und repart.d gleich.
@@ -774,5 +775,118 @@ smart_lauf /dev/nvme0
 grep -q '"passed":true' "$smart/ziel/smart.json" || fehler "SMART-Bericht fehlt"
 [ "$(stat -c %a "$smart/ziel/smart.json")" = 644 ] || fehler "SMART-Bericht nicht lesbar für den Agent"
 if smart_lauf '/dev/x;rm' 2> /dev/null; then fehler "Gerätename nicht geprüft"; fi
+
+# Tastatur: deutsches Layout vor der Anmeldung (sonst US-Layout, z. B. y/z im Passwort vertauscht)
+tast="$extra/etc/systemd/system/infobildschirme-tastatur.service"
+# shellcheck disable=SC2016 # wörtlich so in der Unit-Datei
+enthaelt "$tast" 'loadkeys -q "$$KEYMAP"'
+enthaelt "$tast" "Before=sysinit.target getty@tty9.service"
+enthaelt "$extra/etc/systemd/system-preset/50-infobildschirme.preset" "enable infobildschirme-tastatur.service"
+
+# Wartungsmenü der Notfall-Konsole: startet nur auf tty9 als root, nicht in Shells aus dem Menü
+prof="$extra/etc/profile.d/infobildschirme-wartung.sh"
+# shellcheck disable=SC2016 # wörtlich so im Skript
+enthaelt "$prof" '"$(tty 2>/dev/null)" = /dev/tty9'
+enthaelt "$prof" 'INFOBILDSCHIRME_WARTUNG:-'
+enthaelt "$prof" "exec /usr/local/sbin/infobildschirme-wartung"
+enthaelt "$extra/usr/lib/tmpfiles.d/infobildschirme.conf" "d /var/lib/infobildschirme-wartung 0755 root root -"
+menue="$quelle/dateien/usr/local/sbin/infobildschirme-wartung"
+test -x "$menue" || fehler "Wartungsmenü nicht ausführbar"
+# Die Textkonsole kennt keine Gedankenstriche, Anführungszeichen oder Häkchen.
+if grep -v '^[[:space:]]*#' "$menue" | grep -qF -e '–' -e '—' -e '…' -e '„' -e '“' -e '”' -e '›' -e '✓' -e '✗' -e '·'; then
+  fehler "Wartungsmenü: Zeichen, die die Textkonsole nicht zeigt"
+fi
+w="$tmp/wartung"
+mkdir -p "$w/bin" "$w/etc" "$w/usb" "$w/sys/class/net/lo" "$w/sys/class/net/eth0" "$w/sys/class/net/vpn0" \
+  "$w/sys/class/thermal/thermal_zone0" "$w/sys/class/thermal/thermal_zone1" "$w/proc"
+echo 48000 > "$w/sys/class/thermal/thermal_zone0/temp"
+echo 51000 > "$w/sys/class/thermal/thermal_zone1/temp"
+echo "93784.12 100.0" > "$w/proc/uptime"
+printf 'INFOBILDSCHIRME_IMAGE=debian-13-0.0.0\n' > "$w/etc/image.env"
+printf 'INFOBILDSCHIRME_VPN_DIENSTE=vpn.service\nINFOBILDSCHIRME_VPN_SCHNITTSTELLE=vpn0\n' > "$w/etc/vpn.env"
+# Platzhalter-Programme: schreiben ihren Aufruf ins Protokoll
+for b in systemctl journalctl chvt logger networkctl mount umount sync timedatectl ip df infobildschirme-agent bash; do
+  # shellcheck disable=SC2016 # $* erst im Platzhalter-Programm
+  printf '#!/bin/sh\necho "%s $*${INFOBILDSCHIRME_WARTUNG:+ [aus Menü]}" >> "%s/aufrufe"\n' "$b" "$w" > "$w/bin/$b"
+done
+# shellcheck disable=SC2016 # $* und BLKID_TYP erst im Platzhalter-Programm
+printf '#!/bin/sh\necho "blkid $*" >> "%s/aufrufe"\necho "${BLKID_TYP:-vfat}"\n' "$w" > "$w/bin/blkid"
+chmod +x "$w"/bin/*
+bash_echt=$(command -v bash)
+menue_lauf() {
+  rm -f "$w/aufrufe"
+  printf '%b' "$1" | PATH="$w/bin:$PATH" INFOBILDSCHIRME_WARTUNG_ETC="$w/etc" INFOBILDSCHIRME_WARTUNG_STAND="$w/stand" \
+    INFOBILDSCHIRME_WARTUNG_USB="$w/usb" INFOBILDSCHIRME_WARTUNG_LAUF="$w/lauf" INFOBILDSCHIRME_WARTUNG_SYS="$w/sys" \
+    INFOBILDSCHIRME_WARTUNG_PROC="$w/proc" INFOBILDSCHIRME_WARTUNG_WARTEN=5 INFOBILDSCHIRME_WARTUNG_PAUSE=0 \
+    "$bash_echt" "$menue" > "$w/ausgabe" 2>&1 || fehler "Wartungsmenü endet mit Fehler: $(cat "$w/ausgabe")"
+  touch "$w/aufrufe"
+}
+aufruf() { grep -qxF -- "$1" "$w/aufrufe" || fehler "Wartungsmenü: Aufruf fehlt: $1 (gesehen: $(tr '\n' ';' < "$w/aufrufe"))"; }
+kein_aufruf() { if grep -q -- "$1" "$w/aufrufe"; then fehler "Wartungsmenü: unerwarteter Aufruf: $1"; fi; }
+# Anmeldung gemerkt, Kopf, Zurück zum Bild
+menue_lauf '0\n'
+grep -qE '^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' "$w/stand/anmeldung" || fehler "Anmeldung nicht gemerkt"
+aufruf "logger -t infobildschirme-wartung -- Angemeldet"
+aufruf "chvt 1"
+aufruf "logger -t infobildschirme-wartung -- Abgemeldet (Zurück zum Bild)"
+enthaelt "$w/ausgabe" "Image debian-13-0.0.0"
+# ohne Eingabe (Zeitablauf) ebenfalls zurück zum Bild
+menue_lauf ''
+aufruf "chvt 1"
+aufruf "logger -t infobildschirme-wartung -- Abgemeldet (keine Eingabe)"
+# 1 Zustand, 2 Prüfkette
+menue_lauf '1\n\n2\n\n0\n'
+enthaelt "$w/ausgabe" "51 °C"
+enthaelt "$w/ausgabe" "1 T. 2 Std. 3 Min."
+aufruf "infobildschirme-agent pruefen"
+aufruf "df -h --output=target,size,used,avail,pcent / /var"
+# 3 Protokolle: VPN-Dienste aus vpn.env
+menue_lauf '3\n3\n\n4\n\n0\n0\n'
+aufruf "journalctl -b --no-pager -n 40 -u vpn.service"
+aufruf "journalctl -b --no-pager -n 40 -p warning"
+# 4 Anzeige, 5 Agent, 6 VPN, 7 Netzwerk (ohne lo und VPN-Schnittstelle)
+menue_lauf '4\n\n5\n\n6\n\n7\n\n0\n'
+aufruf "systemctl restart infobildschirme-kiosk"
+aufruf "systemctl restart infobildschirme-agent"
+aufruf "systemctl restart vpn.service"
+aufruf "networkctl renew eth0"
+kein_aufruf "networkctl renew lo"
+kein_aufruf "networkctl renew vpn0"
+aufruf "logger -t infobildschirme-wartung -- Agent neu gestartet"
+# N/A nur nach Bestätigung
+menue_lauf 'N\nn\n\nA\nnein\n\n0\n'
+kein_aufruf "systemctl reboot"
+kein_aufruf "systemctl poweroff"
+menue_lauf 'n\nj\n'
+aufruf "systemctl reboot"
+menue_lauf 'a\nja\n'
+aufruf "systemctl poweroff"
+# 9 Shell: mit Merkmal, damit das Menü darin nicht noch einmal startet
+menue_lauf '9\n0\n'
+aufruf "bash -i [aus Menü]"
+# 8 USB-Stick: ohne Stick Hinweis; mit Stick einhängen, schreiben, aushängen
+menue_lauf '8\n\n0\n'
+enthaelt "$w/ausgabe" "Kein USB-Stick gefunden"
+kein_aufruf "mount"
+: > "$w/stick-geraet"
+ln -s "$w/stick-geraet" "$w/usb/usb-Test_Stick_0-0:0-part1"
+ln -s "$w/stick-geraet" "$w/usb/usb-Test_Stick_0-0:0"
+menue_lauf '8\n\n0\n'
+aufruf "mount -o nosuid,nodev,noexec $w/stick-geraet $w/lauf/stick"
+aufruf "umount $w/lauf/stick"
+aufruf "logger -t infobildschirme-wartung -- Protokolle auf USB-Stick gesichert"
+ordner=$(find "$w/lauf/stick" -mindepth 1 -maxdepth 1 -type d -name 'infobildschirme-*')
+[ -n "$ordner" ] || fehler "USB-Stick: kein Ordner"
+for f in zustand.txt pruefung.txt dienste-fehler.txt journal.txt; do
+  test -f "$ordner/$f" || fehler "USB-Stick: $f fehlt"
+done
+enthaelt "$w/ausgabe" "Der Stick kann jetzt ab."
+# NTFS über ntfs3, unbekanntes Dateisystem gar nicht
+rm -rf "$w/lauf"
+BLKID_TYP=ntfs menue_lauf '8\n\n0\n'
+aufruf "mount -o nosuid,nodev,noexec -t ntfs3 $w/stick-geraet $w/lauf/stick"
+BLKID_TYP=iso9660 menue_lauf '8\n\n0\n'
+kein_aufruf "mount"
+enthaelt "$w/ausgabe" "FAT32 oder exFAT"
 
 echo "os-image/test.sh: alles in Ordnung"

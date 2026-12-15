@@ -134,3 +134,18 @@ describe('Heartbeat mit Verbindung, Hardware und Sync', () => {
     expect(parseEingehend(hb(m))).toBeNull();
   });
 });
+
+describe('Heartbeat mit Anmeldung an der Notfall-Konsole (0.101.0)', () => {
+  it('nimmt die Zeit der letzten Anmeldung an', () => {
+    expect(parseEingehend(hb({ wartung: { anmeldung: '2026-12-15T08:00:00Z' } }))?.typ).toBe(
+      'heartbeat',
+    );
+  });
+  it.each([
+    { wartung: { anmeldung: 'gestern' } },
+    { wartung: { anmeldung: '2026-12-15T08:00:00Z', benutzer: 'root' } },
+    { wartung: {} },
+  ])('lehnt %j ab', (m) => {
+    expect(parseEingehend(hb(m))).toBeNull();
+  });
+});

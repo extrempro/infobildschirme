@@ -43,11 +43,15 @@ import (
 	"github.com/extrempro/infobildschirme/agent/internal/syncer"
 	"github.com/extrempro/infobildschirme/agent/internal/update"
 	"github.com/extrempro/infobildschirme/agent/internal/version"
+	"github.com/extrempro/infobildschirme/agent/internal/wartung"
 )
 
 func main() {
 	if len(os.Args) > 1 && (os.Args[1] == "update-pruefen" || os.Args[1] == "update-einspielen") {
 		os.Exit(updateCommand(os.Args[1], os.Args[2:], os.Stdout, os.Stderr))
+	}
+	if len(os.Args) == 2 && os.Args[1] == "pruefen" {
+		os.Exit(pruefenCommand(wartung.Adresse(agentEnv), os.Stdout, os.Stderr))
 	}
 	if len(os.Args) == 2 && os.Args[1] == "bootmenue-sichern" {
 		os.Exit(bootmenueCommand(update.Standard(bootmenueRunDir), os.Stdout, os.Stderr))
@@ -440,6 +444,9 @@ func run(ctx context.Context, cfg *config.Config) error {
 			v.Start = startInfo
 			v.UhrMs = time.Now().UnixMilli()
 			v.Prozesse = waechter.Pruefen(time.Now(), v.RAMBelegtProzent, v.CPULastProzent)
+			if w := wartung.Lesen(wartung.AnmeldungDatei, time.Now()); w != nil {
+				v.Wartung = w
+			}
 			if h := hdmi.Read("/sys"); h != nil {
 				v.HDMI = h
 			}

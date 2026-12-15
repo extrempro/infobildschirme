@@ -189,6 +189,8 @@ const messwerteSchema = z
       .optional(),
     // the largest programs, once after a long high load
     prozesse: z.string().min(1).max(300).optional(),
+    // last login at the maintenance console (0.101.0)
+    wartung: z.strictObject({ anmeldung: z.iso.datetime({ offset: true }) }).optional(),
   })
   .strict();
 export type Messwerte = z.infer<typeof messwerteSchema>;

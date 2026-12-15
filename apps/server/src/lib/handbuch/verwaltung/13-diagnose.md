@@ -26,7 +26,7 @@ Die Diagnose eines Players erreichst du über die Flotte oder die Seite des Bild
 - **Update:** Version jetzt und Ziel.
 
 ## Ereignisse und Logs
-- Ereignisse mit Filter (Fehler, Befehle, Verbindung): Starts, Abbrüche, Bild schwarz/hängt, Drosselung, Befehle mit Ergebnis.
+- Ereignisse mit Filter (Fehler, Befehle, Verbindung): Starts, Abbrüche, Bild schwarz/hängt, Drosselung, Befehle mit Ergebnis, Anmeldungen an der [Notfall-Konsole](thema:bildschirme.notfall-konsole).
 - „Logs der letzten Stunde anfordern“ holt das Systemprotokoll des Players.
 
 ## Fernaktionen

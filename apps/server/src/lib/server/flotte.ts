@@ -2,6 +2,7 @@
 // heartbeat, commands, updates and the log already hold; nothing here changes data.
 import { prozentText } from '#lib/prozent.ts';
 import { BILD_TEXT, START_GRUND } from '#lib/diagnose-text.ts';
+import { datumZeit } from '#lib/format.ts';
 import type { PoolClient } from 'pg';
 import { bildschirmStatus, STATUS_TEXT, type Status } from './bildschirm-status.ts';
 import { kuerzel } from './bildschirme.ts';
@@ -687,6 +688,17 @@ export function ereignis(r: EreignisRoh): Ereignis {
             : z === 'haengt'
               ? 'Bild hängt (keine neue Folie zu sehen)'
               : 'Bild wieder in Ordnung',
+      };
+    }
+    case 'konsole_angemeldet': {
+      // a login without network arrives later: then the time of the login itself is added
+      const t = new Date(text(d.zeit));
+      const spaeter =
+        !Number.isNaN(t.getTime()) && Math.abs(r.zeit.getTime() - t.getTime()) > 5 * 60_000;
+      return {
+        ...basis,
+        art: 'Wartung',
+        text: `An der Notfall-Konsole angemeldet${spaeter ? ` (am ${datumZeit(t)} Uhr)` : ''}`,
       };
     }
     case 'gesperrt':

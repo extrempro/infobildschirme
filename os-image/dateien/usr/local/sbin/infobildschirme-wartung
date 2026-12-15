@@ -1,0 +1,339 @@
+#!/bin/bash
+# Wartungsmenü der Notfall-Konsole (Strg+Alt+F9, Spec 3.3). Startet nach der Anmeldung als
+# root auf tty9 (/etc/profile.d/infobildschirme-wartung.sh). Ziel: die häufigen Handgriffe vor
+# Ort ohne Befehle – Zustand, Prüfkette, Protokolle, Dienste neu starten, Protokolle auf einen
+# USB-Stick, bei Bedarf eine Shell. Kein Entkoppeln, kein Löschen von Daten: das bleibt der
+# Verwaltung („Neu koppeln“, „Gerät tauschen“).
+#
+# Beim Verlassen, bei „Zurück zum Bild“ und nach 10 Minuten ohne Eingabe meldet das Menü ab
+# und schaltet auf das Bild (tty1) zurück, damit keine Textkonsole auf dem Display stehen bleibt.
+# Jede Auswahl steht im Journal (infobildschirme-wartung). Die Textkonsole zeigt nur einfache
+# Zeichen: keine Gedankenstriche, Anführungszeichen oder Häkchen in den Texten.
+#
+# Für die Tests (os-image/test.sh) lassen sich die Pfade über Umgebungsvariablen umlenken.
+set -u
+
+ETC=${INFOBILDSCHIRME_WARTUNG_ETC:-/etc/infobildschirme}
+STAND=${INFOBILDSCHIRME_WARTUNG_STAND:-/var/lib/infobildschirme-wartung}
+USB=${INFOBILDSCHIRME_WARTUNG_USB:-/dev/disk/by-id}
+LAUF=${INFOBILDSCHIRME_WARTUNG_LAUF:-/run/infobildschirme-wartung}
+SYS=${INFOBILDSCHIRME_WARTUNG_SYS:-/sys}
+PROC=${INFOBILDSCHIRME_WARTUNG_PROC:-/proc}
+WARTEN=${INFOBILDSCHIRME_WARTUNG_WARTEN:-600}
+
+melden() { logger -t infobildschirme-wartung -- "$*" 2>/dev/null || true; }
+
+# wert DATEI SCHLÜSSEL: Wert einer Zeile SCHLÜSSEL=… aus einer env-Datei (leer, wenn es sie nicht gibt).
+wert() {
+  [ -r "$1" ] || return 0
+  sed -n "s/^$2=//p" "$1" | tail -n 1 | tr -d "\"'"
+}
+
+vpn_dienste=$(wert "$ETC/vpn.env" INFOBILDSCHIRME_VPN_DIENSTE)
+vpn_schnittstelle=$(wert "$ETC/vpn.env" INFOBILDSCHIRME_VPN_SCHNITTSTELLE)
+
+zurueck() {
+  melden "Abgemeldet ($1)"
+  chvt 1 2>/dev/null || true
+  exit 0
+}
+
+weiter() {
+  printf '\nWeiter mit Enter '
+  read -r -t "$WARTEN" _ || zurueck "keine Eingabe"
+}
+
+# bestaetigen FRAGE: nur „j“ oder „ja“ gilt als Ja.
+bestaetigen() {
+  local antwort
+  printf '%s (j/n) ' "$1"
+  read -r -t "$WARTEN" antwort || zurueck "keine Eingabe"
+  case "$antwort" in j | J | ja | Ja | JA) return 0 ;; esac
+  echo "Abgebrochen."
+  return 1
+}
+
+laeuft() { systemctl is-active --quiet "$1" 2>/dev/null; }
+
+# Schnittstelle der Standardroute und ihre Adresse
+netz_adresse() {
+  local dev
+  dev=$(ip -4 -o route show default 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }')
+  [ -n "$dev" ] || { echo "keine Standardroute"; return; }
+  ip -4 -o addr show dev "$dev" 2>/dev/null | awk -v d="$dev" '{ print $4 " (" d ")"; exit }'
+}
+
+vpn_text() {
+  local d
+  [ -n "$vpn_dienste" ] || { echo "kein VPN"; return; }
+  for d in $vpn_dienste; do
+    laeuft "$d" || { echo "VPN AUS"; return; }
+  done
+  echo "VPN läuft"
+}
+
+uhr_text() {
+  if [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ]; then
+    echo "Uhr synchron"
+  else
+    echo "Uhr NICHT synchron"
+  fi
+}
+
+kopf() {
+  local agent=AUS anzeige=AUS
+  laeuft infobildschirme-agent && agent=läuft
+  laeuft infobildschirme-kiosk && anzeige=läuft
+  printf '\033[H\033[2J'
+  printf 'Infobildschirme - Wartung   %s   Image %s\n' "$(uname -n)" "$(wert "$ETC/image.env" INFOBILDSCHIRME_IMAGE)"
+  printf 'Agent %s | Anzeige %s | %s | %s | %s\n\n' "$agent" "$anzeige" "$(vpn_text)" "$(netz_adresse)" "$(uhr_text)"
+}
+
+temperatur() {
+  local f t max=""
+  for f in "$SYS"/class/thermal/thermal_zone*/temp; do
+    [ -r "$f" ] || continue
+    read -r t < "$f" || continue
+    case "$t" in '' | *[!0-9]*) continue ;; esac
+    if [ -z "$max" ] || [ "$t" -gt "$max" ]; then max=$t; fi
+  done
+  if [ -n "$max" ]; then echo "$((max / 1000)) °C"; else echo "unbekannt"; fi
+}
+
+laufzeit() {
+  local s
+  read -r s _ < "$PROC/uptime" 2>/dev/null || { echo "unbekannt"; return; }
+  s=${s%.*}
+  echo "$((s / 86400)) T. $((s % 86400 / 3600)) Std. $((s % 3600 / 60)) Min."
+}
+
+zustand() {
+  local d
+  echo "Zustand"
+  echo
+  echo "  Rechner:      $(uname -n)"
+  echo "  Image:        $(wert "$ETC/image.env" INFOBILDSCHIRME_IMAGE)"
+  echo "  Agent:        $(infobildschirme-agent -version 2>/dev/null || echo unbekannt)"
+  echo "  Laufzeit:     $(laufzeit)"
+  echo "  Temperatur:   $(temperatur)"
+  echo "  Uhrzeit:      $(date '+%d.%m.%Y %H:%M:%S') ($(uhr_text))"
+  echo
+  echo "  Dienste:"
+  for d in infobildschirme-agent infobildschirme-kiosk $vpn_dienste; do
+    printf '    %-34s %s\n' "$d" "$(systemctl is-active "$d" 2>/dev/null)"
+  done
+  echo
+  echo "  Netz (Standardroute: $(netz_adresse)):"
+  ip -br addr 2>/dev/null | grep -v '^lo ' | sed 's/^/    /'
+  if [ -n "$vpn_schnittstelle" ]; then echo "  VPN-Schnittstelle: $vpn_schnittstelle"; fi
+  echo
+  echo "  Speicher:"
+  df -h --output=target,size,used,avail,pcent / /var 2>/dev/null | sed 's/^/    /'
+}
+
+protokolle() {
+  local wahl d args
+  while :; do
+    printf '\033[H\033[2J'
+    echo "Protokolle (die letzten 40 Zeilen; mehr in der Shell mit journalctl)"
+    echo
+    echo " 1  Agent"
+    echo " 2  Anzeige"
+    echo " 3  VPN"
+    echo " 4  Warnungen und Fehler seit dem Start"
+    echo " 0  Zurück"
+    echo
+    printf 'Auswahl: '
+    read -r -t "$WARTEN" wahl || zurueck "keine Eingabe"
+    echo
+    case "$wahl" in
+      1) journalctl -b --no-pager -n 40 -u infobildschirme-agent ;;
+      2) journalctl -b --no-pager -n 40 -u infobildschirme-kiosk ;;
+      3)
+        if [ -z "$vpn_dienste" ]; then
+          echo "Kein VPN eingerichtet."
+        else
+          args=()
+          for d in $vpn_dienste; do args+=(-u "$d"); done
+          journalctl -b --no-pager -n 40 "${args[@]}"
+        fi
+        ;;
+      4) journalctl -b --no-pager -n 40 -p warning ;;
+      0 | '') return ;;
+      *) continue ;;
+    esac
+    weiter
+  done
+}
+
+neu_starten() { # neu_starten DIENST NAME
+  echo "$2 wird neu gestartet ..."
+  if systemctl restart "$1"; then
+    melden "$2 neu gestartet"
+    echo "$2 neu gestartet."
+  else
+    melden "$2: Neustart fehlgeschlagen"
+    echo "Neustart fehlgeschlagen. Details unter 3 (Protokolle)."
+  fi
+}
+
+vpn_neu() {
+  if [ -z "$vpn_dienste" ]; then
+    echo "Kein VPN eingerichtet."
+    return
+  fi
+  echo "VPN wird neu verbunden ..."
+  # shellcheck disable=SC2086 # mehrere Dienstnamen, von build.sh geprüft
+  if systemctl restart $vpn_dienste; then
+    melden "VPN neu verbunden"
+    echo "VPN-Dienste neu gestartet. Der Aufbau dauert einige Sekunden; Stand im Kopf oder unter 2."
+  else
+    melden "VPN: Neustart fehlgeschlagen"
+    echo "Neustart fehlgeschlagen. Details unter 3 (Protokolle)."
+  fi
+}
+
+netz_neu() {
+  local p n
+  for p in "$SYS"/class/net/*; do
+    n=${p##*/}
+    case "$n" in lo | '*') continue ;; esac
+    [ "$n" = "$vpn_schnittstelle" ] && continue
+    networkctl renew "$n" > /dev/null 2>&1 || true
+  done
+  melden "Netzwerk neu angefordert"
+  echo "Adresse neu angefordert (DHCP). Einen Moment ..."
+  sleep "${INFOBILDSCHIRME_WARTUNG_PAUSE:-3}"
+  echo
+  ip -br -4 addr 2>/dev/null | grep -v '^lo ' | sed 's/^/  /'
+  echo
+  echo "Standardroute: $(netz_adresse)"
+}
+
+# USB-Stick: Partitionen von USB-Datenträgern, sonst ganze Datenträger (Stick ohne Partitionstabelle)
+usb_sichern() {
+  local p geraete=() ganz=() wahl dev typ optionen ziel stick i
+  for p in "$USB"/usb-*; do
+    [ -e "$p" ] || continue
+    case "$p" in
+      *-part[0-9]*) geraete+=("$p") ;;
+      *) ganz+=("$p") ;;
+    esac
+  done
+  [ ${#geraete[@]} -gt 0 ] || geraete=("${ganz[@]}")
+  if [ ${#geraete[@]} -eq 0 ]; then
+    echo "Kein USB-Stick gefunden. Stick einstecken, ein paar Sekunden warten und noch einmal 8 wählen."
+    return
+  fi
+  p=${geraete[0]}
+  if [ ${#geraete[@]} -gt 1 ]; then
+    echo "Mehrere Datenträger gefunden:"
+    for i in "${!geraete[@]}"; do echo "  $((i + 1))  ${geraete[$i]##*/}"; done
+    printf 'Nummer: '
+    read -r -t "$WARTEN" wahl || zurueck "keine Eingabe"
+    case "$wahl" in '' | *[!0-9]*) echo "Abgebrochen."; return ;; esac
+    if [ "$wahl" -lt 1 ] || [ "$wahl" -gt ${#geraete[@]} ]; then echo "Abgebrochen."; return; fi
+    p=${geraete[$((wahl - 1))]}
+  fi
+  dev=$(readlink -f "$p")
+  typ=$(blkid -o value -s TYPE "$dev" 2>/dev/null)
+  optionen=(-o "nosuid,nodev,noexec")
+  case "$typ" in
+    vfat | exfat | ext4) ;;
+    ntfs) optionen+=(-t ntfs3) ;;
+    *)
+      echo "Der Stick hat kein lesbares Dateisystem (${typ:-unbekannt}). Bitte mit FAT32 oder exFAT formatieren."
+      return
+      ;;
+  esac
+  stick="$LAUF/stick"
+  mkdir -p "$LAUF" && chmod 0700 "$LAUF" && mkdir -p "$stick"
+  if ! mount "${optionen[@]}" "$dev" "$stick"; then
+    echo "Der Stick lässt sich nicht einhängen."
+    return
+  fi
+  ziel="$stick/infobildschirme-$(uname -n)-$(date +%Y%m%d-%H%M%S)"
+  echo "Schreibe auf den Stick ..."
+  if mkdir "$ziel" \
+    && zustand > "$ziel/zustand.txt" 2>&1 \
+    && { infobildschirme-agent pruefen > "$ziel/pruefung.txt" 2>&1 || true; } \
+    && systemctl --failed --no-pager > "$ziel/dienste-fehler.txt" 2>&1 \
+    && journalctl -b --no-pager > "$ziel/journal.txt" 2>&1; then
+    # vorheriger Start, falls das Journal ihn noch hat (z. B. nach einem Absturz)
+    journalctl -b -1 --no-pager > "$ziel/journal-vorheriger-start.txt" 2>/dev/null || rm -f "$ziel/journal-vorheriger-start.txt"
+    sync
+    if umount "$stick"; then
+      melden "Protokolle auf USB-Stick gesichert"
+      echo "Fertig: Ordner ${ziel##*/}. Der Stick kann jetzt ab."
+    else
+      echo "Gesichert, aber der Stick ist noch eingehängt. Erst nach einem Neustart abziehen."
+    fi
+  else
+    umount "$stick" 2> /dev/null || true
+    melden "Sichern auf USB-Stick fehlgeschlagen"
+    echo "Sichern fehlgeschlagen (Stick voll oder schreibgeschützt?)."
+  fi
+}
+
+shell_oeffnen() {
+  melden "Shell geöffnet"
+  echo "Shell (bash). Mit exit geht es zurück ins Menü; nach 10 Minuten ohne Eingabe auch."
+  INFOBILDSCHIRME_WARTUNG=1 TMOUT="$WARTEN" bash -i
+}
+
+# Anmeldung merken: Der Agent meldet die Zeit mit dem Heartbeat, der Server protokolliert sie.
+mkdir -p "$STAND" 2> /dev/null
+date -u +%Y-%m-%dT%H:%M:%SZ > "$STAND/anmeldung" 2> /dev/null || true
+melden "Angemeldet"
+# Strg+C bricht den laufenden Befehl ab, nicht das Menü
+trap 'echo' INT
+trap 'exit 0' HUP TERM
+
+while :; do
+  kopf
+  cat << 'MENUE'
+ 1  Zustand anzeigen         Versionen, Dienste, Netz, Speicher, Temperatur
+ 2  Verbindung prüfen        Prüfkette wie Strg+Alt+I: Netzwerk bis Gateway
+ 3  Protokolle ansehen       Agent, Anzeige, VPN, Warnungen seit dem Start
+ 4  Anzeige neu starten
+ 5  Agent neu starten
+ 6  VPN neu verbinden
+ 7  Netzwerk neu anfordern   DHCP erneuern, Adresse anzeigen
+ 8  Protokolle auf USB-Stick sichern
+ 9  Shell öffnen
+
+ N  Neu starten    A  Ausschalten    0  Zurück zum Bild
+MENUE
+  printf '\nAuswahl: '
+  read -r -t "$WARTEN" wahl || zurueck "keine Eingabe"
+  echo
+  case "$wahl" in
+    1) zustand; weiter ;;
+    2) infobildschirme-agent pruefen; weiter ;;
+    3) protokolle ;;
+    4) neu_starten infobildschirme-kiosk "Anzeige"; weiter ;;
+    5) neu_starten infobildschirme-agent "Agent"; weiter ;;
+    6) vpn_neu; weiter ;;
+    7) netz_neu; weiter ;;
+    8) usb_sichern; weiter ;;
+    9) shell_oeffnen ;;
+    n | N)
+      if bestaetigen "Wirklich neu starten?"; then
+        melden "Neustart"
+        systemctl reboot
+        exit 0
+      fi
+      weiter
+      ;;
+    a | A)
+      if bestaetigen "Wirklich ausschalten? Danach nur noch am Gerät einschaltbar."; then
+        melden "Ausschalten"
+        systemctl poweroff
+        exit 0
+      fi
+      weiter
+      ;;
+    0) zurueck "Zurück zum Bild" ;;
+    *) ;;
+  esac
+done

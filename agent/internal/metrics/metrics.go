@@ -45,6 +45,9 @@ type Values struct {
 	Wiedergabe any `json:"wiedergabe,omitempty"`
 	// the largest programs, once, after memory or CPU stayed high.
 	Prozesse string `json:"prozesse,omitempty"`
+	// last login at the emergency console (maintenance menu); set only when known,
+	// never as null (the gateway would reject the heartbeat).
+	Wartung any `json:"wartung,omitempty"`
 }
 
 // Reader knows where to look; the roots can be replaced in tests.
