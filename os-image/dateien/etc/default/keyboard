@@ -1,0 +1,9 @@
+# Tastaturbelegung des Players: deutsch ohne Tottasten (^ und ` erscheinen sofort, angenehmer
+# für Befehle). Debian legt /etc/vconsole.conf als Verweis auf diese Datei an; ohne sie zeigt
+# der Verweis ins Leere und die Textkonsole bleibt englisch. KEYMAP für die Textkonsole
+# (systemd-vconsole-setup, infobildschirme-tastatur.service), XKB für localectl.
+XKBMODEL="pc105"
+XKBLAYOUT="de"
+XKBVARIANT="nodeadkeys"
+XKBOPTIONS=""
+KEYMAP="de-latin1-nodeadkeys"

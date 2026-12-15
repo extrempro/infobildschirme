@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.101.1] – 2026-12-15
+
+### Behoben
+
+- **Notfall-Konsole:** Die Tastatur war weiter englisch belegt. Ursache: Die Einstellung zeigte im Image ins Leere. Das Image bringt die deutsche Belegung jetzt als eigene Datei mit und lädt sie vor der Anmeldung mit festem Namen.
+
 ## [0.101.0] – 2026-12-15
 
 ### Neu

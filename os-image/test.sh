@@ -373,10 +373,13 @@ for dienst in systemd-resolved systemd-timesyncd; do
 done
 enthaelt "$quelle/repart/10-system-a.conf" "GrowFileSystem=no"
 # Deutsches Tastaturlayout: Konsole, Kiosk, Prüfung beim Bau
-# /etc/vconsole.conf schreibt mkosi.postinst.chroot (Debian legt dort einen Verweis an,
-# an dem das Kopieren der Dateien scheitert) – also nicht in dateien/.
+# /etc/vconsole.conf ist Debians Verweis auf /etc/default/keyboard: nicht in dateien/ (das Kopieren
+# scheitert am Verweis) und nicht ersetzen (ein späterer Bauschritt legt ihn wieder an), sondern
+# das Ziel mitbringen.
 test ! -e "$extra/etc/vconsole.conf" && test ! -L "$extra/etc/vconsole.conf" || fehler "vconsole.conf gehört nicht in dateien/ (Bau scheitert am Verweis)"
-enthaelt "$quelle/mkosi.postinst.chroot" "rm -f /etc/vconsole.conf"
+fehlt "$quelle/mkosi.postinst.chroot" "rm -f /etc/vconsole.conf"
+enthaelt "$extra/etc/default/keyboard" 'KEYMAP="de-latin1-nodeadkeys"'
+enthaelt "$extra/etc/default/keyboard" 'XKBLAYOUT="de"'
 enthaelt "$extra/etc/systemd/system/infobildschirme-kiosk.service" "XKB_DEFAULT_LAYOUT=de"
 enthaelt "$quelle/mkosi.conf" "console-data"
 test -x "$quelle/mkosi.postinst.chroot" || fehler "mkosi.postinst.chroot fehlt oder ist nicht ausführbar"
@@ -778,8 +781,7 @@ if smart_lauf '/dev/x;rm' 2> /dev/null; then fehler "Gerätename nicht geprüft"
 
 # Tastatur: deutsches Layout vor der Anmeldung (sonst US-Layout, z. B. y/z im Passwort vertauscht)
 tast="$extra/etc/systemd/system/infobildschirme-tastatur.service"
-# shellcheck disable=SC2016 # wörtlich so in der Unit-Datei
-enthaelt "$tast" 'loadkeys -q "$$KEYMAP"'
+enthaelt "$tast" "ExecStart=/usr/bin/loadkeys -q de-latin1-nodeadkeys"
 enthaelt "$tast" "Before=sysinit.target getty@tty9.service"
 enthaelt "$extra/etc/systemd/system-preset/50-infobildschirme.preset" "enable infobildschirme-tastatur.service"
 
