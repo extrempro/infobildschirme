@@ -13,7 +13,8 @@ seite: /bildschirme/koppeln | Player koppeln
 ## Absichern (je Gerät einmal)
 1. Im BIOS/UEFI ein **Firmware-Passwort** setzen (im Passwort-Tresor ablegen).
 2. **Nur von der internen Platte starten**, Start von USB ausschalten.
-- Ohne diese Sperre könnte jemand von einem eigenen Stick starten und die Daten des Players lesen, z. B. die VPN-Identität. Zum Neuaufsetzen mit dem Installations-Stick die Sperre kurz aufheben.
+3. **Secure Boot** (nur mit einem signierten Image): unter Secure Boot alle Schlüssel löschen (Setup-Modus) und neu starten. Der Player trägt die eigenen Schlüssel selbst ein und startet einmal neu. Danach Secure Boot einschalten, falls es nicht schon an ist. `bootctl status` zeigt dann `Secure Boot: enabled (user)`. Erst an einem Gerät ausprobieren, Einzelheiten in der Image-Anleitung (`os-image/README.md`).
+- Ohne diese Sperre könnte jemand von einem eigenen Stick starten und die Daten des Players lesen, z. B. die VPN-Identität. Mit Secure Boot startet ohnehin nur noch, was mit unserem Schlüssel signiert ist, auch kein fremder Stick. Zum Neuaufsetzen mit dem Installations-Stick die USB-Sperre kurz aufheben.
 
 ## Erster Start
 - Das **Startbild** (weißer Grund, Logo) zeigt den Fortschritt: „System startet …“, „Netzwerk wird verbunden …“, „VPN-Anmeldung …“, „Anzeige startet …“.

@@ -69,6 +69,49 @@ if [ -d lokal ]; then
   fi
 fi
 
+# Secure Boot (Spec 3.3, Stufe 3a): Schlüssel und Zertifikat für die db der Firmware liegen in
+# lokal/secureboot/ und signieren beim Bau systemd-boot und die Kernel-Pakete (UKI) von Image
+# und Stick. Der Schlüssel darf nie ins Image: Wer ihn hat, kann Software für alle Player
+# signieren. Ohne Schlüssel bleibt das Image unsigniert (Secure Boot am Gerät aus lassen).
+rm -rf "$staging/secureboot"
+sb_key="lokal/secureboot/db.key"
+sb_crt="lokal/secureboot/db.crt"
+mkosi_sb=""
+if [ -e "$sb_key" ] || [ -e "$sb_crt" ]; then
+  if [ ! -f "$sb_key" ] || [ ! -f "$sb_crt" ]; then
+    echo "Fehler: Secure Boot braucht beide Dateien, lokal/secureboot/db.key und db.crt (siehe README.md)." >&2
+    exit 1
+  fi
+  if ! command -v openssl > /dev/null; then
+    echo "Fehler: openssl fehlt (für die Prüfung von Schlüssel und Zertifikat)." >&2
+    exit 1
+  fi
+  if ! openssl x509 -in "$sb_crt" -noout 2> /dev/null; then
+    echo "Fehler: lokal/secureboot/db.crt ist kein Zertifikat (PEM)." >&2
+    exit 1
+  fi
+  if [ "$(openssl x509 -in "$sb_crt" -noout -pubkey 2> /dev/null)" != "$(openssl pkey -in "$sb_key" -pubout 2> /dev/null)" ]; then
+    echo "Fehler: lokal/secureboot/db.key passt nicht zu db.crt." >&2
+    exit 1
+  fi
+  # Auch eine Kopie an anderer Stelle in lokal/ darf nicht ins Image.
+  zeile=$(sed -n 2p "$sb_key")
+  if [ -n "$zeile" ] && grep -rqF -- "$zeile" "$staging"; then
+    echo "Fehler: der Secure-Boot-Schlüssel liegt (auch) an anderer Stelle in lokal/ und käme ins Image." >&2
+    exit 1
+  fi
+  case "$PWD" in
+    *[[:space:]]*) echo "Fehler: Secure Boot: Der Pfad zum Repository darf keine Leerzeichen enthalten." >&2; exit 1 ;;
+  esac
+  # Nur eigene Schlüssel (Entscheidung 12/2026, Microsoft-Schlüssel raus): mkosi legt PK, KEK
+  # und db aus diesem Zertifikat auf die Startpartition (loader/keys/auto); steht die Firmware
+  # im Setup-Modus, trägt systemd-boot sie beim Start ein (secure-boot-enroll in loader.conf).
+  mkosi_sb="--secure-boot=yes --secure-boot-key=$PWD/$sb_key --secure-boot-certificate=$PWD/$sb_crt --secure-boot-auto-enroll=yes"
+  echo "Secure Boot: Image und Stick werden signiert."
+else
+  echo "Hinweis: ohne lokal/secureboot/db.key und db.crt ist das Image nicht signiert (Secure Boot am Gerät aus lassen)." >&2
+fi
+
 # Image-Updates (Spec 6.6): Der Player prüft Update-Pakete gegen dieses Wurzel-Zertifikat der CA
 # aus dem Image (nicht gegen das aus der Kopplung, das auf der beschreibbaren Datenpartition liegt).
 wurzel="$staging/etc/infobildschirme/update-wurzel.pem"
@@ -270,7 +313,7 @@ if [ -n "$WARTUNG_PASSWORT_HASH" ]; then
 fi
 
 # shellcheck disable=SC2086 # bewusst mehrere Wörter oder leer
-mkosi ${MKOSI_ARGS:-} $mkosi_sandbox $mkosi_pakete $mkosi_root --image-version "$version" \
+mkosi ${MKOSI_ARGS:-} $mkosi_sandbox $mkosi_pakete $mkosi_root $mkosi_sb --image-version "$version" \
   --include "$build/version.conf" --extra-tree "$staging" --force build
 # mkosi schreibt die Datei ohne Version (Output= in mkosi.conf); hier mit Version ablegen.
 ziel="infobildschirme-player_${version}.raw"
@@ -310,7 +353,7 @@ if [ "$installer" = 1 ]; then
     chown -R 0:0 "$inst"
   fi
   # shellcheck disable=SC2086 # bewusst mehrere Wörter oder leer
-  (cd installer && mkosi ${MKOSI_ARGS:-} --image-version "$version" --extra-tree "$inst" --force build)
+  (cd installer && mkosi ${MKOSI_ARGS:-} $mkosi_sb --image-version "$version" --extra-tree "$inst" --force build)
   rm -rf "$inst"
   inst_ziel="infobildschirme-installer_${version}.raw"
   if [ ! -f installer/infobildschirme-installer.raw ]; then

@@ -891,4 +891,39 @@ BLKID_TYP=iso9660 menue_lauf '8\n\n0\n'
 kein_aufruf "mount"
 enthaelt "$w/ausgabe" "FAT32 oder exFAT"
 
+# Secure Boot (Stufe 3a): mit Schlüssel und Zertifikat aus lokal/secureboot/ signiert mkosi Image
+# und Stick und legt die eigenen Schlüssel zum Eintragen bei; der Schlüssel kommt nie ins Image.
+sh "$tmp/repo/os-image/build.sh" 1.2.3 --installer > /dev/null 2> "$tmp/hinweis"
+fehlt "$tmp/mkosi-aufruf" "--secure-boot"
+enthaelt "$tmp/hinweis" "nicht signiert"
+if command -v openssl > /dev/null; then
+  sb="$lokal/secureboot"
+  mkdir -p "$sb"
+  openssl req -new -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=Test Secure Boot/" \
+    -keyout "$sb/db.key" -out "$sb/db.crt" 2> /dev/null
+  sh "$tmp/repo/os-image/build.sh" 1.2.3 --installer > /dev/null
+  for aufruf in "$tmp/mkosi-aufruf" "$tmp/mkosi-installer"; do
+    enthaelt "$aufruf" "--secure-boot=yes --secure-boot-key=$tmp/repo/os-image/lokal/secureboot/db.key"
+    enthaelt "$aufruf" "--secure-boot-certificate=$tmp/repo/os-image/lokal/secureboot/db.crt"
+    enthaelt "$aufruf" "--secure-boot-auto-enroll=yes"
+  done
+  test ! -e "$extra/secureboot" || fehler "Secure-Boot-Schlüssel im Image"
+  # nur eine der Dateien, falsches Paar, Kopie des Schlüssels an anderer Stelle: Abbruch
+  mv "$sb/db.crt" "$tmp/db.crt"
+  if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2> "$tmp/fehler"; then fehler "Secure Boot ohne Zertifikat angenommen"; fi
+  enthaelt "$tmp/fehler" "beide Dateien"
+  openssl req -new -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=Anderes/" \
+    -keyout "$tmp/anders.key" -out "$sb/db.crt" 2> /dev/null
+  if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2> "$tmp/fehler"; then fehler "falsches Zertifikat angenommen"; fi
+  enthaelt "$tmp/fehler" "passt nicht"
+  mv "$tmp/db.crt" "$sb/db.crt"
+  mkdir -p "$lokal/etc/infobildschirme"
+  cp "$sb/db.key" "$lokal/etc/infobildschirme/kopie.key"
+  if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2> "$tmp/fehler"; then fehler "Kopie des Schlüssels angenommen"; fi
+  enthaelt "$tmp/fehler" "käme ins Image"
+  rm -rf "$sb" "$lokal/etc/infobildschirme/kopie.key"
+fi
+# Bootmenü: eigene Schlüssel im Setup-Modus eintragen
+enthaelt "$quelle/dateien/efi/loader/loader.conf" "secure-boot-enroll force"
+
 echo "os-image/test.sh: alles in Ordnung"
