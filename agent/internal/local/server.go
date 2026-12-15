@@ -4,6 +4,7 @@
 package local
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net"
@@ -140,7 +141,8 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write(raw)
+	// ServeContent like the manifest: the type is fixed above, nothing is sniffed
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(raw))
 }
 
 // manifest returns the content of the active manifest (already verified by the agent).
