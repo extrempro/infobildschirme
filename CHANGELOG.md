@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.107.0] – 2026-12-15
+
+### Neu
+
+- **Geräteangaben:** Der Player meldet Hersteller, Modell, Board, BIOS, CPU, Arbeitsspeicher und SSD. Die Diagnose zeigt sie unter System › Gerät, die Flotte unter dem Namen mit Filter „Gerät“, der Excel-Export mit Gerät und BIOS. Ein anderes Modell oder BIOS steht in den Ereignissen.
+- **Verlauf der Verbindungsabbrüche** in Diagnose › Netzwerk.
+
+### Geändert
+
+- **Verbindungsabbrüche:** Ruhige, aber gesunde Verbindungen enden nicht mehr nach 90 Sekunden (die Pings des Gateways zählen jetzt als Lebenszeichen). Neustarts des Servers zählen nicht mehr als Abbruch. Die Flotte warnt erst bei mehr als 12 Abbrüchen in 2 Stunden statt ab 5 in 24 Stunden.
+
 ## [0.106.0] – 2026-12-15
 
 ### Neu

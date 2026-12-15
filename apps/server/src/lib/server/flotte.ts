@@ -3,6 +3,7 @@
 import { prozentText } from '#lib/prozent.ts';
 import { BILD_TEXT, START_GRUND } from '#lib/diagnose-text.ts';
 import { datumZeit } from '#lib/format.ts';
+import type { GeraetStand } from '#lib/geraet.ts';
 import type { PoolClient } from 'pg';
 import { bildschirmStatus, STATUS_TEXT, type Status } from './bildschirm-status.ts';
 import { kuerzel } from './bildschirme.ts';
@@ -36,6 +37,8 @@ export interface FlotteRoh {
   ausfall_s?: number | null;
   /** Since when the server's manifest is current (age of a waiting stand). */
   manifest_seit?: Date | null;
+  /** Device details from the hello message (agent 0.107.0). */
+  geraet?: Record<string, unknown> | null;
 }
 
 export type Sync = 'aktuell' | 'laedt' | 'unbekannt';
@@ -85,6 +88,8 @@ export interface FlotteZeile {
   netzStand: VerbindungStand | null;
   verlustProzent: number | null;
   hardware: HardwareStand | null;
+  /** Manufacturer, model, CPU … (agent 0.107.0); null if not reported yet. */
+  geraet: GeraetStand | null;
   syncStand: SyncStand | null;
   /** The server has a newer stand the player has not taken over since … (null if current). */
   neuerStandSeit: Date | null;
@@ -97,6 +102,25 @@ export interface FlotteZeile {
   hinweise: string[];
 }
 
+/** Device details from the stored hello message; null without manufacturer and model. */
+export function geraetAus(v: unknown): GeraetStand | null {
+  const o = objekt(v);
+  if (!o) return null;
+  const t = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim() : null);
+  const g: GeraetStand = {
+    hersteller: t(o.hersteller),
+    modell: t(o.modell),
+    version: t(o.version),
+    board: t(o.board),
+    bios: t(o.bios),
+    biosDatum: t(o.bios_datum),
+    cpu: t(o.cpu),
+    ramMb: zahl(o.ram_mb),
+    ssdGb: zahl(o.ssd_gb),
+  };
+  return Object.values(g).some((x) => x !== null) ? g : null;
+}
+
 export interface HdmiStand {
   verbunden: boolean;
   modell: string | null;
@@ -107,6 +131,7 @@ export interface HdmiStand {
 export const UHR_GRENZE_S = 30;
 
 export { START_GRUND };
+export { geraetName, type GeraetStand } from '#lib/geraet.ts';
 
 export interface GesundheitStand {
   uiNeustarts: number;
@@ -117,6 +142,8 @@ export interface GesundheitStand {
 
 export interface VerbindungStand {
   abbrueche24h: number;
+  /** Breaks of the last two hours (agent 0.107.0, without planned ones); null before. */
+  abbrueche2h: number | null;
   dnsOk: boolean | null;
   dnsMs: number | null;
   wlanKanal: number | null;
@@ -150,7 +177,8 @@ export interface SyncStand {
 /** Limits of the hints. */
 export const GRENZEN_2B = {
   verlustProzent: 5,
-  abbrueche24h: 5,
+  /** More than 6 per hour over two hours: a lasting problem, not one restart of the AP. */
+  abbrueche2h: 12,
   ssdVerschleiss: 80,
   standStunden: 24,
 } as const;
@@ -164,6 +192,7 @@ function verbindungAus(v: unknown): VerbindungStand | null {
   if (!o || zahl(o.abbrueche_24h) === null) return null;
   return {
     abbrueche24h: zahl(o.abbrueche_24h) ?? 0,
+    abbrueche2h: zahl(o.abbrueche_2h),
     dnsOk: wahr(o.dns_ok),
     dnsMs: zahl(o.dns_ms),
     wlanKanal: zahl(o.wlan_kanal),
@@ -225,8 +254,9 @@ export function hinweise2b(z: {
     if (z.verlustProzent !== null && z.verlustProzent > GRENZEN_2B.verlustProzent) {
       h.push(`Paketverlust ${de(z.verlustProzent)} %`);
     }
-    if (z.verbindung && z.verbindung.abbrueche24h >= GRENZEN_2B.abbrueche24h) {
-      h.push(`${de(z.verbindung.abbrueche24h)} Verbindungsabbrüche in 24 Std.`);
+    // Only agents from 0.107.0 count reliably (before, quiet connections ended after 90 s).
+    if (z.verbindung?.abbrueche2h != null && z.verbindung.abbrueche2h > GRENZEN_2B.abbrueche2h) {
+      h.push(`${de(z.verbindung.abbrueche2h)} Verbindungsabbrüche in 2 Std.`);
     }
     if (z.verbindung?.dnsOk === false) h.push('Namensauflösung (DNS) fehlgeschlagen');
     if (
@@ -435,6 +465,7 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     netzStand: verbindung,
     verlustProzent,
     hardware,
+    geraet: geraetAus(r.geraet),
     syncStand: sync,
     neuerStandSeit,
     signal: zahl(m.signal_dbm),
@@ -448,7 +479,7 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
 
 const SELECT_FLOTTE = `
   SELECT b.id, b.gruppe_id, b.bereich_id, (p.id IS NOT NULL) AS aktiv, b.nummer, b.name, g.name AS gruppe, s.name AS standort, br.name AS bereich,
-         b.letzter_heartbeat, b.messwerte, b.update_ring, p.version, p.zertifikat_gueltig_bis,
+         b.letzter_heartbeat, b.messwerte, b.update_ring, p.version, p.geraet, p.zertifikat_gueltig_bis,
          us.version AS update_version, us.zustand AS update_zustand, m.version AS manifest_version,
          (p.id IS NULL AND EXISTS (SELECT 1 FROM player x WHERE x.bildschirm_id = b.id AND x.gesperrt_am IS NOT NULL)) AS gesperrt,
          v.gesamt_s, v.ausfall_s, m.erstellt_am AS manifest_seit
@@ -594,6 +625,8 @@ export interface MesswertZeile {
   /** From 0.79.0. */
   ram_belegt_prozent: number | null;
   cpu_last_prozent: number | null;
+  /** From 0.107.0: breaks of the two hours before the sample. */
+  abbrueche_2h: number | null;
 }
 
 /** Samples of the last `stunden` hours, oldest first. */
@@ -604,7 +637,7 @@ export async function messwertVerlauf(
 ): Promise<MesswertZeile[]> {
   const { rows } = await c.query<MesswertZeile>(
     `SELECT zeit, temperatur_c, speicher_belegt_prozent, signal_dbm, latenz_ms,
-            ram_belegt_prozent, cpu_last_prozent FROM player_messwerte
+            ram_belegt_prozent, cpu_last_prozent, abbrueche_2h FROM player_messwerte
       WHERE bildschirm_id = $1 AND zeit > now() - make_interval(hours => $2)
       ORDER BY zeit`,
     [bildschirmId, stunden],
@@ -736,6 +769,16 @@ export function ereignis(r: EreignisRoh): Ereignis {
         ...basis,
         art: 'Wartung',
         text: `An der Notfall-Konsole angemeldet${spaeter ? ` (am ${datumZeit(t)} Uhr)` : ''}`,
+      };
+    }
+    case 'geraet_geaendert': {
+      const modell = text(d.modell) !== text(d.modell_vorher);
+      return {
+        ...basis,
+        art: 'Gerät',
+        text: modell
+          ? `Anderes Gerät: ${text(d.modell) || 'unbekannt'} (vorher ${text(d.modell_vorher) || 'unbekannt'})`
+          : `BIOS ${text(d.bios) || 'unbekannt'} (vorher ${text(d.bios_vorher) || 'unbekannt'})`,
       };
     }
     case 'gesperrt':

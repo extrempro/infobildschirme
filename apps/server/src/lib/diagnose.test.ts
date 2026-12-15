@@ -3,6 +3,7 @@ import {
   imageVersion,
   mittelMax,
   prozessZeilen,
+  geraetZeilen,
   secureBootZeile,
   steuerungZeile,
   ramText,
@@ -116,5 +117,31 @@ describe('Secure Boot (0.106.0)', () => {
     expect(secureBootZeile('setup')).toMatchObject({ v: 'Setup-Modus', ton: 'warn' });
     expect(secureBootZeile('aus').v).toBe('Aus');
     expect(secureBootZeile(null).ton).toBe('fehlt');
+  });
+});
+
+describe('Geräteangaben (0.107.0)', () => {
+  it('Modell mit Board und BIOS, Ausstattung', () => {
+    const z = geraetZeilen(
+      {
+        hersteller: 'Hersteller A',
+        modell: 'Mini-PC X',
+        version: null,
+        board: 'Board 1',
+        bios: '1.07',
+        biosDatum: '2025-03-14',
+        cpu: 'CPU 1',
+        ramMb: null,
+        ssdGb: 128,
+      },
+      8192,
+    );
+    expect(z[0]).toMatchObject({
+      k: 'Modell',
+      v: 'Hersteller A Mini-PC X',
+      m: 'Board Board 1 · BIOS 1.07 vom 14.03.2025',
+    });
+    expect(z[1]).toMatchObject({ k: 'Ausstattung', v: 'CPU 1', m: '8 GB RAM · 128 GB SSD' });
+    expect(geraetZeilen(null)[0]!.ton).toBe('fehlt');
   });
 });

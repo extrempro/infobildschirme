@@ -35,6 +35,7 @@ import (
 	"github.com/extrempro/infobildschirme/agent/internal/erneuerung"
 	"github.com/extrempro/infobildschirme/agent/internal/fern"
 	"github.com/extrempro/infobildschirme/agent/internal/gateway"
+	"github.com/extrempro/infobildschirme/agent/internal/geraet"
 	"github.com/extrempro/infobildschirme/agent/internal/keystore"
 	"github.com/extrempro/infobildschirme/agent/internal/local"
 	"github.com/extrempro/infobildschirme/agent/internal/manifest"
@@ -461,6 +462,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 	}
 	gw := &gateway.Client{
 		URL: p.Gateway, TLS: tlsCfg, Version: version.String(), Image: cfg.Image,
+		Geraet: geraet.Lesen("/sys", "/proc"),
 		Metrics: func() metrics.Values {
 			v := reader.Read()
 			v.ManifestVersion = sy.ActiveVersion()
@@ -504,6 +506,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 				request()
 			}
 		},
+		OnGeplant: np.Geplant,
 		OnConnected: func(on bool) {
 			np.Verbindung(on)
 			diag.SetConnected(on)

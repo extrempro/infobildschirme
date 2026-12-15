@@ -38,6 +38,7 @@ import {
 const key = randomBytes(32);
 const admin = { id: '00000000-0000-4000-8000-000000000001', anzeigename: '[Name IT]' };
 
+let gatewayOptionen: Parameters<typeof startGateway>[0];
 let db: TestDb;
 let root: PemPaar;
 let zwischen: PemPaar;
@@ -80,9 +81,12 @@ async function koppeln(p: SimPlayer, code: string, name: string): Promise<void> 
   expect(await pickup(db.appPool, abholToken)).toEqual({ status: 'abgelehnt' });
 }
 
-function verbinden(p: { keyPem: string; zertifikat?: string }): Promise<WebSocket> {
+function verbinden(
+  p: { keyPem: string; zertifikat?: string },
+  port = gateway.port,
+): Promise<WebSocket> {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`wss://localhost:${gateway.port}/v1/verbinden`, {
+    const ws = new WebSocket(`wss://localhost:${port}/v1/verbinden`, {
       key: p.keyPem,
       cert: p.zertifikat,
       ca: root.certPem,
@@ -198,7 +202,7 @@ beforeAll(async () => {
     )
   ).rows[0]!.id;
   medien = await mkdtemp(join(tmpdir(), 'gateway-medien-'));
-  gateway = await startGateway({
+  gatewayOptionen = {
     medienRoot: medien,
     tls: {
       key: gw.keyPem,
@@ -212,7 +216,8 @@ beforeAll(async () => {
     // Frequent pings: the latency is known before the first heartbeat of a test.
     pingMs: 200,
     log: () => undefined,
-  });
+  };
+  gateway = await startGateway(gatewayOptionen);
 });
 
 afterAll(async () => {
@@ -253,6 +258,28 @@ describe('Gateway mit mTLS', () => {
       ])
     ).rows[0];
     expect(v).toEqual({ version: '0.1.0', image: 'debian-13-test' });
+
+    // Device details (agent 0.107.0) are stored with the player.
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        typ: 'hello',
+        version: '0.107.0',
+        image: 'debian-13-test',
+        geraet: { hersteller: 'Hersteller A', modell: 'Mini-PC X', ram_mb: 8000 },
+      }),
+    );
+    const g = await warten(
+      async () =>
+        (
+          await db.owner.query<{ geraet: Record<string, unknown> | null }>(
+            'SELECT geraet FROM player WHERE bildschirm_id = $1',
+            [p.bildschirmId],
+          )
+        ).rows[0]!.geraet,
+      (r) => r !== null,
+    );
+    expect(g).toEqual({ hersteller: 'Hersteller A', modell: 'Mini-PC X', ram_mb: 8000 });
 
     // Network and playback (agent 0.17.0); the latency is measured by the gateway.
     await new Promise((r) => setTimeout(r, 500));
@@ -303,6 +330,15 @@ describe('Gateway mit mTLS', () => {
     expect(u.uhr_abweichung_s as number).toBeGreaterThan(115);
     expect(u.uhr_abweichung_s as number).toBeLessThan(125);
     ws.close();
+  });
+
+  it('kündigt den eigenen Neustart mit 1012 an (kein Abbruch für den Player)', async () => {
+    const p = await player;
+    const zweites = await startGateway({ ...gatewayOptionen, port: 0 });
+    const ws = await verbinden(p, zweites.port);
+    const code = geschlossen(ws);
+    await zweites.close();
+    expect(await code).toBe(1012);
   });
 
   it('übernimmt ein erneuertes Server-Zertifikat ohne Neustart', async () => {

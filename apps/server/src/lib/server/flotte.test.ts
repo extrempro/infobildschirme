@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ereignis,
+  geraetAus,
+  geraetName,
   flotteZeile,
   steuerungAus,
   kennzahlen,
@@ -365,7 +367,7 @@ describe('Netz, Hardware und Sync', () => {
   it('Hinweise ab den Grenzen', () => {
     const z = mit({
       verlust_prozent: 12.5,
-      verbindung: { abbrueche_24h: 6, dns_ok: false },
+      verbindung: { abbrueche_24h: 40, abbrueche_2h: 13, dns_ok: false },
       hardware: {
         io_fehler: 2,
         dateisystem_fehler: 1,
@@ -377,7 +379,7 @@ describe('Netz, Hardware und Sync', () => {
     expect(z.hinweise).toEqual(
       expect.arrayContaining([
         'Paketverlust 12,5 %',
-        '6 Verbindungsabbrüche in 24 Std.',
+        '13 Verbindungsabbrüche in 2 Std.',
         'Namensauflösung (DNS) fehlgeschlagen',
         'SSD meldet Fehler (SMART)',
         'SSD zu 85 % verschlissen',
@@ -392,7 +394,14 @@ describe('Netz, Hardware und Sync', () => {
   it('unter den Grenzen keine Hinweise', () => {
     const z = mit({
       verlust_prozent: 2.5,
-      verbindung: { abbrueche_24h: 1, dns_ok: true, dns_ms: 8, wlan_kanal: 36, wlan_mhz: 5180 },
+      verbindung: {
+        abbrueche_24h: 30,
+        abbrueche_2h: 12,
+        dns_ok: true,
+        dns_ms: 8,
+        wlan_kanal: 36,
+        wlan_mhz: 5180,
+      },
       hardware: {
         io_fehler: 0,
         wurzel_schreibgeschuetzt: true,
@@ -402,6 +411,11 @@ describe('Netz, Hardware und Sync', () => {
     });
     expect(z.hinweise.join()).not.toMatch(/Paketverlust|Abbrüche|DNS|SSD|Datenträger|Prüfsumme/);
     expect(z.netzStand).toMatchObject({ wlanKanal: 36, dnsMs: 8 });
+  });
+  it('ältere Agents (ohne abbrueche_2h) warnen nicht, ihre Zählung ist unzuverlässig', () => {
+    const z = mit({ verbindung: { abbrueche_24h: 300 } });
+    expect(z.hinweise.join()).not.toMatch(/Abbrüche/);
+    expect(z.netzStand).toMatchObject({ abbrueche24h: 300, abbrueche2h: null });
   });
   it('wartender Inhaltsstand über 24 Std.', () => {
     const z = mit(
@@ -459,5 +473,52 @@ describe('Display-Steuerung aus dem Heartbeat (0.105.0)', () => {
     });
     expect(steuerungAus({ art: 'lan', geprueft: 'x' })).toBeNull();
     expect(steuerungAus(null)).toBeNull();
+  });
+});
+
+describe('Geräteangaben (0.107.0)', () => {
+  it('liest die Angaben und bildet den Namen', () => {
+    const g = geraetAus({
+      hersteller: 'Hersteller A',
+      modell: 'Mini-PC X',
+      bios: '1.07',
+      ram_mb: 8000,
+    });
+    expect(g).toMatchObject({
+      hersteller: 'Hersteller A',
+      modell: 'Mini-PC X',
+      bios: '1.07',
+      ramMb: 8000,
+      cpu: null,
+    });
+    expect(geraetName(g)).toBe('Hersteller A Mini-PC X');
+    expect(geraetName(geraetAus({ hersteller: 'Hersteller A', modell: 'Hersteller A Box' }))).toBe(
+      'Hersteller A Box',
+    );
+    expect(geraetName(geraetAus({ modell: 'Box' }))).toBe('Box');
+    expect(geraetAus({})).toBeNull();
+    expect(geraetAus(null)).toBeNull();
+    expect(geraetName(geraetAus({ cpu: 'CPU' }))).toBeNull();
+  });
+  it('Protokoll: anderes Gerät oder neues BIOS', () => {
+    const basis = {
+      zeit: new Date(),
+      anzeigename: null,
+      modul: 'bildschirme',
+      aktion: 'geraet_geaendert',
+      ergebnis: 'ok' as const,
+    };
+    expect(
+      ereignis({
+        ...basis,
+        details: { modell: 'A X', modell_vorher: 'B Y', bios: '2', bios_vorher: '1' },
+      }).text,
+    ).toBe('Anderes Gerät: A X (vorher B Y)');
+    expect(
+      ereignis({
+        ...basis,
+        details: { modell: 'A X', modell_vorher: 'A X', bios: '2', bios_vorher: '1' },
+      }).text,
+    ).toBe('BIOS 2 (vorher 1)');
   });
 });

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { writeAudit } from '#lib/server/audit.ts';
 import { sendBefehl } from '#lib/server/bildschirme.ts';
 import {
+  geraetName,
   kennzahlen,
   listFlotte,
   SAMMEL_BEFEHLE,
@@ -65,7 +66,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   );
   const s = url.searchParams.get('standort');
   const standort = s && standorte.includes(s) ? s : null;
-  const imStandort = standort ? alle.filter((z) => z.standort === standort) : alle;
+  // Device type (0.107.0): all players of one model at a glance.
+  const geraete = [
+    ...new Set(alle.map((z) => geraetName(z.geraet)).filter((x): x is string => !!x)),
+  ].sort((x, y) => x.localeCompare(y, 'de'));
+  const gp = url.searchParams.get('geraet');
+  const geraet = gp && geraete.includes(gp) ? gp : null;
+  const imStandort = alle.filter(
+    (z) => (!standort || z.standort === standort) && (!geraet || geraetName(z.geraet) === geraet),
+  );
   // Bulk action, step 2: confirm with the number of players (spec 6.3).
   const ids = url.searchParams.getAll('id');
   const auswahl = auswahlSchema.safeParse(
@@ -82,6 +91,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     ) as Record<Filter, number>,
     standorte,
     standort,
+    geraete,
+    geraet,
     aufmerksamkeit: aufmerksamkeit(alle),
     player: imStandort.filter(passt[filter]),
     gruppen: gruppenAus(alle),

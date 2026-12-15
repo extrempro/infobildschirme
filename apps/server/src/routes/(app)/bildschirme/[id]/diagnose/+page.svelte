@@ -16,6 +16,7 @@
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
   import {
+    geraetZeilen,
     ramText,
     secureBootZeile,
     signalGuete,
@@ -90,8 +91,9 @@
 
   const kurz = (v: string | null) => (v ? `${v.slice(0, 8)}…` : '–');
   const v = $derived(data.verlauf);
-  const punkte = (feld: 'temperatur' | 'speicher' | 'signal' | 'latenz' | 'ram' | 'cpu') =>
-    v.punkte.map((p) => ({ zeit: new Date(p.zeit), wert: p[feld] }));
+  const punkte = (
+    feld: 'temperatur' | 'speicher' | 'signal' | 'latenz' | 'ram' | 'cpu' | 'abbrueche',
+  ) => v.punkte.map((p) => ({ zeit: new Date(p.zeit), wert: p[feld] }));
   const f0 = (n: number) => Math.round(n).toLocaleString('de-DE');
   const band = (mhz: number) => (mhz >= 5900 ? '6 GHz' : mhz >= 5000 ? '5 GHz' : '2,4 GHz');
 
@@ -295,6 +297,7 @@
     {#if data.reiter === 'system'}
       {@const hw = z.hardware}
       {@render abschnitt('Gerät', [
+        ...geraetZeilen(z.geraet, z.ramGesamtMb),
         {
           k: 'Software',
           v: `Agent ${z.version ?? '–'} · Image ${data.system.imageVersion ?? data.system.image ?? '–'}`,
@@ -598,7 +601,18 @@
               ton: z.verlustProzent > 5 ? 'warn' : '',
             },
         ns
-          ? { k: 'Verbindungsabbrüche', v: zahlDe(ns.abbrueche24h), m: '' }
+          ? ns.abbrueche2h === null
+            ? {
+                k: 'Verbindungsabbrüche',
+                v: zahlDe(ns.abbrueche24h),
+                m: 'Zählung vor Agent 0.107.0 unzuverlässig (ruhige Verbindungen endeten nach 90 s)',
+              }
+            : {
+                k: 'Verbindungsabbrüche',
+                v: `${zahlDe(ns.abbrueche2h)} in 2 Std. · ${zahlDe(ns.abbrueche24h)} in 24 Std.`,
+                m: 'ohne Neustarts des Servers · Warnung über 12 in 2 Std.',
+                ton: ns.abbrueche2h > 12 ? 'warn' : '',
+              }
           : fehlt('Verbindungsabbrüche'),
       ])}
       {@render abschnitt('Kopplung', [
@@ -636,6 +650,19 @@
               zeitraum={data.zeitraum}
               schwelle={v.signalGrenze}
               schwelleText={`schwach unter ${v.signalGrenze} dBm`}
+            />
+          {/if}
+          {#if punkte('abbrueche').some((p) => p.wert !== null)}
+            <Verlauf
+              id="abbrueche"
+              titel="Verbindungsabbrüche (je 2 Std.)"
+              einheit="Abbrüche"
+              punkte={punkte('abbrueche')}
+              von={new Date(v.von)}
+              bis={new Date(v.bis)}
+              zeitraum={data.zeitraum}
+              schwelle={12}
+              schwelleText="Warnung über 12"
             />
           {/if}
         </div>

@@ -343,10 +343,11 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
       }
       try {
         if (n.typ === 'hello') {
-          const r = await opts.pool.query('SELECT gateway_hallo($1, $2, $3) AS ok', [
+          const r = await opts.pool.query('SELECT gateway_hallo($1, $2, $3, $4) AS ok', [
             playerId,
             n.version,
             n.image,
+            n.geraet === undefined ? null : JSON.stringify(n.geraet),
           ]);
           if (!r.rows[0]?.ok) ws.close(SCHLIESSEN.gesperrt, 'Gesperrt');
           else {
@@ -502,7 +503,22 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
     close: async () => {
       beendet = true;
       clearInterval(takt);
-      for (const v of verbindungen.values()) v.ws.terminate();
+      // Announce the restart (1012), so players do not count it as a network break; whoever
+      // does not answer within a second is cut off.
+      const offen = [...verbindungen.values()];
+      for (const v of offen) v.ws.close(SCHLIESSEN.neustart, 'Neustart');
+      await new Promise<void>((resolve) => {
+        const ende = setTimeout(resolve, 1000);
+        const pruefen = () => {
+          if (offen.every((v) => v.ws.readyState === WebSocket.CLOSED)) {
+            clearTimeout(ende);
+            resolve();
+          }
+        };
+        for (const v of offen) v.ws.once('close', pruefen);
+        pruefen();
+      });
+      for (const v of offen) v.ws.terminate();
       wss.close();
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await listen?.end().catch(() => undefined);

@@ -9,6 +9,7 @@
   import { BEFEHL_TEXT } from '#lib/befehle.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import StatusChip from '#lib/components/StatusChip.svelte';
+  import { geraetName } from '#lib/geraet.ts';
   import { datumZeit, meldungText } from '#lib/format.ts';
   import type { ActionData, PageData } from './$types';
 
@@ -25,10 +26,11 @@
     { wert: 'hinweise', text: 'Mit Hinweisen' },
     { wert: 'update', text: 'Update bereit' },
   ] as const;
-  const link = (filter: string, standort: string | null) => {
+  const link = (filter: string, standort: string | null, geraet: string | null) => {
     const teile: string[] = [];
     if (filter !== 'alle') teile.push(`filter=${filter}`);
     if (standort) teile.push(`standort=${encodeURIComponent(standort)}`);
+    if (geraet) teile.push(`geraet=${encodeURIComponent(geraet)}`);
     return teile.length ? `?${teile.join('&')}` : '/bildschirme/flotte';
   };
   // chosen rows for a bulk action
@@ -165,21 +167,30 @@
       {#each FILTER as fi (fi.wert)}
         <a
           class="sg-pill"
-          href={link(fi.wert, data.standort)}
+          href={link(fi.wert, data.standort, data.geraet)}
           aria-current={data.filter === fi.wert ? 'true' : undefined}
         >
           {fi.text} <span class="sg-pill__count">{data.anzahl[fi.wert]}</span>
         </a>
       {/each}
     </nav>
-    {#if data.standorte.length > 1}
+    {#if data.standorte.length > 1 || data.geraete.length > 1}
       <form method="GET" class="standort" data-sveltekit-replacestate>
         <input type="hidden" name="filter" value={data.filter} />
-        <label class="vh" for="standort">Standort</label>
-        <select class="sg-field__input" id="standort" name="standort" value={data.standort ?? ''}>
-          <option value="">Alle Standorte</option>
-          {#each data.standorte as st (st)}<option value={st}>{st}</option>{/each}
-        </select>
+        {#if data.standorte.length > 1}
+          <label class="vh" for="standort">Standort</label>
+          <select class="sg-field__input" id="standort" name="standort" value={data.standort ?? ''}>
+            <option value="">Alle Standorte</option>
+            {#each data.standorte as st (st)}<option value={st}>{st}</option>{/each}
+          </select>
+        {/if}
+        {#if data.geraete.length > 1}
+          <label class="vh" for="geraet">Gerät</label>
+          <select class="sg-field__input" id="geraet" name="geraet" value={data.geraet ?? ''}>
+            <option value="">Alle Geräte</option>
+            {#each data.geraete as g (g)}<option value={g}>{g}</option>{/each}
+          </select>
+        {/if}
         <button class="sg-btn sg-btn--secondary"><Icon name="filter" />Filtern</button>
       </form>
     {/if}
@@ -231,6 +242,9 @@
                   <span class="sg-meta block">
                     <span class="teil">{p.kuerzel}</span> · <span class="teil">{p.standort}</span>
                   </span>
+                  {#if geraetName(p.geraet)}
+                    <span class="sg-meta block">{geraetName(p.geraet)}</span>
+                  {/if}
                 </th>
                 <td data-label="Zustand">
                   <StatusChip status={p.status} text={p.statusText} />
@@ -402,6 +416,7 @@
   }
   .standort {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
     align-items: center;
   }

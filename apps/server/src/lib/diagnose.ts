@@ -1,6 +1,8 @@
 // Helpers of the diagnosis page (spec 6.4): absolute values, signal quality, versions, the
 // selftest result as a list.
 
+import { geraetName, type GeraetStand } from '#lib/geraet.ts';
+
 function teile(v: string): [number, number, number] | null {
   const m = /(\d+)\.(\d+)\.(\d+)$/.exec(v);
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -156,4 +158,38 @@ export function secureBootZeile(s: 'an' | 'aus' | 'setup' | null | undefined): {
   }
   if (s === 'aus') return { k, v: 'Aus', m: 'im BIOS einschalten (Handbuch: Einstieg 3)', ton: '' };
   return { k, v: 'noch nicht gemeldet', m: 'meldet der Agent ab 0.106.0', ton: 'fehlt' };
+}
+
+/** Rows „Modell“ and „Ausstattung“ of the diagnosis (System › Gerät, agent 0.107.0). */
+export function geraetZeilen(
+  g: GeraetStand | null,
+  ramGesamtMb: number | null = null,
+): { k: string; v: string; m: string; ton: string }[] {
+  if (!g) {
+    return [
+      { k: 'Modell', v: 'noch nicht gemeldet', m: 'meldet der Agent ab 0.107.0', ton: 'fehlt' },
+    ];
+  }
+  const datum = g.biosDatum ? g.biosDatum.split('-').reverse().join('.') : null;
+  const bios = g.bios ? `BIOS ${g.bios}${datum ? ` vom ${datum}` : ''}` : '';
+  const ram = g.ramMb ?? ramGesamtMb;
+  const gb = (mb: number) => `${Math.round(mb / 1024).toLocaleString('de-DE')} GB`;
+  const ausstattung = [
+    g.cpu ?? '',
+    ram ? `${gb(ram)} RAM` : '',
+    g.ssdGb ? `${g.ssdGb.toLocaleString('de-DE')} GB SSD` : '',
+  ].filter(Boolean);
+  return [
+    {
+      k: 'Modell',
+      v: geraetName(g) ?? 'unbekannt',
+      m: [g.version ? `Version ${g.version}` : '', g.board ? `Board ${g.board}` : '', bios]
+        .filter(Boolean)
+        .join(' · '),
+      ton: '',
+    },
+    ...(ausstattung.length
+      ? [{ k: 'Ausstattung', v: ausstattung[0]!, m: ausstattung.slice(1).join(' · '), ton: '' }]
+      : []),
+  ];
 }
