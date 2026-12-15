@@ -251,3 +251,25 @@ func TestDiagnoseProbe(t *testing.T) {
 	}
 	res2.Body.Close()
 }
+
+func TestLive(t *testing.T) {
+	srv, _, _ := setup(t)
+	if res, _ := get(t, srv.URL+"/api/live"); res.StatusCode != http.StatusNotFound {
+		t.Fatalf("ohne Quelle: %d", res.StatusCode)
+	}
+	var daten []byte
+	d := httptest.NewServer((&Server{Live: func() []byte { return daten }}).Handler())
+	defer d.Close()
+	if res, _ := get(t, d.URL+"/api/live"); res.StatusCode != http.StatusNotFound {
+		t.Fatalf("noch keine Daten: %d", res.StatusCode)
+	}
+	daten = []byte(`{"abgerufen_am":"2026-12-15T10:00:00Z","quellen":{}}`)
+	res, body := get(t, d.URL+"/api/live")
+	if res.StatusCode != 200 || body != string(daten) || res.Header.Get("Cache-Control") != "no-store" ||
+		!strings.HasPrefix(res.Header.Get("Content-Type"), "application/json") {
+		t.Fatalf("Live: %d %s", res.StatusCode, body)
+	}
+	if res, _ := get(t, d.URL+"/api/live", "Host", "fremd.example.com"); res.StatusCode != http.StatusForbidden {
+		t.Fatalf("fremder Host: %d", res.StatusCode)
+	}
+}

@@ -90,12 +90,36 @@ export const monatSchema = z.object({
   sparten: liste(50, 'Sparten').optional(),
 });
 
+/**
+ * „Zabbix“ (0.113.0, spec 8.3): figures of a data source of the same area. Own page
+ * (inhalte/playlists/[id]/zabbix), not among the programme templates.
+ */
+export const ZABBIX_VORLAGE = 'Zabbix-Übersicht';
+
+export const zabbixSchema = z.object({
+  vorlage: z.literal('zabbix'),
+  quelle: z.uuid('Wähle eine Datenquelle.'),
+  ansicht: z.literal('uebersicht'),
+  titel: optionalText(120, 'Der eigene Titel'),
+});
+
 export const vorlageSchema = z.discriminatedUnion('vorlage', [
   fokusSchema,
   auswahlSchema,
   monatSchema,
+  zabbixSchema,
 ]);
 export type VorlageEinstellungen = z.infer<typeof vorlageSchema>;
+
+/** Reads the settings of a Zabbix slide from its form. */
+export function zabbixAusFormular(form: FormData): z.infer<typeof zabbixSchema> {
+  return zabbixSchema.parse({
+    vorlage: 'zabbix',
+    quelle: String(form.get('quelle') ?? ''),
+    ansicht: 'uebersicht',
+    titel: String(form.get('titel') ?? ''),
+  });
+}
 
 /** Reads the settings from the form of the template page. */
 export function ausFormular(art: VorlageArt, form: FormData): VorlageEinstellungen {

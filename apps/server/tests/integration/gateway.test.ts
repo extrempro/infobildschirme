@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
+import { livePruefen } from '@infobildschirme/manifest';
 import {
   createIntermediate,
   createRoot,
@@ -437,6 +438,59 @@ describe('Gateway mit mTLS', () => {
 
     // Without a client certificate the TLS handshake already fails.
     await expect(holen({ keyPem: undefined as unknown as string })).rejects.toThrow();
+  });
+
+  it('Live-Daten: nur die Datenquellen, die das Manifest des Bildschirms nennt', async () => {
+    const p: SimPlayer = await simPlayer();
+    await koppeln(p, zufallsCode(), 'Stele');
+    const b = await db.owner.query<{ bereich_id: string }>(
+      'SELECT bereich_id FROM bildschirme WHERE id = $1',
+      [p.bildschirmId],
+    );
+    const quelle = async (name: string) =>
+      (
+        await db.owner.query<{ id: string }>(
+          `INSERT INTO datenquellen (bereich_id, art, name, adresse, geheimnis, stand, stand_am)
+           VALUES ($1, 'zabbix', $2, 'https://zabbix.example.com', 'zabbix-token',
+                   '{"version":"8.0.0","hosts":3,"probleme":[0,0,1,0,2,0]}', now())
+           RETURNING id`,
+          [b.rows[0]!.bereich_id, name],
+        )
+      ).rows[0]!.id;
+    const genannt = await quelle('Monitoring A');
+    await quelle('Monitoring B');
+    const inhalt = JSON.stringify({
+      schema: 1,
+      playlists: [
+        {
+          folien: [
+            { art: 'vorlage', vorlage: 'zabbix', quelle: genannt },
+            { art: 'vorlage', vorlage: 'fokus', quelle: '00000000-0000-4000-8000-000000000000' },
+          ],
+        },
+      ],
+    });
+    const ohne = await holen(p, {}, '/v1/live');
+    expect(ohne.status).toBe(200);
+    expect(JSON.parse(ohne.body).quellen).toEqual({});
+    await db.owner.query(
+      `INSERT INTO manifeste (bildschirm_id, version, inhalt, signatur, zertifikat)
+       VALUES ($1, $2, $3, 'c2lnbmF0dXI=', 'x')`,
+      [p.bildschirmId, 'c'.repeat(32), inhalt],
+    );
+    const r = await holen(p, {}, '/v1/live');
+    expect(r.status).toBe(200);
+    const live = livePruefen(JSON.parse(r.body));
+    expect(live).not.toBeNull();
+    expect(Object.keys(live!.quellen)).toEqual([genannt]);
+    expect(live!.quellen[genannt]).toMatchObject({
+      name: 'Monitoring A',
+      stand: { hosts: 3, probleme: [0, 0, 1, 0, 2, 0] },
+      fehler: null,
+    });
+    // no address and no secret name leave the server
+    expect(r.body).not.toContain('example.com');
+    expect(r.body).not.toContain('zabbix-token');
   });
 
   it('Player lädt nur Dateien aus seinem Manifest, auch ab einer Stelle (Fortsetzen)', async () => {

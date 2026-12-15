@@ -151,9 +151,44 @@ export async function loeschen(
   von: Handelnd,
   ip: string | null,
 ): Promise<void> {
+  const genutzt = await nutzung(c, d.id);
+  if (genutzt.length > 0) {
+    throw new DatenquelleFehler(
+      `Folien in ${genutzt.map((p) => `„${p.name}“`).join(', ')} zeigen diese Datenquelle. Entferne sie zuerst.`,
+    );
+  }
   const r = await c.query('DELETE FROM datenquellen WHERE id = $1', [d.id]);
   if (r.rowCount === 0) throw new DatenquelleFehler('Diese Datenquelle gibt es nicht mehr.');
   await protokoll(c, 'datenquelle_geloescht', d, von, ip);
+}
+
+/** Playlists with slides of this source (a used source cannot be deleted). */
+export async function nutzung(
+  c: PoolClient,
+  id: string,
+): Promise<{ id: string; name: string; nummer: number; folien: number }[]> {
+  const { rows } = await c.query<{ id: string; name: string; nummer: number; folien: number }>(
+    `SELECT p.id, p.name, p.nummer, count(*)::int AS folien
+       FROM folien f JOIN playlist_folien pf ON pf.folie_id = f.id
+       JOIN playlists p ON p.id = pf.playlist_id
+      WHERE f.datenquelle_id = $1
+      GROUP BY p.id, p.name, p.nummer ORDER BY p.name`,
+    [id],
+  );
+  return rows;
+}
+
+/** Zabbix sources of an area, for the slide's choice. */
+export async function zabbixQuellen(
+  c: PoolClient,
+  bereichId: string,
+): Promise<{ id: string; name: string; aktiv: boolean }[]> {
+  const { rows } = await c.query<{ id: string; name: string; aktiv: boolean }>(
+    `SELECT id, name, aktiv FROM datenquellen WHERE bereich_id = $1 AND art = 'zabbix'
+      ORDER BY name`,
+    [bereichId],
+  );
+  return rows;
 }
 
 export async function abrufAnfordern(

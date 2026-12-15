@@ -179,9 +179,11 @@ interface VorlageZeile {
   playlist_id: string;
   position: number;
   id: string;
-  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat';
+  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat' | 'zabbix';
   dauer_ms: number;
   einstellungen: Record<string, unknown>;
+  /** Template "Zabbix": its data source (same area, foreign key). */
+  datenquelle_id?: string | null;
 }
 
 interface ProduktionZeile {
@@ -456,7 +458,8 @@ export async function bestandLaden(
     [ids],
   );
   const vorlagen = await pool.query<VorlageZeile>(
-    `SELECT pf.playlist_id, pf.position, f.id, f.vorlage, f.dauer_ms, f.einstellungen
+    `SELECT pf.playlist_id, pf.position, f.id, f.vorlage, f.dauer_ms, f.einstellungen,
+            f.datenquelle_id
        FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id
       WHERE pf.playlist_id = ANY ($1::uuid[]) AND f.art = 'vorlage'
       ORDER BY pf.playlist_id, pf.position`,
@@ -464,6 +467,8 @@ export async function bestandLaden(
   );
   const kampagnen = nur ? [] : await kampagnenLaden(pool);
   const seiten = await seitenLaden(pool, ids);
+  // Zabbix slides need no programme (their figures come live, spec 8.3)
+  const programm = vorlagen.rows.filter((v) => v.vorlage !== 'zabbix');
   const wegweiserIds = [
     ...new Set(bildschirme.rows.flatMap((b) => (b.wegweiser_id ? [b.wegweiser_id] : []))),
   ];
@@ -484,11 +489,11 @@ export async function bestandLaden(
     vorlagen: vorlagen.rows,
     kampagnen,
     spielplan:
-      vorlagen.rows.length > 0 || kampagnen.length > 0 || seiten.seiten.length > 0
+      programm.length > 0 || kampagnen.length > 0 || seiten.seiten.length > 0
         ? await spielplanLaden(
             pool,
             [
-              ...vorlagen.rows.flatMap((v) =>
+              ...programm.flatMap((v) =>
                 v.vorlage === 'fokus' && typeof v.einstellungen.produktion === 'string'
                   ? [v.einstellungen.produktion]
                   : [],
@@ -496,8 +501,8 @@ export async function bestandLaden(
               ...kampagnen.filter((k) => k.hochformat === 'fokus').map((k) => k.produktion_id),
               ...seitenProduktionen(seiten),
             ],
-            vorlagen.rows.some((v) => v.vorlage === 'auswahl'),
-            vorlagen.rows.some((v) => v.vorlage === 'monat') ? MONAT_TAGE : SPIELPLAN_TAGE,
+            programm.some((v) => v.vorlage === 'auswahl'),
+            programm.some((v) => v.vorlage === 'monat') ? MONAT_TAGE : SPIELPLAN_TAGE,
           )
         : null,
     // the foot strips need address, logo and the colour of important texts too (0.88.0)
@@ -789,6 +794,19 @@ export function besetzungText(roh: ProduktionZeile['besetzung']): string | null 
 function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
   const e = v.einstellungen;
   if (v.vorlage === 'auswahl') return null;
+  if (v.vorlage === 'zabbix') {
+    if (!v.datenquelle_id) return null;
+    const titel = typeof e.titel === 'string' && e.titel.trim() !== '' ? e.titel.trim() : null;
+    return {
+      id: v.id,
+      art: 'vorlage',
+      vorlage: 'zabbix',
+      dauer_ms: Math.min(Math.max(v.dauer_ms, 1000), 3_600_000),
+      quelle: v.datenquelle_id,
+      ansicht: 'uebersicht',
+      titel: titel ? titel.slice(0, 120) : null,
+    };
+  }
   if (v.vorlage === 'monat') {
     return {
       id: v.id,
@@ -997,7 +1015,9 @@ export function manifestFuer(bildschirm: BildschirmZeile, bestand: Bestand): Man
         .filter(
           (v) =>
             v.playlist_id === p.id &&
-            (v.vorlage === 'heute' || kannBereich(pb, v.vorlage as Funktion)),
+            (v.vorlage === 'heute' ||
+              v.vorlage === 'zabbix' ||
+              kannBereich(pb, v.vorlage as Funktion)),
         )
         .flatMap((v): [number, Folie][] => {
           if (v.vorlage === 'auswahl') {
@@ -1364,9 +1384,12 @@ function spielplanFuer(
   const vorlagen = [
     ...playlists
       .flatMap((p) => p.folien)
-      .filter((f): f is VorlageFolie => f.art === 'vorlage' && f.vorlage !== 'hinweis'),
+      .filter(
+        (f): f is VorlageFolie =>
+          f.art === 'vorlage' && f.vorlage !== 'hinweis' && f.vorlage !== 'zabbix',
+      ),
     ...zusatz,
-  ] as Exclude<VorlageFolie, { vorlage: 'hinweis' }>[];
+  ] as Exclude<VorlageFolie, { vorlage: 'hinweis' | 'zabbix' }>[];
   const seiten = playlists.flatMap((p) => p.folien).filter((f) => f.art === 'seite');
   // the next performance in a foot strip needs the dates too
   const fussVorstellung = playlists.some((p) => p.fuss?.plaetze.includes('vorstellung'));

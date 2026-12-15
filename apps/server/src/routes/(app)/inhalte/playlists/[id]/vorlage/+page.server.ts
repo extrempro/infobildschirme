@@ -73,6 +73,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   }));
   if (!d.p) error(404, 'Diese Playlist gibt es nicht.');
   if (folie && !d.v) error(404, 'Diese Folie gibt es nicht.');
+  if (d.v?.vorlage === 'zabbix') redirect(307, `/inhalte/playlists/${id}/zabbix?folie=${folie}`);
   const art: VorlageArt = d.v ? d.v.vorlage : neueArt(url);
   return {
     playlist: { id: d.p.id, name: d.p.name, kuerzel: playlistKuerzel(d.p.nummer) },

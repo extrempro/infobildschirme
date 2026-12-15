@@ -21,7 +21,8 @@ import {
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
 import { inhaltText, listFussleisten, setPlaylistFussleiste } from '#lib/server/fussleisten.ts';
-import { VORLAGEN } from '#lib/server/vorlagen.ts';
+import { VORLAGEN, ZABBIX_VORLAGE } from '#lib/server/vorlagen.ts';
+import { zabbixQuellen } from '#lib/server/datenquellen.ts';
 import { addSeite, listSeiten, RASTER_TEXT, seitenKuerzel } from '#lib/server/seiten.ts';
 import { vorlagenHinweise, vorlagenZeilen } from '#lib/server/vorlagen-pruefung.ts';
 import type { RequestEvent } from '@sveltejs/kit';
@@ -41,6 +42,10 @@ function vorlageName(f: FolieZeile): string {
     return `${VORLAGEN.auswahl}: bis zu ${n} · ${teile.length ? teile.join(', ') : 'alle'} · ${typeof e.tage === 'number' ? e.tage : 30} Tage`;
   }
   if (f.vorlage === 'monat') return `${VORLAGEN.monat} (Dauer je Seite)`;
+  if (f.vorlage === 'zabbix') {
+    const t = typeof f.einstellungen.titel === 'string' ? f.einstellungen.titel : null;
+    return `${ZABBIX_VORLAGE}: ${t ?? f.datenquelle ?? 'Datenquelle fehlt'}`;
+  }
   return `${VORLAGEN.fokus}: ${f.produktion ?? 'Produktion fehlt'}`;
 }
 
@@ -85,17 +90,19 @@ function id(params: { id: string }): string {
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   const a = requireRight(locals, 'inhalte');
-  const { p, medien, seiten, gruppenHinweise, mitnutzung, fussleisten } = await mitInhaltsKontext(
-    a,
-    async (c) => ({
-      p: await getPlaylist(c, id(params)),
-      fussleisten: await listFussleisten(c),
-      medien: await listMedien(c),
-      seiten: await listSeiten(c),
-      gruppenHinweise: vorlagenHinweise(await vorlagenZeilen(c, [params.id])),
-      mitnutzung: await mitnutzungDerPlaylist(c, id(params)),
-    }),
-  );
+  const { p, medien, seiten, gruppenHinweise, mitnutzung, fussleisten, zabbix } =
+    await mitInhaltsKontext(a, async (c) => {
+      const p = await getPlaylist(c, id(params));
+      return {
+        p,
+        zabbix: p ? (await zabbixQuellen(c, p.bereich_id)).length : 0,
+        fussleisten: await listFussleisten(c),
+        medien: await listMedien(c),
+        seiten: await listSeiten(c),
+        gruppenHinweise: vorlagenHinweise(await vorlagenZeilen(c, [params.id])),
+        mitnutzung: await mitnutzungDerPlaylist(c, id(params)),
+      };
+    });
   if (!p) error(404, 'Diese Playlist gibt es nicht.');
   return {
     umzug: await umzugDaten(a, 'playlist', p.id, p.bereich_id),
@@ -149,6 +156,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     },
     // functions of the playlist's area: only these can be added
     funktionen: a.zugriff.bereiche.find((b) => b.id === p.bereich_id)?.funktionen ?? [],
+    // Zabbix slides need a source of the area (Verwaltung › Datenquellen)
+    zabbix: zabbix > 0,
     // screens of other areas on which this playlist also runs
     mitnutzung: mitnutzung.map((m) => ({
       ...m,

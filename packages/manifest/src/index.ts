@@ -9,8 +9,10 @@ export * from './mitnutzung.ts';
 export * from './seite.ts';
 export * from './fusstext.ts';
 export * from './wegweiser.ts';
+export * from './zabbix.ts';
 import { fussleisteSchema, seiteFolieSchema } from './seite.ts';
 import { SYMBOLE, wegweiserSchema } from './wegweiser.ts';
+import { zabbixFolieSchema } from './zabbix.ts';
 
 export const MANIFEST_SCHEMA = 1;
 
@@ -162,6 +164,7 @@ export const vorlageFolieSchema = z.discriminatedUnion('vorlage', [
   heuteFolieSchema,
   monatFolieSchema,
   hinweisFolieSchema,
+  zabbixFolieSchema,
 ]);
 /** Slide „Seite“ with zones. */
 export const folieSchema = z.union([
@@ -557,7 +560,7 @@ export const manifestSchema = z
               path: ['playlists', i, 'folien', j],
               message: 'Hinweise stehen in „hinweise“, nicht in Playlists',
             });
-          } else if (!m.spielplan) {
+          } else if (f.vorlage !== 'zabbix' && !m.spielplan) {
             ctx.addIssue({
               code: 'custom',
               path: ['playlists', i, 'folien', j],

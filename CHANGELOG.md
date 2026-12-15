@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.113.0] – 2026-12-15
+
+### Neu
+
+- **Vorlage „Zabbix-Übersicht“:** Folie mit offenen Problemen nach Schweregrad, überwachten Hosts und den wichtigsten Problemen mit Host und Dauer. Wählbar in Playlists, deren Bereich eine Zabbix-Datenquelle hat. Die Zahlen kommen jede Minute neu; sind sie älter als 5 Minuten oder fehlen, sagt die Folie es. Ohne Netz zeigt der Bildschirm den letzten Stand.
+- Verwaltung › Datenquellen: Karte „Genutzt in“ mit den Playlists, die eine Quelle zeigen. Eine genutzte Quelle lässt sich nicht löschen.
+
+### Geändert
+
+- Der Abruf von Zabbix holt zusätzlich die wichtigsten offenen Probleme (`trigger.get`). Die Rolle in Zabbix braucht diese Methode.
+
 ## [0.112.0] – 2026-12-15
 
 ### Neu

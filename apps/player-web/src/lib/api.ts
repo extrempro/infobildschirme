@@ -1,5 +1,5 @@
 // Interface to the agent on localhost (agent/internal/local).
-import { manifestPruefen, type Manifest } from '@infobildschirme/manifest';
+import { livePruefen, manifestPruefen, type Live, type Manifest } from '@infobildschirme/manifest';
 
 export interface Status {
   zustand: 'koppeln' | 'bereit' | 'neu_koppeln' | 'gesperrt';
@@ -116,4 +116,15 @@ export async function diagnosePruefen(): Promise<Diagnose> {
   });
   if (!r.ok) throw new Error(`Prüfung ${r.status}`);
   return (await r.json()) as Diagnose;
+}
+
+/** Live figures of the data sources the manifest names (spec 8.3); null when none or invalid. */
+export async function liveHolen(): Promise<Live | null> {
+  const r = await fetch('api/live', {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`Live ${r.status}`);
+  return livePruefen(await r.json());
 }

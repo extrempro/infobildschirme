@@ -9,7 +9,10 @@ import {
   DatenquelleFehler,
   getDatenquelle,
   loeschen,
+  nutzung,
 } from '#lib/server/datenquellen.ts';
+import { darf } from '#lib/server/auth/rights.ts';
+import { playlistKuerzel } from '#lib/server/inhalte.ts';
 import { handelnd, mitKontext, requireRight, type Angemeldet } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
 import { SCHWEREGRADE } from '#lib/server/zabbix/api.ts';
@@ -26,8 +29,12 @@ async function laden(a: Angemeldet, id: string) {
 export const load: PageServerLoad = async ({ locals, params }) => {
   const a = requireRight(locals, 'verwaltung');
   const d = await laden(a, params.id);
-  const protokoll = await mitKontext(a, (c) => abrufProtokoll(c, d.id));
+  const [protokoll, genutzt] = await mitKontext(a, (c) =>
+    Promise.all([abrufProtokoll(c, d.id), nutzung(c, d.id)]),
+  );
   return {
+    genutzt: genutzt.map((p) => ({ ...p, kuerzel: playlistKuerzel(p.nummer) })),
+    darfInhalte: darf(a.zugriff, 'inhalte'),
     quelle: {
       id: d.id,
       kuerzel: d.kuerzel,
@@ -78,7 +85,12 @@ export const actions: Actions = {
   loeschen: async (event) => {
     const a = requireRight(event.locals, 'verwaltung');
     const d = await laden(a, event.params.id);
-    await mitKontext(a, (c) => loeschen(c, d, handelnd(a), clientIp(event)));
+    try {
+      await mitKontext(a, (c) => loeschen(c, d, handelnd(a), clientIp(event)));
+    } catch (err) {
+      if (err instanceof DatenquelleFehler) return fail(409, { loeschFehler: err.message });
+      throw err;
+    }
     redirect(303, '/verwaltung/datenquellen?geloescht');
   },
 };
