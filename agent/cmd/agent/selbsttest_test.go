@@ -13,7 +13,7 @@ import (
 func TestSelbsttestZeigtJedePruefung(t *testing.T) {
 	root := t.TempDir()
 	r := metrics.Reader{SysRoot: filepath.Join(root, "sys"), ProcRoot: filepath.Join(root, "proc"), DataDir: root}
-	ok, text := selbsttest(context.Background(), &config.Config{ServerURL: "https://localhost"}, r, "", false)
+	ok, text := selbsttest(context.Background(), &config.Config{ServerURL: "https://localhost"}, r, "", false, nil)
 	if ok {
 		t.Fatal("ohne Inhalte nicht ok")
 	}

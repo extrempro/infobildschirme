@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseEingehend } from './protocol.ts';
+import { BEFEHLE, parseEingehend } from './protocol.ts';
 
 const hb = (messwerte: unknown) => JSON.stringify({ v: 1, typ: 'heartbeat', messwerte });
 
@@ -147,5 +147,41 @@ describe('Heartbeat mit Anmeldung an der Notfall-Konsole (0.101.0)', () => {
     { wartung: {} },
   ])('lehnt %j ab', (m) => {
     expect(parseEingehend(hb(m))).toBeNull();
+  });
+});
+
+describe('Heartbeat mit Display-Steuerung (0.105.0)', () => {
+  const display = (steuerung: unknown) => ({
+    display: { steuerbar: false, aus: false, steuerung },
+  });
+  it('nimmt das Ergebnis von „Display prüfen“ an', () => {
+    expect(
+      parseEingehend(
+        hb(
+          display({
+            art: 'mdc',
+            modell: 'QM43C',
+            an: true,
+            eingang: 'HDMI 1',
+            temperatur_c: 41,
+            geprueft: '2026-12-15T09:00:00Z',
+          }),
+        ),
+      )?.typ,
+    ).toBe('heartbeat');
+    expect(
+      parseEingehend(hb(display({ art: 'keine', geprueft: '2026-12-15T09:00:00Z' })))?.typ,
+    ).toBe('heartbeat');
+  });
+  it.each([
+    { art: 'lan', geprueft: '2026-12-15T09:00:00Z' },
+    { art: 'mdc', modell: '<b>', geprueft: '2026-12-15T09:00:00Z' },
+    { art: 'mdc', temperatur_c: 300, geprueft: '2026-12-15T09:00:00Z' },
+    { art: 'mdc' },
+  ])('lehnt %j ab', (s) => {
+    expect(parseEingehend(hb(display(s)))).toBeNull();
+  });
+  it('kennt den Befehl', () => {
+    expect(BEFEHLE).toContain('display_pruefen');
   });
 });

@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.105.0] – 2026-12-15
+
+### Neu
+
+- **Display prüfen:** Der Player stellt fest, ob er das Display über RS232 (Samsung MDC, z. B. QM43C) oder HDMI-CEC steuern kann – einmal nach dem Start und auf Knopfdruck in der Diagnose. Die Diagnose zeigt unter System die „Display-Steuerung“ mit Modell, an/aus, Eingang und Temperatur des Displays; der Selbsttest nennt sie mit. Ein/Aus und Eingang über RS232 folgen.
+
 ## [0.104.0] – 2026-12-15
 
 ### Behoben

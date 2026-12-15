@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ereignis,
   flotteZeile,
+  steuerungAus,
   kennzahlen,
   logFilter,
   logText,
@@ -227,9 +228,13 @@ describe('Logs', () => {
 describe('Display und Sammelaktion', () => {
   it('Display aus durch die IT ist ein Hinweis', () => {
     const z = flotteZeile(roh({ messwerte: { display: { steuerbar: true, aus: true } } }), now);
-    expect(z.display).toEqual({ steuerbar: true, aus: true });
+    expect(z.display).toEqual({ steuerbar: true, aus: true, steuerung: null });
     expect(z.hinweise).toEqual(['Display von der IT ausgeschaltet']);
-    expect(flotteZeile(roh(), now).display).toEqual({ steuerbar: false, aus: false });
+    expect(flotteZeile(roh(), now).display).toEqual({
+      steuerbar: false,
+      aus: false,
+      steuerung: null,
+    });
   });
 
   it('wählt nur Player mit aktivem Gerät: alle, mit Hinweisen, Gruppe', () => {
@@ -431,5 +436,28 @@ describe('Netz, Hardware und Sync', () => {
       'An der Notfall-Konsole angemeldet (am 13.1.2027, 09:15 Uhr)',
     );
     expect(konsole('kaputt').text).toBe('An der Notfall-Konsole angemeldet');
+  });
+});
+
+describe('Display-Steuerung aus dem Heartbeat (0.105.0)', () => {
+  it('liest das Ergebnis, Unbekanntes zählt als nicht gemeldet', () => {
+    expect(
+      steuerungAus({
+        art: 'mdc',
+        modell: 'QM43C',
+        an: true,
+        eingang: 'HDMI 1',
+        geprueft: '2026-12-15T09:00:00Z',
+      }),
+    ).toEqual({
+      art: 'mdc',
+      modell: 'QM43C',
+      an: true,
+      eingang: 'HDMI 1',
+      temperaturC: null,
+      geprueft: '2026-12-15T09:00:00Z',
+    });
+    expect(steuerungAus({ art: 'lan', geprueft: 'x' })).toBeNull();
+    expect(steuerungAus(null)).toBeNull();
   });
 });

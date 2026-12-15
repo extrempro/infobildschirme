@@ -51,8 +51,8 @@ export interface FlotteZeile {
    * newer than the running version, waiting for the night window; null otherwise.
    */
   updateJetzt: string | null;
-  /** Display: switchable by HDMI-CEC, switched off by the IT. */
-  display: { steuerbar: boolean; aus: boolean };
+  /** Display: switchable by HDMI-CEC, switched off by the IT, how it can be controlled. */
+  display: { steuerbar: boolean; aus: boolean; steuerung: DisplaySteuerung | null };
   kuerzel: string;
   name: string;
   gruppe: string | null;
@@ -344,7 +344,11 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     string,
     unknown
   >;
-  const display = { steuerbar: d.steuerbar === true, aus: d.aus === true };
+  const display = {
+    steuerbar: d.steuerbar === true,
+    aus: d.aus === true,
+    steuerung: steuerungAus(d.steuerung),
+  };
   if (display.aus && (s.status === 'online' || s.status === 'warnung')) {
     hinweise.push('Display von der IT ausgeschaltet');
   }
@@ -600,6 +604,32 @@ export async function messwertVerlauf(
     [bildschirmId, stunden],
   );
   return rows;
+}
+
+/** Result of „Display prüfen“ from the heartbeat (agent 0.105.0). */
+export interface DisplaySteuerung {
+  art: 'mdc' | 'cec' | 'keine';
+  modell: string | null;
+  an: boolean | null;
+  eingang: string | null;
+  temperaturC: number | null;
+  geprueft: string;
+}
+
+/** Reads display.steuerung; anything unexpected counts as not reported. */
+export function steuerungAus(v: unknown): DisplaySteuerung | null {
+  if (!v || typeof v !== 'object') return null;
+  const s = v as Record<string, unknown>;
+  if (s.art !== 'mdc' && s.art !== 'cec' && s.art !== 'keine') return null;
+  if (typeof s.geprueft !== 'string') return null;
+  return {
+    art: s.art,
+    modell: typeof s.modell === 'string' ? s.modell : null,
+    an: typeof s.an === 'boolean' ? s.an : null,
+    eingang: typeof s.eingang === 'string' ? s.eingang : null,
+    temperaturC: typeof s.temperatur_c === 'number' ? s.temperatur_c : null,
+    geprueft: s.geprueft,
+  };
 }
 
 export interface EreignisRoh {

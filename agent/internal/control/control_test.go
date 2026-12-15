@@ -468,3 +468,14 @@ func TestGesund(t *testing.T) {
 		}
 	}
 }
+
+func TestDisplayPruefenBefehl(t *testing.T) {
+	c, _ := newControl(t)
+	if ok, m := c.Execute("id", "display_pruefen"); ok || !strings.Contains(m, "nicht eingerichtet") {
+		t.Fatalf("ohne Prüfung: %v %q", ok, m)
+	}
+	c.DisplayPruefen = func() (bool, string) { return true, "✓ Display per RS232 (MDC) an ttyS0" }
+	if ok, m := c.Execute("id", "display_pruefen"); !ok || !strings.HasPrefix(m, "✓ Display") {
+		t.Fatalf("%v %q", ok, m)
+	}
+}

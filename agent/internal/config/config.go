@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/extrempro/infobildschirme/agent/internal/control"
@@ -38,6 +39,8 @@ type Config struct {
 	// the admin UI can request "sofort".
 	NightOnly bool
 	Actions   control.Enabled
+	// MDCPort is the serial port of a Samsung display (MDC); empty = search (package anzeige).
+	MDCPort string
 	// VPNServices and VPNInterface describe an optional VPN client for the info panel
 	// (written by os-image/build.sh from bau.conf into vpn.env); empty = no VPN.
 	VPNServices  []string
@@ -75,6 +78,9 @@ func validInterface(s string) bool {
 
 const prefix = "INFOBILDSCHIRME_"
 
+// mdcPortRe: a serial port below /dev (onboard ttyS, USB adapter, serial/by-id).
+var mdcPortRe = regexp.MustCompile(`^/dev/[A-Za-z0-9/._:-]{1,120}$`)
+
 func flag(get func(name, def string) string, name string) (bool, error) {
 	switch v := strings.ToLower(get(name, "0")); v {
 	case "1", "true", "ja":
@@ -106,6 +112,7 @@ func Load(getenv func(string) string) (*Config, error) {
 		LogoPath:   get("LOGO", "/etc/infobildschirme/logo.svg"),
 		Image:      get("IMAGE", "unbekannt"),
 		Actions:    control.Enabled{CECDevice: get("CEC_DEVICE", "")},
+		MDCPort:    get("MDC_PORT", ""),
 	}
 	// The programs behind these actions are fixed (package control); the settings only
 	// switch them on.
@@ -124,6 +131,9 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 	if c.Actions.CECDevice != "" && !control.ValidCECDevice(c.Actions.CECDevice) {
 		return nil, errors.New(prefix + "CEC_DEVICE muss ein Gerät wie /dev/cec0 sein")
+	}
+	if c.MDCPort != "" && !mdcPortRe.MatchString(c.MDCPort) {
+		return nil, errors.New(prefix + "MDC_PORT muss eine Schnittstelle wie /dev/ttyS0 sein")
 	}
 	if c.ServerURL == "" {
 		return nil, errors.New(prefix + "SERVER_URL fehlt (Adresse der Verwaltung, z. B. https://signage.example.com)")

@@ -940,6 +940,14 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Bewusst nicht im Menü:** Entkoppeln und Daten löschen. Der Rettungsmodus bleibt eine Shell (falls das Menü selbst nicht startet).
 - **Tastatur:** Das deutsche Layout lädt ein eigener Dienst vor der Anmeldung. Nachtrag 0.101.1: Am Gerät war `/etc/vconsole.conf` wieder Debians Verweis auf `/etc/default/keyboard` – ein späterer Bauschritt hatte die Datei aus `mkosi.postinst.chroot` ersetzt, und das Ziel fehlte. Deshalb bringt das Image jetzt `/etc/default/keyboard` mit (Verweis bleibt), und der Dienst lädt `de-latin1-nodeadkeys` mit festem Namen statt aus der Datei. Die frühere Vermutung (nur in der Initrd angewendet) stimmte nicht.
 
+## 2026-12 – Display-Steuerung über RS232 (Samsung MDC) und CEC (0.105.0)
+
+- **RS232 statt LAN** für Samsung-Signage-Displays (QM43C) (abgestimmt): kein Display im Netz, keine Firewall-Regel, kein PIN – das „Secured Protocol“ mit PIN gilt nur über LAN. Viele Player haben RS232 eingebaut, sonst ein USB-Adapter.
+- **Automatisch finden** (abgestimmt): Der Agent fragt alle echten seriellen Schnittstellen mit einer reinen Statusabfrage (IDs 0 und 1) und merkt sich die gefundene; ein Eintrag in `agent.env` geht vor und schaltet die Suche ab. CEC ebenso: eingetragenes Gerät oder das erste `/dev/cec*`.
+- **Prüfen einmal nach dem Start, sonst auf Knopfdruck** in der Diagnose (abgestimmt, nicht stündlich).
+- **In Etappen:** 1 Prüfen und Melden (dieser Stand), 2 Ein/Aus über MDC, 3 Eingang lernen und alle 5 Minuten korrigieren, Wecken vor der Gesundheitsprüfung (abgestimmt: alles).
+- Ein Player ohne Display-Steuerung ist kein Fehler: Der Selbsttest nennt sie nur, wenn es sie gibt.
+
 ## 2026-12 – Player ohne Display: Update und Watchdog (0.104.0)
 
 - Anlass: Ein Update ging auf einem Player zurück, obwohl das Image in Ordnung war. Das Display war ausgeschaltet und hatte sich vom Anschluss abgemeldet; ohne Ausgang startet die Oberfläche nicht, die Gesundheitsprüfung verlangte aber ihr Lebenszeichen, und der Watchdog startete den Kiosk alle drei Minuten neu.

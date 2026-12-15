@@ -28,6 +28,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/extrempro/infobildschirme/agent/internal/anzeige"
 	"github.com/extrempro/infobildschirme/agent/internal/config"
 	"github.com/extrempro/infobildschirme/agent/internal/control"
 	"github.com/extrempro/infobildschirme/agent/internal/diagnose"
@@ -40,6 +41,7 @@ import (
 	"github.com/extrempro/infobildschirme/agent/internal/metrics"
 	"github.com/extrempro/infobildschirme/agent/internal/pairing"
 	"github.com/extrempro/infobildschirme/agent/internal/prozesse"
+	"github.com/extrempro/infobildschirme/agent/internal/seriell"
 	"github.com/extrempro/infobildschirme/agent/internal/store"
 	"github.com/extrempro/infobildschirme/agent/internal/syncer"
 	"github.com/extrempro/infobildschirme/agent/internal/update"
@@ -434,8 +436,28 @@ func run(ctx context.Context, cfg *config.Config) error {
 	}
 	waechter := &prozesse.Waechter{Grenze: 90, Dauer: 5 * time.Minute, Pause: time.Hour,
 		Messen: func(c context.Context) string { return prozesse.Text(pl.Messen(c, 2*time.Second), 5) }}
+	// Display control (spec 3.3): once shortly after the start (cage is up), then only on
+	// the command „display_pruefen“ from the admin UI.
+	pr := &anzeige.Pruefer{SysRoot: "/sys", DevRoot: "/dev", MDCPort: cfg.MDCPort,
+		CECGeraet: cfg.Actions.CECDevice, Merker: filepath.Join(cfg.DataDir, "display-mdc"),
+		Oeffnen: oeffnen, Run: cecCtl}
+	ctl.DisplayPruefen = func() (bool, string) {
+		c, cancel := context.WithTimeout(ctx, time.Minute)
+		defer cancel()
+		e := pr.Pruefen(c)
+		log.Printf("Display prüfen: %s", e.Text())
+		return e.Ok(), e.Text()
+	}
+	go func() {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(20 * time.Second):
+		}
+		ctl.DisplayPruefen()
+	}()
 	ctl.Selbsttest = func() (bool, string) {
-		return selbsttest(ctx, cfg, reader, p.Zertifikat, sy.ActiveVersion() != "")
+		return selbsttest(ctx, cfg, reader, p.Zertifikat, sy.ActiveVersion() != "", pr.Stand())
 	}
 	gw := &gateway.Client{
 		URL: p.Gateway, TLS: tlsCfg, Version: version.String(), Image: cfg.Image,
@@ -453,7 +475,11 @@ func run(ctx context.Context, cfg *config.Config) error {
 			}
 			v.Netz = sys.Netz()
 			steuerbar, aus := ctl.Display()
-			v.Display = map[string]bool{"steuerbar": steuerbar, "aus": aus}
+			anz := map[string]any{"steuerbar": steuerbar, "aus": aus}
+			if e := pr.Stand(); e != nil {
+				anz["steuerung"] = e.Steuerung()
+			}
+			v.Display = anz
 			// The UI reports every 15 s; older reports say nothing about now.
 			if w := ctl.Wiedergabe(time.Minute); w != nil {
 				v.Wiedergabe = w
@@ -571,4 +597,21 @@ func kioskUID() string {
 		return ""
 	}
 	return u.Uid
+}
+
+// oeffnen opens a serial port for the display check.
+func oeffnen(pfad string) (anzeige.Port, error) {
+	f, err := seriell.Open(pfad)
+	if err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+// cecCtl runs cec-ctl (only this program) for the display check.
+func cecCtl(ctx context.Context, name string, args ...string) ([]byte, error) {
+	if name != "cec-ctl" {
+		return nil, errors.New("nur cec-ctl")
+	}
+	return exec.CommandContext(ctx, "cec-ctl", args...).CombinedOutput()
 }

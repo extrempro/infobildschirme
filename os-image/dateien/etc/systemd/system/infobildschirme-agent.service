@@ -23,6 +23,8 @@ RestartSec=5
 # Logs für die Diagnose (Spec 6.3): journalctl mit fester Auswahl der Dienste; nur diese
 # verlassen das Gerät.
 SupplementaryGroups=systemd-journal
+# Display steuern und prüfen: serielle Schnittstellen (Samsung MDC über RS232) und HDMI-CEC
+SupplementaryGroups=dialout video
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

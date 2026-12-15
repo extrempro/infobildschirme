@@ -115,6 +115,14 @@ Firmware für gängige WLAN-Chips liegt im Image (Intel, Realtek, MediaTek/Ralin
 
 Kabel und WLAN dürfen gleichzeitig verbunden sein; Verkehr geht dann übers Kabel. Die Funk-Region ist fest Deutschland (`cfg80211.ieee80211_regdom=DE`). Die Geräte-Info zeigt im Schritt „Netzwerk“ Name und Signalstärke (z. B. „WLAN „Test A“ verbunden · -62 dBm“; besser als -67 dBm ist gut, schlechter als -75 dBm wackelig). Der Rechnername kommt weiter von der kabelgebundenen Karte; ein Gerät ohne Kabelkarte heißt `player`.
 
+### Display-Steuerung: RS232 (Samsung MDC) und HDMI-CEC
+
+Der Agent stellt einmal nach dem Start fest, wie er das Display steuern kann, und auf Wunsch wieder („Display prüfen“ in der Diagnose). Etappe 1 (0.105.0) prüft und meldet nur; Ein/Aus, Eingang und Wecken über MDC folgen.
+
+- **RS232 (Samsung MDC):** Kabel von der seriellen Schnittstelle des Players (eingebaut `/dev/ttyS*` oder USB-Adapter) zu „RS232C IN“ des Displays, beim Display über den mitgelieferten Adapter. 9600 Baud, 8N1, Display-ID 0 oder 1, „Secured Protocol“ ist nur für LAN und spielt hier keine Rolle. Der Agent fragt alle echten Schnittstellen (`/sys/class/tty/ttyS*/type` ungleich 0, `/dev/serial/by-id/*`) mit einer reinen Statusabfrage und merkt sich die gefundene in `/var/lib/infobildschirme/display-mdc`. Fest einstellen (dann keine Suche): `INFOBILDSCHIRME_MDC_PORT=/dev/ttyS0` in `agent.env`.
+- **HDMI-CEC:** das Gerät aus `INFOBILDSCHIRME_CEC_DEVICE`, sonst das erste `/dev/cec*`. Antwortet das Display nicht, am Display „Anynet+ (HDMI-CEC)“ einschalten.
+- Der Agent ist dafür in den Gruppen `dialout` (serielle Schnittstellen) und `video` (CEC).
+
 ### Notfall-Konsole und Bootmenü
 
 Für den Fall, dass weder VPN noch SSH gehen, gibt es am Gerät eine Textkonsole – geschützt durch ein **Wartungspasswort** (Spec 3.3). In `os-image/lokal/bau.conf` steht nur sein Hash, in **einfachen** Anführungszeichen (sonst wertet die Shell die `$` aus):
@@ -225,10 +233,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.104.0 --installer
+os-image/build-im-container.sh 0.105.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.104.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.105.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -303,6 +311,7 @@ Abgelehnt wird: falsche Signatur oder fremde Wurzel, veränderte Dateien, diesel
 |---|---|
 | VA-API aktiv | `vainfo`; in Chromium `chrome://gpu` („Video Decode: Hardware accelerated“) – sonst Flags in `usr/local/bin/infobildschirme-chromium` anpassen oder Plan B mpv (Spec 3.3) |
 | CPU-Last und Temperatur bei 1080p-Video | `top`, Temperatur in der Verwaltung (Warnung ab 70 °C) |
+| Display-Steuerung | Kabel RS232 an „RS232C IN“, Player neu starten: nach etwa 20 s im Journal `Display prüfen: ✓ Display per RS232 (MDC) an ttyS…` (`journalctl -u infobildschirme-agent -b | grep Display`); Diagnose › System zeigt „RS232 (Samsung MDC)“ mit Modell und Eingang. Kabel ab, „Display prüfen“: „✗ Kein Display per RS232“. Player ohne serielle Schnittstelle: „✗ Keine serielle Schnittstelle“. Mit CEC-Display: „✓ Display per CEC“ |
 | HDMI-CEC vorhanden | `ls /dev/cec*`, `cec-ctl -d /dev/cec0 --playback`, dann `--standby` / `--image-view-on`. Viele Mini-PCs haben **kein** CEC: dann `INFOBILDSCHIRME_CEC_DEVICE` in `agent.env` leeren (Bild bleibt in der Abschaltzeit schwarz) und Steuerung per LAN/RS-232 des Displays klären |
 | Schreibschutz | `findmnt /` zeigt `ro`; `touch /usr/test` scheitert |
 | Updates | `sudo unattended-upgrade -d` – läuft durch, danach ist `/` wieder `ro`; Kernel-Update übersteht den Neustart; mit VPN-Client erscheint dessen Paketquelle unter „Allowed origins“ |
