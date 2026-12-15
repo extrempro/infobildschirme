@@ -133,11 +133,13 @@ test.describe('Hinweise', () => {
     });
     page.on('response', async (r) => {
       if (!r.url().includes('/inhalte/hinweise')) return;
-      const daten = r.url().includes('__data.json');
+      const daten = r.url().includes('__data.json') || r.request().method() === 'POST';
       const text = daten ? await r.text().catch(() => '') : '';
+      // the part around the title: shows in which list it came and its start and end
+      const i = text.indexOf(titel);
       protokoll.push(
-        `${r.request().method()} ${new URL(r.url()).pathname}${new URL(r.url()).search} → ${r.status()}` +
-          (daten ? ` (Titel drin: ${text.includes(titel)})` : ''),
+        `${new Date().toISOString()} ${r.request().method()} ${new URL(r.url()).pathname}${new URL(r.url()).search} → ${r.status()} Date: ${r.headers()['date'] ?? '–'}` +
+          (daten ? ` | ${i < 0 ? 'ohne Titel' : text.slice(Math.max(0, i - 400), i + 300)}` : ''),
       );
     });
     await zeile.getByRole('button', { name: 'Beenden' }).click();

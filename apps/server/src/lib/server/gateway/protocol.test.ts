@@ -185,3 +185,12 @@ describe('Heartbeat mit Display-Steuerung (0.105.0)', () => {
     expect(BEFEHLE).toContain('display_pruefen');
   });
 });
+
+describe('Heartbeat mit Secure Boot (0.106.0)', () => {
+  it('nimmt an, setup und aus an, sonst nichts', () => {
+    for (const z of ['an', 'aus', 'setup']) {
+      expect(parseEingehend(hb({ hardware: { secure_boot: z } }))?.typ).toBe('heartbeat');
+    }
+    expect(parseEingehend(hb({ hardware: { secure_boot: 'ja' } }))).toBeNull();
+  });
+});

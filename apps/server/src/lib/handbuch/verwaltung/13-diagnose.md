@@ -12,6 +12,7 @@ Die Diagnose eines Players erreichst du über die Flotte oder die Seite des Bild
 ## Reiter System
 - **Gerät:** Image- und Agent-Version, letzter Start mit Grund (Neustart durch die IT, normal, unerwartet – Absturz oder Stromausfall –, nach Update, Watchdog).
 - **Hardware jetzt:** Temperatur, Drosselung durch Hitze, Speicher absolut und in Prozent, Arbeitsspeicher, CPU-Last, SSD-Zustand, Bildschirm-Signal (HDMI mit Modell und Auflösung), Uhr.
+- **Secure Boot:** **An** – der Player startet nur von uns signierte Software. **Setup-Modus** – die Schlüssel in der Firmware sind gelöscht, aber unsere noch nicht eingetragen; neu starten, dann trägt der Player sie ein. **Aus** – im BIOS einschalten (siehe Einstieg, Stufe 3).
 - **Display-Steuerung:** wie der Player das Display steuern kann – **RS232 (Samsung MDC)** mit Modell, an/aus, Eingang und Temperatur des Displays, **HDMI-CEC** mit an/Standby, oder **Keine**. Der Player prüft das einmal nach dem Start; danach nur, wenn du „Display prüfen“ wählst.
 - **Größte Programme:** „Prozesse anzeigen“ listet die fünf größten nach Speicher und CPU. Bei Dauerlast über 90 % misst der Player selbst.
 - **Verlauf:** 24 Stunden oder 7 Tage; Lücken „keine Meldung“ schraffiert.

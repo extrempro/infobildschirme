@@ -57,3 +57,29 @@ func TestSmartATA(t *testing.T) {
 		t.Fatal("ohne Status kein Ergebnis")
 	}
 }
+
+func TestSecureBoot(t *testing.T) {
+	root := t.TempDir()
+	r := Reader{SysRoot: root, ProcRoot: root}
+	if r.Read().SecureBoot != "" {
+		t.Fatal("ohne UEFI-Variablen: leer")
+	}
+	dir := filepath.Join(root, "firmware/efi/efivars")
+	_ = os.MkdirAll(dir, 0o755)
+	setze := func(name string, wert byte) {
+		_ = os.WriteFile(filepath.Join(dir, name+"-"+efiGlobal), []byte{6, 0, 0, 0, wert}, 0o644)
+	}
+	setze("SecureBoot", 1)
+	setze("SetupMode", 0)
+	if got := r.Read().SecureBoot; got != "an" {
+		t.Fatalf("an: %q", got)
+	}
+	setze("SecureBoot", 0)
+	if got := r.Read().SecureBoot; got != "aus" {
+		t.Fatalf("aus: %q", got)
+	}
+	setze("SetupMode", 1)
+	if got := r.Read().SecureBoot; got != "setup" {
+		t.Fatalf("setup: %q", got)
+	}
+}

@@ -129,6 +129,8 @@ export interface HardwareStand {
   dateisystemFehler: number | null;
   ioFehler: number | null;
   wurzelSchreibgeschuetzt: boolean | null;
+  /** Secure Boot (agent 0.106.0): on with keys, waiting in setup mode, off; null = unknown. */
+  secureBoot: 'an' | 'aus' | 'setup' | null;
   ssd: {
     gesund: boolean;
     verschleissProzent: number | null;
@@ -179,6 +181,10 @@ function hardwareAus(v: unknown): HardwareStand | null {
     dateisystemFehler: zahl(o.dateisystem_fehler),
     ioFehler: zahl(o.io_fehler),
     wurzelSchreibgeschuetzt: wahr(o.wurzel_schreibgeschuetzt),
+    secureBoot:
+      o.secure_boot === 'an' || o.secure_boot === 'aus' || o.secure_boot === 'setup'
+        ? o.secure_boot
+        : null,
     ssd:
       s && typeof s.gesund === 'boolean'
         ? {

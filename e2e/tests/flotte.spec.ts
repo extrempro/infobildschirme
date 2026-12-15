@@ -104,6 +104,7 @@ test.describe('Flotte & Diagnose', () => {
       'Uhr',
       'Bildschirm-Signal',
       'Display-Steuerung',
+      'Secure Boot',
       'Temperatur',
       'Speicher',
       'Arbeitsspeicher',

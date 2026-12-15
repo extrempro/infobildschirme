@@ -9,7 +9,7 @@
   import { BEFEHL_TEXT } from '#lib/befehle.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import StatusChip from '#lib/components/StatusChip.svelte';
-  import { datumZeit } from '#lib/format.ts';
+  import { datumZeit, meldungText } from '#lib/format.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -228,7 +228,9 @@
                 </td>
                 <th scope="row">
                   <a class="sg-link--objekt" href={`/bildschirme/${p.id}/diagnose`}>{p.name}</a>
-                  <span class="sg-meta block">{p.kuerzel} · {p.standort}</span>
+                  <span class="sg-meta block">
+                    <span class="teil">{p.kuerzel}</span> · <span class="teil">{p.standort}</span>
+                  </span>
                 </th>
                 <td data-label="Zustand">
                   <StatusChip status={p.status} text={p.statusText} />
@@ -242,8 +244,9 @@
                 </td>
                 <td data-label="Software · Inhalte">
                   {p.version ?? '–'}<span class="sg-meta block">
-                    Ring {p.ring}{p.updateJetzt ? ` · Update ${p.updateJetzt} bereit` : ''} · Inhalte
-                    {SYNC[p.sync]}
+                    <span class="teil">Ring {p.ring}</span>{#if p.updateJetzt}
+                      · <span class="teil">Update {p.updateJetzt} bereit</span>{/if}
+                    · <span class="teil">Inhalte {SYNC[p.sync]}</span>
                   </span>
                 </td>
                 <td data-label="Messwerte">
@@ -258,13 +261,21 @@
                               use:stil={{ width: `${Math.max(0, Math.min(100, m.anteil))}%` }}
                             ></span>
                           </span>
-                          <span class:warn-text={m.warn}>{m.text}{m.warn ? ' (hoch)' : ''}</span>
+                          <span class="wert" class:warn-text={m.warn}>
+                            {m.text}{m.warn ? ' (hoch)' : ''}
+                          </span>
                         </dd>
                       </div>
                     {/each}
                   </dl>
                 </td>
-                <td data-label="Meldung">{datumZeit(p.letzteMeldung)}</td>
+                <td data-label="Meldung">
+                  {#if p.letzteMeldung}
+                    <time class="teil" datetime={new Date(p.letzteMeldung).toISOString()}>
+                      {meldungText(p.letzteMeldung)}
+                    </time>
+                  {:else}–{/if}
+                </td>
               </tr>
             {/each}
           </tbody>
@@ -420,7 +431,7 @@
   }
   .mess div {
     display: grid;
-    grid-template-columns: 6.5rem minmax(3rem, 1fr) auto;
+    grid-template-columns: max-content minmax(3rem, 1fr) max-content;
     gap: var(--space-2);
     align-items: center;
     font-size: var(--type-meta-size);
@@ -447,6 +458,14 @@
   }
   .balken span.warn {
     background: var(--warning);
+  }
+  /* Parts of a line break only between each other, never inside („59 °C“, „Inhalte aktuell“). */
+  .teil,
+  .wert {
+    white-space: nowrap;
+  }
+  .wert {
+    text-align: right;
   }
   .warn-text {
     color: var(--warning);

@@ -3,6 +3,7 @@ import {
   imageVersion,
   mittelMax,
   prozessZeilen,
+  secureBootZeile,
   steuerungZeile,
   ramText,
   selbsttestPunkte,
@@ -106,5 +107,14 @@ describe('Display-Steuerung (0.105.0)', () => {
       }).v,
     ).toBe('Keine');
     expect(steuerungZeile(null).ton).toBe('fehlt');
+  });
+});
+
+describe('Secure Boot (0.106.0)', () => {
+  it('an, Setup-Modus, aus, unbekannt', () => {
+    expect(secureBootZeile('an')).toMatchObject({ v: 'An', ton: 'ok' });
+    expect(secureBootZeile('setup')).toMatchObject({ v: 'Setup-Modus', ton: 'warn' });
+    expect(secureBootZeile('aus').v).toBe('Aus');
+    expect(secureBootZeile(null).ton).toBe('fehlt');
   });
 });
