@@ -14,20 +14,18 @@ Normalerweise erreichst du einen Player per SSH über das VPN. Geht das nicht un
 5. Fertig? `0` – das Menü meldet ab und schaltet zurück aufs Bild.
 
 ## Das Wartungsmenü
-| Taste | Was passiert |
-|---|---|
-| `1` Zustand anzeigen | Rechner, Image- und Agent-Version, Laufzeit, Temperatur, Uhr, Dienste, Netz, Speicher; vom Agent: Gerät mit BIOS, **Secure Boot**, Display (steuerbar, von der IT ausgeschaltet, letzte Display-Prüfung) und Verbindungsabbrüche der letzten 2 und 24 Stunden |
-| `2` Verbindung prüfen | dieselbe Prüfkette wie die [Geräte-Info](thema:bildschirme.geraete-info): von Netzwerk bis Gateway, je Schritt OK, WARNUNG, FEHLER oder OFFEN und was zu tun ist; darunter der Stand des Displays |
-| `3` Protokolle ansehen | die letzten 40 Zeilen von Agent, Anzeige, VPN oder alle Warnungen seit dem Start |
-| `4` Anzeige neu starten | Kiosk neu, z. B. bei eingefrorenem Bild |
-| `5` Agent neu starten | z. B. wenn er hängt oder nach einer Änderung im Netz |
-| `6` VPN neu verbinden | startet die VPN-Dienste neu |
-| `7` Netzwerk neu anfordern | holt per DHCP eine neue Adresse und zeigt sie |
-| `8` Protokolle auf USB-Stick sichern | für Geräte ganz ohne Netz: Stick (FAT32, exFAT, NTFS oder ext4) einstecken, `8` wählen; das Menü legt einen Ordner `infobildschirme-<Rechner>-<Datum>` an (Zustand, Prüfkette, fehlgeschlagene Dienste, Journal) und hängt den Stick wieder aus |
-| `9` Shell öffnen | Bash für alles andere; `exit` führt zurück ins Menü |
-| `D` Display | `1` Prüfen (RS232 und HDMI-CEC, wie „Display prüfen“ in der Diagnose), `2` Einschalten (auch wenn die IT es ausgeschaltet hat), `3` Schalten testen: nach Rückfrage 10 Sekunden aus, dann wieder an – mit dem Display geht auch diese Anzeige kurz aus |
-| `N` / `A` | neu starten bzw. ausschalten, erst nach Rückfrage (`j`) |
-| `0` | abmelden, zurück zum Bild |
+- `1` **Zustand anzeigen** – Rechner, Image- und Agent-Version, Laufzeit, Temperatur, Uhr, Dienste, Netz, Speicher; vom Agent: Gerät mit BIOS, **Secure Boot**, Display (steuerbar, von der IT ausgeschaltet, letzte Display-Prüfung) und Verbindungsabbrüche der letzten 2 und 24 Stunden
+- `2` **Verbindung prüfen** – dieselbe Prüfkette wie die [Geräte-Info](thema:bildschirme.geraete-info): von Netzwerk bis Gateway, je Schritt OK, WARNUNG, FEHLER oder OFFEN und was zu tun ist; darunter der Stand des Displays
+- `3` **Protokolle ansehen** – die letzten 40 Zeilen von Agent, Anzeige, VPN oder alle Warnungen seit dem Start
+- `4` **Anzeige neu starten** – Kiosk neu, z. B. bei eingefrorenem Bild
+- `5` **Agent neu starten** – z. B. wenn er hängt oder nach einer Änderung im Netz
+- `6` **VPN neu verbinden** – startet die VPN-Dienste neu
+- `7` **Netzwerk neu anfordern** – holt per DHCP eine neue Adresse und zeigt sie
+- `8` **Protokolle auf USB-Stick sichern** – für Geräte ganz ohne Netz: Stick (FAT32, exFAT, NTFS oder ext4) einstecken, `8` wählen; das Menü legt einen Ordner `infobildschirme-<Rechner>-<Datum>` an (Zustand, Prüfkette, fehlgeschlagene Dienste, Journal) und hängt den Stick wieder aus
+- `9` **Shell öffnen** – Bash für alles andere; `exit` führt zurück ins Menü
+- `D` **Display** – `1` Prüfen (RS232 und HDMI-CEC, wie „Display prüfen“ in der Diagnose), `2` Einschalten (auch wenn die IT es ausgeschaltet hat), `3` Schalten testen: nach Rückfrage 10 Sekunden aus, dann wieder an – mit dem Display geht auch diese Anzeige kurz aus
+- `N` / `A` – **neu starten** bzw. **ausschalten**, erst nach Rückfrage (`j`)
+- `0` – **abmelden**, zurück zum Bild
 
 Nach **10 Minuten ohne Eingabe** meldet das Menü von selbst ab und schaltet aufs Bild zurück, auch in der Shell. So bleibt keine Textkonsole auf dem Display stehen.
 

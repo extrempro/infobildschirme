@@ -14,6 +14,7 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ### Geändert
 
+- **Handbuch:** Das Wartungsmenü der Notfall-Konsole erscheint als Liste statt als Text voller „|“; Tasten, Befehle und Pfade stehen in Schreibmaschinenschrift statt mit sichtbaren Backticks. Tabellen lehnt das Handbuch künftig beim Laden ab.
 - **Handbuch:** Notfall-Konsole, Geräte-Info, „Schwarz“ unter Fehler am Bildschirm, Einstieg Player (Secure Boot prüfen, RS232-Kabel) und Täglicher Betrieb (Abbrüche, Filter Gerät) aktualisiert.
 
 ## [0.108.0] – 2026-12-15
