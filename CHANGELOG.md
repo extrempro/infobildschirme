@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.102.0] – 2026-12-15
+
+### Neu
+
+- **Übersicht:** Kennzahl „Hinweise laufen jetzt“ mit der Zahl der geplanten Hinweise und einem Link zur Liste der Hinweise.
+
 ## [0.101.2] – 2026-12-15
 
 ### Behoben

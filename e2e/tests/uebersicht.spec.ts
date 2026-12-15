@@ -51,6 +51,14 @@ test.describe('Übersicht', () => {
     await expect(page.getByRole('region', { name: 'System' })).toHaveCount(0);
     await expect(page.getByTestId('zahl-online')).toHaveCount(0);
     await expect(page.getByTestId('zahl-kampagnen')).toBeVisible();
+    // notes running now, with a link to the list (0.102.0)
+    await expect(page.getByTestId('zahl-hinweise')).toHaveText(/^\d+$/);
+    await expect(
+      page
+        .getByRole('listitem')
+        .filter({ has: page.getByTestId('zahl-hinweise') })
+        .getByRole('link'),
+    ).toHaveAttribute('href', '/inhalte/hinweise');
     // gaps of today: count and the first group, or „Alles geplant“
     await expect(page.getByTestId('zahl-luecken')).toBeVisible();
     await expect(page.getByRole('list', { name: /^Player der Gruppe/ })).toHaveCount(0);

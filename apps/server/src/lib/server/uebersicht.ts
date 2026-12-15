@@ -141,6 +141,8 @@ export interface Uebersicht {
     kampagnen: number;
     folien: number;
     playlists: number;
+    /** Notes (0.102.0): running now and planned. */
+    hinweise: { laeuft: number; geplant: number };
     /** Groups with entries that show only the fallback later today. */
     luecken: { anzahl: number; erste: { id: string; gruppe: string; ab: string } | null };
   };
@@ -286,6 +288,14 @@ export async function uebersichtLaden(
       WHERE pf.playlist_id IN (SELECT playlist_id FROM zeitplan_eintraege)`,
   );
 
+  // notes running now and planned (same rule as the list: ab ≤ now < bis)
+  const h = await c.query<{ laeuft: number; geplant: number }>(
+    `SELECT count(*) FILTER (WHERE ab <= $1 AND bis > $1)::int AS laeuft,
+            count(*) FILTER (WHERE ab > $1)::int AS geplant
+       FROM hinweise`,
+    [jetzt],
+  );
+
   return {
     zahlen: {
       online: opt.it
@@ -297,6 +307,7 @@ export async function uebersichtLaden(
       kampagnen: k.rows.filter((r) => r.aktiv).length,
       folien: f.rows[0]?.folien ?? 0,
       playlists: f.rows[0]?.playlists ?? 0,
+      hinweise: { laeuft: h.rows[0]?.laeuft ?? 0, geplant: h.rows[0]?.geplant ?? 0 },
       luecken: {
         anzahl: luecken.length,
         erste:
