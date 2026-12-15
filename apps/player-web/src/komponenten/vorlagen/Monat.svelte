@@ -190,8 +190,11 @@
     font-size: calc(30 * var(--px));
     line-height: var(--type-screen-note-line);
   }
+  /* Portrait: 40 px above and below instead of 5 % of the height (96 px) – an exception for
+     this template (decision 12/2026): the long list needs the height, displays have no
+     overscan. Sides stay 5 % of the width. */
   .monat.hoch {
-    padding: calc(96 * var(--px)) calc(54 * var(--px));
+    padding: calc(40 * var(--px)) calc(54 * var(--px));
   }
   p,
   h2 {

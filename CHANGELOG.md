@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.100.1] – 2026-12-15
+
+### Geändert
+
+- **Monatsspielplan im Hochformat:** oben und unten 40 px Rand statt 96 px – mehr Platz für Termine. Links und rechts sowie alle anderen Vorlagen bleiben wie bisher.
+
 ## [0.100.0] – 2026-12-14
 
 ### Sicherheit

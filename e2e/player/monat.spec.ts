@@ -114,6 +114,12 @@ test.describe('Monatsspielplan', () => {
       expect(b.x + b.width).toBeLessThanOrEqual(viewport.width + 0.5);
     }
     await expect(seite.getByTestId('monat-spalte')).toHaveCount(ausrichtung === 'hoch' ? 1 : 3);
+    // margin: portrait 40 px above and below (exception), otherwise 5 % of the height
+    const rand = ausrichtung === 'hoch' ? 40 : viewport.height * 0.05;
+    const kopf = (await m.getByTestId('kopf').boundingBox())!;
+    const unten = (await m.locator('.unten').boundingBox())!;
+    expect(kopf.y).toBeCloseTo(rand, 0);
+    expect(viewport.height - (unten.y + unten.height)).toBeCloseTo(rand, 0);
     await expectNoSeriousA11yViolations(page);
     await page.screenshot({ path: `test-results/monat-${ausrichtung}.png` });
     await page.clock.runFor(10_500);
