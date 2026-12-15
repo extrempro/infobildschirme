@@ -798,6 +798,14 @@ test -x "$menue" || fehler "Wartungsmenü nicht ausführbar"
 if grep -v '^[[:space:]]*#' "$menue" | grep -qF -e '–' -e '—' -e '…' -e '„' -e '“' -e '”' -e '›' -e '✓' -e '✗' -e '·'; then
   fehler "Wartungsmenü: Zeichen, die die Textkonsole nicht zeigt"
 fi
+# Jeder Punkt des Hauptmenüs steht im Handbuch (Thema Notfall-Konsole), sonst veraltet es.
+handbuch_konsole="$quelle/../apps/server/src/lib/handbuch/verwaltung/092-notfall-konsole.md"
+test -f "$handbuch_konsole" || fehler "Handbuch Notfall-Konsole fehlt"
+menue_tasten=$(sed -n "/^  cat << 'MENUE'$/,/^MENUE$/p" "$menue" | grep -oE '(^| )[0-9A-Z]  [[:alpha:]]' | sed -E 's/^ ?([0-9A-Z]).*/\1/' | sort -u)
+[ -n "$menue_tasten" ] || fehler "Wartungsmenü: keine Menüpunkte gefunden"
+for taste in $menue_tasten; do
+  grep -qF -- "\`$taste\`" "$handbuch_konsole" || fehler "Handbuch Notfall-Konsole: Menüpunkt $taste fehlt"
+done
 w="$tmp/wartung"
 mkdir -p "$w/bin" "$w/etc" "$w/usb" "$w/sys/class/net/lo" "$w/sys/class/net/eth0" "$w/sys/class/net/vpn0" \
   "$w/sys/class/thermal/thermal_zone0" "$w/sys/class/thermal/thermal_zone1" "$w/proc"
