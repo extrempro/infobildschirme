@@ -6,6 +6,7 @@ package anzeige
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -43,6 +44,8 @@ type Pruefer struct {
 
 	mu    sync.Mutex
 	stand *Ergebnis
+	// port serialises the serial port: a check and a switch never talk at the same time.
+	port sync.Mutex
 }
 
 // CEC is the result for HDMI-CEC.
@@ -192,6 +195,8 @@ func (p *Pruefer) Stand() *Ergebnis {
 }
 
 func (p *Pruefer) frageMDC(pfad string) (MDC, bool) {
+	p.port.Lock()
+	defer p.port.Unlock()
 	port, err := p.Oeffnen(pfad)
 	if err != nil {
 		return MDC{}, false
@@ -341,4 +346,88 @@ func (e Ergebnis) Steuerung() Steuerung {
 		}
 	}
 	return s
+}
+
+// ErrKeinWeg: neither RS232 nor HDMI-CEC is available on this device.
+var ErrKeinWeg = errors.New("keine Display-Steuerung (weder RS232 noch HDMI-CEC)")
+
+// mdcZiel is the port and ID to switch over RS232: from the last check, else the one noted
+// on the data partition (before the first check after a start).
+func (p *Pruefer) mdcZiel() (string, byte, bool) {
+	if e := p.Stand(); e != nil {
+		if e.MDC.Antwortet {
+			return e.MDC.Port, e.MDC.ID, true
+		}
+		return "", 0, false
+	}
+	return p.gemerkt()
+}
+
+// Steuerbar: the display can be switched – RS232 answered (or is noted) or there is a CEC
+// adapter (configured or found).
+func (p *Pruefer) Steuerbar() bool {
+	if _, _, ok := p.mdcZiel(); ok {
+		return true
+	}
+	return p.CECGeraetFinden() != ""
+}
+
+// Schalten switches the display on or off: over RS232 (MDC power, command 0x11) when the
+// display answered there, otherwise or when that fails over HDMI-CEC. It returns the way
+// used ("RS232" or "HDMI-CEC").
+func (p *Pruefer) Schalten(ctx context.Context, an bool) (string, error) {
+	var fehler []string
+	if pfad, id, ok := p.mdcZiel(); ok && p.Oeffnen != nil {
+		err := p.mdcSchalten(pfad, id, an)
+		if err == nil {
+			p.mu.Lock()
+			if p.stand != nil && p.stand.MDC.Antwortet {
+				p.stand.MDC.An = an
+			}
+			p.mu.Unlock()
+			return "RS232", nil
+		}
+		fehler = append(fehler, "RS232: "+err.Error())
+	}
+	if g := p.CECGeraetFinden(); g != "" && pfadRe.MatchString(g) && p.Run != nil {
+		c, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		was := "--standby"
+		if an {
+			was = "--image-view-on"
+		}
+		_, _ = p.Run(c, "cec-ctl", "-d", g, "--playback")
+		_, err := p.Run(c, "cec-ctl", "-d", g, "--to", "0", was)
+		if err == nil {
+			p.mu.Lock()
+			if p.stand != nil && p.stand.CEC.Antwortet {
+				p.stand.CEC.Zustand = map[bool]string{true: "an", false: "standby"}[an]
+			}
+			p.mu.Unlock()
+			return "HDMI-CEC", nil
+		}
+		fehler = append(fehler, "HDMI-CEC: "+err.Error())
+	}
+	if len(fehler) == 0 {
+		return "", ErrKeinWeg
+	}
+	return "", errors.New(strings.Join(fehler, "; "))
+}
+
+// mdcSchalten sends power on (0x01) or off (0x00); the display confirms with ACK.
+func (p *Pruefer) mdcSchalten(pfad string, id byte, an bool) error {
+	p.port.Lock()
+	defer p.port.Unlock()
+	port, err := p.Oeffnen(pfad)
+	if err != nil {
+		return err
+	}
+	defer port.Close()
+	wert := byte(0x00)
+	if an {
+		wert = 0x01
+	}
+	d := &mdc.Display{Port: port, ID: id}
+	_, err = d.Frage(mdc.CmdStrom, wert)
+	return err
 }

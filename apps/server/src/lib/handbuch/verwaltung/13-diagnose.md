@@ -39,7 +39,7 @@ Die Diagnose eines Players erreichst du über die Flotte oder die Seite des Bild
 - **Identifizieren**, **Testbild** – am Display prüfen.
 - **Seite neu laden** – Oberfläche neu, Gerät bleibt an. Erster Versuch bei hängendem Bild.
 - **Player neu starten** – mit Bestätigung.
-- **Display aus / an** – nur, wenn das Display über das Kabel steuerbar ist (HDMI-CEC).
+- **Display aus / an** – nur, wenn der Player das Display steuern kann: zuerst über **RS232** (Samsung MDC), sonst über **HDMI-CEC**. Die Meldung nennt den Weg, z. B. „Display aus per RS232“. Auch die Abschaltzeit schaltet das Display so aus und wieder an. Bleibt RS232 stumm, versucht der Player HDMI-CEC.
 
 ## Gut zu wissen
 - „noch nicht gemeldet“ heißt: Der Player hat den Wert noch nie geschickt – oft ist der Agent zu alt; die Diagnose nennt dann die nötige Version.

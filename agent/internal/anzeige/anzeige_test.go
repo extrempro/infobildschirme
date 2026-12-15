@@ -169,3 +169,94 @@ func TestCEC(t *testing.T) {
 		t.Fatalf("%+v", e.CEC)
 	}
 }
+
+// schalter answers a power command (0x11 with one data byte) and notes the value.
+func schalter(c net.Conn, id byte, werte chan<- byte) {
+	go func() {
+		r := bufio.NewReader(c)
+		k := make([]byte, 6)
+		if _, err := io(r, k); err != nil {
+			return
+		}
+		if k[1] == mdc.CmdStrom && k[2] == id && k[3] == 1 {
+			werte <- k[4]
+			_, _ = c.Write(mdc.AntwortRahmen(id, mdc.CmdStrom, true, []byte{k[4]}))
+		}
+	}()
+}
+
+func TestSchaltenRS232(t *testing.T) {
+	sys, dev := baum(t)
+	merker := filepath.Join(t.TempDir(), "mdc")
+	_ = os.WriteFile(merker, []byte(dev+"/ttyS2 1\n"), 0o644)
+	werte := make(chan byte, 2)
+	p := &Pruefer{SysRoot: sys, DevRoot: dev, Merker: merker,
+		Oeffnen: func(pfad string) (Port, error) {
+			player, d := net.Pipe()
+			schalter(d, 1, werte)
+			return pipePort{player}, nil
+		},
+		Run: func(context.Context, string, ...string) ([]byte, error) {
+			t.Fatal("CEC trotz RS232")
+			return nil, nil
+		}}
+	if !p.Steuerbar() {
+		t.Fatal("gemerkter Anschluss gilt nicht als steuerbar")
+	}
+	for _, an := range []bool{false, true} {
+		weg, err := p.Schalten(context.Background(), an)
+		if err != nil || weg != "RS232" {
+			t.Fatalf("%v %q %v", an, weg, err)
+		}
+		want := byte(0)
+		if an {
+			want = 1
+		}
+		if got := <-werte; got != want {
+			t.Fatalf("Wert %d statt %d", got, want)
+		}
+	}
+}
+
+func TestSchaltenRueckfallCEC(t *testing.T) {
+	sys, dev := baum(t)
+	_ = os.WriteFile(filepath.Join(dev, "cec0"), nil, 0o644)
+	merker := filepath.Join(t.TempDir(), "mdc")
+	_ = os.WriteFile(merker, []byte(dev+"/ttyS2 1\n"), 0o644)
+	var aufrufe []string
+	p := &Pruefer{SysRoot: sys, DevRoot: dev, Merker: merker,
+		Oeffnen: func(string) (Port, error) { return nil, errors.New("belegt") },
+		Run: func(_ context.Context, _ string, a ...string) ([]byte, error) {
+			aufrufe = append(aufrufe, strings.Join(a, " "))
+			return nil, nil
+		}}
+	weg, err := p.Schalten(context.Background(), false)
+	if err != nil || weg != "HDMI-CEC" || !strings.HasSuffix(aufrufe[len(aufrufe)-1], "--to 0 --standby") {
+		t.Fatalf("%q %v %v", weg, err, aufrufe)
+	}
+	p.Run = func(context.Context, string, ...string) ([]byte, error) { return nil, errors.New("kein TV") }
+	if _, err := p.Schalten(context.Background(), true); err == nil ||
+		!strings.Contains(err.Error(), "RS232: belegt") || !strings.Contains(err.Error(), "HDMI-CEC: kein TV") {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestSchaltenOhneWeg(t *testing.T) {
+	root := t.TempDir()
+	p := &Pruefer{SysRoot: root, DevRoot: root}
+	if p.Steuerbar() {
+		t.Fatal("steuerbar ohne alles")
+	}
+	if _, err := p.Schalten(context.Background(), true); !errors.Is(err, ErrKeinWeg) {
+		t.Fatalf("%v", err)
+	}
+	// a check without RS232 answer: the noted port no longer counts
+	merker := filepath.Join(t.TempDir(), "mdc")
+	_ = os.WriteFile(merker, []byte(root+"/ttyS0 0\n"), 0o644)
+	p.Merker = merker
+	p.Oeffnen = func(string) (Port, error) { return nil, errors.New("x") }
+	p.Pruefen(context.Background())
+	if p.Steuerbar() {
+		t.Fatal("nach Prüfung ohne Antwort weiter steuerbar")
+	}
+}

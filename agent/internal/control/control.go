@@ -69,6 +69,32 @@ func execute(ctx context.Context, a Action, cecDevice string) error {
 	}
 }
 
+// Anzeige switches the display (anzeige.Pruefer): the way used comes back ("RS232", "HDMI-CEC").
+type Anzeige interface {
+	Steuerbar() bool
+	Schalten(ctx context.Context, an bool) (string, error)
+}
+
+// steuerbar: the display can be switched in some way.
+func (c *Control) steuerbar() bool {
+	if c.Anzeige != nil {
+		return c.Anzeige.Steuerbar()
+	}
+	return c.On.CECDevice != ""
+}
+
+// schalten switches the display over Anzeige, else over CEC (Run).
+func (c *Control) schalten(ctx context.Context, an bool) (string, error) {
+	if c.Anzeige != nil {
+		return c.Anzeige.Schalten(ctx, an)
+	}
+	action := DisplayOff
+	if an {
+		action = DisplayOn
+	}
+	return "HDMI-CEC", c.Run(ctx, action)
+}
+
 // Status is what the player UI gets from the local server.
 type Status struct {
 	// Zustand: "koppeln" (not paired yet), "bereit", "neu_koppeln" (certificate refused or
@@ -118,6 +144,9 @@ type Control struct {
 	Prozesse func() (bool, string)
 	// DisplayPruefen finds out how the display can be controlled (package anzeige); may be nil.
 	DisplayPruefen func() (bool, string)
+	// Anzeige switches the display over RS232 (MDC) or HDMI-CEC (0.108.0); nil = only CEC
+	// through Run with On.CECDevice, as before.
+	Anzeige Anzeige
 
 	mu            sync.Mutex
 	zustand       string
@@ -326,26 +355,23 @@ func (c *Control) Execute(id, befehl string) (ok bool, meldung string) {
 		c.mu.Unlock()
 		return true, ""
 	case "display_aus", "display_an":
-		if c.On.CECDevice == "" {
-			return false, "Display-Steuerung (HDMI-CEC) ist auf diesem Gerät nicht eingerichtet"
+		if !c.steuerbar() {
+			return false, "Keine Display-Steuerung auf diesem Gerät (weder RS232 noch HDMI-CEC) – „Display prüfen“ zeigt, woran es liegt"
 		}
 		on := befehl == "display_an"
-		action := DisplayOff
-		if on {
-			action = DisplayOn
-		}
-		if err := c.Run(context.Background(), action); err != nil {
+		weg, err := c.schalten(context.Background(), on)
+		if err != nil {
 			c.Log("Display %s: %v", map[bool]string{true: "an", false: "aus"}[on], err)
-			return false, "Das Display reagiert nicht (HDMI-CEC)"
+			return false, "Das Display reagiert nicht (weder über RS232 noch HDMI-CEC)"
 		}
 		c.mu.Lock()
 		c.manualOff = !on
 		c.displayOn = &on
 		c.mu.Unlock()
 		if on {
-			return true, ""
+			return true, "Display an per " + weg
 		}
-		return true, "Display aus bis „Display an“ oder Neustart"
+		return true, "Display aus per " + weg + " bis „Display an“ oder Neustart"
 	case "update_jetzt":
 		if c.UpdateJetzt == nil {
 			return false, "Image-Updates sind auf diesem Gerät nicht eingerichtet"
@@ -431,15 +457,11 @@ func (c *Control) LifeSign(l Lebenszeichen) {
 	if !changed {
 		return
 	}
-	if c.On.CECDevice == "" {
+	if !c.steuerbar() {
 		return
 	}
-	action := DisplayOff
-	if on {
-		action = DisplayOn
-	}
 	go func() {
-		if err := c.Run(context.Background(), action); err != nil {
+		if _, err := c.schalten(context.Background(), on); err != nil {
 			c.Log("Display %s: %v", map[bool]string{true: "an", false: "aus"}[on], err)
 		}
 	}()
@@ -485,12 +507,13 @@ func (c *Control) Bildlage(maxAge time.Duration) (aktiv bool, folien int, seit t
 	return true, w.Folien, seit
 }
 
-// Display reports whether the display can be switched (CEC configured) and whether the IT
+// Display reports whether the display can be switched (RS232 or CEC) and whether the IT
 // switched it off; for the diagnosis in the admin UI.
 func (c *Control) Display() (steuerbar, ausGeschaltet bool) {
+	s := c.steuerbar()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.On.CECDevice != "", c.manualOff
+	return s, c.manualOff
 }
 
 // Watchdog restarts the kiosk when the UI sent no life sign for `timeout`. After a
