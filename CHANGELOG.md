@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.100.2] – 2026-12-15
+
+### Behoben
+
+- **Notfall-Konsole:** Nach Eingabe von `root` kam keine Passwortabfrage. Ursache: Das Programm `login` ist ab Debian 13 nicht mehr fest im Grundsystem und fehlte im Image. Es ist jetzt ausdrücklich enthalten.
+
 ## [0.100.1] – 2026-12-15
 
 ### Geändert

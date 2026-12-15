@@ -68,6 +68,7 @@ enthaelt "$extra/etc/systemd/system-preset/50-infobildschirme.preset" "enable in
 enthaelt "$extra/etc/systemd/system/infobildschirme-bootmenue.service" "bootmenue-sichern"
 enthaelt "$extra/etc/systemd/logind.conf.d/50-infobildschirme.conf" "NAutoVTs=0"
 enthaelt "$quelle/mkosi.conf" "RootPassword=!locked"
+grep -qx "    login" "$quelle/mkosi.conf" || fehler "Paket login fehlt (Notfall-Konsole ohne Passwortabfrage)"
 fehlt "$tmp/mkosi-aufruf" "--root-password"
 if grep -rqs "debug-shell" "$extra/etc/systemd/system-preset" "$quelle/mkosi.conf"; then fehler "Debug-Shell darf nicht eingeschaltet sein"; fi
 # /var wird über den Partitionsnamen eingehängt; Name in repart/ und repart.d gleich.
