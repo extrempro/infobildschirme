@@ -226,9 +226,16 @@
   });
 
   let hinzufuegenOffen = $state(false);
-  const vorlagen = $derived(
-    VORLAGEN.filter(([art]) => data.funktionen.includes(art)).map(([art, name]) => ({ art, name })),
-  );
+  const vorlagen = $derived([
+    ...VORLAGEN.filter(([art]) => data.funktionen.includes(art)).map(([art, name]) => ({
+      art,
+      name,
+      href: `/inhalte/playlists/${p.id}/vorlage?art=${art}`,
+    })),
+    ...(data.zabbix
+      ? [{ art: 'zabbix', name: 'Zabbix-Übersicht', href: `/inhalte/playlists/${p.id}/zabbix` }]
+      : []),
+  ]);
   const vorschauFormat = $derived<'quer' | 'hoch'>(p.ausrichtung === 'hoch' ? 'hoch' : 'quer');
   const zuweisenText = $derived(p.eintraege.length === 0 ? 'Weiter: Zuweisen' : 'Zuweisen');
   const ART_FARBE: Record<string, string> = {
@@ -330,7 +337,6 @@
 
     {#if hinzufuegenOffen}
       <FolienHinzufuegen
-        playlistId={p.id}
         ausrichtung={p.ausrichtung}
         medien={data.medien}
         seiten={data.funktionen.includes('seiten') ? data.seiten : null}
@@ -455,7 +461,9 @@
                 {#if f.art === 'vorlage'}
                   <a
                     class="sg-link--objekt"
-                    href={`/inhalte/playlists/${p.id}/vorlage?folie=${f.id}`}
+                    href={f.vorlage === 'zabbix'
+                      ? `/inhalte/playlists/${p.id}/zabbix?folie=${f.id}`
+                      : `/inhalte/playlists/${p.id}/vorlage?folie=${f.id}`}
                   >
                     {f.medium}
                   </a>

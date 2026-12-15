@@ -84,12 +84,38 @@ export const SCHWEREGRADE = [
   'Katastrophe',
 ] as const;
 
-/** Summary of a source: version, monitored hosts, open problems per severity. */
+/** One open problem for the overview (0.113.0): trigger, host, severity, since when. */
+export interface ZabbixProblem {
+  name: string;
+  host: string;
+  schweregrad: number;
+  /** ISO time the problem started. */
+  seit: string;
+}
+
+/** Most problems in the list of a slide. */
+export const TOP_MAX = 20;
+
+/** Summary of a source: version, monitored hosts, open problems per severity, the worst ones. */
 export interface ZabbixStand {
   version: string;
   hosts: number;
   /** Count per severity 0–5. */
   probleme: [number, number, number, number, number, number];
+  /** Worst open problems first, then the newest (from 0.113.0). */
+  top?: ZabbixProblem[];
+}
+
+/** Plain text of Zabbix, shortened, without control characters. */
+function text(v: unknown, max: number): string {
+  return (
+    (typeof v === 'string' ? v : '')
+      // eslint-disable-next-line no-control-regex -- removing exactly these characters
+      .replace(/[\u0000-\u001f\u007f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, max)
+  );
 }
 
 export async function standHolen(z: ZabbixZugang, holer?: Holer): Promise<ZabbixStand> {
@@ -114,5 +140,33 @@ export async function standHolen(z: ZabbixZugang, holer?: Holer): Promise<Zabbix
   if (typeof version !== 'string' || !/^\d+\.\d+/.test(version)) {
     throw new ZabbixFehler('Unerwartete Antwort von Zabbix.');
   }
-  return { version: version.slice(0, 20), hosts: Number(hosts) || 0, probleme: zahl };
+  // the worst triggers in problem state, with their host (problem.get knows no host)
+  const trigger = await rufen<
+    { description?: string; priority?: string; lastchange?: string; hosts?: { name?: string }[] }[]
+  >(
+    z,
+    'trigger.get',
+    {
+      output: ['description', 'priority', 'lastchange'],
+      selectHosts: ['name'],
+      only_true: true,
+      monitored: true,
+      skipDependent: true,
+      expandDescription: true,
+      filter: { value: 1 },
+      sortfield: ['priority', 'lastchange'],
+      sortorder: 'DESC',
+      limit: TOP_MAX,
+    },
+    { holer },
+  );
+  const top: ZabbixProblem[] = (Array.isArray(trigger) ? trigger : [])
+    .slice(0, TOP_MAX)
+    .map((t) => ({
+      name: text(t.description, 200) || 'Problem',
+      host: text(t.hosts?.[0]?.name, 120),
+      schweregrad: Math.min(5, Math.max(0, Number(t.priority) || 0)),
+      seit: new Date((Number(t.lastchange) || 0) * 1000).toISOString(),
+    }));
+  return { version: version.slice(0, 20), hosts: Number(hosts) || 0, probleme: zahl, top };
 }

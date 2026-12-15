@@ -20,6 +20,7 @@
   });
   $effect(() => {
     if (form && 'toast' in form && form.toast) toast.show(form.toast);
+    if (form && 'loeschFehler' in form && form.loeschFehler) toast.show(form.loeschFehler);
   });
   // after „Jetzt abrufen“ the worker answers within seconds: look again shortly
   $effect(() => {
@@ -139,20 +140,60 @@
         <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" />Speichern</button>
       </form>
     </section>
+    <section class="karte" aria-labelledby="genutzt-titel">
+      <h2 id="genutzt-titel">Genutzt in</h2>
+      {#if data.genutzt.length === 0}
+        <p class="sg-meta">Noch keine Folie zeigt diese Datenquelle.</p>
+      {:else}
+        <ul class="genutzt">
+          {#each data.genutzt as p (p.id)}
+            <li>
+              {#if data.darfInhalte}
+                <a class="sg-link--objekt" href={`/inhalte/playlists/${p.id}`}>{p.name}</a>
+              {:else}
+                <strong>{p.name}</strong>
+              {/if}
+              <span class="sg-meta">
+                {p.kuerzel} · {p.folien === 1 ? '1 Folie' : `${p.folien} Folien`}
+              </span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
     <section class="karte" aria-labelledby="loeschen-titel">
       <h2 id="loeschen-titel">Löschen</h2>
-      <Bestaetigen
-        knopf="Löschen"
-        titel={`„${q.name}“ löschen?`}
-        text="Die Datenquelle und ihr Abruf-Protokoll werden gelöscht. Das lässt sich nicht rückgängig machen."
-        bestaetigen="Löschen"
-        action="?/loeschen"
-      />
+      {#if data.genutzt.length > 0}
+        <p class="sg-meta">
+          Solange Folien diese Datenquelle zeigen, lässt sie sich nicht löschen. Entferne die Folien
+          zuerst aus den Playlists.
+        </p>
+      {:else}
+        <Bestaetigen
+          knopf="Löschen"
+          titel={`„${q.name}“ löschen?`}
+          text="Die Datenquelle und ihr Abruf-Protokoll werden gelöscht. Das lässt sich nicht rückgängig machen."
+          bestaetigen="Löschen"
+          action="?/loeschen"
+        />
+      {/if}
     </section>
   </aside>
 </div>
 
 <style>
+  .genutzt {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .genutzt li {
+    display: flex;
+    flex-direction: column;
+  }
   .kopfzeile {
     display: flex;
     flex-wrap: wrap;

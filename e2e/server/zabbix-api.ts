@@ -8,6 +8,21 @@ const ANTWORTEN: Record<string, unknown> = {
   'apiinfo.version': '8.0.0',
   'host.get': '3',
   'problem.get': [{ severity: '4' }, { severity: '2' }],
+  // the worst problems with their host (0.113.0)
+  'trigger.get': [
+    {
+      description: 'Speicher fast voll',
+      priority: '4',
+      lastchange: '1800000000',
+      hosts: [{ name: 'Server A' }],
+    },
+    {
+      description: 'Zeit weicht ab',
+      priority: '2',
+      lastchange: '1800000600',
+      hosts: [{ name: 'Server B' }],
+    },
+  ],
 };
 
 export function startZabbixApi(port: number): Promise<Server> {

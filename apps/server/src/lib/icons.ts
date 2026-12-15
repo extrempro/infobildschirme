@@ -111,6 +111,7 @@ const REGELN: [RegExp, IconName][] = [
   [/zuklappen/, 'arrowdown'],
   [/notfall/, 'alert'],
   [/display prüfen/, 'activity'],
+  [/zabbix/, 'activity'],
   [/ausschalten|display an|display aus/, 'power'],
   [/sperren/, 'lock'],
   [/einspielen/, 'download'],

@@ -55,6 +55,10 @@ type Content struct {
 			Datei string `json:"datei"`
 			// Kampagne names the campaign of a campaign slide (art "kampagne").
 			Kampagne string `json:"kampagne"`
+			// Vorlage and Quelle: a Zabbix slide names its data source (0.113.0); its figures
+			// come live (package live).
+			Vorlage string `json:"vorlage"`
+			Quelle  string `json:"quelle"`
 		} `json:"folien"`
 	} `json:"playlists"`
 	// Kampagnen are the campaigns with places in the playlists (spec 7.5); the
@@ -250,4 +254,16 @@ func Verify(env *Envelope, roots *x509.CertPool, now time.Time) (*Content, error
 		}
 	}
 	return &c, nil
+}
+
+// HatLive reports whether a slide shows live figures of a data source (spec 8.3).
+func (c *Content) HatLive() bool {
+	for _, p := range c.Playlists {
+		for _, f := range p.Folien {
+			if f.Art == "vorlage" && f.Vorlage == "zabbix" && f.Quelle != "" {
+				return true
+			}
+		}
+	}
+	return false
 }

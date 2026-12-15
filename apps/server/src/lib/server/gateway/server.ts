@@ -23,6 +23,8 @@ import {
 const CLIENT_AUTH_OID = '1.3.6.1.5.5.7.3.2';
 export const PFAD = '/v1/verbinden';
 export const MANIFEST_PFAD = '/v1/manifest';
+/** Live figures of the data sources the manifest names (spec 8.3, 0.113.0). */
+export const LIVE_PFAD = '/v1/live';
 export const DATEI_PFAD = /^\/v1\/dateien\/([0-9a-f]{64})$/;
 /** Uploads for diagnosis commands (spec 6.3) with their size limits. */
 export const HOCHLADEN = {
@@ -274,7 +276,10 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
       if (url.pathname in HOCHLADEN)
         return void (await hochladen(url.pathname as keyof typeof HOCHLADEN, req, res, kopf));
       const datei = DATEI_PFAD.exec(url.pathname)?.[1];
-      if (url.pathname !== MANIFEST_PFAD && !datei) return void res.writeHead(404, kopf).end();
+      const live = url.pathname === LIVE_PFAD;
+      if (url.pathname !== MANIFEST_PFAD && !datei && !live) {
+        return void res.writeHead(404, kopf).end();
+      }
       if (req.method !== 'GET') {
         return void res.writeHead(405, { ...kopf, Allow: 'GET' }).end();
       }
@@ -284,6 +289,18 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
         return void res.writeHead(429, { ...kopf, 'Retry-After': '60' }).end();
       }
       if (datei) return void (await dateiSenden(p.playerId, datei, req.headers.range, res, kopf));
+      if (live) {
+        const r = await opts.pool.query<{ quellen: Record<string, unknown> }>(
+          'SELECT gateway_live($1) AS quellen',
+          [p.playerId],
+        );
+        return void res.writeHead(200, { ...kopf, 'Content-Type': 'application/json' }).end(
+          JSON.stringify({
+            abgerufen_am: new Date().toISOString(),
+            quellen: r.rows[0]?.quellen ?? {},
+          }),
+        );
+      }
       const m = await manifestVon(p.playerId);
       if (!m) {
         return void res

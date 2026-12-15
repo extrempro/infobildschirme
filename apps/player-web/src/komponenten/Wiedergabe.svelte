@@ -13,6 +13,7 @@
   import Fokus from './vorlagen/Fokus.svelte';
   import Heute from './vorlagen/Heute.svelte';
   import Monat from './vorlagen/Monat.svelte';
+  import Zabbix from './vorlagen/Zabbix.svelte';
   import Seite from './seite/Seite.svelte';
   import Fussleiste from './Fussleiste.svelte';
   import { folienBezug } from '../lib/fussleiste.ts';
@@ -193,6 +194,7 @@
   function daten(folie: Folie) {
     if (folie.art !== 'vorlage') return null;
     if (folie.vorlage === 'hinweis') return { art: 'hinweis' as const, d: folie };
+    if (folie.vorlage === 'zabbix') return { art: 'zabbix' as const, d: folie };
     if (folie.vorlage === 'monat') {
       return { art: 'monat' as const, d: monatDaten(manifest, folie, uhr), dauer: folie.dauer_ms };
     }
@@ -304,6 +306,8 @@
             />
           {:else if v?.art === 'hinweis'}
             <Hinweis folie={v.d} {hoch} />
+          {:else if v?.art === 'zabbix'}
+            <Zabbix folie={v.d} {hoch} zeitzone={zone} />
           {:else if v?.art === 'heute' && v.d}
             <Heute daten={v.d} {hoch} zeitzone={zone} dauer_ms={v.dauer} />
           {/if}

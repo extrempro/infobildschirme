@@ -38,6 +38,7 @@ import (
 	"github.com/extrempro/infobildschirme/agent/internal/gateway"
 	"github.com/extrempro/infobildschirme/agent/internal/geraet"
 	"github.com/extrempro/infobildschirme/agent/internal/keystore"
+	"github.com/extrempro/infobildschirme/agent/internal/live"
 	"github.com/extrempro/infobildschirme/agent/internal/local"
 	"github.com/extrempro/infobildschirme/agent/internal/manifest"
 	"github.com/extrempro/infobildschirme/agent/internal/metrics"
@@ -161,6 +162,10 @@ func run(ctx context.Context, cfg *config.Config) error {
 	}
 	drehen()
 
+	// Live figures of data sources (0.113.0): the last ones from disk at once, fetched once paired.
+	lv := &live.Holer{Pfad: filepath.Join(cfg.DataDir, "live.json"), Log: log.Printf}
+	lv.Load()
+
 	diag := &diagnose.State{}
 	diag.SetServer(cfg.ServerURL)
 	sys := diagnose.Default()
@@ -186,7 +191,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 		return err
 	}
 	srv := &http.Server{
-		Handler: (&local.Server{Control: ctl, Sync: sy, WebDir: cfg.WebDir, LogoPath: cfg.LogoPath, Version: version.String(), Diagnose: info,
+		Handler: (&local.Server{Control: ctl, Sync: sy, WebDir: cfg.WebDir, LogoPath: cfg.LogoPath, Version: version.String(), Diagnose: info, Live: lv.Daten,
 			Probe: func(ctx context.Context) { diag.Probe(ctx, sys) }}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -286,6 +291,12 @@ func run(ctx context.Context, cfg *config.Config) error {
 		IdleConnTimeout:       90 * time.Second,
 		ForceAttemptHTTP2:     false,
 	}}
+
+	lv.HTTP, lv.BaseURL = sy.HTTP, base
+	go lv.Run(ctx, time.Minute, func() bool {
+		_, c := sy.Active()
+		return c != nil && c.HatLive()
+	})
 
 	// Screenshot and logs on request of the IT (spec 6.3), uploaded over the gateway.
 	fd := &fern.Diagnose{HTTP: sy.HTTP, BaseURL: base, Run: fern.Run, ReadFile: os.ReadFile,

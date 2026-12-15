@@ -4,6 +4,7 @@
 package local
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net"
@@ -34,6 +35,8 @@ type Server struct {
 	Diagnose func() any
 	// Probe runs the active tests of the info panel before Diagnose answers; optional.
 	Probe func(ctx context.Context)
+	// Live returns the last live figures (package live); nil or empty = none.
+	Live func() []byte
 }
 
 var mediaRe = regexp.MustCompile(`^/medien/([0-9a-f]{64})$`)
@@ -48,6 +51,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/status", s.status)
 	mux.HandleFunc("GET /api/manifest", s.manifest)
 	mux.HandleFunc("GET /api/diagnose", s.diagnose)
+	mux.HandleFunc("GET /api/live", s.live)
 	mux.HandleFunc("POST /api/diagnose/pruefen", s.probe)
 	mux.HandleFunc("POST /api/lebenszeichen", s.lifeSign)
 	mux.HandleFunc("GET /logo", s.logo)
@@ -123,6 +127,22 @@ func (s *Server) probe(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	s.Probe(ctx)
 	writeJSON(w, s.Diagnose())
+}
+
+// live returns the last live figures of the data sources (spec 8.3); 404 when there are none.
+func (s *Server) live(w http.ResponseWriter, r *http.Request) {
+	var raw []byte
+	if s.Live != nil {
+		raw = s.Live()
+	}
+	if len(raw) == 0 {
+		http.Error(w, "Keine Live-Daten", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	// ServeContent like the manifest: the type is fixed above, nothing is sniffed
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(raw))
 }
 
 // manifest returns the content of the active manifest (already verified by the agent).

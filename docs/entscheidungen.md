@@ -1003,6 +1003,14 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Sicherheit:** Ausschalten fragt immer nach und geht nicht, solange ein Notfall läuft; Beenden bleibt immer möglich. Die Datenbank lehnt ein Auslösen ohne Funktion zusätzlich ab (Trigger).
 - **Rolle nicht gesperrt:** Die Rolle „Notfall auslösen“ lässt sich weiter vergeben (Konten, SSO-Gruppen, Einladungen); ohne Funktion wirkt sie nicht. Eine Sperre an drei Stellen hätte mehr Fehlerquellen als Nutzen.
 
+## 2026-12 – Zabbix-Übersicht mit Live-Daten (0.113.0)
+
+- **Zahlen nicht ins Manifest:** Das Manifest ist signiert und ändert sich nur mit dem Inhalt; jede Minute ein neues Manifest hieße jede Minute Signatur, Versand und Umschalten auf allen Bildschirmen. Stattdessen ein eigener, kleiner Abruf (`/v1/live`) über dieselbe mTLS-Verbindung. Die Folie selbst steht im Manifest und läuft damit offline wie jede andere.
+- **Nur, was das Manifest nennt:** Das Gateway liefert die Quellen, die das (vom Server gebaute) Manifest des Bildschirms nennt – so gilt Mitnutzung über Bereichsgrenzen ohne eigene Rechteprüfung, und ein Player kann keine fremde Quelle erfragen.
+- **Nie übersprungen, Alter in Worten:** Eine leere oder alte Übersicht sagt, was los ist, statt zu verschwinden – für das Monitoring ist „keine Zahlen“ selbst eine Information.
+- **Eigene Seite statt der Vorlagen-Seite:** Die Seite der Spielplan-Vorlagen ist ganz auf Spielstätten und Produktionen ausgelegt; die Zabbix-Folie hat nur Quelle und Titel. Keine eigene Bereichsfunktion: die Datenquelle des Bereichs ist der Schalter.
+- **Löschen gesperrt statt stiller Lücke:** Eine genutzte Quelle lässt sich nicht löschen (Fremdschlüssel); die Seite nennt die Playlists.
+
 ## 2026-12 – Weitere Datenquellen, zuerst Zabbix (0.112.0)
 
 - **Eigene Liste, Spielplan bleibt:** Zabbix kommt als erste Art in eine neue Liste der Datenquellen. Der Spielplan zieht erst um, wenn es mehrere Arten gibt (Intranet vorerst nicht); so bleibt der riskante Umbau außen vor.

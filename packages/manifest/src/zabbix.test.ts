@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { livePruefen, zabbixFolieSchema } from './zabbix.ts';
+
+const quelle = '11111111-1111-4111-8111-111111111111';
+
+describe('Zabbix-Folie und Live-Daten', () => {
+  it('Folie: Quelle, Ansicht, Titel', () => {
+    const f = {
+      id: '22222222-2222-4222-8222-222222222222',
+      art: 'vorlage',
+      vorlage: 'zabbix',
+      dauer_ms: 15_000,
+      quelle,
+      ansicht: 'uebersicht',
+      titel: null,
+    };
+    expect(zabbixFolieSchema.parse(f)).toEqual(f);
+    expect(zabbixFolieSchema.safeParse({ ...f, ansicht: 'karte' }).success).toBe(false);
+    expect(zabbixFolieSchema.safeParse({ ...f, token: 'x' }).success).toBe(false);
+  });
+
+  it('Live: gültige Daten, Zeit mit Bruchteilen und Versatz aus der Datenbank', () => {
+    const live = {
+      abgerufen_am: '2026-12-15T10:00:00.000Z',
+      quellen: {
+        [quelle]: {
+          name: 'Monitoring A',
+          stand: {
+            version: '8.0.0',
+            hosts: 3,
+            probleme: [0, 0, 1, 0, 2, 0],
+            top: [{ name: 'Platte', host: 'A', schweregrad: 4, seit: '2026-12-15T09:00:00.000Z' }],
+          },
+          stand_am: '2026-12-15T09:59:01.123456+00:00',
+          fehler: null,
+        },
+      },
+    };
+    expect(livePruefen(live)).toEqual(live);
+    // anything wrong counts as none
+    expect(livePruefen({ ...live, quellen: { x: live.quellen[quelle] } })).toBeNull();
+    expect(livePruefen({ abgerufen_am: 'gestern', quellen: {} })).toBeNull();
+    const kaputt = structuredClone(live);
+    kaputt.quellen[quelle]!.stand.probleme = [1, 2];
+    expect(livePruefen(kaputt)).toBeNull();
+  });
+});

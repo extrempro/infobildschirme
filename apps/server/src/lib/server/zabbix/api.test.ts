@@ -39,15 +39,40 @@ describe('Zabbix-API', () => {
           'apiinfo.version': { result: '8.0.1' },
           'host.get': { result: '42' },
           'problem.get': { result: [{ severity: '5' }, { severity: '2' }, { severity: '2' }] },
+          'trigger.get': {
+            result: [
+              {
+                description: 'Platte\u0007 fast voll',
+                priority: '5',
+                lastchange: '1797000000',
+                hosts: [{ name: 'Server A' }],
+              },
+              { priority: '9', lastchange: 'x' },
+            ],
+          },
         },
         gesehen,
       ),
     );
-    expect(s).toEqual({ version: '8.0.1', hosts: 42, probleme: [0, 0, 2, 0, 0, 1] });
+    expect(s).toEqual({
+      version: '8.0.1',
+      hosts: 42,
+      probleme: [0, 0, 2, 0, 0, 1],
+      top: [
+        {
+          name: 'Platte fast voll',
+          host: 'Server A',
+          schweregrad: 5,
+          seit: new Date(1797000000_000).toISOString(),
+        },
+        { name: 'Problem', host: '', schweregrad: 5, seit: new Date(0).toISOString() },
+      ],
+    });
     expect(gesehen).toEqual([
       { methode: 'apiinfo.version', auth: undefined },
       { methode: 'host.get', auth: 'Bearer geheim' },
       { methode: 'problem.get', auth: 'Bearer geheim' },
+      { methode: 'trigger.get', auth: 'Bearer geheim' },
     ]);
   });
 

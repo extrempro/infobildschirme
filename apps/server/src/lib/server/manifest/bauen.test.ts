@@ -289,6 +289,45 @@ describe('Vorlagen im Manifest', () => {
     expect(art(b)).toContain('fokus');
   });
 
+  it('Zabbix-Folie: Quelle und Titel, ohne Spielplan und ohne Bereichsfunktion (0.113.0)', () => {
+    const b = bestand();
+    b.funktionen = { [ID(90)]: [] };
+    b.vorlagen = [
+      {
+        playlist_id: ID(30),
+        position: 9,
+        id: ID(44),
+        vorlage: 'zabbix',
+        dauer_ms: 20_000,
+        einstellungen: { ansicht: 'uebersicht', titel: '  Netz  ' },
+        datenquelle_id: ID(60),
+      },
+      {
+        playlist_id: ID(30),
+        position: 10,
+        id: ID(45),
+        vorlage: 'zabbix',
+        dauer_ms: 20_000,
+        einstellungen: { ansicht: 'uebersicht' },
+        datenquelle_id: null,
+      },
+    ];
+    const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+    const z = m.playlists[0]!.folien.filter((f) => f.art === 'vorlage');
+    expect(z).toEqual([
+      {
+        id: ID(44),
+        art: 'vorlage',
+        vorlage: 'zabbix',
+        dauer_ms: 20_000,
+        quelle: ID(60),
+        ansicht: 'uebersicht',
+        titel: 'Netz',
+      },
+    ]);
+    expect(m.spielplan).toBeUndefined();
+  });
+
   it('automatische Auswahl: nächste Produktionen des Bildschirms nach Kriterien', () => {
     const b = mitVorlagen();
     const v = (e: Record<string, unknown>) => ({

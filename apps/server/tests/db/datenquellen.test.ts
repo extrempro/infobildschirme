@@ -17,6 +17,16 @@ import {
   loeschen,
 } from '../../src/lib/server/datenquellen.ts';
 import type { Holer } from '../../src/lib/server/spielplan/holen.ts';
+import {
+  addVorlage,
+  createPlaylist,
+  getPlaylist,
+  getZabbixFolie,
+  InhaltFehler,
+  removeFolie,
+  updateVorlage,
+} from '../../src/lib/server/inhalte.ts';
+import { nutzung } from '../../src/lib/server/datenquellen.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
 let db: TestDb;
@@ -40,6 +50,7 @@ const zabbix: Holer = async (_url, o) => {
     'apiinfo.version': '8.0.0',
     'host.get': '7',
     'problem.get': [{ severity: '3' }],
+    'trigger.get': [],
   }[q.method as string];
   return {
     status: 200,
@@ -108,7 +119,12 @@ describe('Datenquellen', () => {
       fehler: 0,
     });
     let jetzt = (await als([a], (c) => getDatenquelle(c, d!.id)))!;
-    expect(jetzt.stand).toEqual({ version: '8.0.0', hosts: 7, probleme: [0, 0, 0, 1, 0, 0] });
+    expect(jetzt.stand).toEqual({
+      version: '8.0.0',
+      hosts: 7,
+      probleme: [0, 0, 0, 1, 0, 0],
+      top: [],
+    });
     expect(jetzt.letzter_fehler).toBeNull();
     // wrong token: own message, state stays
     await writeFile(join(geheimnisse, 'falsch'), 'token-b');
@@ -145,5 +161,58 @@ describe('Datenquellen', () => {
     expect(await abrufeBereinigen(db.jobsPool)).toBe(1);
     await als([a], (c) => loeschen(c, d!, it_, null));
     expect((await db.owner.query('SELECT 1 FROM datenquellen_abrufe')).rowCount).toBe(0);
+  });
+
+  it('Zabbix-Folie: nur eine Quelle des eigenen Bereichs, genutzte Quelle nicht löschbar', async () => {
+    const eigen = await als([a], (c) => anlegen(c, a, 'zabbix', eingabe, it_, null));
+    const d = { id: eigen };
+    const fremd = await als([b], (c) => anlegen(c, b, 'zabbix', eingabe, it_, null));
+    const { id: pl } = await als([a], (c) =>
+      createPlaylist(c, { bereichId: a, name: 'IT-Übersicht', ausrichtung: 'quer' }, it_, null),
+    );
+    const z = { vorlage: 'zabbix' as const, ansicht: 'uebersicht' as const, titel: null };
+    // a source of another area: refused, the foreign key would refuse it too
+    await expect(
+      als([a], (c) => addVorlage(c, pl, { ...z, quelle: fremd }, it_, null)),
+    ).rejects.toThrow(InhaltFehler);
+    await expect(
+      db.owner.query(
+        `INSERT INTO folien (bereich_id, art, vorlage, einstellungen, dauer_ms, datenquelle_id)
+         VALUES ($1, 'vorlage', 'zabbix', '{}', 15000, $2)`,
+        [a, fremd],
+      ),
+    ).rejects.toThrow(/folien_datenquelle_fk/);
+    // a Zabbix slide without a source is refused by the table
+    await expect(
+      db.owner.query(
+        `INSERT INTO folien (bereich_id, art, vorlage, einstellungen, dauer_ms)
+         VALUES ($1, 'vorlage', 'zabbix', '{}', 15000)`,
+        [a],
+      ),
+    ).rejects.toThrow(/folien_datenquelle_check/);
+
+    const { id: folie } = await als([a], (c) =>
+      addVorlage(c, pl, { ...z, quelle: d.id }, it_, null),
+    );
+    expect(await als([a], (c) => getZabbixFolie(c, pl, folie))).toEqual({
+      quelle: d.id,
+      titel: '',
+    });
+    await als([a], (c) =>
+      updateVorlage(c, pl, folie, { ...z, quelle: d.id, titel: 'Netz' }, it_, null),
+    );
+    const p = (await als([a], (c) => getPlaylist(c, pl)))!;
+    expect(p.folienliste[0]).toMatchObject({ vorlage: 'zabbix', datenquelle: 'Monitoring' });
+    expect(p.folienliste[0]!.einstellungen).toEqual({ ansicht: 'uebersicht', titel: 'Netz' });
+
+    expect(await als([a], (c) => nutzung(c, d.id))).toEqual([
+      expect.objectContaining({ id: pl, name: 'IT-Übersicht', folien: 1 }),
+    ]);
+    const quelle = (await als([a], (c) => getDatenquelle(c, d.id)))!;
+    await expect(als([a], (c) => loeschen(c, quelle, it_, null))).rejects.toThrow(
+      /„IT-Übersicht“ zeigen diese Datenquelle/,
+    );
+    await als([a], (c) => removeFolie(c, pl, folie, it_, null));
+    expect(await als([a], (c) => nutzung(c, d.id))).toEqual([]);
   });
 });
