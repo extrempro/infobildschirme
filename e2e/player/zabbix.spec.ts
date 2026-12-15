@@ -139,3 +139,61 @@ test.describe('Zabbix-Übersicht', () => {
     await expectNoSeriousA11yViolations(page);
   });
 });
+
+test.describe('Zabbix-Statistik', () => {
+  let ausrichtung: Ausrichtung;
+  test.beforeEach(({ page: _page }, info) => {
+    ausrichtung = info.project.name as Ausrichtung;
+  });
+
+  test('je Wert ein Feld mit Linie, aktuellem Wert und Spanne; fehlender Wert benannt', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [
+      { ...folie, ansicht: 'statistik', items: ['101', '102', '103'], zeitraum: '24h' },
+    ];
+    const t0 = um('10:00').getTime() / 1000 - 24 * 3600;
+    const punkte = (f: (i: number) => number): [number, number][] =>
+      Array.from({ length: 96 }, (_, i) => [t0 + i * 900, f(i)]);
+    const d = live(um('09:59'));
+    d.quellen[QUELLE]!.reihen = {
+      '101|24h': {
+        host: 'Server A',
+        name: 'CPU-Last',
+        einheit: '%',
+        punkte: punkte((i) => 20 + 10 * Math.sin(i / 8)),
+        stand_am: um('09:59').toISOString(),
+      },
+      '102|24h': {
+        host: 'Server B',
+        name: 'Freier Speicher',
+        einheit: 'B',
+        punkte: punkte((i) => 8 * 1024 ** 3 - i * 1024 ** 2),
+        stand_am: um('09:59').toISOString(),
+      },
+    };
+    await page.route('**/api/live', (route) => route.fulfill({ json: d }));
+    z.manifest = m;
+    await page.clock.install({ time: um('10:00') });
+    await page.goto('/');
+    const s = page.getByTestId('zabbix-statistik');
+    await expect(s).toBeVisible();
+    await expect(s.getByRole('heading', { level: 2, name: 'Monitoring A' })).toBeVisible();
+    await expect(s).toContainText('Letzte 24 Stunden');
+    const felder = page.getByTestId('zabbix-feld');
+    await expect(felder).toHaveCount(3);
+    await expect(felder.nth(0).getByRole('heading', { name: 'CPU-Last' })).toBeVisible();
+    await expect(felder.nth(0)).toContainText('Server A');
+    await expect(felder.nth(1).getByTestId('zabbix-aktuell')).toHaveText('7,91 GB');
+    await expect(felder.nth(2)).toContainText('Für diesen Wert liegen keine Zahlen vor.');
+    await expect(felder.nth(0).locator('polyline')).toHaveAttribute('points', /^0,/);
+    // fields stay inside the safety margin
+    const v = page.viewportSize()!;
+    const b = (await felder.last().boundingBox())!;
+    expect(b.y + b.height).toBeLessThanOrEqual(v.height * 0.95 + 1);
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/zabbix-statistik-${ausrichtung}.png` });
+  });
+});

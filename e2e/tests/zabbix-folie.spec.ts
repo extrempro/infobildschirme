@@ -89,4 +89,62 @@ test.describe('Zabbix-Folie', () => {
     await expect(loeschen).toContainText('Solange Folien diese Datenquelle zeigen');
     await expectNoSeriousA11yViolations(page);
   });
+
+  test('Statistik: Werte über Host und Wert wählen, Zeitraum, Live-Reihen in der Vorschau', async ({
+    page,
+  }, info) => {
+    await ssoLogin(page, 'it');
+    const quelle = `Werte ${info.project.name} ${rand()}`;
+    await quelleAnlegen(page, quelle);
+    const name = `IT-Werte ${rand()}`;
+    const playlist = await playlistAnlegen(page, name);
+
+    await vorlageOeffnen(page, 'Zabbix-Statistik');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Neue Folie: Zabbix-Statistik' }),
+    ).toBeVisible();
+    await page.getByRole('combobox', { name: 'Datenquelle' }).selectOption({ label: quelle });
+    // the worker loads the catalog right after creating the source
+    await expect(async () => {
+      await page.reload();
+      await page.getByRole('combobox', { name: 'Datenquelle' }).selectOption({ label: quelle });
+      await expect(page.getByRole('combobox', { name: 'Host' })).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 30_000 });
+    // without a value: error, nothing saved
+    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await expect(page.locator('#werte-fehler')).toHaveText('Wähle mindestens einen Wert.');
+    await expectNoSeriousA11yViolations(page);
+
+    await page.getByRole('combobox', { name: 'Host' }).selectOption('Server A');
+    await page
+      .getByRole('combobox', { name: 'Wert', exact: true })
+      .selectOption({ label: 'CPU-Last (%)' });
+    await page.getByRole('button', { name: 'Wert übernehmen' }).click();
+    const gewaehlt = page.getByRole('list', { name: 'Gewählte Werte' });
+    await expect(gewaehlt.getByRole('listitem')).toHaveCount(1);
+    await expect(gewaehlt).toContainText('Server A');
+    await page.getByRole('radio', { name: 'Letzte 7 Tage' }).check();
+    await expectNoSeriousA11yViolations(page);
+    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await expect(page).toHaveURL(new RegExp(`${playlist}\\?vorlage=neu`));
+    const link = page.getByRole('link', { name: `Zabbix-Statistik: ${quelle}` });
+    await expect(link).toBeVisible();
+
+    // edit keeps the choice
+    await link.click();
+    await expect(page.getByRole('radio', { name: 'Letzte 7 Tage' })).toBeChecked();
+    await expect(page.getByRole('list', { name: 'Gewählte Werte' })).toContainText('CPU-Last');
+
+    // the worker fetches the series of the chosen value; the preview gets them
+    const id = playlist.split('/').pop()!;
+    await expect(async () => {
+      const r = await page.request.get(`/vorschau/playlist/${id}/quer/api/live`);
+      const live = (await r.json()) as {
+        quellen: Record<string, { reihen?: Record<string, { name: string; punkte: unknown[] }> }>;
+      };
+      const reihe = Object.values(live.quellen)[0]?.reihen?.['101|7d'];
+      expect(reihe?.name).toBe('CPU-Last');
+      expect(reihe?.punkte.length).toBeGreaterThan(10);
+    }).toPass({ timeout: 30_000 });
+  });
 });

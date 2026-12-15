@@ -14,7 +14,7 @@ import type { PoolClient } from 'pg';
 import { tageText } from '../inhalte-text.ts';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
-import type { VorlageArt, VorlageEinstellungen } from './vorlagen.ts';
+import type { VorlageArt, VorlageEinstellungen, ZabbixEinstellungen } from './vorlagen.ts';
 
 /** Error with a message for the editors. */
 export class InhaltFehler extends Error {}
@@ -736,7 +736,7 @@ export async function addVorlage(
   ip: string | null,
 ): Promise<{ id: string }> {
   const p = await playlistZeile(c, playlistId);
-  if (e.vorlage === 'zabbix') await quellePruefen(c, p.bereich_id, e.quelle);
+  if (e.vorlage === 'zabbix') await quellePruefen(c, p.bereich_id, e);
   else await funktionPruefen(c, p.bereich_id, e.vorlage);
   await produktionPruefen(c, e);
   const f = await c.query<{ id: string }>(
@@ -779,7 +779,7 @@ export async function updateVorlage(
   ip: string | null,
 ): Promise<void> {
   const p = await playlistZeile(c, playlistId);
-  if (e.vorlage === 'zabbix') await quellePruefen(c, p.bereich_id, e.quelle);
+  if (e.vorlage === 'zabbix') await quellePruefen(c, p.bereich_id, e);
   await produktionPruefen(c, e);
   const r = await c.query(
     `UPDATE folien SET einstellungen = $3, datenquelle_id = $5
@@ -833,14 +833,33 @@ function einstellungenOhneArt(e: VorlageEinstellungen): Record<string, unknown> 
   return rest;
 }
 
-/** A Zabbix slide takes only a Zabbix source of the playlist's area. */
-async function quellePruefen(c: PoolClient, bereichId: string, quelle: string): Promise<void> {
+/**
+ * A Zabbix slide takes only a Zabbix source of the playlist's area, a „Statistik“ only items of
+ * its catalog.
+ */
+async function quellePruefen(
+  c: PoolClient,
+  bereichId: string,
+  e: ZabbixEinstellungen,
+): Promise<void> {
   const r = await c.query(
     `SELECT 1 FROM datenquellen WHERE id = $1 AND bereich_id = $2 AND art = 'zabbix'`,
-    [quelle, bereichId],
+    [e.quelle, bereichId],
   );
   if (r.rowCount === 0) {
     throw new InhaltFehler('Diese Datenquelle gibt es in diesem Bereich nicht. Wähle eine andere.');
+  }
+  if (e.ansicht === 'statistik') {
+    const n = await c.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM datenquellen_items
+        WHERE datenquelle_id = $1 AND itemid = ANY ($2::text[])`,
+      [e.quelle, e.items],
+    );
+    if (n.rows[0]!.n !== e.items.length) {
+      throw new InhaltFehler('Einen der Werte gibt es in Zabbix nicht mehr. Wähle ihn neu.');
+    }
+    // new values: wake the worker so the series are there in seconds, not at the next minute
+    await c.query('SELECT datenquelle_abruf_anfordern()');
   }
 }
 
@@ -849,15 +868,39 @@ export async function getZabbixFolie(
   c: PoolClient,
   playlistId: string,
   folieId: string,
-): Promise<{ quelle: string; titel: string } | null> {
-  const r = await c.query<{ quelle: string; titel: string | null }>(
-    `SELECT f.datenquelle_id AS quelle, f.einstellungen ->> 'titel' AS titel FROM folien f
+): Promise<{
+  quelle: string;
+  titel: string;
+  ansicht: 'uebersicht' | 'statistik';
+  items: string[];
+  zeitraum: string;
+} | null> {
+  const r = await c.query<{
+    quelle: string;
+    titel: string | null;
+    ansicht: string | null;
+    items: string[] | null;
+    zeitraum: string | null;
+  }>(
+    `SELECT f.datenquelle_id AS quelle, f.einstellungen ->> 'titel' AS titel,
+            f.einstellungen ->> 'ansicht' AS ansicht,
+            ARRAY(SELECT jsonb_array_elements_text(coalesce(f.einstellungen -> 'items', '[]'::jsonb))) AS items,
+            f.einstellungen ->> 'zeitraum' AS zeitraum
+       FROM folien f
        JOIN playlist_folien pf ON pf.folie_id = f.id AND pf.playlist_id = $1
       WHERE f.id = $2 AND f.art = 'vorlage' AND f.vorlage = 'zabbix'`,
     [playlistId, folieId],
   );
   const z = r.rows[0];
-  return z ? { quelle: z.quelle, titel: z.titel ?? '' } : null;
+  return z
+    ? {
+        quelle: z.quelle,
+        titel: z.titel ?? '',
+        ansicht: z.ansicht === 'statistik' ? 'statistik' : 'uebersicht',
+        items: z.items ?? [],
+        zeitraum: z.zeitraum ?? '24h',
+      }
+    : null;
 }
 
 async function produktionPruefen(c: PoolClient, e: VorlageEinstellungen): Promise<void> {

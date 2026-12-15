@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Live, ZabbixFolie } from '@infobildschirme/manifest';
-import { dauerText, zabbixDaten, ZEILEN } from './zabbix.ts';
+import { dauerText, statistikDaten, wertText, zabbixDaten, ZEILEN } from './zabbix.ts';
 
 const quelle = '11111111-1111-4111-8111-111111111111';
 const folie: ZabbixFolie = {
@@ -87,5 +87,80 @@ describe('Zabbix-Folie', () => {
     const nichts = zabbixDaten(folie, null, false, 'Europe/Berlin', jetzt);
     expect(nichts.titel).toBe('Zabbix');
     expect(nichts.hinweis).toBe('Noch keine Zahlen von Zabbix.');
+  });
+});
+
+describe('Zabbix-Statistik', () => {
+  it('Werte mit Einheit', () => {
+    expect(wertText(0.5, '%')).toBe('0,5 %');
+    expect(wertText(87.25, '%')).toBe('87,3 %');
+    expect(wertText(1536, 'B')).toBe('1,5 KB');
+    expect(wertText(5 * 1024 ** 3, 'B')).toBe('5 GB');
+    expect(wertText(12_500_000, 'bps')).toBe('12,5 Mbps');
+    expect(wertText(0.0123, 's')).toBe('12,3 ms');
+    expect(wertText(1234.5, '')).toBe('1.235');
+    expect(wertText(3, 'Prozesse')).toBe('3 Prozesse');
+  });
+
+  const s = (folieItems: string[], reihen: Live['quellen'][string]['reihen']): Live => ({
+    abgerufen_am: new Date(jetzt).toISOString(),
+    quellen: {
+      [quelle]: {
+        name: 'Monitoring A',
+        stand: null,
+        stand_am: null,
+        fehler: null,
+        reihen,
+      },
+    },
+  });
+  const t0 = jetzt / 1000 - 24 * 3600;
+  const statistik: ZabbixFolie = {
+    ...folie,
+    ansicht: 'statistik',
+    items: ['101', '102'],
+    zeitraum: '24h',
+  };
+
+  it('je Wert ein Feld mit aktuellem Wert, Spanne, Linie und Zeiten; fehlende Werte benannt', () => {
+    const d = statistikDaten(
+      statistik,
+      s(statistik.items!, {
+        '101|24h': {
+          host: 'Server A',
+          name: 'CPU-Last',
+          einheit: '%',
+          punkte: [
+            [t0, 10],
+            [t0 + 12 * 3600, 50],
+            [t0 + 24 * 3600, 30],
+          ],
+          stand_am: new Date(jetzt - 60_000).toISOString(),
+        },
+      }),
+      'Europe/Berlin',
+      jetzt,
+    );
+    expect(d.untertitel).toBe('Letzte 24 Stunden');
+    expect(d.stand).toBe('10:59');
+    expect(d.hinweis).toBeNull();
+    const [a, b] = d.felder;
+    expect(a).toMatchObject({
+      name: 'CPU-Last',
+      host: 'Server A',
+      aktuell: '30 %',
+      min: '10 %',
+      max: '50 %',
+    });
+    expect(a!.linie).toBe('0,290 500,10 1000,150');
+    expect(a!.zeiten).toEqual(['11:00', '23:00', '11:00']);
+    expect(a!.beschreibung).toBe('CPU-Last, Server A: zuletzt 30 %, Minimum 10 %, Maximum 50 %.');
+    expect(b).toMatchObject({ name: 'Wert fehlt', aktuell: null, linie: '' });
+  });
+
+  it('ohne Reihen: Hinweis', () => {
+    const d = statistikDaten(statistik, s(statistik.items!, undefined), 'Europe/Berlin', jetzt);
+    expect(d.hinweis).toBe('Noch keine Zahlen von Zabbix.');
+    expect(d.felder).toHaveLength(2);
   });
 });

@@ -326,6 +326,26 @@ describe('Vorlagen im Manifest', () => {
       },
     ]);
     expect(m.spielplan).toBeUndefined();
+
+    // „Statistik“ (0.114.0): items and period; without valid items the overview
+    b.vorlagen[0]!.einstellungen = {
+      ansicht: 'statistik',
+      items: ['101', '101', 'x', '102'],
+      zeitraum: '7d',
+    };
+    b.vorlagen[1]!.datenquelle_id = ID(60);
+    b.vorlagen[1]!.einstellungen = { ansicht: 'statistik', items: [], zeitraum: '6h' };
+    const s = manifestPruefen(manifestFuer(b.bildschirme[0]!, b)).playlists[0]!.folien.filter(
+      (f) => f.art === 'vorlage',
+    );
+    expect(
+      s.map((f) =>
+        f.art === 'vorlage' && f.vorlage === 'zabbix' ? [f.ansicht, f.items, f.zeitraum] : null,
+      ),
+    ).toEqual([
+      ['statistik', ['101', '102'], '7d'],
+      ['uebersicht', undefined, undefined],
+    ]);
   });
 
   it('automatische Auswahl: nächste Produktionen des Bildschirms nach Kriterien', () => {

@@ -2,6 +2,7 @@
 import {
   LIVE_ALT_MS,
   ZABBIX_SCHWEREGRADE,
+  ZABBIX_ZEITRAUM_TEXT,
   type Live,
   type ZabbixFolie,
   type ZabbixProblem,
@@ -86,6 +87,149 @@ export function zabbixDaten(
     hosts: s.hosts,
     probleme,
     weitere: Math.max(0, gesamt - probleme.length),
+    stand: stand ? uhrzeit(stand, zone) : null,
+    hinweis,
+  };
+}
+
+// ---------- „Statistik“ (0.114.0) ----------
+
+const zahl = (v: number) => {
+  const a = Math.abs(v);
+  const stellen = a >= 100 ? 0 : a >= 10 ? 1 : 2;
+  return v.toLocaleString('de-DE', { maximumFractionDigits: stellen });
+};
+
+/** A value with the unit of Zabbix: bytes in steps of 1024, bit rates of 1000, else as is. */
+export function wertText(v: number, einheit: string): string {
+  const stufen = (basis: number, namen: string[]) => {
+    let i = 0;
+    let x = v;
+    while (Math.abs(x) >= basis && i < namen.length - 1) {
+      x /= basis;
+      i++;
+    }
+    return `${zahl(x)} ${namen[i]}`;
+  };
+  if (einheit === 'B') return stufen(1024, ['B', 'KB', 'MB', 'GB', 'TB', 'PB']);
+  if (einheit === 'bps') return stufen(1000, ['bps', 'Kbps', 'Mbps', 'Gbps', 'Tbps']);
+  if (einheit === 'Bps') return stufen(1024, ['B/s', 'KB/s', 'MB/s', 'GB/s', 'TB/s']);
+  if (einheit === 's' && Math.abs(v) < 1 && v !== 0) return `${zahl(v * 1000)} ms`;
+  if (einheit === '%') return `${zahl(v)} %`;
+  return einheit ? `${zahl(v)} ${einheit}` : zahl(v);
+}
+
+export interface Feld {
+  itemid: string;
+  name: string;
+  host: string;
+  /** Last value with unit; null = no values. */
+  aktuell: string | null;
+  min: string | null;
+  max: string | null;
+  /** Points of the line in a 1000 × 300 box (y down), empty without values. */
+  linie: string;
+  /** Labels below the line: start, middle, end. */
+  zeiten: [string, string, string] | null;
+  /** Text for screen readers. */
+  beschreibung: string;
+}
+
+export interface StatistikDaten {
+  titel: string;
+  untertitel: string;
+  felder: Feld[];
+  stand: string | null;
+  hinweis: string | null;
+}
+
+/** Data of the „Statistik“: one field per item, in the order of the slide. */
+export function statistikDaten(
+  folie: ZabbixFolie,
+  live: Live | null,
+  zone: string,
+  jetzt: number,
+): StatistikDaten {
+  const q = live?.quellen[folie.quelle];
+  const zeitraum = folie.zeitraum ?? '24h';
+  const zeit = (s: number) =>
+    new Intl.DateTimeFormat('de-DE', {
+      timeZone: zone,
+      ...(zeitraum === '7d'
+        ? { weekday: 'short', day: 'numeric', month: 'numeric' }
+        : { hour: '2-digit', minute: '2-digit' }),
+    }).format(new Date(s * 1000));
+  let aeltester: number | null = null;
+  const felder = (folie.items ?? []).map((itemid): Feld => {
+    const r = q?.reihen?.[`${itemid}|${zeitraum}`];
+    if (!r) {
+      return {
+        itemid,
+        name: 'Wert fehlt',
+        host: '',
+        aktuell: null,
+        min: null,
+        max: null,
+        linie: '',
+        zeiten: null,
+        beschreibung: 'Für diesen Wert liegen keine Zahlen vor.',
+      };
+    }
+    const t = Date.parse(r.stand_am);
+    aeltester = aeltester === null ? t : Math.min(aeltester, t);
+    const p = r.punkte;
+    if (p.length === 0) {
+      return {
+        itemid,
+        name: r.name,
+        host: r.host,
+        aktuell: null,
+        min: null,
+        max: null,
+        linie: '',
+        zeiten: null,
+        beschreibung: `${r.name}, ${r.host}: keine Werte im Zeitraum.`,
+      };
+    }
+    const werte = p.map(([, v]) => v);
+    const lo = Math.min(...werte);
+    const hi = Math.max(...werte);
+    const t0 = p[0]![0];
+    const t1 = p.at(-1)![0];
+    const breite = Math.max(1, t1 - t0);
+    const hoehe = hi - lo;
+    const linie = p
+      .map(([ts, v]) => {
+        const x = p.length === 1 ? 500 : ((ts - t0) / breite) * 1000;
+        const y = hoehe === 0 ? 150 : 290 - ((v - lo) / hoehe) * 280;
+        return `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`;
+      })
+      .join(' ');
+    const aktuell = wertText(werte.at(-1)!, r.einheit);
+    const min = wertText(lo, r.einheit);
+    const max = wertText(hi, r.einheit);
+    return {
+      itemid,
+      name: r.name,
+      host: r.host,
+      aktuell,
+      min,
+      max,
+      linie,
+      zeiten: [zeit(t0), zeit(Math.round((t0 + t1) / 2)), zeit(t1)],
+      beschreibung: `${r.name}, ${r.host}: zuletzt ${aktuell}, Minimum ${min}, Maximum ${max}.`,
+    };
+  });
+  const stand = aeltester !== null ? new Date(aeltester) : null;
+  let hinweis: string | null = null;
+  if (!stand) hinweis = 'Noch keine Zahlen von Zabbix.';
+  else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
+    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+  }
+  return {
+    titel: folie.titel ?? q?.name ?? 'Zabbix',
+    untertitel: ZABBIX_ZEITRAUM_TEXT[zeitraum].replace(/^l/, 'L'),
+    felder,
     stand: stand ? uhrzeit(stand, zone) : null,
     hinweis,
   };

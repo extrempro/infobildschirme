@@ -28,6 +28,10 @@ import {
   manifestPruefen,
   MANIFEST_SCHEMA,
   TERMINE_MAX,
+  ZABBIX_ITEMS_MAX,
+  ZABBIX_ZEITRAEUME,
+  type ZabbixFolie,
+  type ZabbixZeitraum,
   type Datei,
   type Darstellung as ManifestDarstellung,
   type FokusFolie,
@@ -803,8 +807,8 @@ function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
       vorlage: 'zabbix',
       dauer_ms: Math.min(Math.max(v.dauer_ms, 1000), 3_600_000),
       quelle: v.datenquelle_id,
-      ansicht: 'uebersicht',
       titel: titel ? titel.slice(0, 120) : null,
+      ...zabbixAnsicht(e),
     };
   }
   if (v.vorlage === 'monat') {
@@ -847,6 +851,25 @@ function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
     spielstaette: text(e.spielstaette),
     leer: e.leer === 'ueberspringen' ? 'ueberspringen' : 'hinweis',
   };
+}
+
+/** View of a Zabbix slide; a „Statistik“ without valid items falls back to the overview. */
+function zabbixAnsicht(
+  e: Record<string, unknown>,
+): Pick<ZabbixFolie, 'ansicht' | 'items' | 'zeitraum'> {
+  const items = Array.isArray(e.items)
+    ? [
+        ...new Set(
+          e.items.filter((x): x is string => typeof x === 'string' && /^[0-9]{1,20}$/.test(x)),
+        ),
+      ].slice(0, ZABBIX_ITEMS_MAX)
+    : [];
+  const zeitraum = (ZABBIX_ZEITRAEUME as readonly unknown[]).includes(e.zeitraum)
+    ? (e.zeitraum as ZabbixZeitraum)
+    : '24h';
+  return e.ansicht === 'statistik' && items.length > 0
+    ? { ansicht: 'statistik', items, zeitraum }
+    : { ansicht: 'uebersicht' };
 }
 
 /** Strings of a stored list setting (venues, divisions); invalid entries dropped. */

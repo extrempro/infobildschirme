@@ -14,7 +14,7 @@ import { dateiAntwort } from './datei-antwort.ts';
 import { mitInhaltsKontext, mitKontext, requireRight, type Angemeldet } from './guard.ts';
 import { dateiPfad, medienPfad } from './medien/ablage.ts';
 import { playerWebPfad, type Format } from './vorschau.ts';
-import { liveFuer, zabbixQuellenIm } from './live-daten.ts';
+import { liveFuer } from './live-daten.ts';
 
 /** The frame may only sit in pages of this server; the UI needs nothing from elsewhere. */
 const KOPF = {
@@ -155,7 +155,7 @@ export async function vorschauGet(
   if (pfad === 'api/live') {
     const live = await imKontext(zugang, a, async (c) => {
       const m = await quelle(c, params.id, format);
-      return m ? liveFuer(c, zabbixQuellenIm(m)) : null;
+      return m ? liveFuer(c, m) : null;
     });
     if (!live) error(404, 'Nicht gefunden.');
     return json(live, { headers: { ...KOPF, 'Cache-Control': 'no-store' } });

@@ -170,3 +170,154 @@ export async function standHolen(z: ZabbixZugang, holer?: Holer): Promise<Zabbix
     }));
   return { version: version.slice(0, 20), hosts: Number(hosts) || 0, probleme: zahl, top };
 }
+
+// ---------- „Statistik“ (0.114.0) ----------
+
+/** Most items in the catalog of one source. */
+export const KATALOG_MAX = 5000;
+
+/** One numeric item of the catalog (the editors choose from it; the token stays here). */
+export interface KatalogItem {
+  itemid: string;
+  host: string;
+  name: string;
+  schluessel: string;
+  einheit: string;
+  /** 0 = float, 3 = unsigned integer */
+  wertart: 0 | 3;
+}
+
+/** Numeric items of monitored hosts, sorted by host and name, at most KATALOG_MAX. */
+export async function katalogHolen(z: ZabbixZugang, holer?: Holer): Promise<KatalogItem[]> {
+  const items = await rufen<
+    {
+      itemid?: string;
+      name?: string;
+      name_resolved?: string;
+      key_?: string;
+      units?: string;
+      value_type?: string;
+      hosts?: { name?: string }[];
+    }[]
+  >(
+    z,
+    'item.get',
+    {
+      output: ['itemid', 'name', 'name_resolved', 'key_', 'units', 'value_type'],
+      selectHosts: ['name'],
+      monitored: true,
+      filter: { value_type: [0, 3], status: 0 },
+      sortfield: 'name',
+      limit: KATALOG_MAX,
+    },
+    { holer },
+  );
+  return (Array.isArray(items) ? items : [])
+    .filter(
+      (i) => /^[0-9]{1,20}$/.test(String(i.itemid)) && ['0', '3'].includes(String(i.value_type)),
+    )
+    .map((i) => ({
+      itemid: String(i.itemid),
+      host: text(i.hosts?.[0]?.name, 120),
+      name: text(i.name_resolved || i.name, 200) || String(i.itemid),
+      schluessel: text(i.key_, 255),
+      einheit: text(i.units, 20),
+      wertart: (String(i.value_type) === '3' ? 3 : 0) as 0 | 3,
+    }))
+    .sort((a, b) => a.host.localeCompare(b.host, 'de') || a.name.localeCompare(b.name, 'de'))
+    .slice(0, KATALOG_MAX);
+}
+
+export type Zeitraum = '6h' | '24h' | '7d';
+const DAUER_S: Record<Zeitraum, number> = { '6h': 6 * 3600, '24h': 24 * 3600, '7d': 7 * 86400 };
+/** Points of one series after averaging (at most 120 in the database). */
+export const PUNKTE = 96;
+
+/** Averages raw values into PUNKTE equal buckets from `von` to `bis`; empty buckets drop out. */
+export function verdichten(
+  werte: [number, number][],
+  von: number,
+  bis: number,
+  n = PUNKTE,
+): [number, number][] {
+  const breite = (bis - von) / n;
+  const summe = new Array<number>(n).fill(0);
+  const zahl = new Array<number>(n).fill(0);
+  for (const [t, v] of werte) {
+    if (!Number.isFinite(v) || t < von || t > bis) continue;
+    const i = Math.min(n - 1, Math.floor((t - von) / breite));
+    summe[i]! += v;
+    zahl[i]! += 1;
+  }
+  const punkte: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    if (zahl[i]! > 0) {
+      const mitte = Math.round(von + (i + 0.5) * breite);
+      punkte.push([mitte, Math.round((summe[i]! / zahl[i]!) * 1000) / 1000]);
+    }
+  }
+  return punkte;
+}
+
+/**
+ * Series of the given items for a period: history for 6 and 24 hours, trends (hourly averages)
+ * for 7 days, averaged to PUNKTE points. Returns itemid → points.
+ */
+export async function reihenHolen(
+  z: ZabbixZugang,
+  items: { itemid: string; wertart: 0 | 3 }[],
+  zeitraum: Zeitraum,
+  o: { holer?: Holer; jetzt?: number } = {},
+): Promise<Map<string, [number, number][]>> {
+  const bis = Math.floor((o.jetzt ?? Date.now()) / 1000);
+  const von = bis - DAUER_S[zeitraum];
+  const roh = new Map<string, [number, number][]>(items.map((i) => [i.itemid, []]));
+  const merken = (zeilen: unknown, feld: 'value' | 'value_avg') => {
+    for (const r of Array.isArray(zeilen) ? zeilen : []) {
+      const z = r as Record<string, unknown>;
+      const liste = roh.get(String(z.itemid));
+      const t = Number(z.clock);
+      const v = Number(z[feld]);
+      if (liste && Number.isFinite(t) && Number.isFinite(v)) liste.push([t, v]);
+    }
+  };
+  if (zeitraum === '7d') {
+    merken(
+      await rufen(
+        z,
+        'trend.get',
+        {
+          output: ['itemid', 'clock', 'value_avg'],
+          itemids: items.map((i) => i.itemid),
+          time_from: von,
+          time_till: bis,
+        },
+        { holer: o.holer },
+      ),
+      'value_avg',
+    );
+  } else {
+    for (const art of [0, 3] as const) {
+      const ids = items.filter((i) => i.wertart === art).map((i) => i.itemid);
+      if (ids.length === 0) continue;
+      merken(
+        await rufen(
+          z,
+          'history.get',
+          {
+            output: ['itemid', 'clock', 'value'],
+            history: art,
+            itemids: ids,
+            time_from: von,
+            time_till: bis,
+            sortfield: 'clock',
+            sortorder: 'ASC',
+          },
+          { holer: o.holer },
+        ),
+        'value',
+      );
+    }
+  }
+  return new Map([...roh].map(([id, w]) => [id, verdichten(w, von, bis)]));
+}

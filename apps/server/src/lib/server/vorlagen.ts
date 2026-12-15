@@ -1,6 +1,7 @@
 // Settings of the template slides (spec 7.4): what the editors choose in the admin UI.
 // Checked here from the form; stored as JSON in folien.einstellungen and turned into the
 // manifest slide by the manifest builder.
+import { ZABBIX_ITEMS_MAX, ZABBIX_ZEITRAEUME } from '@infobildschirme/manifest';
 import { z } from 'zod';
 
 /** „Alle“ kommenden Termine: so viele passen, dann „+N“ (manifest TERMINE_MAX). */
@@ -95,30 +96,63 @@ export const monatSchema = z.object({
  * (inhalte/playlists/[id]/zabbix), not among the programme templates.
  */
 export const ZABBIX_VORLAGE = 'Zabbix-Übersicht';
+/** „Statistik“ (0.114.0): history of up to four values as lines. */
+export const ZABBIX_STATISTIK = 'Zabbix-Statistik';
+export const ZABBIX_NAMEN = { uebersicht: ZABBIX_VORLAGE, statistik: ZABBIX_STATISTIK } as const;
 
-export const zabbixSchema = z.object({
-  vorlage: z.literal('zabbix'),
-  quelle: z.uuid('Wähle eine Datenquelle.'),
-  ansicht: z.literal('uebersicht'),
-  titel: optionalText(120, 'Der eigene Titel'),
-});
+export const zabbixSchema = z.discriminatedUnion('ansicht', [
+  z.object({
+    vorlage: z.literal('zabbix'),
+    quelle: z.uuid('Wähle eine Datenquelle.'),
+    ansicht: z.literal('uebersicht'),
+    titel: optionalText(120, 'Der eigene Titel'),
+  }),
+  z.object({
+    vorlage: z.literal('zabbix'),
+    quelle: z.uuid('Wähle eine Datenquelle.'),
+    ansicht: z.literal('statistik'),
+    titel: optionalText(120, 'Der eigene Titel'),
+    items: z
+      .array(z.string().regex(/^[0-9]{1,20}$/, 'Unbekannter Wert.'))
+      .transform((l) => [...new Set(l)])
+      .pipe(
+        z
+          .array(z.string())
+          .min(1, 'Wähle mindestens einen Wert.')
+          .max(ZABBIX_ITEMS_MAX, `Höchstens ${ZABBIX_ITEMS_MAX} Werte.`),
+      ),
+    zeitraum: z.enum(ZABBIX_ZEITRAEUME, 'Wähle einen Zeitraum.'),
+  }),
+]);
+export type ZabbixEinstellungen = z.infer<typeof zabbixSchema>;
 
-export const vorlageSchema = z.discriminatedUnion('vorlage', [
-  fokusSchema,
-  auswahlSchema,
-  monatSchema,
+export const vorlageSchema = z.union([
+  z.discriminatedUnion('vorlage', [fokusSchema, auswahlSchema, monatSchema]),
   zabbixSchema,
 ]);
 export type VorlageEinstellungen = z.infer<typeof vorlageSchema>;
 
 /** Reads the settings of a Zabbix slide from its form. */
-export function zabbixAusFormular(form: FormData): z.infer<typeof zabbixSchema> {
-  return zabbixSchema.parse({
+export function zabbixAusFormular(form: FormData): ZabbixEinstellungen {
+  const ansicht = form.get('ansicht') === 'statistik' ? 'statistik' : 'uebersicht';
+  const grund = {
     vorlage: 'zabbix',
     quelle: String(form.get('quelle') ?? ''),
-    ansicht: 'uebersicht',
     titel: String(form.get('titel') ?? ''),
-  });
+  };
+  return zabbixSchema.parse(
+    ansicht === 'statistik'
+      ? {
+          ...grund,
+          ansicht,
+          items: form
+            .getAll('item')
+            .map(String)
+            .filter((x) => x !== ''),
+          zeitraum: String(form.get('zeitraum') ?? ''),
+        }
+      : { ...grund, ansicht },
+  );
 }
 
 /** Reads the settings from the form of the template page. */

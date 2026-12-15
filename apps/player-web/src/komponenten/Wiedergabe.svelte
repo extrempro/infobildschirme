@@ -14,6 +14,7 @@
   import Heute from './vorlagen/Heute.svelte';
   import Monat from './vorlagen/Monat.svelte';
   import Zabbix from './vorlagen/Zabbix.svelte';
+  import ZabbixStatistik from './vorlagen/ZabbixStatistik.svelte';
   import Seite from './seite/Seite.svelte';
   import Fussleiste from './Fussleiste.svelte';
   import { folienBezug } from '../lib/fussleiste.ts';
@@ -306,6 +307,8 @@
             />
           {:else if v?.art === 'hinweis'}
             <Hinweis folie={v.d} {hoch} />
+          {:else if v?.art === 'zabbix' && v.d.ansicht === 'statistik'}
+            <ZabbixStatistik folie={v.d} {hoch} zeitzone={zone} />
           {:else if v?.art === 'zabbix'}
             <Zabbix folie={v.d} {hoch} zeitzone={zone} />
           {:else if v?.art === 'heute' && v.d}
