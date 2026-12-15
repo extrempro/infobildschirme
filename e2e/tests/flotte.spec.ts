@@ -103,6 +103,7 @@ test.describe('Flotte & Diagnose', () => {
       'Laufzeit',
       'Uhr',
       'Bildschirm-Signal',
+      'Display-Steuerung',
       'Temperatur',
       'Speicher',
       'Arbeitsspeicher',
@@ -226,6 +227,14 @@ test.describe('Flotte & Diagnose', () => {
     await page.reload();
     await expect(
       ereignisse.getByRole('row').filter({ hasText: '„Selbsttest“ gesendet' }),
+    ).toBeVisible();
+
+    // Display check (0.105.0): command, and the row in „System“ before any result
+    await page.getByRole('button', { name: 'Display prüfen' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
+    await page.reload();
+    await expect(
+      ereignisse.getByRole('row').filter({ hasText: '„Display prüfen“ gesendet' }),
     ).toBeVisible();
 
     // Test pattern from the diagnosis; display on/off only with HDMI-CEC (not reported here).

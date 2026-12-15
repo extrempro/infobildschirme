@@ -15,7 +15,14 @@
   import { BILD_TEXT, START_GRUND } from '#lib/diagnose-text.ts';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
-  import { ramText, signalGuete, speicherText, UNBEKANNT, versionAelter } from '#lib/diagnose.ts';
+  import {
+    ramText,
+    signalGuete,
+    speicherText,
+    steuerungZeile,
+    UNBEKANNT,
+    versionAelter,
+  } from '#lib/diagnose.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -331,6 +338,7 @@
                 m: 'Strom, Kabel und Eingang am Bildschirm prüfen. Bis es wieder da ist, startet der Player die Anzeige nicht neu.',
                 ton: 'warn',
               },
+        steuerungZeile(z.display.steuerung),
         { k: 'Anzeige', v: data.system.montage, m: data.system.aufloesung },
       ])}
       {@render abschnitt('Hardware jetzt', [
@@ -843,6 +851,9 @@
           <button class="sg-btn sg-btn--secondary" name="befehl" value="selbsttest">
             <Icon fuer="Selbsttest" />Selbsttest
           </button>
+          <button class="sg-btn sg-btn--secondary" name="befehl" value="display_pruefen">
+            <Icon fuer="Display prüfen" />Display prüfen
+          </button>
           <button class="sg-btn sg-btn--secondary" name="befehl" value="identifizieren">
             <Icon fuer="Identifizieren" />Identifizieren
           </button>
@@ -884,13 +895,27 @@
           </Bestaetigen>
         </div>
         <p class="sg-meta">
-          Der Selbsttest prüft DNS, Uhr, Speicher, Bildschirm-Signal, Zertifikat und Inhalte. Jede
-          Aktion steht mit Person und Zeit im Protokoll.
+          Der Selbsttest prüft DNS, Uhr, Speicher, Bildschirm-Signal, Zertifikat und Inhalte.
+          „Display prüfen“ stellt fest, ob der Player das Display über RS232 (Samsung MDC) oder
+          HDMI-CEC steuern kann; das macht er sonst nur einmal nach dem Start. Jede Aktion steht mit
+          Person und Zeit im Protokoll.
           {#if !z.display.steuerbar}
             Display aus/an gibt es nur mit HDMI-CEC am Gerät.{/if}
         </p>
       {:else}
         <p class="sg-meta">Kein aktives Gerät.</p>
+      {/if}
+      {#if data.displayPruefung?.punkte}
+        <h3>Letzte Display-Prüfung · {datumZeit(data.displayPruefung.zeit)}</h3>
+        <ul class="pruefungen">
+          {#each data.displayPruefung.punkte as p, i (i)}
+            <li class:fehler={!p.ok}>
+              <Icon name={p.ok ? 'check' : 'x'} /><span class="vh">
+                {p.ok ? 'Bestanden:' : 'Fehlgeschlagen:'}
+              </span>{p.text}
+            </li>
+          {/each}
+        </ul>
       {/if}
       {#if data.selbsttest?.punkte}
         <h3>Letzter Selbsttest · {datumZeit(data.selbsttest.zeit)}</h3>

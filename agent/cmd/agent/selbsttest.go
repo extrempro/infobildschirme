@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/extrempro/infobildschirme/agent/internal/anzeige"
 	"github.com/extrempro/infobildschirme/agent/internal/config"
 	"github.com/extrempro/infobildschirme/agent/internal/erneuerung"
 	"github.com/extrempro/infobildschirme/agent/internal/hdmi"
@@ -24,7 +25,7 @@ type pruefung struct {
 // selbsttest checks what most often explains a dark screen (diagnosis):
 // name resolution of the server, time sync, free storage, HDMI signal, certificate and
 // contents. The answer is one line for the command result (at most 300 characters).
-func selbsttest(ctx context.Context, cfg *config.Config, r metrics.Reader, zertifikat string, inhalte bool) (bool, string) {
+func selbsttest(ctx context.Context, cfg *config.Config, r metrics.Reader, zertifikat string, inhalte bool, display *anzeige.Ergebnis) (bool, string) {
 	var p []pruefung
 	if u, err := url.Parse(cfg.ServerURL); err == nil && u.Hostname() != "" {
 		c, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -46,6 +47,15 @@ func selbsttest(ctx context.Context, cfg *config.Config, r metrics.Reader, zerti
 		p = append(p, pruefung{tage > 14, fmt.Sprintf("Zertifikat noch %d Tage", tage)})
 	}
 	p = append(p, pruefung{inhalte, map[bool]string{true: "Inhalte vorhanden", false: "Keine Inhalte"}[inhalte]})
+	// Display control from the last „Display prüfen“: only when there is one – a player
+	// without RS232 or CEC is no fault.
+	if display != nil && display.Ok() {
+		art := "CEC"
+		if display.MDC.Antwortet {
+			art = "RS232 (MDC)"
+		}
+		p = append(p, pruefung{true, "Display steuerbar per " + art})
+	}
 	alle := true
 	teile := make([]string, 0, len(p))
 	for _, x := range p {

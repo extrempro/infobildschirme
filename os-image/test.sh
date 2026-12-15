@@ -926,4 +926,7 @@ fi
 # Bootmenü: eigene Schlüssel im Setup-Modus eintragen
 enthaelt "$quelle/dateien/efi/loader/loader.conf" "secure-boot-enroll force"
 
+# Display-Steuerung: der Agent darf an serielle Schnittstellen (MDC) und CEC
+enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "SupplementaryGroups=dialout video"
+
 echo "os-image/test.sh: alles in Ordnung"

@@ -116,6 +116,8 @@ type Control struct {
 	BeforeReboot func()
 	// Prozesse lists the programs using the most memory and CPU; may be nil.
 	Prozesse func() (bool, string)
+	// DisplayPruefen finds out how the display can be controlled (package anzeige); may be nil.
+	DisplayPruefen func() (bool, string)
 
 	mu            sync.Mutex
 	zustand       string
@@ -364,6 +366,11 @@ func (c *Control) Execute(id, befehl string) (ok bool, meldung string) {
 			return false, "Selbsttest ist auf diesem Gerät nicht eingerichtet"
 		}
 		return c.Selbsttest()
+	case "display_pruefen":
+		if c.DisplayPruefen == nil {
+			return false, "Display prüfen ist auf diesem Gerät nicht eingerichtet"
+		}
+		return c.DisplayPruefen()
 	case "prozesse":
 		if c.Prozesse == nil {
 			return false, "Prozessliste ist auf diesem Gerät nicht eingerichtet"

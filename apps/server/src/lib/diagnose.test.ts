@@ -3,6 +3,7 @@ import {
   imageVersion,
   mittelMax,
   prozessZeilen,
+  steuerungZeile,
   ramText,
   selbsttestPunkte,
   signalGuete,
@@ -61,5 +62,49 @@ describe('Diagnose-Hilfen', () => {
     ]);
     expect(prozessZeilen('Unbekannter Befehl')).toBeNull();
     expect(prozessZeilen(null)).toBeNull();
+  });
+});
+
+describe('Display-Steuerung (0.105.0)', () => {
+  const geprueft = '2026-12-15T09:00:00Z';
+  it('MDC mit Modell, Zustand, Eingang und Temperatur', () => {
+    expect(
+      steuerungZeile({
+        art: 'mdc',
+        modell: 'QM43C',
+        an: true,
+        eingang: 'HDMI 1',
+        temperaturC: 41,
+        geprueft,
+      }),
+    ).toEqual({
+      k: 'Display-Steuerung',
+      v: 'RS232 (Samsung MDC)',
+      m: 'QM43C · an · Eingang HDMI 1 · 41 °C · geprüft 15.12., 10:00',
+      ton: 'ok',
+    });
+  });
+  it('CEC im Standby, keine Steuerung, nicht geprüft', () => {
+    expect(
+      steuerungZeile({
+        art: 'cec',
+        modell: null,
+        an: false,
+        eingang: null,
+        temperaturC: null,
+        geprueft,
+      }).m,
+    ).toBe('im Standby · geprüft 15.12., 10:00');
+    expect(
+      steuerungZeile({
+        art: 'keine',
+        modell: null,
+        an: null,
+        eingang: null,
+        temperaturC: null,
+        geprueft,
+      }).v,
+    ).toBe('Keine');
+    expect(steuerungZeile(null).ton).toBe('fehlt');
   });
 });

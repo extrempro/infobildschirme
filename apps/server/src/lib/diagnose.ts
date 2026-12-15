@@ -92,3 +92,47 @@ export function prozessZeilen(meldung: string | null): ProzessZeile[] | null {
   }
   return zeilen.length ? zeilen : null;
 }
+
+/** How the display can be controlled (heartbeat display.steuerung, agent 0.105.0). */
+export interface Steuerung {
+  art: 'mdc' | 'cec' | 'keine';
+  modell: string | null;
+  an: boolean | null;
+  eingang: string | null;
+  temperaturC: number | null;
+  geprueft: string;
+}
+
+/** Row „Display-Steuerung“ of the diagnosis (System). */
+export function steuerungZeile(s: Steuerung | null): {
+  k: string;
+  v: string;
+  m: string;
+  ton: string;
+} {
+  const k = 'Display-Steuerung';
+  if (!s)
+    return { k, v: 'noch nicht geprüft', m: 'mit „Display prüfen“ feststellen', ton: 'fehlt' };
+  const zeit = new Intl.DateTimeFormat('de-DE', {
+    day: 'numeric',
+    month: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Europe/Berlin',
+  }).format(new Date(s.geprueft));
+  if (s.art === 'keine') {
+    return { k, v: 'Keine', m: `weder RS232 (MDC) noch CEC · geprüft ${zeit}`, ton: '' };
+  }
+  const teile = [
+    s.modell,
+    s.an === null ? null : s.an ? 'an' : s.art === 'cec' ? 'im Standby' : 'aus',
+    s.eingang ? `Eingang ${s.eingang}` : null,
+    s.temperaturC === null ? null : `${s.temperaturC} °C`,
+  ].filter(Boolean);
+  return {
+    k,
+    v: s.art === 'mdc' ? 'RS232 (Samsung MDC)' : 'HDMI-CEC',
+    m: [...teile, `geprüft ${zeit}`].join(' · '),
+    ton: 'ok',
+  };
+}

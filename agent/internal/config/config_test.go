@@ -115,3 +115,25 @@ func TestLoadWLAN(t *testing.T) {
 		}
 	}
 }
+
+func TestMDCPort(t *testing.T) {
+	basis := map[string]string{"INFOBILDSCHIRME_SERVER_URL": "https://signage.example.com"}
+	get := func(extra map[string]string) func(string) string {
+		return func(k string) string {
+			if v, ok := extra[k]; ok {
+				return v
+			}
+			return basis[k]
+		}
+	}
+	c, err := Load(get(map[string]string{"INFOBILDSCHIRME_MDC_PORT": "/dev/ttyS0"}))
+	if err != nil || c.MDCPort != "/dev/ttyS0" {
+		t.Fatalf("%v %v", c, err)
+	}
+	if _, err := Load(get(map[string]string{"INFOBILDSCHIRME_MDC_PORT": "/dev/ttyS0;reboot"})); err == nil {
+		t.Fatal("ungültige Schnittstelle angenommen")
+	}
+	if c, _ := Load(get(nil)); c.MDCPort != "" {
+		t.Fatal("ohne Angabe: Suche")
+	}
+}

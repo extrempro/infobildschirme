@@ -12,6 +12,7 @@ Die Diagnose eines Players erreichst du über die Flotte oder die Seite des Bild
 ## Reiter System
 - **Gerät:** Image- und Agent-Version, letzter Start mit Grund (Neustart durch die IT, normal, unerwartet – Absturz oder Stromausfall –, nach Update, Watchdog).
 - **Hardware jetzt:** Temperatur, Drosselung durch Hitze, Speicher absolut und in Prozent, Arbeitsspeicher, CPU-Last, SSD-Zustand, Bildschirm-Signal (HDMI mit Modell und Auflösung), Uhr.
+- **Display-Steuerung:** wie der Player das Display steuern kann – **RS232 (Samsung MDC)** mit Modell, an/aus, Eingang und Temperatur des Displays, **HDMI-CEC** mit an/Standby, oder **Keine**. Der Player prüft das einmal nach dem Start; danach nur, wenn du „Display prüfen“ wählst.
 - **Größte Programme:** „Prozesse anzeigen“ listet die fünf größten nach Speicher und CPU. Bei Dauerlast über 90 % misst der Player selbst.
 - **Verlauf:** 24 Stunden oder 7 Tage; Lücken „keine Meldung“ schraffiert.
 
@@ -31,7 +32,8 @@ Die Diagnose eines Players erreichst du über die Flotte oder die Seite des Bild
 
 ## Fernaktionen
 - **Neuen Screenshot anfordern** – was der Bildschirm wirklich zeigt.
-- **Selbsttest** – DNS, Zeitabgleich, freier Speicher, HDMI, Zertifikat, Inhalte als ✓/✗.
+- **Selbsttest** – DNS, Zeitabgleich, freier Speicher, HDMI, Zertifikat, Inhalte als ✓/✗; mit Display-Steuerung auch „Display steuerbar per …“.
+- **Display prüfen** – sucht erneut nach einem Samsung-Display am seriellen Kabel (RS232) und fragt per HDMI-CEC. Das Ergebnis steht unter „Letzte Display-Prüfung“, z. B. „✓ Display per RS232 (MDC) an ttyS0: QM43C, an, Eingang HDMI 1“ oder „✗ Kein Display per RS232 – Kabel und „RS232C IN“ am Display prüfen“. Antwortet ein Display per CEC nicht, am Display „Anynet+ (HDMI-CEC)“ einschalten.
 - **Identifizieren**, **Testbild** – am Display prüfen.
 - **Seite neu laden** – Oberfläche neu, Gerät bleibt an. Erster Versuch bei hängendem Bild.
 - **Player neu starten** – mit Bestätigung.

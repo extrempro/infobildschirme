@@ -110,6 +110,7 @@ const REGELN: [RegExp, IconName][] = [
   [/aufklappen/, 'arrowright'],
   [/zuklappen/, 'arrowdown'],
   [/notfall/, 'alert'],
+  [/display prüfen/, 'activity'],
   [/ausschalten|display an|display aus/, 'power'],
   [/sperren/, 'lock'],
   [/einspielen/, 'download'],

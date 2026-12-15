@@ -28,6 +28,7 @@ export const BEFEHLE = [
   'display_an',
   'update_jetzt',
   'prozesse',
+  'display_pruefen',
 ] as const;
 export type Befehl = (typeof BEFEHLE)[number];
 /** Commands at the screen page (control right); screenshot and logs only in the diagnosis (IT). */
@@ -100,7 +101,30 @@ const messwerteSchema = z
       })
       .strict()
       .optional(),
-    display: z.object({ steuerbar: z.boolean(), aus: z.boolean() }).strict().optional(),
+    display: z
+      .object({
+        steuerbar: z.boolean(),
+        aus: z.boolean(),
+        // how the display can be controlled, from „Display prüfen“ (0.105.0)
+        steuerung: z
+          .strictObject({
+            art: z.enum(['mdc', 'cec', 'keine']),
+            modell: z
+              .string()
+              .regex(/^[A-Za-z0-9 ._-]{1,40}$/)
+              .optional(),
+            an: z.boolean().optional(),
+            eingang: z
+              .string()
+              .regex(/^[A-Za-z0-9 ]{1,20}$/)
+              .optional(),
+            temperatur_c: z.number().int().min(-60).max(125).optional(),
+            geprueft: z.iso.datetime({ offset: true }),
+          })
+          .optional(),
+      })
+      .strict()
+      .optional(),
     // why and when it started, its clock, the HDMI output
     start: z
       .strictObject({

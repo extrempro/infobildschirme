@@ -372,3 +372,18 @@ describe('Anmeldung an der Notfall-Konsole im Protokoll (Migration 0060)', () =>
     expect(await zaehlen()).toEqual(['2026-12-04T09:00:00Z', '2026-12-04T10:30:00Z']);
   });
 });
+
+describe('Display prüfen (Migration 0061)', () => {
+  it('erlaubt den Befehl „display_pruefen“, Unbekanntes nicht', async () => {
+    await expect(
+      db.owner.query("INSERT INTO befehle (bildschirm_id, art) VALUES ($1, 'display_pruefen')", [
+        bildschirm,
+      ]),
+    ).resolves.toBeTruthy();
+    await expect(
+      db.owner.query("INSERT INTO befehle (bildschirm_id, art) VALUES ($1, 'display_lan')", [
+        bildschirm,
+      ]),
+    ).rejects.toThrow(/befehle_art_check/);
+  });
+});
