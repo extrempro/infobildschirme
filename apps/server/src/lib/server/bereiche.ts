@@ -45,6 +45,11 @@ export const FUNKTION_TEXT: Record<Funktion, { name: string; text: string; grupp
     text: 'Alle Vorstellungen bis Monatsende.',
     gruppe: 'Spielplan',
   },
+  notfall: {
+    name: 'Notfall',
+    text: 'Knopf „Notfall“ für die IT und die Rolle „Notfall auslösen“: vollflächige Einblendung auf allen oder ausgewählten Bildschirmen.',
+    gruppe: 'Sicherheit',
+  },
 };
 
 export interface BereichZeile {
@@ -106,6 +111,9 @@ export async function inBenutzung(
     `SELECT count(*)::int AS n FROM bildschirme
       WHERE bereich_id = $1 AND wegweiser_id IS NOT NULL AND ausgemustert_am IS NULL`,
   );
+  const notfall = await zahl(
+    `SELECT count(*)::int AS n FROM notfaelle WHERE bereich_id = $1 AND beendet_am IS NULL`,
+  );
   const kampagnen = await zahl(
     `SELECT count(*)::int AS n FROM kampagnen WHERE bereich_id = $1 AND status = 'veroeffentlicht'`,
   );
@@ -116,6 +124,12 @@ export async function inBenutzung(
     fokus: fokus ? { anzahl: fokus, text: folienText(fokus, 'Fokus') } : null,
     auswahl: auswahl ? { anzahl: auswahl, text: folienText(auswahl, 'Auswahl') } : null,
     monat: monat ? { anzahl: monat, text: folienText(monat, 'Monatsplan') } : null,
+    notfall: notfall
+      ? {
+          anzahl: notfall,
+          text: notfall === 1 ? 'Ein Notfall läuft gerade' : `${notfall} Notfälle laufen gerade`,
+        }
+      : null,
     hinweise: hinweise
       ? {
           anzahl: hinweise,
@@ -226,6 +240,17 @@ export async function updateBereich(
   );
   if (doppelt.rowCount) throw new BereichFehler(`Den Namen „${eingabe.name}“ gibt es schon.`);
   const neu = sortiert(eingabe.funktionen);
+  if (alt.funktionen.includes('notfall') && !neu.includes('notfall')) {
+    const laeuft = await c.query(
+      'SELECT 1 FROM notfaelle WHERE bereich_id = $1 AND beendet_am IS NULL',
+      [id],
+    );
+    if (laeuft.rowCount) {
+      throw new BereichFehler(
+        'In diesem Bereich läuft ein Notfall. Beende ihn zuerst, dann kannst du den Notfall ausschalten.',
+      );
+    }
+  }
   await c.query('UPDATE bereiche SET name = $2, beschreibung = $3, funktionen = $4 WHERE id = $1', [
     id,
     eingabe.name,

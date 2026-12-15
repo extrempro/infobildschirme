@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.111.0] – 2026-12-15
+
+### Neu
+
+- **Notfall je Bereich ein- und ausschalten:** neue Funktion „Notfall“ unter Verwaltung › Bereiche. Ohne sie gibt es für den Bereich keinen Notfall-Knopf und kein Auslösen. Ausschalten fragt immer nach und geht erst, wenn kein Notfall läuft. Bestehende Bereiche behalten den Notfall. Verwaltung › Notfall-Texte nennt Bereiche ohne Notfall.
+
 ## [0.110.0] – 2026-12-15
 
 ### Neu

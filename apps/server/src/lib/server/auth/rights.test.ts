@@ -5,6 +5,7 @@ import {
   darfSteuern,
   inhaltsBereiche,
   inhaltsKontext,
+  notfallBeendenBereiche,
   notfallBereiche,
   rolleText,
   bereicheMit,
@@ -141,16 +142,28 @@ describe('Inhalte', () => {
 });
 
 describe('Notfall', () => {
-  it('IT und Rolle Notfall dürfen; nur in ihren Bereichen', () => {
-    const it_ = computeAccess([r('verwaltung')], ALLE, null);
+  // Notfall is a function of the area (0.111.0)
+  const NA: Bereich = { ...A, funktionen: [...A.funktionen, 'notfall'] };
+  const NB: Bereich = { ...B, funktionen: ['notfall'] };
+  const MIT = [NA, NB, C];
+  it('IT und Rolle Notfall dürfen; nur in ihren Bereichen mit der Funktion', () => {
+    const it_ = computeAccess([r('verwaltung')], MIT, null);
     expect(darf(it_, 'notfall')).toBe(true);
-    expect(notfallBereiche(it_)).toEqual([A.id, B.id, C.id]);
-    const n = computeAccess([r('notfall', A.id), r('redaktion', B.id)], ALLE, null);
+    expect(notfallBereiche(it_)).toEqual([A.id, B.id]);
+    // ending also works where the function was switched off since
+    expect(notfallBeendenBereiche(it_)).toEqual([A.id, B.id, C.id]);
+    const n = computeAccess([r('notfall', A.id), r('redaktion', B.id)], MIT, null);
     expect(darf(n, 'notfall')).toBe(true);
     expect(notfallBereiche(n)).toEqual([A.id]);
-    const red = computeAccess([r('redaktion', A.id)], ALLE, null);
+    const red = computeAccess([r('redaktion', A.id)], MIT, null);
     expect(darf(red, 'notfall')).toBe(false);
     expect(notfallBereiche(red)).toEqual([]);
+  });
+  it('ohne die Funktion kein Notfall, auch nicht mit der Rolle', () => {
+    const n = computeAccess([r('notfall', C.id)], MIT, null);
+    expect(darf(n, 'notfall')).toBe(false);
+    expect(notfallBereiche(n)).toEqual([]);
+    expect(notfallBeendenBereiche(n)).toEqual([C.id]);
   });
 });
 

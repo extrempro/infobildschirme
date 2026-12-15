@@ -26,6 +26,16 @@
   Vorlagen für die Notfall-Meldung. Sie stehen beim Auslösen zuerst zur Wahl; eigener Text ist
   zusätzlich möglich. Texte mit Brandschutz und Sicherheitsbeauftragten abstimmen.
 </p>
+{#if data.ohneNotfall.length > 0}
+  <div class="sg-notice sg-notice--warn abstand" role="status">
+    <span>
+      Notfall ausgeschaltet in:
+      {#each data.ohneNotfall as b, i (b.id)}{#if i > 0},
+        {/if}<a href={`/verwaltung/bereiche/${b.id}`}>{b.name}</a>{/each}. Dort kann niemand einen
+      Notfall auslösen. Einschalten unter Verwaltung › Bereiche.
+    </span>
+  </div>
+{/if}
 
 <section class="karte" aria-labelledby="neu-titel">
   <h2 id="neu-titel">Text anlegen</h2>

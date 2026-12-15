@@ -10,6 +10,8 @@ import {
   NotfallFehler,
   textAnlegen,
 } from '../../src/lib/server/notfall.ts';
+import { BereichFehler, inBenutzung, updateBereich } from '../../src/lib/server/bereiche.ts';
+import type { Funktion } from '../../src/lib/server/auth/rights.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
 let db: TestDb;
@@ -114,5 +116,41 @@ describe('Notfall', () => {
     expect(typeof log.rows[1]!.details.dauer_minuten).toBe('number');
     const nachher = await bestandLaden(db.jobsPool);
     expect(nachher.notfaelle).toEqual([]);
+  });
+});
+
+describe('Notfall als Funktion des Bereichs (Migration 0065)', () => {
+  it('ohne Funktion kein Auslösen; ausschalten erst nach dem Beenden', async () => {
+    const ziel = { bereichId: a, art: 'bereich' as const, id: null };
+    const r = await als([a], (c) => ausloesen(c, ziel, 'Bitte ruhig bleiben.', person, null));
+    const eingabe = (funktionen: Funktion[]) => ({
+      name: 'Öffentlich',
+      beschreibung: null,
+      funktionen,
+    });
+    const alt = (
+      await db.owner.query<{ funktionen: Funktion[] }>(
+        'SELECT funktionen FROM bereiche WHERE id = $1',
+        [a],
+      )
+    ).rows[0]!.funktionen;
+    expect(alt).toContain('notfall');
+    const ohne = alt.filter((f) => f !== 'notfall');
+    // while one runs: refused
+    await expect(
+      als([a], (c) => updateBereich(c, a, eingabe(ohne), person, null), true),
+    ).rejects.toThrow(BereichFehler);
+    await als([a], (c) => beenden(c, r.id, [a], person, null));
+    await als([a], (c) => updateBereich(c, a, eingabe(ohne), person, null), true);
+    // switched off: even a direct insert is refused by the database
+    await expect(
+      als([a], (c) => ausloesen(c, ziel, 'Bitte ruhig bleiben.', person, null)),
+    ).rejects.toThrow(/ausgeschaltet/);
+    const benutzt = await als([a], (c) => inBenutzung(c, a), true);
+    expect(benutzt.notfall).toBeNull();
+    await als([a], (c) => updateBereich(c, a, eingabe(alt), person, null), true);
+    const r2 = await als([a], (c) => ausloesen(c, ziel, 'Bitte ruhig bleiben.', person, null));
+    expect((await als([a], (c) => inBenutzung(c, a), true)).notfall).toMatchObject({ anzahl: 1 });
+    await als([a], (c) => beenden(c, r2.id, [a], person, null));
   });
 });
