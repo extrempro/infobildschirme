@@ -131,7 +131,21 @@ test.describe('Hinweise', () => {
       .getByRole('button', { name: 'Beenden' })
       .click();
     await toast(page, `„${titel}“ beendet.`);
-    await expect(zeile).toHaveCount(0);
+    try {
+      await expect(zeile).toHaveCount(0);
+    } catch (fehler) {
+      // Diagnosis for the CI (seen only there, desktop and tablet): is only the page stale,
+      // or does the server still list the note as running – and until when?
+      console.log('DIAGNOSE Uhr Test:', new Date().toISOString());
+      console.log('DIAGNOSE Zeile nach Beenden:', await zeile.allInnerTexts());
+      await page.reload();
+      console.log('DIAGNOSE nach Neuladen:', await zeile.count(), await zeile.allInnerTexts());
+      console.log(
+        'DIAGNOSE Abgelaufen:',
+        await page.getByTestId('abgelaufen').getByRole('listitem').allInnerTexts(),
+      );
+      throw fehler;
+    }
     await page.getByRole('heading', { level: 2, name: /^Abgelaufen/ }).click();
     const alt = page.getByTestId('abgelaufen').getByRole('listitem').filter({ hasText: titel });
     await expect(alt).toContainText('endete heute');
