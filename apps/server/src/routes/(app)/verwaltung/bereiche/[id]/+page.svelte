@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -49,7 +50,10 @@
 />
 <div class="kopf">
   <div>
-    <h1>{b.name}</h1>
+    <div class="mit-hilfe">
+      <h1>{b.name}</h1>
+      <Hilfe thema="verwaltung.bereiche" name="Bereich" />
+    </div>
     <p class="sg-meta">
       {b.kuerzel} · angelegt am {datum(b.erstellt_am)}{#if b.archiviert_am}&nbsp;· archiviert seit {datum(
           b.archiviert_am,

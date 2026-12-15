@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -39,7 +40,10 @@
   ]}
 />
 <div class="titelzeile">
-  <h1>{data.konto.anzeigename}</h1>
+  <div class="mit-hilfe">
+    <h1>{data.konto.anzeigename}</h1>
+    <Hilfe thema="verwaltung.benutzer" name="Konto" />
+  </div>
   {#if data.ansichtMoeglich}
     <a class="sg-btn sg-btn--secondary" href={`/verwaltung/ansicht?konto=${data.konto.id}`}>
       <Icon name="eye" />Ansicht als {data.konto.anzeigename}

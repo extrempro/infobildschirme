@@ -260,3 +260,22 @@ func TestSchaltenOhneWeg(t *testing.T) {
 		t.Fatal("nach Prüfung ohne Antwort weiter steuerbar")
 	}
 }
+
+func TestKurz(t *testing.T) {
+	mdcE := &Ergebnis{MDC: MDC{Antwortet: true}}
+	cecE := &Ergebnis{CEC: CEC{Antwortet: true}}
+	for _, c := range []struct {
+		e              *Ergebnis
+		steuerbar, aus bool
+		want           string
+	}{
+		{mdcE, true, true, "steuerbar per RS232, von der IT ausgeschaltet"},
+		{cecE, true, false, "steuerbar per HDMI-CEC"},
+		{nil, true, false, "steuerbar (noch nicht geprüft)"},
+		{&Ergebnis{}, false, false, "nicht steuerbar"},
+	} {
+		if got := Kurz(c.e, c.steuerbar, c.aus); got != c.want {
+			t.Errorf("%q statt %q", got, c.want)
+		}
+	}
+}

@@ -363,6 +363,10 @@ type Info struct {
 	Manifest string `json:"manifest,omitempty"`
 	// Drehung is the rotation of the picture the kiosk uses (degrees).
 	Drehung int `json:"drehung"`
+	// Geraet (manufacturer and model) and Display (how it is switched, off by the IT) – plain
+	// facts for people on site, no security state (0.109.0).
+	Geraet  string `json:"geraet,omitempty"`
+	Display string `json:"display,omitempty"`
 }
 
 // Info builds the panel content.

@@ -981,3 +981,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **RS232 zuerst, HDMI-CEC als Rückfall:** MDC bestätigt jeden Befehl (ACK), CEC oft nicht. Antwortet das Display über RS232 nicht (Kabel, belegter Anschluss), versucht der Agent CEC; erst wenn beides scheitert, meldet der Befehl einen Fehler.
 - **Gleicher Weg für die Abschaltzeit** wie für „Display aus/an“.
 - **Vor der ersten Prüfung** nach dem Start gilt der gemerkte Anschluss; eine Prüfung ohne Antwort über RS232 hebt ihn auf.
+
+## 2026-12 – Notfall-Konsole und Geräte-Info mit Display (0.109.0)
+
+- **Konsole fragt den Agent über einen Unix-Socket**, nicht über den lokalen HTTP-Server: den erreicht auch der Kiosk, und Schalten des Displays soll nur root vor Ort können. Der Socket hat `0600` und nimmt nur vier feste Befehle an.
+- **„Display aus“ nur als Test:** In der Konsole geht das Display mit der Konsole selbst aus. Deshalb gibt es kein dauerhaftes Aus im Menü, sondern „Schalten testen“ (10 s aus, dann an).
+- **Geräte-Info ohne Secure Boot:** Sie ist ohne Anmeldung vor Publikum sichtbar; der Sicherheitsstand bleibt in Diagnose und Notfall-Konsole.
+- **„i“ auch auf Unterseiten** zum Anlegen, Bearbeiten und Prüfen; nicht auf Konto, Handbuch und Großansicht. Eine Monitoring-Karte, an die man „Monitoring“ hängen könnte, gibt es in der Oberfläche nicht – das Thema bleibt im Handbuch.

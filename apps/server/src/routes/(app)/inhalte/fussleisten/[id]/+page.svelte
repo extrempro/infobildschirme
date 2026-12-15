@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import FussleisteFormular from '#lib/components/FussleisteFormular.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -35,7 +36,10 @@
   ]}
 />
 <div class="kopfzeile">
-  <h1>{data.leiste.name}</h1>
+  <div class="mit-hilfe">
+    <h1>{data.leiste.name}</h1>
+    <Hilfe thema="fussleisten.uebersicht" name="Fußleiste" />
+  </div>
   <div class="sg-titel-knoepfe">
     <form method="POST" action="?/kopieren" use:enhance data-ohne-schutz>
       <button class="sg-btn sg-btn--secondary"><Icon fuer="Kopieren" />Kopieren</button>

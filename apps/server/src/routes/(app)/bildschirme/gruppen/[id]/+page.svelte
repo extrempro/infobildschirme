@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Format from '#lib/components/Format.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -70,7 +71,10 @@
   ]}
 />
 <div class="kopfzeile">
-  <h1>{g.name}</h1>
+  <div class="mit-hilfe">
+    <h1>{g.name}</h1>
+    <Hilfe thema="bildschirme.gruppen" name="Gruppe" />
+  </div>
   <div class="sg-titel-knoepfe">
     <button
       type="button"

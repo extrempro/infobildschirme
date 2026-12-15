@@ -103,7 +103,7 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 | Anmeldung | Barrierefreie Authentifizierung (3.3.8) | ✅ | Firmenkonto ohne Eingabe; lokal mit `autocomplete` (`username`, `current-password`, `new-password`, `one-time-code`), Einfügen erlaubt, Passkey als Alternative zum Code; QR-Code mit Schlüssel als Text |
 | Meldungen | Toast (2.2.1, 4.1.3) | ✅ | `role="status"`, 6 s, pausiert bei Maus/Fokus, Schließen-Knopf „Meldung schließen“ (44 px), kein Fokuswechsel; Fehler sind Hinweise mit `role="alert"` |
 | Seitenwechsel | Ansage bei Navigation | ✅ | SvelteKit-Ansage; ihr Verstecken steht wegen der strikten CSP in `app.css` statt inline |
-| Hilfe | Hilfe an gleicher Stelle (3.2.6) | ❌ | Handbuch in der App folgt |
+| Hilfe | Hilfe an gleicher Stelle (3.2.6) | ✅ | „i“ neben der Seitenüberschrift an derselben Stelle; ab 0.109.0 auch auf allen Seiten zum Anlegen, Bearbeiten und Prüfen (Seiten, Playlists, Kampagnen mit Schritten, Hinweise, Vorlagen, Fußleisten, Wegweiser, Medium, Gruppe, Standort, Bereich, Konto) |
 | Lighthouse | Barrierefreiheit ≥ 95 | ❌ | Lighthouse CI noch nicht eingerichtet |
 
 

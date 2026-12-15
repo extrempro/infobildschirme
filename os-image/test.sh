@@ -820,6 +820,7 @@ menue_lauf() {
   printf '%b' "$1" | PATH="$w/bin:$PATH" INFOBILDSCHIRME_WARTUNG_ETC="$w/etc" INFOBILDSCHIRME_WARTUNG_STAND="$w/stand" \
     INFOBILDSCHIRME_WARTUNG_USB="$w/usb" INFOBILDSCHIRME_WARTUNG_LAUF="$w/lauf" INFOBILDSCHIRME_WARTUNG_SYS="$w/sys" \
     INFOBILDSCHIRME_WARTUNG_PROC="$w/proc" INFOBILDSCHIRME_WARTUNG_WARTEN=5 INFOBILDSCHIRME_WARTUNG_PAUSE=0 \
+    INFOBILDSCHIRME_WARTUNG_DISPLAY_PAUSE=0 \
     "$bash_echt" "$menue" > "$w/ausgabe" 2>&1 || fehler "Wartungsmenü endet mit Fehler: $(cat "$w/ausgabe")"
   touch "$w/aufrufe"
 }
@@ -842,6 +843,15 @@ enthaelt "$w/ausgabe" "51 °C"
 enthaelt "$w/ausgabe" "1 T. 2 Std. 3 Min."
 aufruf "infobildschirme-agent pruefen"
 aufruf "df -h --output=target,size,used,avail,pcent / /var"
+aufruf "infobildschirme-agent konsole stand"
+# D Display: prüfen, einschalten, Schalten testen nur nach Bestätigung
+menue_lauf 'D\n1\n\n2\n\n3\nn\n\n3\nj\n\n0\n0\n'
+aufruf "infobildschirme-agent konsole display-pruefen"
+aufruf "infobildschirme-agent konsole display-an"
+aufruf "infobildschirme-agent konsole display-aus"
+aufruf "logger -t infobildschirme-wartung -- Display-Schalten getestet"
+[ "$(grep -c 'konsole display-aus' "$w/aufrufe")" = 1 ] || fehler "Wartungsmenü: Schalten testen ohne Bestätigung"
+[ "$(grep -c 'konsole display-an' "$w/aufrufe")" = 2 ] || fehler "Wartungsmenü: Display nach dem Test nicht wieder an"
 # 3 Protokolle: VPN-Dienste aus vpn.env
 menue_lauf '3\n3\n\n4\n\n0\n0\n'
 aufruf "journalctl -b --no-pager -n 40 -u vpn.service"

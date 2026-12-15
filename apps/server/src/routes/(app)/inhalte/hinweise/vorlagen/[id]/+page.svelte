@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import HinweisVorlageFormular from '#lib/components/HinweisVorlageFormular.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import type { ActionData, PageData } from './$types';
@@ -19,7 +20,10 @@
     { text: data.vorlage.titel },
   ]}
 />
-<h1>Vorlage bearbeiten</h1>
+<div class="mit-hilfe">
+  <h1>Vorlage bearbeiten</h1>
+  <Hilfe thema="hinweise.vorlagen" name="Vorlage für Hinweise" />
+</div>
 {#if allgemein}
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{allgemein}</span></div>
 {/if}

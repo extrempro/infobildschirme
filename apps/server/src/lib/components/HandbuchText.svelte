@@ -8,6 +8,7 @@
 {#snippet zeile(teile: Inline[])}
   {#each teile as t, i (i)}
     {#if t.art === 'fett'}<strong>{t.text}</strong>
+    {:else if t.art === 'code'}<code>{t.text}</code>
     {:else if t.art === 'link'}<a href={t.href}>{t.text}</a>
     {:else}{t.text}{/if}
   {/each}
@@ -50,6 +51,13 @@
   }
   .handbuch-text :is(p, ol, ul) {
     margin: 0;
+  }
+  .handbuch-text code {
+    font-family: var(--font-mono);
+    background: var(--surface-subtle);
+    border-radius: var(--radius-sm);
+    padding: 0 0.25em;
+    overflow-wrap: anywhere;
   }
   .handbuch-text :is(ol, ul) {
     padding-left: 1.4em;

@@ -431,3 +431,23 @@ func (p *Pruefer) mdcSchalten(pfad string, id byte, an bool) error {
 	_, err = d.Frage(mdc.CmdStrom, wert)
 	return err
 }
+
+// Kurz is the display line of the info panel (Strg+Alt+I): how the player switches the
+// display and whether the IT switched it off.
+func Kurz(e *Ergebnis, steuerbar, aus bool) string {
+	var s string
+	switch {
+	case e != nil && e.MDC.Antwortet:
+		s = "steuerbar per RS232"
+	case e != nil && e.CEC.Antwortet:
+		s = "steuerbar per HDMI-CEC"
+	case steuerbar:
+		s = "steuerbar (noch nicht geprüft)"
+	default:
+		s = "nicht steuerbar"
+	}
+	if aus {
+		s += ", von der IT ausgeschaltet"
+	}
+	return s
+}

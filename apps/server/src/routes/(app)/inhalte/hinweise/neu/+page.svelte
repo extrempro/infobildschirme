@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import HinweisFormular from '#lib/components/HinweisFormular.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import type { ActionData, PageData } from './$types';
@@ -18,7 +19,10 @@
     { text: 'Hinweis schreiben' },
   ]}
 />
-<h1>Hinweis schreiben</h1>
+<div class="mit-hilfe">
+  <h1>Hinweis schreiben</h1>
+  <Hilfe thema="hinweise.schreiben" name="Neuer Hinweis" />
+</div>
 {#if data.vorlage}
   <p class="einleitung">Aus der Vorlage „{data.vorlage}“ – du kannst alles noch ändern.</p>
 {/if}

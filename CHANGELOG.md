@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.109.0] – 2026-12-15
+
+### Neu
+
+- **Notfall-Konsole:** Neuer Punkt `D` Display – prüfen, einschalten und Schalten testen (10 Sekunden aus, dann wieder an). „Zustand anzeigen“ nennt zusätzlich Gerät mit BIOS, Secure Boot, Display und Verbindungsabbrüche; „Verbindung prüfen“ den Stand des Displays.
+- **Geräte-Info (Strg+Alt+I):** zeigt Gerät (Hersteller, Modell) und ob das Display steuerbar ist oder von der IT ausgeschaltet wurde.
+- **Hilfe („i“)** auch auf den Seiten zum Anlegen, Bearbeiten und Prüfen, an „Braucht Aufmerksamkeit“ in der Flotte; die Diagnose verweist auf Geräte-Info und Notfall-Konsole.
+
+### Geändert
+
+- **Handbuch:** Das Wartungsmenü der Notfall-Konsole erscheint als Liste statt als Text voller „|“; Tasten, Befehle und Pfade stehen in Schreibmaschinenschrift statt mit sichtbaren Backticks. Tabellen lehnt das Handbuch künftig beim Laden ab.
+- **Handbuch:** Notfall-Konsole, Geräte-Info, „Schwarz“ unter Fehler am Bildschirm, Einstieg Player (Secure Boot prüfen, RS232-Kabel) und Täglicher Betrieb (Abbrüche, Filter Gerät) aktualisiert.
+
 ## [0.108.0] – 2026-12-15
 
 ### Neu

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import HinweisFormular from '#lib/components/HinweisFormular.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
@@ -20,7 +21,10 @@
   ]}
 />
 <div class="titelzeile">
-  <h1>Hinweis ändern</h1>
+  <div class="mit-hilfe">
+    <h1>Hinweis ändern</h1>
+    <Hilfe thema="hinweise.schreiben" name="Hinweis" />
+  </div>
   {#if data.hinweis.laeuft}
     <div class="sg-titel-knoepfe">
       <Bestaetigen

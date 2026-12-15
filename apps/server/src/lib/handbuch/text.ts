@@ -4,6 +4,8 @@
 export type Inline =
   | { art: 'text'; text: string }
   | { art: 'fett'; text: string }
+  /** `…`: keys, commands, paths – shown in a monospace font. */
+  | { art: 'code'; text: string }
   | { art: 'link'; text: string; href: string };
 
 export type Block =
@@ -45,15 +47,16 @@ function ziel(href: string): string | null {
 
 export function zeile(text: string): Inline[] {
   const teile: Inline[] = [];
-  const muster = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  const muster = /`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
   let rest = 0;
   for (let m = muster.exec(text); m; m = muster.exec(text)) {
     if (m.index > rest) teile.push({ art: 'text', text: text.slice(rest, m.index) });
-    if (m[1] !== undefined) teile.push({ art: 'fett', text: m[1] });
+    if (m[1] !== undefined) teile.push({ art: 'code', text: m[1] });
+    else if (m[2] !== undefined) teile.push({ art: 'fett', text: m[2] });
     else {
-      const href = ziel(m[3]!);
-      if (!href) throw new HandbuchFehler(`Link nicht erlaubt: ${m[3]}`);
-      teile.push({ art: 'link', text: m[2]!, href });
+      const href = ziel(m[4]!);
+      if (!href) throw new HandbuchFehler(`Link nicht erlaubt: ${m[4]}`);
+      teile.push({ art: 'link', text: m[3]!, href });
     }
     rest = m.index + m[0].length;
   }
@@ -88,7 +91,8 @@ export function bloecke(text: string): Block[] {
     } else if ((m = z.match(/^>\s*(.+)$/))) {
       absatzEnde();
       ergebnis.push({ art: 'gut', inhalt: zeile(m[1]!) });
-    } else if (z.startsWith('#') || z.startsWith('<')) {
+    } else if (z.startsWith('#') || z.startsWith('<') || z.startsWith('|')) {
+      // no tables: the handbook shows lists (a table would come out as text full of „|“)
       throw new HandbuchFehler(`Nicht erlaubt: ${z}`);
     } else {
       absatz.push(z);

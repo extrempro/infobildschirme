@@ -31,8 +31,9 @@ seite: /bildschirme/koppeln | Player koppeln
 1. Die Seite des Bildschirms zeigt Status, Gerät und Zertifikat.
 2. „Identifizieren“ blendet den Namen groß ein – so prüfst du, ob der richtige Bildschirm gemeint ist.
 3. „Testbild“ zeigt 60 Sekunden ein Prüfbild für Format, Drehung und Schärfe.
-4. Die **Diagnose** zeigt Netz, Inhalte und Hardware; „Selbsttest“ prüft DNS, Zeit, Speicher, HDMI, Zertifikat und Inhalte.
-5. Vor Ort hilft die [Geräte-Info](thema:bildschirme.geraete-info) (`Strg+Alt+I`).
+4. Die **Diagnose** zeigt Netz, Inhalte und Hardware; „Selbsttest“ prüft DNS, Zeit, Speicher, HDMI, Zertifikat und Inhalte. Unter System › Gerät stehen Modell, BIOS und **Secure Boot** – nach Schritt 3 oben muss dort „An“ stehen.
+5. **Display-Steuerung:** Hat das Display einen RS232-Eingang (Samsung, z. B. „RS232C IN“), das serielle Kabel zum Player stecken – dann schaltet der Player das Display in der Abschaltzeit sicher aus und an. Ohne Kabel versucht er HDMI-CEC. „Display prüfen“ in der Diagnose zeigt, welcher Weg geht; „Display aus“ und „Display an“ einmal ausprobieren.
+6. Vor Ort hilft die [Geräte-Info](thema:bildschirme.geraete-info) (`Strg+Alt+I`).
 
 ## Weiter
 [Einstieg 4: Täglicher Betrieb](thema:tutorial.it-betrieb).

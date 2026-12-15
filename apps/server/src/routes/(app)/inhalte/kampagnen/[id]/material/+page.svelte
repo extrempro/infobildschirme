@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import { behalten } from '#lib/behalten.ts';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -64,7 +65,10 @@
     { text: data.kampagne.titel },
   ]}
 />
-<h1>Kampagne: {data.kampagne.titel}</h1>
+<div class="mit-hilfe">
+  <h1>Kampagne: {data.kampagne.titel}</h1>
+  <Hilfe thema="kampagnen.uebersicht" name="Material der Kampagne" />
+</div>
 <p class="sg-meta">{data.kampagne.kuerzel}</p>
 <Assistent schritt={2} schritte={kampagnenSchritte(data.kampagne.id)} />
 

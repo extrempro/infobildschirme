@@ -144,3 +144,16 @@ func ssd(sysRoot string) int64 {
 	}
 	return best
 }
+
+// Name is „Hersteller Modell“ (the manufacturer once if the model repeats it); empty if unknown.
+func (a Angaben) Name() string {
+	switch {
+	case a.Hersteller == "":
+		return a.Modell
+	case a.Modell == "":
+		return a.Hersteller
+	case strings.HasPrefix(strings.ToLower(a.Modell), strings.ToLower(a.Hersteller)):
+		return a.Modell
+	}
+	return a.Hersteller + " " + a.Modell
+}
