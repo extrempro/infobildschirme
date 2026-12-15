@@ -273,14 +273,27 @@ test.describe('Vorlagen', () => {
     await starten(page, z, m);
     const besetzung = page.getByTestId('vorlage-fokus').getByTestId('besetzung');
     await expect(besetzung).toHaveText(/\[Name\s\d+\] u\.\sa\.$/);
-    const text = (await besetzung.textContent())!.trim().replace(/\u00a0/g, ' ');
-    const gezeigt = text
-      .replace(/ u\. a\.$/, '')
-      .replace(/^Mit /, '')
-      .split(', ');
+    // Text and count in one snapshot: the template may still fit the text (e.g. once the
+    // font has loaded); reading them one after the other could mix two states.
+    const stand = () =>
+      besetzung.evaluate((el) => ({
+        text: (el.textContent ?? '').trim().replace(/\u00a0/g, ' '),
+        weg: Number(el.getAttribute('data-weg')),
+      }));
+    const namenIn = (text: string) =>
+      text
+        .replace(/ u\. a\.$/, '')
+        .replace(/^Mit /, '')
+        .split(', ');
     // whole names in order, the rest counted
+    await expect
+      .poll(async () => {
+        const s = await stand();
+        return namenIn(s.text).length + s.weg;
+      })
+      .toBe(namen.length);
+    const gezeigt = namenIn((await stand()).text);
     expect(gezeigt).toEqual(namen.slice(0, gezeigt.length));
-    expect(Number(await besetzung.getAttribute('data-weg'))).toBe(namen.length - gezeigt.length);
     const zeilen = Number(await besetzung.getAttribute('data-zeilen'));
     // landscape: no fixed limit, the column is filled; portrait: 2 lines
     if (ausrichtung === 'quer') expect(zeilen).toBeGreaterThan(4);
