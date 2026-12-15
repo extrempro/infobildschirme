@@ -73,3 +73,27 @@ func Modell(edid []byte) string {
 	}
 	return ""
 }
+
+// Angeschlossen says whether any display output (HDMI, DisplayPort, eDP …) reports a
+// connected screen. A screen that is switched off often withdraws its hot-plug signal, then
+// cage has no output and the UI never starts. Without any connector in /sys (no DRM, tests
+// on other machines) it answers true: then nothing is held back.
+func Angeschlossen(sysRoot string) bool {
+	dirs, _ := filepath.Glob(filepath.Join(sysRoot, "class/drm/card*-*"))
+	gesehen := false
+	for _, d := range dirs {
+		name := filepath.Base(d)
+		if strings.Contains(name, "Writeback") || strings.Contains(name, "Virtual") {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(d, "status"))
+		if err != nil {
+			continue
+		}
+		gesehen = true
+		if strings.TrimSpace(string(raw)) == "connected" {
+			return true
+		}
+	}
+	return !gesehen
+}

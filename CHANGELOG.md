@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.104.0] – 2026-12-15
+
+### Behoben
+
+- **Update auf Playern mit ausgeschaltetem Display:** Ein ausgeschaltetes Display meldet sich oft ganz vom Anschluss ab; dann kann die Oberfläche nicht starten, und das Update wurde zurückgesetzt. Ohne Display gilt eine neue Version jetzt als gesund, wenn der Player den Server erreicht.
+- **Keine Neustart-Schleife der Anzeige ohne Display:** Der Player startet die Anzeige nicht mehr alle drei Minuten neu, solange kein Display angeschlossen ist.
+
+### Geändert
+
+- **Diagnose und Flotte:** „Display aus oder nicht angeschlossen“ statt „Kein Signal“, mit Hinweis, was der Player dann tut.
+- **Logs in der Diagnose** enthalten jetzt auch die Meldungen von cage und Chromium – sie zeigen, warum die Oberfläche nicht startet.
+
 ## [0.103.0] – 2026-12-15
 
 ### Sicherheit

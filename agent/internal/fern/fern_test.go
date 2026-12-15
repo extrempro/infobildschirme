@@ -162,3 +162,39 @@ func TestRunNurFesteProgramme(t *testing.T) {
 		t.Fatal("fremdes Programm ausgeführt")
 	}
 }
+
+func TestLogsMitKiosk(t *testing.T) {
+	s, e := server(t, http.StatusNoContent)
+	kiosk := `{"__REALTIME_TIMESTAMP":"1800000003000000","PRIORITY":"3","_SYSTEMD_UNIT":"session-2.scope","SYSLOG_IDENTIFIER":"cage","MESSAGE":"Failed to open device"}`
+	var args [][]string
+	run := func(_ context.Context, _ string, a ...string) ([]byte, error) {
+		args = append(args, a)
+		if slices.Contains(a, "_UID=985") {
+			return []byte(kiosk), nil
+		}
+		return nil, nil
+	}
+	d := &Diagnose{HTTP: s.Client(), BaseURL: s.URL, KioskUID: "985", Run: run}
+	if err := d.Logs(context.Background(), "b-3"); err != nil {
+		t.Fatal(err)
+	}
+	if len(args) != 3 || !slices.Contains(args[2], "_UID=985") || !slices.Contains(args[2], "-1h") {
+		t.Fatalf("Aufrufe: %v", args)
+	}
+	var body struct{ Zeilen []Zeile }
+	if err := json.Unmarshal(e.body, &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Zeilen) != 1 || body.Zeilen[0].Q != "cage" || body.Zeilen[0].P != 3 {
+		t.Fatalf("%+v", body.Zeilen)
+	}
+	// a strange account id is not passed on
+	args = nil
+	d.KioskUID = "985 --all"
+	if err := d.Logs(context.Background(), "b-4"); err != nil {
+		t.Fatal(err)
+	}
+	if len(args) != 2 {
+		t.Fatalf("Aufrufe mit ungültiger Kennung: %v", args)
+	}
+}

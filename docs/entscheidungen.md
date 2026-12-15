@@ -940,6 +940,14 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Bewusst nicht im Menü:** Entkoppeln und Daten löschen. Der Rettungsmodus bleibt eine Shell (falls das Menü selbst nicht startet).
 - **Tastatur:** Das deutsche Layout lädt ein eigener Dienst vor der Anmeldung. Nachtrag 0.101.1: Am Gerät war `/etc/vconsole.conf` wieder Debians Verweis auf `/etc/default/keyboard` – ein späterer Bauschritt hatte die Datei aus `mkosi.postinst.chroot` ersetzt, und das Ziel fehlte. Deshalb bringt das Image jetzt `/etc/default/keyboard` mit (Verweis bleibt), und der Dienst lädt `de-latin1-nodeadkeys` mit festem Namen statt aus der Datei. Die frühere Vermutung (nur in der Initrd angewendet) stimmte nicht.
 
+## 2026-12 – Player ohne Display: Update und Watchdog (0.104.0)
+
+- Anlass: Ein Update ging auf einem Player zurück, obwohl das Image in Ordnung war. Das Display war ausgeschaltet und hatte sich vom Anschluss abgemeldet; ohne Ausgang startet die Oberfläche nicht, die Gesundheitsprüfung verlangte aber ihr Lebenszeichen, und der Watchdog startete den Kiosk alle drei Minuten neu.
+- **Ohne Display genügt das erreichte Gateway** für die Gesundheitsprüfung (abgestimmt). Mit Display bleibt es bei Oberfläche plus Gateway oder Manifest. Ohne Display und ohne Netz gilt die Version nicht als gesund: Dann lässt sich nichts beurteilen.
+- **Watchdog ruht ohne Display** (abgestimmt) und wartet nach der Rückkehr die Anlaufzeit ab; Ein- und Ausstieg stehen im Journal.
+- „Display da“ heißt: irgendein Anschluss (HDMI, DisplayPort …) meldet `connected`. Ein Display im Standby, das angemeldet bleibt, zählt als da – dort läuft die Oberfläche normal.
+- **Logs der Diagnose mit cage und Chromium** (abgestimmt): Sie laufen in einer eigenen Sitzung des Kontos `kiosk` und fehlten bisher.
+
 ## 2026-12 – Absicherung Stufe 3: Secure Boot (0.103.0)
 
 - **Signaturschlüssel im Bau-Container** (`lokal/secureboot/`, für den Bau-Dienst `deploy/bau-lokal/secureboot/`) statt offline mit Handschritt bei jedem Bau (abgestimmt). Abwägung: Wer den Bau-Rechner hat, kann signieren. Der Schlüssel kommt nie ins Image; der Bau bricht ab, wenn er an anderer Stelle in `lokal/` liegt (`lokal/` wird sonst komplett ins Image kopiert).

@@ -327,8 +327,8 @@
               }
             : {
                 k: 'Bildschirm-Signal',
-                v: 'Kein Signal',
-                m: 'Kabel, Eingang oder Strom am Bildschirm prüfen',
+                v: 'Display aus oder nicht angeschlossen',
+                m: 'Strom, Kabel und Eingang am Bildschirm prüfen. Bis es wieder da ist, startet der Player die Anzeige nicht neu.',
                 ton: 'warn',
               },
         { k: 'Anzeige', v: data.system.montage, m: data.system.aufloesung },
