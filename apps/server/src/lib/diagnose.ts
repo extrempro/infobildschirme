@@ -136,3 +136,24 @@ export function steuerungZeile(s: Steuerung | null): {
     ton: 'ok',
   };
 }
+
+/** Row „Secure Boot“ of the diagnosis (System, agent 0.106.0). */
+export function secureBootZeile(s: 'an' | 'aus' | 'setup' | null | undefined): {
+  k: string;
+  v: string;
+  m: string;
+  ton: string;
+} {
+  const k = 'Secure Boot';
+  if (s === 'an') return { k, v: 'An', m: 'startet nur signierte Software', ton: 'ok' };
+  if (s === 'setup') {
+    return {
+      k,
+      v: 'Setup-Modus',
+      m: 'Schlüssel gelöscht, noch nicht eingetragen – mit einem signierten Image neu starten',
+      ton: 'warn',
+    };
+  }
+  if (s === 'aus') return { k, v: 'Aus', m: 'im BIOS einschalten (Handbuch: Einstieg 3)', ton: '' };
+  return { k, v: 'noch nicht gemeldet', m: 'meldet der Agent ab 0.106.0', ton: 'fehlt' };
+}

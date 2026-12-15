@@ -189,6 +189,7 @@ const messwerteSchema = z
         dateisystem_fehler: z.number().int().min(0).optional(),
         io_fehler: z.number().int().min(0).optional(),
         wurzel_schreibgeschuetzt: z.boolean().optional(),
+        secure_boot: z.enum(['an', 'aus', 'setup']).optional(),
         ssd: z
           .strictObject({
             gesund: z.boolean(),

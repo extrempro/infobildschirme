@@ -17,6 +17,7 @@
   import Geraet from '#lib/components/Geraet.svelte';
   import {
     ramText,
+    secureBootZeile,
     signalGuete,
     speicherText,
     steuerungZeile,
@@ -339,6 +340,7 @@
                 ton: 'warn',
               },
         steuerungZeile(z.display.steuerung),
+        secureBootZeile(z.hardware?.secureBoot),
         { k: 'Anzeige', v: data.system.montage, m: data.system.aufloesung },
       ])}
       {@render abschnitt('Hardware jetzt', [
