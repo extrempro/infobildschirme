@@ -136,6 +136,19 @@ describe('Hinweise', () => {
     ]);
   });
 
+  it('ein eben begonnener Hinweis ist nach „Beenden“ sofort abgelaufen', async () => {
+    const jetzt = new Date();
+    const id = await alsPersonal((c) =>
+      hinweisAnlegen(c, h([foyer], { titel: 'Eben begonnen', ab: jetzt }), personal, null),
+    );
+    await alsPersonal((c) => hinweisBeenden(c, id, personal, null, jetzt));
+    const g = await alsPersonal((c) => hinweisLaden(c, id, jetzt));
+    expect(g).toMatchObject({ status: 'abgelaufen' });
+    expect(g!.bis.getTime()).toBe(jetzt.getTime());
+    expect(g!.ab.getTime()).toBe(jetzt.getTime() - 1000);
+    await alsPersonal((c) => hinweisLoeschen(c, id, personal, null));
+  });
+
   it('nicht freigegebene oder fremde Gruppen bleiben für die Rolle zu', async () => {
     await expect(
       alsPersonal((c) => hinweisAnlegen(c, h([treppe]), personal, null)),

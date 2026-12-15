@@ -525,9 +525,11 @@ export async function hinweisBeenden(
   const alt = await hinweisLaden(c, id, jetzt);
   if (!alt) throw new InhaltFehler('Diesen Hinweis gibt es nicht mehr.');
   if (alt.status !== 'laeuft') throw new InhaltFehler('Dieser Hinweis läuft gerade nicht.');
-  // Keep „bis > ab“ for a note that started this very moment.
-  const bis = new Date(Math.max(jetzt.getTime(), alt.ab.getTime() + 1000));
-  await c.query('UPDATE hinweise SET bis = $2 WHERE id = $1', [id, bis]);
+  // The end is now, never later: the page loads the list right after this action, and an
+  // end even a second ahead would still list the note as running. For a note that started
+  // this very moment the start moves back a second instead (keeps „bis > ab“).
+  const ab = new Date(Math.min(alt.ab.getTime(), jetzt.getTime() - 1000));
+  await c.query('UPDATE hinweise SET ab = $2, bis = $3 WHERE id = $1', [id, ab, jetzt]);
   await protokoll(c, alt.bereich_id, 'hinweis_beendet', alt.titel, {}, von, ip);
   return alt.titel;
 }

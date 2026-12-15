@@ -12,6 +12,7 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ### Geändert
 
+- **Hinweise:** Ein beendeter Hinweis wandert sofort nach „Abgelaufen“; vorher konnte er direkt nach dem Beenden noch unter „Läuft jetzt“ stehen.
 - **Flotte:** Kürzel, Standort, Software-Angaben und Messwerte brechen nicht mehr mitten im Wort oder zwischen Zahl und Einheit um; die letzte Meldung steht kurz als „heute, 17:53“ oder „14.12., 09:05“.
 
 ## [0.105.0] – 2026-12-15
