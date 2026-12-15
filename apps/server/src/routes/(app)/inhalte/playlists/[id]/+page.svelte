@@ -240,6 +240,11 @@
             name: 'Zabbix-Statistik',
             href: `/inhalte/playlists/${p.id}/zabbix?ansicht=statistik`,
           },
+          {
+            art: 'zabbix-karte',
+            name: 'Zabbix-Karte',
+            href: `/inhalte/playlists/${p.id}/zabbix?ansicht=karte`,
+          },
         ]
       : []),
   ]);

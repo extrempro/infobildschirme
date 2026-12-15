@@ -53,6 +53,13 @@ ANTWORTEN['item.get'] = [
   },
 ];
 
+// „Karte“ (0.115.0): host list for the catalog and the state per host
+const HOSTS = [
+  { hostid: '10', host: 'router-a', name: 'Router A' },
+  { hostid: '11', host: 'server-a', name: 'Server A' },
+  { hostid: '12', host: 'server-b', name: 'Server B' },
+];
+
 function verlauf(params: { itemids?: string[]; time_from?: number; time_till?: number }) {
   const bis = params.time_till ?? Math.floor(Date.now() / 1000);
   const von = params.time_from ?? bis - 86400;
@@ -85,7 +92,10 @@ export function startZabbixApi(port: number): Promise<Server> {
           : {
               result: ['history.get', 'trend.get'].includes(anfrage.method)
                 ? verlauf(anfrage.params ?? {})
-                : (ANTWORTEN[anfrage.method] ?? []),
+                : anfrage.method === 'host.get' &&
+                    !(anfrage.params as { countOutput?: boolean } | undefined)?.countOutput
+                  ? HOSTS
+                  : (ANTWORTEN[anfrage.method] ?? []),
             };
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ jsonrpc: '2.0', id: anfrage.id, ...antwort }));

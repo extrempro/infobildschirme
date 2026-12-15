@@ -9,6 +9,8 @@ import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
 import { adressePruefen } from './spielplan/holen.ts';
 import {
+  hostsHolen,
+  hoststatusHolen,
   katalogHolen,
   reihenHolen,
   standHolen,
@@ -265,6 +267,18 @@ export async function datenquellenAbrufen(
       const token = await geheimnisLesen(o.geheimnisse, d.geheimnis);
       const zugang = { adresse: d.adresse, token, loopback: o.loopback };
       const stand = await standHolen(zugang, o.holer);
+      // maps need the state of every host on them (one call for the hosts, one for the problems)
+      const karten = await pool.query(
+        `SELECT 1 FROM folien WHERE datenquelle_id = $1 AND einstellungen ->> 'ansicht' = 'karte' LIMIT 1`,
+        [d.id],
+      );
+      if ((karten.rowCount ?? 0) > 0) {
+        stand.hoststatus = await hoststatusHolen(
+          zugang,
+          await hostsHolen(zugang, o.holer),
+          o.holer,
+        );
+      }
       await pool.query(
         `UPDATE datenquellen SET stand = $2, stand_am = now(), letzter_abruf = now(),
                 letzter_fehler = NULL WHERE id = $1`,
@@ -312,6 +326,7 @@ async function katalogSpeichern(
   holer?: Holer,
 ): Promise<void> {
   const items = await katalogHolen(zugang, holer);
+  const hosts = await hostsHolen(zugang, holer);
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
@@ -324,6 +339,14 @@ async function katalogSpeichern(
            FROM jsonb_to_recordset($3::jsonb)
                 AS x(itemid text, host text, name text, schluessel text, einheit text, wertart smallint)`,
         [d.id, d.bereich_id, JSON.stringify(items)],
+      );
+    }
+    await c.query('DELETE FROM datenquellen_hosts WHERE datenquelle_id = $1', [d.id]);
+    if (hosts.length > 0) {
+      await c.query(
+        `INSERT INTO datenquellen_hosts (datenquelle_id, bereich_id, hostid, name)
+         SELECT $1, $2, x.hostid, x.name FROM jsonb_to_recordset($3::jsonb) AS x(hostid text, name text)`,
+        [d.id, d.bereich_id, JSON.stringify(hosts)],
       );
     }
     await c.query('UPDATE datenquellen SET items_am = now() WHERE id = $1', [d.id]);
@@ -376,6 +399,18 @@ async function reihenSpeichern(
       WHERE datenquelle_id = $1 AND NOT (itemid || '|' || zeitraum = ANY ($2::text[]))`,
     [d.id, behalten],
   );
+}
+
+/** Hosts of a source for the map editor (catalog of the worker). */
+export async function kartenHosts(
+  c: PoolClient,
+  quelle: string,
+): Promise<{ hostid: string; name: string }[]> {
+  const { rows } = await c.query<{ hostid: string; name: string }>(
+    `SELECT hostid, name FROM datenquellen_hosts WHERE datenquelle_id = $1 ORDER BY name LIMIT 5000`,
+    [quelle],
+  );
+  return rows;
 }
 
 /** Items of a source for the choice of a „Statistik“ slide: hosts, then the items of one host. */

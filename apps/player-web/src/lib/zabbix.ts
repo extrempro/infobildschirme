@@ -234,3 +234,86 @@ export function statistikDaten(
     hinweis,
   };
 }
+
+// ---------- „Karte“ (0.115.0) ----------
+
+export type KnotenZustand = 'ok' | 'problem' | 'fehlt' | 'unbekannt';
+
+export interface KartenKnoten {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  zustand: KnotenZustand;
+  /** Severity 0–5 for problems, else null. */
+  grad: number | null;
+  /** Word next to the name: severity, „Fehlt in Zabbix“ or null for OK. */
+  wort: string | null;
+}
+
+export interface KartenDaten {
+  titel: string;
+  knoten: KartenKnoten[];
+  linien: { x1: number; y1: number; x2: number; y2: number; schwer: boolean }[];
+  zusammenfassung: string;
+  stand: string | null;
+  hinweis: string | null;
+}
+
+export function karteDaten(
+  folie: ZabbixFolie,
+  live: Live | null,
+  zone: string,
+  jetzt: number,
+): KartenDaten {
+  const q = live?.quellen[folie.quelle];
+  const status = q?.stand?.hoststatus;
+  const k = folie.karte!;
+  const knoten = k.knoten.map((n): KartenKnoten => {
+    const s = status?.[n.hostid];
+    if (!status) return { ...n, zustand: 'unbekannt', grad: null, wort: null };
+    if (s === undefined) return { ...n, zustand: 'fehlt', grad: null, wort: 'Fehlt in Zabbix' };
+    if (s < 0) return { ...n, zustand: 'ok', grad: null, wort: null };
+    return { ...n, zustand: 'problem', grad: s, wort: ZABBIX_SCHWEREGRADE[s]! };
+  });
+  const nach = new Map(knoten.map((n) => [n.id, n]));
+  const linien = k.verbindungen.flatMap((v) => {
+    const a = nach.get(v.von);
+    const b = nach.get(v.nach);
+    return a && b
+      ? [
+          {
+            x1: a.x,
+            y1: a.y,
+            x2: b.x,
+            y2: b.y,
+            schwer: a.zustand === 'problem' || b.zustand === 'problem',
+          },
+        ]
+      : [];
+  });
+  const zahl = (z: KnotenZustand) => knoten.filter((n) => n.zustand === z).length;
+  const teile = status
+    ? [
+        `${zahl('problem')} ${zahl('problem') === 1 ? 'Host' : 'Hosts'} mit Problemen`,
+        `${zahl('ok')} ohne Problem`,
+        ...(zahl('fehlt')
+          ? [`${zahl('fehlt')} ${zahl('fehlt') === 1 ? 'fehlt' : 'fehlen'} in Zabbix`]
+          : []),
+      ]
+    : [];
+  const stand = q?.stand_am ? new Date(q.stand_am) : null;
+  let hinweis: string | null = null;
+  if (!status || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
+  else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
+    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+  }
+  return {
+    titel: folie.titel ?? q?.name ?? 'Zabbix',
+    knoten,
+    linien,
+    zusammenfassung: teile.join(' · '),
+    stand: stand && status ? uhrzeit(stand, zone) : null,
+    hinweis,
+  };
+}

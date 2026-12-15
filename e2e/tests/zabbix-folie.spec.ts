@@ -147,4 +147,75 @@ test.describe('Zabbix-Folie', () => {
       expect(reihe?.punkte.length).toBeGreaterThan(10);
     }).toPass({ timeout: 30_000 });
   });
+
+  test('Karte: Hosts setzen, per Tastatur verschieben, verbinden, Zustand in der Vorschau', async ({
+    page,
+  }, info) => {
+    await ssoLogin(page, 'it');
+    const quelle = `Netz ${info.project.name} ${rand()}`;
+    await quelleAnlegen(page, quelle);
+    const name = `IT-Karte ${rand()}`;
+    const playlist = await playlistAnlegen(page, name);
+
+    await vorlageOeffnen(page, 'Zabbix-Karte');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Neue Folie: Zabbix-Karte' }),
+    ).toBeVisible();
+    await expect(async () => {
+      await page.reload();
+      await page.getByRole('combobox', { name: 'Datenquelle' }).selectOption({ label: quelle });
+      await expect(page.getByRole('combobox', { name: 'Host', exact: true })).toBeVisible({
+        timeout: 1000,
+      });
+    }).toPass({ timeout: 30_000 });
+    // without hosts: error, nothing saved
+    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Setze mindestens einen Host auf die Karte.' }),
+    ).toBeVisible();
+
+    for (const h of ['Router A', 'Server A']) {
+      await page.getByRole('searchbox', { name: 'Host suchen' }).fill(h.split(' ')[0]!);
+      await page.getByRole('combobox', { name: 'Host', exact: true }).selectOption({ label: h });
+      await page.getByRole('button', { name: 'Host übernehmen' }).click();
+    }
+    const flaeche = page.getByTestId('karte-flaeche');
+    const router = flaeche.getByRole('button', { name: /^Router A/ });
+    await router.scrollIntoViewIfNeeded();
+    // pointer: a click on the host chooses it
+    const box = (await router.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(router).toHaveAttribute('aria-pressed', 'true');
+    await router.focus();
+    await router.press('ArrowRight');
+    await router.press('Shift+ArrowDown');
+    await expect(page.getByLabel('Von links (%)')).toHaveValue('15');
+    await expect(page.getByLabel('Von oben (%)')).toHaveValue('19');
+    await page.getByRole('combobox', { name: 'Verbinden mit' }).selectOption({ label: 'Server A' });
+    await page.getByRole('button', { name: 'Verbindung anlegen' }).click();
+    await expect(
+      page.getByRole('list', { name: 'Verbindungen' }).getByRole('listitem'),
+    ).toHaveCount(1);
+    await expect(flaeche.locator('line')).toHaveCount(1);
+    await expectNoSeriousA11yViolations(page);
+    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await expect(page).toHaveURL(new RegExp(`${playlist}\\?vorlage=neu`));
+    const link = page.getByRole('link', { name: `Zabbix-Karte: ${quelle}` });
+    await expect(link).toBeVisible();
+
+    // edit keeps hosts, positions and the line
+    await link.click();
+    await expect(page.getByTestId('karte-flaeche').getByRole('button')).toHaveCount(2);
+    await expect(page.getByTestId('karte-flaeche').locator('line')).toHaveCount(1);
+
+    // the worker adds the state per host; the preview gets it
+    const id = playlist.split('/').pop()!;
+    await expect(async () => {
+      const r = await page.request.get(`/vorschau/playlist/${id}/quer/api/live`);
+      const live = (await r.json()) as {
+        quellen: Record<string, { stand: { hoststatus?: Record<string, number> } | null }>;
+      };
+      expect(Object.values(live.quellen)[0]?.stand?.hoststatus).toMatchObject({ '10': -1 });
+    }).toPass({ timeout: 30_000 });
+  });
 });

@@ -1003,6 +1003,13 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Sicherheit:** Ausschalten fragt immer nach und geht nicht, solange ein Notfall läuft; Beenden bleibt immer möglich. Die Datenbank lehnt ein Auslösen ohne Funktion zusätzlich ab (Trigger).
 - **Rolle nicht gesperrt:** Die Rolle „Notfall auslösen“ lässt sich weiter vergeben (Konten, SSO-Gruppen, Einladungen); ohne Funktion wirkt sie nicht. Eine Sperre an drei Stellen hätte mehr Fehlerquellen als Nutzen.
 
+## 2026-12 – Zabbix-Karte mit eigenem Editor (0.115.0)
+
+- **Karte gehört zur Folie:** Keine eigene Liste von Karten mit Rechten und Navigation; die Karte steht in den Einstellungen der Folie und kommt fertig ins Manifest (Namen aufgelöst, Hintergrund als Datei). Wiederverwenden heißt: Folie kopieren.
+- **Hintergrund aus den Medien:** Bilder des Bereichs in der Fassung des Formats – so gelten die Positionen im Editor und auf dem Bildschirm für dasselbe Bild, und Hochladen, Prüfen und Verteilen gibt es schon.
+- **Tastatur zuerst:** Hosts sind Knöpfe; Pfeiltasten und Zahlenfelder statt nur Ziehen, Verbindungen aus einer Liste statt Linien zeichnen (WCAG 2.5.7 Ziehbewegungen).
+- **Zustand nur bei Bedarf:** Den Zustand aller Hosts holt der Worker nur für Quellen mit Karten; ohne Karte bleibt es bei der Übersicht.
+
 ## 2026-12 – Zabbix-Statistik (0.114.0)
 
 - **Katalog statt Suche in Zabbix:** Die Auswahl der Werte liest einen Katalog in der Datenbank, den der Worker alle 15 Minuten lädt. So braucht die App das Token nie, und die Auswahl hängt nicht davon ab, ob Zabbix gerade antwortet. Obergrenze 5.000 Werte je Quelle; wer mehr braucht, schränkt die Host-Gruppen des API-Benutzers ein.

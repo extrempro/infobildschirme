@@ -2,7 +2,13 @@
 // playlist's area are offered; the database holds both in the same area (foreign key).
 import { error, fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
-import { katalogHosts, katalogItems, zabbixQuellen } from '#lib/server/datenquellen.ts';
+import {
+  kartenHosts,
+  katalogHosts,
+  katalogItems,
+  zabbixQuellen,
+} from '#lib/server/datenquellen.ts';
+import { KARTE_KNOTEN_MAX } from '@infobildschirme/manifest';
 import {
   ZABBIX_ITEMS_MAX,
   ZABBIX_ZEITRAEUME,
@@ -18,7 +24,7 @@ import {
   updateVorlage,
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
-import { ZABBIX_NAMEN, zabbixAusFormular } from '#lib/server/vorlagen.ts';
+import { jsonLesen, ZABBIX_NAMEN, zabbixAusFormular } from '#lib/server/vorlagen.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function playlistId(params: { id: string }): string {
@@ -48,13 +54,28 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       quellen,
       quelle,
       hosts: quelle ? await katalogHosts(c, quelle) : [],
+      kartenHosts: quelle ? await kartenHosts(c, quelle) : [],
+      bilder: p
+        ? (
+            await c.query<{ id: string; name: string; quer: boolean; hoch: boolean }>(
+              `SELECT m.id, m.name,
+                      EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'quer') AS quer,
+                      EXISTS (SELECT 1 FROM medien_varianten v WHERE v.medium_id = m.id AND v.art = 'hoch') AS hoch
+                 FROM medien m
+                WHERE m.bereich_id = $1 AND m.art = 'bild' AND m.status = 'fertig'
+                ORDER BY m.name LIMIT 500`,
+              [p.bereich_id],
+            )
+          ).rows
+        : [],
       gewaehlt: f?.items.length ? await katalogItems(c, f.quelle, { ids: f.items }) : [],
     };
   });
   if (!d.p) error(404, 'Diese Playlist gibt es nicht.');
   if (folie && !d.f) error(404, 'Diese Folie gibt es nicht.');
+  const gesucht = url.searchParams.get('ansicht');
   const ansicht =
-    d.f?.ansicht ?? (url.searchParams.get('ansicht') === 'statistik' ? 'statistik' : 'uebersicht');
+    d.f?.ansicht ?? (gesucht === 'statistik' || gesucht === 'karte' ? gesucht : 'uebersicht');
   // chosen values in their order; ones Zabbix no longer has are named, not dropped silently
   const gewaehlt = (d.f?.items ?? []).map(
     (i) => d.gewaehlt.find((g) => g.itemid === i) ?? { itemid: i, host: '', name: '', einheit: '' },
@@ -68,6 +89,15 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     hosts: d.hosts,
     zeitraeume: ZABBIX_ZEITRAEUME.map((z) => ({ wert: z, text: ZABBIX_ZEITRAUM_TEXT[z] })),
     itemsMax: ZABBIX_ITEMS_MAX,
+    kartenHosts: d.kartenHosts,
+    bilder: d.bilder,
+    knotenMax: KARTE_KNOTEN_MAX,
+    karte: d.f?.karte ?? {
+      format: d.p.ausrichtung === 'hoch' ? ('hoch' as const) : ('quer' as const),
+      hintergrund: null,
+      knoten: [],
+      verbindungen: [],
+    },
     werte: {
       quelle: d.quelle,
       titel: d.f?.titel ?? '',
@@ -89,6 +119,7 @@ export const actions: Actions = {
     };
     const feldVon = (pfad: PropertyKey | undefined) =>
       pfad === 'items' ? 'werte' : String(pfad ?? '');
+    const karte = jsonLesen(form.get('karte'));
     try {
       const e = zabbixAusFormular(form);
       await mitInhaltsKontext(a, async (c) => {
@@ -100,12 +131,18 @@ export const actions: Actions = {
         const issue = err.issues[0];
         return fail(400, {
           werte,
+          karte,
           feld: feldVon(issue?.path[0]),
           fehler: issue?.message ?? 'Eingabe prüfen.',
         });
       }
       if (err instanceof InhaltFehler)
-        return fail(400, { werte, feld: 'quelle', fehler: err.message });
+        return fail(400, {
+          werte,
+          karte,
+          feld: err.message.includes('Bild') ? 'karte' : 'quelle',
+          fehler: err.message,
+        });
       throw err;
     }
     redirect(303, `/inhalte/playlists/${id}?vorlage=${folie ? 'geaendert' : 'neu'}`);

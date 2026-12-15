@@ -16,8 +16,43 @@ export const ZABBIX_SCHWEREGRADE = [
 /** Most problems in the list of the overview. */
 export const ZABBIX_TOP_MAX = 20;
 
-/** Views of a Zabbix slide; the map comes with the next stage. */
-export const ZABBIX_ANSICHTEN = ['uebersicht', 'statistik'] as const;
+/** Views of a Zabbix slide. */
+export const ZABBIX_ANSICHTEN = ['uebersicht', 'statistik', 'karte'] as const;
+
+/** Limits of a map (0.115.0). */
+export const KARTE_KNOTEN_MAX = 60;
+export const KARTE_VERBINDUNGEN_MAX = 120;
+export const KARTE_NAME_MAX = 40;
+
+const knotenId = z.string().regex(/^k[0-9]{1,4}$/);
+const lage = z.number().min(0).max(100);
+
+/**
+ * A map of own making (spec 8.3, 0.115.0): hosts placed on a background (an image of the area's
+ * media or none), positions in percent of the map box (aspect of `format`), lines between them.
+ */
+export const zabbixKarteSchema = z.strictObject({
+  format: z.enum(['quer', 'hoch']),
+  /** File (image/webp) in `dateien`, or null for the plain grid. */
+  hintergrund: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullable(),
+  knoten: z
+    .array(
+      z.strictObject({
+        id: knotenId,
+        hostid: z.string().regex(/^[0-9]{1,20}$/),
+        name: z.string().min(1).max(KARTE_NAME_MAX),
+        x: lage,
+        y: lage,
+      }),
+    )
+    .max(KARTE_KNOTEN_MAX),
+  verbindungen: z
+    .array(z.strictObject({ von: knotenId, nach: knotenId }))
+    .max(KARTE_VERBINDUNGEN_MAX),
+});
 
 /** Periods of the „Statistik“ (0.114.0). */
 export const ZABBIX_ZEITRAEUME = ['6h', '24h', '7d'] as const;
@@ -47,6 +82,8 @@ export const zabbixFolieSchema = z.strictObject({
   titel: z.string().min(1).max(120).nullable(),
   items: z.array(itemIdSchema).min(1).max(ZABBIX_ITEMS_MAX).optional(),
   zeitraum: z.enum(ZABBIX_ZEITRAEUME).optional(),
+  /** „Karte“ (0.115.0) */
+  karte: zabbixKarteSchema.optional(),
 });
 
 const anzahl = z.int().min(0).max(10_000_000);
@@ -64,6 +101,14 @@ export const zabbixStandSchema = z.strictObject({
   hosts: anzahl,
   probleme: z.tuple([anzahl, anzahl, anzahl, anzahl, anzahl, anzahl]),
   top: z.array(zabbixProblemSchema).max(ZABBIX_TOP_MAX).optional(),
+  /**
+   * Worst open severity per monitored host (hostid → 0–5, -1 = no problem), only for sources
+   * with maps (0.115.0). A host missing here no longer exists in Zabbix or is not monitored.
+   */
+  hoststatus: z
+    .record(z.string().regex(/^[0-9]{1,20}$/), z.int().min(-1).max(5))
+    .refine((r) => Object.keys(r).length <= 5000, 'zu viele Hosts')
+    .optional(),
 });
 
 /** History of one item for a period: points [Unix seconds, value]. */
@@ -96,6 +141,7 @@ export const LIVE_ALT_MS = 5 * 60_000;
 
 export type ZabbixFolie = z.infer<typeof zabbixFolieSchema>;
 export type ZabbixZeitraum = (typeof ZABBIX_ZEITRAEUME)[number];
+export type ZabbixKarte = z.infer<typeof zabbixKarteSchema>;
 export type ZabbixReihe = z.infer<typeof zabbixReiheSchema>;
 export type ZabbixStand = z.infer<typeof zabbixStandSchema>;
 export type ZabbixProblem = z.infer<typeof zabbixProblemSchema>;

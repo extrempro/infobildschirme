@@ -44,7 +44,8 @@ function vorlageName(f: FolieZeile): string {
   if (f.vorlage === 'monat') return `${VORLAGEN.monat} (Dauer je Seite)`;
   if (f.vorlage === 'zabbix') {
     const t = typeof f.einstellungen.titel === 'string' ? f.einstellungen.titel : null;
-    const name = ZABBIX_NAMEN[f.einstellungen.ansicht === 'statistik' ? 'statistik' : 'uebersicht'];
+    const a = f.einstellungen.ansicht;
+    const name = ZABBIX_NAMEN[a === 'statistik' || a === 'karte' ? a : 'uebersicht'];
     return `${name}: ${t ?? f.datenquelle ?? 'Datenquelle fehlt'}`;
   }
   return `${VORLAGEN.fokus}: ${f.produktion ?? 'Produktion fehlt'}`;
