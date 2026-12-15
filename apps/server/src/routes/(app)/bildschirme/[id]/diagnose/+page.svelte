@@ -929,7 +929,8 @@
           HDMI-CEC steuern kann; das macht er sonst nur einmal nach dem Start. Jede Aktion steht mit
           Person und Zeit im Protokoll.
           {#if !z.display.steuerbar}
-            Display aus/an gibt es nur mit HDMI-CEC am Gerät.{/if}
+            Display aus/an gibt es nur, wenn der Player das Display über RS232 oder HDMI-CEC steuern
+            kann.{/if}
         </p>
       {:else}
         <p class="sg-meta">Kein aktives Gerät.</p>

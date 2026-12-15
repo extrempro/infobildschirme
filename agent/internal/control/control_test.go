@@ -479,3 +479,63 @@ func TestDisplayPruefenBefehl(t *testing.T) {
 		t.Fatalf("%v %q", ok, m)
 	}
 }
+
+// anzeigeFake switches over "RS232" and records the calls.
+type anzeigeFake struct {
+	mu        sync.Mutex
+	steuerbar bool
+	fehler    error
+	an        []bool
+}
+
+func (a *anzeigeFake) Steuerbar() bool { return a.steuerbar }
+func (a *anzeigeFake) Schalten(_ context.Context, an bool) (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.an = append(a.an, an)
+	return "RS232", a.fehler
+}
+func (a *anzeigeFake) aufrufe() []bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]bool(nil), a.an...)
+}
+
+func TestDisplayUeberAnzeige(t *testing.T) {
+	c, rec := newControl(t)
+	f := &anzeigeFake{steuerbar: true}
+	c.Anzeige = f
+	if ok, msg := c.Execute("id", "display_aus"); !ok || !strings.Contains(msg, "per RS232") {
+		t.Fatalf("%v %q", ok, msg)
+	}
+	if s, aus := c.Display(); !s || !aus {
+		t.Fatal("Display()")
+	}
+	if ok, msg := c.Execute("id", "display_an"); !ok || msg != "Display an per RS232" {
+		t.Fatalf("%v %q", ok, msg)
+	}
+	// the shutdown time switches through the same way
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "aus"}})
+	deadline := time.Now().Add(2 * time.Second)
+	for len(f.aufrufe()) < 3 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if got := f.aufrufe(); len(got) != 3 || got[0] || !got[1] || got[2] {
+		t.Fatalf("Aufrufe: %v", got)
+	}
+	if len(rec.snapshot()) != 0 {
+		t.Fatalf("CEC über Run trotz Anzeige: %v", rec.snapshot())
+	}
+	// fails: an error message, the state stays
+	f.fehler = errors.New("kein Display")
+	if ok, msg := c.Execute("id", "display_aus"); ok || !strings.Contains(msg, "reagiert nicht") {
+		t.Fatalf("%v %q", ok, msg)
+	}
+	f.steuerbar = false
+	if ok, msg := c.Execute("id", "display_aus"); ok || !strings.Contains(msg, "Display prüfen") {
+		t.Fatalf("%v %q", ok, msg)
+	}
+	if s, _ := c.Display(); s {
+		t.Fatal("steuerbar ohne Weg")
+	}
+}

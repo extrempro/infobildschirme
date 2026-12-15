@@ -134,6 +134,11 @@ func run(ctx context.Context, cfg *config.Config) error {
 		return fmt.Errorf("Schlüssel: %w", err)
 	}
 	ctl := control.New(cfg.Actions, log.Printf)
+	// Display control (0.105.0 check, 0.108.0 switching): set before the local server starts.
+	anz := &anzeige.Pruefer{SysRoot: "/sys", DevRoot: "/dev", MDCPort: cfg.MDCPort,
+		CECGeraet: cfg.Actions.CECDevice, Merker: filepath.Join(cfg.DataDir, "display-mdc"),
+		Oeffnen: oeffnen, Run: cecCtl}
+	ctl.Anzeige = anz
 	ctl.DisplayDir = cfg.DisplayDir
 	sy := &syncer.Syncer{
 		Dir: dir, Log: log.Printf,
@@ -439,13 +444,10 @@ func run(ctx context.Context, cfg *config.Config) error {
 		Messen: func(c context.Context) string { return prozesse.Text(pl.Messen(c, 2*time.Second), 5) }}
 	// Display control (spec 3.3): once shortly after the start (cage is up), then only on
 	// the command „display_pruefen“ from the admin UI.
-	pr := &anzeige.Pruefer{SysRoot: "/sys", DevRoot: "/dev", MDCPort: cfg.MDCPort,
-		CECGeraet: cfg.Actions.CECDevice, Merker: filepath.Join(cfg.DataDir, "display-mdc"),
-		Oeffnen: oeffnen, Run: cecCtl}
 	ctl.DisplayPruefen = func() (bool, string) {
 		c, cancel := context.WithTimeout(ctx, time.Minute)
 		defer cancel()
-		e := pr.Pruefen(c)
+		e := anz.Pruefen(c)
 		log.Printf("Display prüfen: %s", e.Text())
 		return e.Ok(), e.Text()
 	}
@@ -458,7 +460,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 		ctl.DisplayPruefen()
 	}()
 	ctl.Selbsttest = func() (bool, string) {
-		return selbsttest(ctx, cfg, reader, p.Zertifikat, sy.ActiveVersion() != "", pr.Stand())
+		return selbsttest(ctx, cfg, reader, p.Zertifikat, sy.ActiveVersion() != "", anz.Stand())
 	}
 	gw := &gateway.Client{
 		URL: p.Gateway, TLS: tlsCfg, Version: version.String(), Image: cfg.Image,
@@ -477,11 +479,11 @@ func run(ctx context.Context, cfg *config.Config) error {
 			}
 			v.Netz = sys.Netz()
 			steuerbar, aus := ctl.Display()
-			anz := map[string]any{"steuerbar": steuerbar, "aus": aus}
-			if e := pr.Stand(); e != nil {
-				anz["steuerung"] = e.Steuerung()
+			display := map[string]any{"steuerbar": steuerbar, "aus": aus}
+			if e := anz.Stand(); e != nil {
+				display["steuerung"] = e.Steuerung()
 			}
-			v.Display = anz
+			v.Display = display
 			// The UI reports every 15 s; older reports say nothing about now.
 			if w := ctl.Wiedergabe(time.Minute); w != nil {
 				v.Wiedergabe = w

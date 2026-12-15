@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.108.0] – 2026-12-15
+
+### Neu
+
+- **Display schalten über RS232:** „Display aus/an“ und die Abschaltzeit schalten Samsung-Displays (MDC, z. B. QM43C) über das serielle Kabel; ohne Antwort dort weiter über HDMI-CEC. Die Meldung nennt den Weg („Display aus per RS232“). Display aus/an gibt es damit auch auf Geräten ohne HDMI-CEC.
+
 ## [0.107.0] – 2026-12-15
 
 ### Neu

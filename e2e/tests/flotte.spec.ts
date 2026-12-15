@@ -252,7 +252,11 @@ test.describe('Flotte & Diagnose', () => {
     await page.getByRole('button', { name: 'Testbild' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Display (aus|an)$/ })).toHaveCount(0);
-    await expect(page.getByText('Display aus/an gibt es nur mit HDMI-CEC am Gerät.')).toBeVisible();
+    await expect(
+      page.getByText(
+        /Display aus\/an gibt es nur, wenn der Player das Display über RS232 oder HDMI-CEC/,
+      ),
+    ).toBeVisible();
 
     // Bulk action: tick rows, choose the action, confirm with the number, send.
     await page.goto('/bildschirme/flotte');

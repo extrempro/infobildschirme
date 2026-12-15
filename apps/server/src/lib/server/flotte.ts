@@ -54,7 +54,7 @@ export interface FlotteZeile {
    * newer than the running version, waiting for the night window; null otherwise.
    */
   updateJetzt: string | null;
-  /** Display: switchable by HDMI-CEC, switched off by the IT, how it can be controlled. */
+  /** Display: switchable (RS232 or HDMI-CEC), switched off by the IT, how it can be controlled. */
   display: { steuerbar: boolean; aus: boolean; steuerung: DisplaySteuerung | null };
   kuerzel: string;
   name: string;
