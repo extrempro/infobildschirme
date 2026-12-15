@@ -996,3 +996,9 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Erst Strom, dann Eingang:** Ein Display, das gerade aufwacht, lehnt den Eingangswechsel oft ab; den Eingang stellt der Agent erst im nächsten Lauf, wenn das Display schon an war.
 - **Wecken ohne Meldung der Oberfläche:** Nach einem Start kennt der Agent die Abschaltzeit noch nicht; er schaltet das Display ein, damit die Oberfläche überhaupt ein Bild bekommt. Liegt der Start in der Abschaltzeit, schaltet die erste Meldung der Oberfläche es wieder aus.
 - **Broadcast-ID 0xFE** bei der Prüfung, damit auch Displays mit ID über 1 gefunden werden; danach gilt die eigene ID des Displays.
+
+## 2026-12 – Notfall je Bereich ein- und ausschaltbar (0.111.0)
+
+- **Variante A:** Notfall ist eine Funktion des Bereichs wie Seiten oder Kampagnen, kein Hauptschalter für die ganze Anwendung. Bestehende Bereiche bleiben an, damit sich ohne bewusste Entscheidung nichts ändert.
+- **Sicherheit:** Ausschalten fragt immer nach und geht nicht, solange ein Notfall läuft; Beenden bleibt immer möglich. Die Datenbank lehnt ein Auslösen ohne Funktion zusätzlich ab (Trigger).
+- **Rolle nicht gesperrt:** Die Rolle „Notfall auslösen“ lässt sich weiter vergeben (Konten, SSO-Gruppen, Einladungen); ohne Funktion wirkt sie nicht. Eine Sperre an drei Stellen hätte mehr Fehlerquellen als Nutzen.

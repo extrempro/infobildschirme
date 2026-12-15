@@ -31,6 +31,24 @@ test.describe('Bereiche', () => {
     await expect(page.getByText('Noch keine SSO-Gruppe')).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
+    // Notfall (0.111.0): a new area without it is named on Notfall-Texte; switching it off
+    // again asks first
+    const bereichUrl = page.url();
+    await page.goto('/verwaltung/notfall-texte');
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Notfall ausgeschaltet in' }),
+    ).toContainText(name);
+    await page.goto(bereichUrl);
+    await page.getByRole('checkbox', { name: /^Notfall/ }).check();
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await toast(page, 'Bereich gespeichert.');
+    await page.getByRole('checkbox', { name: /^Notfall/ }).uncheck();
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByRole('alert')).toContainText('niemand mehr einen Notfall auslösen');
+    await page.getByRole('button', { name: 'Trotzdem speichern' }).click();
+    await toast(page, 'Bereich gespeichert.');
+    await expect(page.getByRole('checkbox', { name: /^Notfall/ })).not.toBeChecked();
+
     // the overview names it under „Braucht Aufmerksamkeit“
     await page.goto('/');
     const hinweis = page.getByTestId('aufmerksamkeit').locator('li', { hasText: name });

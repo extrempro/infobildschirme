@@ -450,6 +450,7 @@ Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, d
 - Bestätigung, dann sofort über das Gateway; Darstellung vollflächig (Design-Bausteine: `screen-emergency`), kein Wechsel, kein Logo.
 - Bleibt, bis jemand „Notfall beenden“ wählt. Auslösen und Beenden mit Text, Ziel und Dauer im Protokoll.
 - Umsetzung (12/2026): Vorlagen-Texte pflegt die IT (Verwaltung › Notfall-Texte); wer die Rolle „Notfall auslösen“ hat, kann zusätzlich frei schreiben (höchstens 300 Zeichen, Vorschau im Bildschirm-Format vor der Bestätigung). Vor dem Auslösen nennt die Prüfung die betroffenen Bildschirme und wie viele gerade nicht verbunden sind. Aktive Notfälle stehen als Band auf jeder Seite der Verwaltung für alle, die den Bereich sehen. Auf dem Player schaltet ein Notfall das Display ein, auch in der Abschaltzeit und nach „Display aus“. Weg zum Player: Manifest (Worker, gebündelt) – in der Regel wenige Sekunden.
+- **Je Bereich ein- und ausschaltbar (0.111.0):** Funktion „Notfall“ unter Verwaltung › Bereiche (bestehende Bereiche an, neue nach Wahl). Ohne sie gibt es für den Bereich keinen Knopf, kein Ziel und kein Auslösen (Rechte und Datenbank-Trigger); die Rolle bleibt ohne Wirkung. Ausschalten fragt immer nach und geht erst, wenn kein Notfall läuft; Beenden geht immer. Bereiche ohne Notfall nennt Verwaltung › Notfall-Texte als bleibenden Hinweis.
 - Die Einblendung **ergänzt** die Alarmierung und ersetzt sie nie. Abstimmung mit Brandschutz und Sicherheitsbeauftragten vor dem Pilot.
 
 ## 11. Übersicht (Startseite)
