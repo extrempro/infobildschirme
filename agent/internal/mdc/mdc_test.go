@@ -43,7 +43,7 @@ func (s *Simulator) Starten(c net.Conn) {
 			if _, err := ioReadFull(r, rest); err != nil {
 				return
 			}
-			if k[2] != s.ID {
+			if k[2] != s.ID && k[2] != Broadcast {
 				continue // another ID: no answer
 			}
 			// noise before the answer is skipped by the reader
@@ -142,5 +142,34 @@ func TestLesbar(t *testing.T) {
 	}
 	if EingangName(0x99) != "Eingang 0x99" || EingangName(0x25) != "DisplayPort 1" {
 		t.Fatal("Eingänge")
+	}
+}
+
+func TestBroadcastLerntID(t *testing.T) {
+	player, display := net.Pipe()
+	defer player.Close()
+	sim := qm43()
+	sim.ID = 7
+	sim.Starten(display)
+	d := &Display{Port: player, ID: Broadcast}
+	if _, err := d.Status(); err != nil || d.ID != 7 {
+		t.Fatalf("ID %d %v", d.ID, err)
+	}
+	// from now on with its own ID
+	if m, err := d.Text(CmdModell); err != nil || m != "QM43C" {
+		t.Fatalf("%q %v", m, err)
+	}
+}
+
+func TestEingangCode(t *testing.T) {
+	for name, want := range map[string]byte{"HDMI 1": 0x21, "HDMI 2": 0x23, "DisplayPort 1": 0x25, "Eingang 0x2A": 0x2A} {
+		if c, ok := EingangCode(name); !ok || c != want {
+			t.Errorf("%s: %#x %v", name, c, ok)
+		}
+	}
+	for _, name := range []string{"", "HDMI 9", "Eingang 0x21", "Eingang 0xZZ"} {
+		if _, ok := EingangCode(name); ok {
+			t.Errorf("%q angenommen", name)
+		}
 	}
 }

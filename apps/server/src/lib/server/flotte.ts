@@ -39,6 +39,8 @@ export interface FlotteRoh {
   manifest_seit?: Date | null;
   /** Device details from the hello message (agent 0.107.0). */
   geraet?: Record<string, unknown> | null;
+  /** Input of the display (0.110.0): null = learn, 'nicht' = do not correct. */
+  display_eingang?: string | null;
 }
 
 export type Sync = 'aktuell' | 'laedt' | 'unbekannt';
@@ -55,7 +57,15 @@ export interface FlotteZeile {
    */
   updateJetzt: string | null;
   /** Display: switchable (RS232 or HDMI-CEC), switched off by the IT, how it can be controlled. */
-  display: { steuerbar: boolean; aus: boolean; steuerung: DisplaySteuerung | null };
+  display: {
+    steuerbar: boolean;
+    aus: boolean;
+    steuerung: DisplaySteuerung | null;
+    /** Input to keep (0.110.0): null = learn at the next check, 'nicht' = do not correct. */
+    eingangSoll: string | null;
+    /** Last correction of the display watch. */
+    korrektur: DisplayKorrektur | null;
+  };
   kuerzel: string;
   name: string;
   gruppe: string | null;
@@ -384,6 +394,8 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     steuerbar: d.steuerbar === true,
     aus: d.aus === true,
     steuerung: steuerungAus(d.steuerung),
+    eingangSoll: r.display_eingang ?? null,
+    korrektur: korrekturAus(d.korrektur),
   };
   if (display.aus && (s.status === 'online' || s.status === 'warnung')) {
     hinweise.push('Display von der IT ausgeschaltet');
@@ -479,7 +491,7 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
 
 const SELECT_FLOTTE = `
   SELECT b.id, b.gruppe_id, b.bereich_id, (p.id IS NOT NULL) AS aktiv, b.nummer, b.name, g.name AS gruppe, s.name AS standort, br.name AS bereich,
-         b.letzter_heartbeat, b.messwerte, b.update_ring, p.version, p.geraet, p.zertifikat_gueltig_bis,
+         b.letzter_heartbeat, b.messwerte, b.update_ring, b.display_eingang, p.version, p.geraet, p.zertifikat_gueltig_bis,
          us.version AS update_version, us.zustand AS update_zustand, m.version AS manifest_version,
          (p.id IS NULL AND EXISTS (SELECT 1 FROM player x WHERE x.bildschirm_id = b.id AND x.gesperrt_am IS NOT NULL)) AS gesperrt,
          v.gesamt_s, v.ausfall_s, m.erstellt_am AS manifest_seit
@@ -655,6 +667,27 @@ export interface DisplaySteuerung {
   geprueft: string;
 }
 
+/** Last correction of the display watch (agent 0.110.0). */
+export interface DisplayKorrektur {
+  zeit: string;
+  art: 'an' | 'standby' | 'eingang';
+  eingang: string | null;
+  vorher: string | null;
+}
+
+export function korrekturAus(v: unknown): DisplayKorrektur | null {
+  if (!v || typeof v !== 'object') return null;
+  const k = v as Record<string, unknown>;
+  if (k.art !== 'an' && k.art !== 'standby' && k.art !== 'eingang') return null;
+  if (typeof k.zeit !== 'string') return null;
+  return {
+    zeit: k.zeit,
+    art: k.art,
+    eingang: typeof k.eingang === 'string' ? k.eingang : null,
+    vorher: typeof k.vorher === 'string' ? k.vorher : null,
+  };
+}
+
 /** Reads display.steuerung; anything unexpected counts as not reported. */
 export function steuerungAus(v: unknown): DisplaySteuerung | null {
   if (!v || typeof v !== 'object') return null;
@@ -781,6 +814,19 @@ export function ereignis(r: EreignisRoh): Ereignis {
           : `BIOS ${text(d.bios) || 'unbekannt'} (vorher ${text(d.bios_vorher) || 'unbekannt'})`,
       };
     }
+    case 'display_eingang_gelernt':
+      return { ...basis, art: 'Display', text: `Eingang ${text(d.eingang)} übernommen` };
+    case 'display_eingang_gesetzt':
+      return {
+        ...basis,
+        art: 'Einstellung',
+        text:
+          d.nachher === null
+            ? 'Eingang am Display: beim nächsten „Display prüfen“ übernehmen'
+            : d.nachher === 'nicht'
+              ? 'Eingang am Display: nicht korrigieren'
+              : `Eingang am Display auf ${text(d.nachher)} gesetzt`,
+      };
     case 'gesperrt':
       return { ...basis, art: 'Gerät', text: 'Gerät gesperrt' };
     case 'ausgemustert':

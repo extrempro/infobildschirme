@@ -59,6 +59,8 @@ export interface BildschirmZeile {
   ausrichtung: 'quer' | 'hoch';
   drehung: number;
   aufloesung: string;
+  /** Input of the display (0.110.0): null = not learnt yet, 'nicht' = do not correct. */
+  display_eingang?: string | null;
   gruppe_id: string;
   abschalt_von: string | null;
   abschalt_bis: string | null;
@@ -382,7 +384,7 @@ export async function bestandLaden(
   nur?: { eintraege: EintragZeile[] },
 ): Promise<Bestand> {
   const bildschirme = await pool.query<BildschirmZeile>(
-    `SELECT b.id, b.bereich_id, b.standort_id, b.nummer, b.name, b.ausrichtung, b.drehung, b.aufloesung, b.gruppe_id,
+    `SELECT b.id, b.bereich_id, b.standort_id, b.nummer, b.name, b.ausrichtung, b.drehung, b.aufloesung, b.gruppe_id, b.display_eingang,
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(g.abschalt_bis, 'HH24:MI') AS abschalt_bis,
             g.abschalt_wochenende, g.abschalt_verlaengern, g.abschalt_spielstaetten,
@@ -1089,6 +1091,9 @@ export function manifestFuer(bildschirm: BildschirmZeile, bestand: Bestand): Man
       zeitzone: ZEITZONE,
       ...(b.drehung === 90 || b.drehung === 180 || b.drehung === 270 ? { drehung: b.drehung } : {}),
       ...(b.versatz !== null && b.versatz !== undefined ? { versatz: b.versatz } : {}),
+      ...(b.display_eingang && b.display_eingang !== 'nicht'
+        ? { display_eingang: b.display_eingang }
+        : {}),
     },
     abschaltzeit:
       ab.von && ab.bis

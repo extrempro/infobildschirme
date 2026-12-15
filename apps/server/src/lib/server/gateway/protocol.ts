@@ -122,6 +122,21 @@ const messwerteSchema = z
             geprueft: z.iso.datetime({ offset: true }),
           })
           .optional(),
+        // last correction of the display watch (0.110.0)
+        korrektur: z
+          .strictObject({
+            zeit: z.iso.datetime({ offset: true }),
+            art: z.enum(['an', 'standby', 'eingang']),
+            eingang: z
+              .string()
+              .regex(/^[A-Za-z0-9 ]{1,20}$/)
+              .optional(),
+            vorher: z
+              .string()
+              .regex(/^[A-Za-z0-9 ]{1,20}$/)
+              .optional(),
+          })
+          .optional(),
       })
       .strict()
       .optional(),

@@ -472,6 +472,33 @@ func run(ctx context.Context, cfg *config.Config) error {
 		case <-time.After(20 * time.Second):
 		}
 		ctl.DisplayPruefen()
+		// Display watch (0.110.0): right after the check (wakes a display in standby, so the
+		// UI gets a picture signal after a start), then every 5 minutes – power as it should
+		// be and the input from the manifest. Only over RS232.
+		angleichen := func() {
+			soll := anzeige.Soll{An: ctl.DisplaySoll()}
+			if _, c := sy.Active(); c != nil {
+				soll.Eingang = c.Bildschirm.DisplayEingang
+			}
+			k, err := anz.Angleichen(soll)
+			if err != nil {
+				log.Printf("Display angleichen: %v", err)
+			}
+			if k != nil {
+				log.Printf("Display angeglichen: %s %s", k.Art, k.Eingang)
+			}
+		}
+		angleichen()
+		t := time.NewTicker(5 * time.Minute)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				angleichen()
+			}
+		}
 	}()
 	ctl.Selbsttest = func() (bool, string) {
 		return selbsttest(ctx, cfg, reader, p.Zertifikat, sy.ActiveVersion() != "", anz.Stand())
@@ -496,6 +523,9 @@ func run(ctx context.Context, cfg *config.Config) error {
 			display := map[string]any{"steuerbar": steuerbar, "aus": aus}
 			if e := anz.Stand(); e != nil {
 				display["steuerung"] = e.Steuerung()
+			}
+			if k := anz.LetzteKorrektur(); k != nil {
+				display["korrektur"] = k
 			}
 			v.Display = display
 			// The UI reports every 15 s; older reports say nothing about now.

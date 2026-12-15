@@ -444,6 +444,14 @@ export const manifestSchema = z
        * player aligns the slides to the clock and starts this many slides further on.
        */
       versatz: z.int().min(0).max(199).optional(),
+      /**
+       * Input the display should show („HDMI 1“); the player corrects it over RS232 (Samsung
+       * MDC) every 5 minutes. Missing = do not correct (0.110.0).
+       */
+      display_eingang: z
+        .string()
+        .regex(/^[A-Za-z0-9 ]{1,20}$/)
+        .optional(),
     }),
     abschaltzeit: abschaltzeitSchema.nullable(),
     /** Active emergency; only present while one applies to this screen. */

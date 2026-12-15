@@ -218,3 +218,19 @@ describe('hello mit Geräteangaben (0.107.0)', () => {
     expect(parseEingehend(hallo({ bios_datum: '14.03.2025' }))).toBeNull();
   });
 });
+
+describe('Heartbeat mit Korrektur des Displays (0.110.0)', () => {
+  it('nimmt die letzte Korrektur an, sonst nichts', () => {
+    const d = (korrektur: unknown) => hb({ display: { steuerbar: true, aus: false, korrektur } });
+    expect(
+      parseEingehend(
+        d({ zeit: '2026-12-15T09:00:00Z', art: 'eingang', eingang: 'HDMI 1', vorher: 'HDMI 2' }),
+      )?.typ,
+    ).toBe('heartbeat');
+    expect(parseEingehend(d({ zeit: '2026-12-15T09:00:00Z', art: 'an' }))?.typ).toBe('heartbeat');
+    expect(parseEingehend(d({ zeit: '2026-12-15T09:00:00Z', art: 'weg' }))).toBeNull();
+    expect(
+      parseEingehend(d({ zeit: '2026-12-15T09:00:00Z', art: 'eingang', eingang: '<x>' })),
+    ).toBeNull();
+  });
+});

@@ -62,7 +62,7 @@ describe('kaestchenAus', () => {
       status: 'online',
       statusText: 'Online',
       hinweise: [],
-      display: { steuerbar: true, aus: false, steuerung: null },
+      display: { steuerbar: true, aus: false, steuerung: null, eingangSoll: null, korrektur: null },
       ...teil,
     }) as FlotteZeile;
   it('Status mit Text, Display aus als eigener Zustand', () => {
@@ -71,7 +71,17 @@ describe('kaestchenAus', () => {
       kaestchenAus(z({ status: 'warnung', statusText: 'Warnung', hinweise: ['Temperatur 71 °C'] })),
     ).toMatchObject({ status: 'warnung', text: 'Warnung: Temperatur 71 °C' });
     expect(
-      kaestchenAus(z({ display: { steuerbar: true, aus: true, steuerung: null } })),
+      kaestchenAus(
+        z({
+          display: {
+            steuerbar: true,
+            aus: true,
+            steuerung: null,
+            eingangSoll: null,
+            korrektur: null,
+          },
+        }),
+      ),
     ).toMatchObject({
       status: 'aus',
       text: 'Display aus',
@@ -82,7 +92,13 @@ describe('kaestchenAus', () => {
         z({
           status: 'offline',
           statusText: 'Offline',
-          display: { steuerbar: true, aus: true, steuerung: null },
+          display: {
+            steuerbar: true,
+            aus: true,
+            steuerung: null,
+            eingangSoll: null,
+            korrektur: null,
+          },
         }),
       ).status,
     ).toBe('offline');

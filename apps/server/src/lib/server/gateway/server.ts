@@ -373,6 +373,11 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
             JSON.stringify(messwerte),
           ]);
           if (!r.rows[0]?.ok) ws.close(SCHLIESSEN.gesperrt, 'Gesperrt');
+          // Input of the display (0.110.0): learnt from the first check over RS232.
+          const st = n.messwerte.display?.steuerung;
+          if (r.rows[0]?.ok && st?.art === 'mdc' && st.eingang) {
+            await opts.pool.query('SELECT gateway_display_eingang($1, $2)', [playerId, st.eingang]);
+          }
         } else if (n.typ === 'update_stand') {
           const r = await opts.pool.query(
             'SELECT gateway_update_stand($1, $2, $3, $4, $5, $6) AS ok',

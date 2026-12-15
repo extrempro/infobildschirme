@@ -539,3 +539,24 @@ func TestDisplayUeberAnzeige(t *testing.T) {
 		t.Fatal("steuerbar ohne Weg")
 	}
 }
+
+func TestDisplaySoll(t *testing.T) {
+	c, _ := newControl(t)
+	now := time.Date(2027, 1, 13, 22, 0, 0, 0, time.UTC)
+	c.Now = func() time.Time { return now }
+	if !c.DisplaySoll() {
+		t.Fatal("ohne Meldung der Oberfläche: an (wecken)")
+	}
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "aus"}})
+	if c.DisplaySoll() {
+		t.Fatal("Abschaltzeit: aus")
+	}
+	now = now.Add(3 * time.Minute)
+	if !c.DisplaySoll() {
+		t.Fatal("alte Meldung: an")
+	}
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "playlist"}})
+	if ok, _ := c.Execute("id", "display_aus"); !ok || c.DisplaySoll() {
+		t.Fatal("von der IT aus: aus")
+	}
+}

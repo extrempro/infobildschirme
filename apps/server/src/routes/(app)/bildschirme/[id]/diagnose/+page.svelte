@@ -16,6 +16,7 @@
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
   import {
+    eingangZeile,
     geraetZeilen,
     ramText,
     secureBootZeile,
@@ -343,6 +344,11 @@
                 ton: 'warn',
               },
         steuerungZeile(z.display.steuerung),
+        eingangZeile(
+          z.display.eingangSoll,
+          z.display.korrektur,
+          z.display.steuerung?.art === 'mdc',
+        ),
         secureBootZeile(z.hardware?.secureBoot),
         { k: 'Anzeige', v: data.system.montage, m: data.system.aufloesung },
       ])}
