@@ -932,3 +932,8 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Bestehende Geräte** bekommen die Sperre per Dienst beim Start, nicht erst mit dem übernächsten Update (der einspielende Agent ist noch der alte).
 - **Grenzen:** Ohne Firmware-Passwort und USB-Sperre (Stufe 2, je Gerät) kann jemand von einem eigenen Stick starten und die Datenpartition lesen – auch den Geräteschlüssel, der bis zur TPM-Anbindung als Datei in `/var` liegt. Secure Boot und Verschlüsselung (Stufe 3) folgen gesondert. Unabhängig davon empfohlen: Player-Geräte im VPN nur zu Gateway und Server lassen.
 
+## 2026-12 – Monatsspielplan im Hochformat mit kleinerem Rand (0.100.1)
+
+- **Ausnahme vom Sicherheitsrand:** Im Hochformat hat der Monatsspielplan oben und unten 40 px statt 5 % der Höhe (96 px); links und rechts bleiben 5 % der Breite. Die lange Liste braucht die Höhe, die Displays haben keinen Overscan. Andere Vorlagen behalten den Rand.
+- **Bewusst nicht:** kleineres Logo im Kopf (abgelehnt) und Restplatz unten auf die Abstände zwischen den Tagen verteilen (abgelehnt, die Termine bleiben oben ausgerichtet).
+
