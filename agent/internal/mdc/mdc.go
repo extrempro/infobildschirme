@@ -108,6 +108,9 @@ func Lesen(r *bufio.Reader) (Antwort, error) {
 	return a, nil
 }
 
+// Broadcast addresses every display on the line; a single display answers with its own ID.
+const Broadcast byte = 0xFE
+
 // Display is one display at a port with its MDC ID (usually 0 or 1).
 type Display struct {
 	Port Port
@@ -130,8 +133,12 @@ func (d *Display) Frage(cmd byte, daten ...byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a.Befehl != cmd || a.ID != d.ID {
+	if a.Befehl != cmd || (a.ID != d.ID && d.ID != Broadcast) {
 		return nil, ErrFremd
+	}
+	if d.ID == Broadcast {
+		// all displays: the one that answered tells its own ID (0.110.0)
+		d.ID = a.ID
 	}
 	if !a.Ack {
 		return nil, ErrNak
@@ -220,4 +227,24 @@ func AntwortRahmen(id, cmd byte, ok bool, werte []byte) []byte {
 	}
 	b := append([]byte{kopf, antwortKopf, id, byte(2 + len(werte)), status, cmd}, werte...)
 	return append(b, summe(b[1:]))
+}
+
+// EingangCode is the MDC code of an input name ("HDMI 1" → 0x21, "Eingang 0x2A" → 0x2A);
+// for names with two codes (HDMI 1 / HDMI 1 PC) the lower one.
+func EingangCode(name string) (byte, bool) {
+	var best byte
+	found := false
+	for code, n := range eingaenge {
+		if n == name && (!found || code < best) {
+			best, found = code, true
+		}
+	}
+	if found {
+		return best, true
+	}
+	var c byte
+	if _, err := fmt.Sscanf(name, "Eingang 0x%02X", &c); err == nil && name == EingangName(c) {
+		return c, true
+	}
+	return 0, false
 }

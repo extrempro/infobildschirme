@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.110.0] – 2026-12-15
+
+### Neu
+
+- **Display-Wächter über RS232:** Der Player hält Samsung-Displays alle 5 Minuten auf dem richtigen Eingang und im richtigen Zustand (an, in der Abschaltzeit Standby) und weckt das Display nach einem Neustart.
+- **Eingang am Display** auf der Seite des Bildschirms: übernimmt ihn bei der ersten Display-Prüfung, lässt sich ändern oder abschalten. Die Diagnose zeigt Eingang und letzte Korrektur, die Ereignisse das Übernehmen und Ändern.
+
+### Geändert
+
+- **Display prüfen** findet auch Displays mit einer anderen MDC-ID als 0 oder 1.
+
 ## [0.109.0] – 2026-12-15
 
 ### Neu

@@ -988,3 +988,11 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **„Display aus“ nur als Test:** In der Konsole geht das Display mit der Konsole selbst aus. Deshalb gibt es kein dauerhaftes Aus im Menü, sondern „Schalten testen“ (10 s aus, dann an).
 - **Geräte-Info ohne Secure Boot:** Sie ist ohne Anmeldung vor Publikum sichtbar; der Sicherheitsstand bleibt in Diagnose und Notfall-Konsole.
 - **„i“ auch auf Unterseiten** zum Anlegen, Bearbeiten und Prüfen; nicht auf Konto, Handbuch und Großansicht. Eine Monitoring-Karte, an die man „Monitoring“ hängen könnte, gibt es in der Oberfläche nicht – das Thema bleibt im Handbuch.
+
+## 2026-12 – Display-Wächter über RS232 (0.110.0, Etappe 3)
+
+- **Eingang lernen statt vorgeben:** Der Server übernimmt den Eingang aus der ersten Prüfung über RS232; die IT kann ihn ändern oder „nicht korrigieren“ wählen. NULL heißt „übernehmen“, `nicht` ist eine bewusste Wahl und wird nie überschrieben.
+- **Nur RS232:** HDMI-CEC liefert den Eingang nicht verlässlich; dort gibt es keinen Wächter.
+- **Erst Strom, dann Eingang:** Ein Display, das gerade aufwacht, lehnt den Eingangswechsel oft ab; den Eingang stellt der Agent erst im nächsten Lauf, wenn das Display schon an war.
+- **Wecken ohne Meldung der Oberfläche:** Nach einem Start kennt der Agent die Abschaltzeit noch nicht; er schaltet das Display ein, damit die Oberfläche überhaupt ein Bild bekommt. Liegt der Start in der Abschaltzeit, schaltet die erste Meldung der Oberfläche es wieder aus.
+- **Broadcast-ID 0xFE** bei der Prüfung, damit auch Displays mit ID über 1 gefunden werden; danach gilt die eigene ID des Displays.

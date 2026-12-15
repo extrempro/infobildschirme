@@ -3,6 +3,7 @@ import {
   ereignis,
   geraetAus,
   geraetName,
+  korrekturAus,
   flotteZeile,
   steuerungAus,
   kennzahlen,
@@ -230,13 +231,57 @@ describe('Logs', () => {
 describe('Display und Sammelaktion', () => {
   it('Display aus durch die IT ist ein Hinweis', () => {
     const z = flotteZeile(roh({ messwerte: { display: { steuerbar: true, aus: true } } }), now);
-    expect(z.display).toEqual({ steuerbar: true, aus: true, steuerung: null });
+    expect(z.display).toEqual({
+      steuerbar: true,
+      aus: true,
+      steuerung: null,
+      eingangSoll: null,
+      korrektur: null,
+    });
     expect(z.hinweise).toEqual(['Display von der IT ausgeschaltet']);
     expect(flotteZeile(roh(), now).display).toEqual({
       steuerbar: false,
       aus: false,
       steuerung: null,
+      eingangSoll: null,
+      korrektur: null,
     });
+  });
+
+  it('Eingang und letzte Korrektur (0.110.0)', () => {
+    const z = flotteZeile(
+      roh({
+        display_eingang: 'HDMI 1',
+        messwerte: {
+          display: {
+            steuerbar: true,
+            aus: false,
+            korrektur: {
+              zeit: '2026-12-15T09:00:00Z',
+              art: 'eingang',
+              eingang: 'HDMI 1',
+              vorher: 'HDMI 2',
+            },
+          },
+        },
+      }),
+      now,
+    );
+    expect(z.display).toMatchObject({
+      eingangSoll: 'HDMI 1',
+      korrektur: { art: 'eingang', eingang: 'HDMI 1', vorher: 'HDMI 2' },
+    });
+    expect(korrekturAus({ zeit: 'x', art: 'weg' })).toBeNull();
+    expect(
+      ereignis({
+        zeit: new Date(),
+        anzeigename: null,
+        modul: 'bildschirme',
+        aktion: 'display_eingang_gelernt',
+        ergebnis: 'ok',
+        details: { eingang: 'HDMI 1' },
+      }).text,
+    ).toBe('Eingang HDMI 1 übernommen');
   });
 
   it('wählt nur Player mit aktivem Gerät: alle, mit Hinweisen, Gruppe', () => {

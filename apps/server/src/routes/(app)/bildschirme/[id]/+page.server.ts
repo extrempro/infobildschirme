@@ -15,6 +15,8 @@ import {
   sendBefehl,
   setMontage,
   umbenennen,
+  DISPLAY_EINGAENGE,
+  setDisplayEingang,
 } from '#lib/server/bildschirme.ts';
 import { MONTAGE_WERTE, montageVon } from '#lib/montage.ts';
 import { STEUER_BEFEHLE } from '#lib/server/gateway/protocol.ts';
@@ -114,7 +116,17 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     gesperrt: b.gesperrt,
   });
   const m = b.messwerte as Record<string, unknown>;
+  // Inputs to choose (0.110.0): the known ones, plus an unknown one the display reported.
+  const eingaenge: string[] = [...DISPLAY_EINGAENGE];
+  if (
+    b.display_eingang &&
+    b.display_eingang !== 'nicht' &&
+    !eingaenge.includes(b.display_eingang)
+  ) {
+    eingaenge.push(b.display_eingang);
+  }
   return {
+    eingaenge,
     bildschirm: {
       id: b.id,
       kuerzel: kuerzel(b.nummer),
@@ -124,6 +136,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       standort: b.standort,
       ausrichtung: b.ausrichtung,
       montage: montageVon(b.ausrichtung, b.drehung),
+      displayEingang: b.display_eingang,
       aufloesung: b.aufloesung.replace('x', ' × '),
       letzteMeldung: b.letzter_heartbeat,
       status: s.status,
@@ -227,6 +240,30 @@ export const actions: Actions = {
       throw err;
     }
     return { toast: 'Gespeichert. Das Gerät dreht die Anzeige mit dem nächsten Manifest.' };
+  },
+
+  display_eingang: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const b = await laden(a, event.params.id);
+    const wert = String((await event.request.formData()).get('display_eingang') ?? '');
+    const erlaubt = [...DISPLAY_EINGAENGE, 'nicht', '', b.display_eingang ?? ''];
+    if (!erlaubt.includes(wert)) return fail(400, { fehler: 'Wähle einen Eingang aus der Liste.' });
+    try {
+      await mitKontext(a, (c) =>
+        setDisplayEingang(c, b, wert === '' ? null : wert, handelnd(a), clientIp(event)),
+      );
+    } catch (err) {
+      if (err instanceof BildschirmFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    return {
+      toast:
+        wert === ''
+          ? 'Gespeichert. Der Player übernimmt den Eingang bei der nächsten Display-Prüfung.'
+          : wert === 'nicht'
+            ? 'Gespeichert. Der Player korrigiert den Eingang nicht mehr.'
+            : `Gespeichert. Der Player hält das Display auf ${wert}.`,
+    };
   },
 
   gruppe: async (event) => {

@@ -507,6 +507,22 @@ func (c *Control) Bildlage(maxAge time.Duration) (aktiv bool, folien int, seit t
 	return true, w.Folien, seit
 }
 
+// DisplaySoll says whether the display should be on now (display watch, 0.110.0): off when
+// the IT switched it off or the UI reported the shutdown time in the last two minutes; on
+// otherwise – also without a recent report, so a display in standby is woken up for the UI
+// after a start (without picture signal the kiosk cannot start).
+func (c *Control) DisplaySoll() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.manualOff {
+		return false
+	}
+	if !c.lastUI.IsZero() && c.Now().Sub(c.lastUI) <= 2*time.Minute && c.wiedergabe.Zustand == "aus" {
+		return false
+	}
+	return true
+}
+
 // Display reports whether the display can be switched (RS232 or CEC) and whether the IT
 // switched it off; for the diagnosis in the admin UI.
 func (c *Control) Display() (steuerbar, ausGeschaltet bool) {

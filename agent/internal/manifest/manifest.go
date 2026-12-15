@@ -44,6 +44,9 @@ type Content struct {
 		// Drehung is the rotation of the picture in degrees (0, 90, 180, 270), applied by
 		// the kiosk; missing = 0.
 		Drehung int `json:"drehung"`
+		// DisplayEingang is the input the display should show ("HDMI 1"); empty = do not
+		// correct (0.110.0, only over RS232).
+		DisplayEingang string `json:"display_eingang"`
 	} `json:"bildschirm"`
 	Playlists []struct {
 		Folien []struct {
@@ -77,6 +80,8 @@ type Content struct {
 	// by package update against the root CA in the image; nil without.
 	Update *Envelope `json:"update"`
 }
+
+var eingangRe = regexp.MustCompile(`^[A-Za-z0-9 ]{1,20}$`)
 
 var (
 	shaRe     = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -182,6 +187,9 @@ func Verify(env *Envelope, roots *x509.CertPool, now time.Time) (*Content, error
 	}
 	if !ValidRotation(c.Bildschirm.Drehung) {
 		return nil, errors.New("Manifest: ungültige Drehung")
+	}
+	if c.Bildschirm.DisplayEingang != "" && !eingangRe.MatchString(c.Bildschirm.DisplayEingang) {
+		return nil, errors.New("Manifest: ungültiger Eingang des Displays")
 	}
 	known := make(map[string]bool, len(c.Dateien))
 	for _, f := range c.Dateien {

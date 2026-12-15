@@ -117,7 +117,7 @@ Kabel und WLAN dürfen gleichzeitig verbunden sein; Verkehr geht dann übers Kab
 
 ### Display-Steuerung: RS232 (Samsung MDC) und HDMI-CEC
 
-Der Agent stellt einmal nach dem Start fest, wie er das Display steuern kann, und auf Wunsch wieder („Display prüfen“ in der Diagnose). Etappe 1 (0.105.0) prüft und meldet, Etappe 2 (0.108.0) schaltet ein und aus; Eingang und Wecken über MDC folgen.
+Der Agent stellt einmal nach dem Start fest, wie er das Display steuern kann, und auf Wunsch wieder („Display prüfen“ in der Diagnose). Etappe 1 (0.105.0) prüft und meldet, Etappe 2 (0.108.0) schaltet ein und aus, Etappe 3 (0.110.0) hält über RS232 alle 5 Minuten Strom und Eingang und weckt das Display nach dem Start. „Display prüfen“ fragt die IDs 0, 1 und die Broadcast-ID 0xFE.
 
 - **RS232 (Samsung MDC):** Kabel von der seriellen Schnittstelle des Players (eingebaut `/dev/ttyS*` oder USB-Adapter) zu „RS232C IN“ des Displays, beim Display über den mitgelieferten Adapter. 9600 Baud, 8N1, Display-ID 0 oder 1, „Secured Protocol“ ist nur für LAN und spielt hier keine Rolle. Der Agent fragt alle echten Schnittstellen (`/sys/class/tty/ttyS*/type` ungleich 0, `/dev/serial/by-id/*`) mit einer reinen Statusabfrage und merkt sich die gefundene in `/var/lib/infobildschirme/display-mdc`. Fest einstellen (dann keine Suche): `INFOBILDSCHIRME_MDC_PORT=/dev/ttyS0` in `agent.env`.
 - **HDMI-CEC:** das Gerät aus `INFOBILDSCHIRME_CEC_DEVICE`, sonst das erste `/dev/cec*`. Antwortet das Display nicht, am Display „Anynet+ (HDMI-CEC)“ einschalten.
@@ -234,10 +234,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.109.0 --installer
+os-image/build-im-container.sh 0.110.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.109.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.110.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 

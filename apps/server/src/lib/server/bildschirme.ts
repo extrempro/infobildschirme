@@ -18,6 +18,8 @@ export interface BildschirmZeile {
   ausrichtung: 'quer' | 'hoch';
   drehung: number;
   aufloesung: string;
+  /** Input of the display (0.110.0): null = learn at the next check, 'nicht' = do not correct. */
+  display_eingang: string | null;
   letzter_heartbeat: Date | null;
   messwerte: Record<string, unknown>;
   player_id: string | null;
@@ -36,7 +38,7 @@ export function kuerzel(nummer: number): string {
 
 const SELECT_BILDSCHIRM = `
   SELECT b.id, b.nummer, b.name, b.bereich_id, b.gruppe_id, g.name AS gruppe, b.standort_id,
-         s.name AS standort, b.ausrichtung, b.drehung, b.aufloesung, b.letzter_heartbeat, b.messwerte,
+         s.name AS standort, b.ausrichtung, b.drehung, b.aufloesung, b.display_eingang, b.letzter_heartbeat, b.messwerte,
          p.id AS player_id, p.geraetekennung, p.zertifikat_gueltig_bis, p.zertifikat_erneuert_am,
          p.gekoppelt_am, p.version,
          (p.id IS NULL AND EXISTS (SELECT 1 FROM player x WHERE x.bildschirm_id = b.id AND x.gesperrt_am IS NOT NULL)) AS gesperrt
@@ -266,6 +268,51 @@ export async function umbenennen(
     objekt: b.id,
     ergebnis: 'ok',
     details: { vorher: b.name, nachher: name },
+    ip,
+  });
+}
+
+/** Inputs a Samsung display knows over MDC (names as the player reports them). */
+export const DISPLAY_EINGAENGE = [
+  'HDMI 1',
+  'HDMI 2',
+  'HDMI 3',
+  'HDMI 4',
+  'DisplayPort 1',
+  'DisplayPort 2',
+  'DisplayPort 3',
+  'DVI',
+  'PC',
+  'MagicInfo',
+] as const;
+
+/**
+ * Sets the input the player keeps the display on (0.110.0): a name, 'nicht' (do not
+ * correct) or null (learn again at the next check over RS232). Logged; reaches the manifest.
+ */
+export async function setDisplayEingang(
+  c: PoolClient,
+  b: { id: string; bereich_id: string; name: string; display_eingang: string | null },
+  eingang: string | null,
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  if (eingang !== null && !/^[A-Za-z0-9 ]{1,20}$/.test(eingang)) {
+    throw new BildschirmFehler('Wähle einen Eingang aus der Liste.');
+  }
+  const r = await c.query(
+    'UPDATE bildschirme SET display_eingang = $2 WHERE id = $1 AND ausgemustert_am IS NULL',
+    [b.id, eingang],
+  );
+  if (r.rowCount === 0) throw new BildschirmFehler('Diesen Bildschirm gibt es nicht mehr.');
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: b.bereich_id,
+    modul: 'bildschirme',
+    aktion: 'display_eingang_gesetzt',
+    objekt: b.id,
+    ergebnis: 'ok',
+    details: { bildschirm: b.name, vorher: b.display_eingang, nachher: eingang },
     ip,
   });
 }

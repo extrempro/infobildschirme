@@ -42,8 +42,9 @@ type Pruefer struct {
 	Run     Runner
 	Now     func() time.Time
 
-	mu    sync.Mutex
-	stand *Ergebnis
+	mu        sync.Mutex
+	stand     *Ergebnis
+	korrektur *Korrektur
 	// port serialises the serial port: a check and a switch never talk at the same time.
 	port sync.Mutex
 }
@@ -158,8 +159,9 @@ func (p *Pruefer) merken(port string, id byte) {
 	}
 }
 
-// IDs asked on each port: Samsung displays usually use 0 or 1.
-var ids = []byte{0, 1}
+// IDs asked on each port: Samsung displays usually use 0 or 1; then all (broadcast), so a
+// display with another ID is found too and tells its own (0.110.0).
+var ids = []byte{0, 1, mdc.Broadcast}
 
 // Pruefen asks all candidates and CEC; the result is kept for Stand.
 func (p *Pruefer) Pruefen(ctx context.Context) Ergebnis {
@@ -208,7 +210,8 @@ func (p *Pruefer) frageMDC(pfad string) (MDC, bool) {
 		if err != nil {
 			continue
 		}
-		m := MDC{Port: pfad, ID: id, Antwortet: true, An: st.An, Eingang: mdc.EingangName(st.Eingang)}
+		// d.ID: with the broadcast ID the display told its own one
+		m := MDC{Port: pfad, ID: d.ID, Antwortet: true, An: st.An, Eingang: mdc.EingangName(st.Eingang)}
 		m.Modell, _ = d.Text(mdc.CmdModell)
 		m.Serie, _ = d.Text(mdc.CmdSerie)
 		m.Software, _ = d.Text(mdc.CmdSoftware)
@@ -450,4 +453,87 @@ func Kurz(e *Ergebnis, steuerbar, aus bool) string {
 		s += ", von der IT ausgeschaltet"
 	}
 	return s
+}
+
+// Soll is what the display should be: on (outside the shutdown time, not switched off by
+// the IT) and on which input ("" = do not correct).
+type Soll struct {
+	An      bool
+	Eingang string
+}
+
+// Korrektur is the last correction of the display watch, for the heartbeat
+// (display.korrektur): switched on, to standby, or another input.
+type Korrektur struct {
+	Zeit    string `json:"zeit"`
+	Art     string `json:"art"` // an, standby, eingang
+	Eingang string `json:"eingang,omitempty"`
+	Vorher  string `json:"vorher,omitempty"`
+}
+
+// LetzteKorrektur returns the last correction (nil if none since the start).
+func (p *Pruefer) LetzteKorrektur() *Korrektur {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.korrektur == nil {
+		return nil
+	}
+	k := *p.korrektur
+	return &k
+}
+
+// Angleichen asks the display over RS232 and corrects power and input (spec: display
+// watch every 5 minutes, 0.110.0). Only with RS232: CEC cannot read the input reliably.
+// The input is corrected only when the display was already on (a display just waking up
+// may refuse it); the next run does it then. Returns the correction or nil.
+func (p *Pruefer) Angleichen(soll Soll) (*Korrektur, error) {
+	pfad, id, ok := p.mdcZiel()
+	if !ok || p.Oeffnen == nil {
+		return nil, nil
+	}
+	p.port.Lock()
+	defer p.port.Unlock()
+	port, err := p.Oeffnen(pfad)
+	if err != nil {
+		return nil, err
+	}
+	defer port.Close()
+	d := &mdc.Display{Port: port, ID: id}
+	st, err := d.Status()
+	if err != nil {
+		return nil, err
+	}
+	var k *Korrektur
+	jetzt := p.now().UTC().Format(time.RFC3339)
+	switch {
+	case st.An != soll.An:
+		wert, art := byte(0x00), "standby"
+		if soll.An {
+			wert, art = 0x01, "an"
+		}
+		if _, err := d.Frage(mdc.CmdStrom, wert); err != nil {
+			return nil, err
+		}
+		k = &Korrektur{Zeit: jetzt, Art: art}
+		st.An = soll.An
+	case st.An && soll.Eingang != "" && mdc.EingangName(st.Eingang) != soll.Eingang:
+		code, ok := mdc.EingangCode(soll.Eingang)
+		if !ok {
+			return nil, fmt.Errorf("unbekannter Eingang %q", soll.Eingang)
+		}
+		if _, err := d.Frage(mdc.CmdEingang, code); err != nil {
+			return nil, err
+		}
+		k = &Korrektur{Zeit: jetzt, Art: "eingang", Eingang: soll.Eingang, Vorher: mdc.EingangName(st.Eingang)}
+		st.Eingang = code
+	}
+	p.mu.Lock()
+	if p.stand != nil && p.stand.MDC.Antwortet {
+		p.stand.MDC.An, p.stand.MDC.Eingang = st.An, mdc.EingangName(st.Eingang)
+	}
+	if k != nil {
+		p.korrektur = k
+	}
+	p.mu.Unlock()
+	return k, nil
 }

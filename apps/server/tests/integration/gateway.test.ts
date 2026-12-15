@@ -281,6 +281,32 @@ describe('Gateway mit mTLS', () => {
     );
     expect(g).toEqual({ hersteller: 'Hersteller A', modell: 'Mini-PC X', ram_mb: 8000 });
 
+    // Input of the display (0.110.0): learnt from a check over RS232.
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        typ: 'heartbeat',
+        messwerte: {
+          display: {
+            steuerbar: true,
+            aus: false,
+            steuerung: { art: 'mdc', eingang: 'HDMI 2', geprueft: new Date().toISOString() },
+          },
+        },
+      }),
+    );
+    const eingang = await warten(
+      async () =>
+        (
+          await db.owner.query<{ display_eingang: string | null }>(
+            'SELECT display_eingang FROM bildschirme WHERE id = $1',
+            [p.bildschirmId],
+          )
+        ).rows[0]!.display_eingang,
+      (r) => r !== null,
+    );
+    expect(eingang).toBe('HDMI 2');
+
     // Network and playback (agent 0.17.0); the latency is measured by the gateway.
     await new Promise((r) => setTimeout(r, 500));
     ws.send(

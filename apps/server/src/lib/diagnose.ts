@@ -193,3 +193,39 @@ export function geraetZeilen(
       : []),
   ];
 }
+
+/** Row „Eingang am Display“ (System, 0.110.0): the input to keep and the last correction. */
+export function eingangZeile(
+  soll: string | null,
+  korrektur: {
+    zeit: string;
+    art: 'an' | 'standby' | 'eingang';
+    eingang: string | null;
+    vorher: string | null;
+  } | null,
+  rs232: boolean,
+): { k: string; v: string; m: string; ton: string } {
+  const k = 'Eingang am Display';
+  const v = soll === null ? 'wird übernommen' : soll === 'nicht' ? 'nicht korrigiert' : soll;
+  const teile: string[] = [];
+  if (!rs232) teile.push('nur mit RS232 (Samsung MDC)');
+  else if (soll === null) teile.push('beim nächsten „Display prüfen“');
+  else if (soll !== 'nicht') teile.push('alle 5 Minuten geprüft');
+  if (korrektur) {
+    const zeit = new Intl.DateTimeFormat('de-DE', {
+      day: 'numeric',
+      month: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Europe/Berlin',
+    }).format(new Date(korrektur.zeit));
+    teile.push(
+      korrektur.art === 'eingang'
+        ? `zuletzt ${korrektur.vorher ?? '?'} auf ${korrektur.eingang ?? '?'} gestellt (${zeit})`
+        : korrektur.art === 'an'
+          ? `zuletzt eingeschaltet (${zeit})`
+          : `zuletzt in den Standby geschaltet (${zeit})`,
+    );
+  }
+  return { k, v, m: teile.join(' · '), ton: '' };
+}

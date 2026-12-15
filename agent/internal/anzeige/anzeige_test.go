@@ -4,11 +4,13 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -277,5 +279,122 @@ func TestKurz(t *testing.T) {
 		if got := Kurz(c.e, c.steuerbar, c.aus); got != c.want {
 			t.Errorf("%q statt %q", got, c.want)
 		}
+	}
+}
+
+// samsung is a display with state: power and input; it answers status, power and input.
+type samsung struct {
+	mu      sync.Mutex
+	id      byte
+	an      bool
+	eingang byte
+	befehle []string
+}
+
+func (s *samsung) bedienen(c net.Conn) {
+	go func() {
+		r := bufio.NewReader(c)
+		for {
+			k := make([]byte, 4)
+			if _, err := io(r, k); err != nil {
+				return
+			}
+			rest := make([]byte, int(k[3])+1)
+			if _, err := io(r, rest); err != nil {
+				return
+			}
+			if k[2] != s.id && k[2] != mdc.Broadcast {
+				continue
+			}
+			s.mu.Lock()
+			var werte []byte
+			switch {
+			case k[1] == mdc.CmdStatus:
+				an := byte(0)
+				if s.an {
+					an = 1
+				}
+				werte = []byte{an, 0x10, 0x00, s.eingang, 0, 0, 0}
+			case k[1] == mdc.CmdStrom && k[3] == 1:
+				s.an = rest[0] == 1
+				s.befehle = append(s.befehle, fmt.Sprintf("strom %d", rest[0]))
+				werte = []byte{rest[0]}
+			case k[1] == mdc.CmdEingang && k[3] == 1:
+				s.eingang = rest[0]
+				s.befehle = append(s.befehle, fmt.Sprintf("eingang %#x", rest[0]))
+				werte = []byte{rest[0]}
+			}
+			s.mu.Unlock()
+			_, _ = c.Write(mdc.AntwortRahmen(s.id, k[1], true, werte))
+		}
+	}()
+}
+
+func (s *samsung) gesehen() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.befehle...)
+}
+
+func TestAngleichen(t *testing.T) {
+	sys, dev := baum(t)
+	merker := filepath.Join(t.TempDir(), "mdc")
+	_ = os.WriteFile(merker, []byte(dev+"/ttyS2 3\n"), 0o644)
+	d := &samsung{id: 3, an: false, eingang: 0x23}
+	p := &Pruefer{SysRoot: sys, DevRoot: dev, Merker: merker,
+		Now: func() time.Time { return time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC) },
+		Oeffnen: func(string) (Port, error) {
+			player, x := net.Pipe()
+			d.bedienen(x)
+			return pipePort{player}, nil
+		}}
+	soll := Soll{An: true, Eingang: "HDMI 1"}
+	// off: first wake it up, the input follows in the next run
+	k, err := p.Angleichen(soll)
+	if err != nil || k == nil || k.Art != "an" {
+		t.Fatalf("%+v %v", k, err)
+	}
+	k, err = p.Angleichen(soll)
+	if err != nil || k == nil || k.Art != "eingang" || k.Vorher != "HDMI 2" || k.Eingang != "HDMI 1" {
+		t.Fatalf("%+v %v", k, err)
+	}
+	// all as it should be: nothing to do
+	if k, err := p.Angleichen(soll); err != nil || k != nil {
+		t.Fatalf("%+v %v", k, err)
+	}
+	// shutdown time: to standby; no input correction while off
+	if k, _ := p.Angleichen(Soll{An: false, Eingang: "HDMI 2"}); k == nil || k.Art != "standby" {
+		t.Fatalf("%+v", k)
+	}
+	if got := strings.Join(d.gesehen(), ","); got != "strom 1,eingang 0x21,strom 0" {
+		t.Fatalf("%s", got)
+	}
+	if l := p.LetzteKorrektur(); l == nil || l.Art != "standby" || l.Zeit != "2026-12-15T09:00:00Z" {
+		t.Fatalf("%+v", l)
+	}
+	// without RS232: nothing
+	q := &Pruefer{SysRoot: t.TempDir(), DevRoot: t.TempDir()}
+	if k, err := q.Angleichen(soll); k != nil || err != nil {
+		t.Fatal("ohne RS232 angeglichen")
+	}
+}
+
+func TestPruefenMitBroadcast(t *testing.T) {
+	sys, dev := baum(t)
+	d := &samsung{id: 9, an: true, eingang: 0x21}
+	p := &Pruefer{SysRoot: sys, DevRoot: dev, Merker: filepath.Join(t.TempDir(), "mdc"),
+		Oeffnen: func(pfad string) (Port, error) {
+			player, x := net.Pipe()
+			if strings.HasSuffix(pfad, "ttyS0") {
+				d.bedienen(x)
+			}
+			return pipePort{player}, nil
+		}}
+	e := p.Pruefen(context.Background())
+	if !e.MDC.Antwortet || e.MDC.ID != 9 {
+		t.Fatalf("%+v", e.MDC)
+	}
+	if raw, _ := os.ReadFile(p.Merker); strings.TrimSpace(string(raw)) != dev+"/ttyS0 9" {
+		t.Fatalf("Merker %q", raw)
 	}
 }

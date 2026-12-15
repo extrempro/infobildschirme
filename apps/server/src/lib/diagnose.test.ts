@@ -3,6 +3,7 @@ import {
   imageVersion,
   mittelMax,
   prozessZeilen,
+  eingangZeile,
   geraetZeilen,
   secureBootZeile,
   steuerungZeile,
@@ -143,5 +144,23 @@ describe('Geräteangaben (0.107.0)', () => {
     });
     expect(z[1]).toMatchObject({ k: 'Ausstattung', v: 'CPU 1', m: '8 GB RAM · 128 GB SSD' });
     expect(geraetZeilen(null)[0]!.ton).toBe('fehlt');
+  });
+});
+
+describe('Eingang am Display (0.110.0)', () => {
+  it('Soll, Lernen, nicht korrigieren, letzte Korrektur', () => {
+    expect(eingangZeile(null, null, true)).toMatchObject({
+      v: 'wird übernommen',
+      m: 'beim nächsten „Display prüfen“',
+    });
+    expect(eingangZeile('nicht', null, true).v).toBe('nicht korrigiert');
+    expect(eingangZeile('HDMI 1', null, false).m).toBe('nur mit RS232 (Samsung MDC)');
+    expect(
+      eingangZeile(
+        'HDMI 1',
+        { zeit: '2026-12-15T09:00:00Z', art: 'eingang', eingang: 'HDMI 1', vorher: 'HDMI 2' },
+        true,
+      ).m,
+    ).toBe('alle 5 Minuten geprüft · zuletzt HDMI 2 auf HDMI 1 gestellt (15.12., 10:00)');
   });
 });
