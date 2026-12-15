@@ -233,7 +233,14 @@
       href: `/inhalte/playlists/${p.id}/vorlage?art=${art}`,
     })),
     ...(data.zabbix
-      ? [{ art: 'zabbix', name: 'Zabbix-Übersicht', href: `/inhalte/playlists/${p.id}/zabbix` }]
+      ? [
+          { art: 'zabbix', name: 'Zabbix-Übersicht', href: `/inhalte/playlists/${p.id}/zabbix` },
+          {
+            art: 'zabbix-statistik',
+            name: 'Zabbix-Statistik',
+            href: `/inhalte/playlists/${p.id}/zabbix?ansicht=statistik`,
+          },
+        ]
       : []),
   ]);
   const vorschauFormat = $derived<'quer' | 'hoch'>(p.ausrichtung === 'hoch' ? 'hoch' : 'quer');

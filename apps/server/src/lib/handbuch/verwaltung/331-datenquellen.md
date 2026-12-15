@@ -40,6 +40,6 @@ Unter Verwaltung › Datenquellen stehen der Spielplan und alle weiteren Quellen
 
 - Bei einem Fehler bleibt der letzte gute Stand stehen.
 - Ausgeschaltet („Abrufen“ ohne Haken) holt der Server nichts mehr; der letzte Stand bleibt sichtbar.
-- Auf die Bildschirme kommen die Zahlen mit der Vorlage „Zabbix-Übersicht“ in einer Playlist desselben Bereichs. Die Player holen sie jede Minute über den Server, nie von Zabbix selbst.
+- Auf die Bildschirme kommen die Zahlen mit den Vorlagen „Zabbix-Übersicht“ und „Zabbix-Statistik“ in einer Playlist desselben Bereichs. Für die Statistik lädt der Server alle 15 Minuten die Liste der Werte mit Zahlen (`item.get`, höchstens 5.000) und jede Minute den Verlauf der gewählten Werte (`history.get`, für 7 Tage `trend.get`). Die Player holen sie jede Minute über den Server, nie von Zabbix selbst.
 - Solange Folien die Datenquelle zeigen, lässt sie sich nicht löschen. Erst die Folien aus den Playlists entfernen.
-- Weitere Folien (Statistik, Karte) folgen in den nächsten Ausbaustufen.
+- Karten folgen in der nächsten Ausbaustufe.

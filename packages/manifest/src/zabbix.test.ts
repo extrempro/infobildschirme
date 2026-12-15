@@ -16,6 +16,13 @@ describe('Zabbix-Folie und Live-Daten', () => {
     };
     expect(zabbixFolieSchema.parse(f)).toEqual(f);
     expect(zabbixFolieSchema.safeParse({ ...f, ansicht: 'karte' }).success).toBe(false);
+    const s = { ...f, ansicht: 'statistik', items: ['101', '102'], zeitraum: '24h' };
+    expect(zabbixFolieSchema.parse(s)).toEqual(s);
+    expect(zabbixFolieSchema.safeParse({ ...s, items: ['1', '2', '3', '4', '5'] }).success).toBe(
+      false,
+    );
+    expect(zabbixFolieSchema.safeParse({ ...s, items: ['abc'] }).success).toBe(false);
+    expect(zabbixFolieSchema.safeParse({ ...s, zeitraum: '30d' }).success).toBe(false);
     expect(zabbixFolieSchema.safeParse({ ...f, token: 'x' }).success).toBe(false);
   });
 

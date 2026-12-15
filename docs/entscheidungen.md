@@ -1003,6 +1003,12 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Sicherheit:** Ausschalten fragt immer nach und geht nicht, solange ein Notfall läuft; Beenden bleibt immer möglich. Die Datenbank lehnt ein Auslösen ohne Funktion zusätzlich ab (Trigger).
 - **Rolle nicht gesperrt:** Die Rolle „Notfall auslösen“ lässt sich weiter vergeben (Konten, SSO-Gruppen, Einladungen); ohne Funktion wirkt sie nicht. Eine Sperre an drei Stellen hätte mehr Fehlerquellen als Nutzen.
 
+## 2026-12 – Zabbix-Statistik (0.114.0)
+
+- **Katalog statt Suche in Zabbix:** Die Auswahl der Werte liest einen Katalog in der Datenbank, den der Worker alle 15 Minuten lädt. So braucht die App das Token nie, und die Auswahl hängt nicht davon ab, ob Zabbix gerade antwortet. Obergrenze 5.000 Werte je Quelle; wer mehr braucht, schränkt die Host-Gruppen des API-Benutzers ein.
+- **Ein Feld je Wert:** Werte mit verschiedenen Einheiten nie in einem Diagramm mit zwei Achsen; jedes Feld hat seine eigene Skala, Name und Host stehen im Feld (keine Legende). Zahlen (letzter Wert, Minimum, Maximum) als Text, die Linie zeigt nur den Verlauf.
+- **Gemittelt auf 96 Punkte:** reicht für eine Linie auf dem Bildschirm und hält die Live-Daten klein; 7 Tage aus den Trends von Zabbix (Stundenmittel).
+
 ## 2026-12 – Zabbix-Übersicht mit Live-Daten (0.113.0)
 
 - **Zahlen nicht ins Manifest:** Das Manifest ist signiert und ändert sich nur mit dem Inhalt; jede Minute ein neues Manifest hieße jede Minute Signatur, Versand und Umschalten auf allen Bildschirmen. Stattdessen ein eigener, kleiner Abruf (`/v1/live`) über dieselbe mTLS-Verbindung. Die Folie selbst steht im Manifest und läuft damit offline wie jede andere.

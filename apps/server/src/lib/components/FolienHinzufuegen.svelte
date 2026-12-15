@@ -237,7 +237,7 @@
 
   {#if art === 'vorlagen'}
     <p class="sg-meta">
-      Folien mit Daten aus dem Spielplan{vorlagen.some((v) => v.art === 'zabbix')
+      Folien mit Daten aus dem Spielplan{vorlagen.some((v) => v.art.startsWith('zabbix'))
         ? ' oder aus Zabbix'
         : ''}; sie haben eigene Einstellungen.
     </p>

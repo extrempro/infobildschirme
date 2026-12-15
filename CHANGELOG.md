@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.114.0] – 2026-12-15
+
+### Neu
+
+- **Vorlage „Zabbix-Statistik“:** der Verlauf von bis zu 4 Werten aus Zabbix über 6 Stunden, 24 Stunden oder 7 Tage – je Wert ein Feld mit letztem Wert, Minimum, Maximum und Linie. Die Werte wählst du über Host und Wert aus einer Liste, die der Server alle 15 Minuten aus Zabbix lädt.
+
+### Geändert
+
+- Der Abruf von Zabbix nutzt zusätzlich `item.get`, `history.get` und `trend.get`, sobald Statistik-Folien Werte zeigen.
+
 ## [0.113.0] – 2026-12-15
 
 ### Neu

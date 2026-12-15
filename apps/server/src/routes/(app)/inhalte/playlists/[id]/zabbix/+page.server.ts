@@ -2,7 +2,12 @@
 // playlist's area are offered; the database holds both in the same area (foreign key).
 import { error, fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
-import { zabbixQuellen } from '#lib/server/datenquellen.ts';
+import { katalogHosts, katalogItems, zabbixQuellen } from '#lib/server/datenquellen.ts';
+import {
+  ZABBIX_ITEMS_MAX,
+  ZABBIX_ZEITRAEUME,
+  ZABBIX_ZEITRAUM_TEXT,
+} from '@infobildschirme/manifest';
 import { handelnd, mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import {
   addVorlage,
@@ -13,7 +18,7 @@ import {
   updateVorlage,
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
-import { ZABBIX_VORLAGE, zabbixAusFormular } from '#lib/server/vorlagen.ts';
+import { ZABBIX_NAMEN, zabbixAusFormular } from '#lib/server/vorlagen.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function playlistId(params: { id: string }): string {
@@ -34,20 +39,41 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   const folie = folieId(url);
   const d = await mitInhaltsKontext(a, async (c) => {
     const p = await getPlaylist(c, id);
+    const f = folie ? await getZabbixFolie(c, id, folie) : null;
+    const quellen = p ? await zabbixQuellen(c, p.bereich_id) : [];
+    const quelle = f?.quelle ?? (quellen.length === 1 ? quellen[0]!.id : '');
     return {
       p,
-      f: folie ? await getZabbixFolie(c, id, folie) : null,
-      quellen: p ? await zabbixQuellen(c, p.bereich_id) : [],
+      f,
+      quellen,
+      quelle,
+      hosts: quelle ? await katalogHosts(c, quelle) : [],
+      gewaehlt: f?.items.length ? await katalogItems(c, f.quelle, { ids: f.items }) : [],
     };
   });
   if (!d.p) error(404, 'Diese Playlist gibt es nicht.');
   if (folie && !d.f) error(404, 'Diese Folie gibt es nicht.');
+  const ansicht =
+    d.f?.ansicht ?? (url.searchParams.get('ansicht') === 'statistik' ? 'statistik' : 'uebersicht');
+  // chosen values in their order; ones Zabbix no longer has are named, not dropped silently
+  const gewaehlt = (d.f?.items ?? []).map(
+    (i) => d.gewaehlt.find((g) => g.itemid === i) ?? { itemid: i, host: '', name: '', einheit: '' },
+  );
   return {
     playlist: { id: d.p.id, name: d.p.name, kuerzel: playlistKuerzel(d.p.nummer) },
     folie,
-    name: ZABBIX_VORLAGE,
+    ansicht,
+    name: ZABBIX_NAMEN[ansicht],
     quellen: d.quellen,
-    werte: d.f ?? { quelle: d.quellen.length === 1 ? d.quellen[0]!.id : '', titel: '' },
+    hosts: d.hosts,
+    zeitraeume: ZABBIX_ZEITRAEUME.map((z) => ({ wert: z, text: ZABBIX_ZEITRAUM_TEXT[z] })),
+    itemsMax: ZABBIX_ITEMS_MAX,
+    werte: {
+      quelle: d.quelle,
+      titel: d.f?.titel ?? '',
+      zeitraum: d.f?.zeitraum ?? '24h',
+      items: gewaehlt,
+    },
   };
 };
 
@@ -61,6 +87,8 @@ export const actions: Actions = {
       quelle: String(form.get('quelle') ?? ''),
       titel: String(form.get('titel') ?? ''),
     };
+    const feldVon = (pfad: PropertyKey | undefined) =>
+      pfad === 'items' ? 'werte' : String(pfad ?? '');
     try {
       const e = zabbixAusFormular(form);
       await mitInhaltsKontext(a, async (c) => {
@@ -72,7 +100,7 @@ export const actions: Actions = {
         const issue = err.issues[0];
         return fail(400, {
           werte,
-          feld: String(issue?.path[0] ?? ''),
+          feld: feldVon(issue?.path[0]),
           fehler: issue?.message ?? 'Eingabe prüfen.',
         });
       }

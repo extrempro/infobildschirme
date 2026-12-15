@@ -26,7 +26,7 @@ import {
   removeFolie,
   updateVorlage,
 } from '../../src/lib/server/inhalte.ts';
-import { nutzung } from '../../src/lib/server/datenquellen.ts';
+import { katalogHosts, katalogItems, nutzung } from '../../src/lib/server/datenquellen.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
 let db: TestDb;
@@ -51,6 +51,28 @@ const zabbix: Holer = async (_url, o) => {
     'host.get': '7',
     'problem.get': [{ severity: '3' }],
     'trigger.get': [],
+    'item.get': [
+      {
+        itemid: '101',
+        name: 'CPU-Last',
+        key_: 'cpu',
+        units: '%',
+        value_type: '0',
+        hosts: [{ name: 'Server A' }],
+      },
+      {
+        itemid: '102',
+        name: 'Freier Speicher',
+        key_: 'mem',
+        units: 'B',
+        value_type: '3',
+        hosts: [{ name: 'Server A' }],
+      },
+    ],
+    'history.get': [
+      { itemid: '101', clock: String(Math.floor(Date.now() / 1000) - 60), value: '42.5' },
+    ],
+    'trend.get': [],
   }[q.method as string];
   return {
     status: 200,
@@ -194,7 +216,7 @@ describe('Datenquellen', () => {
     const { id: folie } = await als([a], (c) =>
       addVorlage(c, pl, { ...z, quelle: d.id }, it_, null),
     );
-    expect(await als([a], (c) => getZabbixFolie(c, pl, folie))).toEqual({
+    expect(await als([a], (c) => getZabbixFolie(c, pl, folie))).toMatchObject({
       quelle: d.id,
       titel: '',
     });
@@ -214,5 +236,69 @@ describe('Datenquellen', () => {
     );
     await als([a], (c) => removeFolie(c, pl, folie, it_, null));
     expect(await als([a], (c) => nutzung(c, d.id))).toEqual([]);
+  });
+
+  it('Statistik: Katalog alle 15 Minuten, Reihen nur für genutzte Werte, Live-Daten mit Reihen', async () => {
+    const quelle = await als([a], (c) =>
+      anlegen(c, a, 'zabbix', { ...eingabe, name: 'Statistik' }, it_, null),
+    );
+    const { id: pl } = await als([a], (c) =>
+      createPlaylist(c, { bereichId: a, name: 'IT-Werte', ausrichtung: 'quer' }, it_, null),
+    );
+    const st = {
+      vorlage: 'zabbix' as const,
+      quelle,
+      ansicht: 'statistik' as const,
+      titel: null,
+      items: ['101'],
+      zeitraum: '24h' as const,
+    };
+    // before the first fetch the catalog is empty: no value can be chosen
+    await expect(als([a], (c) => addVorlage(c, pl, st, it_, null))).rejects.toThrow(
+      /Einen der Werte gibt es in Zabbix nicht mehr/,
+    );
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    expect(await als([a], (c) => katalogHosts(c, quelle))).toEqual(['Server A']);
+    expect(
+      (await als([a], (c) => katalogItems(c, quelle, { host: 'Server A' }))).map((i) => i.name),
+    ).toEqual(['CPU-Last', 'Freier Speicher']);
+    // another area sees nothing of the catalog
+    expect(await als([b], (c) => katalogHosts(c, quelle))).toEqual([]);
+
+    const { id: folie } = await als([a], (c) => addVorlage(c, pl, st, it_, null));
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    const r = await db.owner.query<{
+      itemid: string;
+      zeitraum: string;
+      punkte: [number, number][];
+    }>('SELECT itemid, zeitraum, punkte FROM datenquellen_reihen WHERE datenquelle_id = $1', [
+      quelle,
+    ]);
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]).toMatchObject({ itemid: '101', zeitraum: '24h' });
+    expect(r.rows[0]!.punkte[0]![1]).toBe(42.5);
+    // the app cannot write series or the catalog
+    await expect(
+      als([a], (c) =>
+        c.query('DELETE FROM datenquellen_reihen WHERE datenquelle_id = $1', [quelle]),
+      ),
+    ).rejects.toThrow(/permission denied/);
+
+    // another period: the old series goes
+    await als([a], (c) =>
+      updateVorlage(c, pl, folie, { ...st, items: ['102'], zeitraum: '7d' }, it_, null),
+    );
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    const neu = await db.owner.query<{ itemid: string; zeitraum: string }>(
+      'SELECT itemid, zeitraum FROM datenquellen_reihen WHERE datenquelle_id = $1',
+      [quelle],
+    );
+    expect(neu.rows).toEqual([{ itemid: '102', zeitraum: '7d' }]);
+    expect(await als([a], (c) => getZabbixFolie(c, pl, folie))).toMatchObject({
+      ansicht: 'statistik',
+      items: ['102'],
+      zeitraum: '7d',
+    });
+    await als([a], (c) => removeFolie(c, pl, folie, it_, null));
   });
 });

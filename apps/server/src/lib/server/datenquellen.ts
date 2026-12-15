@@ -8,7 +8,15 @@ import { z } from 'zod';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
 import { adressePruefen } from './spielplan/holen.ts';
-import { standHolen, ZabbixFehler, type ZabbixStand } from './zabbix/api.ts';
+import {
+  katalogHolen,
+  reihenHolen,
+  standHolen,
+  ZabbixFehler,
+  type ZabbixStand,
+  type ZabbixZugang,
+  type Zeitraum,
+} from './zabbix/api.ts';
 import type { Holer } from './spielplan/holen.ts';
 
 export class DatenquelleFehler extends Error {}
@@ -243,8 +251,11 @@ export async function datenquellenAbrufen(
     art: Art;
     adresse: string;
     geheimnis: string;
+    katalog_faellig: boolean;
   }>(
-    'SELECT id, bereich_id, art, adresse, geheimnis FROM datenquellen WHERE aktiv ORDER BY nummer',
+    `SELECT id, bereich_id, art, adresse, geheimnis,
+            (items_am IS NULL OR items_am < now() - interval '15 minutes') AS katalog_faellig
+       FROM datenquellen WHERE aktiv ORDER BY nummer`,
   );
   let ok = 0;
   let fehler = 0;
@@ -252,12 +263,15 @@ export async function datenquellenAbrufen(
     const start = Date.now();
     try {
       const token = await geheimnisLesen(o.geheimnisse, d.geheimnis);
-      const stand = await standHolen({ adresse: d.adresse, token, loopback: o.loopback }, o.holer);
+      const zugang = { adresse: d.adresse, token, loopback: o.loopback };
+      const stand = await standHolen(zugang, o.holer);
       await pool.query(
         `UPDATE datenquellen SET stand = $2, stand_am = now(), letzter_abruf = now(),
                 letzter_fehler = NULL WHERE id = $1`,
         [d.id, JSON.stringify(stand)],
       );
+      if (d.katalog_faellig) await katalogSpeichern(pool, d, zugang, o.holer);
+      await reihenSpeichern(pool, d, zugang, o.holer);
       await pool.query(
         `INSERT INTO datenquellen_abrufe (datenquelle_id, bereich_id, ergebnis, meldung, dauer_ms)
          VALUES ($1, $2, 'ok', $3, $4)`,
@@ -288,6 +302,111 @@ export async function datenquellenAbrufen(
     }
   }
   return { ok, fehler };
+}
+
+/** Catalog of the numeric items (every 15 minutes): replaced in one transaction. */
+async function katalogSpeichern(
+  pool: Pool,
+  d: { id: string; bereich_id: string },
+  zugang: ZabbixZugang,
+  holer?: Holer,
+): Promise<void> {
+  const items = await katalogHolen(zugang, holer);
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query('DELETE FROM datenquellen_items WHERE datenquelle_id = $1', [d.id]);
+    if (items.length > 0) {
+      await c.query(
+        `INSERT INTO datenquellen_items
+           (datenquelle_id, bereich_id, itemid, host, name, schluessel, einheit, wertart)
+         SELECT $1, $2, x.itemid, x.host, x.name, x.schluessel, x.einheit, x.wertart
+           FROM jsonb_to_recordset($3::jsonb)
+                AS x(itemid text, host text, name text, schluessel text, einheit text, wertart smallint)`,
+        [d.id, d.bereich_id, JSON.stringify(items)],
+      );
+    }
+    await c.query('UPDATE datenquellen SET items_am = now() WHERE id = $1', [d.id]);
+    await c.query('COMMIT');
+  } catch (err) {
+    await c.query('ROLLBACK');
+    throw err;
+  } finally {
+    c.release();
+  }
+}
+
+/**
+ * Series of the items „Statistik“ slides show, per period; series no slide needs any more go.
+ * Items no longer in the catalog are skipped (the slide says so).
+ */
+async function reihenSpeichern(
+  pool: Pool,
+  d: { id: string; bereich_id: string },
+  zugang: ZabbixZugang,
+  holer?: Holer,
+): Promise<void> {
+  const { rows } = await pool.query<{ itemid: string; zeitraum: Zeitraum; wertart: 0 | 3 }>(
+    `SELECT DISTINCT i.itemid, f.einstellungen ->> 'zeitraum' AS zeitraum, i.wertart
+       FROM folien f
+       CROSS JOIN jsonb_array_elements_text(coalesce(f.einstellungen -> 'items', '[]'::jsonb)) AS g(itemid)
+       JOIN datenquellen_items i ON i.datenquelle_id = f.datenquelle_id AND i.itemid = g.itemid
+      WHERE f.datenquelle_id = $1 AND f.einstellungen ->> 'ansicht' = 'statistik'
+        AND f.einstellungen ->> 'zeitraum' IN ('6h', '24h', '7d')`,
+    [d.id],
+  );
+  const behalten: string[] = [];
+  for (const zeitraum of ['6h', '24h', '7d'] as const) {
+    const items = rows.filter((r) => r.zeitraum === zeitraum);
+    if (items.length === 0) continue;
+    const reihen = await reihenHolen(zugang, items, zeitraum, { holer });
+    for (const [itemid, punkte] of reihen) {
+      behalten.push(`${itemid}|${zeitraum}`);
+      await pool.query(
+        `INSERT INTO datenquellen_reihen (datenquelle_id, bereich_id, itemid, zeitraum, punkte, stand_am)
+         VALUES ($1, $2, $3, $4, $5, now())
+         ON CONFLICT (datenquelle_id, itemid, zeitraum)
+         DO UPDATE SET punkte = EXCLUDED.punkte, stand_am = now()`,
+        [d.id, d.bereich_id, itemid, zeitraum, JSON.stringify(punkte)],
+      );
+    }
+  }
+  await pool.query(
+    `DELETE FROM datenquellen_reihen
+      WHERE datenquelle_id = $1 AND NOT (itemid || '|' || zeitraum = ANY ($2::text[]))`,
+    [d.id, behalten],
+  );
+}
+
+/** Items of a source for the choice of a „Statistik“ slide: hosts, then the items of one host. */
+export async function katalogHosts(c: PoolClient, quelle: string): Promise<string[]> {
+  const { rows } = await c.query<{ host: string }>(
+    `SELECT DISTINCT host FROM datenquellen_items WHERE datenquelle_id = $1 ORDER BY host`,
+    [quelle],
+  );
+  return rows.map((r) => r.host);
+}
+
+export interface KatalogEintrag {
+  itemid: string;
+  host: string;
+  name: string;
+  einheit: string;
+}
+
+export async function katalogItems(
+  c: PoolClient,
+  quelle: string,
+  o: { host?: string; ids?: string[] },
+): Promise<KatalogEintrag[]> {
+  const { rows } = await c.query<KatalogEintrag>(
+    `SELECT itemid, host, name, einheit FROM datenquellen_items
+      WHERE datenquelle_id = $1 AND ($2::text IS NULL OR host = $2)
+        AND ($3::text[] IS NULL OR itemid = ANY ($3::text[]))
+      ORDER BY host, name LIMIT 2000`,
+    [quelle, o.host ?? null, o.ids ?? null],
+  );
+  return rows;
 }
 
 /** Fetch log older than 14 days goes (hourly with the other clean-ups). */

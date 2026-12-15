@@ -21,7 +21,7 @@ import {
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
 import { inhaltText, listFussleisten, setPlaylistFussleiste } from '#lib/server/fussleisten.ts';
-import { VORLAGEN, ZABBIX_VORLAGE } from '#lib/server/vorlagen.ts';
+import { VORLAGEN, ZABBIX_NAMEN } from '#lib/server/vorlagen.ts';
 import { zabbixQuellen } from '#lib/server/datenquellen.ts';
 import { addSeite, listSeiten, RASTER_TEXT, seitenKuerzel } from '#lib/server/seiten.ts';
 import { vorlagenHinweise, vorlagenZeilen } from '#lib/server/vorlagen-pruefung.ts';
@@ -44,7 +44,8 @@ function vorlageName(f: FolieZeile): string {
   if (f.vorlage === 'monat') return `${VORLAGEN.monat} (Dauer je Seite)`;
   if (f.vorlage === 'zabbix') {
     const t = typeof f.einstellungen.titel === 'string' ? f.einstellungen.titel : null;
-    return `${ZABBIX_VORLAGE}: ${t ?? f.datenquelle ?? 'Datenquelle fehlt'}`;
+    const name = ZABBIX_NAMEN[f.einstellungen.ansicht === 'statistik' ? 'statistik' : 'uebersicht'];
+    return `${name}: ${t ?? f.datenquelle ?? 'Datenquelle fehlt'}`;
   }
   return `${VORLAGEN.fokus}: ${f.produktion ?? 'Produktion fehlt'}`;
 }

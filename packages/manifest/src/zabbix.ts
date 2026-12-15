@@ -16,10 +16,27 @@ export const ZABBIX_SCHWEREGRADE = [
 /** Most problems in the list of the overview. */
 export const ZABBIX_TOP_MAX = 20;
 
-/** Views of a Zabbix slide; more come with the next stages. */
-export const ZABBIX_ANSICHTEN = ['uebersicht'] as const;
+/** Views of a Zabbix slide; the map comes with the next stage. */
+export const ZABBIX_ANSICHTEN = ['uebersicht', 'statistik'] as const;
 
-/** Spec 8.3: a slide with figures of a Zabbix source of the same area. */
+/** Periods of the „Statistik“ (0.114.0). */
+export const ZABBIX_ZEITRAEUME = ['6h', '24h', '7d'] as const;
+export const ZABBIX_ZEITRAUM_TEXT: Record<(typeof ZABBIX_ZEITRAEUME)[number], string> = {
+  '6h': 'letzte 6 Stunden',
+  '24h': 'letzte 24 Stunden',
+  '7d': 'letzte 7 Tage',
+};
+/** Most values on one „Statistik“ slide. */
+export const ZABBIX_ITEMS_MAX = 4;
+/** Most points of one series. */
+export const ZABBIX_PUNKTE_MAX = 120;
+
+export const itemIdSchema = z.string().regex(/^[0-9]{1,20}$/);
+
+/**
+ * Spec 8.3: a slide with figures of a Zabbix source of the same area. „Statistik“ (0.114.0)
+ * names its items and period; the overview has neither.
+ */
 export const zabbixFolieSchema = z.strictObject({
   id: z.uuid(),
   art: z.literal('vorlage'),
@@ -28,6 +45,8 @@ export const zabbixFolieSchema = z.strictObject({
   quelle: z.uuid(),
   ansicht: z.enum(ZABBIX_ANSICHTEN),
   titel: z.string().min(1).max(120).nullable(),
+  items: z.array(itemIdSchema).min(1).max(ZABBIX_ITEMS_MAX).optional(),
+  zeitraum: z.enum(ZABBIX_ZEITRAEUME).optional(),
 });
 
 const anzahl = z.int().min(0).max(10_000_000);
@@ -47,12 +66,23 @@ export const zabbixStandSchema = z.strictObject({
   top: z.array(zabbixProblemSchema).max(ZABBIX_TOP_MAX).optional(),
 });
 
+/** History of one item for a period: points [Unix seconds, value]. */
+export const zabbixReiheSchema = z.strictObject({
+  host: z.string().max(120),
+  name: z.string().max(200),
+  einheit: z.string().max(20),
+  punkte: z.array(z.tuple([z.number(), z.number()])).max(ZABBIX_PUNKTE_MAX),
+  stand_am: z.iso.datetime({ offset: true }),
+});
+
 /** One source in the live data: last good figures, when, and the last error (or null). */
 export const liveQuelleSchema = z.strictObject({
   name: z.string().max(200),
   stand: zabbixStandSchema.nullable(),
   stand_am: z.iso.datetime({ offset: true }).nullable(),
   fehler: z.string().max(500).nullable(),
+  /** Series of the „Statistik“ slides, key `<itemid>|<zeitraum>` (0.114.0). */
+  reihen: z.record(z.string().max(40), zabbixReiheSchema).optional(),
 });
 
 /** Answer of `/v1/live` and `/api/live`: the sources the manifest of this screen names. */
@@ -65,6 +95,8 @@ export const liveSchema = z.strictObject({
 export const LIVE_ALT_MS = 5 * 60_000;
 
 export type ZabbixFolie = z.infer<typeof zabbixFolieSchema>;
+export type ZabbixZeitraum = (typeof ZABBIX_ZEITRAEUME)[number];
+export type ZabbixReihe = z.infer<typeof zabbixReiheSchema>;
 export type ZabbixStand = z.infer<typeof zabbixStandSchema>;
 export type ZabbixProblem = z.infer<typeof zabbixProblemSchema>;
 export type LiveQuelle = z.infer<typeof liveQuelleSchema>;

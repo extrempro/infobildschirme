@@ -25,6 +25,48 @@ const ANTWORTEN: Record<string, unknown> = {
   ],
 };
 
+// „Statistik“ (0.114.0): catalog and history, generated around the current time
+ANTWORTEN['item.get'] = [
+  {
+    itemid: '101',
+    name: 'CPU-Last',
+    key_: 'cpu',
+    units: '%',
+    value_type: '0',
+    hosts: [{ name: 'Server A' }],
+  },
+  {
+    itemid: '102',
+    name: 'Freier Speicher',
+    key_: 'mem',
+    units: 'B',
+    value_type: '3',
+    hosts: [{ name: 'Server A' }],
+  },
+  {
+    itemid: '201',
+    name: 'Antwortzeit',
+    key_: 'rt',
+    units: 's',
+    value_type: '0',
+    hosts: [{ name: 'Server B' }],
+  },
+];
+
+function verlauf(params: { itemids?: string[]; time_from?: number; time_till?: number }) {
+  const bis = params.time_till ?? Math.floor(Date.now() / 1000);
+  const von = params.time_from ?? bis - 86400;
+  const schritt = Math.max(60, Math.floor((bis - von) / 200));
+  return (params.itemids ?? []).flatMap((itemid, n) =>
+    Array.from({ length: Math.floor((bis - von) / schritt) }, (_, i) => ({
+      itemid,
+      clock: String(von + i * schritt),
+      value: String(20 + n * 10 + 5 * Math.sin(i / 10)),
+      value_avg: String(20 + n * 10 + 5 * Math.sin(i / 10)),
+    })),
+  );
+}
+
 export function startZabbixApi(port: number): Promise<Server> {
   const server = createServer((req, res) => {
     let body = '';
@@ -34,13 +76,17 @@ export function startZabbixApi(port: number): Promise<Server> {
         res.writeHead(404).end();
         return;
       }
-      const anfrage = JSON.parse(body) as { method: string; id: number };
+      const anfrage = JSON.parse(body) as { method: string; id: number; params?: never };
       const auth = req.headers.authorization;
       const ohne = anfrage.method === 'apiinfo.version';
       const antwort =
         (ohne && auth) || (!ohne && auth !== `Bearer ${ZABBIX_TOKEN}`)
           ? { error: { code: -32602, message: 'Invalid params.', data: 'Not authorized.' } }
-          : { result: ANTWORTEN[anfrage.method] ?? [] };
+          : {
+              result: ['history.get', 'trend.get'].includes(anfrage.method)
+                ? verlauf(anfrage.params ?? {})
+                : (ANTWORTEN[anfrage.method] ?? []),
+            };
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ jsonrpc: '2.0', id: anfrage.id, ...antwort }));
     });

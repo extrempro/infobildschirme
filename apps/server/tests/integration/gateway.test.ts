@@ -491,6 +491,55 @@ describe('Gateway mit mTLS', () => {
     // no address and no secret name leave the server
     expect(r.body).not.toContain('example.com');
     expect(r.body).not.toContain('zabbix-token');
+
+    // „Statistik“ (0.114.0): only the series of the items and period the manifest names
+    const bereich = b.rows[0]!.bereich_id;
+    for (const [itemid, name] of [
+      ['101', 'CPU-Last'],
+      ['102', 'Freier Speicher'],
+    ]) {
+      await db.owner.query(
+        `INSERT INTO datenquellen_items (datenquelle_id, bereich_id, itemid, host, name, schluessel, einheit, wertart)
+         VALUES ($1, $2, $3, 'Server A', $4, 'k', '%', 0)`,
+        [genannt, bereich, itemid, name],
+      );
+      for (const zeitraum of ['24h', '7d']) {
+        await db.owner.query(
+          `INSERT INTO datenquellen_reihen (datenquelle_id, bereich_id, itemid, zeitraum, punkte)
+           VALUES ($1, $2, $3, $4, '[[1800000000, 12.5]]')`,
+          [genannt, bereich, itemid, zeitraum],
+        );
+      }
+    }
+    const mitStatistik = JSON.stringify({
+      schema: 1,
+      playlists: [
+        {
+          folien: [
+            {
+              art: 'vorlage',
+              vorlage: 'zabbix',
+              quelle: genannt,
+              ansicht: 'statistik',
+              items: ['101'],
+              zeitraum: '24h',
+            },
+          ],
+        },
+      ],
+    });
+    await db.owner.query(
+      'UPDATE manifeste SET inhalt = $2, version = $3 WHERE bildschirm_id = $1',
+      [p.bildschirmId, mitStatistik, 'd'.repeat(32)],
+    );
+    const s = livePruefen(JSON.parse((await holen(p, {}, '/v1/live')).body));
+    expect(Object.keys(s!.quellen[genannt]!.reihen!)).toEqual(['101|24h']);
+    expect(s!.quellen[genannt]!.reihen!['101|24h']).toMatchObject({
+      name: 'CPU-Last',
+      host: 'Server A',
+      einheit: '%',
+      punkte: [[1800000000, 12.5]],
+    });
   });
 
   it('Player lädt nur Dateien aus seinem Manifest, auch ab einer Stelle (Fortsetzen)', async () => {
