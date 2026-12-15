@@ -14,7 +14,13 @@ import type { PoolClient } from 'pg';
 import { tageText } from '../inhalte-text.ts';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
-import type { VorlageArt, VorlageEinstellungen, ZabbixEinstellungen } from './vorlagen.ts';
+import {
+  karteSchema,
+  type KarteEinstellungen,
+  type VorlageArt,
+  type VorlageEinstellungen,
+  type ZabbixEinstellungen,
+} from './vorlagen.ts';
 
 /** Error with a message for the editors. */
 export class InhaltFehler extends Error {}
@@ -861,6 +867,23 @@ async function quellePruefen(
     // new values: wake the worker so the series are there in seconds, not at the next minute
     await c.query('SELECT datenquelle_abruf_anfordern()');
   }
+  if (e.ansicht === 'karte') {
+    // the background: an image of the same area with the version of the map's format
+    if (e.karte.hintergrund) {
+      const b = await c.query(
+        `SELECT 1 FROM medien m JOIN medien_varianten v ON v.medium_id = m.id AND v.art = $3
+          WHERE m.id = $1 AND m.bereich_id = $2 AND m.art = 'bild' AND m.status = 'fertig'`,
+        [e.karte.hintergrund, bereichId, e.karte.format],
+      );
+      if (b.rowCount === 0) {
+        throw new InhaltFehler(
+          `Dieses Bild gibt es nicht im Format „${e.karte.format === 'quer' ? 'Quer' : 'Hoch'}“. Wähle ein anderes.`,
+        );
+      }
+    }
+    // the state per host comes with the next fetch
+    await c.query('SELECT datenquelle_abruf_anfordern()');
+  }
 }
 
 /** One Zabbix slide of a playlist, for its page. */
@@ -871,9 +894,10 @@ export async function getZabbixFolie(
 ): Promise<{
   quelle: string;
   titel: string;
-  ansicht: 'uebersicht' | 'statistik';
+  ansicht: 'uebersicht' | 'statistik' | 'karte';
   items: string[];
   zeitraum: string;
+  karte: KarteEinstellungen | null;
 } | null> {
   const r = await c.query<{
     quelle: string;
@@ -881,9 +905,10 @@ export async function getZabbixFolie(
     ansicht: string | null;
     items: string[] | null;
     zeitraum: string | null;
+    karte: unknown;
   }>(
     `SELECT f.datenquelle_id AS quelle, f.einstellungen ->> 'titel' AS titel,
-            f.einstellungen ->> 'ansicht' AS ansicht,
+            f.einstellungen ->> 'ansicht' AS ansicht, f.einstellungen -> 'karte' AS karte,
             ARRAY(SELECT jsonb_array_elements_text(coalesce(f.einstellungen -> 'items', '[]'::jsonb))) AS items,
             f.einstellungen ->> 'zeitraum' AS zeitraum
        FROM folien f
@@ -896,9 +921,10 @@ export async function getZabbixFolie(
     ? {
         quelle: z.quelle,
         titel: z.titel ?? '',
-        ansicht: z.ansicht === 'statistik' ? 'statistik' : 'uebersicht',
+        ansicht: z.ansicht === 'statistik' || z.ansicht === 'karte' ? z.ansicht : 'uebersicht',
         items: z.items ?? [],
         zeitraum: z.zeitraum ?? '24h',
+        karte: z.ansicht === 'karte' ? (karteSchema.safeParse(z.karte).data ?? null) : null,
       }
     : null;
 }

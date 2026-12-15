@@ -566,6 +566,29 @@ export const manifestSchema = z
               path: ['playlists', i, 'folien', j],
               message: 'Vorlage ohne „spielplan“',
             });
+          } else if (f.vorlage === 'zabbix' && f.karte) {
+            const k = f.karte;
+            if (
+              k.hintergrund &&
+              !m.dateien.some((d) => d.sha256 === k.hintergrund && d.mime === 'image/webp')
+            ) {
+              ctx.addIssue({
+                code: 'custom',
+                path: ['playlists', i, 'folien', j, 'karte', 'hintergrund'],
+                message: 'Datei fehlt in „dateien“',
+              });
+            }
+            const ids = new Set(k.knoten.map((x) => x.id));
+            if (
+              ids.size !== k.knoten.length ||
+              k.verbindungen.some((v) => !ids.has(v.von) || !ids.has(v.nach))
+            ) {
+              ctx.addIssue({
+                code: 'custom',
+                path: ['playlists', i, 'folien', j, 'karte'],
+                message: 'Knoten doppelt oder Verbindung ohne Knoten',
+              });
+            }
           }
           return;
         }

@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.115.0] – 2026-12-15
+
+### Neu
+
+- **Vorlage „Zabbix-Karte“ mit eigenem Editor:** Hosts aus Zabbix auf einem Bild aus den Medien oder einem Raster platzieren und verbinden – per Maus oder Tastatur. Auf dem Bildschirm zeigt jeder Host seinen Zustand mit Zeichen, Wort und Farbe; Hosts, die es in Zabbix nicht mehr gibt, werden genannt.
+
 ## [0.114.0] – 2026-12-15
 
 ### Neu

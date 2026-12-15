@@ -2,6 +2,7 @@
   import Hilfe from '#lib/components/Hilfe.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import KartenEditor from '#lib/components/KartenEditor.svelte';
   import { enhance } from '$app/forms';
   import type { ActionData, PageData } from './$types';
 
@@ -10,6 +11,13 @@
   const feld = $derived(form?.feld ?? '');
   const neu = $derived(data.folie === null);
   const statistik = $derived(data.ansicht === 'statistik');
+  const karte = $derived(data.ansicht === 'karte');
+  // after a failed save the editor keeps what was sent
+  const karteStart = $derived(
+    (form && 'karte' in form && form.karte && typeof form.karte === 'object'
+      ? form.karte
+      : data.karte) as typeof data.karte,
+  );
   const titel = $derived(`${neu ? 'Neue Folie' : 'Folie bearbeiten'}: ${data.name}`);
   const fehlerVon = (n: string) => (feld === n && fehler ? `${n}-fehler` : undefined);
 
@@ -40,10 +48,22 @@
   }
 
   /** Another source: its hosts; chosen values of the old one no longer fit. */
+  // svelte-ignore state_referenced_locally
+  let kartenHosts = $state([...data.kartenHosts]);
+  let karteNeu = $state(false);
+
   async function quelleGewechselt() {
     werte = [];
     host = '';
     angebot = [];
+    if (karte) {
+      // hosts of another source: start with an empty map
+      karteNeu = true;
+      kartenHosts = quelle
+        ? ((await katalog({ art: 'karte' })) as { hosts: { hostid: string; name: string }[] }).hosts
+        : [];
+      return;
+    }
     hosts = quelle ? ((await katalog({})) as { hosts: string[] }).hosts : [];
   }
 
@@ -87,7 +107,10 @@
   <Hilfe thema="vorlagen.zabbix" name="Zabbix-Folie" />
 </div>
 <p class="einleitung">
-  {#if statistik}
+  {#if karte}
+    Eine eigene Karte: Hosts aus Zabbix auf einem Bild oder Raster, mit Linien verbunden. Auf dem
+    Bildschirm zeigt jeder Host seinen Zustand – mit Wort und Farbe.
+  {:else if statistik}
     Der Verlauf von bis zu {data.itemsMax} Werten aus Zabbix, je Wert ein eigenes Feld mit Linie, aktuellem
     Wert, Minimum und Maximum. Die Werte holt der Server jede Minute.
   {:else}
@@ -133,6 +156,20 @@
         <span class="sg-field__hint" id="quelle-fehler">{fehler}</span>
       {/if}
     </div>
+
+    {#if karte}
+      {#key quelle}
+        <KartenEditor
+          karte={karteNeu
+            ? { format: karteStart.format, hintergrund: null, knoten: [], verbindungen: [] }
+            : karteStart}
+          hosts={kartenHosts}
+          bilder={data.bilder}
+          max={data.knotenMax}
+          fehler={feld === 'karte' ? fehler : null}
+        />
+      {/key}
+    {/if}
 
     {#if statistik}
       <fieldset class="auswahl">

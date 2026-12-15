@@ -15,6 +15,7 @@
   import Monat from './vorlagen/Monat.svelte';
   import Zabbix from './vorlagen/Zabbix.svelte';
   import ZabbixStatistik from './vorlagen/ZabbixStatistik.svelte';
+  import ZabbixKarte from './vorlagen/ZabbixKarte.svelte';
   import Seite from './seite/Seite.svelte';
   import Fussleiste from './Fussleiste.svelte';
   import { folienBezug } from '../lib/fussleiste.ts';
@@ -185,6 +186,9 @@
       for (const z of folie.zonen)
         if (z.art === 'medium' && z.medium === 'bild') new Image().src = medienUrl(z.datei);
     }
+    if (folie?.art === 'vorlage' && folie.vorlage === 'zabbix' && folie.karte?.hintergrund) {
+      new Image().src = medienUrl(folie.karte.hintergrund);
+    }
     if (folie?.art === 'vorlage' && folie.vorlage === 'fokus') {
       const bild = fokusDaten(manifest, folie, jetzt())?.bild;
       if (bild) new Image().src = bild.url;
@@ -307,6 +311,8 @@
             />
           {:else if v?.art === 'hinweis'}
             <Hinweis folie={v.d} {hoch} />
+          {:else if v?.art === 'zabbix' && v.d.ansicht === 'karte' && v.d.karte}
+            <ZabbixKarte folie={v.d} {hoch} zeitzone={zone} />
           {:else if v?.art === 'zabbix' && v.d.ansicht === 'statistik'}
             <ZabbixStatistik folie={v.d} {hoch} zeitzone={zone} />
           {:else if v?.art === 'zabbix'}

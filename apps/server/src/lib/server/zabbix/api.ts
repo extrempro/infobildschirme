@@ -104,6 +104,8 @@ export interface ZabbixStand {
   probleme: [number, number, number, number, number, number];
   /** Worst open problems first, then the newest (from 0.113.0). */
   top?: ZabbixProblem[];
+  /** Worst severity per monitored host, only for sources with maps (0.115.0). */
+  hoststatus?: Record<string, number>;
 }
 
 /** Plain text of Zabbix, shortened, without control characters. */
@@ -320,4 +322,62 @@ export async function reihenHolen(
     }
   }
   return new Map([...roh].map(([id, w]) => [id, verdichten(w, von, bis)]));
+}
+
+// ---------- „Karte“ (0.115.0) ----------
+
+/** Most hosts in the catalog and the state of one source. */
+export const HOSTS_MAX = 5000;
+
+/** Monitored hosts (hostid, visible name), sorted by name. */
+export async function hostsHolen(
+  z: ZabbixZugang,
+  holer?: Holer,
+): Promise<{ hostid: string; name: string }[]> {
+  const hosts = await rufen<{ hostid?: string; name?: string; host?: string }[]>(
+    z,
+    'host.get',
+    { output: ['hostid', 'host', 'name'], filter: { status: 0 }, limit: HOSTS_MAX },
+    { holer },
+  );
+  return (Array.isArray(hosts) ? hosts : [])
+    .filter((h) => /^[0-9]{1,20}$/.test(String(h.hostid)))
+    .map((h) => ({
+      hostid: String(h.hostid),
+      name: text(h.name || h.host, 120) || String(h.hostid),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+    .slice(0, HOSTS_MAX);
+}
+
+/** Worst open severity per monitored host; -1 = no problem. */
+export async function hoststatusHolen(
+  z: ZabbixZugang,
+  hosts: { hostid: string }[],
+  holer?: Holer,
+): Promise<Record<string, number>> {
+  const status: Record<string, number> = {};
+  for (const h of hosts) status[h.hostid] = -1;
+  const trigger = await rufen<{ priority?: string; hosts?: { hostid?: string }[] }[]>(
+    z,
+    'trigger.get',
+    {
+      output: ['priority'],
+      selectHosts: ['hostid'],
+      only_true: true,
+      monitored: true,
+      skipDependent: true,
+      filter: { value: 1 },
+      limit: 20_000,
+    },
+    { holer },
+  );
+  for (const t of Array.isArray(trigger) ? trigger : []) {
+    const p = Math.min(5, Math.max(0, Number(t.priority) || 0));
+    for (const h of t.hosts ?? []) {
+      const id = String(h.hostid);
+      if (id in status) status[id] = Math.max(status[id]!, p);
+    }
+  }
+  return status;
 }

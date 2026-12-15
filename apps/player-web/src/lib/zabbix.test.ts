@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Live, ZabbixFolie } from '@infobildschirme/manifest';
-import { dauerText, statistikDaten, wertText, zabbixDaten, ZEILEN } from './zabbix.ts';
+import { dauerText, karteDaten, statistikDaten, wertText, zabbixDaten, ZEILEN } from './zabbix.ts';
 
 const quelle = '11111111-1111-4111-8111-111111111111';
 const folie: ZabbixFolie = {
@@ -162,5 +162,63 @@ describe('Zabbix-Statistik', () => {
     const d = statistikDaten(statistik, s(statistik.items!, undefined), 'Europe/Berlin', jetzt);
     expect(d.hinweis).toBe('Noch keine Zahlen von Zabbix.');
     expect(d.felder).toHaveLength(2);
+  });
+});
+
+describe('Zabbix-Karte', () => {
+  const karte: ZabbixFolie = {
+    ...folie,
+    ansicht: 'karte',
+    karte: {
+      format: 'quer',
+      hintergrund: null,
+      knoten: [
+        { id: 'k1', hostid: '1', name: 'Router', x: 10, y: 20 },
+        { id: 'k2', hostid: '2', name: 'Server A', x: 50, y: 50 },
+        { id: 'k3', hostid: '3', name: 'Alt', x: 90, y: 80 },
+      ],
+      verbindungen: [
+        { von: 'k1', nach: 'k2' },
+        { von: 'k2', nach: 'k3' },
+      ],
+    },
+  };
+  const mit = (hoststatus?: Record<string, number>): Live => ({
+    abgerufen_am: new Date(jetzt).toISOString(),
+    quellen: {
+      [quelle]: {
+        name: 'Monitoring A',
+        stand: {
+          version: '8.0.0',
+          hosts: 2,
+          probleme: [0, 0, 0, 0, 1, 0],
+          ...(hoststatus ? { hoststatus } : {}),
+        },
+        stand_am: new Date(jetzt - 30_000).toISOString(),
+        fehler: null,
+      },
+    },
+  });
+
+  it('Zustand je Host mit Wort, Linien, Zusammenfassung', () => {
+    const d = karteDaten(karte, mit({ '1': -1, '2': 4 }), 'Europe/Berlin', jetzt);
+    expect(d.knoten.map((n) => [n.name, n.zustand, n.wort])).toEqual([
+      ['Router', 'ok', null],
+      ['Server A', 'problem', 'Hoch'],
+      ['Alt', 'fehlt', 'Fehlt in Zabbix'],
+    ]);
+    expect(d.linien).toEqual([
+      { x1: 10, y1: 20, x2: 50, y2: 50, schwer: true },
+      { x1: 50, y1: 50, x2: 90, y2: 80, schwer: true },
+    ]);
+    expect(d.zusammenfassung).toBe('1 Host mit Problemen · 1 ohne Problem · 1 fehlt in Zabbix');
+    expect(d.hinweis).toBeNull();
+  });
+
+  it('ohne Zustand der Hosts: unbekannt und Hinweis', () => {
+    const d = karteDaten(karte, mit(), 'Europe/Berlin', jetzt);
+    expect(d.knoten.every((n) => n.zustand === 'unbekannt')).toBe(true);
+    expect(d.zusammenfassung).toBe('');
+    expect(d.hinweis).toBe('Noch keine Zahlen von Zabbix.');
   });
 });

@@ -3,6 +3,7 @@
 // changes; the database then notifies the gateway (trigger manifest_melden).
 import { texteLesen } from '../fussleisten.ts';
 import type { Funktion } from '../auth/rights.ts';
+import { karteSchema } from '../vorlagen.ts';
 import { createHash } from 'node:crypto';
 import {
   seiteAlleTermine,
@@ -28,9 +29,11 @@ import {
   manifestPruefen,
   MANIFEST_SCHEMA,
   TERMINE_MAX,
+  KARTE_NAME_MAX,
   ZABBIX_ITEMS_MAX,
   ZABBIX_ZEITRAEUME,
   type ZabbixFolie,
+  type ZabbixKarte,
   type ZabbixZeitraum,
   type Datei,
   type Darstellung as ManifestDarstellung,
@@ -305,6 +308,15 @@ export interface Bestand {
   mitnutzung?: MitnutzungBestand[];
   /** Notes that have not ended, with their groups; missing = none. */
   hinweise?: HinweisZeile[];
+  /** Zabbix maps (0.115.0): host names and background files; missing = none. */
+  karten?: KartenBestand;
+}
+
+export interface KartenBestand {
+  /** `<quelle>|<hostid>` → name in Zabbix */
+  hosts: Map<string, string>;
+  /** `<medium>|<format>` → file of the image version */
+  hintergruende: Map<string, Datei>;
 }
 
 export interface HinweisZeile {
@@ -519,6 +531,7 @@ export async function bestandLaden(
         ? await darstellungBestand(pool)
         : undefined,
     seiten,
+    karten: await kartenLaden(pool, vorlagen.rows),
     hinweise: nur
       ? []
       : (
@@ -794,8 +807,89 @@ export function besetzungText(roh: ProduktionZeile['besetzung']): string | null 
   return text.length > 3000 ? `${text.slice(0, 2998).trimEnd()} …` : text;
 }
 
+/** Host names and background images of the maps of these slides (one query each). */
+async function kartenLaden(pool: Pool, vorlagen: VorlageZeile[]): Promise<KartenBestand> {
+  const karten = vorlagen.flatMap((v) =>
+    v.vorlage === 'zabbix' && v.einstellungen.ansicht === 'karte' && v.datenquelle_id
+      ? [{ quelle: v.datenquelle_id, karte: v.einstellungen.karte as Record<string, unknown> }]
+      : [],
+  );
+  const hosts = new Map<string, string>();
+  const hintergruende = new Map<string, Datei>();
+  if (karten.length === 0) return { hosts, hintergruende };
+  const paare = karten.flatMap(({ quelle, karte }) =>
+    (Array.isArray(karte?.knoten) ? karte.knoten : []).flatMap((k: { hostid?: unknown }) =>
+      typeof k.hostid === 'string' ? [{ quelle, hostid: k.hostid }] : [],
+    ),
+  );
+  if (paare.length > 0) {
+    const r = await pool.query<{ quelle: string; hostid: string; name: string }>(
+      `SELECT h.datenquelle_id::text AS quelle, h.hostid, h.name
+         FROM jsonb_to_recordset($1::jsonb) AS p(quelle text, hostid text)
+         JOIN datenquellen_hosts h ON h.datenquelle_id::text = p.quelle AND h.hostid = p.hostid`,
+      [JSON.stringify(paare)],
+    );
+    for (const x of r.rows) hosts.set(`${x.quelle}|${x.hostid}`, x.name);
+  }
+  const bilder = karten.flatMap(({ karte }) =>
+    typeof karte?.hintergrund === 'string' ? [karte.hintergrund] : [],
+  );
+  if (bilder.length > 0) {
+    const r = await pool.query<{ medium: string; art: string; sha256: string; groesse: string }>(
+      `SELECT v.medium_id::text AS medium, v.art, d.sha256, d.groesse::text AS groesse
+         FROM medien_varianten v JOIN dateien d ON d.sha256 = v.sha256
+         JOIN medien m ON m.id = v.medium_id AND m.art = 'bild' AND m.status = 'fertig'
+        WHERE v.medium_id = ANY ($1::uuid[]) AND v.art IN ('quer', 'hoch')`,
+      [[...new Set(bilder)]],
+    );
+    for (const x of r.rows) {
+      hintergruende.set(`${x.medium}|${x.art}`, {
+        sha256: x.sha256,
+        groesse: Number(x.groesse),
+        mime: 'image/webp',
+      });
+    }
+  }
+  return { hosts, hintergruende };
+}
+
+/** A map as stored → manifest map; invalid ones fall back to null (overview). */
+function karteFuer(
+  quelle: string,
+  e: unknown,
+  karten: KartenBestand | undefined,
+  dateien: Map<string, Datei>,
+): ZabbixKarte | null {
+  const k = karteSchema.safeParse(e);
+  if (!k.success) return null;
+  const bild = k.data.hintergrund
+    ? karten?.hintergruende.get(`${k.data.hintergrund}|${k.data.format}`)
+    : undefined;
+  if (bild) dateien.set(bild.sha256, bild);
+  return {
+    format: k.data.format,
+    hintergrund: bild?.sha256 ?? null,
+    knoten: k.data.knoten.map((n) => ({
+      id: n.id,
+      hostid: n.hostid,
+      name: (
+        n.beschriftung ??
+        karten?.hosts.get(`${quelle}|${n.hostid}`) ??
+        `Host ${n.hostid}`
+      ).slice(0, KARTE_NAME_MAX),
+      x: n.x,
+      y: n.y,
+    })),
+    verbindungen: k.data.verbindungen,
+  };
+}
+
 /** Settings of a template slide as stored; invalid ones are skipped (logged by the caller). */
-function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
+function vorlageFolie(
+  v: VorlageZeile,
+  karten?: KartenBestand,
+  dateien: Map<string, Datei> = new Map(),
+): VorlageFolie | null {
   const e = v.einstellungen;
   if (v.vorlage === 'auswahl') return null;
   if (v.vorlage === 'zabbix') {
@@ -808,7 +902,14 @@ function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
       dauer_ms: Math.min(Math.max(v.dauer_ms, 1000), 3_600_000),
       quelle: v.datenquelle_id,
       titel: titel ? titel.slice(0, 120) : null,
-      ...zabbixAnsicht(e),
+      ...(e.ansicht === 'karte'
+        ? (() => {
+            const karte = karteFuer(v.datenquelle_id, e.karte, karten, dateien);
+            return karte
+              ? { ansicht: 'karte' as const, karte }
+              : { ansicht: 'uebersicht' as const };
+          })()
+        : zabbixAnsicht(e)),
     };
   }
   if (v.vorlage === 'monat') {
@@ -1046,7 +1147,7 @@ export function manifestFuer(bildschirm: BildschirmZeile, bestand: Bestand): Man
           if (v.vorlage === 'auswahl') {
             return auswahlFolien(v, bestand.spielplan, mitKampagne).map((f) => [v.position, f]);
           }
-          const f = vorlageFolie(v);
+          const f = vorlageFolie(v, bestand.karten, dateien);
           return f ? [[v.position, f]] : [];
         });
       // Pages: zones with media in the fitting version and live blocks.

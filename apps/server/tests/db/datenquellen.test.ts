@@ -26,7 +26,12 @@ import {
   removeFolie,
   updateVorlage,
 } from '../../src/lib/server/inhalte.ts';
-import { katalogHosts, katalogItems, nutzung } from '../../src/lib/server/datenquellen.ts';
+import {
+  kartenHosts,
+  katalogHosts,
+  katalogItems,
+  nutzung,
+} from '../../src/lib/server/datenquellen.ts';
 import { createTestDb, type TestDb } from './setup.ts';
 
 let db: TestDb;
@@ -45,6 +50,30 @@ const eingabe = {
 
 const zabbix: Holer = async (_url, o) => {
   const q = JSON.parse(o.body!);
+  if (q.method === 'host.get' && !q.params.countOutput) {
+    return {
+      status: 200,
+      text: JSON.stringify({
+        jsonrpc: '2.0',
+        id: q.id,
+        result: [
+          { hostid: '10', name: 'Router A' },
+          { hostid: '11', name: 'Server A' },
+        ],
+      }),
+    };
+  }
+  if (q.method === 'trigger.get' && q.params.limit === 20_000) {
+    // the state per host for maps: one problem „Hoch“ on Server A
+    return {
+      status: 200,
+      text: JSON.stringify({
+        jsonrpc: '2.0',
+        id: q.id,
+        result: [{ priority: '4', hosts: [{ hostid: '11' }] }],
+      }),
+    };
+  }
   const ok = q.method === 'apiinfo.version' || o.kopf?.authorization === 'Bearer token-a';
   const result = {
     'apiinfo.version': '8.0.0',
@@ -299,6 +328,61 @@ describe('Datenquellen', () => {
       items: ['102'],
       zeitraum: '7d',
     });
+    await als([a], (c) => removeFolie(c, pl, folie, it_, null));
+  });
+
+  it('Karte: Host-Katalog, Zustand je Host nur mit Karte, Hintergrund aus dem eigenen Bereich', async () => {
+    const quelle = await als([a], (c) =>
+      anlegen(c, a, 'zabbix', { ...eingabe, name: 'Karte' }, it_, null),
+    );
+    const { id: pl } = await als([a], (c) =>
+      createPlaylist(c, { bereichId: a, name: 'IT-Netz', ausrichtung: 'quer' }, it_, null),
+    );
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    expect(await als([a], (c) => kartenHosts(c, quelle))).toEqual([
+      { hostid: '10', name: 'Router A' },
+      { hostid: '11', name: 'Server A' },
+    ]);
+    expect(await als([b], (c) => kartenHosts(c, quelle))).toEqual([]);
+    // without a map no state per host
+    const ohne = (await als([a], (c) => getDatenquelle(c, quelle)))!;
+    expect(ohne.stand?.hoststatus).toBeUndefined();
+
+    const karte = {
+      format: 'quer' as const,
+      hintergrund: null,
+      knoten: [
+        { id: 'k1', hostid: '10', beschriftung: null, x: 10, y: 20 },
+        { id: 'k2', hostid: '11', beschriftung: 'Datenbank', x: 60, y: 40 },
+      ],
+      verbindungen: [{ von: 'k1', nach: 'k2' }],
+    };
+    const e = { vorlage: 'zabbix' as const, quelle, ansicht: 'karte' as const, titel: null, karte };
+    // a background of another area is refused
+    await db.owner.query(
+      `INSERT INTO dateien (sha256, groesse, mime) VALUES ($1, 10, 'image/webp') ON CONFLICT DO NOTHING`,
+      ['e'.repeat(64)],
+    );
+    const m = await db.owner.query<{ id: string }>(
+      `INSERT INTO medien (bereich_id, name, art, original, status) VALUES ($1, 'Plan', 'bild', $2, 'fertig')
+       RETURNING id`,
+      [b, 'e'.repeat(64)],
+    );
+    await db.owner.query(
+      `INSERT INTO medien_varianten (medium_id, art, sha256) VALUES ($1, 'quer', $2)`,
+      [m.rows[0]!.id, 'e'.repeat(64)],
+    );
+    await expect(
+      als([a], (c) =>
+        addVorlage(c, pl, { ...e, karte: { ...karte, hintergrund: m.rows[0]!.id } }, it_, null),
+      ),
+    ).rejects.toThrow(/Dieses Bild gibt es nicht im Format/);
+
+    const { id: folie } = await als([a], (c) => addVorlage(c, pl, e, it_, null));
+    expect((await als([a], (c) => getZabbixFolie(c, pl, folie)))?.karte).toEqual(karte);
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    const mit = (await als([a], (c) => getDatenquelle(c, quelle)))!;
+    expect(mit.stand?.hoststatus).toEqual({ '10': -1, '11': 4 });
     await als([a], (c) => removeFolie(c, pl, folie, it_, null));
   });
 });

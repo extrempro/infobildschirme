@@ -197,3 +197,62 @@ test.describe('Zabbix-Statistik', () => {
     await page.screenshot({ path: `test-results/zabbix-statistik-${ausrichtung}.png` });
   });
 });
+
+test.describe('Zabbix-Karte', () => {
+  let ausrichtung: Ausrichtung;
+  test.beforeEach(({ page: _page }, info) => {
+    ausrichtung = info.project.name as Ausrichtung;
+  });
+
+  test('Hosts mit Zustand als Wort, Linien, Zusammenfassung', async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [
+      {
+        ...folie,
+        ansicht: 'karte',
+        titel: 'Netz',
+        karte: {
+          format: ausrichtung,
+          hintergrund: null,
+          knoten: [
+            { id: 'k1', hostid: '1', name: 'Router', x: 20, y: 30 },
+            { id: 'k2', hostid: '2', name: 'Server A', x: 60, y: 40 },
+            { id: 'k3', hostid: '3', name: 'Server B', x: 70, y: 80 },
+          ],
+          verbindungen: [
+            { von: 'k1', nach: 'k2' },
+            { von: 'k1', nach: 'k3' },
+          ],
+        },
+      },
+    ];
+    const d = live(um('09:59'));
+    d.quellen[QUELLE]!.stand!.hoststatus = { '1': -1, '2': 5 };
+    await page.route('**/api/live', (route) => route.fulfill({ json: d }));
+    z.manifest = m;
+    await page.clock.install({ time: um('10:00') });
+    await page.goto('/');
+    const s = page.getByTestId('zabbix-karte');
+    await expect(s).toBeVisible();
+    await expect(s.getByRole('heading', { name: 'Netz' })).toBeVisible();
+    const k = page.getByTestId('karte-knoten');
+    await expect(k).toHaveCount(3);
+    await expect(k.nth(0)).toContainText('Router');
+    await expect(k.nth(1)).toContainText('Katastrophe');
+    await expect(k.nth(2)).toContainText('Fehlt in Zabbix');
+    await expect(s.locator('.linien line')).toHaveCount(2);
+    await expect(page.getByTestId('karte-zusammenfassung')).toHaveText(
+      '1 Host mit Problemen · 1 ohne Problem · 1 fehlt in Zabbix',
+    );
+    // every host stays on the screen
+    const v = page.viewportSize()!;
+    for (const i of [0, 1, 2]) {
+      const b = (await k.nth(i).boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(v.width);
+    }
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/zabbix-karte-${ausrichtung}.png` });
+  });
+});

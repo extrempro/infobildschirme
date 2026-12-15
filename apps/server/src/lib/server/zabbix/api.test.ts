@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { HolenFehler, type Holer } from '../spielplan/holen.ts';
 import {
   endpunkt,
+  hostsHolen,
+  hoststatusHolen,
   katalogHolen,
   reihenHolen,
   rufen,
@@ -238,5 +240,31 @@ describe('Zabbix-Statistik', () => {
     expect(gesehen.map((g) => g.methode)).toEqual(['trend.get']);
     expect(w.get('1')![0]![1]).toBe(4.5);
     expect(w.get('2')).toEqual([]);
+  });
+});
+
+describe('Zabbix-Karte', () => {
+  it('Hosts und schwerster Schweregrad je Host', async () => {
+    const h = holer({
+      'host.get': {
+        result: [
+          { hostid: '2', host: 'srv-b', name: 'Server B' },
+          { hostid: '1', host: 'router', name: '' },
+          { hostid: 'x', name: 'Kaputt' },
+        ],
+      },
+      'trigger.get': {
+        result: [
+          { priority: '2', hosts: [{ hostid: '2' }] },
+          { priority: '4', hosts: [{ hostid: '2' }, { hostid: '99' }] },
+        ],
+      },
+    });
+    const hosts = await hostsHolen(z, h);
+    expect(hosts).toEqual([
+      { hostid: '1', name: 'router' },
+      { hostid: '2', name: 'Server B' },
+    ]);
+    expect(await hoststatusHolen(z, hosts, h)).toEqual({ '1': -1, '2': 4 });
   });
 });
