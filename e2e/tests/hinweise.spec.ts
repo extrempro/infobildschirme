@@ -125,6 +125,21 @@ test.describe('Hinweise', () => {
 
     // end it: it moves to „Abgelaufen“, from where it can run again
     await page.goto('/inhalte/hinweise');
+    // diagnosis (see below): script errors and the reload of the data after the action
+    const protokoll: string[] = [];
+    page.on('pageerror', (e) => protokoll.push(`Skriptfehler: ${e.message}`));
+    page.on('console', (m) => {
+      if (m.type() === 'error') protokoll.push(`Konsole: ${m.text().slice(0, 160)}`);
+    });
+    page.on('response', async (r) => {
+      if (!r.url().includes('/inhalte/hinweise')) return;
+      const daten = r.url().includes('__data.json');
+      const text = daten ? await r.text().catch(() => '') : '';
+      protokoll.push(
+        `${r.request().method()} ${new URL(r.url()).pathname}${new URL(r.url()).search} → ${r.status()}` +
+          (daten ? ` (Titel drin: ${text.includes(titel)})` : ''),
+      );
+    });
     await zeile.getByRole('button', { name: 'Beenden' }).click();
     await page
       .getByRole('dialog', { name: 'Hinweis beenden?' })
@@ -137,6 +152,7 @@ test.describe('Hinweise', () => {
       // Diagnosis for the CI (seen only there, desktop and tablet): is only the page stale,
       // or does the server still list the note as running – and until when?
       console.log('DIAGNOSE Uhr Test:', new Date().toISOString());
+      console.log('DIAGNOSE Ablauf:', JSON.stringify(protokoll));
       console.log('DIAGNOSE Zeile nach Beenden:', await zeile.allInnerTexts());
       await page.reload();
       console.log('DIAGNOSE nach Neuladen:', await zeile.count(), await zeile.allInnerTexts());
