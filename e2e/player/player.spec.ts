@@ -425,6 +425,9 @@ test.describe('Player-Oberfläche', () => {
     await page.keyboard.press('Control+Alt+KeyI');
     await expect(info).toContainText('player-1f3e');
     await expect(page.getByTestId('info-uhr')).toHaveText('13.01.2027 10:00 · synchronisiert');
+    await expect(page.getByTestId('info-geraet')).toHaveText(
+      'Gerät Hersteller A Mini-PC X · Display steuerbar per RS232',
+    );
     // Opening runs the active tests once.
     await expect.poll(() => z.pruefungen).toBe(1);
     await expect(page.getByTestId('schritt-netz')).toHaveAttribute('data-zustand', 'ok');

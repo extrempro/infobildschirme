@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -41,7 +42,10 @@
     { text: 'Zuweisen' },
   ]}
 />
-<h1>{p.name}: zuweisen</h1>
+<div class="mit-hilfe">
+  <h1>{p.name}: zuweisen</h1>
+  <Hilfe thema="playlist.anlegen" name="Zuweisung der Playlist" />
+</div>
 <Assistent schritt={3} playlistId={p.id} />
 
 {#if p.eintraege.length > 0}

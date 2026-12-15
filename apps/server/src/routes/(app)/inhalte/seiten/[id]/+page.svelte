@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import { page } from '$app/state';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
@@ -43,7 +44,10 @@
   ]}
 />
 <div class="kopf">
-  <h1>{data.seite.name}</h1>
+  <div class="mit-hilfe">
+    <h1>{data.seite.name}</h1>
+    <Hilfe thema="seiten.uebersicht" name="Seite" />
+  </div>
   <p class="sg-meta">
     {data.seite.kuerzel} · {data.seite.bereich}
     {#if data.seite.playlists.length === 0}

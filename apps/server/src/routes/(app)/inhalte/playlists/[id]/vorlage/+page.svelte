@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import PillenWahl from '#lib/components/PillenWahl.svelte';
@@ -32,7 +33,10 @@
     { text: 'Vorlage' },
   ]}
 />
-<h1>{titel}</h1>
+<div class="mit-hilfe">
+  <h1>{titel}</h1>
+  <Hilfe thema="vorlagen.uebersicht" name="Vorlage" />
+</div>
 <p class="einleitung">
   {#if data.art === 'fokus'}
     Eine Produktion mit Bild, Leitungsteam und den nächsten Terminen. Daten und Bild kommen aus der

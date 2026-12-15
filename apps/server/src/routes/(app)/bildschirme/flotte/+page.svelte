@@ -131,7 +131,10 @@
 {#if data.aufmerksamkeit.length > 0}
   <section class="karte" aria-labelledby="aufmerksamkeit-titel">
     <div class="karten-kopf">
-      <h2 id="aufmerksamkeit-titel">Braucht Aufmerksamkeit</h2>
+      <div class="mit-hilfe">
+        <h2 id="aufmerksamkeit-titel">Braucht Aufmerksamkeit</h2>
+        <Hilfe thema="fehler.hinweise" name="Hinweise in Flotte und Diagnose" />
+      </div>
       <span class="sg-meta">offline zuerst</span>
     </div>
     <ul class="aufmerksamkeit">
@@ -378,6 +381,9 @@
   }
   .sammel {
     margin-top: var(--space-4);
+  }
+  .karten-kopf .mit-hilfe {
+    margin: 0;
   }
   .karten-kopf {
     display: flex;

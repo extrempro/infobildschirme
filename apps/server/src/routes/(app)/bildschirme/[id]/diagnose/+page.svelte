@@ -927,7 +927,9 @@
           Der Selbsttest prüft DNS, Uhr, Speicher, Bildschirm-Signal, Zertifikat und Inhalte.
           „Display prüfen“ stellt fest, ob der Player das Display über RS232 (Samsung MDC) oder
           HDMI-CEC steuern kann; das macht er sonst nur einmal nach dem Start. Jede Aktion steht mit
-          Person und Zeit im Protokoll.
+          Person und Zeit im Protokoll. Vor Ort helfen die
+          <a href="/handbuch/bildschirme.geraete-info">Geräte-Info</a> (Strg+Alt+I) und die
+          <a href="/handbuch/bildschirme.notfall-konsole">Notfall-Konsole</a> (Strg+Alt+F9).
           {#if !z.display.steuerbar}
             Display aus/an gibt es nur, wenn der Player das Display über RS232 oder HDMI-CEC steuern
             kann.{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   // One location (after the agreed mockup): screens by group with their state,
   // move a selection to another location; on the right name and short code, who may look
   // after it, delete when empty.
@@ -53,7 +54,10 @@
   ]}
 />
 <div class="kopfzeile">
-  <h1>{s.name}</h1>
+  <div class="mit-hilfe">
+    <h1>{s.name}</h1>
+    <Hilfe thema="verwaltung.standorte" name="Standort" />
+  </div>
   <span class="sg-meta">
     {s.kuerzel} · {s.anzahl === 1 ? '1 Bildschirm' : `${s.anzahl} Bildschirme`}
   </span>

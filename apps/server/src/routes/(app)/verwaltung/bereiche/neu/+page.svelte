@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import { kuerzelAusName } from '#lib/kuerzel.ts';
   import { behalten } from '#lib/behalten.ts';
   import Pfad from '#lib/components/Pfad.svelte';
@@ -29,7 +30,10 @@
     { text: 'Neuer Bereich' },
   ]}
 />
-<h1>Neuer Bereich</h1>
+<div class="mit-hilfe">
+  <h1>Neuer Bereich</h1>
+  <Hilfe thema="verwaltung.bereiche" name="Neuer Bereich" />
+</div>
 
 <form method="POST" class="formular" use:enhance={behalten} novalidate>
   <section class="karte">

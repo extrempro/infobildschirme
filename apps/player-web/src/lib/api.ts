@@ -80,6 +80,9 @@ export interface Diagnose {
   /** Rotation of the picture the kiosk uses (degrees); missing with older agents. */
   drehung?: number;
   manifest?: string;
+  /** Manufacturer and model, how the display is switched (agent 0.109.0). */
+  geraet?: string;
+  display?: string;
   /** Check chain: the first failed step ends it, the steps after it are „offen“. */
   pruefung: { schritte: Schritt[]; geprueft_um?: string };
   /** Newest first, at most 10. */

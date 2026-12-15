@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import FussleisteFormular from '#lib/components/FussleisteFormular.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import type { ActionData, PageData } from './$types';
@@ -18,7 +19,10 @@
     { text: 'Fußleiste anlegen' },
   ]}
 />
-<h1>Fußleiste anlegen</h1>
+<div class="mit-hilfe">
+  <h1>Fußleiste anlegen</h1>
+  <Hilfe thema="fussleisten.uebersicht" name="Neue Fußleiste" />
+</div>
 <p class="einleitung">Danach wählst du sie an den Playlists, unter deren Folien sie stehen soll.</p>
 <FussleisteFormular
   {werte}

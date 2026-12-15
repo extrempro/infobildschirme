@@ -114,6 +114,13 @@
           {/each}
         </ul>
       {/if}
+      {#if daten.geraet || daten.display}
+        <p class="geraet" data-testid="info-geraet">
+          {[daten.geraet && `Gerät ${daten.geraet}`, daten.display && `Display ${daten.display}`]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      {/if}
       <p class="fuss">
         {daten.agent} · {daten.image}{#if daten.drehung}&nbsp;· Drehung {daten.drehung}°{/if}{#if daten.manifest}&nbsp;·
           Inhalt {daten.manifest.slice(0, 8)}{/if}
@@ -167,6 +174,9 @@
     font-family: var(--type-screen-subtitle-family);
     font-weight: var(--type-screen-subtitle-weight);
     font-size: calc(28 * var(--px));
+    margin-top: calc(20 * var(--px));
+  }
+  .geraet {
     margin-top: calc(20 * var(--px));
   }
   .kette {

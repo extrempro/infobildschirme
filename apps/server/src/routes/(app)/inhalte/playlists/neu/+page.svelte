@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Format from '#lib/components/Format.svelte';
   import { behalten } from '#lib/behalten.ts';
   import Pfad from '#lib/components/Pfad.svelte';
@@ -33,7 +34,10 @@
     { text: 'Neue Playlist' },
   ]}
 />
-<h1>Neue Playlist</h1>
+<div class="mit-hilfe">
+  <h1>Neue Playlist</h1>
+  <Hilfe thema="playlist.anlegen" name="Neue Playlist" />
+</div>
 <Assistent schritt={1} />
 
 {#if form && 'fehler' in form && form.fehler && !feld}

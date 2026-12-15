@@ -13,6 +13,7 @@ import (
 	"github.com/extrempro/infobildschirme/agent/internal/bildpruefung"
 	"github.com/extrempro/infobildschirme/agent/internal/hardware"
 	"github.com/extrempro/infobildschirme/agent/internal/hdmi"
+	"github.com/extrempro/infobildschirme/agent/internal/konsole"
 	"github.com/extrempro/infobildschirme/agent/internal/netzpruefung"
 	"github.com/extrempro/infobildschirme/agent/internal/start"
 	"log"
@@ -56,6 +57,9 @@ func main() {
 	}
 	if len(os.Args) == 2 && os.Args[1] == "pruefen" {
 		os.Exit(pruefenCommand(wartung.Adresse(agentEnv), os.Stdout, os.Stderr))
+	}
+	if len(os.Args) == 3 && os.Args[1] == "konsole" {
+		os.Exit(konsoleCommand(os.Args[2], os.Stdout, os.Stderr))
 	}
 	if len(os.Args) == 2 && os.Args[1] == "bootmenue-sichern" {
 		os.Exit(bootmenueCommand(update.Standard(bootmenueRunDir), os.Stdout, os.Stderr))
@@ -166,9 +170,13 @@ func run(ctx context.Context, cfg *config.Config) error {
 		EnrolDir: "/var/lib/infobildschirme-vpn", EnrolUnit: "infobildschirme-vpn-anmelden.service",
 		Server: cfg.VPNServer, ErrorFile: "/run/infobildschirme-vpn/fehler",
 	}
+	geraetName := geraet.Lesen("/sys", "/proc").Name()
 	info := func() any {
 		i := diag.Info(sys, version.String(), cfg.Image, sy.ActiveVersion())
 		i.Drehung = ctl.Drehung()
+		i.Geraet = geraetName
+		steuerbar, aus := ctl.Display()
+		i.Display = anzeige.Kurz(anz.Stand(), steuerbar, aus)
 		return i
 	}
 
@@ -398,6 +406,12 @@ func run(ctx context.Context, cfg *config.Config) error {
 	// Network, sync and hardware for the diagnosis.
 	np := &netzpruefung.Pruefer{IW: netzpruefung.IW}
 	hw := hardware.Reader{SysRoot: "/sys", ProcRoot: "/proc"}
+	// The maintenance menu (root on tty9) asks the agent through a socket only it and root reach.
+	go func() {
+		if err := konsole.Bedienen(ctx, konsole.Pfad, konsoleHandler(ctl, anz, hw, np), log.Printf); err != nil {
+			log.Printf("Notfall-Konsole: Socket nicht verfügbar: %v", err)
+		}
+	}()
 	go func() {
 		host := ""
 		if u, err := url.Parse(cfg.ServerURL); err == nil {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -18,7 +19,10 @@
     { text: 'Neuer Wegweiser' },
   ]}
 />
-<h1>Neuer Wegweiser</h1>
+<div class="mit-hilfe">
+  <h1>Neuer Wegweiser</h1>
+  <Hilfe thema="wegweiser.aufbauen" name="Neuer Wegweiser" />
+</div>
 
 <form method="POST" class="formular" use:enhance>
   <div class="sg-field" class:sg-field--error={!!form?.fehler}>

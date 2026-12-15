@@ -71,3 +71,17 @@ func TestSauber(t *testing.T) {
 		t.Error("ungültiges Datum durchgelassen")
 	}
 }
+
+func TestName(t *testing.T) {
+	for a, want := range map[Angaben]string{
+		{Hersteller: "A", Modell: "X"}:   "A X",
+		{Hersteller: "A", Modell: "A X"}: "A X",
+		{Modell: "X"}:                    "X",
+		{Hersteller: "A"}:                "A",
+		{}:                               "",
+	} {
+		if got := a.Name(); got != want {
+			t.Errorf("%+v: %q", a, got)
+		}
+	}
+}

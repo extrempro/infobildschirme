@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
@@ -44,7 +45,10 @@
     { text: k.titel },
   ]}
 />
-<h1>Kampagne: {k.titel}</h1>
+<div class="mit-hilfe">
+  <h1>Kampagne: {k.titel}</h1>
+  <Hilfe thema="kampagnen.uebersicht" name="Prüfung der Kampagne" />
+</div>
 <p class="sg-meta">{k.kuerzel} · {STATUS[k.status]}</p>
 {#if k.status !== 'beendet'}
   <Assistent schritt={5} schritte={kampagnenSchritte(k.id)} />
