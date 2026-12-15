@@ -194,3 +194,27 @@ describe('Heartbeat mit Secure Boot (0.106.0)', () => {
     expect(parseEingehend(hb({ hardware: { secure_boot: 'ja' } }))).toBeNull();
   });
 });
+
+describe('hello mit Geräteangaben (0.107.0)', () => {
+  const hallo = (geraet?: unknown) =>
+    JSON.stringify({ v: 1, typ: 'hello', version: 'a', image: 'b', geraet });
+  it('nimmt gültige Angaben an, sonst nichts', () => {
+    expect(parseEingehend(hallo())?.typ).toBe('hello');
+    expect(
+      parseEingehend(
+        hallo({
+          hersteller: 'Hersteller A',
+          modell: 'Mini-PC X',
+          bios: '1.07',
+          bios_datum: '2025-03-14',
+          cpu: 'CPU @ 2.00GHz',
+          ram_mb: 8000,
+          ssd_gb: 128,
+        }),
+      )?.typ,
+    ).toBe('hello');
+    expect(parseEingehend(hallo({ modell: '<script>' }))).toBeNull();
+    expect(parseEingehend(hallo({ seriennummer: '1' }))).toBeNull();
+    expect(parseEingehend(hallo({ bios_datum: '14.03.2025' }))).toBeNull();
+  });
+});

@@ -968,3 +968,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Ausnahme vom Sicherheitsrand:** Im Hochformat hat der Monatsspielplan oben und unten 40 px statt 5 % der Höhe (96 px); links und rechts bleiben 5 % der Breite. Die lange Liste braucht die Höhe, die Displays haben keinen Overscan. Andere Vorlagen behalten den Rand.
 - **Bewusst nicht:** kleineres Logo im Kopf (abgelehnt) und Restplatz unten auf die Abstände zwischen den Tagen verteilen (abgelehnt, die Termine bleiben oben ausgerichtet).
 
+
+## 2026-12 – Geräteangaben und Verbindungsabbrüche (0.107.0)
+
+- **Geräteangaben einmal je Verbindung** mit `hello`, nicht im Heartbeat: Sie ändern sich praktisch nie. Gespeichert am Player (nicht am Bildschirm), damit ein Gerätetausch sichtbar wird. Keine Seriennummer: nur als root lesbar, der Agent läuft ohne root; bei Bedarf später über einen eigenen Dienst.
+- **Lese-Frist je Rahmen statt fest:** Die 90 Sekunden beginnen mit jedem Rahmen neu, auch mit dem Ping. Vorher endete jede ruhige Verbindung nach 90 Sekunden – Ursache für Hunderte gezählter „Abbrüche“ am Tag.
+- **Warnung nach Rate:** mehr als 12 Abbrüche in 2 Stunden (ab Agent 0.107.0), statt 5 in 24 Stunden. Geplante Trennungen (Server-Neustart mit 1012, Sperre) zählen nicht. Ältere Agents bekommen keine Warnung, ihre Zählung ist unbrauchbar.
+- **Bewusst nicht:** eigene Warnung „Erreichbarkeit unter 98 % in 6 Stunden“. Stichproben alle 5 Minuten erkennen erst Lücken über 12 Minuten; das deckt schon der Zustand „offline“ (nach 5 Minuten) und die Erreichbarkeit über 7 Tage ab.

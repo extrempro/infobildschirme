@@ -66,6 +66,7 @@ type Conn struct {
 	conn net.Conn
 	br   *bufio.Reader
 	wmu  sync.Mutex
+	idle time.Duration
 }
 
 // Dial opens a wss:// connection with the given TLS configuration.
@@ -131,12 +132,20 @@ func Dial(ctx context.Context, rawURL string, cfg *tls.Config) (*Conn, error) {
 // SetReadDeadline limits how long ReadText waits (also for pings from the server).
 func (c *Conn) SetReadDeadline(t time.Time) error { return c.conn.SetReadDeadline(t) }
 
+// SetReadIdle makes ReadText fail when no frame at all arrives for d; every frame (also a
+// ping or pong) starts the wait again. 0 switches it off (0.107.0: before, a fixed deadline
+// ended quiet but healthy connections whose only traffic were pings).
+func (c *Conn) SetReadIdle(d time.Duration) { c.idle = d }
+
 // ReadText returns the next text message. Pings are answered, pongs and binary
 // messages are skipped. A close frame ends the connection with a *CloseError.
 func (c *Conn) ReadText() (string, error) {
 	var message []byte
 	var messageOp byte
 	for {
+		if c.idle > 0 {
+			_ = c.conn.SetReadDeadline(time.Now().Add(c.idle))
+		}
 		fin, op, payload, err := c.readFrame()
 		if err != nil {
 			return "", err

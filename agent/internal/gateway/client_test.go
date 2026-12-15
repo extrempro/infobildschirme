@@ -107,6 +107,7 @@ func newClient(t *testing.T, ca *testca.CA, g *testGateway) *Client {
 	temp := 48.0
 	return &Client{
 		URL: g.url(), TLS: cfg, Version: "infobildschirme-agent/test", Image: "debian-13-test",
+		Geraet:  map[string]any{"hersteller": "Hersteller A"},
 		Metrics: func() metrics.Values { return metrics.Values{TemperaturC: &temp, ManifestVersion: "abc"} },
 		Execute: func(_, b string) (bool, string) {
 			if b == "identifizieren" {
@@ -125,7 +126,9 @@ func TestSessionWithMutualTLS(t *testing.T) {
 	done := make(chan struct{})
 	g.script = func(s *ws.ServerConn, g *testGateway) {
 		hello := g.read(s)
-		if hello["typ"] != "hello" || hello["version"] != "infobildschirme-agent/test" || hello["image"] != "debian-13-test" {
+		geraet, _ := hello["geraet"].(map[string]any)
+		if hello["typ"] != "hello" || hello["version"] != "infobildschirme-agent/test" || hello["image"] != "debian-13-test" ||
+			geraet["hersteller"] != "Hersteller A" {
 			t.Errorf("hello: %v", hello)
 		}
 		hb := g.read(s)
@@ -377,5 +380,23 @@ func TestSendsUpdateStandBetweenHeartbeats(t *testing.T) {
 	staende := <-done
 	if staende[2]["bytes"] != 200.0 || staende[2]["gesamt"] != 1000.0 {
 		t.Fatalf("Meldungen: %v", staende)
+	}
+}
+
+func TestGeplant(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want bool
+	}{
+		{&ws.CloseError{Code: 1012}, true},
+		{&ws.CloseError{Code: 1001}, true},
+		{ErrLocked, true},
+		{&ws.CloseError{Code: 1006}, false},
+		{errors.New("i/o timeout"), false},
+		{nil, false},
+	} {
+		if got := Geplant(c.err); got != c.want {
+			t.Errorf("Geplant(%v) = %v", c.err, got)
+		}
 	}
 }

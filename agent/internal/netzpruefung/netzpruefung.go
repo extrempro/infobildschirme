@@ -15,11 +15,13 @@ import (
 
 // Stand is sent with the heartbeat.
 type Stand struct {
-	Abbrueche24h int    `json:"abbrueche_24h"`
-	DNSOK        *bool  `json:"dns_ok,omitempty"`
-	DNSMs        *int64 `json:"dns_ms,omitempty"`
-	WLANKanal    *int   `json:"wlan_kanal,omitempty"`
-	WLANMHz      *int   `json:"wlan_mhz,omitempty"`
+	Abbrueche24h int `json:"abbrueche_24h"`
+	// Abbrueche2h: breaks of the last two hours (0.107.0); the fleet warns on a sustained rate.
+	Abbrueche2h int    `json:"abbrueche_2h"`
+	DNSOK       *bool  `json:"dns_ok,omitempty"`
+	DNSMs       *int64 `json:"dns_ms,omitempty"`
+	WLANKanal   *int   `json:"wlan_kanal,omitempty"`
+	WLANMHz     *int   `json:"wlan_mhz,omitempty"`
 }
 
 // Pruefer is safe for concurrent use.
@@ -33,6 +35,7 @@ type Pruefer struct {
 	mu        sync.Mutex
 	abbrueche []time.Time
 	verbunden bool
+	geplant   bool
 	dnsOK     *bool
 	dnsMs     *int64
 }
@@ -44,14 +47,23 @@ func (p *Pruefer) now() time.Time {
 	return time.Now()
 }
 
-// Verbindung notes a change of the gateway connection; a loss counts as a break.
+// Verbindung notes a change of the gateway connection; a loss counts as a break unless it
+// was announced with Geplant.
 func (p *Pruefer) Verbindung(on bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.verbunden && !on {
+	if p.verbunden && !on && !p.geplant {
 		p.abbrueche = append(p.abbrueche, p.now())
 	}
 	p.verbunden = on
+	p.geplant = false
+}
+
+// Geplant marks the next loss as intended (server restart, device locked): no break.
+func (p *Pruefer) Geplant() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.geplant = true
 }
 
 // DNS resolves host and keeps the result.
@@ -92,6 +104,12 @@ func (p *Pruefer) Stand(ctx context.Context, wlan string) Stand {
 	}
 	p.abbrueche = behalten
 	s := Stand{Abbrueche24h: len(behalten), DNSOK: p.dnsOK, DNSMs: p.dnsMs}
+	zwei := p.now().Add(-2 * time.Hour)
+	for _, t := range behalten {
+		if t.After(zwei) {
+			s.Abbrueche2h++
+		}
+	}
 	p.mu.Unlock()
 	if wlan != "" && p.IW != nil {
 		if out, err := p.IW(ctx, wlan); err == nil {

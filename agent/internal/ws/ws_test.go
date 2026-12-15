@@ -115,6 +115,36 @@ func TestReadDeadline(t *testing.T) {
 	_ = c.Close(1000)
 }
 
+func TestReadIdlePingsKeepAlive(t *testing.T) {
+	url, cfg := serve(t, func(s *ServerConn) {
+		// only pings for three times the idle time, then a text
+		for range 9 {
+			time.Sleep(20 * time.Millisecond)
+			if err := s.Write(true, OpPing, nil); err != nil {
+				return
+			}
+		}
+		_ = s.WriteText("da")
+		_, _, _ = s.Read()
+	})
+	c := dial(t, url, cfg)
+	defer c.Close(1000)
+	c.SetReadIdle(60 * time.Millisecond)
+	if text, err := c.ReadText(); err != nil || text != "da" {
+		t.Fatalf("Pings halten die Verbindung nicht offen: %q %v", text, err)
+	}
+}
+
+func TestReadIdleSilence(t *testing.T) {
+	url, cfg := serve(t, func(s *ServerConn) { _, _, _ = s.Read() })
+	c := dial(t, url, cfg)
+	defer c.Close(1000)
+	c.SetReadIdle(30 * time.Millisecond)
+	if _, err := c.ReadText(); err == nil {
+		t.Fatal("kein Fehler ohne jeden Rahmen")
+	}
+}
+
 func TestWriteRejectsOversized(t *testing.T) {
 	url, cfg := serve(t, func(s *ServerConn) { _, _, _ = s.Read() })
 	c := dial(t, url, cfg)

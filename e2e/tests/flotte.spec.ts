@@ -99,6 +99,7 @@ test.describe('Flotte & Diagnose', () => {
       await expect(page.getByRole('heading', { level: 3, name: t })).toBeVisible();
     }
     for (const feld of [
+      'Modell',
       'Software',
       'Laufzeit',
       'Uhr',

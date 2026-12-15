@@ -12,6 +12,7 @@ Die Diagnose eines Players erreichst du über die Flotte oder die Seite des Bild
 ## Reiter System
 - **Gerät:** Image- und Agent-Version, letzter Start mit Grund (Neustart durch die IT, normal, unerwartet – Absturz oder Stromausfall –, nach Update, Watchdog).
 - **Hardware jetzt:** Temperatur, Drosselung durch Hitze, Speicher absolut und in Prozent, Arbeitsspeicher, CPU-Last, SSD-Zustand, Bildschirm-Signal (HDMI mit Modell und Auflösung), Uhr.
+- **Modell** und **Ausstattung** (unter Gerät): Hersteller und Modell mit Board und BIOS, CPU, Arbeitsspeicher und SSD. Der Player meldet sie bei jeder Verbindung; ein anderes Modell oder BIOS steht in den Ereignissen.
 - **Secure Boot:** **An** – der Player startet nur von uns signierte Software. **Setup-Modus** – die Schlüssel in der Firmware sind gelöscht, aber unsere noch nicht eingetragen; neu starten, dann trägt der Player sie ein. **Aus** – im BIOS einschalten (siehe Einstieg, Stufe 3).
 - **Display-Steuerung:** wie der Player das Display steuern kann – **RS232 (Samsung MDC)** mit Modell, an/aus, Eingang und Temperatur des Displays, **HDMI-CEC** mit an/Standby, oder **Keine**. Der Player prüft das einmal nach dem Start; danach nur, wenn du „Display prüfen“ wählst.
 - **Größte Programme:** „Prozesse anzeigen“ listet die fünf größten nach Speicher und CPU. Bei Dauerlast über 90 % misst der Player selbst.
@@ -19,7 +20,7 @@ Die Diagnose eines Players erreichst du über die Flotte oder die Seite des Bild
 
 ## Reiter Netzwerk
 - Kabel oder WLAN (mit Signal, Kanal, Band), Adresse, Router, VPN, Latenz.
-- **Qualität 24 Stunden:** Paketverlust, Abbrüche, Namensauflösung.
+- **Qualität 24 Stunden:** Paketverlust, Abbrüche (letzte 2 und 24 Stunden), Namensauflösung. Unter **Verlauf** zeigt eine Kurve die Abbrüche je zwei Stunden – daran siehst du, ob es an einer Uhrzeit, am Signal oder am Kanal liegt.
 - **Erreichbarkeit** als Streifen; Lücken über 12 Minuten zählen als nicht erreichbar.
 
 ## Reiter Wiedergabe

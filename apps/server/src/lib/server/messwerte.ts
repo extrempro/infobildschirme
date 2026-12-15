@@ -94,6 +94,7 @@ export function bildschirmWerte(zeilen: readonly FlotteZeile[], now = Date.now()
       (z) => z.verlustProzent,
     ],
     ['abbrueche_24h', 'Verbindungsabbrüche in 24 Stunden', (z) => z.netzStand?.abbrueche24h],
+    ['abbrueche_2h', 'Verbindungsabbrüche in 2 Stunden', (z) => z.netzStand?.abbrueche2h],
     [
       'dns_ok',
       'Namensauflösung des Servers in Ordnung (1) oder nicht (0)',

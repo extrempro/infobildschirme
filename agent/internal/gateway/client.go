@@ -78,6 +78,8 @@ type Client struct {
 	// Version and Image go into the hello message.
 	Version string
 	Image   string
+	// Geraet (manufacturer, model, CPU …) goes into the hello message too; nil = none.
+	Geraet any
 	// Metrics returns the measurements for a heartbeat.
 	Metrics func() metrics.Values
 	// Execute carries out a command and returns the result for the acknowledgement.
@@ -86,6 +88,9 @@ type Client struct {
 	OnManifest func(version string)
 	// OnConnected reports the connection state (for logs and the status).
 	OnConnected func(connected bool)
+	// OnGeplant is called before OnConnected(false) when the connection ended on purpose:
+	// the server restarts (close 1001/1012) or the device is locked. Not a network break.
+	OnGeplant func()
 	// OnError reports why a session ended (for the info panel); optional.
 	OnError func(err error)
 	// UpdateStand returns the state of the image update (message update_stand, spec 6.6)
@@ -129,6 +134,16 @@ func orDefault(d, def time.Duration) time.Duration {
 	return d
 }
 
+// Geplant tells whether a session ended on purpose: the server restarts (close 1001 „going
+// away“, 1012 „service restart“) or the device is locked.
+func Geplant(err error) bool {
+	if errors.Is(err, ErrLocked) {
+		return true
+	}
+	var ce *ws.CloseError
+	return errors.As(err, &ce) && (ce.Code == 1001 || ce.Code == 1012)
+}
+
 // Run connects and reconnects until the context ends or the device is locked.
 func (c *Client) Run(ctx context.Context) error {
 	minB, maxB := orDefault(c.MinBackoff, time.Second), orDefault(c.MaxBackoff, 5*time.Minute)
@@ -136,6 +151,9 @@ func (c *Client) Run(ctx context.Context) error {
 	for {
 		start := time.Now()
 		err := c.session(ctx)
+		if c.OnGeplant != nil && (ctx.Err() != nil || Geplant(err)) {
+			c.OnGeplant()
+		}
 		if c.OnConnected != nil {
 			c.OnConnected(false)
 		}
@@ -178,7 +196,11 @@ func (c *Client) session(ctx context.Context) error {
 	if c.OnConnected != nil {
 		c.OnConnected(true)
 	}
-	if err := c.send(conn, map[string]any{"v": 1, "typ": "hello", "version": c.Version, "image": c.Image}); err != nil {
+	hallo := map[string]any{"v": 1, "typ": "hello", "version": c.Version, "image": c.Image}
+	if c.Geraet != nil {
+		hallo["geraet"] = c.Geraet
+	}
+	if err := c.send(conn, hallo); err != nil {
 		return err
 	}
 	var last string
@@ -212,9 +234,10 @@ func (c *Client) session(ctx context.Context) error {
 		}
 	}()
 
-	idle := orDefault(c.ReadIdle, 90*time.Second)
+	// Every frame (also the gateway's ping every 15 s) restarts the wait, so only a really
+	// silent connection ends after 90 s.
+	conn.SetReadIdle(orDefault(c.ReadIdle, 90*time.Second))
 	for {
-		_ = conn.SetReadDeadline(time.Now().Add(idle))
 		text, err := conn.ReadText()
 		if err != nil {
 			var ce *ws.CloseError

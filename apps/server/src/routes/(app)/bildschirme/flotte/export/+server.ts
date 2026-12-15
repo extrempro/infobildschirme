@@ -1,6 +1,6 @@
 // Excel export of the fleet (spec 13: exports as Excel). The export itself is logged.
 import { writeAudit } from '#lib/server/audit.ts';
-import { listFlotte, SYNC_TEXT } from '#lib/server/flotte.ts';
+import { geraetName, listFlotte, SYNC_TEXT } from '#lib/server/flotte.ts';
 import { handelnd, mitKontext, requireRight } from '#lib/server/guard.ts';
 import { clientIp } from '#lib/server/request.ts';
 import { xlsx } from '#lib/server/xlsx.ts';
@@ -39,6 +39,8 @@ export const GET: RequestHandler = async (event) => {
       'Gruppe',
       'Standort',
       'Status',
+      'Gerät',
+      'BIOS',
       'Version',
       'Ring',
       'Laufzeit (Std.)',
@@ -58,6 +60,8 @@ export const GET: RequestHandler = async (event) => {
       z.gruppe,
       z.standort,
       z.statusText,
+      geraetName(z.geraet),
+      z.geraet?.bios ?? null,
       z.version,
       z.ring,
       z.laufzeitS === null ? null : Math.round((z.laufzeitS / 3600) * 10) / 10,

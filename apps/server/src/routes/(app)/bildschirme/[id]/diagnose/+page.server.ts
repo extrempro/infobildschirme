@@ -175,6 +175,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
         latenz: v.latenz_ms,
         ram: v.ram_belegt_prozent,
         cpu: v.cpu_last_prozent,
+        abbrueche: v.abbrueche_2h,
       })),
       temperaturGrenze: TEMPERATUR_GRENZE_C,
       uhrGrenze: UHR_GRENZE_S,
