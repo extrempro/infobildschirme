@@ -135,6 +135,8 @@ async function main(): Promise<void> {
     zertifikatePruefen,
     spielplanUrl: spielplanAdresse(),
     spielplanLoopback,
+    // own directory: the worker's /run/secrets also holds database passwords and the CA key
+    geheimnisse: readSetting('DATENQUELLEN_SECRETS') ?? '/run/datenquellen',
   });
   console.log('Worker bereit');
 

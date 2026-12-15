@@ -29,6 +29,7 @@ import { bilderAktualisieren } from '../spielplan/bilder.ts';
 import { kampagnenBeenden } from '../kampagnen.ts';
 import { offenePruefungen, updatePruefen } from '../update/pruefen.ts';
 import { bauAufraeumen, bauEinstellungen } from '../bau.ts';
+import { abrufeBereinigen, datenquellenAbrufen } from '../datenquellen.ts';
 
 export const BOSS_SCHEMA = 'pgboss';
 
@@ -64,6 +65,8 @@ export const QUEUES = {
   'benutzer.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 600 },
   // Notes ended more than 30 days ago (spec 7.4, 0.98.0)
   'hinweise.aufraeumen': { expireInSeconds: 5 * 60, retryLimit: 2, retryDelay: 600 },
+  // Further data sources (Zabbix, 0.112.0): every minute, no retries (the next minute comes).
+  'datenquellen.abruf': { expireInSeconds: 55, retryLimit: 0, retryDelay: 0 },
 } as const;
 export type QueueName = keyof typeof QUEUES;
 
@@ -141,6 +144,11 @@ export interface DienstOptionen {
   spielplanUrl?: string | null;
   /** Only for tests on one machine: allow loopback addresses for the API. */
   spielplanLoopback?: boolean;
+  /**
+   * Directory with only the tokens of data sources (DATENQUELLEN_SECRETS, default
+   * /run/datenquellen) – never /run/secrets, which holds the worker's own credentials.
+   */
+  geheimnisse?: string;
   /** Backup (spec 12.2) with the owner connection; missing = no backup configured. */
   sicherung?: { pool: pg.Pool; konfig: SicherungsKonfig } | null;
   log?: Log;
@@ -256,6 +264,20 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
     if (r.fehler > 0) log(`Spielplan-Bilder: ${r.geladen} geladen, ${r.fehler} fehlgeschlagen`);
   });
   const abrufEinreihen = () => boss.send('api.abruf', null, { singletonKey: 'abruf' });
+
+  // Further data sources (0.112.0): every minute and on „Jetzt abrufen“.
+  await boss.work('datenquellen.abruf', async () => {
+    const r = await datenquellenAbrufen(pool, {
+      geheimnisse: o.geheimnisse ?? '/run/datenquellen',
+      loopback: o.spielplanLoopback,
+      log,
+    });
+    if (r.fehler > 0) log(`Datenquellen: ${r.ok} abgerufen, ${r.fehler} fehlgeschlagen`);
+    await abrufeBereinigen(pool);
+  });
+  const datenquellenEinreihen = () =>
+    boss.send('datenquellen.abruf', null, { singletonKey: 'datenquellen' });
+  await boss.schedule('datenquellen.abruf', '* * * * *', null, { tz: 'Europe/Berlin' });
   await boss.schedule('api.abruf', '*/5 * * * *', null, { tz: 'Europe/Berlin' });
   await abrufEinreihen();
 
@@ -315,9 +337,11 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
           ? mediumEinreihen(n.payload)
           : n.channel === 'signage_spielplan'
             ? abrufEinreihen()
-            : n.channel === 'signage_updates' && n.payload
-              ? updateEinreihen(n.payload)
-              : manifesteEinreihen();
+            : n.channel === 'signage_datenquellen'
+              ? datenquellenEinreihen()
+              : n.channel === 'signage_updates' && n.payload
+                ? updateEinreihen(n.payload)
+                : manifesteEinreihen();
       auftrag.catch((err: unknown) => log(`Auftrag nicht angelegt: ${meldung(err)}`));
     });
     client.on('error', (err) => log(`LISTEN-Verbindung: ${err.message}`));
@@ -328,7 +352,7 @@ export async function dienstStarten(o: DienstOptionen): Promise<Dienst> {
     try {
       await client.connect();
       await client.query(
-        'LISTEN signage_medien; LISTEN signage_inhalte; LISTEN signage_spielplan; LISTEN signage_updates',
+        'LISTEN signage_medien; LISTEN signage_inhalte; LISTEN signage_spielplan; LISTEN signage_updates; LISTEN signage_datenquellen',
       );
       hoerer = client;
       pause = 1000;

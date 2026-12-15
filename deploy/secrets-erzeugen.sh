@@ -29,4 +29,6 @@ fi
 for name in oidc_client_secret ca_intermediate_key backup_s3_access_key backup_s3_secret_key bau_token; do
   [ -e "secrets/$name" ] || : > "secrets/$name"
 done
+# Tokens weiterer Datenquellen (z. B. Zabbix): eine Datei je Token, Name wie in der Verwaltung
+mkdir -p secrets/datenquellen
 mkdir -p ca

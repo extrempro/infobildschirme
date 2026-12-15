@@ -1002,3 +1002,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Variante A:** Notfall ist eine Funktion des Bereichs wie Seiten oder Kampagnen, kein Hauptschalter für die ganze Anwendung. Bestehende Bereiche bleiben an, damit sich ohne bewusste Entscheidung nichts ändert.
 - **Sicherheit:** Ausschalten fragt immer nach und geht nicht, solange ein Notfall läuft; Beenden bleibt immer möglich. Die Datenbank lehnt ein Auslösen ohne Funktion zusätzlich ab (Trigger).
 - **Rolle nicht gesperrt:** Die Rolle „Notfall auslösen“ lässt sich weiter vergeben (Konten, SSO-Gruppen, Einladungen); ohne Funktion wirkt sie nicht. Eine Sperre an drei Stellen hätte mehr Fehlerquellen als Nutzen.
+
+## 2026-12 – Weitere Datenquellen, zuerst Zabbix (0.112.0)
+
+- **Eigene Liste, Spielplan bleibt:** Zabbix kommt als erste Art in eine neue Liste der Datenquellen. Der Spielplan zieht erst um, wenn es mehrere Arten gibt (Intranet vorerst nicht); so bleibt der riskante Umbau außen vor.
+- **Token nur als Datei in eigenem Verzeichnis:** In der Verwaltung steht nur der Name. Ein eigenes Verzeichnis statt `/run/secrets`, weil der Worker dort seine eigenen Passwörter und den CA-Schlüssel hat – sonst könnte jemand mit Verwaltungsrecht über den Namen eines Secrets dessen Inhalt an eine Adresse seiner Wahl schicken lassen.
+- **Jede Minute:** Für das Monitoring reicht eine Minute (abgestimmt); Fehler behalten den letzten guten Stand.
+- **Karten mit eigenem Editor (Variante b):** Es gibt noch keine Maps in Zabbix; die Karten entstehen in der App und folgen den Design-Bausteinen. Hosts, die es in Zabbix nicht mehr gibt, werden auf der Karte gemeldet.

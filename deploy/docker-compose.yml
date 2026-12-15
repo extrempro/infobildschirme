@@ -59,6 +59,9 @@ services:
       BACKUP_S3_SECRET_KEY_FILE: /run/secrets/backup_s3_secret_key
       # Installations-Sticks aus dem Bau nach 24 Stunden löschen
       BAU_AUSGABE: /data/bau
+      # Tokens weiterer Datenquellen (z. B. Zabbix): je Datei ein Token, Dateiname = Name in der
+      # Verwaltung. Eigenes Verzeichnis, nie /run/secrets (dort liegen Passwörter und CA-Schlüssel).
+      DATENQUELLEN_SECRETS: /run/datenquellen
     secrets:
       [
         db_owner_password,
@@ -73,6 +76,7 @@ services:
       - zertifikate:/data/zertifikate
       - sicherung:/data/sicherung
       - bau:/data/bau
+      - ./secrets/datenquellen:/run/datenquellen:ro
       - ./ca:/run/ca:ro
     healthcheck:
       disable: true

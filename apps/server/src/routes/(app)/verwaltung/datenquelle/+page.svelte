@@ -1,5 +1,6 @@
 <script lang="ts">
   import Hilfe from '#lib/components/Hilfe.svelte';
+  import Pfad from '#lib/components/Pfad.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { enhance } from '$app/forms';
   import { behalten } from '#lib/behalten.ts';
@@ -45,6 +46,13 @@
   <title>Datenquelle – Verwaltung – Infobildschirme</title>
 </svelte:head>
 
+<Pfad
+  teile={[
+    { text: 'Verwaltung', href: '/verwaltung' },
+    { text: 'Datenquellen', href: '/verwaltung/datenquellen' },
+    { text: 'Spielplan' },
+  ]}
+/>
 <div class="mit-hilfe">
   <h1>Datenquelle Spielplan</h1>
   <Hilfe thema="verwaltung.datenquelle" name="Datenquelle" />

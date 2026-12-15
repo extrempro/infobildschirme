@@ -22,6 +22,10 @@ export interface HolenOptionen {
   maxWeiterleitungen?: number;
   /** Accept header; default JSON. */
   accept?: string;
+  /** POST with this body (JSON-RPC, 0.112.0); POST never follows redirects. */
+  body?: string;
+  /** Further headers (e.g. Authorization); never logged. */
+  kopf?: Record<string, string>;
 }
 
 export type Holer = (url: string, o: HolenOptionen) => Promise<Antwort>;
@@ -118,10 +122,21 @@ function einmal(
 ): Promise<{ status: number; ort: string | null; daten: Buffer }> {
   const modul = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
-    const req = modul.get(
+    const req = modul.request(
       url,
       {
-        headers: { accept: o.accept ?? 'application/json', 'user-agent': 'infobildschirme-worker' },
+        method: o.body === undefined ? 'GET' : 'POST',
+        headers: {
+          accept: o.accept ?? 'application/json',
+          'user-agent': 'infobildschirme-worker',
+          ...(o.body === undefined
+            ? {}
+            : {
+                'content-type': 'application/json',
+                'content-length': String(Buffer.byteLength(o.body)),
+              }),
+          ...o.kopf,
+        },
         lookup: sichererLookup(!!o.loopback) as unknown as http.RequestOptions['lookup'],
         timeout: o.timeoutMs,
       },
@@ -166,6 +181,7 @@ function einmal(
         reject(new HolenFehler('Zieladresse der API ist nicht erlaubt'));
       else reject(new HolenFehler('API nicht erreichbar'));
     });
+    req.end(o.body);
   });
 }
 
@@ -180,7 +196,8 @@ export async function holenDaten(
     if (!p.ok) throw new HolenFehler('Zieladresse der API ist nicht erlaubt');
     const r = await einmal(new URL(p.url), o);
     if (r.status >= 300 && r.status < 400) {
-      if (!r.ort) throw new HolenFehler(`API antwortet mit Fehler ${r.status}`);
+      if (!r.ort || o.body !== undefined)
+        throw new HolenFehler(`API antwortet mit Fehler ${r.status}`);
       url = new URL(r.ort, p.url).toString();
       continue;
     }
