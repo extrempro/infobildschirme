@@ -419,5 +419,15 @@ describe('Netz, Hardware und Sync', () => {
     expect(e('hohe_last', { prozesse: 'Chromium ×3: 900 MB, 80 %' }).text).toBe(
       'Hohe Last über 5 Minuten – Chromium ×3: 900 MB, 80 %',
     );
+    const konsole = (zeit: string) => e('konsole_angemeldet', { zeit });
+    expect(konsole(new Date(now - 60_000).toISOString())).toMatchObject({
+      art: 'Wartung',
+      text: 'An der Notfall-Konsole angemeldet',
+    });
+    // logged in without network, reported two hours later
+    expect(konsole('2027-01-13T08:15:00Z').text).toBe(
+      'An der Notfall-Konsole angemeldet (am 13.1.2027, 09:15 Uhr)',
+    );
+    expect(konsole('kaputt').text).toBe('An der Notfall-Konsole angemeldet');
   });
 });

@@ -351,3 +351,24 @@ describe('Messwerte je Bildschirm (0.72.0)', () => {
     );
   });
 });
+
+describe('Anmeldung an der Notfall-Konsole im Protokoll (Migration 0060)', () => {
+  it('jede neue Anmeldezeit steht einmal als Ereignis, ohne Feld keines', async () => {
+    const start = { grund: 'sauber', zeit: '2026-12-04T08:00:00Z' };
+    const zaehlen = async () =>
+      (
+        await db.owner.query<{ details: { zeit: string } }>(
+          "SELECT details FROM audit_log WHERE aktion = 'konsole_angemeldet' AND objekt = $1 ORDER BY zeit, id",
+          [bildschirm],
+        )
+      ).rows.map((r) => r.details.zeit);
+    await heartbeat({ start });
+    await heartbeat({ start, wartung: { anmeldung: '2026-12-04T09:00:00Z' } });
+    await heartbeat({ start, wartung: { anmeldung: '2026-12-04T09:00:00Z' } });
+    // the field is gone (e.g. older agent) and comes back with the same time: no new entry
+    await heartbeat({ start });
+    expect(await zaehlen()).toEqual(['2026-12-04T09:00:00Z']);
+    await heartbeat({ start, wartung: { anmeldung: '2026-12-04T10:30:00Z' } });
+    expect(await zaehlen()).toEqual(['2026-12-04T09:00:00Z', '2026-12-04T10:30:00Z']);
+  });
+});

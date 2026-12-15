@@ -1,0 +1,18 @@
+# Deutsches Tastaturlayout auf der Textkonsole (Notfall-Konsole, Strg+Alt+F9), bevor die
+# Anmeldung erscheint. Debian wendet /etc/vconsole.conf sonst unter Umständen nur in der
+# Initrd an, und dort fehlt die Tabelle – dann bleibt es beim US-Layout (z. B. y/z vertauscht
+# im Wartungspasswort). Die Tabelle bringen kbd und console-data mit (mkosi.conf).
+[Unit]
+Description=Infobildschirme: deutsches Tastaturlayout auf der Textkonsole
+DefaultDependencies=no
+After=systemd-vconsole-setup.service systemd-udev-trigger.service
+Before=sysinit.target getty@tty9.service
+ConditionPathExists=/dev/tty0
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '. /etc/vconsole.conf && exec loadkeys -q "$$KEYMAP"'
+
+[Install]
+WantedBy=sysinit.target

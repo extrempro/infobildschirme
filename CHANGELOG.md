@@ -4,11 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
-## [0.100.2] – 2026-12-15
+## [0.101.0] – 2026-12-15
+
+### Neu
+
+- **Wartungsmenü an der Notfall-Konsole:** Nach der Anmeldung (`Strg+Alt+F9`) erscheint ein Menü statt einer Shell: Zustand, Verbindung prüfen (wie `Strg+Alt+I`), Protokolle, Anzeige, Agent oder VPN neu starten, Netzwerk neu anfordern, Protokolle auf einen USB-Stick sichern, Shell, Neustart und Ausschalten nach Rückfrage. „0“ und 10 Minuten ohne Eingabe melden ab und zeigen wieder das Bild.
+- **Anmeldung an der Notfall-Konsole in der Diagnose:** Jede Anmeldung steht unter Ereignisse und im Protokoll – nach einer Anmeldung ohne Netz, sobald der Player wieder verbunden ist.
 
 ### Behoben
 
 - **Notfall-Konsole:** Nach Eingabe von `root` kam keine Passwortabfrage. Ursache: Das Programm `login` ist ab Debian 13 nicht mehr fest im Grundsystem und fehlte im Image. Es ist jetzt ausdrücklich enthalten.
+- **Notfall-Konsole:** Die Tastatur war englisch belegt (z. B. `y` und `z` vertauscht, auch im Passwort). Der Player lädt die deutsche Belegung jetzt vor der Anmeldung.
 
 ## [0.100.1] – 2026-12-15
 

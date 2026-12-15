@@ -1,12 +1,15 @@
 // Migration 0059: notes of playlists released for notes become bands at the groups those
 // playlists run in; the groups allow notes; ended notes and the old slides go away. The
 // migration also goes back.
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { runner } from 'node-pg-migrate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from './setup.ts';
 
 const DIR = fileURLToPath(new URL('../../migrations', import.meta.url));
+// 0059 and every later migration: back to the state before 0059, then forward again
+const AB_0059 = readdirSync(DIR).filter((f) => f.endsWith('.sql') && f >= '0059').length;
 let db: TestDb;
 const schritt = (direction: 'up' | 'down') =>
   runner({
@@ -14,7 +17,7 @@ const schritt = (direction: 'up' | 'down') =>
     dir: DIR,
     direction,
     migrationsTable: 'pgmigrations',
-    count: 1,
+    count: AB_0059,
     singleTransaction: true,
     log: () => undefined,
   });

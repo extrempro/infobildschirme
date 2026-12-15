@@ -130,7 +130,7 @@ WARTUNG_PASSWORT_HASH='$y$j9T$...'
 - Ohne `WARTUNG_PASSWORT_HASH` bleibt root gesperrt; dann gibt es am Gerät keine Anmeldung.
 - Der Bau nimmt nur Hashes (`$y$…`, `$6$…`) und bricht bei einem Klartext-Passwort ab.
 
-**Benutzen:** Tastatur anschließen, `Strg+Alt+F9` → Anmeldung als `root` mit dem Wartungspasswort. Zurück zum Bild mit `Strg+Alt+F1` (Abmelden vorher mit `exit`) oder `reboot`. Nützlich: `systemctl status infobildschirme-agent infobildschirme-kiosk`, `journalctl -b -p warning`, `ip addr`, `networkctl`, Status des VPN-Clients. Andere Textkonsolen (`Strg+Alt+F2` …) haben keine Anmeldung. Startet das System nicht, bleibt das Startbild mit „Startfehler – bitte IT informieren“ stehen; der Rettungsmodus dahinter verlangt ebenfalls das Wartungspasswort (am Gerät noch zu prüfen, siehe Prüfliste).
+**Benutzen:** Tastatur anschließen, `Strg+Alt+F9` → Anmeldung als `root` mit dem Wartungspasswort (deutsche Tastaturbelegung, `infobildschirme-tastatur.service` lädt sie vor der Anmeldung). Danach erscheint das **Wartungsmenü** (`/usr/local/sbin/infobildschirme-wartung`, gestartet aus `/etc/profile.d/infobildschirme-wartung.sh`, nur auf tty9): `1` Zustand, `2` Prüfkette wie `Strg+Alt+I` (`infobildschirme-agent pruefen`), `3` Protokolle, `4` Anzeige neu, `5` Agent neu, `6` VPN neu, `7` DHCP erneuern, `8` Protokolle auf einen USB-Stick (FAT32/exFAT/NTFS/ext4, eingehängt mit `nosuid,nodev,noexec`, danach ausgehängt), `9` Shell (`exit` zurück ins Menü), `N`/`A` Neustart/Ausschalten nach Rückfrage, `0` zurück zum Bild. Nach 10 Minuten ohne Eingabe meldet das Menü ab und schaltet auf tty1. Jede Auswahl steht im Journal (`journalctl -t infobildschirme-wartung`); die Zeit der Anmeldung merkt sich `/var/lib/infobildschirme-wartung/anmeldung`, der Agent schickt sie mit dem Heartbeat, und die Verwaltung zeigt „An der Notfall-Konsole angemeldet“ in der Diagnose. Kein Entkoppeln, kein Löschen von Daten im Menü. Andere Textkonsolen (`Strg+Alt+F2` …) haben keine Anmeldung. Startet das System nicht, bleibt das Startbild mit „Startfehler – bitte IT informieren“ stehen; der Rettungsmodus dahinter verlangt ebenfalls das Wartungspasswort (am Gerät noch zu prüfen, siehe Prüfliste).
 
 **Bootmenü:** Es bleibt verborgen und lässt sich nicht bearbeiten (`/efi/loader/loader.conf`: `timeout 0`, `editor no`, `auto-firmware no`). Damit kann niemand beim Start Kernel-Parameter wie `systemd.debug-shell=1` setzen. Geräte, die vor dieser Version installiert wurden, bekommen die Datei beim ersten Start nach dem Update (`infobildschirme-bootmenue.service`, stellt sie auch wieder her, falls sie jemand ändert).
 
@@ -198,10 +198,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.100.2 --installer
+os-image/build-im-container.sh 0.101.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.100.2.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.101.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -286,7 +286,8 @@ Abgelehnt wird: falsche Signatur oder fremde Wurzel, veränderte Dateien, diesel
 | Notfall-Konsole | Image mit `WARTUNG_PASSWORT_HASH`: `Strg+Alt+F9` zeigt eine Anmeldung, root mit dem Wartungspasswort klappt, falsches Passwort nicht; `Strg+Alt+F2` zeigt keine Anmeldung; `Strg+Alt+F1` führt zurück zum Kiosk. Ohne Hash: Anmeldung als root scheitert. `systemctl rescue` in der Notfall-Konsole: Der Rettungsmodus fragt nach dem Wartungspasswort |
 | Bootmenü | Beim Start eine Taste halten (z. B. Leertaste): Das Menü erscheint, `e` öffnet **keinen** Editor; kein Eintrag „Reboot into Firmware“. `loader/loader.conf` auf der Startpartition enthält `editor no`. Datei auf einem alten Gerät löschen → nach dem nächsten Start wieder da |
 | Firmware-Sperre | Im BIOS/UEFI ein Passwort setzen, nur von der internen Platte starten, Start von USB aus; danach startet ein fremder Stick nicht. Für den Installations-Stick die Sperre kurz aufheben |
-| Tastatur | In der Notfall-Konsole (`Strg+Alt+F9`) tippen: `y`/`z`, `ß`, `-` und `/` liegen wie auf einer deutschen Tastatur; `cat /etc/vconsole.conf` zeigt `de-latin1-nodeadkeys` |
+| Tastatur | Schon im Passwortfeld der Notfall-Konsole (`Strg+Alt+F9`) deutsch: Ein Passwort mit `y`/`z` klappt. In der Shell: `y`/`z`, `ß`, `-` und `/` liegen wie auf einer deutschen Tastatur; `systemctl status infobildschirme-tastatur` ist `active (exited)` ohne Fehler, `cat /etc/vconsole.conf` zeigt `de-latin1-nodeadkeys` |
+| Wartungsmenü | Nach der Anmeldung auf tty9 erscheint das Menü (keine Shell). `2` zeigt die Prüfkette wie `Strg+Alt+I`; `4` startet die Anzeige neu (Bild kommt nach wenigen Sekunden wieder); `8` mit FAT32-Stick: Ordner mit `journal.txt` u. a., „Der Stick kann jetzt ab.“; ohne Stick Hinweis. `9` öffnet eine Shell, `exit` führt ins Menü zurück. `N` und dann `n`: kein Neustart. 10 Minuten nichts tippen → zurück zum Bild. In der Diagnose des Bildschirms steht „An der Notfall-Konsole angemeldet“; mit gezogenem Kabel anmelden, Kabel wieder einstecken → Eintrag kommt nach, mit der Uhrzeit der Anmeldung. Rettungsmodus (`systemctl rescue`) zeigt weiter eine Shell, kein Menü |
 | Rechnername | `hostname` zeigt `player-` und die letzten vier Stellen der MAC (`ip link`); gleicher Name im VPN und beim DHCP-Server |
 | Kiosk ohne Browser-Leisten | keine Übersetzungs-Leiste, keine Anmelde- oder Passwort-Abfragen (Richtlinien in `/etc/chromium/policies/managed/`) |
 | Startbild | nach dem BIOS-Logo weißer Grund mit Logo und Statuszeile, ohne schwarze Lücke bis zum Kiosk; Logo scharf und nicht verzerrt (Hoch- und Querformat) |

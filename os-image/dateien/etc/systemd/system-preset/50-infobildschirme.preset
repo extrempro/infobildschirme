@@ -16,3 +16,4 @@ disable getty@tty1.service
 enable getty@.service tty9
 enable infobildschirme-bootmenue.service
 enable infobildschirme-gesund.service
+enable infobildschirme-tastatur.service

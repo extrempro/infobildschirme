@@ -932,6 +932,14 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Bestehende Geräte** bekommen die Sperre per Dienst beim Start, nicht erst mit dem übernächsten Update (der einspielende Agent ist noch der alte).
 - **Grenzen:** Ohne Firmware-Passwort und USB-Sperre (Stufe 2, je Gerät) kann jemand von einem eigenen Stick starten und die Datenpartition lesen – auch den Geräteschlüssel, der bis zur TPM-Anbindung als Datei in `/var` liegt. Secure Boot und Verschlüsselung (Stufe 3) folgen gesondert. Unabhängig davon empfohlen: Player-Geräte im VPN nur zu Gateway und Server lassen.
 
+## 2026-12 – Wartungsmenü der Notfall-Konsole (0.101.0)
+
+- **Einfaches nummeriertes Menü** (Bash) statt `whiptail` mit Pfeiltasten: kein zusätzliches Paket, läuft auf jeder Textkonsole, testbar mit Platzhalter-Programmen (abgestimmt).
+- **Mit „Protokolle auf USB-Stick sichern“** für Geräte ganz ohne Netz (abgestimmt). Eingehängt nur mit `nosuid,nodev,noexec`, danach ausgehängt.
+- **Anmeldung als Ereignis in Diagnose und Protokoll** (abgestimmt): Das Menü schreibt nur die Zeit, der Agent schickt sie im Heartbeat, der Server protokolliert jede neue Zeit einmal. Kein Benutzername (immer root), keine Auswahl im Menü (die steht im Journal des Geräts).
+- **Bewusst nicht im Menü:** Entkoppeln und Daten löschen. Der Rettungsmodus bleibt eine Shell (falls das Menü selbst nicht startet).
+- **Tastatur:** Das deutsche Layout lädt ein eigener Dienst vor der Anmeldung (`loadkeys` mit der Tabelle aus `/etc/vconsole.conf`). Am Gerät war es trotz `vconsole.conf` englisch; vermutete Ursache: Debian wendet die Datei nur in der Initrd an, und dort fehlt die Tabelle. Der Dienst wirkt unabhängig davon.
+
 ## 2026-12 – Monatsspielplan im Hochformat mit kleinerem Rand (0.100.1)
 
 - **Ausnahme vom Sicherheitsrand:** Im Hochformat hat der Monatsspielplan oben und unten 40 px statt 5 % der Höhe (96 px); links und rechts bleiben 5 % der Breite. Die lange Liste braucht die Höhe, die Displays haben keinen Overscan. Andere Vorlagen behalten den Rand.
