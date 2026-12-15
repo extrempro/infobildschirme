@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.103.0] – 2026-12-15
+
+### Sicherheit
+
+- **Secure Boot mit eigenen Schlüsseln (Player):** Liegen Schlüssel und Zertifikat in den lokalen Bau-Einstellungen, signiert der Bau Bootloader und Kernel-Pakete von Image und Installations-Stick. Im Setup-Modus der Firmware trägt der Player die eigenen Schlüssel selbst ein; danach startet nur noch, was mit diesem Schlüssel signiert ist. Der Schlüssel kommt nie ins Image.
+
 ## [0.102.0] – 2026-12-15
 
 ### Neu

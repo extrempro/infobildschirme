@@ -940,6 +940,13 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Bewusst nicht im Menü:** Entkoppeln und Daten löschen. Der Rettungsmodus bleibt eine Shell (falls das Menü selbst nicht startet).
 - **Tastatur:** Das deutsche Layout lädt ein eigener Dienst vor der Anmeldung. Nachtrag 0.101.1: Am Gerät war `/etc/vconsole.conf` wieder Debians Verweis auf `/etc/default/keyboard` – ein späterer Bauschritt hatte die Datei aus `mkosi.postinst.chroot` ersetzt, und das Ziel fehlte. Deshalb bringt das Image jetzt `/etc/default/keyboard` mit (Verweis bleibt), und der Dienst lädt `de-latin1-nodeadkeys` mit festem Namen statt aus der Datei. Die frühere Vermutung (nur in der Initrd angewendet) stimmte nicht.
 
+## 2026-12 – Absicherung Stufe 3: Secure Boot (0.103.0)
+
+- **Signaturschlüssel im Bau-Container** (`lokal/secureboot/`, für den Bau-Dienst `deploy/bau-lokal/secureboot/`) statt offline mit Handschritt bei jedem Bau (abgestimmt). Abwägung: Wer den Bau-Rechner hat, kann signieren. Der Schlüssel kommt nie ins Image; der Bau bricht ab, wenn er an anderer Stelle in `lokal/` liegt (`lokal/` wird sonst komplett ins Image kopiert).
+- **Nur eigene Schlüssel in der Firmware**, die von Microsoft raus (abgestimmt; zuerst „behalten“, dann geändert). Damit starten keine fremden Systeme, auch keine von Microsoft signierten. Risiko: keine Microsoft-signierten Option-ROMs mehr; erst an einem Gerät testen. Eintragen automatisch im Setup-Modus durch `systemd-boot`.
+- **Bestehende Geräte** über eine Neuinstallation mit dem Stick („Gerät behalten“), nicht über ein Bootloader-Update aus der Ferne: `systemd-boot` hat keine A/B-Aufteilung, ein Fehler dort machte das Gerät unbrauchbar. Der Termin vor Ort ist für Stufe 2 ohnehin nötig.
+- **Stufe 3b** (Verschlüsselung `/var` mit TPM) erst, wenn 3a an einem Gerät läuft. Gibt der TPM den Schlüssel nicht frei: `/var` neu anlegen und neu koppeln statt Wiederherstellungsschlüssel je Gerät (abgestimmt). **Keine dm-verity** für die Systempartition: Die nächtlichen apt-Updates bleiben (abgestimmt). Restlücke: Wer eine ausbaubare SSD an einem anderen Rechner verändert, umgeht die Prüfung der Systempartition.
+
 ## 2026-12 – Monatsspielplan im Hochformat mit kleinerem Rand (0.100.1)
 
 - **Ausnahme vom Sicherheitsrand:** Im Hochformat hat der Monatsspielplan oben und unten 40 px statt 5 % der Höhe (96 px); links und rechts bleiben 5 % der Breite. Die lange Liste braucht die Höhe, die Displays haben keinen Overscan. Andere Vorlagen behalten den Rand.

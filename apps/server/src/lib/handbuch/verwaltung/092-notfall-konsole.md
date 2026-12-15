@@ -44,7 +44,7 @@ Jede Anmeldung am Menü steht in der [Diagnose](thema:bildschirme.diagnose) unte
 - Das Wartungspasswort gilt für alle Player mit demselben Image. Gib es nur an die IT weiter und wechsle es, wenn es jemand Unbefugtes kennen könnte – mit einem neuen Image bzw. Update.
 - Ohne Wartungspasswort im Image ist keine Anmeldung möglich.
 - Das Bootmenü lässt sich nicht bearbeiten; niemand kann beim Start eine Konsole ohne Passwort erzwingen.
-- Ganz geschützt ist ein Player erst mit **Firmware-Passwort** und **gesperrtem Start von USB** – siehe [Einstieg 3](thema:tutorial.it-player).
+- Ganz geschützt ist ein Player erst mit **Firmware-Passwort**, **gesperrtem Start von USB** und **Secure Boot** – siehe [Einstieg 3](thema:tutorial.it-player).
 
 ## Gut zu wissen
 - Was du hier änderst, ist nach dem nächsten Neustart weg – das System ist schreibgeschützt. Dauerhaft ändert nur ein neues Image.

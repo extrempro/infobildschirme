@@ -134,7 +134,34 @@ WARTUNG_PASSWORT_HASH='$y$j9T$...'
 
 **Bootmenü:** Es bleibt verborgen und lässt sich nicht bearbeiten (`/efi/loader/loader.conf`: `timeout 0`, `editor no`, `auto-firmware no`). Damit kann niemand beim Start Kernel-Parameter wie `systemd.debug-shell=1` setzen. Geräte, die vor dieser Version installiert wurden, bekommen die Datei beim ersten Start nach dem Update (`infobildschirme-bootmenue.service`, stellt sie auch wieder her, falls sie jemand ändert).
 
-Ganz zu ist das Gerät erst mit **Firmware-Passwort und gesperrtem Start von USB** (je Gerät im BIOS/UEFI, siehe Prüfliste) – sonst kann jemand von einem eigenen Stick starten und die Datenpartition lesen. Secure Boot und ein verschlüsselter Datenträger folgen (Abschnitt „Offen“).
+Ganz zu ist das Gerät erst mit **Firmware-Passwort und gesperrtem Start von USB** (je Gerät im BIOS/UEFI, siehe Prüfliste) – sonst kann jemand von einem eigenen Stick starten und die Datenpartition lesen. Dazu kommt Secure Boot (nächster Abschnitt); ein verschlüsselter Datenträger folgt (Abschnitt „Offen“).
+
+### Secure Boot mit eigenen Schlüsseln
+
+Mit einem eigenen Schlüssel signiert der Bau `systemd-boot` und die Kernel-Pakete (UKI) von Image und Installations-Stick. Ist Secure Boot am Gerät an und stehen in der Firmware **nur unsere Schlüssel**, startet nichts anderes mehr – kein fremder Stick, kein veränderter Kernel, auch keine von Microsoft signierten Systeme (Entscheidung 12/2026).
+
+**Schlüssel einmal anlegen** (RSA 2048 – größere Schlüssel nehmen manche Firmware nicht an):
+
+```sh
+mkdir -p os-image/lokal/secureboot && cd os-image/lokal/secureboot
+openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 3650 \
+  -subj "/CN=Infobildschirme Secure Boot/" -keyout db.key -out db.crt
+chmod 0600 db.key
+```
+
+- Beide Dateien gehören zusätzlich in den Passwort-Tresor. Ohne `db.key` lässt sich kein Update mehr signieren, das die Geräte starten; ein neuer Schlüssel heißt: alle Geräte neu eintragen (Setup-Modus, siehe unten).
+- Für den Bau-Dienst liegen sie in `deploy/bau-lokal/secureboot/` (wie die übrigen lokalen Einstellungen).
+- Der Bau prüft, dass Schlüssel und Zertifikat zusammenpassen, nimmt `secureboot/` aus dem Image heraus und bricht ab, wenn der Schlüssel an anderer Stelle in `lokal/` liegt. Ohne die Dateien entsteht ein unsigniertes Image (Hinweis beim Bau); dann Secure Boot am Gerät aus lassen.
+- mkosi legt PK, KEK und db aus dem Zertifikat auf die Startpartition (`loader/keys/auto/`).
+
+**Am Gerät einschalten** (je Gerät einmal, am besten zusammen mit Firmware-Passwort und USB-Sperre):
+
+1. Gerät mit dem Installations-Stick eines **signierten** Images neu installieren („Gerät behalten“ übernimmt Kopplung und VPN). Ein Image-Update reicht nicht: Es ersetzt nur das Kernel-Paket, nicht `systemd-boot`.
+2. Im BIOS/UEFI unter Secure Boot die vorhandenen Schlüssel löschen („Clear/Delete all keys“, „Custom Mode“, „Setup Mode“ – je nach Hersteller).
+3. Neu starten: `systemd-boot` trägt unsere Schlüssel ein (`secure-boot-enroll force` in `loader.conf`) und startet neu. Danach Secure Boot im BIOS einschalten, falls es nicht von selbst an ist.
+4. Prüfen (Notfall-Konsole oder SSH): `bootctl status` zeigt `Secure Boot: enabled (user)`.
+
+**Risiko:** Ohne Microsoft-Schlüssel lädt die Firmware keine von Microsoft signierten Zusatzprogramme (Option-ROMs) mehr, etwa von Grafik- oder Netzwerkkarten. Bei eingebauter Intel-Grafik ist das in der Regel kein Problem, im schlimmsten Fall bleibt das BIOS-Bild dunkel. Deshalb zuerst an **einem** Gerät testen. Zurück: im BIOS die Werkseinstellung der Schlüssel wiederherstellen.
 
 ### Logo
 
@@ -198,10 +225,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.102.0 --installer
+os-image/build-im-container.sh 0.103.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.102.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.103.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -285,6 +312,7 @@ Abgelehnt wird: falsche Signatur oder fremde Wurzel, veränderte Dateien, diesel
 | Geräte-Info | Tastatur anschließen, `Strg+Alt+I`: Prüfkette von Netzwerk bis Gateway. Kabel ziehen (ohne WLAN) → „Netzwerk ✗ kein Netzwerkkabel erkannt“, Rest „nicht geprüft“. Falscher Anmeldeschlüssel → „VPN-Anmeldung ✗ fehlgeschlagen: Anmeldedaten ungültig oder abgelaufen (n Versuche)“. TCP zum VPN-Server in der Firewall sperren → „VPN-Server ✗ Zeitüberschreitung“ mit Hinweis auf die Firewall. NTP sperren → „Uhrzeit !“. `T` prüft sofort neu; schließt mit `Esc` und nach einer Minute. `Strg+Shift+I` öffnet **keine** Entwicklerwerkzeuge |
 | Notfall-Konsole | Image mit `WARTUNG_PASSWORT_HASH`: `Strg+Alt+F9` zeigt eine Anmeldung, root mit dem Wartungspasswort klappt, falsches Passwort nicht; `Strg+Alt+F2` zeigt keine Anmeldung; `Strg+Alt+F1` führt zurück zum Kiosk. Ohne Hash: Anmeldung als root scheitert. `systemctl rescue` in der Notfall-Konsole: Der Rettungsmodus fragt nach dem Wartungspasswort |
 | Bootmenü | Beim Start eine Taste halten (z. B. Leertaste): Das Menü erscheint, `e` öffnet **keinen** Editor; kein Eintrag „Reboot into Firmware“. `loader/loader.conf` auf der Startpartition enthält `editor no`. Datei auf einem alten Gerät löschen → nach dem nächsten Start wieder da |
+| Secure Boot | Image und Stick mit `lokal/secureboot/` bauen (Meldung „Secure Boot: Image und Stick werden signiert.“). Ein Gerät neu installieren, im BIOS alle Schlüssel löschen, neu starten: Gerät startet ein zweites Mal von selbst, `bootctl status` zeigt `Secure Boot: enabled (user)`. BIOS-Bild bleibt sichtbar. Fremder Stick (z. B. ein Linux-Live-System) startet nicht, auch bei erlaubtem USB-Start. Image-Update auf diesem Gerät startet weiter. Unsignierter Stick startet nicht |
 | Firmware-Sperre | Im BIOS/UEFI ein Passwort setzen, nur von der internen Platte starten, Start von USB aus; danach startet ein fremder Stick nicht. Für den Installations-Stick die Sperre kurz aufheben |
 | Tastatur | Schon im Passwortfeld der Notfall-Konsole (`Strg+Alt+F9`) deutsch: Ein Passwort mit `y`/`z` klappt. In der Shell: `y`/`z`, `ß`, `-` und `/` liegen wie auf einer deutschen Tastatur; `systemctl status infobildschirme-tastatur` ist `active (exited)` ohne Fehler; `sudo dumpkeys -C /dev/tty9 | grep -m1 '^keycode  21'` zeigt `z` (US-Layout: `y`); `cat /etc/vconsole.conf` (Verweis auf `/etc/default/keyboard`) zeigt `KEYMAP="de-latin1-nodeadkeys"` |
 | Wartungsmenü | Nach der Anmeldung auf tty9 erscheint das Menü (keine Shell). `2` zeigt die Prüfkette wie `Strg+Alt+I`; `4` startet die Anzeige neu (Bild kommt nach wenigen Sekunden wieder); `8` mit FAT32-Stick: Ordner mit `journal.txt` u. a., „Der Stick kann jetzt ab.“; ohne Stick Hinweis. `9` öffnet eine Shell, `exit` führt ins Menü zurück. `N` und dann `n`: kein Neustart. 10 Minuten nichts tippen → zurück zum Bild. In der Diagnose des Bildschirms steht „An der Notfall-Konsole angemeldet“; mit gezogenem Kabel anmelden, Kabel wieder einstecken → Eintrag kommt nach, mit der Uhrzeit der Anmeldung. Rettungsmodus (`systemctl rescue`) zeigt weiter eine Shell, kein Menü |
@@ -303,5 +331,5 @@ Debian 13 liefert `cage` 0.2.0 (mit wlroots 0.18). Für den Kiosk wird nur gebra
 ## Offen
 
 - **TPM:** Der Geräteschlüssel liegt als Datei in `/var/lib/infobildschirme/schluessel` (Modus 0600, eigenes Konto). Die TPM-Anbindung folgt mit echter Hardware; die Schnittstelle steht (`agent/internal/keystore`).
-- Secure Boot (mit signiertem Kernel-Paket ist die Kommandozeile auch ohne `editor no` fest) und verschlüsselter Datenträger (Spec 3.3) – brauchen die Zielgeräte und eigene Schlüssel im Bau. Firmware-Passwort und USB-Sperre stellt die IT je Gerät ein (Prüfliste).
+- Verschlüsselter Datenträger (Spec 3.3, Stufe 3b): `/var` mit LUKS2, Schlüssel im TPM, nur bei Start mit unserem Secure Boot freigegeben; gibt der TPM ihn nicht frei, wird `/var` neu angelegt und der Player neu gekoppelt (Entscheidung 12/2026). Folgt, sobald Secure Boot (Stufe 3a) an einem Gerät läuft.
 - Gleiche Maschinen-ID auf allen Geräten vermeiden: Das Image wird ohne `/etc/machine-id` ausgeliefert; bei schreibgeschützter Wurzel vergibt systemd sie je Start neu. Am Gerät prüfen, ob eine feste Kennung auf der Datenpartition nötig ist.
