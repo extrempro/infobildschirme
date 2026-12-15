@@ -22,6 +22,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"os/user"
 	"path/filepath"
 	"sync"
 	"syscall"
@@ -180,11 +181,11 @@ func run(ctx context.Context, cfg *config.Config) error {
 	}()
 	defer srv.Close()
 	log.Printf("%s gestartet, Oberfläche auf http://%s", version.String(), listener.Addr())
+	ctl.DisplayDa = func() bool { return hdmi.Angeschlossen("/sys") }
 	go ctl.Watchdog(ctx, 15*time.Second, 90*time.Second, 3*time.Minute)
-	// Healthy for the check after an image update: the UI lives and the gateway is reached
-	// or a manifest plays (offline with the last state counts; spec 6.6).
+	// Healthy for the check after an image update (control.Gesund, spec 6.6).
 	go ctl.MarkHealthy(ctx, 5*time.Second, func() bool {
-		return ctl.UISeen() && (diag.Connected() || sy.ActiveVersion() != "")
+		return control.Gesund(ctl.UISeen(), diag.Connected(), sy.ActiveVersion() != "", ctl.DisplayDa())
 	}, filepath.Join(cfg.RunDir, "gesund"))
 
 	p, err := dir.LoadPairing()
@@ -272,7 +273,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 
 	// Screenshot and logs on request of the IT (spec 6.3), uploaded over the gateway.
 	fd := &fern.Diagnose{HTTP: sy.HTTP, BaseURL: base, Run: fern.Run, ReadFile: os.ReadFile,
-		Stat: os.Stat, VPNUnits: cfg.VPNServices}
+		Stat: os.Stat, VPNUnits: cfg.VPNServices, KioskUID: kioskUID()}
 	ctl.Screenshot = fd.Screenshot
 	ctl.Logs = fd.Logs
 	// Image check (diagnosis): every 10 minutes a picture, judged on the player.
@@ -561,4 +562,13 @@ func run(ctx context.Context, cfg *config.Config) error {
 		return errNeustart
 	}
 	return err
+}
+
+// kioskUID is the account id of the kiosk (os-image: user kiosk); empty when unknown.
+func kioskUID() string {
+	u, err := user.Lookup("kiosk")
+	if err != nil {
+		return ""
+	}
+	return u.Uid
 }

@@ -95,6 +95,9 @@ type Control struct {
 	// Run carries out an action; replaceable in tests.
 	Run func(ctx context.Context, a Action) error
 	Now func() time.Time
+	// DisplayDa says whether a screen is connected (hdmi.Angeschlossen); nil = always. Without
+	// one the UI cannot start (no output for cage), so the watchdog leaves the kiosk alone.
+	DisplayDa func() bool
 	// RebootDelay gives the acknowledgement time to reach the server.
 	RebootDelay time.Duration
 	// DisplayDir holds files the kiosk reads at its start (readable by the kiosk user):
@@ -247,6 +250,17 @@ func (c *Control) UISeen() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return !c.lastUI.IsZero()
+}
+
+// Gesund is the rule for the health check after an image update (spec 6.6): the UI lives
+// and the gateway is reached or a manifest plays (offline with the last state counts). Without
+// a screen the UI cannot start; then the reached gateway is enough, so an update does not
+// roll back only because the display was switched off.
+func Gesund(uiSeen, gateway, manifest, display bool) bool {
+	if !display {
+		return gateway
+	}
+	return uiSeen && (gateway || manifest)
 }
 
 // MarkHealthy writes `path` once `ok` holds, checked every `every`, for the health check
@@ -483,6 +497,7 @@ func (c *Control) Watchdog(ctx context.Context, every, timeout, grace time.Durat
 	c.mu.Unlock()
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
+	ohneDisplay := false
 	for {
 		select {
 		case <-ctx.Done():
@@ -492,6 +507,20 @@ func (c *Control) Watchdog(ctx context.Context, every, timeout, grace time.Durat
 		c.mu.Lock()
 		now, last := c.Now(), c.lastUI
 		c.mu.Unlock()
+		// No screen connected (switched off, cable out): restarting cannot help. Once it is
+		// back, the UI gets the grace time again before the watchdog judges.
+		if c.DisplayDa != nil && !c.DisplayDa() {
+			if !ohneDisplay {
+				c.Log("Kein Display angeschlossen – Kiosk-Neustarts ausgesetzt")
+				ohneDisplay = true
+			}
+			notBefore = now.Add(grace)
+			continue
+		}
+		if ohneDisplay {
+			c.Log("Display wieder angeschlossen")
+			ohneDisplay = false
+		}
 		if now.Before(notBefore) || now.Sub(last) < timeout {
 			continue
 		}

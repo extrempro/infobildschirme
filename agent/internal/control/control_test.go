@@ -3,6 +3,7 @@ package control
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,6 +25,12 @@ func (r *recorder) run(_ context.Context, a Action) error {
 	defer r.mu.Unlock()
 	r.calls = append(r.calls, names[a])
 	return nil
+}
+
+func (r *recorder) snapshot() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.calls...)
 }
 
 func (r *recorder) wait(t *testing.T, n int) []string {
@@ -402,5 +409,62 @@ func TestFolieSeitUndGesundheit(t *testing.T) {
 	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "aus"}})
 	if aktiv, _, _ := c.Bildlage(time.Minute); aktiv {
 		t.Fatal("in der Abschaltzeit aktiv")
+	}
+}
+
+func TestWatchdogWartetOhneDisplay(t *testing.T) {
+	c, rec := newControl(t)
+	var mu sync.Mutex
+	da := false
+	c.DisplayDa = func() bool { mu.Lock(); defer mu.Unlock(); return da }
+	var logs []string
+	var logMu sync.Mutex
+	c.Log = func(format string, args ...any) {
+		logMu.Lock()
+		defer logMu.Unlock()
+		logs = append(logs, fmt.Sprintf(format, args...))
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// silent UI, but no screen: no restart
+	go c.Watchdog(ctx, 2*time.Millisecond, 10*time.Millisecond, 0)
+	time.Sleep(60 * time.Millisecond)
+	for _, call := range rec.snapshot() {
+		if call == "kiosk restart" {
+			t.Fatal("Kiosk ohne Display neu gestartet")
+		}
+	}
+	// screen back: the watchdog judges again
+	mu.Lock()
+	da = true
+	mu.Unlock()
+	found := false
+	for _, call := range rec.wait(t, 1) {
+		found = found || call == "kiosk restart"
+	}
+	if !found {
+		t.Fatal("Kiosk nach Rückkehr des Displays nicht neu gestartet")
+	}
+	logMu.Lock()
+	defer logMu.Unlock()
+	text := strings.Join(logs, "\n")
+	if !strings.Contains(text, "Kein Display angeschlossen") || !strings.Contains(text, "Display wieder angeschlossen") {
+		t.Errorf("Protokoll: %s", text)
+	}
+}
+
+func TestGesund(t *testing.T) {
+	for _, f := range []struct {
+		ui, gateway, manifest, display, want bool
+	}{
+		{true, true, false, true, true},
+		{true, false, true, true, true},
+		{false, true, true, true, false},  // UI never reported with a screen: not healthy
+		{false, true, false, false, true}, // no screen: the gateway is enough
+		{false, false, true, false, false},
+	} {
+		if got := Gesund(f.ui, f.gateway, f.manifest, f.display); got != f.want {
+			t.Errorf("%+v: %v", f, got)
+		}
 	}
 }

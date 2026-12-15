@@ -283,10 +283,12 @@ describe('Uhr, HDMI und Start', () => {
     expect(mit({ uhr_abweichung_s: -95.4 }).hinweise).toContain('Uhr weicht um 95 s ab');
   });
   it('kein HDMI-Signal nur, wenn das Display nicht von der IT aus ist', () => {
-    expect(mit({ hdmi: { verbunden: false } }).hinweise).toContain('Kein Bildschirm-Signal (HDMI)');
+    expect(mit({ hdmi: { verbunden: false } }).hinweise).toContain(
+      'Display aus oder nicht angeschlossen',
+    );
     expect(
       mit({ hdmi: { verbunden: false }, display: { steuerbar: true, aus: true } }).hinweise,
-    ).not.toContain('Kein Bildschirm-Signal (HDMI)');
+    ).not.toContain('Display aus oder nicht angeschlossen');
   });
   it('liest HDMI und Start', () => {
     const z = mit({

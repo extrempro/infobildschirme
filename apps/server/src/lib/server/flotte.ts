@@ -387,7 +387,8 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     if (uhr !== null && Math.abs(uhr) > UHR_GRENZE_S) {
       hinweise.push(`Uhr weicht um ${Math.round(Math.abs(uhr)).toLocaleString('de-DE')} s ab`);
     }
-    if (hdmi && !hdmi.verbunden && !display.aus) hinweise.push('Kein Bildschirm-Signal (HDMI)');
+    if (hdmi && !hdmi.verbunden && !display.aus)
+      hinweise.push('Display aus oder nicht angeschlossen');
     if (gesundheit?.bild && gesundheit.bild.zustand !== 'ok') {
       hinweise.push(BILD_TEXT[gesundheit.bild.zustand]);
     }

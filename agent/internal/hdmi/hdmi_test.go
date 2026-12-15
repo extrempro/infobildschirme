@@ -45,3 +45,29 @@ func TestModellOhneName(t *testing.T) {
 		t.Fatal("ohne Name leer")
 	}
 }
+
+func TestAngeschlossen(t *testing.T) {
+	root := t.TempDir()
+	if !Angeschlossen(root) {
+		t.Fatal("ohne DRM: nichts zurückhalten")
+	}
+	status := func(name, s string) {
+		d := filepath.Join(root, "class/drm", name)
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(d, "status"), []byte(s+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	status("card0-HDMI-A-1", "disconnected")
+	status("card0-DP-1", "disconnected")
+	status("card0-Writeback-1", "connected")
+	if Angeschlossen(root) {
+		t.Error("nur Writeback verbunden: kein Display")
+	}
+	status("card0-DP-1", "connected")
+	if !Angeschlossen(root) {
+		t.Error("DisplayPort verbunden: Display da")
+	}
+}

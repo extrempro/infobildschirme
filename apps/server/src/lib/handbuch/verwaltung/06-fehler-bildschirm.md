@@ -7,7 +7,7 @@ gruppe: Fehlersuche
 ## Schwarz
 - **Abschaltzeit oder Ausnahme „Displays aus“** – gewollt. Die Zeitreise der Gruppe zeigt es.
 - **Display von der IT ausgeschaltet** – steht so in der Flotte. „Display an“ auf der Seite des Bildschirms.
-- **Kein Signal** – Flotte zeigt „Kein Bildschirm-Signal (HDMI)“: Kabel, Eingang des Displays, Display selbst prüfen.
+- **Kein Signal** – Flotte zeigt „Display aus oder nicht angeschlossen“: Strom, Kabel und Eingang des Displays prüfen. Erst wenn das Display wieder da ist, kommt das Bild (bis zu etwa 4 Minuten).
 - **„Bild schwarz“** in der Flotte – der Player prüft alle 10 Minuten ein Bildschirmfoto. Seite neu laden, sonst Player neu starten.
 - Gar nichts, auch kein Startbild: Strom oder Hardware des Players.
 
