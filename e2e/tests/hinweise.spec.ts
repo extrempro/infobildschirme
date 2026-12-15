@@ -154,6 +154,11 @@ test.describe('Hinweise', () => {
       console.log('DIAGNOSE Uhr Test:', new Date().toISOString());
       console.log('DIAGNOSE Ablauf:', JSON.stringify(protokoll));
       console.log('DIAGNOSE Zeile nach Beenden:', await zeile.allInnerTexts());
+      // stale data (counts unchanged) or a stale display (counts right, row still there)?
+      console.log(
+        'DIAGNOSE Überschriften:',
+        await page.getByRole('heading', { level: 2 }).allInnerTexts(),
+      );
       await page.reload();
       console.log('DIAGNOSE nach Neuladen:', await zeile.count(), await zeile.allInnerTexts());
       console.log(
