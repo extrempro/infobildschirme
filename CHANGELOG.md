@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.112.0] – 2026-12-15
+
+### Neu
+
+- **Verwaltung › Datenquellen:** neben dem Spielplan weitere Datenquellen je Bereich, zuerst **Zabbix** (ab Version 8). Der Server ruft jede Minute ab und zeigt Version, überwachte Hosts und offene Probleme nach Schweregrad, dazu ein Abruf-Protokoll und „Jetzt abrufen“. Das API-Token liegt nur als Datei auf dem Server (`deploy/secrets/datenquellen/`), in der Verwaltung steht nur ihr Name.
+
+### Geändert
+
+- Menü: „Datenquelle“ heißt jetzt „Datenquellen“; der Spielplan ist von dort erreichbar.
+
 ## [0.111.0] – 2026-12-15
 
 ### Neu

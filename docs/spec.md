@@ -408,7 +408,14 @@ Assistent in fünf Schritten:
 - Abdeckung je Feld („83 von 86“) über die Produktionen mit kommenden Terminen; fehlt ein Pflichtfeld, steht dort ein Hinweis. Eine einzelne unlesbare Produktion oder ein unlesbarer Termin wird übersprungen und im Abruf-Protokoll gezählt.
 - Ändert sich die API, wird nur der Adapter angepasst; alle Vorlagen laufen weiter.
 
-### 8.3 Intranet
+### 8.3 Weitere Datenquellen: Zabbix (0.112.0)
+- **Verwaltung › Datenquellen** (nur IT) listet den Spielplan (eigene Seite, unverändert) und weitere Quellen je Bereich, Kürzel `D-xx`. Erste Art: **Zabbix** (Monitoring, JSON-RPC-API ab Version 8). Der Spielplan zieht erst später in die Liste um (Entscheidung 12/2026).
+- Felder: Bereich (fest nach dem Anlegen; die Daten erscheinen nur auf Bildschirmen dieses Bereichs), Name, Adresse der Weboberfläche (`api_jsonrpc.php` hängt der Server an; Prüfung wie beim Spielplan: nur `http(s)`, keine Zugangsdaten, nicht der Server selbst, Link-Local, Metadaten – auch nach der Namensauflösung), **Name des Secrets** und „Abrufen“.
+- **Token nie in der Datenbank:** Der Worker liest es aus einer Datei in einem eigenen Verzeichnis (`DATENQUELLEN_SECRETS`, Vorgabe `/run/datenquellen`, im Betrieb `deploy/secrets/datenquellen/`), nie aus `/run/secrets` (dort liegen Passwörter und der CA-Schlüssel). Anmeldung per `Authorization: Bearer`; `apiinfo.version` ohne.
+- Abruf durch den Worker **jede Minute** und auf „Jetzt abrufen“ (Datenbank weckt den Worker). Stand: Version, Zahl der überwachten Hosts (`host.get`, Status aktiv), offene Probleme nach Schweregrad (`problem.get`, ohne unterdrückte). Bei Fehlern bleibt der letzte gute Stand; die Meldung ist eine eigene (Token, fehlende Methode in der Rolle, fehlendes Secret, nicht erreichbar), nie der Rohtext von Zabbix. Abruf-Protokoll 14 Tage.
+- Folien mit Zabbix-Daten: Übersicht (Etappe 2, mit Live-Daten jede Minute), Statistik (Etappe 3), Karten mit eigenem Editor (Etappe 4).
+
+### 8.4 Intranet (später)
 Abgleich der freigegebenen News (und Speisepläne je Standort, sofern genutzt) mit dem Intranet; Anzeige von Status, Anzahl aktiver News und Mandanten auf der Seite Datenquelle.
 
 ## 9. Zeitpläne

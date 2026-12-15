@@ -2,7 +2,7 @@
 
 Server, Worker, Gateway und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
 
-> **Stand:** Version 0.111.0 (Etappen 1 bis 3) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Vorlagen, Kampagnen, Zeitplänen, Notfall, Updates und Hintergrundaufträgen. Datensicherung im Worker. Player: `os-image/README.md`.
+> **Stand:** Version 0.112.0 (Etappen 1 bis 3) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Vorlagen, Kampagnen, Zeitplänen, Notfall, Updates und Hintergrundaufträgen. Datensicherung im Worker. Player: `os-image/README.md`.
 
 ## Überblick
 
@@ -54,7 +54,7 @@ Mindestens anpassen:
 
 ```sh
 PUBLIC_URL=https://signage.example.com
-IMAGE=ghcr.io/extrempro/infobildschirme:0.111.0
+IMAGE=ghcr.io/extrempro/infobildschirme:0.112.0
 GATEWAY_URL=wss://gateway.signage.example.com:8443/v1/verbinden
 OIDC_ISSUER=…               # siehe „Anmeldung einrichten“
 OIDC_CLIENT_ID=…
@@ -105,6 +105,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | `backup_key` | Passphrase der Datensicherung (GnuPG, AES-256). **Ohne sie lässt sich keine Sicherung zurückspielen** – getrennt vom Server im Passwort-Tresor. Leer = keine Sicherung | Skript | worker |
 | `backup_s3_access_key`, `backup_s3_secret_key` | Zugang zum Object Storage für die Kopie außer Haus | von Hand | worker |
 | `bau_token` | Token des Bau-Dienstes (siehe „Bau-Dienst“). Leer = Bau aus der Verwaltung aus | von Hand | server, bau |
+| `datenquellen/<name>` | Tokens weiterer Datenquellen (z. B. API-Token von Zabbix), eine Datei je Token; der Name steht in Verwaltung › Datenquellen. Eigenes Verzeichnis, eingebunden nach `/run/datenquellen` (nicht `/run/secrets`) | von Hand | worker |
 
 - `deploy/secrets/` und `deploy/ca/` stehen in `.gitignore`.
 - Die Datenbank-Passwörter werden nur beim **ersten** Start der Datenbank gesetzt. Zum Wechseln: `ALTER ROLE <rolle> PASSWORD '…'` als Eigentümer, dann das Secret ändern und den Dienst neu starten.
@@ -114,7 +115,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | Variable | Bedeutung | Vorgabe |
 |---|---|---|
 | `PUBLIC_URL` | Öffentliche Adresse der Verwaltung (wird zu `ORIGIN`) | `http://localhost` |
-| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.111.0` oder `:latest` (siehe Tags) | lokal bauen |
+| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.112.0` oder `:latest` (siehe Tags) | lokal bauen |
 | `BIND`, `PORT` | Adresse und Port, an die der Server auf dem Host gebunden wird | `127.0.0.1` / `80` |
 | `OIDC_ISSUER` | Aussteller des Identity Providers (https); leer = nur lokale Konten | – |
 | `OIDC_CLIENT_ID` | Client-ID der App beim Identity Provider | – |
@@ -148,7 +149,7 @@ Einmalig, **auf einem vertrauenswürdigen Rechner** (nicht auf dem Server). Das 
 ```sh
 mkdir ca-einrichtung && chmod 700 ca-einrichtung
 ca() { docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/ca-einrichtung:/ca" \
-  ghcr.io/extrempro/infobildschirme:0.111.0 node build-dienste/ca-cli.js "$@"; }
+  ghcr.io/extrempro/infobildschirme:0.112.0 node build-dienste/ca-cli.js "$@"; }
 
 # 1. Wurzel-CA (10 Jahre). Den Schlüssel danach verschlüsselt und offline im Passwort-Tresor ablegen und hier löschen.
 ca wurzel /ca
@@ -181,7 +182,7 @@ Der Workflow `.github/workflows/image.yml` baut das Image und legt es in der Con
 
 | Stand im Repository | Image |
 |---|---|
-| Versions-Tag, z. B. `v0.111.0` | `ghcr.io/extrempro/infobildschirme:0.111.0` und `:0.5` |
+| Versions-Tag, z. B. `v0.112.0` | `ghcr.io/extrempro/infobildschirme:0.112.0` und `:0.5` |
 | Merge in `main` | `ghcr.io/extrempro/infobildschirme:main` und `:sha-<commit>` |
 
 Den Versions-Tag legt `.github/workflows/release.yml` selbst an: Steht nach einem Merge in `main` eine neue Version in `package.json`, entstehen Tag `v<Version>`, ein GitHub-Release mit dem Abschnitt aus `CHANGELOG.md` und das Image dazu. Neue Versionen stehen also unter **Releases** im Repository.
@@ -190,7 +191,7 @@ Tags in der Registry:
 
 | Tag | Inhalt | Für |
 |---|---|---|
-| `0.111.0` | genau diese Version | Produktion (empfohlen) |
+| `0.112.0` | genau diese Version | Produktion (empfohlen) |
 | `0.26` | neuester Patch dieser Version | Produktion mit Patches |
 | `latest` | neueste veröffentlichte Version | Test/Staging: beim Aktualisieren bleibt die `.env` gleich |
 | `main` | neuester Stand von `main`, unveröffentlicht | Entwicklung |
