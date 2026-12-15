@@ -124,6 +124,19 @@
       <span class="sg-stat__value" data-testid="zahl-kampagnen">{zahl(u.zahlen.kampagnen)}</span>
       <a class="sg-stat__hint sg-link--mehr" href="/inhalte/kampagnen">Kampagnen</a>
     </li>
+    {#if data.hinweise}
+      <li class="sg-stat">
+        <span class="sg-stat__label">Hinweise laufen jetzt</span>
+        <span class="sg-stat__value" data-testid="zahl-hinweise">
+          {zahl(u.zahlen.hinweise.laeuft)}
+        </span>
+        <a class="sg-stat__hint sg-link--mehr" href="/inhalte/hinweise">
+          {u.zahlen.hinweise.geplant > 0
+            ? `${zahl(u.zahlen.hinweise.geplant)} geplant`
+            : 'Hinweise'}
+        </a>
+      </li>
+    {/if}
     <li class="sg-stat">
       <span class="sg-stat__label">Folien im Umlauf</span>
       <span class="sg-stat__value" data-testid="zahl-folien">{zahl(u.zahlen.folien)}</span>

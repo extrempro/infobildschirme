@@ -8,7 +8,7 @@ seite: /bildschirme | Bildschirme öffnen
 Bevor du jemanden fragst, ob „es läuft“, kannst du es selbst prüfen – für jetzt und für jeden Zeitpunkt in den nächsten Wochen.
 
 ## Die Übersicht
-- Die [Übersicht](/) zeigt oben die Kennzahlen deines Bereichs, darunter **Braucht Aufmerksamkeit**: Lücken im Zeitplan heute, leere oder unpassende Playlists, fehlende Fassungen und neue Produktionen ohne Fokus-Folie oder Kampagne.
+- Die [Übersicht](/) zeigt oben die Kennzahlen deines Bereichs (u. a. wie viele Hinweise gerade laufen), darunter **Braucht Aufmerksamkeit**: Lücken im Zeitplan heute, leere oder unpassende Playlists, fehlende Fassungen und neue Produktionen ohne Fokus-Folie oder Kampagne.
 - **Heute je Gruppe** zeigt als Zeitleiste, was wann läuft, mit einer Linie für „jetzt“.
 
 ## Bildschirme
