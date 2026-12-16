@@ -1,0 +1,16 @@
+# Journal-Ordner alter Maschinen-IDs löschen (0.124.0): Bis 0.123.x war die Maschinen-ID je
+# Start neu, jeder Start ließ einen Ordner unter /var/log/journal zurück.
+[Unit]
+Description=Infobildschirme: alte Journal-Ordner löschen
+After=systemd-journald.service local-fs.target
+RequiresMountsFor=/var/log/journal
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/infobildschirme/journal-aufraeumen
+PrivateNetwork=yes
+ProtectHome=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

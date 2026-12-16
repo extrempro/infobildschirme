@@ -1068,4 +1068,21 @@ fall verschlossen luks sb-aus
 fehlt "$dz/aufrufe" "luksFormat"
 enthaelt "$dz/aufrufe" "Secure Boot ist aus"
 
+# Feste Maschinen-ID aus der Firmware (0.124.0) und Aufräumen alter Journal-Ordner
+grep -q '^KernelCommandLine=.* systemd.machine_id=firmware' "$quelle/mkosi.conf" || fehler "systemd.machine_id=firmware fehlt"
+enthaelt "$extra/etc/systemd/system-preset/50-infobildschirme.preset" "enable infobildschirme-journal-aufraeumen.service"
+ja="$quelle/dateien/usr/lib/infobildschirme/journal-aufraeumen"
+jo="$tmp/journal-test"
+mkdir -p "$jo/0123456789abcdef0123456789abcdef" "$jo/fedcba9876543210fedcba9876543210" "$jo/remote" "$jo/aaaa"
+printf '0123456789abcdef0123456789abcdef\n' > "$tmp/machine-id"
+sh "$ja" "$jo" "$tmp/machine-id" > /dev/null
+[ -d "$jo/0123456789abcdef0123456789abcdef" ] || fehler "Journal: aktueller Ordner gelöscht"
+[ ! -e "$jo/fedcba9876543210fedcba9876543210" ] || fehler "Journal: alter Ordner bleibt"
+[ -d "$jo/remote" ] && [ -d "$jo/aaaa" ] || fehler "Journal: fremde Ordner gelöscht"
+# Ohne gültige Maschinen-ID: nichts löschen
+mkdir -p "$jo/fedcba9876543210fedcba9876543210"
+printf 'kaputt\n' > "$tmp/machine-id"
+sh "$ja" "$jo" "$tmp/machine-id" 2> /dev/null
+[ -d "$jo/fedcba9876543210fedcba9876543210" ] || fehler "Journal: ohne Maschinen-ID gelöscht"
+
 echo "os-image/test.sh: alles in Ordnung"

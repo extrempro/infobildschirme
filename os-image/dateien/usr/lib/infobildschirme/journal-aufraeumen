@@ -1,0 +1,27 @@
+#!/bin/sh
+# Löscht Journal-Ordner alter Maschinen-IDs (0.124.0). Bis 0.123.x war die Maschinen-ID je Start
+# neu, das Journal legte je Start einen Ordner an und räumt fremde Ordner nicht selbst auf.
+# Behält den Ordner der aktuellen ID und alles, was kein Ordner mit 32 Hex-Zeichen ist.
+# Aufruf: journal-aufraeumen [Journal-Ordner] [machine-id-Datei]   (Tests mit eigenen Pfaden)
+set -eu
+ordner="${1:-/var/log/journal}"
+id="$(tr -d '\n' < "${2:-/etc/machine-id}" 2> /dev/null || true)"
+case "$id" in
+  [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*) ;;
+  *) echo "journal-aufraeumen: Maschinen-ID unbekannt, nichts gelöscht" >&2; exit 0 ;;
+esac
+[ "${#id}" -eq 32 ] || { echo "journal-aufraeumen: Maschinen-ID ungültig, nichts gelöscht" >&2; exit 0; }
+[ -d "$ordner" ] || exit 0
+n=0
+for d in "$ordner"/*; do
+  [ -d "$d" ] && [ ! -L "$d" ] || continue
+  name="${d##*/}"
+  [ "$name" = "$id" ] && continue
+  case "$name" in
+    *[!0-9a-f]*) continue ;;
+  esac
+  [ "${#name}" -eq 32 ] || continue
+  rm -rf -- "$d"
+  n=$((n + 1))
+done
+[ "$n" -eq 0 ] || echo "journal-aufraeumen: $n Ordner alter Maschinen-IDs gelöscht"
