@@ -72,6 +72,18 @@ type Stand struct {
 	// last file that failed (12 characters).
 	Pruefsummenfehler int    `json:"pruefsummenfehler"`
 	LetzterFehler     string `json:"letzter_fehler,omitempty"`
+	// Problem: why the newest manifest is not taken over (rejected, file failed, no space);
+	// empty when the last sync worked or only waits for the night window (0.119.1).
+	Problem string `json:"problem,omitempty"`
+}
+
+func (s *Syncer) setProblem(p string) {
+	if len(p) > 200 {
+		p = p[:200]
+	}
+	s.mu.Lock()
+	s.stand.Problem = p
+	s.mu.Unlock()
 }
 
 // ErrPruefsumme: a downloaded file had the wrong size or hash and was discarded.
@@ -183,6 +195,7 @@ func (s *Syncer) Sync(ctx context.Context) (bool, error) {
 	}
 	content, err := manifest.Verify(env, s.Roots, s.now())
 	if err != nil {
+		s.setProblem("Neuer Stand abgelehnt: " + err.Error())
 		return false, err
 	}
 	if err := os.MkdirAll(s.Dir.Files(), 0o700); err != nil {
@@ -196,13 +209,19 @@ func (s *Syncer) Sync(ctx context.Context) (bool, error) {
 	}
 	s.setOffen(missing)
 	if s.deferred(missing) {
+		// waiting for the night window is no problem
+		s.setProblem("")
 		return false, ErrDeferred
 	}
 	for i, f := range missing {
 		if err := s.ensureSpace(f, content); err != nil {
+			s.setProblem(err.Error())
 			return false, err
 		}
 		if err := s.download(ctx, f); err != nil {
+			if ctx.Err() == nil {
+				s.setProblem(fmt.Sprintf("Datei %s… nicht geladen: %v", f.SHA256[:12], err))
+			}
 			if errors.Is(err, ErrPruefsumme) {
 				s.mu.Lock()
 				s.stand.Pruefsummenfehler++
@@ -223,6 +242,7 @@ func (s *Syncer) Sync(ctx context.Context) (bool, error) {
 	}
 	s.mu.Lock()
 	s.active, s.content = env, content
+	s.stand.Problem = ""
 	s.mu.Unlock()
 	s.logf("Manifest %s aktiv (%d Dateien)", env.Version, len(content.Dateien))
 	s.cleanupKeeping(content, false)

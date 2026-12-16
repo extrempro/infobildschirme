@@ -4,6 +4,20 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.119.1] – 2026-12-16
+
+### Behoben
+
+- **Bildschirm mit nur Zabbix-Folien blieb beim Rückfall (Logo, Uhr, Datum):** Der Player lehnte jeden Stand mit Vorlagen-Folien ohne Spielplan ab – auch Zabbix-Folien und Hinweise, die keinen brauchen. In der Diagnose stand nur „lädt neuen Stand“. Der Server gibt solchen Ständen jetzt einen leeren Spielplan mit, der Player verlangt ihn nur noch für Folien, die ihn zeigen.
+
+### Neu
+
+- **Diagnose nennt, warum ein neuer Stand nicht übernommen wird:** „Problem beim Laden“ mit dem Grund (abgelehnt, Datei nicht geladen, kein Platz), auch als Hinweis in der Flotte.
+
+### Betrieb
+
+- Für die Behebung reicht der Server 0.119.1: betroffene Bildschirme übernehmen ihren Stand beim nächsten Abgleich (spätestens nach wenigen Minuten), ohne Player-Update. Den Grund in der Diagnose melden erst Player mit 0.119.1.
+
 ## [0.119.0] – 2026-12-16
 
 ### Neu

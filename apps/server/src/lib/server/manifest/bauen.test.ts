@@ -289,7 +289,7 @@ describe('Vorlagen im Manifest', () => {
     expect(art(b)).toContain('fokus');
   });
 
-  it('Zabbix-Folie: Quelle und Titel, ohne Spielplan und ohne Bereichsfunktion (0.113.0)', () => {
+  it('Zabbix-Folie: Quelle und Titel, leerer Spielplan, ohne Bereichsfunktion (0.113.0)', () => {
     const b = bestand();
     b.funktionen = { [ID(90)]: [] };
     b.vorlagen = [
@@ -325,7 +325,8 @@ describe('Vorlagen im Manifest', () => {
         titel: 'Netz',
       },
     ]);
-    expect(m.spielplan).toBeUndefined();
+    // an empty programme: agents up to 0.119.0 reject template slides without one (0.119.1)
+    expect(m.spielplan).toEqual({ stand: null, produktionen: [], termine: [] });
 
     // „Statistik“ (0.114.0): items and period; without valid items the overview
     b.vorlagen[0]!.einstellungen = {

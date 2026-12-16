@@ -26,7 +26,7 @@ Die Diagnose eines Players erreichst du über die Flotte oder die Seite des Bild
 
 ## Reiter Wiedergabe
 - **Jetzt:** was die Oberfläche zeigt, Playlist, Folie x von n, letzter Folienwechsel, Bildprüfung.
-- **Inhalte:** letzter Abgleich, noch zu ladende Dateien und Größe, verworfene Dateien, ein neuer, noch nicht übernommener Stand.
+- **Inhalte:** letzter Abgleich, noch zu ladende Dateien und Größe, verworfene Dateien, ein neuer, noch nicht übernommener Stand. Kann der Player den neuen Stand nicht übernehmen, steht dort **Problem beim Laden** mit dem Grund, z. B. „Neuer Stand abgelehnt: …“ oder „Datei … nicht geladen: …“ (ab Player 0.119.1). Steht dort nur **lädt neuen Stand**, lädt er noch oder wartet auf das Nacht-Fenster.
 - **Update:** Version jetzt und Ziel.
 
 ## Ereignisse und Logs

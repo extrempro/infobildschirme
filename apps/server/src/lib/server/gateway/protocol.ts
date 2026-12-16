@@ -226,6 +226,8 @@ const messwerteSchema = z
           .string()
           .regex(/^[0-9a-f]{12}$/)
           .optional(),
+        // why the newest stand is not taken over (agent 0.119.1)
+        problem: z.string().min(1).max(220).optional(),
       })
       .optional(),
     // the largest programs, once after a long high load
