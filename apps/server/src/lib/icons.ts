@@ -118,7 +118,7 @@ const REGELN: [RegExp, IconName][] = [
   [/freigeben|freigabe/, 'check'],
   [/abbrechen|verwerfen/, 'x'],
   [
-    /zur[uü]cksetzen|neu laden|neu starten|neu anmelden|angleichen|jetzt abrufen|wieder aktivieren/,
+    /zur[uü]cksetzen|neu laden|neu starten|neu anmelden|angleichen|jetzt abrufen|wieder aktivieren|erneut versuchen/,
     'refresh',
   ],
   [/löschen|entfernen|widerrufen/, 'trash'],

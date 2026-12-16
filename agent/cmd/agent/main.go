@@ -343,6 +343,20 @@ func run(ctx context.Context, cfg *config.Config) error {
 	upd := newUpdater(cfg, sy)
 	upd.Init()
 	updTrigger := make(chan struct{}, 1)
+	ctl.UpdateErneut = func() (bool, string) {
+		var env *manifest.Envelope
+		if _, c := sy.Active(); c != nil {
+			env = c.Update
+		}
+		ok, meldung := upd.Erneut(env)
+		if ok {
+			select {
+			case updTrigger <- struct{}{}:
+			default:
+			}
+		}
+		return ok, meldung
+	}
 	ctl.UpdateJetzt = func() (bool, string) {
 		var env *manifest.Envelope
 		if _, c := sy.Active(); c != nil {
@@ -404,6 +418,10 @@ func run(ctx context.Context, cfg *config.Config) error {
 			}
 			if neu {
 				drehen()
+			}
+			// a withdrawn release stops a running download at once (0.122.0)
+			if _, c := sy.Active(); c != nil {
+				upd.Ziel(c.Update)
 			}
 			select {
 			case updTrigger <- struct{}{}:

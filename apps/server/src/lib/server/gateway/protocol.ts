@@ -27,6 +27,7 @@ export const BEFEHLE = [
   'display_aus',
   'display_an',
   'update_jetzt',
+  'update_erneut',
   'prozesse',
   'display_pruefen',
 ] as const;

@@ -86,6 +86,46 @@ type Updater struct {
 	// jetztBis; afterwards the night window applies again.
 	jetzt    string
 	jetztBis time.Time
+	// laedt: version whose download runs now; stopLaden cancels it (withdrawn release, 0.122.0).
+	laedt     string
+	stopLaden context.CancelFunc
+}
+
+// Ziel tells the updater which update the newest manifest names (nil: none released). A
+// download of another version stops at once and its files go: a withdrawn release is not
+// installed (0.122.0). An install that already runs is never interrupted. Does not block.
+func (u *Updater) Ziel(env *manifest.Envelope) {
+	ziel := ""
+	if env != nil {
+		ziel = reportedVersion(env)
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.laedt != "" && u.laedt != ziel && u.stopLaden != nil {
+		u.logf("Update %s: Freigabe zurückgezogen, Download abgebrochen", u.laedt)
+		u.stopLaden()
+		u.stopLaden = nil
+	}
+}
+
+// Erneut forgets that version v failed or was rolled back on this device, so it is tried
+// again in the next window or with „update now“ (command „update_erneut“, 0.122.0).
+func (u *Updater) Erneut(env *manifest.Envelope) (bool, string) {
+	if env == nil {
+		return false, "Für dieses Gerät ist kein Update freigegeben"
+	}
+	v := reportedVersion(env)
+	st := u.readState()
+	if st.Version != v || (st.Zustand != Fehler && st.Zustand != Zurueckgesetzt) {
+		return false, "Für Version " + v + " ist hier kein Fehler vermerkt"
+	}
+	if err := os.Remove(u.StatePath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, "Vermerk ließ sich nicht löschen"
+	}
+	u.cleanup()
+	u.set(nil)
+	u.logf("Update %s: Fehler-Vermerk gelöscht, wird erneut versucht", v)
+	return true, "Version " + v + " wird erneut versucht – im Nacht-Fenster oder mit „Update jetzt einspielen“"
 }
 
 // JetztFrist is how long a request „update now“ opens the window.
@@ -249,6 +289,10 @@ func (u *Updater) Check(ctx context.Context, env *manifest.Envelope) {
 	u.run.Lock()
 	defer u.run.Unlock()
 	if env == nil {
+		// nothing released (any more): a package of a withdrawn release goes (0.122.0)
+		if st := u.readState(); st.Zustand != Einspielen {
+			u.cleanup()
+		}
 		u.set(nil)
 		return
 	}
@@ -288,9 +332,24 @@ func (u *Updater) Check(ctx context.Context, env *manifest.Envelope) {
 		}
 		u.set(&Stand{Version: v, Zustand: Laedt, Gesamt: in.System.Groesse + in.Kernel.Groesse})
 		stop := u.fortschritt(v, in)
-		err := u.fetch(ctx, env, in)
+		lctx, abbrechen := context.WithCancel(ctx)
+		u.mu.Lock()
+		u.laedt, u.stopLaden = v, abbrechen
+		u.mu.Unlock()
+		err := u.fetch(lctx, env, in)
+		zurueckgezogen := ctx.Err() == nil && lctx.Err() != nil
+		u.mu.Lock()
+		u.laedt, u.stopLaden = "", nil
+		u.mu.Unlock()
+		abbrechen()
 		stop()
 		if err != nil {
+			if zurueckgezogen {
+				// withdrawn while loading: nothing of it stays
+				u.cleanup()
+				u.set(nil)
+				return
+			}
 			if ctx.Err() == nil {
 				u.set(&Stand{Version: v, Zustand: Fehler, Meldung: err.Error()})
 			}

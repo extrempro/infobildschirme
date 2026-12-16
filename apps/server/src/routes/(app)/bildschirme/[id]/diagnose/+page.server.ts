@@ -242,7 +242,7 @@ export const actions: Actions = {
     // „Update jetzt“ only under Verwaltung › Updates (with its check) or as a bulk action.
     const art = z
       .enum(BEFEHLE)
-      .exclude(['update_jetzt'])
+      .exclude(['update_jetzt', 'update_erneut'])
       .safeParse((await event.request.formData()).get('befehl'));
     if (!art.success) return fail(400, { fehler: 'Unbekannter Befehl.' });
     if (!b.player_id) return fail(400, { fehler: 'Dieser Bildschirm hat kein aktives Gerät.' });

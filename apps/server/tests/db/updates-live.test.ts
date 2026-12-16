@@ -4,6 +4,7 @@ import { withContext, type DbContext } from '../../src/lib/server/db/context.ts'
 import { abonnieren, ereignisStrom } from '../../src/lib/server/live.ts';
 import {
   UpdateFehler,
+  updateErneutSenden,
   updateJetztSenden,
   updatesSeite,
 } from '../../src/lib/server/update/seite.ts';
@@ -151,5 +152,46 @@ describe('Update jetzt einspielen', () => {
       [id],
     );
     expect(b.rows.map((r) => r.art)).toEqual(['update_jetzt']);
+  });
+
+  it('erneut versuchen nur nach Fehler und ab Agent 0.122.0', async () => {
+    const id = (await voll((c) => updatesSeite(c))).bildschirme[0]!.id;
+    await stand(null, null, 'fehler');
+    // agent 0.40.0 does not know the command yet
+    expect((await voll((c) => updatesSeite(c))).bildschirme[0]!.erneut).toBeNull();
+    await db.owner.query(
+      "UPDATE player SET version = 'infobildschirme-agent/0.122.0' WHERE id = $1",
+      [player],
+    );
+    await db.gatewayPool.query('SELECT gateway_update_stand($1, $2, $3, $4, $5, $6)', [
+      player,
+      '0.123.0',
+      'wartet',
+      null,
+      null,
+      null,
+    ]);
+    expect((await voll((c) => updatesSeite(c))).bildschirme[0]!.erneut).toBeNull();
+    await expect(voll((c) => updateErneutSenden(c, id, it_, null))).rejects.toBeInstanceOf(
+      UpdateFehler,
+    );
+    await db.gatewayPool.query('SELECT gateway_update_stand($1, $2, $3, $4, $5, $6)', [
+      player,
+      '0.123.0',
+      'zurueckgesetzt',
+      'zurück auf 0.122.0',
+      null,
+      null,
+    ]);
+    expect((await voll((c) => updatesSeite(c))).bildschirme[0]!.erneut).toBe('0.123.0');
+    expect(await voll((c) => updateErneutSenden(c, id, it_, null))).toEqual({
+      version: '0.123.0',
+      name: 'Foyer',
+    });
+    const b = await db.owner.query<{ art: string }>(
+      'SELECT art FROM befehle WHERE bildschirm_id = $1 ORDER BY erstellt_am',
+      [id],
+    );
+    expect(b.rows.map((r) => r.art)).toContain('update_erneut');
   });
 });

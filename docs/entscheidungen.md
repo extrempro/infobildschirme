@@ -1003,6 +1003,12 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Sicherheit:** Ausschalten fragt immer nach und geht nicht, solange ein Notfall läuft; Beenden bleibt immer möglich. Die Datenbank lehnt ein Auslösen ohne Funktion zusätzlich ab (Trigger).
 - **Rolle nicht gesperrt:** Die Rolle „Notfall auslösen“ lässt sich weiter vergeben (Konten, SSO-Gruppen, Einladungen); ohne Funktion wirkt sie nicht. Eine Sperre an drei Stellen hätte mehr Fehlerquellen als Nutzen.
 
+## 2026-12 – Bau abbrechen (0.122.0)
+
+- **Kein eigener Status „abgebrochen“:** Ein abgebrochener Bau endet als „Fehler“ mit der Meldung, wer ihn abgebrochen hat – keine Migration, die Liste zeigt es trotzdem eindeutig.
+- **Der Bau-Dienst merkt es selbst:** Er nimmt keine Verbindungen an (Spec 6.6), also fragt er bei jeder Meldung nach; 409 heißt aufhören. Spätestens nach 5 Sekunden steht der Bau.
+- **Neustart beendet Verwaistes:** Es gibt nur einen Bau-Dienst; was beim Start noch „läuft“, kann nie fertig werden.
+
 ## 2026-12 – Zabbix-WLAN erweitert (0.121.0)
 
 - **Bestehende Folie erweitern, ruhig** (abgestimmt nach zwei Mockups): eine Tabelle statt zweier Spalten und Listen; je Standort nur das Wichtigste als „Auffällig“, weitere als Zahl. „Am meisten Geräte“ und „neu verbunden“ entfallen bewusst.
@@ -1072,3 +1078,11 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Token nur als Datei in eigenem Verzeichnis:** In der Verwaltung steht nur der Name. Ein eigenes Verzeichnis statt `/run/secrets`, weil der Worker dort seine eigenen Passwörter und den CA-Schlüssel hat – sonst könnte jemand mit Verwaltungsrecht über den Namen eines Secrets dessen Inhalt an eine Adresse seiner Wahl schicken lassen.
 - **Jede Minute:** Für das Monitoring reicht eine Minute (abgestimmt); Fehler behalten den letzten guten Stand.
 - **Karten mit eigenem Editor (Variante b):** Es gibt noch keine Maps in Zabbix; die Karten entstehen in der App und folgen den Design-Bausteinen. Hosts, die es in Zabbix nicht mehr gibt, werden auf der Karte gemeldet.
+
+## 2026-12 – Player-Updates zurückziehen und erneut versuchen (0.122.0)
+
+- **Anlass:** Ein Update ließ sich nicht anhalten, und ein Bildschirm mit „Fehler“ blieb dauerhaft auf der alten Version – auch wenn die Ursache (z. B. Speicher, Netz) längst behoben war.
+- **Zurückziehen bricht den Download ab:** Nach jeder Synchronisation teilt der Agent dem Updater das Ziel aus dem Manifest mit. Lädt er gerade eine andere Version (oder ist keine mehr freigegeben), bricht er den Download ab und löscht Paket und Teildateien. Ein laufendes Einspielen wird nie unterbrochen (die freie Partition würde sonst halb beschrieben zurückbleiben – unkritisch, aber ohne Nutzen).
+- **Erneut versuchen statt neue Version bauen:** Befehl `update_erneut` je Bildschirm, nur wenn das Gerät für eine neuere Version „fehler“ oder „zurückgesetzt“ meldet und der Agent ab 0.122.0 läuft. Der Agent löscht den Vermerk und das Paket; Laden, Prüfen, Gesundheitsprüfung und Zurücksetzen laufen wie immer. Keine Sammelaktion: Ein Fehler soll je Gerät angesehen werden, bevor es wieder versucht.
+- **Verworfen:** automatische Wiederholung nach Zeit – ein Image, das nicht startet, würde jede Nacht drei Neustarts auslösen.
+

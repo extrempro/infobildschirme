@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  auftraegeVerwaist,
+  auftragAbbrechen,
+  auftragLaeuft,
   auftragAnlegen,
   auftragBeenden,
   auftragHolen,
@@ -116,6 +119,47 @@ describe('Bau-Aufträge', () => {
     await app((c) => auftragBeenden(c, b.id, { ok: false, meldung: 'Code 1' }, opts()));
     const [y] = await app((c) => bauListe(c));
     expect(y).toMatchObject({ status: 'fehler', meldung: 'Code 1' });
+  });
+
+  it('IT bricht ab: wartend oder laufend; Bau-Dienst erfährt es und kann nichts mehr melden (0.122.0)', async () => {
+    // waiting job
+    const w = await app((c) =>
+      auftragAnlegen(c, { version: '1.3.0', update: true, installer: false }, von, null),
+    );
+    expect(await app((c) => auftragAbbrechen(c, w, von, null))).toBe(true);
+    expect(await app((c) => auftragHolen(c))).toBeNull();
+    // running job
+    await app((c) =>
+      auftragAnlegen(c, { version: '1.3.0', update: true, installer: false }, von, null),
+    );
+    const a = (await app((c) => auftragHolen(c)))!;
+    expect(await app((c) => auftragLaeuft(c, a.id))).toBe(true);
+    expect(await app((c) => auftragAbbrechen(c, a.id, von, null))).toBe(true);
+    expect(await app((c) => auftragLaeuft(c, a.id))).toBe(false);
+    expect(await app((c) => logAnhaengen(c, a.id, ['zu spät']))).toBe(false);
+    expect(await app((c) => auftragBeenden(c, a.id, { ok: true }, opts()))).toBe(false);
+    const [x] = await app((c) => bauListe(c));
+    expect(x).toMatchObject({ status: 'fehler', meldung: 'Abgebrochen von [Name IT]' });
+    // twice: nothing to cancel
+    expect(await app((c) => auftragAbbrechen(c, a.id, von, null))).toBe(false);
+    const audit = await db.owner.query(
+      `SELECT count(*)::int AS n FROM audit_log WHERE aktion = 'bau_abgebrochen'`,
+    );
+    expect(audit.rows[0].n).toBe(2);
+    // a new build is possible right away
+    await app((c) =>
+      auftragAnlegen(c, { version: '1.3.0', update: true, installer: false }, von, null),
+    );
+    const b = (await app((c) => auftragHolen(c)))!;
+    // the build service restarts during the build: the job ends at its next start
+    expect(await app((c) => auftraegeVerwaist(c))).toBe(1);
+    const [y] = await app((c) => bauListe(c));
+    expect(y).toMatchObject({
+      id: b.id,
+      status: 'fehler',
+      meldung: 'Abgebrochen: Bau-Dienst wurde während des Baus neu gestartet',
+    });
+    expect(await app((c) => auftraegeVerwaist(c))).toBe(0);
   });
 
   it('Aufräumen (Worker): Stick nach Ablauf gelöscht, hängender Auftrag beendet', async () => {
