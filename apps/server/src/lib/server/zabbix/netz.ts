@@ -356,7 +356,26 @@ export async function firewallsHolen(
   return firewallsBauen(items, standorte, status);
 }
 
-// ---------- WLAN (0.118.0) ----------
+// ---------- WLAN (0.118.0, erweitert 0.121.0) ----------
+
+/** What stands out about an access point, from the worst down. */
+export type WlanGrund = 'unten' | 'firmware' | 'kritisch' | 'hoch';
+export const WLAN_GRUND_RANG: Record<WlanGrund, number> = {
+  unten: 0,
+  firmware: 1,
+  kritisch: 2,
+  hoch: 3,
+};
+/** From these CPU or memory use of an AP counts as „hoch“ or „kritisch“ (percent). */
+export const WLAN_LAST = { hoch: 80, kritisch: 90 } as const;
+
+export interface WlanAuffaellig {
+  name: string;
+  grund: WlanGrund;
+  /** For „hoch“/„kritisch“: which value and how high (percent, rounded). */
+  art?: 'cpu' | 'speicher';
+  wert?: number;
+}
 
 export interface WlanStand {
   /** Access points per site (host tag „standort“ of the firewall that manages them). */
@@ -367,38 +386,58 @@ export interface WlanStand {
     /** Without a current value (firewall not reachable, discovery gone). */
     unbekannt: number;
     geraete: number | null;
+    /** Traffic of the site's APs in bit/s (0.121.0); null = unknown. */
+    ein?: number | null;
+    aus?: number | null;
+    /** What stands out, worst first, at most 10; the count of all (0.121.0). */
+    auffaellig?: WlanAuffaellig[];
+    auffaelligAnzahl?: number;
   }[];
   /** Access points that are down or load firmware. */
   unten: { name: string; standort: string | null; grund: 'unten' | 'firmware' }[];
   online: number;
   gesamt: number;
   geraete: number | null;
+  /** Traffic of all APs in bit/s (0.121.0); null = unknown. */
+  ein?: number | null;
+  aus?: number | null;
 }
 
 /** Keys of „FortiGate by SNMP“ for the wireless controller. */
 export const WLAN_SCHLUESSEL = [
   'wc.conn.status[fgWcWtpSessionConnectionState',
   'wc.clients.num[fgWcWtpSessionWtpStationCount',
+  // 0.121.0: traffic (bit/s) and load (percent) per AP
+  'wc.rate.in[fgWcWtpSessionWtpByteRxCount',
+  'wc.rate.out[fgWcWtpSessionWtpByteTxCount',
+  'wc.cpu.usage[fgWcWtpSessionWtpCpuUsage',
+  'wc.mem.usage[fgWcWtpSessionWtpMemoryUsage',
 ];
-export const WLAN_MAX = { standorte: 30, unten: 30 } as const;
+export const WLAN_MAX = { standorte: 30, unten: 30, auffaellig: 10 } as const;
 
 type ApZustand = 'online' | 'firmware' | 'unten' | null;
 const AP_RANG: Record<string, number> = { online: 3, firmware: 2, unten: 1 };
+
+interface ApWerte {
+  name?: string;
+  zustand?: ApZustand;
+  geraete?: number | null;
+  ein?: number | null;
+  aus?: number | null;
+  cpu?: number | null;
+  speicher?: number | null;
+}
+
+const groesser = (a: number | null | undefined, b: number | null | undefined) =>
+  a == null ? (b ?? null) : b == null ? a : Math.max(a, b);
 
 /**
  * Access points of all firewalls of the source. An AP seen by several firewalls (HA members,
  * two controllers) counts once, with its best state – one controller that lost it is no outage.
  */
 export function wlanBauen(items: NetzItem[], standorte: Map<string, string | null>): WlanStand {
-  const aps = new Map<
-    string,
-    { standort: string | null; zustand: ApZustand; geraete: number | null }
-  >();
-  // status and clients of one AP share the index in the key
-  const proIndex = new Map<
-    string,
-    { name?: string; zustand?: ApZustand; geraete?: number | null }
-  >();
+  // the values of one AP share the index in the key
+  const proIndex = new Map<string, ApWerte>();
   for (const i of items) {
     const k = `${i.hostid}|${snmpIndex(i.key)}`;
     const e = proIndex.get(k) ?? {};
@@ -414,7 +453,12 @@ export function wlanBauen(items: NetzItem[], standorte: Map<string, string | nul
               ? 'firmware'
               : 'unten';
     } else if (i.key.startsWith('wc.clients.num[')) e.geraete = i.wert;
+    else if (i.key.startsWith('wc.rate.in[')) e.ein = i.wert;
+    else if (i.key.startsWith('wc.rate.out[')) e.aus = i.wert;
+    else if (i.key.startsWith('wc.cpu.usage[')) e.cpu = i.wert;
+    else if (i.key.startsWith('wc.mem.usage[')) e.speicher = i.wert;
   }
+  const aps = new Map<string, ApWerte & { standort: string | null; zustand: ApZustand }>();
   for (const [k, e] of proIndex) {
     if (!e.name || e.zustand === undefined) continue;
     const hostid = k.split('|')[0]!;
@@ -426,12 +470,21 @@ export function wlanBauen(items: NetzItem[], standorte: Map<string, string | nul
     aps.set(e.name, {
       standort: alt?.standort ?? standorte.get(hostid) ?? null,
       zustand,
-      geraete: alt?.geraete == null ? (e.geraete ?? null) : Math.max(alt.geraete, e.geraete ?? 0),
+      geraete: groesser(alt?.geraete, e.geraete),
+      ein: groesser(alt?.ein, e.ein),
+      aus: groesser(alt?.aus, e.aus),
+      cpu: groesser(alt?.cpu, e.cpu),
+      speicher: groesser(alt?.speicher, e.speicher),
     });
   }
   const proStandort = new Map<string | null, WlanStand['standorte'][number]>();
+  const auffaellig = new Map<string | null, WlanAuffaellig[]>();
   const unten: WlanStand['unten'] = [];
   let geraete: number | null = null;
+  let ein: number | null = null;
+  let aus: number | null = null;
+  const plus = (a: number | null | undefined, b: number | null | undefined) =>
+    b == null ? (a ?? null) : (a ?? 0) + b;
   for (const [name, ap] of aps) {
     const s = proStandort.get(ap.standort) ?? {
       name: ap.standort,
@@ -439,16 +492,53 @@ export function wlanBauen(items: NetzItem[], standorte: Map<string, string | nul
       gesamt: 0,
       unbekannt: 0,
       geraete: null,
+      ein: null,
+      aus: null,
     };
     proStandort.set(ap.standort, s);
+    const l = auffaellig.get(ap.standort) ?? [];
+    auffaellig.set(ap.standort, l);
     s.gesamt++;
-    if (ap.zustand === 'online') s.online++;
-    else if (ap.zustand === null) s.unbekannt++;
-    else unten.push({ name, standort: ap.standort, grund: ap.zustand });
-    if (ap.geraete !== null) {
-      s.geraete = (s.geraete ?? 0) + ap.geraete;
-      geraete = (geraete ?? 0) + ap.geraete;
+    if (ap.zustand === 'online') {
+      s.online++;
+      // load only counts for APs that are online
+      const last = [
+        ['cpu', ap.cpu],
+        ['speicher', ap.speicher],
+      ] as const;
+      const hoechste = last
+        .filter((x): x is ['cpu' | 'speicher', number] => x[1] != null)
+        .sort((x, y) => y[1] - x[1])[0];
+      if (hoechste && hoechste[1] >= WLAN_LAST.hoch) {
+        l.push({
+          name,
+          grund: hoechste[1] >= WLAN_LAST.kritisch ? 'kritisch' : 'hoch',
+          art: hoechste[0],
+          wert: Math.round(Math.min(100, hoechste[1])),
+        });
+      }
+    } else if (ap.zustand === null) s.unbekannt++;
+    else {
+      unten.push({ name, standort: ap.standort, grund: ap.zustand });
+      l.push({ name, grund: ap.zustand });
     }
+    s.geraete = plus(s.geraete, ap.geraete);
+    s.ein = plus(s.ein, ap.ein);
+    s.aus = plus(s.aus, ap.aus);
+    geraete = plus(geraete, ap.geraete);
+    ein = plus(ein, ap.ein);
+    aus = plus(aus, ap.aus);
+  }
+  for (const [standort, l] of auffaellig) {
+    const s = proStandort.get(standort)!;
+    l.sort(
+      (a, b) =>
+        WLAN_GRUND_RANG[a.grund] - WLAN_GRUND_RANG[b.grund] ||
+        (b.wert ?? 0) - (a.wert ?? 0) ||
+        a.name.localeCompare(b.name, 'de'),
+    );
+    s.auffaellig = l.slice(0, WLAN_MAX.auffaellig);
+    s.auffaelligAnzahl = l.length;
   }
   const nachName = (a: string | null, b: string | null) =>
     a === b ? 0 : a === null ? 1 : b === null ? -1 : a.localeCompare(b, 'de');
@@ -461,6 +551,8 @@ export function wlanBauen(items: NetzItem[], standorte: Map<string, string | nul
     online: liste.reduce((n, s) => n + s.online, 0),
     gesamt: aps.size,
     geraete,
+    ein,
+    aus,
   };
 }
 

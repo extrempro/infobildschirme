@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.121.0] – 2026-12-16
+
+### Geändert
+
+- **Zabbix-WLAN mit mehr Inhalt, ruhiger aufgebaut:** drei Kacheln (Access Points online, verbundene Geräte mit Schnitt je AP, Datenverkehr ↓/↑) und darunter eine Tabelle je Standort mit Access Points, Geräten, Verkehr und „Auffällig“ – unten, lädt Firmware, CPU oder Speicher ab 80 % („hoch“) bzw. 90 % („kritisch“). Die eigene Spalte „Unten“ entfällt.
+- Player ignorieren in den Live-Daten Felder, die sie nicht kennen, statt die ganze Antwort abzulehnen.
+
+### Betrieb
+
+- **Reihenfolge: erst die Player auf 0.121.0, dann der Server.** Das Update-Paket der Player lässt sich auf dem bisherigen Server hochladen und verteilen. Ein Player bis 0.120.x lehnt die Zahlen einer Quelle ab, sobald der Server neue WLAN-Werte mitschickt – alle Zabbix-Folien dieser Quelle zeigen dann keine aktuellen Zahlen, bis der Player aktualisiert ist.
+- Ab 0.121.0 ignorieren Player Felder der Live-Daten, die sie nicht kennen. Künftige Erweiterungen der Zahlen brauchen diese Reihenfolge nicht mehr (neue Folienarten im Manifest weiterhin schon).
+
 ## [0.120.1] – 2026-12-16
 
 ### Behoben

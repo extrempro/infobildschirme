@@ -1003,6 +1003,13 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Sicherheit:** Ausschalten fragt immer nach und geht nicht, solange ein Notfall läuft; Beenden bleibt immer möglich. Die Datenbank lehnt ein Auslösen ohne Funktion zusätzlich ab (Trigger).
 - **Rolle nicht gesperrt:** Die Rolle „Notfall auslösen“ lässt sich weiter vergeben (Konten, SSO-Gruppen, Einladungen); ohne Funktion wirkt sie nicht. Eine Sperre an drei Stellen hätte mehr Fehlerquellen als Nutzen.
 
+## 2026-12 – Zabbix-WLAN erweitert (0.121.0)
+
+- **Bestehende Folie erweitern, ruhig** (abgestimmt nach zwei Mockups): eine Tabelle statt zweier Spalten und Listen; je Standort nur das Wichtigste als „Auffällig“, weitere als Zahl. „Am meisten Geräte“ und „neu verbunden“ entfallen bewusst.
+- **Last aus der Vorlage, eigene Grenzen 80/90 %** wie bei den Firewalls; nur für APs online, sonst wäre ein ausgefallener AP doppelt auffällig.
+- **Nicht möglich:** Geräte je Frequenzband (die Vorlage zählt je AP), Höchststand des Tages und „unten seit …“ (bräuchten Verlauf).
+- **Live-Daten tolerant:** Das Schema der Live-Daten (Stand, Quellen) verwirft unbekannte Felder statt die Antwort abzulehnen. Bis 0.120 brach jedes neue Feld die Zahlen auf älteren Playern; das signierte Manifest bleibt strikt (neue Folienarten brauchen weiter erst neue Player). Grenzen und Typen bekannter Felder gelten unverändert.
+
 ## 2026-12 – Zabbix-Standorte (0.120.0)
 
 - **Liste statt Karte** (abgestimmt): je Paar von Standorten eine Zeile mit Zustand; Positionen von Standorten zu pflegen lohnt nicht, für Netzpläne gibt es die Zabbix-Karte.

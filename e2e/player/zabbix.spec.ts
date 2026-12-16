@@ -447,27 +447,51 @@ test.describe('Zabbix-WLAN', () => {
     ausrichtung = info.project.name as Ausrichtung;
   });
 
-  test('Kacheln, Standorte mit Ausfall zuerst, Access Points unten; nichts ragt heraus', async ({
+  test('drei Kacheln, Tabelle je Standort mit Auffälligem; nichts ragt heraus', async ({
     page,
   }) => {
     const z = await agent(page, ausrichtung);
     const m = manifest(ausrichtung);
     m.playlists[0]!.folien = [{ ...folie, ansicht: 'wlan' }];
     const d = live(um('09:59'));
+    const st = (
+      name: string,
+      online: number,
+      gesamt: number,
+      geraete: number,
+      ein: number,
+      auffaellig: { name: string; grund: string; art?: string; wert?: number }[] = [],
+    ) => ({
+      name,
+      online,
+      gesamt,
+      unbekannt: 0,
+      geraete,
+      ein,
+      aus: ein / 4,
+      auffaellig,
+      auffaelligAnzahl: auffaellig.length,
+    });
     d.quellen[QUELLE]!.stand!.wlan = {
       standorte: [
-        { name: 'Standort B', online: 12, gesamt: 12, unbekannt: 0, geraete: 141 },
-        { name: 'Standort A', online: 19, gesamt: 20, unbekannt: 0, geraete: 388 },
-        { name: 'Standort C', online: 8, gesamt: 9, unbekannt: 0, geraete: 61 },
-        { name: 'Standort D', online: 4, gesamt: 4, unbekannt: 0, geraete: 22 },
-      ],
+        st('Standort B', 12, 12, 141, 6.1e7),
+        st('Standort A', 19, 20, 388, 1.42e8, [
+          { name: 'AP 2.14', grund: 'unten' },
+          { name: 'AP 3.07', grund: 'hoch', art: 'cpu', wert: 84 },
+        ]),
+        st('Standort C', 8, 9, 61, 3.3e7, [{ name: 'AP 1.03', grund: 'firmware' }]),
+        st('Standort D', 4, 4, 22, 1.2e7),
+        st('Standort E', 6, 6, 0, 0),
+      ] as never,
       unten: [
         { name: 'AP 2.14', standort: 'Standort A', grund: 'unten' },
         { name: 'AP 1.03', standort: 'Standort C', grund: 'firmware' },
       ],
-      online: 43,
-      gesamt: 45,
+      online: 49,
+      gesamt: 51,
       geraete: 612,
+      ein: 2.48e8,
+      aus: 6.1e7,
     };
     await page.route('**/api/live', (route) => route.fulfill({ json: d }));
     z.manifest = m;
@@ -475,19 +499,20 @@ test.describe('Zabbix-WLAN', () => {
     await page.goto('/');
     const s = page.getByTestId('zabbix-wlan');
     await expect(s.getByRole('heading', { name: 'WLAN', level: 2 })).toBeVisible();
-    await expect(page.getByTestId('wlan-aps')).toContainText('43 von 45');
-    await expect(page.getByTestId('wlan-aps')).toContainText('2 Access Points unten');
-    await expect(page.getByTestId('wlan-geraete')).toContainText('612');
-    const st = page.getByTestId('wlan-standort');
-    await expect(st).toHaveCount(4);
-    await expect(st.nth(0)).toContainText('Standort A');
-    await expect(st.nth(0)).toContainText('19 von 20 APs');
-    const u = page.getByTestId('wlan-unten');
-    await expect(u).toHaveCount(2);
-    await expect(u.nth(1)).toContainText('AP 1.03 · Standort C');
-    await expect(u.nth(1)).toContainText('lädt Firmware');
+    const k = page.getByTestId('wlan-kachel');
+    await expect(k).toHaveCount(3);
+    await expect(k.nth(0)).toContainText('49 von 51');
+    await expect(k.nth(0)).toContainText('2 Access Points unten');
+    await expect(k.nth(1)).toContainText('612');
+    await expect(k.nth(2)).toContainText('↓ 248 Mbit/s');
+    const r = page.getByTestId('wlan-standort');
+    await expect(r).toHaveCount(5);
+    await expect(r.nth(0)).toContainText('Standort A');
+    await expect(r.nth(0)).toContainText('AP 2.14 unten · +1 weitere');
+    await expect(r.nth(1)).toContainText('AP 1.03 lädt Firmware');
+    await expect(s.getByRole('columnheader', { name: 'Verkehr ↓' })).toBeAttached();
     const v = page.viewportSize()!;
-    for (const e of [...(await st.all()), ...(await u.all())]) {
+    for (const e of await r.all()) {
       const b = (await e.boundingBox())!;
       expect(b.x + b.width).toBeLessThanOrEqual(v.width);
       expect(b.y + b.height).toBeLessThanOrEqual(v.height);

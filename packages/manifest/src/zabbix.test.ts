@@ -133,6 +133,28 @@ describe('Zabbix-Folie und Live-Daten', () => {
     expect(zabbixWlanSchema.safeParse({ ...w, online: -1 }).success).toBe(false);
   });
 
+  it('Live: ein neuerer Server mit zusätzlichen Feldern bricht ältere Player nicht', () => {
+    const live = {
+      abgerufen_am: '2026-12-15T10:00:00.000Z',
+      quellen: {
+        [quelle]: {
+          name: 'Monitoring A',
+          stand: { version: '8.0.0', hosts: 1, probleme: [0, 0, 0, 0, 0, 0], neu: { x: 1 } },
+          stand_am: '2026-12-15T10:00:00.000Z',
+          fehler: null,
+          neu: true,
+        },
+      },
+      neu: 1,
+    };
+    const l = livePruefen(live);
+    expect(l?.quellen[quelle]?.stand).toEqual({
+      version: '8.0.0',
+      hosts: 1,
+      probleme: [0, 0, 0, 0, 0, 0],
+    });
+  });
+
   it('Stand: WAN mit Grenzen', () => {
     const fw = {
       name: 'Firewall A',
@@ -149,7 +171,8 @@ describe('Zabbix-Folie und Live-Daten', () => {
     };
     expect(zabbixWanSchema.parse([fw])).toEqual([fw]);
     expect(zabbixWanSchema.safeParse(Array(21).fill(fw)).success).toBe(false);
-    expect(zabbixWanSchema.safeParse([{ ...fw, extra: 1 }]).success).toBe(false);
+    // unknown fields of a newer server are dropped, not rejected (0.121.0)
+    expect(zabbixWanSchema.parse([{ ...fw, extra: 1 }])).toEqual([fw]);
     expect(
       zabbixWanSchema.safeParse([{ ...fw, leitungen: [{ ...fw.leitungen[0], oben: 'ja' }] }])
         .success,

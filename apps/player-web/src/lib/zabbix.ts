@@ -617,30 +617,56 @@ export function firewallsDaten(
   };
 }
 
-// ---------- „WLAN“ (0.118.0) ----------
+// ---------- „WLAN“ (0.118.0, erweitert 0.121.0) ----------
 
-export const WLAN_ZEILEN = {
-  quer: { standorte: 8, unten: 8 },
-  hoch: { standorte: 14, unten: 12 },
-} as const;
+/** Rows of the site table; more as „+N weitere Standorte“. */
+export const WLAN_ZEILEN = { quer: 7, hoch: 12 } as const;
+
+export type WlanZustand = 'ok' | 'hinweis' | 'problem' | 'unbekannt';
+
+export interface WlanKachel {
+  titel: string;
+  wert: string;
+  unter: string;
+  zustand: WlanZustand;
+}
+
+export interface WlanZeile {
+  name: string;
+  zustand: WlanZustand;
+  aps: string;
+  geraete: string;
+  verkehr: string;
+  /** Most important finding, with „+N weitere“; „–“ without. */
+  auffaellig: string;
+}
 
 export interface WlanDaten {
   titel: string;
-  /** null = no figures yet */
-  aps: { text: string; zustand: 'ok' | 'problem' | 'unbekannt'; unter: string } | null;
-  geraete: string | null;
-  standorte: {
-    name: string;
-    zustand: 'ok' | 'problem' | 'unbekannt';
-    aps: string;
-    geraete: string;
-  }[];
-  weitereStandorte: number;
-  unten: { name: string; wort: string }[];
-  weitereUnten: number;
+  /** Empty = no figures yet. */
+  kacheln: WlanKachel[];
+  zeilen: WlanZeile[];
+  /** Whether a traffic column is shown (old servers send none). */
+  mitVerkehr: boolean;
+  weitere: number;
   stand: string | null;
   hinweis: string | null;
 }
+
+type Auffaellig = NonNullable<
+  NonNullable<
+    NonNullable<Live['quellen'][string]['stand']>['wlan']
+  >['standorte'][number]['auffaellig']
+>[number];
+
+/** „AP 2.14 unten“, „AP 1.03 lädt Firmware“, „AP 3.07 CPU 92 % · kritisch“. */
+export function auffaelligText(a: Auffaellig): string {
+  if (a.grund === 'unten') return `${a.name} unten`;
+  if (a.grund === 'firmware') return `${a.name} lädt Firmware`;
+  return `${a.name} ${a.art === 'speicher' ? 'Speicher' : 'CPU'} ${deZahl(a.wert ?? 0)} % · ${a.grund}`;
+}
+
+const WLAN_RANG: Record<WlanZustand, number> = { problem: 0, hinweis: 1, unbekannt: 2, ok: 3 };
 
 export function wlanDaten(
   folie: ZabbixFolie,
@@ -652,44 +678,78 @@ export function wlanDaten(
   const q = live?.quellen[folie.quelle];
   const w = q?.stand?.wlan;
   const stand = q?.stand_am ? new Date(q.stand_am) : null;
-  const z = WLAN_ZEILEN[hoch ? 'hoch' : 'quer'];
   const unbekannt = w ? w.standorte.reduce((n, s) => n + s.unbekannt, 0) : 0;
   // exact even beyond the 30 names the server keeps
   const unten = w ? w.gesamt - w.online - unbekannt : 0;
-  const aps =
+  const mitVerkehr = !!w && w.ein != null;
+  const kacheln: WlanKachel[] =
     w && w.gesamt > 0
-      ? {
-          text: `${deZahl(w.online)} von ${deZahl(w.gesamt)}`,
-          zustand: (unten > 0 ? 'problem' : unbekannt > 0 ? 'unbekannt' : 'ok') as
-            'ok' | 'problem' | 'unbekannt',
-          unter: [
-            unten === 0
-              ? 'Keiner unten'
-              : `${unten} ${unten === 1 ? 'Access Point' : 'Access Points'} unten`,
-            ...(unbekannt > 0 ? [`${unbekannt} ohne Daten`] : []),
-          ].join(' · '),
-        }
-      : null;
-  const standorte = (w?.standorte ?? []).map((s) => {
+      ? [
+          {
+            titel: 'Access Points online',
+            wert: `${deZahl(w.online)} von ${deZahl(w.gesamt)}`,
+            unter: [
+              unten === 0
+                ? 'Keiner unten'
+                : `${unten} ${unten === 1 ? 'Access Point' : 'Access Points'} unten`,
+              ...(unbekannt > 0 ? [`${unbekannt} ohne Daten`] : []),
+            ].join(' · '),
+            zustand: unten > 0 ? 'problem' : unbekannt > 0 ? 'unbekannt' : 'ok',
+          },
+          ...(w.geraete !== null
+            ? [
+                {
+                  titel: 'Verbundene Geräte',
+                  wert: deZahl(w.geraete),
+                  unter:
+                    w.online > 0
+                      ? `Ø ${deZahl(Math.round(w.geraete / w.online))} je Access Point`
+                      : '',
+                  zustand: 'ok' as const,
+                },
+              ]
+            : []),
+          ...(mitVerkehr
+            ? [
+                {
+                  titel: 'Datenverkehr',
+                  wert: `↓ ${bitText(w.ein!)}`,
+                  unter: w.aus != null ? `↑ ${bitText(w.aus)}` : '',
+                  zustand: 'ok' as const,
+                },
+              ]
+            : []),
+        ]
+      : [];
+  const zeilen = (w?.standorte ?? []).map((s): WlanZeile => {
     const fehlen = s.gesamt - s.online - s.unbekannt;
+    const l = s.auffaellig ?? [];
+    const anzahl = s.auffaelligAnzahl ?? l.length;
+    const erste = l[0];
+    const zustand: WlanZustand =
+      fehlen > 0 || erste?.grund === 'kritisch'
+        ? 'problem'
+        : erste
+          ? 'hinweis'
+          : s.unbekannt > 0
+            ? 'unbekannt'
+            : 'ok';
     return {
       name: s.name ?? 'Ohne Standort',
-      zustand: (fehlen > 0 ? 'problem' : s.unbekannt > 0 ? 'unbekannt' : 'ok') as
-        'ok' | 'problem' | 'unbekannt',
+      zustand,
       aps:
-        `${deZahl(s.online)} von ${deZahl(s.gesamt)} APs` +
+        `${deZahl(s.online)} von ${deZahl(s.gesamt)}` +
         (s.unbekannt > 0 ? ` · ${s.unbekannt} ohne Daten` : ''),
-      geraete:
-        s.geraete === null ? '' : `${deZahl(s.geraete)} ${s.geraete === 1 ? 'Gerät' : 'Geräte'}`,
+      geraete: s.geraete === null ? '–' : deZahl(s.geraete),
+      verkehr: s.ein == null ? '–' : bitText(s.ein),
+      auffaellig: erste
+        ? auffaelligText(erste) + (anzahl > 1 ? ` · +${anzahl - 1} weitere` : '')
+        : '–',
     };
   });
-  // sites with APs down first, so they are never cut off
-  const rang = { problem: 0, unbekannt: 1, ok: 2 };
-  standorte.sort((a, b) => rang[a.zustand] - rang[b.zustand]);
-  const untenListe = (w?.unten ?? []).map((u) => ({
-    name: u.standort ? `${u.name} · ${u.standort}` : u.name,
-    wort: u.grund === 'firmware' ? 'lädt Firmware' : 'unten',
-  }));
+  // sites with findings first, so they are never cut off
+  zeilen.sort((a, b) => WLAN_RANG[a.zustand] - WLAN_RANG[b.zustand]);
+  const n = WLAN_ZEILEN[hoch ? 'hoch' : 'quer'];
   let hinweis: string | null = null;
   if (!w || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
   else if (w.gesamt === 0) hinweis = 'Zabbix meldet keine Access Points.';
@@ -698,12 +758,10 @@ export function wlanDaten(
   }
   return {
     titel: folie.titel ?? 'WLAN',
-    aps,
-    geraete: w && w.gesamt > 0 && w.geraete !== null ? deZahl(w.geraete) : null,
-    standorte: standorte.slice(0, z.standorte),
-    weitereStandorte: Math.max(0, standorte.length - z.standorte),
-    unten: untenListe.slice(0, z.unten),
-    weitereUnten: Math.max(0, unten - z.unten),
+    kacheln,
+    zeilen: w && w.gesamt > 0 ? zeilen.slice(0, n) : [],
+    mitVerkehr,
+    weitere: w && w.gesamt > 0 ? Math.max(0, zeilen.length - n) : 0,
     stand: stand && w ? uhrzeit(stand, zone) : null,
     hinweis,
   };

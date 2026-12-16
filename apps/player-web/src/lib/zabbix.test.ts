@@ -476,57 +476,122 @@ describe('Zabbix-WLAN', () => {
   });
   const wlan = {
     standorte: [
-      { name: 'Standort B', online: 12, gesamt: 12, unbekannt: 0, geraete: 141 },
-      { name: 'Standort A', online: 19, gesamt: 20, unbekannt: 0, geraete: 1388 },
-      { name: null, online: 1, gesamt: 2, unbekannt: 1, geraete: 1 },
+      {
+        name: 'Standort B',
+        online: 12,
+        gesamt: 12,
+        unbekannt: 0,
+        geraete: 141,
+        ein: 6.1e7,
+        aus: 1e7,
+        auffaellig: [],
+        auffaelligAnzahl: 0,
+      },
+      {
+        name: 'Standort A',
+        online: 19,
+        gesamt: 20,
+        unbekannt: 0,
+        geraete: 1388,
+        ein: 1.42e8,
+        aus: 3e7,
+        auffaellig: [
+          { name: 'AP 2.14', grund: 'unten' },
+          { name: 'AP 3.07', grund: 'hoch', art: 'cpu', wert: 84 },
+        ],
+        auffaelligAnzahl: 2,
+      },
+      {
+        name: 'Standort C',
+        online: 9,
+        gesamt: 9,
+        unbekannt: 0,
+        geraete: 61,
+        ein: 3.3e7,
+        aus: 5e6,
+        auffaellig: [{ name: 'AP 1.11', grund: 'hoch', art: 'speicher', wert: 81 }],
+        auffaelligAnzahl: 1,
+      },
+      { name: null, online: 1, gesamt: 2, unbekannt: 1, geraete: 1, ein: null, aus: null },
     ],
-    unten: [{ name: 'AP 2.14', standort: 'Standort A', grund: 'firmware' }],
-    online: 32,
-    gesamt: 34,
-    geraete: 1530,
+    unten: [{ name: 'AP 2.14', standort: 'Standort A', grund: 'unten' }],
+    online: 41,
+    gesamt: 43,
+    geraete: 1591,
+    ein: 2.36e8,
+    aus: 4.5e7,
   };
 
-  it('Kacheln, Standorte mit Ausfall zuerst, Liste der unten', () => {
+  it('drei Kacheln, Tabelle je Standort mit Auffälligem, Ausfall zuerst', () => {
     const d = wlanDaten(wl, mit(wlan), false, 'Europe/Berlin', jetzt);
     expect(d.titel).toBe('WLAN');
-    expect(d.aps).toEqual({
-      text: '32 von 34',
-      zustand: 'problem',
-      unter: '1 Access Point unten · 1 ohne Daten',
-    });
-    expect(d.geraete).toBe('1.530');
-    expect(d.standorte.map((s) => [s.name, s.zustand, s.aps, s.geraete])).toEqual([
-      ['Standort A', 'problem', '19 von 20 APs', '1.388 Geräte'],
-      ['Ohne Standort', 'unbekannt', '1 von 2 APs · 1 ohne Daten', '1 Gerät'],
-      ['Standort B', 'ok', '12 von 12 APs', '141 Geräte'],
+    expect(d.kacheln).toEqual([
+      {
+        titel: 'Access Points online',
+        wert: '41 von 43',
+        unter: '1 Access Point unten · 1 ohne Daten',
+        zustand: 'problem',
+      },
+      { titel: 'Verbundene Geräte', wert: '1.591', unter: 'Ø 39 je Access Point', zustand: 'ok' },
+      { titel: 'Datenverkehr', wert: '↓ 236 Mbit/s', unter: '↑ 45 Mbit/s', zustand: 'ok' },
     ]);
-    expect(d.unten).toEqual([{ name: 'AP 2.14 · Standort A', wort: 'lädt Firmware' }]);
+    expect(d.mitVerkehr).toBe(true);
+    expect(
+      d.zeilen.map((z) => [z.name, z.zustand, z.aps, z.geraete, z.verkehr, z.auffaellig]),
+    ).toEqual([
+      ['Standort A', 'problem', '19 von 20', '1.388', '142 Mbit/s', 'AP 2.14 unten · +1 weitere'],
+      ['Standort C', 'hinweis', '9 von 9', '61', '33 Mbit/s', 'AP 1.11 Speicher 81 % · hoch'],
+      ['Ohne Standort', 'unbekannt', '1 von 2 · 1 ohne Daten', '1', '–', '–'],
+      ['Standort B', 'ok', '12 von 12', '141', '61 Mbit/s', '–'],
+    ]);
     expect(d.hinweis).toBeNull();
   });
 
-  it('viele unten: Zahl aus den Summen, nicht aus der gekürzten Liste', () => {
-    const unten = Array.from({ length: 30 }, (_, i) => ({
-      name: `AP ${i}`,
-      standort: null,
-      grund: 'unten',
+  it('älterer Server ohne Verkehr und Auffälliges: zwei Kacheln, ohne Spalte', () => {
+    const alt = {
+      ...wlan,
+      ein: undefined,
+      aus: undefined,
+      standorte: wlan.standorte.map(({ name, online, gesamt, unbekannt, geraete }) => ({
+        name,
+        online,
+        gesamt,
+        unbekannt,
+        geraete,
+      })),
+    };
+    const d = wlanDaten(wl, mit(alt), true, 'Europe/Berlin', jetzt);
+    expect(d.kacheln.map((k) => k.titel)).toEqual(['Access Points online', 'Verbundene Geräte']);
+    expect(d.mitVerkehr).toBe(false);
+    expect(d.zeilen[0]).toMatchObject({ name: 'Standort A', zustand: 'problem', auffaellig: '–' });
+  });
+
+  it('kritische Last macht den Standort zum Problem, viele Standorte gekürzt', () => {
+    const viele = Array.from({ length: 9 }, (_, i) => ({
+      name: `Standort ${i}`,
+      online: 1,
+      gesamt: 1,
+      unbekannt: 0,
+      geraete: 1,
+      ein: 1,
+      aus: 1,
+      auffaellig: i === 8 ? [{ name: 'AP X', grund: 'kritisch', art: 'cpu', wert: 95 }] : [],
+      auffaelligAnzahl: i === 8 ? 1 : 0,
     }));
     const d = wlanDaten(
       wl,
-      mit({
-        ...wlan,
-        standorte: [{ name: null, online: 10, gesamt: 50, unbekannt: 0, geraete: null }],
-        unten,
-        online: 10,
-        gesamt: 50,
-      }),
-      true,
+      mit({ ...wlan, standorte: viele, online: 9, gesamt: 9 }),
+      false,
       'Europe/Berlin',
       jetzt,
     );
-    expect(d.aps!.unter).toBe('40 Access Points unten');
-    expect(d.unten).toHaveLength(12);
-    expect(d.weitereUnten).toBe(28);
-    expect(d.standorte[0]!.geraete).toBe('');
+    expect(d.zeilen).toHaveLength(7);
+    expect(d.weitere).toBe(2);
+    expect(d.zeilen[0]).toMatchObject({
+      name: 'Standort 8',
+      zustand: 'problem',
+      auffaellig: 'AP X CPU 95 % · kritisch',
+    });
   });
 
   it('Hinweise', () => {
@@ -541,7 +606,7 @@ describe('Zabbix-WLAN', () => {
       jetzt,
     );
     expect(leer.hinweis).toBe('Zabbix meldet keine Access Points.');
-    expect(leer.aps).toBeNull();
+    expect(leer.kacheln).toEqual([]);
   });
 });
 

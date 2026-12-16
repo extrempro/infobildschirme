@@ -524,11 +524,25 @@ describe('Datenquellen', () => {
     const { id: folie } = await als([a], (c) => addVorlage(c, pl, e, it_, null));
     await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
     expect((await als([a], (c) => getDatenquelle(c, quelle)))!.stand?.wlan).toEqual({
-      standorte: [{ name: 'Standort A', online: 0, gesamt: 1, unbekannt: 0, geraete: null }],
+      standorte: [
+        {
+          name: 'Standort A',
+          online: 0,
+          gesamt: 1,
+          unbekannt: 0,
+          geraete: null,
+          ein: null,
+          aus: null,
+          auffaellig: [{ name: 'AP 1', grund: 'unten' }],
+          auffaelligAnzahl: 1,
+        },
+      ],
       unten: [{ name: 'AP 1', standort: 'Standort A', grund: 'unten' }],
       online: 0,
       gesamt: 1,
       geraete: null,
+      ein: null,
+      aus: null,
     });
     await als([a], (c) => removeFolie(c, pl, folie, it_, null));
   });
