@@ -202,15 +202,30 @@ Für den Betrieb nie `main` eintragen. Im Image stecken keine Geheimnisse. Ein I
 
 ## Aktualisieren
 
-`IMAGE` in `deploy/.env` auf die neue Version setzen (siehe `CHANGELOG.md`; bei `latest` entfällt das), dann:
+Mit einer Version ändern sich nicht nur die Images, sondern manchmal auch die Dateien in diesem Ordner: Compose-Datei, `db/init/`, `secrets-erzeugen.sh`, neue Secrets. Was dazukommt, steht im `CHANGELOG.md` unter **Betrieb**. Deshalb immer alle Schritte, auch wenn dort nichts steht:
 
-```sh
-docker compose pull
-docker compose up -d
-docker compose --profile gateway up -d
-```
+1. **Lesen:** in `CHANGELOG.md` alle Versionen seit der laufenden (Verwaltung, unten in der Seitenleiste), besonders die Abschnitte **Betrieb**.
+2. **Sichern:** vor Versionen mit neuen Migrationen eine Datensicherung (siehe „Sicherung und Wiederherstellung“); zurück geht es nur mit ihr.
+3. **Dateien holen:** im Ordner des Klons
+   ```sh
+   git status   # eigene Änderungen an versionierten Dateien? Erst klären, sonst gehen sie verloren
+   git pull
+   ```
+   `.env`, `secrets/`, `ca/` und `bau-lokal/` sind nicht versioniert und bleiben unberührt. Wer die Compose-Datei anpassen muss, legt die Änderungen in eine `docker-compose.override.yml` statt in die Datei selbst.
+4. **Secrets ergänzen:** `./secrets-erzeugen.sh` – legt nur an, was fehlt (neue Passwörter, leere Dateien und Ordner für Secrets von Hand), und überschreibt nichts. Danach die Secrets von Hand füllen, die der Abschnitt **Betrieb** nennt.
+5. **Version setzen:** `IMAGE` in `deploy/.env` auf die neue Version (bei `latest` entfällt das), `BAU_IMAGE` auf dieselbe, falls der Bau-Dienst läuft.
+6. **Starten:**
+   ```sh
+   docker compose pull
+   docker compose up -d
+   docker compose --profile gateway up -d
+   ```
+   `up -d` erstellt Container mit geänderter Compose-Datei neu; ein Neustart (`restart`) übernähme neue Einbindungen und Umgebungsvariablen nicht.
+7. **Prüfen:** Version in der Seitenleiste, `docker compose ps` (alle `healthy`), bei neuen Secrets die Funktion dazu (z. B. Verwaltung › Datenquellen › „Jetzt abrufen“).
 
 Der Worker wendet neue Migrationen beim Start an; der Server startet parallel. Eine Migration hält eine Sperre, mehrfache Starts sind unkritisch.
+
+**Neue Ordner vor dem Start anlegen:** Fehlt der Quellordner einer Einbindung, legt Docker ihn beim Start als `root` an – die Dienste laufen aber als Benutzer `node` und können darin nichts lesen. Deshalb Schritt 4 vor Schritt 6. Ist es doch passiert: `sudo chown -R "$(docker compose exec worker id -u | tr -d '\r')" secrets/<ordner>`.
 
 ## Image-Updates für die Player
 

@@ -20,6 +20,7 @@ Eigene Anwendung für Infobildschirme: Ein Server (SvelteKit, PostgreSQL) verwal
 - **Abgleich am Ende jeder Etappe:** Handbuch gegen Oberfläche gegenlesen (neue und geänderte Seiten, Menüpunkte, Hinweise); das Ergebnis kurz in der Statusübersicht nennen.
 - Bei größeren Erweiterungen auch einen Vorschlag machen, was davon auf die Übersicht (Startseite) gehört.
 - Version nach SemVer erhöhen, `CHANGELOG.md` pflegen; Release Notes nur für Änderungen, die die App betreffen (nicht für reine Repo-Dateien).
+- **Betrieb mitdenken – gilt immer:** Ändert eine Version etwas, das beim Aktualisieren von Hand zu tun ist (Compose-Datei, `db/init/`, Secrets, Ordner, Umgebungsvariablen, `.env`, Reverse Proxy, Reihenfolge Server/Player), bekommt ihr Eintrag im `CHANGELOG.md` einen Abschnitt **Betrieb** mit den Schritten. Neue Ordner und Secrets legt `deploy/secrets-erzeugen.sh` an (nur, was fehlt); `deploy/README.md` („Aktualisieren“, „Secrets“) mitziehen.
 
 ## Vertraulichkeit – gilt immer
 
