@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, X509Certificate } from 'node:crypto';
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,7 +6,13 @@ import { zstdCompressSync } from 'node:zlib';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createIntermediate, createRoot, issueManifestCert, type PemPaar } from '../ca/ca.ts';
 import { signaturPruefen, signiererAus } from '../manifest/signatur.ts';
-import { paketPruefen, PaketFehler, updateSignieren, type UpdateInhalt } from './paket.ts';
+import {
+  paketPruefen,
+  PaketFehler,
+  secureBootLesen,
+  updateSignieren,
+  type UpdateInhalt,
+} from './paket.ts';
 
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 const system = Buffer.alloc(100_000, 'system-');
@@ -130,5 +136,42 @@ describe('Update-Paket', () => {
     const o = paket();
     writeFileSync(join(o, 'inhalt.json'), '{');
     await expect(paketPruefen(o)).rejects.toThrow('inhalt.json ist kein JSON');
+  });
+});
+
+describe('Secure-Boot-Zertifikat im Paket (0.126.0)', () => {
+  const mitDatei = (text?: string) => {
+    const o = mkdtempSync(join(tmpdir(), 'sb-'));
+    ordner.push(o);
+    if (text !== undefined) writeFileSync(join(o, 'secure-boot.pem'), text);
+    return o;
+  };
+
+  it('ohne Datei nichts, mit Zertifikat Name, Ablauf und Fingerabdruck', async () => {
+    expect(await secureBootLesen(mitDatei())).toBeNull();
+    const z = await createRoot('Test Secure Boot', 2);
+    const x = new X509Certificate(z.certPem);
+    expect(await secureBootLesen(mitDatei(z.certPem))).toEqual({
+      name: 'Test Secure Boot',
+      gueltig_bis: new Date(x.validTo).toISOString(),
+      fingerabdruck: x.fingerprint256.replaceAll(':', '').toLowerCase(),
+    });
+  });
+
+  it('lehnt Schlüssel, mehrere Zertifikate und Unsinn ab', async () => {
+    const z = await createRoot('Test Secure Boot', 2);
+    for (const [text, fehler] of [
+      [z.keyPem + z.certPem, /enthält einen Schlüssel/],
+      [z.certPem + z.certPem, /kein Zertifikat/],
+      ['kein Zertifikat', /kein Zertifikat/],
+      ['x'.repeat(17 * 1024), /keine gültige Datei/],
+    ] as const) {
+      const f = await secureBootLesen(mitDatei(text)).catch((e: unknown) => e);
+      expect(f).toBeInstanceOf(PaketFehler);
+      expect((f as Error).message).toMatch(fehler);
+    }
+    const o = mitDatei();
+    symlinkSync('/etc/hostname', join(o, 'secure-boot.pem'));
+    await expect(secureBootLesen(o)).rejects.toThrow(/keine gültige Datei/);
   });
 });

@@ -308,4 +308,49 @@ describe('Image-Updates', () => {
       'gibt es nicht',
     );
   });
+
+  it('Secure Boot: Zertifikat aus dem Paket gespeichert und auf der Seite (0.126.0)', async () => {
+    const ordner = await paket('9.0.0');
+    const sb = await createRoot('Test Secure Boot', 3);
+    await writeFile(join(ordner, 'secure-boot.pem'), sb.certPem);
+    const tar = join(ordner, 'paket.tar');
+    execFileSync('tar', [
+      '-C',
+      ordner,
+      '-cf',
+      tar,
+      'inhalt.json',
+      'system.raw.zst',
+      'kernel.efi',
+      'secure-boot.pem',
+    ]);
+    const datei = `${randomUUID()}.part`;
+    await mkdir(join(medien, 'eingang'), { recursive: true });
+    await copyFile(tar, join(medien, 'eingang', datei));
+    const paketSha = sha(await readFile(tar));
+    await alsIt((c) =>
+      pruefungAnlegen(
+        c,
+        { datei, dateiname: 'paket.tar', groesse: 1, sha256: paketSha },
+        it_,
+        null,
+      ),
+    );
+    const { rows } = await db.owner.query<{ id: string }>(
+      'SELECT id FROM update_pruefungen WHERE datei = $1',
+      [datei],
+    );
+    await updatePruefen(db.jobsPool, medien, rows[0]!.id, signierer);
+    const fp = createHash('sha256')
+      .update(Buffer.from(sb.certPem.replace(/-----[^-]+-----|\s/g, ''), 'base64'))
+      .digest('hex');
+    const seite = await alsIt((c) => updatesSeite(c));
+    const u = seite.updates.find((x) => x.version === '9.0.0')!;
+    expect(u.secure_boot).toMatchObject({ name: 'Test Secure Boot', fingerabdruck: fp });
+    expect(u.secure_boot_anders_als).toBeNull();
+    // older versions without a certificate show none; three years ahead: no hint yet
+    expect(seite.updates.find((x) => x.version === '0.14.0')!.secure_boot).toBeNull();
+    expect(seite.secureBoot).toBeNull();
+    await db.owner.query("DELETE FROM image_updates WHERE version = '9.0.0'");
+  });
 });

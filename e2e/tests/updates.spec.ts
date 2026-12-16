@@ -10,8 +10,11 @@ import { ssoLogin } from './helpers.ts';
 
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 
-/** Update package like build.sh --update (tar with the three files), with placeholders. */
-function paket(version: string): { pfad: string; sha256: string } {
+/**
+ * Update package like build.sh --update (tar with the three files), with placeholders; with
+ * `secureBootTage` also secure-boot.pem (self-signed, valid for that many days, 0.126.0).
+ */
+function paket(version: string, secureBootTage?: number): { pfad: string; sha256: string } {
   const ordner = mkdtempSync(join(tmpdir(), 'e2e-update-'));
   const system = Buffer.alloc(64 * 1024, version);
   const gepackt = zstdCompressSync(system);
@@ -34,7 +37,31 @@ function paket(version: string): { pfad: string; sha256: string } {
     }),
   );
   const pfad = join(ordner, `infobildschirme-update_${version}.tar`);
-  execFileSync('tar', ['-C', ordner, '-cf', pfad, 'inhalt.json', 'system.raw.zst', 'kernel.efi']);
+  const dateien = ['inhalt.json', 'system.raw.zst', 'kernel.efi'];
+  if (secureBootTage) {
+    execFileSync(
+      'openssl',
+      [
+        'req',
+        '-new',
+        '-x509',
+        '-newkey',
+        'rsa:2048',
+        '-nodes',
+        '-days',
+        String(secureBootTage),
+        '-subj',
+        '/CN=Test Secure Boot/',
+        '-keyout',
+        join(ordner, 'sb.key'),
+        '-out',
+        join(ordner, 'secure-boot.pem'),
+      ],
+      { stdio: 'ignore' },
+    );
+    dateien.push('secure-boot.pem');
+  }
+  execFileSync('tar', ['-C', ordner, '-cf', pfad, ...dateien]);
   return { pfad, sha256: execFileSync('sha256sum', [pfad]).toString().slice(0, 64) };
 }
 
@@ -51,7 +78,7 @@ test.describe('Verwaltung › Updates', () => {
     page,
   }, info) => {
     const version = VERSION[info.project.name] ?? '0.90.9';
-    const p = paket(version);
+    const p = paket(version, 200);
     await ssoLogin(page, 'it');
     await page.goto('/verwaltung/updates');
     await expect(page).toHaveTitle('Updates – Verwaltung – Infobildschirme');
@@ -94,6 +121,16 @@ test.describe('Verwaltung › Updates', () => {
       .getByRole('row')
       .filter({ has: page.getByRole('rowheader', { name: new RegExp(`^${version}`) }) });
     await expect(u).toContainText('nicht freigegeben');
+    // Secure Boot (0.126.0): end of validity and fingerprint per version; a year before the
+    // end a hint on the page (after reloading, it is not part of the live data).
+    await expect(u.getByTestId('secure-boot')).toContainText(
+      /Secure Boot bis \d+\.\d+\.\d{4} · Fingerabdruck/,
+    );
+    await page.reload();
+    await expect(page.getByTestId('secure-boot-hinweis')).toContainText(
+      /Das Secure-Boot-Zertifikat von 0\.90\.\d läuft am \d+\.\d+\.\d{4} ab\. Die Player starten auch danach weiter\./,
+    );
+    await expectNoSeriousA11yViolations(page);
     await u.getByRole('button', { name: 'Freigabe ändern' }).click();
     const dialog = page.getByRole('dialog', { name: `Freigabe von ${version} ändern?` });
     await expect(dialog).toBeVisible();

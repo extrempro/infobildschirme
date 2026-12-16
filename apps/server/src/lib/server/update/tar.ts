@@ -22,11 +22,15 @@ function pruefsummeStimmt(kopf: Buffer): boolean {
   return soll === summe;
 }
 
-/** Unpacks `datei` into `ziel`; `erlaubt` maps the allowed names to their size limit. */
+/**
+ * Unpacks `datei` into `ziel`; `erlaubt` maps the allowed names to their size limit. Names in
+ * `optional` may be missing, all others must be there.
+ */
 export async function tarAuspacken(
   datei: string,
   ziel: string,
   erlaubt: ReadonlyMap<string, number>,
+  optional: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   const fh = await open(datei, 'r');
   try {
@@ -71,7 +75,8 @@ export async function tarAuspacken(
       pos += Math.ceil(groesse / BLOCK) * BLOCK;
     }
     for (const name of erlaubt.keys()) {
-      if (!gesehen.has(name)) throw new PaketFehler(`„${name}“ fehlt im Paket`);
+      if (!gesehen.has(name) && !optional.has(name))
+        throw new PaketFehler(`„${name}“ fehlt im Paket`);
     }
   } finally {
     await fh.close();

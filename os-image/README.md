@@ -175,6 +175,12 @@ chmod 0600 db.key
 
 **Risiko:** Ohne Microsoft-Schlüssel lädt die Firmware keine von Microsoft signierten Zusatzprogramme (Option-ROMs) mehr, etwa von Grafik- oder Netzwerkkarten. Bei eingebauter Intel-Grafik ist das in der Regel kein Problem, im schlimmsten Fall bleibt das BIOS-Bild dunkel. Deshalb zuerst an **einem** Gerät testen. Zurück: im BIOS die Werkseinstellung der Schlüssel wiederherstellen.
 
+**Zertifikat läuft ab** (Erinnerung ab 0.126.0): Der Bau nennt das Ablaufdatum von `db.crt` und weist ab 12 Monaten vorher darauf hin. Ein Update-Paket nimmt das Zertifikat als `secure-boot.pem` mit (nur das Zertifikat, nicht im signierten Inhalt); Verwaltung › Updates zeigt je Version Ablaufdatum und Fingerabdruck und ab 12 Monaten vorher einen Hinweis.
+
+- Die Firmware prüft beim Start nur die Signatur, nicht das Datum: Auch nach Ablauf starten die Player und nehmen Updates an.
+- Ein neues Zertifikat (gleicher oder neuer Schlüssel) heißt: alle Geräte neu eintragen (Setup-Modus, wie oben). Deshalb nur erneuern, wenn es einen Grund gibt – etwa ein Werkzeug, das abgelaufene Zertifikate ablehnt, oder ein bekannt gewordener Schlüssel.
+- Der Fingerabdruck in der Verwaltung zeigt, mit welchem Zertifikat ein Update gebaut wurde. Er muss bei allen Versionen gleich sein, sonst starten Geräte mit dem alten Eintrag das Update nicht: `openssl x509 -in db.crt -noout -fingerprint -sha256`.
+
 ### Maschinen-ID (ab 0.124.0)
 
 Das Image hat keine `/etc/machine-id` (sonst hätten alle Geräte dieselbe). Ab 0.124.0 nimmt systemd die ID aus der Firmware (`systemd.machine_id=firmware` in der Kernel-Kommandozeile, also die UUID des Mainboards): je Gerät verschieden, fest über Neustarts und Image-Updates. Vorher war sie je Start neu – das Journal legte je Start einen Ordner an (`infobildschirme-journal-aufraeumen.service` löscht die Ordner alter IDs beim Start), und beim DHCP meldet sich der Player deshalb mit der MAC (`ClientIdentifier=mac`, 0.123.0).
@@ -267,10 +273,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.125.0 --installer
+os-image/build-im-container.sh 0.126.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.125.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.126.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 

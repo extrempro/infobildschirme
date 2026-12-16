@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { agentVersion, freigabeWarnung, type BildschirmStand } from './seite.ts';
+import {
+  agentVersion,
+  freigabeWarnung,
+  type BildschirmStand,
+  secureBootHinweis,
+  secureBootWechsel,
+} from './seite.ts';
 
 const jetzt = new Date('2026-12-10T12:00:00Z');
 const vor = (stunden: number) => new Date(jetzt.getTime() - stunden * 3_600_000);
@@ -45,5 +51,45 @@ describe('Warnung vor der Freigabe', () => {
   it('liest die Version aus der Meldung des Agents', () => {
     expect(agentVersion('infobildschirme-agent/0.13.0')).toBe('0.13.0');
     expect(agentVersion(null)).toBeNull();
+  });
+});
+
+describe('Secure Boot (0.126.0)', () => {
+  const jetzt = new Date('2026-12-16T12:00:00Z');
+  const z = (bis: string, fp = 'a'.repeat(64)) => ({
+    name: null,
+    gueltig_bis: bis,
+    fingerabdruck: fp,
+  });
+  it('Hinweis ab 12 Monaten vor Ablauf, nach dem neuesten Update mit Zertifikat', () => {
+    expect(secureBootHinweis([], jetzt)).toBeNull();
+    expect(secureBootHinweis([{ version: '2.0.0', secure_boot: null }], jetzt)).toBeNull();
+    expect(
+      secureBootHinweis([{ version: '2.0.0', secure_boot: z('2028-01-01T00:00:00Z') }], jetzt),
+    ).toBeNull();
+    expect(
+      secureBootHinweis(
+        [
+          { version: '2.0.0', secure_boot: null },
+          { version: '1.0.0', secure_boot: z('2027-06-01T00:00:00Z') },
+        ],
+        jetzt,
+      ),
+    ).toEqual({ version: '1.0.0', gueltig_bis: '2027-06-01T00:00:00Z', abgelaufen: false });
+    expect(
+      secureBootHinweis([{ version: '1.0.0', secure_boot: z('2026-01-01T00:00:00Z') }], jetzt)
+        ?.abgelaufen,
+    ).toBe(true);
+  });
+
+  it('meldet ein anderes Zertifikat als die nächstältere Version mit Zertifikat', () => {
+    expect(
+      secureBootWechsel([
+        { version: '3.0.0', secure_boot: z('2030-01-01T00:00:00Z', 'b'.repeat(64)) },
+        { version: '2.0.0', secure_boot: null },
+        { version: '1.1.0', secure_boot: z('2030-01-01T00:00:00Z') },
+        { version: '1.0.0', secure_boot: z('2030-01-01T00:00:00Z') },
+      ]),
+    ).toEqual(['1.1.0', null, null, null]);
   });
 });
