@@ -585,6 +585,10 @@ describe('Datenquellen', () => {
       ansicht: 'engpaesse',
       gruppen: ['2'],
     });
+    // „Netzwerk“ (0.127.0): same choice of groups, its own stand
+    const { id: f3 } = await als([a], (c) =>
+      addVorlage(c, pl, { ...g, ansicht: 'netz', gruppen: ['2'] }, it_, null),
+    );
     await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
     const mit = (await als([a], (c) => getDatenquelle(c, quelle)))!.stand;
     expect(mit?.gruppen).toEqual([
@@ -593,8 +597,22 @@ describe('Datenquellen', () => {
     expect(mit?.engpaesse).toEqual({
       '2': { cpu: [{ host: 'Server A', wert: 42 }], speicher: [], platte: [] },
     });
+    // the mock has one host with a site and no port values
+    expect(mit?.netz).toEqual({
+      '2': {
+        geraete: 1,
+        erreichbar: 1,
+        ohneDaten: 1,
+        unten: [],
+        standorte: [{ name: 'Standort A', geraete: 1, erreichbar: 1, unten: [], uplink: null }],
+        ports: [],
+        fehler: { anzahl: 0, liste: [] },
+        betrieb: { oben: 0, gesamt: 0 },
+      },
+    });
     await als([a], (c) => removeFolie(c, pl, f1, it_, null));
     await als([a], (c) => removeFolie(c, pl, f2, it_, null));
+    await als([a], (c) => removeFolie(c, pl, f3, it_, null));
   });
 
   it('Standorte: Tunnel-Katalog, Zuordnung von Hand, Stand nur mit Folie', async () => {

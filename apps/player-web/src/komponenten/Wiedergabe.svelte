@@ -18,6 +18,7 @@
   import ZabbixStandorte from './vorlagen/ZabbixStandorte.svelte';
   import ZabbixGruppen from './vorlagen/ZabbixGruppen.svelte';
   import ZabbixEngpaesse from './vorlagen/ZabbixEngpaesse.svelte';
+  import ZabbixNetz from './vorlagen/ZabbixNetz.svelte';
   import ZabbixWlan from './vorlagen/ZabbixWlan.svelte';
   import ZabbixWan from './vorlagen/ZabbixWan.svelte';
   import ZabbixStatistik from './vorlagen/ZabbixStatistik.svelte';
@@ -323,6 +324,8 @@
             <ZabbixStandorte folie={v.d} {hoch} zeitzone={zone} />
           {:else if v?.art === 'zabbix' && v.d.ansicht === 'gruppen'}
             <ZabbixGruppen folie={v.d} {hoch} zeitzone={zone} />
+          {:else if v?.art === 'zabbix' && v.d.ansicht === 'netz'}
+            <ZabbixNetz folie={v.d} {hoch} zeitzone={zone} />
           {:else if v?.art === 'zabbix' && v.d.ansicht === 'engpaesse'}
             <ZabbixEngpaesse folie={v.d} {hoch} zeitzone={zone} />
           {:else if v?.art === 'zabbix' && v.d.ansicht === 'wlan'}

@@ -870,7 +870,7 @@ async function quellePruefen(
     // new values: wake the worker so the series are there in seconds, not at the next minute
     await c.query('SELECT datenquelle_abruf_anfordern()');
   }
-  if (e.ansicht === 'gruppen' || e.ansicht === 'engpaesse') {
+  if (e.ansicht === 'gruppen' || e.ansicht === 'engpaesse' || e.ansicht === 'netz') {
     if (e.gruppen.length > 0) {
       const n = await c.query<{ n: number }>(
         `SELECT count(*)::int AS n FROM datenquellen_gruppen

@@ -1321,3 +1321,168 @@ export function verbindungKarte(
     verkehr,
   };
 }
+
+// ---------- „Netzwerk“ (0.127.0) ----------
+
+/** Sites in the table: as many as fit; the rest as „+N weitere Standorte“. */
+export const NETZ_STANDORTE = { quer: 6, hoch: 8 } as const;
+
+export interface NetzKachel {
+  titel: string;
+  wert: string;
+  unter: string;
+  zustand: WlanZustand;
+}
+
+export interface NetzStandortZeile {
+  name: string;
+  zustand: WlanZustand;
+  geraete: string;
+  /** „Switch 2.OG nicht erreichbar“; empty when all are reachable. */
+  hinweis: string;
+  /** „62 % · 10 Gbit/s“ or „–“. */
+  uplink: string;
+  prozent: number | null;
+  stufe: Auslastung;
+}
+
+export interface NetzPortZeile {
+  geraet: string;
+  port: string;
+  text: string;
+  prozent: number;
+  stufe: Auslastung;
+}
+
+export interface NetzDaten {
+  titel: string;
+  kacheln: NetzKachel[];
+  standorte: NetzStandortZeile[];
+  weitere: number;
+  ports: NetzPortZeile[];
+  /** „Fehler: Switch B Port 12 · Switch A Port 3, 7“ or „Keine Port-Fehler“. */
+  fehler: string;
+  stand: string | null;
+  hinweis: string | null;
+}
+
+const stufeVon = (p: number): Auslastung =>
+  Math.round(p) >= FIREWALL_GRENZEN.kritisch
+    ? 'kritisch'
+    : Math.round(p) >= FIREWALL_GRENZEN.hoch
+      ? 'hoch'
+      : 'normal';
+const zustandVon = (s: Auslastung): WlanZustand =>
+  s === 'kritisch' ? 'problem' : s === 'hoch' ? 'hinweis' : 'ok';
+const prozentText = (p: number) => {
+  const s = stufeVon(p);
+  return s === 'normal' ? `${Math.round(p)} %` : `${Math.round(p)} % · ${s}`;
+};
+
+export function netzDaten(
+  folie: ZabbixFolie,
+  live: Live | null,
+  hoch: boolean,
+  zone: string,
+  jetzt: number,
+): NetzDaten {
+  const q = live?.quellen[folie.quelle];
+  const n = q?.stand?.netz?.[engpassSchluessel(folie.gruppen)];
+  const stand = q?.stand_am ? new Date(q.stand_am) : null;
+  const titel = folie.titel ?? 'Netzwerk';
+  if (!n || !stand) {
+    return {
+      titel,
+      kacheln: [],
+      standorte: [],
+      weitere: 0,
+      ports: [],
+      fehler: '',
+      stand: null,
+      hinweis: 'Noch keine Zahlen von Zabbix.',
+    };
+  }
+  const unten = n.geraete - n.erreichbar;
+  const uplinks = n.standorte.flatMap((s) => (s.uplink ? [s.uplink] : []));
+  const hoechster = uplinks.sort((a, b) => b.prozent - a.prozent)[0];
+  const kacheln: NetzKachel[] = [
+    {
+      titel: 'Geräte erreichbar',
+      wert: `${deZahl(n.erreichbar)} von ${deZahl(n.geraete)}`,
+      unter:
+        unten > 0
+          ? `${deZahl(unten)} ${unten === 1 ? 'Gerät' : 'Geräte'} nicht erreichbar`
+          : n.ohneDaten > 0
+            ? `${deZahl(n.ohneDaten)} ohne Daten`
+            : 'alle erreichbar',
+      zustand: unten > 0 ? 'problem' : n.ohneDaten > 0 ? 'unbekannt' : 'ok',
+    },
+    hoechster
+      ? {
+          titel: 'Höchster Uplink',
+          wert: `${Math.round(hoechster.prozent)} %`,
+          unter: `${hoechster.geraet} · ${hoechster.port}`,
+          zustand: zustandVon(stufeVon(hoechster.prozent)),
+        }
+      : { titel: 'Höchster Uplink', wert: '–', unter: 'kein Uplink-Port', zustand: 'unbekannt' },
+    {
+      titel: 'Ports mit Fehlern',
+      wert: deZahl(n.fehler.anzahl),
+      unter: 'beim letzten Abruf',
+      zustand: n.fehler.anzahl > 0 ? 'hinweis' : 'ok',
+    },
+    {
+      titel: 'Ports in Betrieb',
+      wert: deZahl(n.betrieb.oben),
+      unter: n.betrieb.gesamt
+        ? `von ${deZahl(n.betrieb.gesamt)} · ${Math.round((n.betrieb.oben / n.betrieb.gesamt) * 100)} %`
+        : 'keine Daten',
+      zustand: 'ok',
+    },
+  ];
+  const max = hoch ? NETZ_STANDORTE.hoch : NETZ_STANDORTE.quer;
+  const zeilen: NetzStandortZeile[] = n.standorte.map((s) => {
+    const fehlen = s.geraete - s.erreichbar;
+    const namen = s.unten.join(', ');
+    const mehr = fehlen - s.unten.length;
+    const stufe = s.uplink ? stufeVon(s.uplink.prozent) : 'unbekannt';
+    return {
+      name: s.name ?? 'Ohne Standort',
+      zustand: fehlen > 0 ? 'problem' : s.uplink ? zustandVon(stufe) : 'ok',
+      geraete: `${deZahl(s.erreichbar)} von ${deZahl(s.geraete)}`,
+      hinweis: fehlen > 0 ? `${namen}${mehr > 0 ? ` +${mehr}` : ''} nicht erreichbar` : '',
+      uplink: s.uplink ? `${prozentText(s.uplink.prozent)} · ${bitText(s.uplink.speed)}` : '–',
+      prozent: s.uplink ? Math.round(s.uplink.prozent) : null,
+      stufe,
+    };
+  });
+  // errors grouped by device: „Switch A Port 3, 7“
+  const jeGeraet = new Map<string, string[]>();
+  for (const f of n.fehler.liste)
+    jeGeraet.set(f.geraet, [...(jeGeraet.get(f.geraet) ?? []), f.port]);
+  const rest = n.fehler.anzahl - n.fehler.liste.length;
+  const fehler = n.fehler.anzahl
+    ? `Fehler: ${[...jeGeraet].map(([g, p]) => `${g} ${p.join(', ')}`).join(' · ')}${rest > 0 ? ` · +${rest} weitere` : ''}`
+    : 'Keine Port-Fehler';
+  let hinweis: string | null = null;
+  if (n.geraete === 0) hinweis = 'Zabbix meldet keine Hosts in den gewählten Gruppen.';
+  else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
+    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+  }
+  return {
+    titel,
+    kacheln,
+    standorte: zeilen.slice(0, max),
+    weitere: Math.max(0, zeilen.length - max),
+    ports: n.ports.map((p) => ({
+      geraet: p.geraet,
+      port: p.port,
+      text: prozentText(p.prozent),
+      prozent: Math.round(p.prozent),
+      stufe: stufeVon(p.prozent),
+    })),
+    fehler,
+    stand: uhrzeit(stand, zone),
+    hinweis,
+  };
+}

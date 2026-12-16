@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.127.0] – 2026-12-16
+
+### Neu
+
+- **Folie „Zabbix-Netzwerk“:** Switche und Router der gewählten Host-Gruppen – Geräte erreichbar, je Standort der höchste Uplink, die am stärksten ausgelasteten Ports und Ports mit Fehlern. Ein Uplink ist ein Port, dessen Beschreibung mit „Uplink“ beginnt.
+
+### Betrieb
+
+- **Reihenfolge:** erst die Player auf 0.127.0 bringen, dann Netzwerk-Folien anlegen – ein älterer Player lehnt ein Manifest mit ihnen ab und zeigt weiter seinen letzten Stand.
+- Keine Migration. Der Zabbix-Benutzer der Datenquelle braucht Leserechte auf die Host-Gruppen der Switche.
+- Uplinks erscheinen nur, wenn die Port-Beschreibung am Switch mit „Uplink“ beginnt und die Zabbix-Vorlage den Tag `description` setzt (Standard-Vorlagen tun das).
+
 ## [0.126.0] – 2026-12-16
 
 ### Neu

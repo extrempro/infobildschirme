@@ -13,7 +13,9 @@
   const neu = $derived(data.folie === null);
   const statistik = $derived(data.ansicht === 'statistik');
   const karte = $derived(data.ansicht === 'karte');
-  const mitGruppen = $derived(data.ansicht === 'gruppen' || data.ansicht === 'engpaesse');
+  const mitGruppen = $derived(
+    data.ansicht === 'gruppen' || data.ansicht === 'engpaesse' || data.ansicht === 'netz',
+  );
   const standorte = $derived(data.ansicht === 'standorte');
   // svelte-ignore state_referenced_locally
   let tunnelKatalog = $state([...data.tunnel]);
@@ -181,6 +183,11 @@
   {:else if data.ansicht === 'engpaesse'}
     Die fünf Hosts mit der höchsten CPU-Last, dem vollsten Arbeitsspeicher und dem vollsten
     Plattenplatz – aus den Standard-Vorlagen für Linux und Windows. Ohne Auswahl zählen alle Hosts.
+  {:else if data.ansicht === 'netz'}
+    Switche und Router der gewählten Host-Gruppen: wie viele erreichbar sind, je Standort der
+    höchste Uplink, die am stärksten ausgelasteten Ports und Ports mit Fehlern – aus den
+    Standard-Vorlagen für Netzwerkgeräte. Ein Uplink ist ein Port, dessen Beschreibung mit „Uplink“
+    beginnt.
   {:else if data.ansicht === 'wan'}
     Je Firewall mit SD-WAN die Leitungen mit Zustand und Verkehr und die SD-WAN-Prüfungen mit
     Latenz, Jitter und Verlust – alles aus der Zabbix-Vorlage „FortiGate by SNMP“, ohne dass du

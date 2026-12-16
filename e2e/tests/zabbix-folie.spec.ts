@@ -382,6 +382,18 @@ test.describe('Zabbix-Folie', () => {
     await page.getByRole('button', { name: 'Hinzufügen' }).click();
     await toast(page, 'Folie hinzugefügt.');
 
+    // „Netzwerk“ (0.127.0): the same choice of groups, uplinks by the port description
+    await vorlageOeffnen(page, 'Zabbix-Netzwerk');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Neue Folie: Zabbix-Netzwerk' }),
+    ).toBeVisible();
+    await page.getByRole('combobox', { name: 'Datenquelle' }).selectOption({ label: quelle });
+    await expect(page.getByText('Beschreibung mit „Uplink“ beginnt')).toBeVisible();
+    await expect(page.getByRole('group', { name: /Host-Gruppen \(optional/ })).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await toast(page, 'Folie hinzugefügt.');
+
     await expect(async () => {
       const r = await page.request.get(`/vorschau/playlist/${id}/quer/api/live`);
       const live = (await r.json()) as {
@@ -391,6 +403,7 @@ test.describe('Zabbix-Folie', () => {
             stand: {
               gruppen?: { name: string }[];
               engpaesse?: Record<string, { cpu: { host: string }[]; platte: { fs: string }[] }>;
+              netz?: Record<string, { geraete: number }>;
             } | null;
           }
         >;
@@ -399,6 +412,7 @@ test.describe('Zabbix-Folie', () => {
       expect(s?.gruppen?.map((g) => g.name)).toEqual(['Netzwerk', 'Server']);
       expect(s?.engpaesse?.['']?.cpu[0]?.host).toBe('Server A');
       expect(s?.engpaesse?.['']?.platte[0]?.fs).toBe('/var');
+      expect(s?.netz?.['']?.geraete).toBe(2);
     }).toPass({ timeout: 30_000 });
     await expectNoSeriousA11yViolations(page);
   });

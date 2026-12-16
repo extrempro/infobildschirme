@@ -8,6 +8,8 @@ import {
   firewallsBauen,
   firewallsHolen,
   itemsHolen,
+  netzBauen,
+  netzHolen,
   NETZ_ALT_S,
   standorteBauen,
   standorteHolenAlle,
@@ -716,5 +718,132 @@ describe('Verlauf (0.125.0)', () => {
     expect(s.tunnel[0]!.oben).toBe(false);
     expect(s.tunnel[0]!.stunden).toBeUndefined();
     expect(log[0]).toContain('Verlauf der Tunnel');
+  });
+});
+
+describe('Netzwerk (0.127.0)', () => {
+  const hosts = [
+    { hostid: '1', name: 'Core-Switch A', standort: 'Standort A' },
+    { hostid: '2', name: 'Switch A 2.OG', standort: 'Standort A' },
+    { hostid: '3', name: 'Core-Switch B', standort: 'Standort B' },
+    { hostid: '4', name: 'Switch ohne Ort', standort: null },
+  ];
+  const port = (
+    hostid: string,
+    nr: number,
+    werte: { ein?: number; aus?: number; speed?: number; status?: number; fehler?: number },
+    beschreibung = '',
+  ): NetzItem[] => {
+    const tags = {
+      interface: `ge-0/${nr}`,
+      ...(beschreibung ? { description: beschreibung } : {}),
+    };
+    const l: NetzItem[] = [];
+    if (werte.ein !== undefined)
+      l.push(item(hostid, `net.if.in[ifHCInOctets.${nr}]`, werte.ein, tags));
+    if (werte.aus !== undefined)
+      l.push(item(hostid, `net.if.out[ifHCOutOctets.${nr}]`, werte.aus, tags));
+    if (werte.speed !== undefined)
+      l.push(item(hostid, `net.if.speed[ifHighSpeed.${nr}]`, werte.speed, tags));
+    if (werte.status !== undefined)
+      l.push(item(hostid, `net.if.status[ifOperStatus.${nr}]`, werte.status, tags));
+    if (werte.fehler !== undefined)
+      l.push(item(hostid, `net.if.in.errors[ifInErrors.${nr}]`, werte.fehler, tags));
+    return l;
+  };
+
+  it('Erreichbarkeit, Uplink je Standort, Ports, Fehler und Ports in Betrieb', () => {
+    const n = netzBauen(hosts, [
+      item('1', 'icmpping', 1),
+      item('2', 'icmpping', 0),
+      item('2', 'zabbix[host,snmp,available]', 1),
+      item('3', 'zabbix[host,snmp,available]', 2),
+      ...port('1', 1, { ein: 6.2e9, aus: 1e9, speed: 1e10, status: 1 }, 'Uplink Core'),
+      ...port('1', 2, { ein: 1e8, aus: 9.5e8, speed: 1e9, status: 1, fehler: 0.5 }),
+      ...port('1', 3, { status: 2 }),
+      ...port('3', 1, { ein: 1e9, aus: 7.8e9, speed: 1e10, status: 1 }, 'uplink 1'),
+      ...port('3', 2, { ein: 5e8, speed: 0, status: 1, fehler: 0 }, 'Uplink 2'),
+      ...port('4', 7, { ein: 1e6, speed: 1e9, status: 1, fehler: 2 }),
+    ]);
+    expect(n).toMatchObject({ geraete: 4, erreichbar: 3, ohneDaten: 2 });
+    expect(n.unten).toEqual([{ name: 'Switch A 2.OG', standort: 'Standort A' }]);
+    expect(n.standorte).toEqual([
+      {
+        name: 'Standort A',
+        geraete: 2,
+        erreichbar: 1,
+        unten: ['Switch A 2.OG'],
+        uplink: { geraet: 'Core-Switch A', port: 'Uplink Core', prozent: 62, speed: 1e10 },
+      },
+      {
+        name: 'Standort B',
+        geraete: 1,
+        erreichbar: 1,
+        unten: [],
+        uplink: { geraet: 'Core-Switch B', port: 'uplink 1', prozent: 78, speed: 1e10 },
+      },
+      { name: null, geraete: 1, erreichbar: 1, unten: [], uplink: null },
+    ]);
+    expect(n.ports.map((p) => [p.geraet, p.port, Math.round(p.prozent)])).toEqual([
+      ['Core-Switch A', 'ge-0/2', 95],
+      ['Core-Switch B', 'uplink 1', 78],
+      ['Core-Switch A', 'Uplink Core', 62],
+      ['Switch ohne Ort', 'ge-0/7', 0],
+    ]);
+    expect(n.fehler).toEqual({
+      anzahl: 2,
+      liste: [
+        { geraet: 'Switch ohne Ort', port: 'ge-0/7' },
+        { geraet: 'Core-Switch A', port: 'ge-0/2' },
+      ],
+    });
+    expect(n.betrieb).toEqual({ oben: 5, gesamt: 6 });
+  });
+
+  it('holt Hosts der Gruppen, dann Erreichbarkeit und Ports nur dieser Hosts', async () => {
+    const gesehen: { methode: string; params: Record<string, unknown> }[] = [];
+    const jetztS = String(Math.floor(jetzt / 1000) - 30);
+    const n = await netzHolen(z, ['5'], {
+      jetzt,
+      holer: holer(
+        {
+          'host.get': [
+            {
+              hostid: '1',
+              name: 'Core-Switch A',
+              tags: [{ tag: 'Standort', value: 'Standort A' }],
+            },
+          ],
+          'item.get': [
+            {
+              hostid: '1',
+              key_: 'icmpping',
+              lastvalue: '1',
+              lastclock: jetztS,
+              hosts: [{ hostid: '1', name: 'Core-Switch A' }],
+            },
+            {
+              hostid: '1',
+              key_: 'icmppingloss',
+              lastvalue: '100',
+              lastclock: jetztS,
+              hosts: [{ hostid: '1', name: 'Core-Switch A' }],
+            },
+          ],
+        },
+        gesehen,
+      ),
+    });
+    expect(gesehen[0]).toMatchObject({ methode: 'host.get', params: { groupids: ['5'] } });
+    expect(gesehen.filter((g) => g.methode === 'item.get').map((g) => g.params.hostids)).toEqual([
+      ['1'],
+      ['1'],
+    ]);
+    expect(n).toMatchObject({ geraete: 1, erreichbar: 1, ohneDaten: 0 });
+    expect(n.standorte[0]!.name).toBe('Standort A');
+    expect(await netzHolen(z, [], { holer: holer({ 'host.get': [] }) })).toMatchObject({
+      geraete: 0,
+      standorte: [],
+    });
   });
 });

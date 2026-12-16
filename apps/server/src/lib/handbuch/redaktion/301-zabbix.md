@@ -1,7 +1,7 @@
 ---
 id: vorlagen.zabbix
 titel: Zabbix-Folien: Übersicht, Statistik, Karte, Netz
-kurz: Folien mit Zahlen aus Zabbix – offene Probleme, der Verlauf einzelner Werte, eine eigene Karte, Host-Gruppen, Engpässe, Internet und WAN, Firewalls, WLAN oder Standort-Verbindungen.
+kurz: Folien mit Zahlen aus Zabbix – offene Probleme, der Verlauf einzelner Werte, eine eigene Karte, Host-Gruppen, Engpässe, Internet und WAN, Firewalls, WLAN, Standort-Verbindungen oder Netzwerk.
 gruppe: Folien gestalten
 ---
 
@@ -147,6 +147,24 @@ Bei bis zu 4 Verbindungen bekommt jede eine eigene Karte mit den letzten 24 Stun
 
 Ab 5 Verbindungen bleibt es bei der Liste.
 
+## Zabbix-Netzwerk
+
+Switche und Router auf einen Blick: wie viele erreichbar sind, je Standort der höchste Uplink, die am stärksten ausgelasteten Ports und Ports mit Fehlern. Die Werte kommen aus den Standard-Vorlagen für Netzwerkgeräte in Zabbix (Ports über SNMP, Erreichbarkeit über Ping und SNMP). Den Standort eines Geräts nennt sein Host-Tag `standort`.
+
+1. In der Playlist „Folien hinzufügen“, dann **Vorlagen** und „Zabbix-Netzwerk …“.
+2. **Datenquelle** wählen.
+3. Unter **Host-Gruppen** die Gruppen mit euren Switchen und Routern anhaken. Ohne Auswahl zählen alle Hosts der Datenquelle – das ist selten gewollt.
+4. Optional einen **eigenen Titel**, sonst steht „Netzwerk“ oben. „Hinzufügen“.
+
+Auf der Folie:
+
+- Oben vier Kacheln: **Geräte erreichbar** (z. B. `39 von 40`, darunter „1 Gerät nicht erreichbar“), **Höchster Uplink** mit Gerät und Port, **Ports mit Fehlern** (beim letzten Abruf) und **Ports in Betrieb**.
+- **Je Standort**: Geräte erreichbar, was nicht erreichbar ist, und der höchste Uplink mit Auslastung und Geschwindigkeit. Ohne Uplink steht „–“. Im Querformat passen 6 Standorte auf die Folie, im Hochformat 8.
+- **Am stärksten ausgelastet**: die fünf Ports mit der höchsten Auslastung. Darunter die Ports mit Fehlern, z. B. „Fehler: Switch A Port 3, Port 7“, oder „Keine Port-Fehler“.
+- Ab 80 % steht „hoch“, ab 90 % „kritisch“ neben der Zahl.
+
+Ein **Uplink** ist ein Port, dessen Beschreibung in Zabbix mit „Uplink“ beginnt (Groß- und Kleinschreibung egal), z. B. `Uplink Core 1`. Die Beschreibung ist der Port-Alias am Switch; Zabbix übernimmt ihn als Tag `description`. Die **Auslastung** ist die höhere Richtung (empfangen oder gesendet) im Verhältnis zur Geschwindigkeit des Ports.
+
 ## Gut zu wissen
 
 - Sind die Zahlen älter als 5 Minuten, steht darüber „Zahlen von … Uhr – Zabbix ist gerade nicht erreichbar.“ Der Bildschirm zeigt weiter den letzten Stand, auch nach einem Neustart ohne Netz.
@@ -159,6 +177,8 @@ Ab 5 Verbindungen bleibt es bei der Liste.
 - Den Verlauf der WLAN-Geräte sammelt der Server erst, seit die Folie existiert; nach einem Wechsel der Datenquelle beginnt er neu.
 - Werte, die älter als 15 Minuten sind, zeigen WAN-, Firewall- und WLAN-Folie als „Keine Daten“ bzw. „ohne Daten“ statt als alten Stand.
 - Die Liste der Host-Gruppen lädt der Server alle 15 Minuten aus Zabbix. Steht dort „Für diese Datenquelle liegen noch keine Host-Gruppen vor.“, kurz warten. Gibt es eine gewählte Gruppe nicht mehr, steht sie im Editor als „Gruppe gibt es in Zabbix nicht mehr“; nimm den Haken heraus.
+- Steht ein Standort der Netzwerk-Folie ohne Uplink da, hat dort kein Port eine Beschreibung, die mit „Uplink“ beginnt – oder Zabbix kennt die Geschwindigkeit des Ports nicht. Die Beschreibung stellst du am Switch ein; Zabbix übernimmt sie beim nächsten Erkennen der Ports (meist binnen einer Stunde).
+- Steht auf der Netzwerk-Folie „Zabbix meldet keine Hosts in den gewählten Gruppen.“, sind die Gruppen leer oder der Zabbix-Benutzer der Datenquelle darf sie nicht lesen.
 - Fehlen auf der Standorte-Folie die Unterbrechungen, darf der Zabbix-Benutzer der Datenquelle den Verlauf (Trends) nicht lesen oder die Tunnel haben keinen. Die Folie zeigt dann die Liste wie bisher.
 - Die Liste der Tunnel für die Zuordnung lädt der Server alle 15 Minuten aus Zabbix. Neue Tunnel erscheinen dort danach; auf der Folie zählen sie sofort mit, wenn ihr Name den Standort nennt.
 - Steht auf der Firewall-Folie „Zabbix meldet keine Firewall mit der Vorlage „FortiGate by SNMP“.“, hat in der Datenquelle kein Host diese Vorlage.

@@ -6,6 +6,7 @@ import type {
   EngpassStand,
   FirewallStand,
   GruppeStand,
+  NetzStand,
   StandorteStand,
   WanFirewall,
   WlanStand,
@@ -128,6 +129,8 @@ export interface ZabbixStand {
   engpaesse?: Record<string, EngpassStand>;
   /** Only for sources with a „Standort-Verbindungen“ slide (0.120.0). */
   standorte?: StandorteStand;
+  /** Only for sources with a „Netzwerk“ slide: per choice of groups ('' = all) (0.127.0). */
+  netz?: Record<string, NetzStand>;
 }
 
 /** Plain text of Zabbix, shortened, without control characters. */

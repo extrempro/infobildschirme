@@ -1122,3 +1122,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Erinnern statt verlängern** (abgestimmt): Die Firmware prüft beim Start nur die Signatur, nicht das Ablaufdatum. Ein neues Zertifikat hieße, jedes Gerät vor Ort neu einzutragen – das lässt sich nicht automatisieren, ohne Secure Boot aufzuweichen. Deshalb nur Ablaufdatum und Hinweis ab 12 Monaten, im Bau und in der Verwaltung.
 - **Zertifikat neben dem signierten Inhalt:** Der Agent liest `inhalt.json` mit `DisallowUnknownFields`; ein neues Feld dort würde Updates auf Playern bis 0.125 scheitern lassen. `secure-boot.pem` liegt deshalb als eigene, optionale Datei im Paket und dient nur der Anzeige.
 - **Fingerabdruck je Version:** Ein Update, das mit einem anderen Schlüssel signiert ist, startet auf Geräten mit dem alten Eintrag nicht. Die Seite meldet den Wechsel gegenüber der Version davor; eine Sperre gibt es nicht, weil ein geplanter Wechsel (alle Geräte neu eingetragen) möglich bleiben muss.
+
+## 2026-12 – Zabbix-Netzwerk (0.127.0)
+
+- **Uplink über die Portbeschreibung** (abgestimmt): Ports, deren Beschreibung (ifAlias) mit „Uplink“ beginnt. Die Standard-Vorlagen geben sie als Tag `description` mit; die IT pflegt sie am Switch ohnehin. Die höchste Geschwindigkeit als Merkmal wäre ungenau (Server- und Stack-Ports).
+- **Geräte über Host-Gruppen:** wie bei „Engpässe“ wählt die Folie Gruppen; je Auswahl ein Stand. Eine eigene Gerätesuche nach Vorlage entfällt, die Gruppen hat die IT schon.
+- **Fehler beim letzten Abruf:** Die Fehler-Items sind Raten je Sekunde; eine Stunde zurück bräuchte die History jedes Ports bei jedem Abruf. Die Folie nennt deshalb Ports, deren letzter Wert über 0 liegt.
+- **Grenzen 80/90 % wie Firewalls und Engpässe** statt 70/90 % aus dem Entwurf: dieselbe Bedeutung von „hoch“ und „kritisch“ auf allen Folien.

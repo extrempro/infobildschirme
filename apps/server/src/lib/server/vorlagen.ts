@@ -121,9 +121,11 @@ export const ZABBIX_NAMEN = {
   gruppen: 'Zabbix-Host-Gruppen',
   engpaesse: 'Zabbix-Engpässe',
   standorte: 'Zabbix-Standorte',
+  // switches and ports of chosen host groups (0.127.0)
+  netz: 'Zabbix-Netzwerk',
 } as const;
 /** Views with an optional choice of host groups. */
-export const ZABBIX_MIT_GRUPPEN = ['gruppen', 'engpaesse'] as const;
+export const ZABBIX_MIT_GRUPPEN = ['gruppen', 'engpaesse', 'netz'] as const;
 export type ZabbixAnsicht = keyof typeof ZABBIX_NAMEN;
 /** Views with no settings beyond source and title. */
 export const ZABBIX_EINFACH = ['uebersicht', 'wan', 'firewalls', 'wlan'] as const;
@@ -272,7 +274,7 @@ export function zabbixAusFormular(form: FormData): ZabbixEinstellungen {
       zuordnung: jsonLesen(form.get('zuordnung')) ?? [],
     });
   }
-  if (ansicht === 'gruppen' || ansicht === 'engpaesse') {
+  if ((ZABBIX_MIT_GRUPPEN as readonly string[]).includes(ansicht)) {
     return zabbixSchema.parse({
       ...grund,
       ansicht,
