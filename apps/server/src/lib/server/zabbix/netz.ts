@@ -13,6 +13,8 @@ export const STANDORT_TAG = 'standort';
 
 /** One item as the views need it: host, key, value, item tags. */
 export interface NetzItem {
+  /** Item id (0.125.0, for history and trends); empty when Zabbix sent none. */
+  itemid?: string;
   hostid: string;
   host: string;
   key: string;
@@ -34,11 +36,12 @@ function text(v: unknown, max: number): string {
 export async function itemsHolen(
   z: ZabbixZugang,
   praefixe: string[],
-  o: { holer?: Holer; jetzt?: number } = {},
+  o: { holer?: Holer; jetzt?: number; hostids?: string[] } = {},
 ): Promise<NetzItem[]> {
   const jetzt = Math.floor((o.jetzt ?? Date.now()) / 1000);
   const roh = await rufen<
     {
+      itemid?: string;
       hostid?: string;
       key_?: string;
       lastvalue?: string;
@@ -58,6 +61,7 @@ export async function itemsHolen(
       startSearch: true,
       monitored: true,
       limit: NETZ_ITEMS_MAX,
+      ...(o.hostids ? { hostids: o.hostids } : {}),
     },
     { holer: o.holer },
   );
@@ -72,8 +76,10 @@ export async function itemsHolen(
       const k = text(t.tag, 40).toLowerCase();
       if (k && !(k in tags)) tags[k] = text(t.value, 120);
     }
+    const itemid = String(i.itemid ?? '');
     return [
       {
+        ...(/^[0-9]{1,20}$/.test(itemid) ? { itemid } : {}),
         hostid,
         host: text(i.hosts?.[0]?.name, 120) || hostid,
         key,
@@ -401,6 +407,48 @@ export interface WlanStand {
   /** Traffic of all APs in bit/s (0.121.0); null = unknown. */
   ein?: number | null;
   aus?: number | null;
+  /** The access points with the most devices, most first (0.125.0). */
+  top?: {
+    name: string;
+    standort: string | null;
+    geraete: number;
+    ein: number | null;
+    aus: number | null;
+  }[];
+  /** Connected devices of all APs over the last 24 hours: [unix seconds, devices] (0.125.0). */
+  verlauf?: [number, number][];
+}
+
+export const WLAN_TOP = 5;
+/** A point of the device history every 5 minutes, kept for 24 hours (and a little more). */
+export const WLAN_VERLAUF_SCHRITT_S = 5 * 60;
+export const WLAN_VERLAUF_DAUER_S = 24 * 3600 + WLAN_VERLAUF_SCHRITT_S;
+
+/**
+ * Continues the device history of the last stand with the current count (0.125.0): a new point
+ * when the last is at least 5 minutes old, points older than 24 hours go. Without a count the
+ * history stays as it was (a gap shows as a gap, nothing is invented).
+ */
+export function wlanVerlaufFortschreiben(
+  alt: unknown,
+  geraete: number | null,
+  jetztS: number,
+): [number, number][] {
+  const punkte = (Array.isArray(alt) ? alt : []).filter(
+    (p): p is [number, number] =>
+      Array.isArray(p) &&
+      p.length === 2 &&
+      Number.isInteger(p[0]) &&
+      typeof p[1] === 'number' &&
+      p[1] >= 0 &&
+      p[0] <= jetztS &&
+      p[0] > jetztS - WLAN_VERLAUF_DAUER_S,
+  );
+  const letzter = punkte.at(-1);
+  if (geraete !== null && (!letzter || jetztS - letzter[0] >= WLAN_VERLAUF_SCHRITT_S)) {
+    punkte.push([jetztS, geraete]);
+  }
+  return punkte.slice(-400);
 }
 
 /** Keys of „FortiGate by SNMP“ for the wireless controller. */
@@ -560,6 +608,17 @@ export function wlanBauen(items: NetzItem[], standorte: Map<string, string | nul
     geraete,
     ein,
     aus,
+    top: [...aps.values()]
+      .filter((a) => a.geraete != null && a.geraete > 0)
+      .sort((a, b) => b.geraete! - a.geraete! || a.name.localeCompare(b.name, 'de'))
+      .slice(0, WLAN_TOP)
+      .map((a) => ({
+        name: a.name,
+        standort: a.standort,
+        geraete: a.geraete!,
+        ein: a.ein ?? null,
+        aus: a.aus ?? null,
+      })),
   };
 }
 
@@ -744,8 +803,81 @@ export const TUNNEL_SCHLUESSEL = ['vpn.tunnel.status[fgVpnTunEntStatus'];
 export const TUNNEL_MAX = 2000;
 
 export interface StandorteStand {
-  tunnel: { firewall: string; standort: string | null; tunnel: string; oben: boolean | null }[];
+  tunnel: {
+    firewall: string;
+    standort: string | null;
+    tunnel: string;
+    oben: boolean | null;
+    /** Minutes down per hour of the last 24 hours, oldest first; null = no value (0.125.0). */
+    stunden?: (number | null)[];
+    /** Interface of the tunnel on the firewall whose traffic counts (0.125.0). */
+    schnittstelle?: string;
+  }[];
   orte: string[];
+  /** Start of the first of the 24 hours (ISO, full hour) (0.125.0). */
+  stundenAb?: string;
+  /** Traffic of the tunnel interfaces in bit/s: now and per hour, oldest first (0.125.0). */
+  schnittstellen?: {
+    firewall: string;
+    name: string;
+    ein: number | null;
+    aus: number | null;
+    verlaufEin: (number | null)[];
+    verlaufAus: (number | null)[];
+  }[];
+}
+
+/** History of the tunnels only up to this many (larger setups show the list anyway). */
+export const VERLAUF_TUNNEL_MAX = 100;
+export const STUNDEN = 24;
+/** Interface traffic of the template (IF-MIB, bit/s), per interface name in the tag „interface“. */
+export const SCHNITTSTELLE_SCHLUESSEL = ['net.if.in[ifHCInOctets', 'net.if.out[ifHCOutOctets'];
+
+/** The 24 hours ending with the current one: start of the first and of the current hour. */
+export function stundenRaster(jetztS: number): { ab: number; aktuell: number } {
+  const aktuell = Math.floor(jetztS / 3600) * 3600;
+  return { ab: aktuell - (STUNDEN - 1) * 3600, aktuell };
+}
+
+/**
+ * Minutes down per hour of a tunnel (state 1 = down, 2 = up): full hours from the hourly
+ * trend (average), the current hour from its values so far. null where nothing is known.
+ */
+export function ausfallStunden(
+  trends: { clock: number; avg: number }[],
+  werte: { clock: number; wert: number }[],
+  jetztS: number,
+): (number | null)[] {
+  const { ab, aktuell } = stundenRaster(jetztS);
+  const stunden: (number | null)[] = Array.from({ length: STUNDEN }, () => null);
+  for (const t of trends) {
+    const i = Math.round((t.clock - ab) / 3600);
+    if (i < 0 || i >= STUNDEN - 1 || !Number.isFinite(t.avg)) continue;
+    stunden[i] = Math.round(Math.min(1, Math.max(0, 2 - t.avg)) * 60);
+  }
+  const jetzt = werte.filter((w) => w.clock >= aktuell && (w.wert === 1 || w.wert === 2));
+  if (jetzt.length > 0) {
+    const anteil = jetzt.filter((w) => w.wert === 1).length / jetzt.length;
+    const minuten = Math.max(1, Math.ceil((jetztS - aktuell) / 60));
+    stunden[STUNDEN - 1] = Math.round(anteil * minuten);
+  }
+  return stunden;
+}
+
+/**
+ * Interface of a tunnel by name: the interface carries the name of phase 1, the tunnel in
+ * Zabbix that of phase 2. The same name, else the longest interface name the tunnel name starts
+ * with (at least 3 characters), ignoring case. null = none.
+ */
+export function schnittstelleFuer(tunnel: string, namen: readonly string[]): string | null {
+  const t = tunnel.toLocaleLowerCase('de');
+  let best: string | null = null;
+  for (const n of namen) {
+    const k = n.toLocaleLowerCase('de');
+    if (k === t) return n;
+    if (k.length >= 3 && t.startsWith(k) && (!best || k.length > best.length)) best = n;
+  }
+  return best;
 }
 
 /** VPN tunnels of all firewalls with their state; sites from the host tag of the firewalls. */
@@ -784,9 +916,144 @@ export function standorteBauen(
 
 export async function standorteHolenAlle(
   z: ZabbixZugang,
-  o: { holer?: Holer; jetzt?: number } = {},
+  o: { holer?: Holer; jetzt?: number; log?: (m: string) => void } = {},
 ): Promise<StandorteStand> {
   const items = await itemsHolen(z, TUNNEL_SCHLUESSEL, o);
   const hosts = [...new Set(items.map((i) => i.hostid))];
-  return standorteBauen(items, await standorteHolen(z, hosts, o.holer));
+  const stand = standorteBauen(items, await standorteHolen(z, hosts, o.holer));
+  if (stand.tunnel.length > 0 && stand.tunnel.length <= VERLAUF_TUNNEL_MAX) {
+    try {
+      await verlaufErgaenzen(z, items, stand, o);
+    } catch (err) {
+      // the history is extra: without it the slide shows the current state only
+      o.log?.(`Verlauf der Tunnel: ${String(err)}`);
+    }
+  }
+  return stand;
+}
+
+/** Number of a value of Zabbix (strings in the API), null when not a finite number. */
+const zahlVon = (v: unknown): number | null => {
+  const n = typeof v === 'string' && v !== '' ? Number(v) : typeof v === 'number' ? v : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * Adds the hours down per tunnel and the traffic of the tunnel interfaces (0.125.0): hourly
+ * trends of the last 23 hours plus the values of the current hour – a few hundred rows.
+ */
+async function verlaufErgaenzen(
+  z: ZabbixZugang,
+  items: NetzItem[],
+  stand: StandorteStand,
+  o: { holer?: Holer; jetzt?: number },
+): Promise<void> {
+  const jetztS = Math.floor((o.jetzt ?? Date.now()) / 1000);
+  const { ab, aktuell } = stundenRaster(jetztS);
+  const itemVon = new Map<string, NetzItem>();
+  for (const i of items) {
+    if (i.itemid && i.tags.tunnel) itemVon.set(`${i.host}|${i.tags.tunnel}`, i);
+  }
+  const tunnelIds = [...new Set([...itemVon.values()].map((i) => i.itemid!))];
+  // interfaces of the same firewalls
+  const hostids = [...new Set(items.map((i) => i.hostid))];
+  const ifItems = (await itemsHolen(z, SCHNITTSTELLE_SCHLUESSEL, { ...o, hostids })).filter(
+    (i) => i.itemid && i.tags.interface,
+  );
+  const ifNamen = new Map<string, string[]>();
+  for (const i of ifItems) {
+    ifNamen.set(i.host, [...new Set([...(ifNamen.get(i.host) ?? []), i.tags.interface!])]);
+  }
+  const zuordnung = new Map<string, string>();
+  for (const t of stand.tunnel) {
+    const n = schnittstelleFuer(t.tunnel, ifNamen.get(t.firewall) ?? []);
+    if (n) zuordnung.set(`${t.firewall}|${t.tunnel}`, n);
+  }
+  const genutzt = new Set([...zuordnung].map(([k, n]) => `${k.split('|')[0]}|${n}`));
+  const ifGenutzt = ifItems.filter((i) => genutzt.has(`${i.host}|${i.tags.interface}`));
+  const ids = [...tunnelIds, ...ifGenutzt.map((i) => i.itemid!)];
+  type Roh = { itemid?: string; clock?: string; value_avg?: string; value?: string }[];
+  const [trends, werte] = await Promise.all([
+    rufen<Roh>(
+      z,
+      'trend.get',
+      {
+        output: ['itemid', 'clock', 'value_avg'],
+        itemids: ids,
+        time_from: ab,
+        time_till: aktuell - 1,
+      },
+      { holer: o.holer },
+    ),
+    rufen<Roh>(
+      z,
+      'history.get',
+      {
+        output: ['itemid', 'clock', 'value'],
+        history: 3,
+        itemids: tunnelIds,
+        time_from: aktuell,
+        sortfield: 'clock',
+        limit: NETZ_ITEMS_MAX,
+      },
+      { holer: o.holer },
+    ),
+  ]);
+  const trendVon = new Map<string, { clock: number; avg: number }[]>();
+  for (const t of Array.isArray(trends) ? trends : []) {
+    const clock = zahlVon(t.clock);
+    const avg = zahlVon(t.value_avg);
+    if (clock === null || avg === null) continue;
+    const id = String(t.itemid);
+    trendVon.set(id, [...(trendVon.get(id) ?? []), { clock, avg }]);
+  }
+  const wertVon = new Map<string, { clock: number; wert: number }[]>();
+  for (const w of Array.isArray(werte) ? werte : []) {
+    const clock = zahlVon(w.clock);
+    const wert = zahlVon(w.value);
+    if (clock === null || wert === null) continue;
+    const id = String(w.itemid);
+    wertVon.set(id, [...(wertVon.get(id) ?? []), { clock, wert }]);
+  }
+  for (const t of stand.tunnel) {
+    const k = `${t.firewall}|${t.tunnel}`;
+    const item = itemVon.get(k);
+    if (item?.itemid) {
+      t.stunden = ausfallStunden(
+        trendVon.get(item.itemid) ?? [],
+        wertVon.get(item.itemid) ?? [],
+        jetztS,
+      );
+    }
+    const n = zuordnung.get(k);
+    if (n) t.schnittstelle = n;
+  }
+  const stundenwerte = (i: NetzItem | undefined): (number | null)[] => {
+    const l: (number | null)[] = Array.from({ length: STUNDEN }, () => null);
+    if (!i?.itemid) return l;
+    for (const t of trendVon.get(i.itemid) ?? []) {
+      const idx = Math.round((t.clock - ab) / 3600);
+      if (idx >= 0 && idx < STUNDEN - 1) l[idx] = Math.max(0, t.avg);
+    }
+    l[STUNDEN - 1] = i.wert;
+    return l;
+  };
+  stand.stundenAb = new Date(ab * 1000).toISOString();
+  stand.schnittstellen = [...genutzt].map((g) => {
+    const [firewall, name] = g.split('|') as [string, string];
+    const ein = ifGenutzt.find(
+      (i) => i.host === firewall && i.tags.interface === name && i.key.startsWith('net.if.in['),
+    );
+    const aus = ifGenutzt.find(
+      (i) => i.host === firewall && i.tags.interface === name && i.key.startsWith('net.if.out['),
+    );
+    return {
+      firewall,
+      name,
+      ein: ein?.wert ?? null,
+      aus: aus?.wert ?? null,
+      verlaufEin: stundenwerte(ein),
+      verlaufAus: stundenwerte(aus),
+    };
+  });
 }

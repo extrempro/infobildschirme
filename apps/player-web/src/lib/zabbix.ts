@@ -371,6 +371,53 @@ export function bitText(bps: number): string {
   return `${deZahl(bps)} bit/s`;
 }
 
+/** Next round scale above a value: 1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 times a power of ten. */
+export function skalaWert(max: number): number {
+  if (!(max > 0)) return 1;
+  const p = 10 ** Math.floor(Math.log10(max));
+  for (const f of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (f * p >= max) return f * p;
+  return 10 * p;
+}
+
+/**
+ * Path for a line in a viewBox of 100 × 100 (x evenly over the points, y from 0 at the bottom
+ * to the scale at the top); null values break the line, nothing is drawn across a gap.
+ */
+export function linienPfad(werte: readonly (number | null)[], skala: number): string {
+  const n = werte.length;
+  let pfad = '';
+  let offen = false;
+  werte.forEach((v, i) => {
+    if (v === null || !Number.isFinite(v)) {
+      offen = false;
+      return;
+    }
+    const x = n > 1 ? (i / (n - 1)) * 100 : 50;
+    const y = 100 - (Math.min(v, skala) / skala) * 100;
+    pfad += `${offen ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)} `;
+    offen = true;
+  });
+  return pfad.trim();
+}
+
+/** „19 Uhr“ for the hour of a time in the zone. */
+const stundeText = (ms: number, zone: string) => {
+  const teil = new Intl.DateTimeFormat('de-DE', {
+    hour: '2-digit',
+    hourCycle: 'h23',
+    timeZone: zone,
+  })
+    .formatToParts(ms)
+    .find((p) => p.type === 'hour');
+  return `${Number(teil?.value ?? 0)} Uhr`;
+};
+
+/** Five labels for a 24-hour axis ending now: start, every 6 hours, „jetzt“. */
+export function achse24(endeMs: number, zone: string): string[] {
+  const start = endeMs - 24 * 3600_000;
+  return [0, 6, 12, 18].map((h) => stundeText(start + h * 3600_000, zone)).concat('jetzt');
+}
+
 const anteil = (wert: number | null, bandbreite: number | null) =>
   wert === null || !bandbreite
     ? null
@@ -651,7 +698,28 @@ export interface WlanDaten {
   weitere: number;
   stand: string | null;
   hinweis: string | null;
+  /** Below the table when there are few sites (0.125.0): devices over 24 hours, top 5 APs. */
+  extra: WlanExtra | null;
 }
+
+export interface WlanExtra {
+  /** Line of the devices (viewBox 100 × 100), empty without at least two points. */
+  pfad: string;
+  flaeche: string;
+  skala: string;
+  /** „Höchstwert 612 um 11:20“ or empty. */
+  hoechst: string;
+  jetzt: string;
+  achse: string[];
+  /** „Verlauf ab 14:05“ while not yet 24 hours are recorded, else empty. */
+  ab: string;
+  /** Summary of the line in words for screen readers. */
+  text: string;
+  top: { name: string; standort: string; geraete: string; verkehr: string }[];
+}
+
+/** Room for the extra block: at most this many sites in the table. */
+export const WLAN_EXTRA_BIS = { quer: 3, hoch: 4 } as const;
 
 type Auffaellig = NonNullable<
   NonNullable<
@@ -764,8 +832,76 @@ export function wlanDaten(
     weitere: w && w.gesamt > 0 ? Math.max(0, zeilen.length - n) : 0,
     stand: stand && w ? uhrzeit(stand, zone) : null,
     hinweis,
+    extra:
+      w && w.gesamt > 0 && zeilen.length <= WLAN_EXTRA_BIS[hoch ? 'hoch' : 'quer']
+        ? wlanExtra(w, jetzt, zone)
+        : null,
   };
 }
+
+type WlanStandLive = NonNullable<NonNullable<Live['quellen'][string]['stand']>['wlan']>;
+
+function wlanExtra(w: WlanStandLive, jetzt: number, zone: string): WlanExtra | null {
+  const top = (w.top ?? []).map((t) => ({
+    name: t.name,
+    standort: t.standort ?? 'Ohne Standort',
+    geraete: deZahl(t.geraete),
+    verkehr: t.ein == null ? '–' : bitText(t.ein),
+  }));
+  const ende = jetzt;
+  const start = ende - 24 * 3600_000;
+  const punkte = (w.verlauf ?? []).filter(([t]) => t * 1000 >= start && t * 1000 <= ende + 60_000);
+  if (top.length === 0 && punkte.length < 2) return null;
+  // one slot per 5 minutes over 24 hours; empty slots break the line
+  const slots: (number | null)[] = Array.from({ length: 289 }, () => null);
+  for (const [t, g] of punkte) {
+    const i = Math.round((t * 1000 - start) / 300_000);
+    if (i >= 0 && i < slots.length) slots[i] = g;
+  }
+  // close gaps of one slot (a fetch a few seconds late)
+  for (let i = 1; i < slots.length - 1; i++) {
+    if (slots[i] === null && slots[i - 1] !== null && slots[i + 1] !== null) {
+      slots[i] = (slots[i - 1]! + slots[i + 1]!) / 2;
+    }
+  }
+  const max = Math.max(0, ...punkte.map(([, g]) => g));
+  const skala = skalaWert(max * 1.05);
+  const pfad = punkte.length >= 2 ? linienPfad(slots, skala) : '';
+  const hoechstPunkt = punkte.reduce<[number, number] | null>(
+    (b, p) => (!b || p[1] > b[1] ? p : b),
+    null,
+  );
+  const erster = punkte[0];
+  const letzter = punkte.at(-1);
+  const hoechst = hoechstPunkt
+    ? `Höchstwert ${deZahl(hoechstPunkt[1])} um ${uhrzeit(new Date(hoechstPunkt[0] * 1000), zone)}`
+    : '';
+  const ab =
+    erster && erster[0] * 1000 > start + 30 * 60_000
+      ? `Verlauf ab ${uhrzeit(new Date(erster[0] * 1000), zone)}`
+      : '';
+  return {
+    pfad,
+    // the area under the line, only over one unbroken stretch
+    flaeche:
+      pfad && !pfad.slice(1).includes('M')
+        ? `${pfad} L${pfadEnde(pfad)} 100 L${pfadStart(pfad)} 100 Z`
+        : '',
+    skala: deZahl(skala),
+    hoechst,
+    jetzt: letzter ? `jetzt ${deZahl(letzter[1])}` : 'jetzt',
+    achse: achse24(ende, zone),
+    ab,
+    text:
+      punkte.length >= 2
+        ? `Verbundene Geräte der letzten 24 Stunden. ${hoechst}${hoechst ? '. ' : ''}Jetzt ${deZahl(letzter![1])}.`
+        : 'Noch kein Verlauf der verbundenen Geräte.',
+    top,
+  };
+}
+
+const pfadStart = (pfad: string) => pfad.slice(1).split(' ')[0];
+const pfadEnde = (pfad: string) => pfad.split('L').at(-1)!.trim().split(' ')[0];
 
 // ---------- „Host-Gruppen“ (0.119.0) ----------
 
@@ -912,8 +1048,37 @@ export interface VerbindungZeile {
   zahl: string;
 }
 
+export type StundeZustand = 'oben' | 'eingeschraenkt' | 'unten' | 'unbekannt';
+
+/** One connection with its last 24 hours (0.125.0). */
+export interface VerbindungKarte extends VerbindungZeile {
+  /** 24 hours, oldest first. */
+  stunden: StundeZustand[];
+  /** „keine“, „1 · 12 Min.“, „2 · zusammen 1 Std. 5 Min.“; empty without history. */
+  unterbrechungen: string;
+  stabil: boolean;
+  /** The hours in words for screen readers. */
+  stundenText: string;
+  verkehr: {
+    ein: string;
+    aus: string;
+    skala: string;
+    pfadEin: string;
+    pfadAus: string;
+    text: string;
+  } | null;
+}
+
+/** Up to 2 connections as large cards, 3 to 4 as compact rows, more as the list. */
+export const STANDORTE_KARTEN_BIS = 2;
+export const STANDORTE_KOMPAKT_BIS = 4;
+
 export interface StandorteDaten {
   titel: string;
+  /** „liste“ (0.120.0) or, with the history of 0.125.0 and few connections, cards. */
+  ansicht: 'liste' | 'karten' | 'kompakt';
+  karten: VerbindungKarte[];
+  achse: string[];
   zeilen: VerbindungZeile[];
   weitere: number;
   zusammenfassung: string;
@@ -946,6 +1111,8 @@ export function standorteDaten(
     (folie.zuordnung ?? []).map((z) => [`${z.firewall}|${z.tunnel}`, z.ziel]),
   );
   const paare = new Map<string, (boolean | null)[]>();
+  type Tunnel = NonNullable<typeof st>['tunnel'][number];
+  const paarTunnel = new Map<string, Tunnel[]>();
   let ohne = 0;
   for (const t of st?.tunnel ?? []) {
     const k = `${t.firewall}|${t.tunnel}`;
@@ -957,6 +1124,7 @@ export function standorteDaten(
     }
     const name = [t.standort, ziel].sort((a, b) => a.localeCompare(b, 'de')).join(' ↔ ');
     paare.set(name, [...(paare.get(name) ?? []), t.oben]);
+    paarTunnel.set(name, [...(paarTunnel.get(name) ?? []), t]);
   }
   const zeilen = [...paare].map(([name, l]): VerbindungZeile => {
     const oben = l.filter((x) => x === true).length;
@@ -1011,12 +1179,145 @@ export function standorteDaten(
           ...(ohne ? [`${ohne} Tunnel ohne Zuordnung`] : []),
         ]
       : [];
+  const mitVerlauf = zeilen.some((z) => paarTunnel.get(z.name)!.some((t) => t.stunden));
+  const ansicht: StandorteDaten['ansicht'] =
+    !mitVerlauf || zeilen.length === 0 || zeilen.length > STANDORTE_KOMPAKT_BIS
+      ? 'liste'
+      : zeilen.length <= STANDORTE_KARTEN_BIS
+        ? 'karten'
+        : 'kompakt';
+  const schnitt = new Map((st?.schnittstellen ?? []).map((s) => [`${s.firewall}|${s.name}`, s]));
+  const karten =
+    ansicht === 'liste'
+      ? []
+      : zeilen.map((z) => verbindungKarte(z, paarTunnel.get(z.name)!, schnitt));
   return {
     titel: folie.titel ?? 'Standort-Verbindungen',
+    ansicht,
+    karten,
+    achse: achse24(jetzt, zone),
     zeilen: zeilen.slice(0, n),
     weitere: Math.max(0, zeilen.length - n),
     zusammenfassung: teile.join(' · '),
     stand: stand && st ? uhrzeit(stand, zone) : null,
     hinweis,
+  };
+}
+
+type StandorteLive = NonNullable<NonNullable<Live['quellen'][string]['stand']>['standorte']>;
+type Schnittstelle = NonNullable<StandorteLive['schnittstellen']>[number];
+
+/** „14 Min.“, „1 Std. 5 Min.“. */
+function minutenText(min: number): string {
+  if (min < 60) return `${min} Min.`;
+  const h = Math.floor(min / 60);
+  return `${h} Std.${min % 60 ? ` ${min % 60} Min.` : ''}`;
+}
+
+/**
+ * The last 24 hours of a connection from its tunnels: an hour is „unten“ when every tunnel
+ * with a value was down in it, „eingeschränkt“ when some were. Traffic from the tunnel
+ * interfaces of one side only (the first site by name that has any), so nothing counts twice.
+ */
+export function verbindungKarte(
+  z: VerbindungZeile,
+  tunnel: StandorteLive['tunnel'],
+  schnitt: Map<string, Schnittstelle>,
+): VerbindungKarte {
+  const stunden: StundeZustand[] = [];
+  const minuten: number[] = [];
+  for (let h = 0; h < 24; h++) {
+    const m = tunnel.map((t) => t.stunden?.[h]).filter((x): x is number => typeof x === 'number');
+    if (m.length === 0) {
+      stunden.push('unbekannt');
+      minuten.push(0);
+    } else if (m.every((x) => x > 0)) {
+      stunden.push('unten');
+      minuten.push(Math.max(...m));
+    } else if (m.some((x) => x > 0)) {
+      stunden.push('eingeschraenkt');
+      minuten.push(Math.max(...m));
+    } else {
+      stunden.push('oben');
+      minuten.push(0);
+    }
+  }
+  let laeufe = 0;
+  stunden.forEach((s, i) => {
+    const gestoert = s === 'unten' || s === 'eingeschraenkt';
+    const vorher = i > 0 && (stunden[i - 1] === 'unten' || stunden[i - 1] === 'eingeschraenkt');
+    if (gestoert && !vorher) laeufe++;
+  });
+  const summe = minuten.reduce((a, b) => a + b, 0);
+  const bekannt = stunden.some((s) => s !== 'unbekannt');
+  const unterbrechungen = !bekannt
+    ? ''
+    : laeufe === 0
+      ? 'keine'
+      : `${laeufe} · ${laeufe > 1 ? 'zusammen ' : ''}${minutenText(Math.max(1, summe))}`;
+  const wort: Record<StundeZustand, string> = {
+    oben: 'oben',
+    eingeschraenkt: 'eingeschränkt',
+    unten: 'unten',
+    unbekannt: 'ohne Daten',
+  };
+  const stundenText = bekannt
+    ? `Letzte 24 Stunden: ${
+        laeufe === 0
+          ? 'durchgehend oben'
+          : stunden
+              .map((s, i) =>
+                s === 'unten' || s === 'eingeschraenkt' ? `Stunde ${i + 1} ${wort[s]}` : '',
+              )
+              .filter(Boolean)
+              .join(', ')
+      }`
+    : 'Kein Verlauf';
+  // traffic: one side
+  const seiten = [...new Set(tunnel.map((t) => t.standort ?? ''))].sort((a, b) =>
+    a.localeCompare(b, 'de'),
+  );
+  let verkehr: VerbindungKarte['verkehr'] = null;
+  for (const seite of seiten) {
+    const ifs = [
+      ...new Set(
+        tunnel
+          .filter((t) => (t.standort ?? '') === seite && t.schnittstelle)
+          .map((t) => `${t.firewall}|${t.schnittstelle}`),
+      ),
+    ]
+      .map((k) => schnitt.get(k))
+      .filter((s): s is Schnittstelle => !!s);
+    if (ifs.length === 0) continue;
+    const summeVon = (l: (number | null)[]) =>
+      l.every((x) => x === null) ? null : l.reduce<number>((a, b) => a + (b ?? 0), 0);
+    const ein = summeVon(ifs.map((s) => s.ein));
+    const aus = summeVon(ifs.map((s) => s.aus));
+    const vEin = Array.from({ length: 24 }, (_, h) =>
+      summeVon(ifs.map((s) => s.verlaufEin[h] ?? null)),
+    );
+    const vAus = Array.from({ length: 24 }, (_, h) =>
+      summeVon(ifs.map((s) => s.verlaufAus[h] ?? null)),
+    );
+    const max = Math.max(0, ...[...vEin, ...vAus, ein, aus].filter((x): x is number => x !== null));
+    const skala = skalaWert(max * 1.05);
+    const hoechst = Math.max(0, ...vEin.filter((x): x is number => x !== null));
+    verkehr = {
+      ein: ein === null ? '–' : bitText(ein),
+      aus: aus === null ? '–' : bitText(aus),
+      skala: bitText(skala),
+      pfadEin: linienPfad(vEin, skala),
+      pfadAus: linienPfad(vAus, skala),
+      text: `Datenverkehr der letzten 24 Stunden bis ${bitText(skala)}: empfangen höchstens ${bitText(hoechst)}, jetzt ${ein === null ? 'ohne Wert' : bitText(ein)}`,
+    };
+    break;
+  }
+  return {
+    ...z,
+    stunden,
+    unterbrechungen,
+    stabil: laeufe === 0,
+    stundenText,
+    verkehr,
   };
 }

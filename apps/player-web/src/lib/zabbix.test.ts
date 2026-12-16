@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Live, ZabbixFolie } from '@infobildschirme/manifest';
 import {
+  achse24,
   bitText,
+  linienPfad,
+  skalaWert,
   dauerText,
   engpaesseDaten,
   gruppenDaten,
@@ -776,5 +779,190 @@ describe('Zabbix-Standorte', () => {
         jetzt,
       ).hinweis,
     ).toBe('Zabbix meldet keine VPN-Tunnel.');
+  });
+});
+
+describe('Verlauf (0.125.0)', () => {
+  const standMit = (x: Record<string, unknown>): Live => ({
+    abgerufen_am: new Date(jetzt).toISOString(),
+    quellen: {
+      [quelle]: {
+        name: 'Monitoring A',
+        stand: { version: '8.0.0', hosts: 2, probleme: [0, 0, 0, 0, 0, 0], ...x } as never,
+        stand_am: new Date(jetzt - 60_000).toISOString(),
+        fehler: null,
+      },
+    },
+  });
+
+  it('Skala, Linie und Achse', () => {
+    expect(skalaWert(540 * 1.05)).toBe(600);
+    expect(skalaWert(4.2e6)).toBe(5e6);
+    expect(skalaWert(0)).toBe(1);
+    expect(linienPfad([0, 50, null, 100], 100)).toBe('M0.0 100.0 L33.3 50.0 M100.0 0.0');
+    expect(achse24(jetzt, 'Europe/Berlin')).toEqual([
+      '11 Uhr',
+      '17 Uhr',
+      '23 Uhr',
+      '5 Uhr',
+      'jetzt',
+    ]);
+  });
+
+  const st = (name: string, n: number) => ({
+    name,
+    online: n,
+    gesamt: n,
+    unbekannt: 0,
+    geraete: n * 4,
+    ein: 1e6,
+    aus: 1e5,
+    auffaellig: [],
+    auffaelligAnzahl: 0,
+  });
+  const wlan = (standorte: unknown[], extra: Record<string, unknown>) => ({
+    standorte,
+    unten: [],
+    online: 10,
+    gesamt: 10,
+    geraete: 40,
+    ein: 1e6,
+    aus: 1e5,
+    ...extra,
+  });
+  const wl: ZabbixFolie = { ...folie, ansicht: 'wlan' };
+  const t0 = Math.floor(jetzt / 1000);
+
+  it('WLAN: Verlauf und meiste Geräte bei wenigen Standorten', () => {
+    const verlauf = [
+      [t0 - 3 * 3600, 100],
+      [t0 - 3 * 3600 + 300, 400],
+      [t0 - 300, 250],
+      [t0, 240],
+    ];
+    const top = [{ name: 'AP07', standort: null, geraete: 31, ein: 3.1e6, aus: null }];
+    const d = wlanDaten(
+      wl,
+      standMit({ wlan: wlan([st('Standort A', 5)], { verlauf, top }) }),
+      false,
+      'Europe/Berlin',
+      jetzt,
+    );
+    expect(d.extra).not.toBeNull();
+    expect(d.extra!.hoechst).toBe('Höchstwert 400 um 08:05');
+    expect(d.extra!.jetzt).toBe('jetzt 240');
+    expect(d.extra!.skala).toBe('500');
+    expect(d.extra!.ab).toBe('Verlauf ab 08:00');
+    // a gap of three hours breaks the line
+    expect(d.extra!.pfad.match(/M/g)).toHaveLength(2);
+    expect(d.extra!.flaeche).toBe('');
+    expect(d.extra!.top).toEqual([
+      { name: 'AP07', standort: 'Ohne Standort', geraete: '31', verkehr: '3,1 Mbit/s' },
+    ]);
+  });
+
+  it('WLAN: bei vielen Standorten und ohne Daten kein Zusatz', () => {
+    const viele = ['A', 'B', 'C', 'D'].map((x) => st(`Standort ${x}`, 2));
+    const top = [{ name: 'AP07', standort: null, geraete: 31, ein: null, aus: null }];
+    expect(
+      wlanDaten(wl, standMit({ wlan: wlan(viele, { top }) }), false, 'Europe/Berlin', jetzt).extra,
+    ).toBeNull();
+    expect(
+      wlanDaten(wl, standMit({ wlan: wlan(viele, { top }) }), true, 'Europe/Berlin', jetzt).extra,
+    ).not.toBeNull();
+    expect(
+      wlanDaten(
+        wl,
+        standMit({ wlan: wlan([st('Standort A', 2)], {}) }),
+        false,
+        'Europe/Berlin',
+        jetzt,
+      ).extra,
+    ).toBeNull();
+  });
+
+  const sf: ZabbixFolie = { ...folie, ansicht: 'standorte' };
+  const ruhig = Array.from({ length: 24 }, () => 0);
+  const tun = (
+    firewall: string,
+    standort: string,
+    tunnel: string,
+    stunden: (number | null)[] | undefined,
+    schnittstelle?: string,
+  ) => ({
+    firewall,
+    standort,
+    tunnel,
+    oben: true,
+    ...(stunden ? { stunden } : {}),
+    ...(schnittstelle ? { schnittstelle } : {}),
+  });
+
+  it('Standorte: Karten mit Unterbrechungen; Verkehr nur von einer Seite', () => {
+    const halb = ruhig.map((_, i) => (i === 3 ? 20 : i === 4 ? 5 : i === 10 ? 2 : 0));
+    const voll = ruhig.map((_, i) => (i === 3 ? 10 : 0));
+    const d = standorteDaten(
+      sf,
+      standMit({
+        standorte: {
+          orte: ['Standort A', 'Standort B'],
+          tunnel: [
+            tun('FW A', 'Standort A', 'zu-standort-b-1', halb, 'zu-standort-b'),
+            tun('FW A', 'Standort A', 'zu-standort-b-2', voll, 'zu-standort-b'),
+            tun('FW B', 'Standort B', 'zu-standort-a', ruhig, 'zu-standort-a'),
+          ],
+          schnittstellen: [
+            {
+              firewall: 'FW A',
+              name: 'zu-standort-b',
+              ein: 4.2e6,
+              aus: 1e6,
+              verlaufEin: Array(24).fill(2e6),
+              verlaufAus: Array(24).fill(null),
+            },
+            {
+              firewall: 'FW B',
+              name: 'zu-standort-a',
+              ein: 9e9,
+              aus: 9e9,
+              verlaufEin: Array(24).fill(9e9),
+              verlaufAus: Array(24).fill(9e9),
+            },
+          ],
+        },
+      }),
+      false,
+      'Europe/Berlin',
+      jetzt,
+    );
+    expect(d.ansicht).toBe('karten');
+    const k = d.karten[0]!;
+    // hour 3: every tunnel of A down → but B's tunnel was up: eingeschränkt
+    expect(k.stunden[3]).toBe('eingeschraenkt');
+    expect(k.stunden[0]).toBe('oben');
+    expect(k.unterbrechungen).toBe('2 · zusammen 27 Min.');
+    expect(k.stabil).toBe(false);
+    expect(k.stundenText).toContain('Stunde 4 eingeschränkt');
+    // side A (first by name), interface counted once
+    expect(k.verkehr!.ein).toBe('4,2 Mbit/s');
+    expect(k.verkehr!.skala).toBe('5 Mbit/s');
+  });
+
+  it('Standorte: drei bis vier Verbindungen kompakt, mehr oder ohne Verlauf die Liste', () => {
+    const paare = (n: number, stunden?: number[]) =>
+      Array.from({ length: n }, (_, i) => tun('FW A', 'Standort A', `zu-standort-${i}`, stunden));
+    const orte = ['Standort A', ...Array.from({ length: 6 }, (_, i) => `Standort ${i}`)];
+    const mitN = (n: number, stunden?: number[]) =>
+      standorteDaten(
+        sf,
+        standMit({ standorte: { orte, tunnel: paare(n, stunden) } }),
+        false,
+        'Europe/Berlin',
+        jetzt,
+      );
+    expect(mitN(3, ruhig).ansicht).toBe('kompakt');
+    expect(mitN(4, ruhig).karten[0]!.unterbrechungen).toBe('keine');
+    expect(mitN(5, ruhig).ansicht).toBe('liste');
+    expect(mitN(2).ansicht).toBe('liste');
   });
 });

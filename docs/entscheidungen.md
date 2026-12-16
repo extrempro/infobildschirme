@@ -1109,3 +1109,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Verworfen:** ID beim Installieren erzeugen und bei jedem Update in die neue Systempartition kopieren – eindeutig auch bei Platzhalter-UUIDs, aber mehr Teile im Update. Bleibt der Rückfall, falls Hardware mit doppelten UUIDs kommt (Prüfliste im Image-README).
 - Alte Journal-Ordner löscht `infobildschirme-journal-aufraeumen.service` beim Start (nur Ordner mit 32 Hex-Zeichen, nicht der aktuelle).
 
+## 2026-12 – WLAN-Verlauf und Standort-Verbindungen mit 24 Stunden (0.125.0)
+
+- **WLAN-Verlauf selbst sammeln:** Die Zahl der Geräte je AP hat in der Vorlage keine Trends (trends 0), ein Verlauf aus Zabbix ginge nur über die History aller APs. Der Server schreibt stattdessen die Summe bei jedem Abruf in den Stand – ein Punkt je 5 Minuten, klein und ohne Zusatzabfrage. Nachteil: der Verlauf beginnt erst mit der Folie.
+- **Unterbrechungen aus den Trends:** `vpn.tunnel.status` hat stündliche Trends; aus dem Schnitt (1 = unten, 2 = oben) folgen die Minuten unten. Die laufende Stunde kommt aus der History. „Unten“ in einer Stunde heißt: alle Tunnel des Paars mit Werten waren unten, sonst „eingeschränkt“.
+- **Verkehr über die Schnittstelle des Tunnels** (abgestimmt): Die Vorlage misst keinen Verkehr je Tunnel. Bei IPsec heißt die Schnittstelle wie Phase 1, also passt der Name oder sein Anfang. Gezählt wird nur eine Seite, weil beide Enden denselben Verkehr sehen.
+- **Karten nur bei wenigen Verbindungen:** Bis 4 passen Karten mit beiden Verläufen auf die Folie; ab 5 wäre es zu klein, dann die Liste. Verfügbarkeit in Prozent entfällt bewusst (abgestimmt): die Kästchen zeigen, wann etwas war.
+- **Fehler im Verlauf sind kein Fehler der Folie:** Fehlt das Recht auf Trends oder schlägt die Abfrage fehl, bleibt der Zustand der Tunnel und die Folie zeigt die Liste.

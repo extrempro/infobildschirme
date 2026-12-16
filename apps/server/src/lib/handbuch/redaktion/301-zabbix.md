@@ -121,6 +121,11 @@ Auf der Folie:
 - **Auffällig** nennt je Standort das Wichtigste, weitere als „+… weitere“: ein Access Point ist **unten**, **lädt Firmware**, oder CPU bzw. Speicher eines Access Points stehen bei 80 % und mehr („hoch“) oder 90 % und mehr („kritisch“), z. B. `AP 3.07 CPU 92 % · kritisch`. Ohne Auffälliges steht „–“.
 - Standorte mit Auffälligem stehen oben. Im Querformat passen 7 Standorte auf die Folie, im Hochformat 12; im Hochformat steht „Auffällig“ in einer eigenen Zeile unter den Zahlen.
 
+Bei wenigen Standorten (im Querformat bis 3, im Hochformat bis 4) nutzt die Folie den freien Platz:
+
+- **Verbundene Geräte, 24 Std.** zeigt, wie viele Geräte über den Tag verbunden waren, mit der Skala links, dem **Höchstwert** mit Uhrzeit und rechts unten der Zahl von jetzt. Den Verlauf sammelt der Server bei jedem Abruf selbst (alle 5 Minuten ein Punkt). Nach dem Einrichten steht dort „Der Verlauf beginnt mit den nächsten Abrufen.“, bis 24 Stunden voll sind „Verlauf ab …“.
+- **Meiste Geräte** nennt die fünf Access Points mit den meisten Geräten, mit Standort und Verkehr ↓.
+
 Meldet ein Access Point an zwei Firewalls (z. B. im HA-Cluster), zählt er einmal – mit dem besseren Zustand. Erkannt wird er an seiner Seriennummer, nicht am Namen: Heißen Access Points an verschiedenen Standorten gleich (z. B. `AP01`), zählen sie getrennt, jeder an seinem Standort. Hat eine Firewall keine aktuellen Werte, zählen ihre Access Points als „ohne Daten“, nicht als unten.
 
 ## Zabbix-Standorte
@@ -134,6 +139,14 @@ Die Verbindungen zwischen den Standorten über die VPN-Tunnel der Firewalls, je 
 
 Auf der Folie steht je Paar eine Zeile, z. B. „Standort A ↔ Standort B“ – beide Enden einer Verbindung zählen zusammen. Rechts der Zustand: **Unten** (kein Tunnel oben), **Eingeschränkt** (einer von mehreren unten), **Keine Daten** oder **Oben**, darunter z. B. `1 von 2 Tunneln oben`. Ausfälle stehen oben. Im Querformat passen 12 Verbindungen auf die Folie, im Hochformat 16. Tunnel ohne Ziel nennt die Zusammenfassung, z. B. „· 2 Tunnel ohne Zuordnung“.
 
+Bei bis zu 4 Verbindungen bekommt jede eine eigene Karte mit den letzten 24 Stunden:
+
+- **Unterbrechungen, 24 Std.**: ein Kästchen je Stunde, grün für oben, braun für eingeschränkt (ein Tunnel war unten), rot für unten (alle Tunnel waren unten). Darüber die Zahl, z. B. `1 · 14 Min.`, ohne Ausfall „keine“. Die Werte kommen aus dem Verlauf von Zabbix (Trends), die laufende Stunde aus den letzten Werten.
+- **Datenverkehr, 24 Std.**: empfangen (↓, Linie) und gesendet (↑, gestrichelt) mit Skala, darüber die Werte von jetzt. Zabbix misst den Verkehr nicht je Tunnel, sondern an der Schnittstelle des Tunnels auf der Firewall. Die Folie nimmt die Schnittstelle, die so heißt wie der Tunnel (oder mit der der Tunnelname beginnt), und zählt nur eine Seite der Verbindung, damit nichts doppelt zählt. Passt kein Name, fehlt der Verkehr und die Karte zeigt nur die Unterbrechungen.
+- Unten erklärt eine Legende Farben und Linien.
+
+Ab 5 Verbindungen bleibt es bei der Liste.
+
 ## Gut zu wissen
 
 - Sind die Zahlen älter als 5 Minuten, steht darüber „Zahlen von … Uhr – Zabbix ist gerade nicht erreichbar.“ Der Bildschirm zeigt weiter den letzten Stand, auch nach einem Neustart ohne Netz.
@@ -143,8 +156,10 @@ Auf der Folie steht je Paar eine Zeile, z. B. „Standort A ↔ Standort B“ �
 - Hosts, die es in Zabbix nicht mehr gibt, stehen im Editor mit „gibt es in Zabbix nicht mehr“ und auf dem Bildschirm mit „Fehlt in Zabbix“. Entferne sie oder setze einen anderen Host.
 - Die Positionen gelten für das Format der Karte. Läuft die Folie auf einem Bildschirm im anderen Format, steht die Karte verkleinert in der Mitte.
 - Meldet Zabbix keine Firewall mit SD-WAN-Prüfungen, steht auf der WAN-Folie „Zabbix meldet keine Firewall mit SD-WAN-Prüfungen.“ Prüfe dann, ob die Firewalls die Vorlage „FortiGate by SNMP“ haben und SD-WAN eingerichtet ist.
+- Den Verlauf der WLAN-Geräte sammelt der Server erst, seit die Folie existiert; nach einem Wechsel der Datenquelle beginnt er neu.
 - Werte, die älter als 15 Minuten sind, zeigen WAN-, Firewall- und WLAN-Folie als „Keine Daten“ bzw. „ohne Daten“ statt als alten Stand.
 - Die Liste der Host-Gruppen lädt der Server alle 15 Minuten aus Zabbix. Steht dort „Für diese Datenquelle liegen noch keine Host-Gruppen vor.“, kurz warten. Gibt es eine gewählte Gruppe nicht mehr, steht sie im Editor als „Gruppe gibt es in Zabbix nicht mehr“; nimm den Haken heraus.
+- Fehlen auf der Standorte-Folie die Unterbrechungen, darf der Zabbix-Benutzer der Datenquelle den Verlauf (Trends) nicht lesen oder die Tunnel haben keinen. Die Folie zeigt dann die Liste wie bisher.
 - Die Liste der Tunnel für die Zuordnung lädt der Server alle 15 Minuten aus Zabbix. Neue Tunnel erscheinen dort danach; auf der Folie zählen sie sofort mit, wenn ihr Name den Standort nennt.
 - Steht auf der Firewall-Folie „Zabbix meldet keine Firewall mit der Vorlage „FortiGate by SNMP“.“, hat in der Datenquelle kein Host diese Vorlage.
 - Eine Datenquelle, die auf einer Folie läuft, lässt sich nicht löschen. Unter Verwaltung › Datenquellen steht bei „Genutzt in“, welche Playlists sie zeigen.

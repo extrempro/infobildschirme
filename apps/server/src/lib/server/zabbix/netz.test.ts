@@ -10,6 +10,12 @@ import {
   itemsHolen,
   NETZ_ALT_S,
   standorteBauen,
+  standorteHolenAlle,
+  ausfallStunden,
+  schnittstelleFuer,
+  stundenRaster,
+  wlanVerlaufFortschreiben,
+  WLAN_VERLAUF_DAUER_S,
   wanBauen,
   wanHolen,
   wlanBauen,
@@ -327,6 +333,10 @@ describe('Zabbix-Netz: WLAN', () => {
       geraete: 35,
       ein: null,
       aus: null,
+      top: [
+        { name: 'AP 1', standort: 'Standort A', geraete: 30, ein: null, aus: null },
+        { name: 'AP 2', standort: 'Standort A', geraete: 5, ein: null, aus: null },
+      ],
     });
   });
 
@@ -392,6 +402,7 @@ describe('Zabbix-Netz: WLAN', () => {
       geraete: null,
       ein: null,
       aus: null,
+      top: [],
     });
   });
 
@@ -528,5 +539,182 @@ describe('Zabbix-Netz: Standort-Verbindungen', () => {
       ],
       orte: ['Standort A', 'Standort B'],
     });
+  });
+});
+
+describe('Verlauf (0.125.0)', () => {
+  it('WLAN: meiste Geräte, höchstens 5, ohne APs ohne Geräte', () => {
+    const items = ['AP01', 'AP02', 'AP03', 'AP04', 'AP05', 'AP06', 'AP07'].flatMap((name, i) => [
+      item('10', `wc.conn.status[x.${i}]`, 2, { 'access-point': name }),
+      item('10', `wc.clients.num[x.${i}]`, i === 6 ? 0 : 10 + i, { 'access-point': name }),
+      item('10', `wc.rate.in[x.${i}]`, 1000 * i, { 'access-point': name }),
+    ]);
+    const w = wlanBauen(items, new Map([['10', 'Standort A']]));
+    expect(w.top!.map((t) => [t.name, t.geraete])).toEqual([
+      ['AP06', 15],
+      ['AP05', 14],
+      ['AP04', 13],
+      ['AP03', 12],
+      ['AP02', 11],
+    ]);
+    expect(w.top![0]).toMatchObject({ standort: 'Standort A', ein: 5000, aus: null });
+  });
+
+  it('WLAN-Verlauf: alle 5 Minuten ein Punkt, älter als 24 Std. fällt weg, ohne Zahl bleibt er', () => {
+    const t = 1_800_000_000;
+    let v = wlanVerlaufFortschreiben(undefined, 10, t);
+    expect(v).toEqual([[t, 10]]);
+    v = wlanVerlaufFortschreiben(v, 12, t + 60);
+    expect(v).toEqual([[t, 10]]);
+    v = wlanVerlaufFortschreiben(v, 12, t + 300);
+    expect(v).toEqual([
+      [t, 10],
+      [t + 300, 12],
+    ]);
+    expect(wlanVerlaufFortschreiben(v, null, t + 900)).toEqual(v);
+    expect(wlanVerlaufFortschreiben(v, 5, t + WLAN_VERLAUF_DAUER_S + 400)).toEqual([
+      [t + WLAN_VERLAUF_DAUER_S + 400, 5],
+    ]);
+    // garbage from an old stand is dropped
+    expect(wlanVerlaufFortschreiben([['x', 1], [t, -1], 'y'], 3, t)).toEqual([[t, 3]]);
+  });
+
+  it('Ausfall je Stunde aus dem Trend (1 = unten, 2 = oben) und den Werten der laufenden Stunde', () => {
+    const jetztS = Date.parse('2026-12-16T10:30:00Z') / 1000;
+    const { ab, aktuell } = stundenRaster(jetztS);
+    expect(aktuell - ab).toBe(23 * 3600);
+    const s = ausfallStunden(
+      [
+        { clock: ab, avg: 2 },
+        { clock: ab + 3600, avg: 1.75 },
+        { clock: ab + 2 * 3600, avg: 1 },
+      ],
+      [
+        { clock: aktuell + 60, wert: 2 },
+        { clock: aktuell + 120, wert: 1 },
+        { clock: aktuell + 180, wert: 2 },
+        { clock: aktuell + 240, wert: 2 },
+      ],
+      jetztS,
+    );
+    expect(s).toHaveLength(24);
+    expect(s.slice(0, 4)).toEqual([0, 15, 60, null]);
+    // a quarter of 30 minutes so far
+    expect(s[23]).toBe(8);
+  });
+
+  it('Schnittstelle eines Tunnels: gleicher Name, sonst längster Anfang', () => {
+    expect(schnittstelleFuer('VPN-B', ['vpn-b', 'vpn'])).toBe('vpn-b');
+    expect(schnittstelleFuer('vpn-b_p2', ['vpn', 'vpn-b', 'wan1'])).toBe('vpn-b');
+    expect(schnittstelleFuer('zu-a', ['wan1', 'zu'])).toBeNull();
+  });
+
+  it('Standorte: Stunden je Tunnel und Verkehr der Tunnel-Schnittstelle', async () => {
+    const jetztS = Math.floor(jetzt / 1000);
+    const { ab, aktuell } = stundenRaster(jetztS);
+    const gesehen: { methode: string; params: Record<string, unknown> }[] = [];
+    const h: Holer = async (_url, o) => {
+      const a = JSON.parse(o.body!);
+      gesehen.push({ methode: a.method, params: a.params });
+      const tunnel = [
+        {
+          itemid: '501',
+          hostid: '10',
+          key_: 'vpn.tunnel.status[fgVpnTunEntStatus.1]',
+          lastvalue: '2',
+          lastclock: String(jetztS - 30),
+          hosts: [{ hostid: '10', name: 'Firewall A' }],
+          tags: [{ tag: 'tunnel', value: 'zu-standort-b_p2' }],
+        },
+      ];
+      const ifs = [
+        {
+          itemid: '601',
+          hostid: '10',
+          key_: 'net.if.in[ifHCInOctets.7]',
+          lastvalue: '4000000',
+          lastclock: String(jetztS - 30),
+          hosts: [{ hostid: '10', name: 'Firewall A' }],
+          tags: [{ tag: 'interface', value: 'zu-standort-b' }],
+        },
+        {
+          itemid: '602',
+          hostid: '10',
+          key_: 'net.if.out[ifHCOutOctets.7]',
+          lastvalue: '1000000',
+          lastclock: String(jetztS - 30),
+          hosts: [{ hostid: '10', name: 'Firewall A' }],
+          tags: [{ tag: 'interface', value: 'zu-standort-b' }],
+        },
+      ];
+      const result =
+        a.method === 'item.get'
+          ? (a.params.search.key_ as string[])[0]!.startsWith('vpn.')
+            ? tunnel
+            : ifs
+          : a.method === 'host.get'
+            ? [{ hostid: '10', tags: [{ tag: 'standort', value: 'Standort A' }] }]
+            : a.method === 'trend.get'
+              ? [
+                  { itemid: '501', clock: String(ab + 3600), value_avg: '1.5' },
+                  { itemid: '601', clock: String(ab), value_avg: '2000000' },
+                ]
+              : [{ itemid: '501', clock: String(aktuell + 10), value: '2' }];
+      return { status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: a.id, result }) };
+    };
+    const s = await standorteHolenAlle(z, { holer: h, jetzt });
+    expect(s.tunnel[0]!.stunden!.slice(0, 2)).toEqual([null, 30]);
+    expect(s.tunnel[0]!.stunden![23]).toBe(0);
+    expect(s.tunnel[0]!.schnittstelle).toBe('zu-standort-b');
+    expect(s.stundenAb).toBe(new Date(ab * 1000).toISOString());
+    expect(s.schnittstellen).toEqual([
+      {
+        firewall: 'Firewall A',
+        name: 'zu-standort-b',
+        ein: 4e6,
+        aus: 1e6,
+        verlaufEin: [2e6, ...Array(22).fill(null), 4e6],
+        verlaufAus: [...Array(23).fill(null), 1e6],
+      },
+    ]);
+    // interfaces only of the firewalls with tunnels
+    expect(
+      gesehen.find((g) => g.methode === 'item.get' && g.params.hostids)?.params.hostids,
+    ).toEqual(['10']);
+  });
+
+  it('Standorte: ein Fehler beim Verlauf lässt den Zustand stehen', async () => {
+    const h: Holer = async (_url, o) => {
+      const a = JSON.parse(o.body!);
+      if (a.method === 'trend.get') {
+        return {
+          status: 200,
+          text: JSON.stringify({ jsonrpc: '2.0', id: a.id, error: { message: 'No permissions' } }),
+        };
+      }
+      const result =
+        a.method === 'item.get'
+          ? (a.params.search.key_ as string[])[0]!.startsWith('vpn.')
+            ? [
+                {
+                  itemid: '501',
+                  hostid: '10',
+                  key_: 'vpn.tunnel.status[fgVpnTunEntStatus.1]',
+                  lastvalue: '1',
+                  lastclock: String(Math.floor(jetzt / 1000) - 30),
+                  hosts: [{ hostid: '10', name: 'Firewall A' }],
+                  tags: [{ tag: 'tunnel', value: 't1' }],
+                },
+              ]
+            : []
+          : [];
+      return { status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: a.id, result }) };
+    };
+    const log: string[] = [];
+    const s = await standorteHolenAlle(z, { holer: h, jetzt, log: (m) => log.push(m) });
+    expect(s.tunnel).toHaveLength(1);
+    expect(s.tunnel[0]!.oben).toBe(false);
+    expect(s.tunnel[0]!.stunden).toBeUndefined();
+    expect(log[0]).toContain('Verlauf der Tunnel');
   });
 });
