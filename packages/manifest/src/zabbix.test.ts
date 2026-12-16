@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { livePruefen, zabbixFolieSchema, zabbixWanSchema } from './zabbix.ts';
+import {
+  livePruefen,
+  zabbixFirewallsSchema,
+  zabbixFolieSchema,
+  zabbixWanSchema,
+} from './zabbix.ts';
 
 const quelle = '11111111-1111-4111-8111-111111111111';
 
@@ -25,6 +30,40 @@ describe('Zabbix-Folie und Live-Daten', () => {
     expect(zabbixFolieSchema.safeParse({ ...s, zeitraum: '30d' }).success).toBe(false);
     expect(zabbixFolieSchema.safeParse({ ...f, token: 'x' }).success).toBe(false);
     expect(zabbixFolieSchema.parse({ ...f, ansicht: 'wan' })).toMatchObject({ ansicht: 'wan' });
+  });
+
+  it('Stand: Firewalls mit Grenzen', () => {
+    const fw = {
+      name: 'Firewall A',
+      standort: null,
+      grad: -1,
+      cpu: 23,
+      speicher: null,
+      platte: 40,
+      sitzungen: 10,
+      laufzeit: 3600,
+      ha: { modus: 'aktiv-passiv', mitglieder: 2, synchron: 2 },
+    };
+    expect(zabbixFirewallsSchema.parse([fw])).toEqual([fw]);
+    expect(zabbixFirewallsSchema.safeParse([{ ...fw, cpu: 101 }]).success).toBe(false);
+    expect(zabbixFirewallsSchema.safeParse([{ ...fw, grad: 6 }]).success).toBe(false);
+    expect(zabbixFirewallsSchema.safeParse([{ ...fw, ha: { ...fw.ha, modus: 'x' } }]).success).toBe(
+      false,
+    );
+    expect(zabbixFirewallsSchema.safeParse(Array(21).fill(fw)).success).toBe(false);
+    expect(
+      zabbixFolieSchema.safeParse({
+        ...{
+          id: '22222222-2222-4222-8222-222222222222',
+          art: 'vorlage',
+          vorlage: 'zabbix',
+          dauer_ms: 15_000,
+          quelle,
+          titel: null,
+        },
+        ansicht: 'firewalls',
+      }).success,
+    ).toBe(true);
   });
 
   it('Stand: WAN mit Grenzen', () => {

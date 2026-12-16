@@ -243,3 +243,104 @@ export async function wanHolen(
   ];
   return wanBauen(items, await standorteHolen(z, hosts, o.holer));
 }
+
+// ---------- Firewalls (0.117.0) ----------
+
+export interface FirewallStand {
+  name: string;
+  standort: string | null;
+  /** Worst open severity; -1 = no problem, null = unknown. */
+  grad: number | null;
+  /** Percent 0–100, null = unknown. */
+  cpu: number | null;
+  speicher: number | null;
+  platte: number | null;
+  sitzungen: number | null;
+  /** Seconds since the last start. */
+  laufzeit: number | null;
+  /** null = no HA items (template without HA or no cluster). */
+  ha: {
+    modus: 'einzeln' | 'aktiv-aktiv' | 'aktiv-passiv' | null;
+    mitglieder: number;
+    synchron: number;
+  } | null;
+}
+
+/** Keys of „FortiGate by SNMP“ for the firewall view; the CPU item marks a firewall. */
+export const FIREWALL_SCHLUESSEL = [
+  'system.cpu.util[fgSysCpuUsage',
+  'vm.memory.util[memoryUsedPercentage',
+  'vfs.fs.used[fgSysDiskUsage',
+  'vfs.fs.total[fgSysDiskCapacity',
+  'net.ipv4.sessions[fgSysSesCount',
+  'system.uptime[fgSysUpTime',
+  'ha.mode[fgHaSystemMode',
+  'ha.sync.status[fgHaStatsSyncStatus',
+];
+
+export const FIREWALLS_MAX = 20;
+
+const prozent = (v: number | null) => (v === null ? null : Math.min(100, Math.max(0, v)));
+
+export function firewallsBauen(
+  items: NetzItem[],
+  standorte: Map<string, string | null>,
+  status: Record<string, number> | null,
+): FirewallStand[] {
+  const ergebnis: FirewallStand[] = [];
+  for (const [hostid, eigene] of nachHost(items)) {
+    const wert = (p: string) => eigene.find((i) => i.key.startsWith(p))?.wert ?? null;
+    if (!eigene.some((i) => i.key.startsWith('system.cpu.util[fgSysCpuUsage'))) continue;
+    const belegt = wert('vfs.fs.used[fgSysDiskUsage');
+    const gesamt = wert('vfs.fs.total[fgSysDiskCapacity');
+    const modusItem = eigene.find((i) => i.key.startsWith('ha.mode['));
+    const sync = eigene.filter((i) => i.key.startsWith('ha.sync.status['));
+    const modus = modusItem?.wert;
+    ergebnis.push({
+      name: eigene[0]!.host,
+      standort: standorte.get(hostid) ?? null,
+      grad: status ? (status[hostid] ?? null) : null,
+      cpu: prozent(wert('system.cpu.util[fgSysCpuUsage')),
+      speicher: prozent(wert('vm.memory.util[memoryUsedPercentage')),
+      platte: belegt !== null && gesamt ? prozent((belegt / gesamt) * 100) : null,
+      sitzungen: wert('net.ipv4.sessions[fgSysSesCount'),
+      laufzeit: wert('system.uptime[fgSysUpTime'),
+      ha:
+        modusItem || sync.length > 0
+          ? {
+              modus:
+                modus === 1
+                  ? 'einzeln'
+                  : modus === 2
+                    ? 'aktiv-aktiv'
+                    : modus === 3
+                      ? 'aktiv-passiv'
+                      : null,
+              mitglieder: sync.length,
+              synchron: sync.filter((i) => i.wert === 1).length,
+            }
+          : null,
+    });
+  }
+  return ergebnis.sort((a, b) => a.name.localeCompare(b.name, 'de')).slice(0, FIREWALLS_MAX);
+}
+
+/** Firewall view of a source: items, sites and the worst problem per firewall. */
+export async function firewallsHolen(
+  z: ZabbixZugang,
+  o: {
+    holer?: Holer;
+    jetzt?: number;
+    status?: (hosts: { hostid: string }[]) => Promise<Record<string, number>>;
+  } = {},
+): Promise<FirewallStand[]> {
+  const items = await itemsHolen(z, FIREWALL_SCHLUESSEL, o);
+  const hosts = [
+    ...new Set(
+      items.filter((i) => i.key.startsWith('system.cpu.util[fgSysCpuUsage')).map((i) => i.hostid),
+    ),
+  ];
+  const standorte = await standorteHolen(z, hosts, o.holer);
+  const status = o.status ? await o.status(hosts.map((hostid) => ({ hostid }))) : null;
+  return firewallsBauen(items, standorte, status);
+}

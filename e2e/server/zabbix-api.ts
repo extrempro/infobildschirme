@@ -94,6 +94,12 @@ function wan() {
     ...sd('Standort B', 'wan1', 3, ['0', '48', '9', '2']),
     ...ifc('wan1', 3, '1', '412000000', '96000000', 'Leitung 1'),
     ...ifc('wan2', 4, '2', '0', '0', 'Leitung 2'),
+    // „Firewalls“ (0.117.0)
+    item('system.cpu.util[fgSysCpuUsage.0]', '23', {}),
+    item('vm.memory.util[memoryUsedPercentage.0]', '91', {}),
+    item('net.ipv4.sessions[fgSysSesCount.0]', '48210', {}),
+    item('ha.mode[fgHaSystemMode.0]', '3', {}),
+    item('ha.sync.status[fgHaStatsSyncStatus.1]', '1', { member: '1' }),
   ];
 }
 

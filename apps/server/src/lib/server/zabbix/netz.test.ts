@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Holer } from '../spielplan/holen.ts';
-import { itemsHolen, NETZ_ALT_S, wanBauen, wanHolen, type NetzItem } from './netz.ts';
+import {
+  firewallsBauen,
+  firewallsHolen,
+  itemsHolen,
+  NETZ_ALT_S,
+  wanBauen,
+  wanHolen,
+  type NetzItem,
+} from './netz.ts';
 
 const z = { adresse: 'https://monitoring.example.com', token: 'geheim' };
 const jetzt = Date.parse('2026-12-16T10:00:00Z');
@@ -154,5 +162,86 @@ describe('Zabbix-Netz: Internet und WAN', () => {
     const w = await wanHolen(z, { holer: h, jetzt });
     expect(w[0]).toMatchObject({ name: 'Firewall A', standort: 'Standort B' });
     expect(w[0]!.pruefungen[0]!.leitungen[0]!.lebt).toBe(true);
+  });
+});
+
+describe('Zabbix-Netz: Firewalls', () => {
+  const fw = (
+    hostid: string,
+    key: string,
+    wert: number | null,
+    tags: Record<string, string> = {},
+  ) => item(hostid, key, wert, tags);
+
+  it('Werte je Firewall, Platte aus belegt/gesamt, HA mit Mitgliedern', () => {
+    const items = [
+      fw('10', 'system.cpu.util[fgSysCpuUsage.0]', 23),
+      fw('10', 'vm.memory.util[memoryUsedPercentage.0]', 61),
+      fw('10', 'vfs.fs.used[fgSysDiskUsage.0]', 40),
+      fw('10', 'vfs.fs.total[fgSysDiskCapacity.0]', 100),
+      fw('10', 'net.ipv4.sessions[fgSysSesCount.0]', 48210),
+      fw('10', 'system.uptime[fgSysUpTime.0]', 3_542_400),
+      fw('10', 'ha.mode[fgHaSystemMode.0]', 3),
+      fw('10', 'ha.sync.status[fgHaStatsSyncStatus.1]', 1, { member: '1' }),
+      fw('10', 'ha.sync.status[fgHaStatsSyncStatus.2]', 0, { member: '2' }),
+      // without the CPU item no firewall
+      fw('20', 'vm.memory.util[memoryUsedPercentage.0]', 10),
+      // without HA items and with unknown values
+      fw('30', 'system.cpu.util[fgSysCpuUsage.0]', 120),
+      fw('30', 'vfs.fs.used[fgSysDiskUsage.0]', 5),
+    ];
+    const f = firewallsBauen(items, new Map([['10', 'Standort A']]), { '10': 4, '30': -1 });
+    expect(f).toEqual([
+      {
+        name: 'Firewall 10',
+        standort: 'Standort A',
+        grad: 4,
+        cpu: 23,
+        speicher: 61,
+        platte: 40,
+        sitzungen: 48210,
+        laufzeit: 3_542_400,
+        ha: { modus: 'aktiv-passiv', mitglieder: 2, synchron: 1 },
+      },
+      {
+        name: 'Firewall 30',
+        standort: null,
+        grad: -1,
+        cpu: 100,
+        speicher: null,
+        platte: null,
+        sitzungen: null,
+        laufzeit: null,
+        ha: null,
+      },
+    ]);
+    // without state of the hosts: unknown
+    expect(firewallsBauen(items, new Map(), null)[0]!.grad).toBeNull();
+  });
+
+  it('holt Items, Standorte und den Zustand nur der Firewalls', async () => {
+    const h = holer({
+      'item.get': [
+        {
+          hostid: '10',
+          key_: 'system.cpu.util[fgSysCpuUsage.0]',
+          lastvalue: '5',
+          lastclock: frisch,
+          hosts: [{ hostid: '10', name: 'Firewall A' }],
+        },
+      ],
+      'host.get': [{ hostid: '10', tags: [{ tag: 'standort', value: 'Standort B' }] }],
+    });
+    const gefragt: string[][] = [];
+    const f = await firewallsHolen(z, {
+      holer: h,
+      jetzt,
+      status: async (hosts) => {
+        gefragt.push(hosts.map((x) => x.hostid));
+        return { '10': 2 };
+      },
+    });
+    expect(gefragt).toEqual([['10']]);
+    expect(f[0]).toMatchObject({ name: 'Firewall A', standort: 'Standort B', grad: 2, cpu: 5 });
   });
 });

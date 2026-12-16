@@ -17,7 +17,7 @@ export const ZABBIX_SCHWEREGRADE = [
 export const ZABBIX_TOP_MAX = 20;
 
 /** Views of a Zabbix slide. */
-export const ZABBIX_ANSICHTEN = ['uebersicht', 'statistik', 'karte', 'wan'] as const;
+export const ZABBIX_ANSICHTEN = ['uebersicht', 'statistik', 'karte', 'wan', 'firewalls'] as const;
 
 /** Limits of a map (0.115.0). */
 export const KARTE_KNOTEN_MAX = 60;
@@ -138,6 +138,29 @@ export const zabbixWanSchema = z
   )
   .max(20);
 
+/** „Firewalls“ (0.117.0): state of each firewall of the source. */
+export const zabbixFirewallsSchema = z
+  .array(
+    z.strictObject({
+      name: kurz(120),
+      standort: kurz(60).nullable(),
+      grad: z.number().int().min(-1).max(5).nullable(),
+      cpu: z.number().min(0).max(100).nullable(),
+      speicher: z.number().min(0).max(100).nullable(),
+      platte: z.number().min(0).max(100).nullable(),
+      sitzungen: messwert,
+      laufzeit: messwert,
+      ha: z
+        .strictObject({
+          modus: z.enum(['einzeln', 'aktiv-aktiv', 'aktiv-passiv']).nullable(),
+          mitglieder: z.number().int().min(0).max(64),
+          synchron: z.number().int().min(0).max(64),
+        })
+        .nullable(),
+    }),
+  )
+  .max(20);
+
 /** What the worker last fetched from Zabbix. */
 export const zabbixStandSchema = z.strictObject({
   version: z.string().max(20),
@@ -154,6 +177,8 @@ export const zabbixStandSchema = z.strictObject({
     .optional(),
   /** Only for sources with a „WAN“ slide (0.116.0). */
   wan: zabbixWanSchema.optional(),
+  /** Only for sources with a „Firewalls“ slide (0.117.0). */
+  firewalls: zabbixFirewallsSchema.optional(),
 });
 
 /** History of one item for a period: points [Unix seconds, value]. */
@@ -188,6 +213,7 @@ export type ZabbixFolie = z.infer<typeof zabbixFolieSchema>;
 export type ZabbixZeitraum = (typeof ZABBIX_ZEITRAEUME)[number];
 export type ZabbixKarte = z.infer<typeof zabbixKarteSchema>;
 export type ZabbixWan = z.infer<typeof zabbixWanSchema>;
+export type ZabbixFirewalls = z.infer<typeof zabbixFirewallsSchema>;
 export type ZabbixReihe = z.infer<typeof zabbixReiheSchema>;
 export type ZabbixStand = z.infer<typeof zabbixStandSchema>;
 export type ZabbixProblem = z.infer<typeof zabbixProblemSchema>;
