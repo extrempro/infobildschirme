@@ -104,7 +104,10 @@ export const zabbixFolieSchema = z.strictObject({
 
 const anzahl = z.int().min(0).max(10_000_000);
 
-export const zabbixProblemSchema = z.strictObject({
+// Live data (stand and everything in it) ignores fields it does not know (0.121.0): so a newer
+// server can add figures without older players rejecting the whole answer. The signed manifest
+// stays strict.
+export const zabbixProblemSchema = z.object({
   name: z.string().max(200),
   host: z.string().max(120),
   schweregrad: z.int().min(0).max(5),
@@ -117,12 +120,12 @@ const kurz = (n: number) => z.string().max(n);
 /** „Internet und WAN“ (0.116.0): per firewall with SD-WAN its links and health checks. */
 export const zabbixWanSchema = z
   .array(
-    z.strictObject({
+    z.object({
       name: kurz(120),
       standort: kurz(60).nullable(),
       leitungen: z
         .array(
-          z.strictObject({
+          z.object({
             name: kurz(64),
             beschreibung: kurz(120),
             oben: z.boolean().nullable(),
@@ -134,11 +137,11 @@ export const zabbixWanSchema = z
         .max(16),
       pruefungen: z
         .array(
-          z.strictObject({
+          z.object({
             name: kurz(64),
             leitungen: z
               .array(
-                z.strictObject({
+                z.object({
                   name: kurz(64),
                   lebt: z.boolean().nullable(),
                   latenz: messwert,
@@ -157,7 +160,7 @@ export const zabbixWanSchema = z
 /** „Firewalls“ (0.117.0): state of each firewall of the source. */
 export const zabbixFirewallsSchema = z
   .array(
-    z.strictObject({
+    z.object({
       name: kurz(120),
       standort: kurz(60).nullable(),
       grad: z.number().int().min(-1).max(5).nullable(),
@@ -167,7 +170,7 @@ export const zabbixFirewallsSchema = z
       sitzungen: messwert,
       laufzeit: messwert,
       ha: z
-        .strictObject({
+        .object({
           modus: z.enum(['einzeln', 'aktiv-aktiv', 'aktiv-passiv']).nullable(),
           mitglieder: z.number().int().min(0).max(64),
           synchron: z.number().int().min(0).max(64),
@@ -179,21 +182,36 @@ export const zabbixFirewallsSchema = z
 
 /** „WLAN“ (0.118.0): access points per site and those that are down. */
 const apZahl = z.number().int().min(0).max(100_000);
-export const zabbixWlanSchema = z.strictObject({
+export const zabbixWlanSchema = z.object({
   standorte: z
     .array(
-      z.strictObject({
+      z.object({
         name: kurz(60).nullable(),
         online: apZahl,
         gesamt: apZahl,
         unbekannt: apZahl,
         geraete: z.number().min(0).nullable(),
+        // 0.121.0
+        ein: z.number().min(0).nullable().optional(),
+        aus: z.number().min(0).nullable().optional(),
+        auffaellig: z
+          .array(
+            z.object({
+              name: kurz(120),
+              grund: z.enum(['unten', 'firmware', 'kritisch', 'hoch']),
+              art: z.enum(['cpu', 'speicher']).optional(),
+              wert: z.number().min(0).max(100).optional(),
+            }),
+          )
+          .max(10)
+          .optional(),
+        auffaelligAnzahl: apZahl.optional(),
       }),
     )
     .max(30),
   unten: z
     .array(
-      z.strictObject({
+      z.object({
         name: kurz(120),
         standort: kurz(60).nullable(),
         grund: z.enum(['unten', 'firmware']),
@@ -203,12 +221,15 @@ export const zabbixWlanSchema = z.strictObject({
   online: apZahl,
   gesamt: apZahl,
   geraete: z.number().min(0).nullable(),
+  // 0.121.0
+  ein: z.number().min(0).nullable().optional(),
+  aus: z.number().min(0).nullable().optional(),
 });
 
 /** „Host-Gruppen“ (0.119.0): per group hosts, hosts without problem, hosts per worst severity. */
 export const zabbixGruppenSchema = z
   .array(
-    z.strictObject({
+    z.object({
       id: itemIdSchema,
       name: kurz(120),
       hosts: apZahl,
@@ -219,12 +240,12 @@ export const zabbixGruppenSchema = z
   .max(300);
 
 /** „Engpässe“ (0.119.0): top 5 per CPU, memory, disk; per choice of groups ('' = all). */
-const engpassZeile = z.strictObject({ host: kurz(120), wert: z.number().min(0).max(100) });
-export const zabbixEngpassSchema = z.strictObject({
+const engpassZeile = z.object({ host: kurz(120), wert: z.number().min(0).max(100) });
+export const zabbixEngpassSchema = z.object({
   cpu: z.array(engpassZeile).max(5),
   speicher: z.array(engpassZeile).max(5),
   platte: z
-    .array(z.strictObject({ host: kurz(120), fs: kurz(60), wert: z.number().min(0).max(100) }))
+    .array(z.object({ host: kurz(120), fs: kurz(60), wert: z.number().min(0).max(100) }))
     .max(5),
 });
 export const zabbixEngpaesseSchema = z
@@ -232,7 +253,7 @@ export const zabbixEngpaesseSchema = z
   .refine((r) => Object.keys(r).length <= 20, 'zu viele Auswahlen');
 
 /** What the worker last fetched from Zabbix. */
-export const zabbixStandSchema = z.strictObject({
+export const zabbixStandSchema = z.object({
   version: z.string().max(20),
   hosts: anzahl,
   probleme: z.tuple([anzahl, anzahl, anzahl, anzahl, anzahl, anzahl]),
@@ -260,7 +281,7 @@ export const zabbixStandSchema = z.strictObject({
 });
 
 /** History of one item for a period: points [Unix seconds, value]. */
-export const zabbixReiheSchema = z.strictObject({
+export const zabbixReiheSchema = z.object({
   host: z.string().max(120),
   name: z.string().max(200),
   einheit: z.string().max(20),
@@ -269,7 +290,7 @@ export const zabbixReiheSchema = z.strictObject({
 });
 
 /** One source in the live data: last good figures, when, and the last error (or null). */
-export const liveQuelleSchema = z.strictObject({
+export const liveQuelleSchema = z.object({
   name: z.string().max(200),
   stand: zabbixStandSchema.nullable(),
   stand_am: z.iso.datetime({ offset: true }).nullable(),
@@ -279,7 +300,7 @@ export const liveQuelleSchema = z.strictObject({
 });
 
 /** Answer of `/v1/live` and `/api/live`: the sources the manifest of this screen names. */
-export const liveSchema = z.strictObject({
+export const liveSchema = z.object({
   abgerufen_am: z.iso.datetime({ offset: true }),
   quellen: z.record(z.uuid(), liveQuelleSchema),
 });
@@ -317,7 +338,7 @@ export function livePruefen(daten: unknown): Live | null {
 /** Most manual assignments of tunnels on one slide. */
 export const ZABBIX_ZUORDNUNG_MAX = 200;
 
-const tunnelSchema = z.strictObject({
+const tunnelSchema = z.object({
   firewall: z.string().min(1).max(120),
   /** Site of the firewall (host tag „standort“), null = without tag. */
   standort: z.string().max(60).nullable(),
@@ -325,7 +346,7 @@ const tunnelSchema = z.strictObject({
   /** true up, false down, null without current value. */
   oben: z.boolean().nullable(),
 });
-export const zabbixStandorteSchema = z.strictObject({
+export const zabbixStandorteSchema = z.object({
   tunnel: z.array(tunnelSchema).max(2000),
   /** All sites known from the host tags of the firewalls. */
   orte: z.array(z.string().min(1).max(60)).max(200),

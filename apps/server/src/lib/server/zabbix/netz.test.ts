@@ -295,8 +295,28 @@ describe('Zabbix-Netz: WLAN', () => {
     );
     expect(w).toEqual({
       standorte: [
-        { name: 'Standort A', online: 2, gesamt: 4, unbekannt: 1, geraete: 35 },
-        { name: null, online: 0, gesamt: 1, unbekannt: 0, geraete: null },
+        {
+          name: 'Standort A',
+          online: 2,
+          gesamt: 4,
+          unbekannt: 1,
+          geraete: 35,
+          ein: null,
+          aus: null,
+          auffaellig: [{ name: 'AP 3', grund: 'firmware' }],
+          auffaelligAnzahl: 1,
+        },
+        {
+          name: null,
+          online: 0,
+          gesamt: 1,
+          unbekannt: 0,
+          geraete: null,
+          ein: null,
+          aus: null,
+          auffaellig: [{ name: 'AP 9', grund: 'unten' }],
+          auffaelligAnzahl: 1,
+        },
       ],
       unten: [
         { name: 'AP 3', standort: 'Standort A', grund: 'firmware' },
@@ -305,6 +325,8 @@ describe('Zabbix-Netz: WLAN', () => {
       online: 2,
       gesamt: 5,
       geraete: 35,
+      ein: null,
+      aus: null,
     });
   });
 
@@ -334,6 +356,41 @@ describe('Zabbix-Netz: WLAN', () => {
       online: 0,
       gesamt: 0,
       geraete: null,
+      ein: null,
+      aus: null,
+    });
+  });
+
+  it('Verkehr je Standort und gesamt, Last ab 80/90 % auffällig, nur bei APs online (0.121.0)', () => {
+    const ap = (nr: number, name: string, werte: Record<string, number>) =>
+      Object.entries(werte).map(([k, v]) =>
+        item('10', `${k}[x.${nr}]`, v, { 'access-point': name }),
+      );
+    const w = wlanBauen(
+      [
+        ...ap(1, 'AP 1', {
+          'wc.conn.status': 2,
+          'wc.rate.in': 1e8,
+          'wc.rate.out': 2e7,
+          'wc.cpu.usage': 92,
+          'wc.mem.usage': 40,
+        }),
+        ...ap(2, 'AP 2', { 'wc.conn.status': 2, 'wc.rate.in': 5e7, 'wc.mem.usage': 84 }),
+        ...ap(3, 'AP 3', { 'wc.conn.status': 1, 'wc.cpu.usage': 99 }),
+        ...ap(4, 'AP 4', { 'wc.conn.status': 2, 'wc.cpu.usage': 79.9 }),
+      ],
+      new Map([['10', 'Standort A']]),
+    );
+    expect(w.ein).toBe(1.5e8);
+    expect(w.aus).toBe(2e7);
+    expect(w.standorte[0]).toMatchObject({
+      ein: 1.5e8,
+      auffaelligAnzahl: 3,
+      auffaellig: [
+        { name: 'AP 3', grund: 'unten' },
+        { name: 'AP 1', grund: 'kritisch', art: 'cpu', wert: 92 },
+        { name: 'AP 2', grund: 'hoch', art: 'speicher', wert: 84 },
+      ],
     });
   });
 });

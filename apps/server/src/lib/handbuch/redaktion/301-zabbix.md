@@ -115,9 +115,10 @@ Die Access Points aller Firewalls der Datenquelle auf einen Blick, ohne dass du 
 
 Auf der Folie:
 
-- Oben zwei Kacheln: **Access Points online**, z. B. `43 von 45` mit „2 Access Points unten“, und **Verbundene Geräte**.
-- **Je Standort**: Access Points online von allen und verbundene Geräte. Standorte mit ausgefallenen Access Points stehen oben. Der Standort kommt aus dem Host-Tag `standort` der Firewall, die den Access Point verwaltet; ohne Tag steht „Ohne Standort“.
-- **Unten**: die Access Points, die nicht verbunden sind („unten“) oder gerade Firmware laden („lädt Firmware“). Sind alle online, steht dort „Alle Access Points sind online.“
+- Oben drei Kacheln: **Access Points online**, z. B. `43 von 45` mit „2 Access Points unten“, **Verbundene Geräte** mit dem Schnitt je Access Point und **Datenverkehr** (↓ empfangen groß, ↑ gesendet darunter).
+- Darunter eine Tabelle, eine Zeile je Standort: **Access Points** (online von allen), **Geräte**, **Verkehr ↓** und **Auffällig**. Der Standort kommt aus dem Host-Tag `standort` der Firewall, die den Access Point verwaltet; ohne Tag steht „Ohne Standort“.
+- **Auffällig** nennt je Standort das Wichtigste, weitere als „+… weitere“: ein Access Point ist **unten**, **lädt Firmware**, oder CPU bzw. Speicher eines Access Points stehen bei 80 % und mehr („hoch“) oder 90 % und mehr („kritisch“), z. B. `AP 3.07 CPU 92 % · kritisch`. Ohne Auffälliges steht „–“.
+- Standorte mit Auffälligem stehen oben. Im Querformat passen 7 Standorte auf die Folie, im Hochformat 12; im Hochformat steht „Auffällig“ in einer eigenen Zeile unter den Zahlen.
 
 Meldet ein Access Point an zwei Firewalls (z. B. im HA-Cluster), zählt er einmal – mit dem besseren Zustand. Hat eine Firewall keine aktuellen Werte, zählen ihre Access Points als „ohne Daten“, nicht als unten.
 
