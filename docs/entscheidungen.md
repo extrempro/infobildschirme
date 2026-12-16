@@ -1102,3 +1102,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Access Points:** Ein Access Point ist derselbe, wenn der SNMP-Index gleich ist (die Seriennummer als OID-Zeichenkette), nicht der Name. Standorte benennen ihre Access Points oft gleich; das Zusammenlegen über den Namen setzte alle gleich benannten an einen Standort.
 - **Probleme:** Zahl und Liste aus `problem.get` (ohne unterdrückte), gefiltert auf Trigger, die `trigger.get` mit `monitored` liefert – so zählt die Folie, was die Zabbix-Oberfläche zeigt. Vorher Zahl aus `problem.get` und Liste aus `trigger.get`; ein Problem eines deaktivierten Triggers blieb in der Zahl.
 
+## 2026-12 – Feste Maschinen-ID aus der Firmware (0.124.0)
+
+- **Problem:** Ohne `/etc/machine-id` auf der schreibgeschützten Wurzel vergab systemd die ID je Start neu: ein Journal-Ordner je Start (räumt das Journal nicht selbst auf), neue DHCP-Kennung (seit 0.123.0 mit MAC umgangen).
+- **Lösung:** `systemd.machine_id=firmware` in der Kernel-Kommandozeile – die UUID des Mainboards, je Gerät verschieden (an den Pilotgeräten geprüft), ohne Datei und ohne Eingriff ins Einspielen von Updates. Debian 13 (systemd 257) kennt die Option.
+- **Verworfen:** ID beim Installieren erzeugen und bei jedem Update in die neue Systempartition kopieren – eindeutig auch bei Platzhalter-UUIDs, aber mehr Teile im Update. Bleibt der Rückfall, falls Hardware mit doppelten UUIDs kommt (Prüfliste im Image-README).
+- Alte Journal-Ordner löscht `infobildschirme-journal-aufraeumen.service` beim Start (nur Ordner mit 32 Hex-Zeichen, nicht der aktuelle).
+

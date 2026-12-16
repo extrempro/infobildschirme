@@ -17,3 +17,4 @@ enable getty@.service tty9
 enable infobildschirme-bootmenue.service
 enable infobildschirme-gesund.service
 enable infobildschirme-tastatur.service
+enable infobildschirme-journal-aufraeumen.service

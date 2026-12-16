@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.124.0] – 2026-12-16
+
+### Geändert
+
+- **Feste Maschinen-ID je Player:** Sie kommt jetzt aus der Firmware (UUID des Mainboards) statt bei jedem Start neu. Alte Journal-Ordner (einer je bisherigem Start) löscht der Player beim Start.
+
+### Betrieb
+
+- Nur die Player (Image-Update), der Server bleibt unberührt. Nach dem Update wechselt die Maschinen-ID ein letztes Mal; Kopplung und VPN hängen nicht daran.
+- Neue Hardware: vorher prüfen, dass die UUIDs je Gerät verschieden sind (`os-image/README.md`, Abschnitt „Maschinen-ID“).
+
 ## [0.123.1] – 2026-12-16
 
 ### Behoben

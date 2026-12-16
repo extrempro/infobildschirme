@@ -175,6 +175,12 @@ chmod 0600 db.key
 
 **Risiko:** Ohne Microsoft-Schlüssel lädt die Firmware keine von Microsoft signierten Zusatzprogramme (Option-ROMs) mehr, etwa von Grafik- oder Netzwerkkarten. Bei eingebauter Intel-Grafik ist das in der Regel kein Problem, im schlimmsten Fall bleibt das BIOS-Bild dunkel. Deshalb zuerst an **einem** Gerät testen. Zurück: im BIOS die Werkseinstellung der Schlüssel wiederherstellen.
 
+### Maschinen-ID (ab 0.124.0)
+
+Das Image hat keine `/etc/machine-id` (sonst hätten alle Geräte dieselbe). Ab 0.124.0 nimmt systemd die ID aus der Firmware (`systemd.machine_id=firmware` in der Kernel-Kommandozeile, also die UUID des Mainboards): je Gerät verschieden, fest über Neustarts und Image-Updates. Vorher war sie je Start neu – das Journal legte je Start einen Ordner an (`infobildschirme-journal-aufraeumen.service` löscht die Ordner alter IDs beim Start), und beim DHCP meldet sich der Player deshalb mit der MAC (`ClientIdentifier=mac`, 0.123.0).
+
+**Prüfliste für neue Hardware:** `sudo cat /sys/class/dmi/id/product_uuid` an zwei Geräten derselben Serie vergleichen. Gleiche oder Platzhalter-UUIDs (z. B. `03000200-0400-0500-0006-000700080009`) gäben allen Geräten dieselbe Maschinen-ID – dann vor dem Einsatz melden.
+
 ### Datenpartition verschlüsseln (Stufe 3b, ab 0.123.0)
 
 `/var` (Kopplung, Geräteschlüssel, VPN-Identität, Medien) liegt verschlüsselt mit LUKS2 auf der SSD. Den Schlüssel hält der TPM 2.0 und gibt ihn nur frei, wenn Secure Boot mit unseren Schlüsseln an ist (PCR 7). Ein BIOS-Update ändert daran nichts; der Schlüssel hängt nicht an der Firmware-Version (Entscheidung 12/2026). Kein Wiederherstellungsschlüssel: Auf `/var` liegt nichts, das der Player nicht neu holen kann.
@@ -261,10 +267,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.123.1 --installer
+os-image/build-im-container.sh 0.124.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.123.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.124.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -368,5 +374,4 @@ Debian 13 liefert `cage` 0.2.0 (mit wlroots 0.18). Für den Kiosk wird nur gebra
 ## Offen
 
 - **TPM:** Der Geräteschlüssel liegt als Datei in `/var/lib/infobildschirme/schluessel` (Modus 0600, eigenes Konto). Die TPM-Anbindung folgt mit echter Hardware; die Schnittstelle steht (`agent/internal/keystore`).
-- Gleiche Maschinen-ID auf allen Geräten vermeiden: Das Image wird ohne `/etc/machine-id` ausgeliefert; bei schreibgeschützter Wurzel vergibt systemd sie je Start neu. Folgen: Das Journal legt je Start einen eigenen Ordner an. Beim DHCP meldet sich der Player ab 0.123.0 mit der MAC (`ClientIdentifier=mac`), sonst bekäme er je Start eine neue Adresse. Eine feste Kennung auf der Datenpartition ist noch offen.
 - Verschlüsselte Datenpartition: noch nicht an echter Hardware geprüft (Prüfliste unten im Abschnitt Verschlüsselung).
