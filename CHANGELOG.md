@@ -41,6 +41,11 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 - Menü: „Datenquelle“ heißt jetzt „Datenquellen“; der Spielplan ist von dort erreichbar.
 
+### Betrieb
+
+- **Compose-Datei geändert:** Der Worker bindet `deploy/secrets/datenquellen/` nach `/run/datenquellen` ein (Variable `DATENQUELLEN_SECRETS`). `git pull` im Ordner, dann `./secrets-erzeugen.sh` (legt den Ordner an), dann `docker compose up -d` – siehe `deploy/README.md`, „Aktualisieren“.
+- Tokens als Datei in diesen Ordner, lesbar für den Benutzer des Workers (`node`).
+
 ## [0.111.0] – 2026-12-15
 
 ### Neu
