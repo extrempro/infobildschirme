@@ -157,7 +157,7 @@ export function secureBootZeile(s: 'an' | 'aus' | 'setup' | null | undefined): {
     };
   }
   if (s === 'aus') return { k, v: 'Aus', m: 'im BIOS einschalten (Handbuch: Einstieg 3)', ton: '' };
-  return { k, v: 'noch nicht gemeldet', m: 'meldet der Agent ab 0.106.0', ton: 'fehlt' };
+  return { k, v: 'noch nicht gemeldet', m: 'meldet der Agent ab 0.116.1', ton: 'fehlt' };
 }
 
 /** Rows „Modell“ and „Ausstattung“ of the diagnosis (System › Gerät, agent 0.107.0). */

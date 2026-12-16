@@ -203,7 +203,7 @@ func Smart(raw []byte) *SSD {
 
 // UEFI variables of the global namespace (SecureBoot, SetupMode): 4 bytes attributes, then
 // one byte value; readable for everybody.
-const efiGlobal = "8be4df61-93ca-11d0-aa0d-00a0c90f8a6e"
+const efiGlobal = "8be4df61-93ca-11d2-aa0d-00e098032b8c"
 
 func (r Reader) efiByte(name string) (byte, bool) {
 	raw, err := os.ReadFile(filepath.Join(r.SysRoot, "firmware/efi/efivars", name+"-"+efiGlobal))

@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.116.1] – 2026-12-16
+
+### Behoben
+
+- **Secure Boot in Diagnose und Notfall-Konsole:** Der Agent las die UEFI-Variablen unter einer falschen Kennung und meldete deshalb nie, ob Secure Boot an ist. Die Diagnose zeigte „noch nicht gemeldet“, auch bei eingeschaltetem Secure Boot.
+
+### Betrieb
+
+- Die Anzeige kommt erst mit dem Player-Image 0.116.1: Image bauen, unter Verwaltung › Updates hochladen und freigeben. Am Server ist nichts von Hand zu tun.
+
 ## [0.116.0] – 2026-12-16
 
 ### Neu
