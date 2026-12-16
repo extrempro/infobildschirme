@@ -140,8 +140,8 @@ const zabbix: Holer = async (_url, o) => {
   const result = {
     'apiinfo.version': '8.0.0',
     'host.get': '7',
-    'problem.get': [{ severity: '3' }],
-    'trigger.get': [],
+    'problem.get': [{ objectid: '1', severity: '3', name: 'Problem A', clock: '1800000000' }],
+    'trigger.get': [{ triggerid: '1', hosts: [{ name: 'Server A' }] }],
     'item.get': [
       {
         itemid: '101',
@@ -236,7 +236,14 @@ describe('Datenquellen', () => {
       version: '8.0.0',
       hosts: 7,
       probleme: [0, 0, 0, 1, 0, 0],
-      top: [],
+      top: [
+        {
+          name: 'Problem A',
+          host: 'Server A',
+          schweregrad: 3,
+          seit: new Date(1800000000_000).toISOString(),
+        },
+      ],
     });
     expect(jetzt.letzter_fehler).toBeNull();
     // wrong token: own message, state stays

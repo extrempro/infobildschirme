@@ -279,9 +279,9 @@ describe('Zabbix-Netz: WLAN', () => {
       ...ap('10', 2, 'AP 2', 1, 0),
       ...ap('10', 3, 'AP 3', 3),
       ...ap('10', 4, 'AP 4', null),
-      // the same AP seen by a second controller: online there
-      ...ap('11', 1, 'AP 2', 4, 5),
-      ...ap('20', 1, 'AP 9', 1),
+      // the same AP (same index = serial) seen by a second controller: online there
+      ...ap('11', 2, 'AP 2', 4, 5),
+      ...ap('20', 9, 'AP 9', 1),
       // without the name tag no AP
       item('20', 'wc.conn.status[fgWcWtpSessionConnectionState.7]', 2),
     ];
@@ -346,6 +346,40 @@ describe('Zabbix-Netz: WLAN', () => {
     expect(w.online).toBe(2);
     expect(w.geraete).toBe(60);
     expect(w.unten).toEqual([{ name: 'AP-11', standort: 'Standort A', grund: 'unten' }]);
+  });
+
+  it('gleiche AP-Namen an verschiedenen Standorten bleiben getrennt (0.123.1)', () => {
+    const oid = (s: string) => `1.${s.length}.${[...s].map((c) => c.charCodeAt(0)).join('.')}`;
+    const ap = (hostid: string, serie: string, name: string, zustand: number, geraete: number) => [
+      item(hostid, `wc.conn.status[fgWcWtpSessionConnectionState.${oid(serie)}]`, zustand, {
+        'access-point': name,
+      }),
+      item(hostid, `wc.clients.num[fgWcWtpSessionWtpStationCount.${oid(serie)}]`, geraete, {
+        'access-point': name,
+      }),
+    ];
+    const w = wlanBauen(
+      [
+        ...ap('10', 'SERIE-A1', 'AP01', 2, 4),
+        ...ap('10', 'SERIE-A2', 'AP02', 2, 6),
+        // HA member of site A: the same APs, counted once
+        ...ap('11', 'SERIE-A1', 'AP01', 2, 4),
+        ...ap('20', 'SERIE-B1', 'AP01', 2, 3),
+        ...ap('20', 'SERIE-B2', 'AP02', 1, 0),
+      ],
+      new Map([
+        ['10', 'Standort A'],
+        ['11', 'Standort A'],
+        ['20', 'Standort B'],
+      ]),
+    );
+    expect(w.gesamt).toBe(4);
+    expect(w.online).toBe(3);
+    expect(w.standorte.map((s) => [s.name, s.online, s.gesamt, s.geraete])).toEqual([
+      ['Standort A', 2, 2, 10],
+      ['Standort B', 1, 2, 3],
+    ]);
+    expect(w.unten).toEqual([{ name: 'AP02', standort: 'Standort B', grund: 'unten' }]);
   });
 
   it('ohne Access Points leer', async () => {

@@ -1097,3 +1097,8 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Kein Wiederherstellungsschlüssel**, keine Anzeige in der Geräte-Info (Sicherheitsstand nur in Diagnose und Notfall-Konsole).
 - **DHCP mit MAC** (`ClientIdentifier=mac`): Die Vorgabe von systemd-networkd (DUID aus der Maschinen-ID) wechselt je Start, weil die Wurzel schreibgeschützt ist und keine feste Maschinen-ID hat – der DHCP-Server vergab je Start eine neue Adresse.
 
+## 2026-12 – Zabbix: Access Points über die Seriennummer, Probleme wie in der Oberfläche (0.123.1)
+
+- **Access Points:** Ein Access Point ist derselbe, wenn der SNMP-Index gleich ist (die Seriennummer als OID-Zeichenkette), nicht der Name. Standorte benennen ihre Access Points oft gleich; das Zusammenlegen über den Namen setzte alle gleich benannten an einen Standort.
+- **Probleme:** Zahl und Liste aus `problem.get` (ohne unterdrückte), gefiltert auf Trigger, die `trigger.get` mit `monitored` liefert – so zählt die Folie, was die Zabbix-Oberfläche zeigt. Vorher Zahl aus `problem.get` und Liste aus `trigger.get`; ein Problem eines deaktivierten Triggers blieb in der Zahl.
+

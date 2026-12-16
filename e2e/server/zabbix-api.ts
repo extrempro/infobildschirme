@@ -7,21 +7,14 @@ export const ZABBIX_TOKEN = 'e2e-zabbix-token';
 const ANTWORTEN: Record<string, unknown> = {
   'apiinfo.version': '8.0.0',
   'host.get': '3',
-  'problem.get': [{ severity: '4' }, { severity: '2' }],
-  // the worst problems with their host (0.113.0)
+  // open problems; the host comes from the trigger (0.123.1: only monitored triggers count)
+  'problem.get': [
+    { objectid: '1', severity: '4', name: 'Speicher fast voll', clock: '1800000000' },
+    { objectid: '2', severity: '2', name: 'Zeit weicht ab', clock: '1800000600' },
+  ],
   'trigger.get': [
-    {
-      description: 'Speicher fast voll',
-      priority: '4',
-      lastchange: '1800000000',
-      hosts: [{ name: 'Server A' }],
-    },
-    {
-      description: 'Zeit weicht ab',
-      priority: '2',
-      lastchange: '1800000600',
-      hosts: [{ name: 'Server B' }],
-    },
+    { triggerid: '1', hosts: [{ name: 'Server A' }] },
+    { triggerid: '2', hosts: [{ name: 'Server B' }] },
   ],
 };
 

@@ -48,16 +48,25 @@ describe('Zabbix-API', () => {
         {
           'apiinfo.version': { result: '8.0.1' },
           'host.get': { result: '42' },
-          'problem.get': { result: [{ severity: '5' }, { severity: '2' }, { severity: '2' }] },
-          'trigger.get': {
+          'problem.get': {
             result: [
               {
-                description: 'Platte\u0007 fast voll',
-                priority: '5',
-                lastchange: '1797000000',
-                hosts: [{ name: 'Server A' }],
+                objectid: '11',
+                severity: '5',
+                name: 'Platte\u0007 fast voll',
+                clock: '1797000000',
               },
-              { priority: '9', lastchange: 'x' },
+              { objectid: '12', severity: '2', name: 'Last hoch', clock: '1797000100' },
+              { objectid: '12', severity: '2', name: 'Last hoch', clock: '1797000200' },
+              // trigger disabled or host not monitored: the web interface hides it
+              { objectid: '13', severity: '4', name: 'Gelöst, Trigger aus', clock: '1797000300' },
+              { objectid: 'x', severity: '5' },
+            ],
+          },
+          'trigger.get': {
+            result: [
+              { triggerid: '11', hosts: [{ name: 'Server A' }] },
+              { triggerid: '12', hosts: [{ name: 'Server B' }] },
             ],
           },
         },
@@ -75,7 +84,18 @@ describe('Zabbix-API', () => {
           schweregrad: 5,
           seit: new Date(1797000000_000).toISOString(),
         },
-        { name: 'Problem', host: '', schweregrad: 5, seit: new Date(0).toISOString() },
+        {
+          name: 'Last hoch',
+          host: 'Server B',
+          schweregrad: 2,
+          seit: new Date(1797000200_000).toISOString(),
+        },
+        {
+          name: 'Last hoch',
+          host: 'Server B',
+          schweregrad: 2,
+          seit: new Date(1797000100_000).toISOString(),
+        },
       ],
     });
     expect(gesehen).toEqual([

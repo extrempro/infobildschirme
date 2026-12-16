@@ -26,6 +26,7 @@ Im Bereich der Playlist gibt es eine Zabbix-Datenquelle. Die IT legt sie unter V
 - Die Zahl der überwachten Hosts.
 - Die wichtigsten offenen Probleme mit Schweregrad, Host und Dauer, z. B. `seit 3 Std. 10 Min.` – im Querformat 4, im Hochformat 6. Was nicht passt, steht als „und … weitere Probleme“ darunter.
 - Ohne offene Probleme: „Keine offenen Probleme.“
+- Gezählt wird, was auch Zabbix unter „Probleme“ zeigt: keine unterdrückten Probleme (Wartung) und keine Probleme von deaktivierten Triggern, Items oder Hosts.
 
 ## Zabbix-Statistik
 
@@ -120,7 +121,7 @@ Auf der Folie:
 - **Auffällig** nennt je Standort das Wichtigste, weitere als „+… weitere“: ein Access Point ist **unten**, **lädt Firmware**, oder CPU bzw. Speicher eines Access Points stehen bei 80 % und mehr („hoch“) oder 90 % und mehr („kritisch“), z. B. `AP 3.07 CPU 92 % · kritisch`. Ohne Auffälliges steht „–“.
 - Standorte mit Auffälligem stehen oben. Im Querformat passen 7 Standorte auf die Folie, im Hochformat 12; im Hochformat steht „Auffällig“ in einer eigenen Zeile unter den Zahlen.
 
-Meldet ein Access Point an zwei Firewalls (z. B. im HA-Cluster), zählt er einmal – mit dem besseren Zustand. Hat eine Firewall keine aktuellen Werte, zählen ihre Access Points als „ohne Daten“, nicht als unten.
+Meldet ein Access Point an zwei Firewalls (z. B. im HA-Cluster), zählt er einmal – mit dem besseren Zustand. Erkannt wird er an seiner Seriennummer, nicht am Namen: Heißen Access Points an verschiedenen Standorten gleich (z. B. `AP01`), zählen sie getrennt, jeder an seinem Standort. Hat eine Firewall keine aktuellen Werte, zählen ihre Access Points als „ohne Daten“, nicht als unten.
 
 ## Zabbix-Standorte
 
