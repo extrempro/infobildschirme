@@ -25,6 +25,7 @@ import {
   firewallsHolen,
   gruppenBauen,
   gruppenHolen,
+  standorteHolenAlle,
   wanHolen,
   wlanHolen,
 } from './zabbix/netz.ts';
@@ -302,6 +303,9 @@ export async function datenquellenAbrufen(
           stand.gruppen = gruppenBauen(await gruppenHolen(zugang, o.holer), status);
         }
       }
+      if (ansichten.has('standorte')) {
+        stand.standorte = await standorteHolenAlle(zugang, { holer: o.holer });
+      }
       // bottlenecks once per choice of groups the slides make ('' = all hosts)
       if (ansichten.has('engpaesse')) {
         const wahlen = await pool.query<{ gruppen: string[] | null }>(
@@ -368,6 +372,7 @@ async function katalogSpeichern(
   const items = await katalogHolen(zugang, holer);
   const hosts = await hostsHolen(zugang, holer);
   const gruppen = await gruppenHolen(zugang, holer);
+  const { tunnel } = await standorteHolenAlle(zugang, { holer });
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
@@ -399,6 +404,21 @@ async function katalogSpeichern(
           d.id,
           d.bereich_id,
           JSON.stringify(gruppen.map(({ groupid, name }) => ({ groupid, name }))),
+        ],
+      );
+    }
+    await c.query('DELETE FROM datenquellen_tunnel WHERE datenquelle_id = $1', [d.id]);
+    if (tunnel.length > 0) {
+      await c.query(
+        `INSERT INTO datenquellen_tunnel (datenquelle_id, bereich_id, firewall, tunnel, standort)
+         SELECT $1, $2, x.firewall, x.tunnel, x.standort
+           FROM jsonb_to_recordset($3::jsonb) AS x(firewall text, tunnel text, standort text)`,
+        [
+          d.id,
+          d.bereich_id,
+          JSON.stringify(
+            tunnel.map(({ firewall, tunnel, standort }) => ({ firewall, tunnel, standort })),
+          ),
         ],
       );
     }
@@ -461,6 +481,19 @@ export async function katalogGruppen(
 ): Promise<{ groupid: string; name: string }[]> {
   const { rows } = await c.query<{ groupid: string; name: string }>(
     `SELECT groupid, name FROM datenquellen_gruppen WHERE datenquelle_id = $1 ORDER BY name LIMIT 2000`,
+    [quelle],
+  );
+  return rows;
+}
+
+/** VPN tunnels of a source for the manual assignment on „Standort-Verbindungen“ (catalog). */
+export async function katalogTunnel(
+  c: PoolClient,
+  quelle: string,
+): Promise<{ firewall: string; tunnel: string; standort: string | null }[]> {
+  const { rows } = await c.query<{ firewall: string; tunnel: string; standort: string | null }>(
+    `SELECT firewall, tunnel, standort FROM datenquellen_tunnel WHERE datenquelle_id = $1
+      ORDER BY firewall, tunnel LIMIT 2000`,
     [quelle],
   );
   return rows;

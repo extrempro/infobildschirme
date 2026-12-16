@@ -32,6 +32,8 @@ import {
   KARTE_NAME_MAX,
   ZABBIX_GRUPPEN_MAX,
   ZABBIX_ITEMS_MAX,
+  ZABBIX_ZUORDNUNG_MAX,
+  zuordnungSchema,
   ZABBIX_ZEITRAEUME,
   type ZabbixFolie,
   type ZabbixKarte,
@@ -958,7 +960,7 @@ function vorlageFolie(
 /** View of a Zabbix slide; a „Statistik“ without valid items falls back to the overview. */
 function zabbixAnsicht(
   e: Record<string, unknown>,
-): Pick<ZabbixFolie, 'ansicht' | 'items' | 'zeitraum' | 'gruppen'> {
+): Pick<ZabbixFolie, 'ansicht' | 'items' | 'zeitraum' | 'gruppen' | 'zuordnung'> {
   const items = Array.isArray(e.items)
     ? [
         ...new Set(
@@ -971,6 +973,14 @@ function zabbixAnsicht(
     : '24h';
   if (e.ansicht === 'wan' || e.ansicht === 'firewalls' || e.ansicht === 'wlan') {
     return { ansicht: e.ansicht };
+  }
+  if (e.ansicht === 'standorte') {
+    const l = Array.isArray(e.zuordnung)
+      ? e.zuordnung
+          .flatMap((x) => zuordnungSchema.safeParse(x).data ?? [])
+          .slice(0, ZABBIX_ZUORDNUNG_MAX)
+      : [];
+    return l.length ? { ansicht: 'standorte', zuordnung: l } : { ansicht: 'standorte' };
   }
   if (e.ansicht === 'gruppen' || e.ansicht === 'engpaesse') {
     const gruppen = Array.isArray(e.gruppen)

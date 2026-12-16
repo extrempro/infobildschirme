@@ -627,3 +627,56 @@ export async function engpaesseHolen(
     ),
   };
 }
+
+// ---------- Standort-Verbindungen (0.120.0) ----------
+
+export const TUNNEL_SCHLUESSEL = ['vpn.tunnel.status[fgVpnTunEntStatus'];
+export const TUNNEL_MAX = 2000;
+
+export interface StandorteStand {
+  tunnel: { firewall: string; standort: string | null; tunnel: string; oben: boolean | null }[];
+  orte: string[];
+}
+
+/** VPN tunnels of all firewalls with their state; sites from the host tag of the firewalls. */
+export function standorteBauen(
+  items: NetzItem[],
+  standorte: Map<string, string | null>,
+): StandorteStand {
+  const gesehen = new Set<string>();
+  const tunnel: StandorteStand['tunnel'] = [];
+  for (const i of items) {
+    const name = i.tags.tunnel;
+    if (!name || !i.key.startsWith('vpn.tunnel.status[')) continue;
+    const k = `${i.host}|${name}`;
+    if (gesehen.has(k)) continue;
+    gesehen.add(k);
+    tunnel.push({
+      firewall: i.host,
+      standort: standorte.get(i.hostid) ?? null,
+      tunnel: name,
+      oben: i.wert === null ? null : i.wert === 2,
+    });
+  }
+  const orte = [...new Set([...standorte.values()].filter((s): s is string => !!s))].sort((a, b) =>
+    a.localeCompare(b, 'de'),
+  );
+  return {
+    tunnel: tunnel
+      .sort(
+        (a, b) =>
+          a.firewall.localeCompare(b.firewall, 'de') || a.tunnel.localeCompare(b.tunnel, 'de'),
+      )
+      .slice(0, TUNNEL_MAX),
+    orte: orte.slice(0, 200),
+  };
+}
+
+export async function standorteHolenAlle(
+  z: ZabbixZugang,
+  o: { holer?: Holer; jetzt?: number } = {},
+): Promise<StandorteStand> {
+  const items = await itemsHolen(z, TUNNEL_SCHLUESSEL, o);
+  const hosts = [...new Set(items.map((i) => i.hostid))];
+  return standorteBauen(items, await standorteHolen(z, hosts, o.holer));
+}

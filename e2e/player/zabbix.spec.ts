@@ -592,3 +592,65 @@ test.describe('Zabbix-Host-Gruppen und -Engpässe', () => {
     await page.screenshot({ path: `test-results/zabbix-engpaesse-${ausrichtung}.png` });
   });
 });
+
+test.describe('Zabbix-Standorte', () => {
+  let ausrichtung: Ausrichtung;
+  test.beforeEach(({ page: _page }, info) => {
+    ausrichtung = info.project.name as Ausrichtung;
+  });
+
+  test('Verbindungen je Paar, Ausfälle zuerst, Zustand als Wort, nichts ragt heraus', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [
+      {
+        ...folie,
+        ansicht: 'standorte',
+        zuordnung: [{ firewall: 'FW B', tunnel: 'tunnel-x', ziel: 'Standort C' }],
+      },
+    ];
+    const t = (firewall: string, standort: string, tunnel: string, oben: boolean | null) => ({
+      firewall,
+      standort,
+      tunnel,
+      oben,
+    });
+    const d = live(um('09:59'));
+    d.quellen[QUELLE]!.stand!.standorte = {
+      orte: ['Standort A', 'Standort B', 'Standort C', 'Standort D'],
+      tunnel: [
+        t('FW A', 'Standort A', 'zu-standort-b', true),
+        t('FW B', 'Standort B', 'zu-standort-a', false),
+        t('FW A', 'Standort A', 'zu-standort-c', false),
+        t('FW B', 'Standort B', 'tunnel-x', true),
+        t('FW D', 'Standort D', 'zu-standort-a', true),
+        t('FW D', 'Standort D', 'zu-standort-b', null),
+      ],
+    };
+    await page.route('**/api/live', (route) => route.fulfill({ json: d }));
+    z.manifest = m;
+    await page.clock.install({ time: um('10:00') });
+    await page.goto('/');
+    const s = page.getByTestId('zabbix-standorte');
+    await expect(s.getByRole('heading', { name: 'Standort-Verbindungen', level: 2 })).toBeVisible();
+    const r = page.getByTestId('verbindung-zeile');
+    await expect(r).toHaveCount(5);
+    await expect(r.nth(0)).toContainText('Standort A ↔ Standort C');
+    await expect(r.nth(0)).toContainText('Unten');
+    await expect(r.nth(1)).toContainText('Eingeschränkt');
+    await expect(r.nth(2)).toContainText('Keine Daten');
+    await expect(page.getByTestId('standorte-zusammenfassung')).toHaveText(
+      '5 Verbindungen · 1 unten · 1 eingeschränkt',
+    );
+    const v = page.viewportSize()!;
+    for (const e of await r.all()) {
+      const b = (await e.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(v.width);
+      expect(b.y + b.height).toBeLessThanOrEqual(v.height);
+    }
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/zabbix-standorte-${ausrichtung}.png` });
+  });
+});

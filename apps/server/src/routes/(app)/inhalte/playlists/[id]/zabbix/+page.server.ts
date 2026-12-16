@@ -6,6 +6,7 @@ import {
   kartenHosts,
   katalogGruppen,
   katalogHosts,
+  katalogTunnel,
   katalogItems,
   zabbixQuellen,
 } from '#lib/server/datenquellen.ts';
@@ -63,6 +64,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       hosts: quelle ? await katalogHosts(c, quelle) : [],
       kartenHosts: quelle ? await kartenHosts(c, quelle) : [],
       gruppen: quelle ? await katalogGruppen(c, quelle) : [],
+      tunnel: quelle ? await katalogTunnel(c, quelle) : [],
       bilder: p
         ? (
             await c.query<{ id: string; name: string; quer: boolean; hoch: boolean }>(
@@ -100,6 +102,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     itemsMax: ZABBIX_ITEMS_MAX,
     kartenHosts: d.kartenHosts,
     gruppen: d.gruppen,
+    tunnel: d.tunnel,
     gruppenMax: ZABBIX_GRUPPEN_MAX,
     bilder: d.bilder,
     knotenMax: KARTE_KNOTEN_MAX,
@@ -115,6 +118,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       zeitraum: d.f?.zeitraum ?? '24h',
       items: gewaehlt,
       gruppen: d.f?.gruppen ?? [],
+      zuordnung: d.f?.zuordnung ?? [],
     },
   };
 };

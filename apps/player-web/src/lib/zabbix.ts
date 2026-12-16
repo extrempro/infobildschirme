@@ -3,6 +3,7 @@ import {
   LIVE_ALT_MS,
   ZABBIX_SCHWEREGRADE,
   engpassSchluessel,
+  tunnelZiel,
   ZABBIX_ZEITRAUM_TEXT,
   type Live,
   type ZabbixFolie,
@@ -836,6 +837,128 @@ export function engpaesseDaten(
     titel: folie.titel ?? 'Engpässe',
     spalten,
     stand: stand && e ? uhrzeit(stand, zone) : null,
+    hinweis,
+  };
+}
+
+// ---------- „Standort-Verbindungen“ (0.120.0) ----------
+
+export const STANDORTE_ZEILEN = { quer: 12, hoch: 16 } as const;
+
+export type VerbindungZustand = 'unten' | 'eingeschraenkt' | 'unbekannt' | 'oben';
+
+export interface VerbindungZeile {
+  name: string;
+  zustand: VerbindungZustand;
+  wort: string;
+  zahl: string;
+}
+
+export interface StandorteDaten {
+  titel: string;
+  zeilen: VerbindungZeile[];
+  weitere: number;
+  zusammenfassung: string;
+  stand: string | null;
+  hinweis: string | null;
+}
+
+const VERBINDUNG_RANG: Record<VerbindungZustand, number> = {
+  unten: 0,
+  eingeschraenkt: 1,
+  unbekannt: 2,
+  oben: 3,
+};
+
+/**
+ * Pairs of sites from the tunnels of all firewalls: the target of a tunnel from the slide's
+ * manual assignment, otherwise from its name. Both ends of a connection fall into one pair.
+ */
+export function standorteDaten(
+  folie: ZabbixFolie,
+  live: Live | null,
+  hoch: boolean,
+  zone: string,
+  jetzt: number,
+): StandorteDaten {
+  const q = live?.quellen[folie.quelle];
+  const st = q?.stand?.standorte;
+  const stand = q?.stand_am ? new Date(q.stand_am) : null;
+  const vonHand = new Map(
+    (folie.zuordnung ?? []).map((z) => [`${z.firewall}|${z.tunnel}`, z.ziel]),
+  );
+  const paare = new Map<string, (boolean | null)[]>();
+  let ohne = 0;
+  for (const t of st?.tunnel ?? []) {
+    const k = `${t.firewall}|${t.tunnel}`;
+    if (vonHand.has(k) && vonHand.get(k) === null) continue;
+    const ziel = vonHand.get(k) ?? tunnelZiel(t.tunnel, st!.orte, t.standort);
+    if (!t.standort || !ziel || ziel === t.standort) {
+      ohne++;
+      continue;
+    }
+    const name = [t.standort, ziel].sort((a, b) => a.localeCompare(b, 'de')).join(' ↔ ');
+    paare.set(name, [...(paare.get(name) ?? []), t.oben]);
+  }
+  const zeilen = [...paare].map(([name, l]): VerbindungZeile => {
+    const oben = l.filter((x) => x === true).length;
+    const unten = l.filter((x) => x === false).length;
+    const unbekannt = l.length - oben - unten;
+    const zustand: VerbindungZustand =
+      unten > 0 && oben === 0 && unbekannt === 0
+        ? 'unten'
+        : unten > 0
+          ? 'eingeschraenkt'
+          : unbekannt > 0
+            ? 'unbekannt'
+            : 'oben';
+    return {
+      name,
+      zustand,
+      wort: {
+        unten: 'Unten',
+        eingeschraenkt: 'Eingeschränkt',
+        unbekannt: 'Keine Daten',
+        oben: 'Oben',
+      }[zustand],
+      zahl:
+        unbekannt === l.length
+          ? `${l.length} Tunnel ohne Daten`
+          : `${oben} von ${l.length} ${l.length === 1 ? 'Tunnel' : 'Tunneln'} oben` +
+            (unbekannt > 0 ? ` · ${unbekannt} ohne Daten` : ''),
+    };
+  });
+  zeilen.sort(
+    (a, b) =>
+      VERBINDUNG_RANG[a.zustand] - VERBINDUNG_RANG[b.zustand] || a.name.localeCompare(b.name, 'de'),
+  );
+  const n = STANDORTE_ZEILEN[hoch ? 'hoch' : 'quer'];
+  let hinweis: string | null = null;
+  if (!st || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
+  else if (st.tunnel.length === 0) hinweis = 'Zabbix meldet keine VPN-Tunnel.';
+  else if (zeilen.length === 0) {
+    hinweis =
+      'Keinem Tunnel ist ein Standort zugeordnet. Prüfe die Zuordnung der Folie und das Host-Tag „standort“ der Firewalls.';
+  } else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
+    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+  }
+  const zahl = (z: VerbindungZustand) => zeilen.filter((x) => x.zustand === z).length;
+  const teile =
+    zeilen.length > 0
+      ? [
+          `${zeilen.length} ${zeilen.length === 1 ? 'Verbindung' : 'Verbindungen'}`,
+          ...(zahl('unten') ? [`${zahl('unten')} unten`] : []),
+          ...(zahl('eingeschraenkt') ? [`${zahl('eingeschraenkt')} eingeschränkt`] : []),
+          ...(zahl('unten') + zahl('eingeschraenkt') === 0 ? ['keine Ausfälle'] : []),
+          ...(ohne ? [`${ohne} Tunnel ohne Zuordnung`] : []),
+        ]
+      : [];
+  return {
+    titel: folie.titel ?? 'Standort-Verbindungen',
+    zeilen: zeilen.slice(0, n),
+    weitere: Math.max(0, zeilen.length - n),
+    zusammenfassung: teile.join(' · '),
+    stand: stand && st ? uhrzeit(stand, zone) : null,
     hinweis,
   };
 }

@@ -10,6 +10,7 @@ import {
   type StandardEintrag,
   type Wochentag,
 } from '@infobildschirme/schedule';
+import { zuordnungSchema, type Zuordnung } from '@infobildschirme/manifest';
 import type { PoolClient } from 'pg';
 import { tageText } from '../inhalte-text.ts';
 import { writeAudit } from './audit.ts';
@@ -884,7 +885,12 @@ async function quellePruefen(
     }
     await c.query('SELECT datenquelle_abruf_anfordern()');
   }
-  if (e.ansicht === 'wan' || e.ansicht === 'firewalls' || e.ansicht === 'wlan') {
+  if (
+    e.ansicht === 'wan' ||
+    e.ansicht === 'firewalls' ||
+    e.ansicht === 'wlan' ||
+    e.ansicht === 'standorte'
+  ) {
     // the network data comes with the next fetch
     await c.query('SELECT datenquelle_abruf_anfordern()');
   }
@@ -920,6 +926,7 @@ export async function getZabbixFolie(
   zeitraum: string;
   karte: KarteEinstellungen | null;
   gruppen: string[];
+  zuordnung: Zuordnung[];
 } | null> {
   const r = await c.query<{
     quelle: string;
@@ -929,12 +936,14 @@ export async function getZabbixFolie(
     zeitraum: string | null;
     karte: unknown;
     gruppen: string[] | null;
+    zuordnung: unknown;
   }>(
     `SELECT f.datenquelle_id AS quelle, f.einstellungen ->> 'titel' AS titel,
             f.einstellungen ->> 'ansicht' AS ansicht, f.einstellungen -> 'karte' AS karte,
             ARRAY(SELECT jsonb_array_elements_text(coalesce(f.einstellungen -> 'items', '[]'::jsonb))) AS items,
             f.einstellungen ->> 'zeitraum' AS zeitraum,
-            ARRAY(SELECT jsonb_array_elements_text(coalesce(f.einstellungen -> 'gruppen', '[]'::jsonb))) AS gruppen
+            ARRAY(SELECT jsonb_array_elements_text(coalesce(f.einstellungen -> 'gruppen', '[]'::jsonb))) AS gruppen,
+            f.einstellungen -> 'zuordnung' AS zuordnung
        FROM folien f
        JOIN playlist_folien pf ON pf.folie_id = f.id AND pf.playlist_id = $1
       WHERE f.id = $2 AND f.art = 'vorlage' AND f.vorlage = 'zabbix'`,
@@ -951,6 +960,9 @@ export async function getZabbixFolie(
         zeitraum: z.zeitraum ?? '24h',
         karte: z.ansicht === 'karte' ? (karteSchema.safeParse(z.karte).data ?? null) : null,
         gruppen: z.gruppen ?? [],
+        zuordnung: Array.isArray(z.zuordnung)
+          ? z.zuordnung.flatMap((x) => zuordnungSchema.safeParse(x).data ?? [])
+          : [],
       }
     : null;
 }

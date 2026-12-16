@@ -9,6 +9,7 @@ import {
   firewallsHolen,
   itemsHolen,
   NETZ_ALT_S,
+  standorteBauen,
   wanBauen,
   wanHolen,
   wlanBauen,
@@ -390,5 +391,33 @@ describe('Zabbix-Netz: Host-Gruppen und Engpässe', () => {
     });
     expect(engpassSchluessel(['7', '3', '7'])).toBe('3,7');
     expect(engpassSchluessel(undefined)).toBe('');
+  });
+});
+
+describe('Zabbix-Netz: Standort-Verbindungen', () => {
+  it('Tunnel je Firewall mit Zustand, Standort aus dem Host-Tag, doppelte einmal', () => {
+    const t = (hostid: string, nr: number, name: string, wert: number | null) =>
+      item(hostid, `vpn.tunnel.status[fgVpnTunEntStatus.${nr}]`, wert, { tunnel: name });
+    const s = standorteBauen(
+      [
+        t('10', 1, 'zu-standort-b', 2),
+        t('10', 2, 'zu-standort-c', 1),
+        t('10', 2, 'zu-standort-c', 1),
+        t('20', 1, 'zu-standort-a', null),
+        item('20', 'vpn.tunnel.status[fgVpnTunEntStatus.9]', 2),
+      ],
+      new Map([
+        ['10', 'Standort A'],
+        ['20', 'Standort B'],
+      ]),
+    );
+    expect(s).toEqual({
+      tunnel: [
+        { firewall: 'Firewall 10', standort: 'Standort A', tunnel: 'zu-standort-b', oben: true },
+        { firewall: 'Firewall 10', standort: 'Standort A', tunnel: 'zu-standort-c', oben: false },
+        { firewall: 'Firewall 20', standort: 'Standort B', tunnel: 'zu-standort-a', oben: null },
+      ],
+      orte: ['Standort A', 'Standort B'],
+    });
   });
 });

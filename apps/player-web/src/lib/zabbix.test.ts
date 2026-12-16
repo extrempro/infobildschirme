@@ -7,6 +7,7 @@ import {
   gruppenDaten,
   firewallsDaten,
   laufzeitText,
+  standorteDaten,
   karteDaten,
   statistikDaten,
   wanDaten,
@@ -630,5 +631,85 @@ describe('Zabbix-Host-Gruppen und -Engpässe', () => {
         jetzt,
       ).hinweis,
     ).toBe('Zabbix meldet keine Werte aus den Vorlagen für Linux und Windows.');
+  });
+});
+
+describe('Zabbix-Standorte', () => {
+  const mit = (st: unknown, standAm = new Date(jetzt - 60_000).toISOString()): Live => ({
+    abgerufen_am: new Date(jetzt).toISOString(),
+    quellen: {
+      [quelle]: {
+        name: 'Monitoring A',
+        stand: { version: '8.0.0', hosts: 2, probleme: [0, 0, 0, 0, 0, 0], standorte: st as never },
+        stand_am: standAm,
+        fehler: null,
+      },
+    },
+  });
+  const t = (firewall: string, standort: string | null, tunnel: string, oben: boolean | null) => ({
+    firewall,
+    standort,
+    tunnel,
+    oben,
+  });
+  const st = {
+    orte: ['Standort A', 'Standort B', 'Standort C'],
+    tunnel: [
+      // both ends of A–B, one down
+      t('FW A', 'Standort A', 'zu-standort-b', true),
+      t('FW B', 'Standort B', 'zu-standort-a', false),
+      // A–C both down
+      t('FW A', 'Standort A', 'zu-standort-c-1', false),
+      t('FW C', 'Standort C', 'zu-standort-a', false),
+      // B–C up, the target by hand
+      t('FW B', 'Standort B', 'tunnel-x', true),
+      // dial-up without a site in the name
+      t('FW A', 'Standort A', 'dialup', true),
+    ],
+  };
+  const f: ZabbixFolie = {
+    ...folie,
+    ansicht: 'standorte',
+    zuordnung: [{ firewall: 'FW B', tunnel: 'tunnel-x', ziel: 'Standort C' }],
+  };
+
+  it('Paare aus beiden Enden, Ausfälle zuerst, Zuordnung von Hand', () => {
+    const d = standorteDaten(f, mit(st), false, 'Europe/Berlin', jetzt);
+    expect(d.zeilen.map((z) => [z.name, z.wort, z.zahl])).toEqual([
+      ['Standort A ↔ Standort C', 'Unten', '0 von 2 Tunneln oben'],
+      ['Standort A ↔ Standort B', 'Eingeschränkt', '1 von 2 Tunneln oben'],
+      ['Standort B ↔ Standort C', 'Oben', '1 von 1 Tunnel oben'],
+    ]);
+    expect(d.zusammenfassung).toBe(
+      '3 Verbindungen · 1 unten · 1 eingeschränkt · 1 Tunnel ohne Zuordnung',
+    );
+    expect(d.hinweis).toBeNull();
+  });
+
+  it('„Nicht zeigen“ blendet aus; ohne Zuordnung ein Hinweis', () => {
+    const aus: ZabbixFolie = {
+      ...f,
+      zuordnung: [{ firewall: 'FW A', tunnel: 'dialup', ziel: null }],
+    };
+    expect(standorteDaten(aus, mit(st), false, 'Europe/Berlin', jetzt).zusammenfassung).toBe(
+      '2 Verbindungen · 1 unten · 1 eingeschränkt · 1 Tunnel ohne Zuordnung',
+    );
+    const leer = standorteDaten(
+      { ...folie, ansicht: 'standorte' },
+      mit({ orte: [], tunnel: [t('FW A', null, 'x', true)] }),
+      false,
+      'Europe/Berlin',
+      jetzt,
+    );
+    expect(leer.hinweis).toMatch(/Keinem Tunnel ist ein Standort zugeordnet/);
+    expect(
+      standorteDaten(
+        { ...folie, ansicht: 'standorte' },
+        mit({ orte: [], tunnel: [] }),
+        false,
+        'Europe/Berlin',
+        jetzt,
+      ).hinweis,
+    ).toBe('Zabbix meldet keine VPN-Tunnel.');
   });
 });
