@@ -110,7 +110,12 @@ export const ZABBIX_NAMEN = {
   uebersicht: ZABBIX_VORLAGE,
   statistik: ZABBIX_STATISTIK,
   karte: ZABBIX_KARTE,
+  // network views from „FortiGate by SNMP“ (0.116.0 ff.)
+  wan: 'Zabbix-WAN',
 } as const;
+export type ZabbixAnsicht = keyof typeof ZABBIX_NAMEN;
+/** Views with no settings beyond source and title. */
+export const ZABBIX_EINFACH = ['uebersicht', 'wan'] as const;
 
 const knotenId = z.string().regex(/^k[0-9]{1,4}$/, 'Ungültige Karte.');
 const lage = z.number('Ungültige Karte.').min(0).max(100);
@@ -162,7 +167,7 @@ export const zabbixSchema = z.discriminatedUnion('ansicht', [
   z.object({
     vorlage: z.literal('zabbix'),
     quelle: z.uuid('Wähle eine Datenquelle.'),
-    ansicht: z.literal('uebersicht'),
+    ansicht: z.enum(ZABBIX_EINFACH),
     titel: optionalText(120, 'Der eigene Titel'),
   }),
   z.object({
@@ -208,8 +213,8 @@ export function jsonLesen(wert: FormDataEntryValue | null): unknown {
 
 /** Reads the settings of a Zabbix slide from its form. */
 export function zabbixAusFormular(form: FormData): ZabbixEinstellungen {
-  const a = form.get('ansicht');
-  const ansicht = a === 'statistik' || a === 'karte' ? a : 'uebersicht';
+  const a = String(form.get('ansicht') ?? '');
+  const ansicht: ZabbixAnsicht = a in ZABBIX_NAMEN ? (a as ZabbixAnsicht) : 'uebersicht';
   if (ansicht === 'karte') {
     const karte = jsonLesen(form.get('karte'));
     return zabbixSchema.parse({

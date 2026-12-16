@@ -24,7 +24,12 @@ import {
   updateVorlage,
 } from '#lib/server/inhalte.ts';
 import { clientIp } from '#lib/server/request.ts';
-import { jsonLesen, ZABBIX_NAMEN, zabbixAusFormular } from '#lib/server/vorlagen.ts';
+import {
+  jsonLesen,
+  ZABBIX_NAMEN,
+  zabbixAusFormular,
+  type ZabbixAnsicht,
+} from '#lib/server/vorlagen.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function playlistId(params: { id: string }): string {
@@ -74,8 +79,9 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   if (!d.p) error(404, 'Diese Playlist gibt es nicht.');
   if (folie && !d.f) error(404, 'Diese Folie gibt es nicht.');
   const gesucht = url.searchParams.get('ansicht');
-  const ansicht =
-    d.f?.ansicht ?? (gesucht === 'statistik' || gesucht === 'karte' ? gesucht : 'uebersicht');
+  const ansicht: ZabbixAnsicht =
+    d.f?.ansicht ??
+    (gesucht && gesucht in ZABBIX_NAMEN ? (gesucht as ZabbixAnsicht) : 'uebersicht');
   // chosen values in their order; ones Zabbix no longer has are named, not dropped silently
   const gewaehlt = (d.f?.items ?? []).map(
     (i) => d.gewaehlt.find((g) => g.itemid === i) ?? { itemid: i, host: '', name: '', einheit: '' },

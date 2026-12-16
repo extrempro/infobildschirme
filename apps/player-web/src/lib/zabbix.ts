@@ -317,3 +317,163 @@ export function karteDaten(
     hinweis,
   };
 }
+
+// ---------- „Internet und WAN“ (0.116.0) ----------
+
+/** Above these a health check counts as „Erhöht“ (ms, ms, %). */
+export const WAN_GRENZEN = { latenz: 40, jitter: 10, verlust: 1 } as const;
+
+export type WanZustand = 'gut' | 'erhoeht' | 'aus' | 'unbekannt';
+
+export interface WanLeitungZeile {
+  name: string;
+  zustand: WanZustand;
+  wort: string;
+  ein: string;
+  aus: string;
+  /** Share of the bandwidth 0–100, null when unknown. */
+  einProzent: number | null;
+  ausProzent: number | null;
+}
+
+export interface WanPruefungZeile {
+  name: string;
+  zustand: WanZustand;
+  wort: string;
+  werte: string;
+}
+
+export interface WanGruppe {
+  /** Firewall (with site), only shown when the source has more than one. */
+  name: string | null;
+  leitungen: WanLeitungZeile[];
+  pruefungen: WanPruefungZeile[];
+}
+
+export interface WanDaten {
+  titel: string;
+  gruppen: WanGruppe[];
+  zusammenfassung: string;
+  stand: string | null;
+  hinweis: string | null;
+}
+
+const deZahl = (n: number, stellen = 0) =>
+  new Intl.NumberFormat('de-DE', { maximumFractionDigits: stellen }).format(n);
+
+/** bit/s as „412 Mbit/s“, „1,2 Gbit/s“, „800 kbit/s“. */
+export function bitText(bps: number): string {
+  if (bps >= 1e9) return `${deZahl(bps / 1e9, 1)} Gbit/s`;
+  if (bps >= 1e6) return `${deZahl(bps / 1e6, bps >= 1e8 ? 0 : 1)} Mbit/s`;
+  if (bps >= 1e3) return `${deZahl(bps / 1e3)} kbit/s`;
+  return `${deZahl(bps)} bit/s`;
+}
+
+const anteil = (wert: number | null, bandbreite: number | null) =>
+  wert === null || !bandbreite
+    ? null
+    : Math.min(100, Math.max(0, Math.round((wert / bandbreite) * 100)));
+
+function richtung(wert: number | null, bandbreite: number | null): [string, number | null] {
+  if (wert === null) return ['–', null];
+  const p = anteil(wert, bandbreite);
+  return [p === null ? bitText(wert) : `${bitText(wert)} · ${deZahl(p)} %`, p];
+}
+
+export function wanDaten(
+  folie: ZabbixFolie,
+  live: Live | null,
+  zone: string,
+  jetzt: number,
+): WanDaten {
+  const q = live?.quellen[folie.quelle];
+  const wan = q?.stand?.wan;
+  const mehrere = (wan?.length ?? 0) > 1;
+  let unten = 0;
+  let leitungenGesamt = 0;
+  let erhoeht = 0;
+  const gruppen = (wan ?? []).map((f): WanGruppe => {
+    const leitungen = f.leitungen.map((l): WanLeitungZeile => {
+      leitungenGesamt++;
+      const [ein, einProzent] = richtung(l.ein, l.bandbreite);
+      const [aus, ausProzent] = richtung(l.aus, l.bandbreite);
+      if (l.oben === false) unten++;
+      const zustand: WanZustand = l.oben === null ? 'unbekannt' : l.oben ? 'gut' : 'aus';
+      return {
+        name: l.beschreibung ? `${l.beschreibung} (${l.name})` : l.name,
+        zustand,
+        wort: l.oben === null ? 'Keine Daten' : l.oben ? 'Oben' : 'Unten',
+        ein: l.oben === false ? '–' : ein,
+        aus: l.oben === false ? '–' : aus,
+        einProzent: l.oben === false ? null : einProzent,
+        ausProzent: l.oben === false ? null : ausProzent,
+      };
+    });
+    const pruefungen = f.pruefungen.map((p): WanPruefungZeile => {
+      const lebend = p.leitungen.filter((l) => l.lebt === true);
+      const bekannt = p.leitungen.filter((l) => l.lebt !== null);
+      if (bekannt.length === 0) {
+        return { name: p.name, zustand: 'unbekannt', wort: 'Keine Daten', werte: '' };
+      }
+      if (lebend.length === 0) {
+        return {
+          name: p.name,
+          zustand: 'aus',
+          wort: 'Keine Antwort',
+          werte: `auf ${p.leitungen.length === 1 ? 'der Leitung' : `allen ${p.leitungen.length} Leitungen`}`,
+        };
+      }
+      // the best answering link carries the traffic
+      const beste = [...lebend].sort((a, b) => (a.latenz ?? Infinity) - (b.latenz ?? Infinity))[0]!;
+      const schlecht =
+        (beste.latenz ?? 0) >= WAN_GRENZEN.latenz ||
+        (beste.jitter ?? 0) >= WAN_GRENZEN.jitter ||
+        (beste.verlust ?? 0) >= WAN_GRENZEN.verlust;
+      if (schlecht) erhoeht++;
+      const teile = [
+        beste.latenz !== null ? `Latenz ${deZahl(beste.latenz)} ms` : null,
+        beste.jitter !== null ? `Jitter ${deZahl(beste.jitter)} ms` : null,
+        beste.verlust !== null ? `Verlust ${deZahl(beste.verlust)} %` : null,
+      ].filter(Boolean);
+      if (lebend.length < p.leitungen.length) {
+        teile.push(`${lebend.length} von ${p.leitungen.length} Leitungen antworten`);
+      }
+      return {
+        name: p.name,
+        zustand: schlecht ? 'erhoeht' : 'gut',
+        wort: schlecht ? 'Erhöht' : 'Gut',
+        werte: teile.join(' · '),
+      };
+    });
+    return {
+      name: mehrere ? (f.standort ? `${f.name} · ${f.standort}` : f.name) : null,
+      leitungen,
+      pruefungen,
+    };
+  });
+  const stand = q?.stand_am ? new Date(q.stand_am) : null;
+  let hinweis: string | null = null;
+  if (!wan || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
+  else if (wan.length === 0) hinweis = 'Zabbix meldet keine Firewall mit SD-WAN-Prüfungen.';
+  else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
+    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+  }
+  const teile =
+    wan && wan.length > 0
+      ? [
+          unten === 0
+            ? `Alle ${leitungenGesamt} Leitungen oben`
+            : `${unten} von ${leitungenGesamt} Leitungen unten`,
+          erhoeht === 0
+            ? 'Qualität gut'
+            : `${erhoeht} ${erhoeht === 1 ? 'Prüfung' : 'Prüfungen'} mit erhöhten Werten`,
+        ]
+      : [];
+  return {
+    titel: folie.titel ?? 'Internet und WAN',
+    gruppen,
+    zusammenfassung: teile.join(' · '),
+    stand: stand && wan ? uhrzeit(stand, zone) : null,
+    hinweis,
+  };
+}

@@ -17,7 +17,7 @@ export const ZABBIX_SCHWEREGRADE = [
 export const ZABBIX_TOP_MAX = 20;
 
 /** Views of a Zabbix slide. */
-export const ZABBIX_ANSICHTEN = ['uebersicht', 'statistik', 'karte'] as const;
+export const ZABBIX_ANSICHTEN = ['uebersicht', 'statistik', 'karte', 'wan'] as const;
 
 /** Limits of a map (0.115.0). */
 export const KARTE_KNOTEN_MAX = 60;
@@ -95,6 +95,49 @@ export const zabbixProblemSchema = z.strictObject({
   seit: z.iso.datetime({ offset: true }),
 });
 
+const messwert = z.number().nullable();
+const kurz = (n: number) => z.string().max(n);
+
+/** „Internet und WAN“ (0.116.0): per firewall with SD-WAN its links and health checks. */
+export const zabbixWanSchema = z
+  .array(
+    z.strictObject({
+      name: kurz(120),
+      standort: kurz(60).nullable(),
+      leitungen: z
+        .array(
+          z.strictObject({
+            name: kurz(64),
+            beschreibung: kurz(120),
+            oben: z.boolean().nullable(),
+            ein: messwert,
+            aus: messwert,
+            bandbreite: messwert,
+          }),
+        )
+        .max(16),
+      pruefungen: z
+        .array(
+          z.strictObject({
+            name: kurz(64),
+            leitungen: z
+              .array(
+                z.strictObject({
+                  name: kurz(64),
+                  lebt: z.boolean().nullable(),
+                  latenz: messwert,
+                  jitter: messwert,
+                  verlust: messwert,
+                }),
+              )
+              .max(16),
+          }),
+        )
+        .max(24),
+    }),
+  )
+  .max(20);
+
 /** What the worker last fetched from Zabbix. */
 export const zabbixStandSchema = z.strictObject({
   version: z.string().max(20),
@@ -109,6 +152,8 @@ export const zabbixStandSchema = z.strictObject({
     .record(z.string().regex(/^[0-9]{1,20}$/), z.int().min(-1).max(5))
     .refine((r) => Object.keys(r).length <= 5000, 'zu viele Hosts')
     .optional(),
+  /** Only for sources with a „WAN“ slide (0.116.0). */
+  wan: zabbixWanSchema.optional(),
 });
 
 /** History of one item for a period: points [Unix seconds, value]. */
@@ -142,6 +187,7 @@ export const LIVE_ALT_MS = 5 * 60_000;
 export type ZabbixFolie = z.infer<typeof zabbixFolieSchema>;
 export type ZabbixZeitraum = (typeof ZABBIX_ZEITRAEUME)[number];
 export type ZabbixKarte = z.infer<typeof zabbixKarteSchema>;
+export type ZabbixWan = z.infer<typeof zabbixWanSchema>;
 export type ZabbixReihe = z.infer<typeof zabbixReiheSchema>;
 export type ZabbixStand = z.infer<typeof zabbixStandSchema>;
 export type ZabbixProblem = z.infer<typeof zabbixProblemSchema>;

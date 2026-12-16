@@ -245,6 +245,11 @@
             name: 'Zabbix-Karte',
             href: `/inhalte/playlists/${p.id}/zabbix?ansicht=karte`,
           },
+          {
+            art: 'zabbix-wan',
+            name: 'Zabbix-WAN',
+            href: `/inhalte/playlists/${p.id}/zabbix?ansicht=wan`,
+          },
         ]
       : []),
   ]);

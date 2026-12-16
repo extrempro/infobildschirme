@@ -346,6 +346,13 @@ describe('Vorlagen im Manifest', () => {
       ['statistik', ['101', '102'], '7d'],
       ['uebersicht', undefined, undefined],
     ]);
+    // „WAN“ (0.116.0): no settings beyond the source
+    b.vorlagen[0]!.einstellungen = { ansicht: 'wan', items: ['101'] };
+    const w = manifestPruefen(manifestFuer(b.bildschirme[0]!, b)).playlists[0]!.folien.find(
+      (f) => f.art === 'vorlage',
+    );
+    expect(w).toMatchObject({ ansicht: 'wan' });
+    expect(w).not.toHaveProperty('items');
   });
 
   it('Zabbix-Karte: Namen aus dem Katalog, Beschriftung, Hintergrund in den Dateien (0.115.0)', () => {

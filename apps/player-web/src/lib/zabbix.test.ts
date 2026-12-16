@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Live, ZabbixFolie } from '@infobildschirme/manifest';
-import { dauerText, karteDaten, statistikDaten, wertText, zabbixDaten, ZEILEN } from './zabbix.ts';
+import {
+  bitText,
+  dauerText,
+  karteDaten,
+  statistikDaten,
+  wanDaten,
+  wertText,
+  zabbixDaten,
+  ZEILEN,
+} from './zabbix.ts';
 
 const quelle = '11111111-1111-4111-8111-111111111111';
 const folie: ZabbixFolie = {
@@ -220,5 +229,128 @@ describe('Zabbix-Karte', () => {
     expect(d.knoten.every((n) => n.zustand === 'unbekannt')).toBe(true);
     expect(d.zusammenfassung).toBe('');
     expect(d.hinweis).toBe('Noch keine Zahlen von Zabbix.');
+  });
+});
+
+describe('Zabbix-WAN', () => {
+  const wan: ZabbixFolie = { ...folie, ansicht: 'wan' };
+  const firewall = (name: string, standort: string | null, oben2: boolean | null) => ({
+    name,
+    standort,
+    leitungen: [
+      {
+        name: 'wan1',
+        beschreibung: 'Glasfaser',
+        oben: true,
+        ein: 4.12e8,
+        aus: 9.6e7,
+        bandbreite: 1e9,
+      },
+      { name: 'wan2', beschreibung: '', oben: oben2, ein: 1e6, aus: null, bandbreite: null },
+    ],
+    pruefungen: [
+      {
+        name: 'Internet',
+        leitungen: [
+          { name: 'wan1', lebt: true, latenz: 12, jitter: 1, verlust: 0 },
+          { name: 'wan2', lebt: false, latenz: null, jitter: null, verlust: null },
+        ],
+      },
+      {
+        name: 'Standort B',
+        leitungen: [{ name: 'wan1', lebt: true, latenz: 48, jitter: 9, verlust: 2 }],
+      },
+      {
+        name: 'Cloud',
+        leitungen: [{ name: 'wan2', lebt: false, latenz: null, jitter: null, verlust: null }],
+      },
+    ],
+  });
+  const mit = (w: unknown, standAm = new Date(jetzt - 60_000).toISOString()): Live => ({
+    abgerufen_am: new Date(jetzt).toISOString(),
+    quellen: {
+      [quelle]: {
+        name: 'Monitoring A',
+        stand: { version: '8.0.0', hosts: 2, probleme: [0, 0, 0, 0, 0, 0], wan: w as never },
+        stand_am: standAm,
+        fehler: null,
+      },
+    },
+  });
+
+  it('Leitungen, Prüfungen und Zusammenfassung', () => {
+    const d = wanDaten(
+      wan,
+      mit([firewall('Firewall A', 'Standort A', false)]),
+      'Europe/Berlin',
+      jetzt,
+    );
+    expect(d.titel).toBe('Internet und WAN');
+    expect(d.gruppen).toHaveLength(1);
+    expect(d.gruppen[0]!.name).toBeNull();
+    expect(d.gruppen[0]!.leitungen).toEqual([
+      {
+        name: 'Glasfaser (wan1)',
+        zustand: 'gut',
+        wort: 'Oben',
+        ein: '412 Mbit/s · 41 %',
+        aus: '96 Mbit/s · 10 %',
+        einProzent: 41,
+        ausProzent: 10,
+      },
+      {
+        name: 'wan2',
+        zustand: 'aus',
+        wort: 'Unten',
+        ein: '–',
+        aus: '–',
+        einProzent: null,
+        ausProzent: null,
+      },
+    ]);
+    expect(d.gruppen[0]!.pruefungen.map((p) => [p.name, p.wort, p.werte])).toEqual([
+      ['Internet', 'Gut', 'Latenz 12 ms · Jitter 1 ms · Verlust 0 % · 1 von 2 Leitungen antworten'],
+      ['Standort B', 'Erhöht', 'Latenz 48 ms · Jitter 9 ms · Verlust 2 %'],
+      ['Cloud', 'Keine Antwort', 'auf der Leitung'],
+    ]);
+    expect(d.zusammenfassung).toBe('1 von 2 Leitungen unten · 1 Prüfung mit erhöhten Werten');
+    expect(d.hinweis).toBeNull();
+    expect(d.stand).toBe('10:59');
+  });
+
+  it('mehrere Firewalls mit Namen und Standort, unbekannter Zustand', () => {
+    const d = wanDaten(
+      wan,
+      mit([firewall('Firewall A', 'Standort A', true), firewall('Firewall B', null, null)]),
+      'Europe/Berlin',
+      jetzt,
+    );
+    expect(d.gruppen.map((g) => g.name)).toEqual(['Firewall A · Standort A', 'Firewall B']);
+    expect(d.gruppen[1]!.leitungen[1]!.wort).toBe('Keine Daten');
+    expect(d.gruppen[0]!.leitungen[1]!.ein).toBe('1 Mbit/s');
+    expect(d.zusammenfassung).toBe('Alle 4 Leitungen oben · 2 Prüfungen mit erhöhten Werten');
+  });
+
+  it('Hinweise: keine Zahlen, keine Firewall, alte Zahlen', () => {
+    expect(wanDaten(wan, null, 'Europe/Berlin', jetzt).hinweis).toBe(
+      'Noch keine Zahlen von Zabbix.',
+    );
+    expect(wanDaten(wan, mit([]), 'Europe/Berlin', jetzt).hinweis).toBe(
+      'Zabbix meldet keine Firewall mit SD-WAN-Prüfungen.',
+    );
+    const alt = wanDaten(
+      wan,
+      mit([firewall('A', null, true)], new Date(jetzt - 3_600_000).toISOString()),
+      'Europe/Berlin',
+      jetzt,
+    );
+    expect(alt.hinweis).toBe('Zahlen von 10:00 Uhr – Zabbix ist gerade nicht erreichbar.');
+  });
+
+  it('Bitraten in Worten', () => {
+    expect(bitText(1.25e9)).toBe('1,3 Gbit/s');
+    expect(bitText(2.5e7)).toBe('25 Mbit/s');
+    expect(bitText(8e5)).toBe('800 kbit/s');
+    expect(bitText(12)).toBe('12 bit/s');
   });
 });

@@ -1003,6 +1003,15 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Sicherheit:** Ausschalten fragt immer nach und geht nicht, solange ein Notfall läuft; Beenden bleibt immer möglich. Die Datenbank lehnt ein Auslösen ohne Funktion zusätzlich ab (Trigger).
 - **Rolle nicht gesperrt:** Die Rolle „Notfall auslösen“ lässt sich weiter vergeben (Konten, SSO-Gruppen, Einladungen); ohne Funktion wirkt sie nicht. Eine Sperre an drei Stellen hätte mehr Fehlerquellen als Nutzen.
 
+## 2026-12 – Netz-Folien aus „FortiGate by SNMP“, zuerst WAN (0.116.0)
+
+- **Abgestimmte Auswahl:** Nach Mockups die Folien Internet/WAN, Firewalls, Standort-Verbindungen, WLAN, Engpässe und Host-Gruppen, je eine Etappe. Die Werte kommen fest aus den Schlüsseln der Standard-Vorlage „FortiGate by SNMP“ – niemand wählt einzelne Werte aus.
+- **Suche am Schlüssel statt Katalog:** `item.get` mit Suche am Anfang des Schlüssels holt genau die Werte der Vorlage, für alle Firewalls einer Quelle in einem Aufruf. Nur Quellen mit einer passenden Folie werden so abgefragt.
+- **Leitungen aus den SD-WAN-Prüfungen:** Welche Schnittstellen Leitungen ins Internet sind, ergibt sich aus den Health Checks (Tag `interface`) – keine Auswahl von Uplinks nötig.
+- **Urteil der Prüfung nach der besten Leitung:** Das SD-WAN leitet über die beste Leitung; deren Werte bestimmen das Urteil, ausgefallene Leitungen stehen als „n von m Leitungen antworten“ daneben. Grenzen fest (40 ms, 10 ms, 1 %), bis jemand andere braucht.
+- **Standort über das Host-Tag `standort`:** gilt auch für die folgenden Netz-Folien; die Vorlage liefert keine Gegenstelle der VPN-Tunnel.
+- **Alte Werte als „Keine Daten“:** Nach 15 Minuten ohne neuen Wert (Firewall nicht erreichbar, Discovery entfernt) zeigt die Folie keinen alten Zustand.
+
 ## 2026-12 – Zabbix-Karte mit eigenem Editor (0.115.0)
 
 - **Karte gehört zur Folie:** Keine eigene Liste von Karten mit Rechten und Navigation; die Karte steht in den Einstellungen der Folie und kommt fertig ins Manifest (Namen aufgelöst, Hintergrund als Datei). Wiederverwenden heißt: Folie kopieren.
