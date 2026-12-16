@@ -111,6 +111,10 @@
     Je Firewall mit SD-WAN die Leitungen mit Zustand und Verkehr und die SD-WAN-Prüfungen mit
     Latenz, Jitter und Verlust – alles aus der Zabbix-Vorlage „FortiGate by SNMP“, ohne dass du
     Werte auswählst.
+  {:else if data.ansicht === 'wlan'}
+    Die Access Points aller Firewalls der Datenquelle: wie viele online sind, verbundene Geräte je
+    Standort und welche Access Points unten sind – aus der Zabbix-Vorlage „FortiGate by SNMP“, ohne
+    dass du Werte auswählst.
   {:else if data.ansicht === 'firewalls'}
     Je Firewall CPU, Speicher, Platte, Sitzungen, Laufzeit, Hochverfügbarkeit und das schwerste
     offene Problem – aus der Zabbix-Vorlage „FortiGate by SNMP“, ohne dass du Werte auswählst.

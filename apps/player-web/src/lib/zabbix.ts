@@ -614,3 +614,95 @@ export function firewallsDaten(
     hinweis,
   };
 }
+
+// ---------- „WLAN“ (0.118.0) ----------
+
+export const WLAN_ZEILEN = {
+  quer: { standorte: 8, unten: 8 },
+  hoch: { standorte: 14, unten: 12 },
+} as const;
+
+export interface WlanDaten {
+  titel: string;
+  /** null = no figures yet */
+  aps: { text: string; zustand: 'ok' | 'problem' | 'unbekannt'; unter: string } | null;
+  geraete: string | null;
+  standorte: {
+    name: string;
+    zustand: 'ok' | 'problem' | 'unbekannt';
+    aps: string;
+    geraete: string;
+  }[];
+  weitereStandorte: number;
+  unten: { name: string; wort: string }[];
+  weitereUnten: number;
+  stand: string | null;
+  hinweis: string | null;
+}
+
+export function wlanDaten(
+  folie: ZabbixFolie,
+  live: Live | null,
+  hoch: boolean,
+  zone: string,
+  jetzt: number,
+): WlanDaten {
+  const q = live?.quellen[folie.quelle];
+  const w = q?.stand?.wlan;
+  const stand = q?.stand_am ? new Date(q.stand_am) : null;
+  const z = WLAN_ZEILEN[hoch ? 'hoch' : 'quer'];
+  const unbekannt = w ? w.standorte.reduce((n, s) => n + s.unbekannt, 0) : 0;
+  // exact even beyond the 30 names the server keeps
+  const unten = w ? w.gesamt - w.online - unbekannt : 0;
+  const aps =
+    w && w.gesamt > 0
+      ? {
+          text: `${deZahl(w.online)} von ${deZahl(w.gesamt)}`,
+          zustand: (unten > 0 ? 'problem' : unbekannt > 0 ? 'unbekannt' : 'ok') as
+            'ok' | 'problem' | 'unbekannt',
+          unter: [
+            unten === 0
+              ? 'Keiner unten'
+              : `${unten} ${unten === 1 ? 'Access Point' : 'Access Points'} unten`,
+            ...(unbekannt > 0 ? [`${unbekannt} ohne Daten`] : []),
+          ].join(' · '),
+        }
+      : null;
+  const standorte = (w?.standorte ?? []).map((s) => {
+    const fehlen = s.gesamt - s.online - s.unbekannt;
+    return {
+      name: s.name ?? 'Ohne Standort',
+      zustand: (fehlen > 0 ? 'problem' : s.unbekannt > 0 ? 'unbekannt' : 'ok') as
+        'ok' | 'problem' | 'unbekannt',
+      aps:
+        `${deZahl(s.online)} von ${deZahl(s.gesamt)} APs` +
+        (s.unbekannt > 0 ? ` · ${s.unbekannt} ohne Daten` : ''),
+      geraete:
+        s.geraete === null ? '' : `${deZahl(s.geraete)} ${s.geraete === 1 ? 'Gerät' : 'Geräte'}`,
+    };
+  });
+  // sites with APs down first, so they are never cut off
+  const rang = { problem: 0, unbekannt: 1, ok: 2 };
+  standorte.sort((a, b) => rang[a.zustand] - rang[b.zustand]);
+  const untenListe = (w?.unten ?? []).map((u) => ({
+    name: u.standort ? `${u.name} · ${u.standort}` : u.name,
+    wort: u.grund === 'firmware' ? 'lädt Firmware' : 'unten',
+  }));
+  let hinweis: string | null = null;
+  if (!w || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
+  else if (w.gesamt === 0) hinweis = 'Zabbix meldet keine Access Points.';
+  else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
+    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+  }
+  return {
+    titel: folie.titel ?? 'WLAN',
+    aps,
+    geraete: w && w.gesamt > 0 && w.geraete !== null ? deZahl(w.geraete) : null,
+    standorte: standorte.slice(0, z.standorte),
+    weitereStandorte: Math.max(0, standorte.length - z.standorte),
+    unten: untenListe.slice(0, z.unten),
+    weitereUnten: Math.max(0, unten - z.unten),
+    stand: stand && w ? uhrzeit(stand, zone) : null,
+    hinweis,
+  };
+}

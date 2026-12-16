@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.118.0] – 2026-12-16
+
+### Neu
+
+- **Vorlage „Zabbix-WLAN“:** Access Points online und verbundene Geräte, je Standort die Access Points und Geräte (Standorte mit Ausfall zuerst) und die Liste der Access Points, die unten sind oder Firmware laden. Die Zahlen kommen vom WLAN-Controller der Firewalls über die Zabbix-Vorlage „FortiGate by SNMP“; ein Access Point an zwei Firewalls zählt einmal.
+
+### Betrieb
+
+- Nichts von Hand am Server. **Reihenfolge:** erst die Player auf 0.118.0 bringen, dann WLAN-Folien anlegen – ein älterer Player lehnt ein Manifest mit WLAN-Folie ab und zeigt weiter seinen letzten Stand.
+
 ## [0.117.0] – 2026-12-16
 
 ### Neu

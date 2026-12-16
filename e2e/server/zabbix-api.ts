@@ -100,6 +100,10 @@ function wan() {
     item('net.ipv4.sessions[fgSysSesCount.0]', '48210', {}),
     item('ha.mode[fgHaSystemMode.0]', '3', {}),
     item('ha.sync.status[fgHaStatsSyncStatus.1]', '1', { member: '1' }),
+    // „WLAN“ (0.118.0)
+    item('wc.conn.status[fgWcWtpSessionConnectionState.1]', '2', { 'access-point': 'AP 1' }),
+    item('wc.clients.num[fgWcWtpSessionWtpStationCount.1]', '17', { 'access-point': 'AP 1' }),
+    item('wc.conn.status[fgWcWtpSessionConnectionState.2]', '1', { 'access-point': 'AP 2' }),
   ];
 }
 

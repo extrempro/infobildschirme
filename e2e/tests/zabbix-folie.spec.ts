@@ -15,7 +15,8 @@ async function quelleAnlegen(page: Page, name: string): Promise<string> {
   await page.getByLabel('Adresse von Zabbix').fill('http://127.0.0.1:4177/zabbix');
   await page.getByLabel('Name des Secrets').fill('zabbix-token');
   await page.getByRole('button', { name: 'Anlegen' }).click();
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  // on a busy runner creating and redirecting can take longer than 5 s
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible({ timeout: 15_000 });
   return page.url().split('?')[0]!;
 }
 
@@ -293,6 +294,35 @@ test.describe('Zabbix-Folie', () => {
         standort: 'Standort A',
         speicher: 91,
       });
+    }).toPass({ timeout: 30_000 });
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test('WLAN: ohne Auswahl von Werten, Access Points in der Vorschau', async ({ page }, info) => {
+    await ssoLogin(page, 'it');
+    const quelle = `Monitoring ${info.project.name} ${rand()}`;
+    await quelleAnlegen(page, quelle);
+    const name = `IT-WLAN ${rand()}`;
+    const playlist = await playlistAnlegen(page, name);
+
+    await vorlageOeffnen(page, 'Zabbix-WLAN');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Neue Folie: Zabbix-WLAN' }),
+    ).toBeVisible();
+    await expect(page.getByText('FortiGate by SNMP')).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await page.getByRole('combobox', { name: 'Datenquelle' }).selectOption({ label: quelle });
+    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await toast(page, 'Folie hinzugefügt.');
+    await expect(page.getByRole('link', { name: `Zabbix-WLAN: ${quelle}` })).toBeVisible();
+
+    const id = playlist.split('/').pop()!;
+    await expect(async () => {
+      const r = await page.request.get(`/vorschau/playlist/${id}/quer/api/live`);
+      const live = (await r.json()) as {
+        quellen: Record<string, { stand: { wlan?: { online: number; gesamt: number } } | null }>;
+      };
+      expect(Object.values(live.quellen)[0]!.stand?.wlan).toMatchObject({ online: 1, gesamt: 2 });
     }).toPass({ timeout: 30_000 });
     await expectNoSeriousA11yViolations(page);
   });

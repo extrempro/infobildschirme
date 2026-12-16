@@ -968,7 +968,9 @@ function zabbixAnsicht(
   const zeitraum = (ZABBIX_ZEITRAEUME as readonly unknown[]).includes(e.zeitraum)
     ? (e.zeitraum as ZabbixZeitraum)
     : '24h';
-  if (e.ansicht === 'wan' || e.ansicht === 'firewalls') return { ansicht: e.ansicht };
+  if (e.ansicht === 'wan' || e.ansicht === 'firewalls' || e.ansicht === 'wlan') {
+    return { ansicht: e.ansicht };
+  }
   return e.ansicht === 'statistik' && items.length > 0
     ? { ansicht: 'statistik', items, zeitraum }
     : { ansicht: 'uebersicht' };

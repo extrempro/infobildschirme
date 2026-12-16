@@ -113,10 +113,11 @@ export const ZABBIX_NAMEN = {
   // network views from „FortiGate by SNMP“ (0.116.0 ff.)
   wan: 'Zabbix-WAN',
   firewalls: 'Zabbix-Firewalls',
+  wlan: 'Zabbix-WLAN',
 } as const;
 export type ZabbixAnsicht = keyof typeof ZABBIX_NAMEN;
 /** Views with no settings beyond source and title. */
-export const ZABBIX_EINFACH = ['uebersicht', 'wan', 'firewalls'] as const;
+export const ZABBIX_EINFACH = ['uebersicht', 'wan', 'firewalls', 'wlan'] as const;
 
 const knotenId = z.string().regex(/^k[0-9]{1,4}$/, 'Ungültige Karte.');
 const lage = z.number('Ungültige Karte.').min(0).max(100);

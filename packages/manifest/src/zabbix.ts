@@ -17,7 +17,14 @@ export const ZABBIX_SCHWEREGRADE = [
 export const ZABBIX_TOP_MAX = 20;
 
 /** Views of a Zabbix slide. */
-export const ZABBIX_ANSICHTEN = ['uebersicht', 'statistik', 'karte', 'wan', 'firewalls'] as const;
+export const ZABBIX_ANSICHTEN = [
+  'uebersicht',
+  'statistik',
+  'karte',
+  'wan',
+  'firewalls',
+  'wlan',
+] as const;
 
 /** Limits of a map (0.115.0). */
 export const KARTE_KNOTEN_MAX = 60;
@@ -161,6 +168,34 @@ export const zabbixFirewallsSchema = z
   )
   .max(20);
 
+/** „WLAN“ (0.118.0): access points per site and those that are down. */
+const apZahl = z.number().int().min(0).max(100_000);
+export const zabbixWlanSchema = z.strictObject({
+  standorte: z
+    .array(
+      z.strictObject({
+        name: kurz(60).nullable(),
+        online: apZahl,
+        gesamt: apZahl,
+        unbekannt: apZahl,
+        geraete: z.number().min(0).nullable(),
+      }),
+    )
+    .max(30),
+  unten: z
+    .array(
+      z.strictObject({
+        name: kurz(120),
+        standort: kurz(60).nullable(),
+        grund: z.enum(['unten', 'firmware']),
+      }),
+    )
+    .max(30),
+  online: apZahl,
+  gesamt: apZahl,
+  geraete: z.number().min(0).nullable(),
+});
+
 /** What the worker last fetched from Zabbix. */
 export const zabbixStandSchema = z.strictObject({
   version: z.string().max(20),
@@ -179,6 +214,8 @@ export const zabbixStandSchema = z.strictObject({
   wan: zabbixWanSchema.optional(),
   /** Only for sources with a „Firewalls“ slide (0.117.0). */
   firewalls: zabbixFirewallsSchema.optional(),
+  /** Only for sources with a „WLAN“ slide (0.118.0). */
+  wlan: zabbixWlanSchema.optional(),
 });
 
 /** History of one item for a period: points [Unix seconds, value]. */
@@ -214,6 +251,7 @@ export type ZabbixZeitraum = (typeof ZABBIX_ZEITRAEUME)[number];
 export type ZabbixKarte = z.infer<typeof zabbixKarteSchema>;
 export type ZabbixWan = z.infer<typeof zabbixWanSchema>;
 export type ZabbixFirewalls = z.infer<typeof zabbixFirewallsSchema>;
+export type ZabbixWlan = z.infer<typeof zabbixWlanSchema>;
 export type ZabbixReihe = z.infer<typeof zabbixReiheSchema>;
 export type ZabbixStand = z.infer<typeof zabbixStandSchema>;
 export type ZabbixProblem = z.infer<typeof zabbixProblemSchema>;

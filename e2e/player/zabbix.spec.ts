@@ -440,3 +440,59 @@ test.describe('Zabbix-Firewalls', () => {
     await page.screenshot({ path: `test-results/zabbix-firewalls-${ausrichtung}.png` });
   });
 });
+
+test.describe('Zabbix-WLAN', () => {
+  let ausrichtung: Ausrichtung;
+  test.beforeEach(({ page: _page }, info) => {
+    ausrichtung = info.project.name as Ausrichtung;
+  });
+
+  test('Kacheln, Standorte mit Ausfall zuerst, Access Points unten; nichts ragt heraus', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [{ ...folie, ansicht: 'wlan' }];
+    const d = live(um('09:59'));
+    d.quellen[QUELLE]!.stand!.wlan = {
+      standorte: [
+        { name: 'Standort B', online: 12, gesamt: 12, unbekannt: 0, geraete: 141 },
+        { name: 'Standort A', online: 19, gesamt: 20, unbekannt: 0, geraete: 388 },
+        { name: 'Standort C', online: 8, gesamt: 9, unbekannt: 0, geraete: 61 },
+        { name: 'Standort D', online: 4, gesamt: 4, unbekannt: 0, geraete: 22 },
+      ],
+      unten: [
+        { name: 'AP 2.14', standort: 'Standort A', grund: 'unten' },
+        { name: 'AP 1.03', standort: 'Standort C', grund: 'firmware' },
+      ],
+      online: 43,
+      gesamt: 45,
+      geraete: 612,
+    };
+    await page.route('**/api/live', (route) => route.fulfill({ json: d }));
+    z.manifest = m;
+    await page.clock.install({ time: um('10:00') });
+    await page.goto('/');
+    const s = page.getByTestId('zabbix-wlan');
+    await expect(s.getByRole('heading', { name: 'WLAN', level: 2 })).toBeVisible();
+    await expect(page.getByTestId('wlan-aps')).toContainText('43 von 45');
+    await expect(page.getByTestId('wlan-aps')).toContainText('2 Access Points unten');
+    await expect(page.getByTestId('wlan-geraete')).toContainText('612');
+    const st = page.getByTestId('wlan-standort');
+    await expect(st).toHaveCount(4);
+    await expect(st.nth(0)).toContainText('Standort A');
+    await expect(st.nth(0)).toContainText('19 von 20 APs');
+    const u = page.getByTestId('wlan-unten');
+    await expect(u).toHaveCount(2);
+    await expect(u.nth(1)).toContainText('AP 1.03 · Standort C');
+    await expect(u.nth(1)).toContainText('lädt Firmware');
+    const v = page.viewportSize()!;
+    for (const e of [...(await st.all()), ...(await u.all())]) {
+      const b = (await e.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(v.width);
+      expect(b.y + b.height).toBeLessThanOrEqual(v.height);
+    }
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/zabbix-wlan-${ausrichtung}.png` });
+  });
+});

@@ -75,6 +75,14 @@ const zabbix: Holer = async (_url, o) => {
         lastclock: String(Math.floor(Date.now() / 1000) - 30),
         hosts: [{ hostid: '10', name: 'Router A' }],
       },
+      {
+        hostid: '10',
+        key_: 'wc.conn.status[fgWcWtpSessionConnectionState.1]',
+        lastvalue: '1',
+        lastclock: String(Math.floor(Date.now() / 1000) - 30),
+        hosts: [{ hostid: '10', name: 'Router A' }],
+        tags: [{ tag: 'access-point', value: 'AP 1' }],
+      },
     ]);
   }
   if (q.method === 'host.get' && q.params.selectTags) {
@@ -476,6 +484,28 @@ describe('Datenquellen', () => {
     ]);
     // the WAN data stays away without a WAN slide
     expect(mit.stand?.wan).toBeUndefined();
+    await als([a], (c) => removeFolie(c, pl, folie, it_, null));
+  });
+
+  it('WLAN: Access Points nur mit WLAN-Folie', async () => {
+    const quelle = await als([a], (c) =>
+      anlegen(c, a, 'zabbix', { ...eingabe, name: 'WLAN' }, it_, null),
+    );
+    const { id: pl } = await als([a], (c) =>
+      createPlaylist(c, { bereichId: a, name: 'IT-WLAN', ausrichtung: 'quer' }, it_, null),
+    );
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    expect((await als([a], (c) => getDatenquelle(c, quelle)))!.stand?.wlan).toBeUndefined();
+    const e = { vorlage: 'zabbix' as const, quelle, ansicht: 'wlan' as const, titel: null };
+    const { id: folie } = await als([a], (c) => addVorlage(c, pl, e, it_, null));
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    expect((await als([a], (c) => getDatenquelle(c, quelle)))!.stand?.wlan).toEqual({
+      standorte: [{ name: 'Standort A', online: 0, gesamt: 1, unbekannt: 0, geraete: null }],
+      unten: [{ name: 'AP 1', standort: 'Standort A', grund: 'unten' }],
+      online: 0,
+      gesamt: 1,
+      geraete: null,
+    });
     await als([a], (c) => removeFolie(c, pl, folie, it_, null));
   });
 });
