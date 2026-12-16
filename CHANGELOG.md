@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.120.1] – 2026-12-16
+
+### Behoben
+
+- **Zabbix-WLAN zählte zu wenige Access Points:** Der Server ordnete Zustand und Geräte eines AP nur über die letzte Zahl seines SNMP-Index zu. Bei APs ist der Index ihre ID als Zeichenkette, deren letzte Zahl das letzte Zeichen ist – APs, deren Name gleich endet, wurden zu einem zusammengelegt. Jetzt zählt der ganze Index.
+
+### Betrieb
+
+- Nur der Server: nach dem Update stimmt die Zahl beim nächsten Abruf (spätestens nach einer Minute). Kein Player-Update nötig.
+
 ## [0.120.0] – 2026-12-16
 
 ### Neu
