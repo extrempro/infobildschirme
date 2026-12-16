@@ -2,6 +2,7 @@
 import {
   LIVE_ALT_MS,
   ZABBIX_SCHWEREGRADE,
+  engpassSchluessel,
   ZABBIX_ZEITRAUM_TEXT,
   type Live,
   type ZabbixFolie,
@@ -703,6 +704,138 @@ export function wlanDaten(
     unten: untenListe.slice(0, z.unten),
     weitereUnten: Math.max(0, unten - z.unten),
     stand: stand && w ? uhrzeit(stand, zone) : null,
+    hinweis,
+  };
+}
+
+// ---------- „Host-Gruppen“ (0.119.0) ----------
+
+export const GRUPPEN_ZEILEN = { quer: 10, hoch: 14 } as const;
+
+export interface GruppenZeile {
+  name: string;
+  zustand: 'ok' | 'problem';
+  /** Worst severity of the group, null without problem. */
+  grad: number | null;
+  zahl: string;
+  wort: string;
+}
+
+export interface GruppenDaten {
+  titel: string;
+  zeilen: GruppenZeile[];
+  weitere: number;
+  zusammenfassung: string;
+  stand: string | null;
+  hinweis: string | null;
+}
+
+export function gruppenDaten(
+  folie: ZabbixFolie,
+  live: Live | null,
+  hoch: boolean,
+  zone: string,
+  jetzt: number,
+): GruppenDaten {
+  const q = live?.quellen[folie.quelle];
+  const alle = q?.stand?.gruppen;
+  const stand = q?.stand_am ? new Date(q.stand_am) : null;
+  const wahl = folie.gruppen;
+  const gruppen = (alle ?? []).filter((g) => !wahl || wahl.includes(g.id));
+  const fehlen = wahl && alle ? wahl.filter((id) => !alle.some((g) => g.id === id)).length : 0;
+  const zeilen = gruppen.map((g): GruppenZeile => {
+    const grad = g.schwere.reduce<number | null>((m, n, i) => (n > 0 ? i : m), null);
+    const teile = g.schwere
+      .map((n, i) => ({ n, i }))
+      .filter((x) => x.n > 0)
+      .reverse()
+      .map((x) => `${ZABBIX_SCHWEREGRADE[x.i]} · ${deZahl(x.n)}`);
+    return {
+      name: g.name,
+      zustand: grad === null ? 'ok' : 'problem',
+      grad,
+      zahl: `${deZahl(g.ok)} von ${deZahl(g.hosts)} ohne Problem`,
+      wort: grad === null ? 'Kein Problem' : teile.join(', '),
+    };
+  });
+  zeilen.sort((a, b) => (b.grad ?? -1) - (a.grad ?? -1) || a.name.localeCompare(b.name, 'de'));
+  const n = GRUPPEN_ZEILEN[hoch ? 'hoch' : 'quer'];
+  let hinweis: string | null = null;
+  if (!alle || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
+  else if (gruppen.length === 0) {
+    hinweis = wahl
+      ? 'Die gewählten Host-Gruppen gibt es in Zabbix nicht mehr oder sie haben keine überwachten Hosts.'
+      : 'Zabbix meldet keine Host-Gruppen mit überwachten Hosts.';
+  } else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
+    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+  }
+  const probleme = zeilen.filter((z) => z.zustand === 'problem').length;
+  const teile =
+    gruppen.length > 0
+      ? [
+          `${gruppen.length} ${gruppen.length === 1 ? 'Gruppe' : 'Gruppen'}`,
+          probleme === 0 ? 'keine Probleme' : `${probleme} mit Problemen`,
+          ...(fehlen ? [`${fehlen} gewählte ${fehlen === 1 ? 'fehlt' : 'fehlen'} in Zabbix`] : []),
+        ]
+      : [];
+  return {
+    titel: folie.titel ?? 'Host-Gruppen',
+    zeilen: zeilen.slice(0, n),
+    weitere: Math.max(0, zeilen.length - n),
+    zusammenfassung: teile.join(' · '),
+    stand: stand && alle ? uhrzeit(stand, zone) : null,
+    hinweis,
+  };
+}
+
+// ---------- „Engpässe“ (0.119.0) ----------
+
+export interface EngpassSpalte {
+  titel: string;
+  zeilen: { host: string; text: string; prozent: number | null; stufe: Auslastung }[];
+}
+
+export interface EngpaesseDaten {
+  titel: string;
+  spalten: EngpassSpalte[];
+  stand: string | null;
+  hinweis: string | null;
+}
+
+export function engpaesseDaten(
+  folie: ZabbixFolie,
+  live: Live | null,
+  zone: string,
+  jetzt: number,
+): EngpaesseDaten {
+  const q = live?.quellen[folie.quelle];
+  const e = q?.stand?.engpaesse?.[engpassSchluessel(folie.gruppen)];
+  const stand = q?.stand_am ? new Date(q.stand_am) : null;
+  const zeile = (host: string, wert: number) => {
+    const a = auslastung('', wert);
+    return { host, text: a.text, prozent: a.prozent, stufe: a.stufe };
+  };
+  const spalten: EngpassSpalte[] = e
+    ? [
+        { titel: 'CPU-Last', zeilen: e.cpu.map((z) => zeile(z.host, z.wert)) },
+        { titel: 'Arbeitsspeicher', zeilen: e.speicher.map((z) => zeile(z.host, z.wert)) },
+        {
+          titel: 'Plattenplatz',
+          zeilen: e.platte.map((z) => zeile(z.fs ? `${z.host} · ${z.fs}` : z.host, z.wert)),
+        },
+      ]
+    : [];
+  let hinweis: string | null = null;
+  if (!e || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
+  else if (spalten.every((s) => s.zeilen.length === 0)) {
+    hinweis = 'Zabbix meldet keine Werte aus den Vorlagen für Linux und Windows.';
+  } else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
+    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+  }
+  return {
+    titel: folie.titel ?? 'Engpässe',
+    spalten,
+    stand: stand && e ? uhrzeit(stand, zone) : null,
     hinweis,
   };
 }

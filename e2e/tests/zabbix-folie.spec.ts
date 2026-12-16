@@ -10,10 +10,19 @@ const toast = (page: Page, text: string) =>
 
 async function quelleAnlegen(page: Page, name: string): Promise<string> {
   await page.goto('/verwaltung/datenquellen/neu');
-  await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Intern' });
-  await page.getByLabel('Name', { exact: true }).fill(name);
-  await page.getByLabel('Adresse von Zabbix').fill('http://127.0.0.1:4177/zabbix');
-  await page.getByLabel('Name des Secrets').fill('zabbix-token');
+  // filled before the page is hydrated, fields can come back empty: fill until they hold
+  const felder = [
+    [page.getByLabel('Name', { exact: true }), name],
+    [page.getByLabel('Adresse von Zabbix'), 'http://127.0.0.1:4177/zabbix'],
+    [page.getByLabel('Name des Secrets'), 'zabbix-token'],
+  ] as const;
+  await expect(async () => {
+    await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Intern' });
+    for (const [feld, wert] of felder) {
+      if ((await feld.inputValue()) !== wert) await feld.fill(wert);
+    }
+    for (const [feld, wert] of felder) await expect(feld).toHaveValue(wert, { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Anlegen' }).click();
   // on a busy runner creating and redirecting can take longer than 5 s
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible({ timeout: 15_000 });
@@ -323,6 +332,71 @@ test.describe('Zabbix-Folie', () => {
         quellen: Record<string, { stand: { wlan?: { online: number; gesamt: number } } | null }>;
       };
       expect(Object.values(live.quellen)[0]!.stand?.wlan).toMatchObject({ online: 1, gesamt: 2 });
+    }).toPass({ timeout: 30_000 });
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test('Host-Gruppen und Engpässe: Gruppen wählen, Stand in der Vorschau', async ({
+    page,
+  }, info) => {
+    // the worker fetches all sources of the run one after another; the catalog can take a while
+    test.setTimeout(120_000);
+    await ssoLogin(page, 'it');
+    const quelle = `Monitoring ${info.project.name} ${rand()}`;
+    await quelleAnlegen(page, quelle);
+    // the group catalog comes with the first fetch: ask for it now instead of waiting a minute
+    await page.getByRole('button', { name: 'Jetzt abrufen' }).click();
+    const name = `IT-Gruppen ${rand()}`;
+    const playlist = await playlistAnlegen(page, name);
+    const id = playlist.split('/').pop()!;
+
+    await expect(async () => {
+      await vorlageOeffnen(page, 'Zabbix-Host-Gruppen');
+      // the change handler loads the groups: only after the page is hydrated
+      await page.waitForLoadState('networkidle');
+      await page.getByRole('combobox', { name: 'Datenquelle' }).selectOption({ label: quelle });
+      await expect(page.getByRole('checkbox', { name: 'Server' })).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 80_000 });
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Neue Folie: Zabbix-Host-Gruppen' }),
+    ).toBeVisible();
+    await expect(page.getByRole('group', { name: /Host-Gruppen \(optional/ })).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await page.getByRole('checkbox', { name: 'Server' }).check();
+    await expect(page.getByText('1 von höchstens 20')).toBeVisible();
+    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await toast(page, 'Folie hinzugefügt.');
+    const link = page.getByRole('link', { name: `Zabbix-Host-Gruppen: ${quelle}` });
+    await expect(link).toBeVisible();
+    // edit: the choice is kept
+    await link.click();
+    await expect(page.getByRole('checkbox', { name: 'Server' })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'Netzwerk' })).not.toBeChecked();
+    await page.getByRole('link', { name: 'Abbrechen' }).click();
+
+    await vorlageOeffnen(page, 'Zabbix-Engpässe');
+    await page.getByRole('combobox', { name: 'Datenquelle' }).selectOption({ label: quelle });
+    await expect(page.getByText('Linux und Windows')).toBeVisible();
+    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await toast(page, 'Folie hinzugefügt.');
+
+    await expect(async () => {
+      const r = await page.request.get(`/vorschau/playlist/${id}/quer/api/live`);
+      const live = (await r.json()) as {
+        quellen: Record<
+          string,
+          {
+            stand: {
+              gruppen?: { name: string }[];
+              engpaesse?: Record<string, { cpu: { host: string }[]; platte: { fs: string }[] }>;
+            } | null;
+          }
+        >;
+      };
+      const s = Object.values(live.quellen)[0]!.stand;
+      expect(s?.gruppen?.map((g) => g.name)).toEqual(['Netzwerk', 'Server']);
+      expect(s?.engpaesse?.['']?.cpu[0]?.host).toBe('Server A');
+      expect(s?.engpaesse?.['']?.platte[0]?.fs).toBe('/var');
     }).toPass({ timeout: 30_000 });
     await expectNoSeriousA11yViolations(page);
   });

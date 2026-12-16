@@ -24,7 +24,11 @@ export const ZABBIX_ANSICHTEN = [
   'wan',
   'firewalls',
   'wlan',
+  'gruppen',
+  'engpaesse',
 ] as const;
+/** Most host groups a „Host-Gruppen“ or „Engpässe“ slide can choose (0.119.0). */
+export const ZABBIX_GRUPPEN_MAX = 20;
 
 /** Limits of a map (0.115.0). */
 export const KARTE_KNOTEN_MAX = 60;
@@ -91,6 +95,8 @@ export const zabbixFolieSchema = z.strictObject({
   zeitraum: z.enum(ZABBIX_ZEITRAEUME).optional(),
   /** „Karte“ (0.115.0) */
   karte: zabbixKarteSchema.optional(),
+  /** „Host-Gruppen“, „Engpässe“ (0.119.0): chosen groups; missing = all. */
+  gruppen: z.array(itemIdSchema).min(1).max(ZABBIX_GRUPPEN_MAX).optional(),
 });
 
 const anzahl = z.int().min(0).max(10_000_000);
@@ -196,6 +202,32 @@ export const zabbixWlanSchema = z.strictObject({
   geraete: z.number().min(0).nullable(),
 });
 
+/** „Host-Gruppen“ (0.119.0): per group hosts, hosts without problem, hosts per worst severity. */
+export const zabbixGruppenSchema = z
+  .array(
+    z.strictObject({
+      id: itemIdSchema,
+      name: kurz(120),
+      hosts: apZahl,
+      ok: apZahl,
+      schwere: z.array(apZahl).length(6),
+    }),
+  )
+  .max(300);
+
+/** „Engpässe“ (0.119.0): top 5 per CPU, memory, disk; per choice of groups ('' = all). */
+const engpassZeile = z.strictObject({ host: kurz(120), wert: z.number().min(0).max(100) });
+export const zabbixEngpassSchema = z.strictObject({
+  cpu: z.array(engpassZeile).max(5),
+  speicher: z.array(engpassZeile).max(5),
+  platte: z
+    .array(z.strictObject({ host: kurz(120), fs: kurz(60), wert: z.number().min(0).max(100) }))
+    .max(5),
+});
+export const zabbixEngpaesseSchema = z
+  .record(z.string().regex(/^([0-9]{1,20}(,[0-9]{1,20})*)?$/), zabbixEngpassSchema)
+  .refine((r) => Object.keys(r).length <= 20, 'zu viele Auswahlen');
+
 /** What the worker last fetched from Zabbix. */
 export const zabbixStandSchema = z.strictObject({
   version: z.string().max(20),
@@ -216,6 +248,10 @@ export const zabbixStandSchema = z.strictObject({
   firewalls: zabbixFirewallsSchema.optional(),
   /** Only for sources with a „WLAN“ slide (0.118.0). */
   wlan: zabbixWlanSchema.optional(),
+  /** Only for sources with a „Host-Gruppen“ slide (0.119.0). */
+  gruppen: zabbixGruppenSchema.optional(),
+  /** Only for sources with an „Engpässe“ slide (0.119.0). */
+  engpaesse: zabbixEngpaesseSchema.optional(),
 });
 
 /** History of one item for a period: points [Unix seconds, value]. */
@@ -252,6 +288,13 @@ export type ZabbixKarte = z.infer<typeof zabbixKarteSchema>;
 export type ZabbixWan = z.infer<typeof zabbixWanSchema>;
 export type ZabbixFirewalls = z.infer<typeof zabbixFirewallsSchema>;
 export type ZabbixWlan = z.infer<typeof zabbixWlanSchema>;
+export type ZabbixGruppen = z.infer<typeof zabbixGruppenSchema>;
+export type ZabbixEngpass = z.infer<typeof zabbixEngpassSchema>;
+
+/** Key of a choice of groups in `stand.engpaesse`: sorted IDs, '' = all hosts. */
+export function engpassSchluessel(gruppen: readonly string[] | undefined): string {
+  return [...new Set(gruppen ?? [])].sort().join(',');
+}
 export type ZabbixReihe = z.infer<typeof zabbixReiheSchema>;
 export type ZabbixStand = z.infer<typeof zabbixStandSchema>;
 export type ZabbixProblem = z.infer<typeof zabbixProblemSchema>;

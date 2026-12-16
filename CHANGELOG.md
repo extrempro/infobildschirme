@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.119.0] – 2026-12-16
+
+### Neu
+
+- **Vorlage „Zabbix-Host-Gruppen“:** je Host-Gruppe, wie viele Hosts ohne Problem sind und wie schwer die Probleme der übrigen sind; Gruppen mit Problemen zuerst.
+- **Vorlage „Zabbix-Engpässe“:** die fünf Hosts mit der höchsten CPU-Last, dem vollsten Arbeitsspeicher und dem vollsten Plattenplatz aus den Standard-Vorlagen für Linux und Windows; ab 80 % mit „hoch“, ab 90 % mit „kritisch“.
+- Beide Folien zeigen ohne Auswahl alles; optional wählst du bis zu 20 Host-Gruppen aus einer Liste, die der Server alle 15 Minuten aus Zabbix lädt.
+
+### Betrieb
+
+- Die Datenbank bekommt eine neue Tabelle (Migration läuft beim Start von selbst). Die Rolle des API-Benutzers in Zabbix braucht zusätzlich `hostgroup.get`. **Reihenfolge:** erst die Player auf 0.119.0 bringen, dann diese Folien anlegen – ein älterer Player lehnt ein Manifest mit ihnen ab und zeigt weiter seinen letzten Stand.
+
 ## [0.118.0] – 2026-12-16
 
 ### Neu

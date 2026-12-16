@@ -869,6 +869,21 @@ async function quellePruefen(
     // new values: wake the worker so the series are there in seconds, not at the next minute
     await c.query('SELECT datenquelle_abruf_anfordern()');
   }
+  if (e.ansicht === 'gruppen' || e.ansicht === 'engpaesse') {
+    if (e.gruppen.length > 0) {
+      const n = await c.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM datenquellen_gruppen
+          WHERE datenquelle_id = $1 AND groupid = ANY ($2::text[])`,
+        [e.quelle, e.gruppen],
+      );
+      if (n.rows[0]!.n !== e.gruppen.length) {
+        throw new InhaltFehler(
+          'Eine der Host-Gruppen gibt es in Zabbix nicht mehr. Wähle sie neu.',
+        );
+      }
+    }
+    await c.query('SELECT datenquelle_abruf_anfordern()');
+  }
   if (e.ansicht === 'wan' || e.ansicht === 'firewalls' || e.ansicht === 'wlan') {
     // the network data comes with the next fetch
     await c.query('SELECT datenquelle_abruf_anfordern()');
@@ -904,6 +919,7 @@ export async function getZabbixFolie(
   items: string[];
   zeitraum: string;
   karte: KarteEinstellungen | null;
+  gruppen: string[];
 } | null> {
   const r = await c.query<{
     quelle: string;
@@ -912,11 +928,13 @@ export async function getZabbixFolie(
     items: string[] | null;
     zeitraum: string | null;
     karte: unknown;
+    gruppen: string[] | null;
   }>(
     `SELECT f.datenquelle_id AS quelle, f.einstellungen ->> 'titel' AS titel,
             f.einstellungen ->> 'ansicht' AS ansicht, f.einstellungen -> 'karte' AS karte,
             ARRAY(SELECT jsonb_array_elements_text(coalesce(f.einstellungen -> 'items', '[]'::jsonb))) AS items,
-            f.einstellungen ->> 'zeitraum' AS zeitraum
+            f.einstellungen ->> 'zeitraum' AS zeitraum,
+            ARRAY(SELECT jsonb_array_elements_text(coalesce(f.einstellungen -> 'gruppen', '[]'::jsonb))) AS gruppen
        FROM folien f
        JOIN playlist_folien pf ON pf.folie_id = f.id AND pf.playlist_id = $1
       WHERE f.id = $2 AND f.art = 'vorlage' AND f.vorlage = 'zabbix'`,
@@ -932,6 +950,7 @@ export async function getZabbixFolie(
         items: z.items ?? [],
         zeitraum: z.zeitraum ?? '24h',
         karte: z.ansicht === 'karte' ? (karteSchema.safeParse(z.karte).data ?? null) : null,
+        gruppen: z.gruppen ?? [],
       }
     : null;
 }

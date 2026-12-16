@@ -462,3 +462,168 @@ export async function wlanHolen(
   const hosts = [...new Set(items.map((i) => i.hostid))];
   return wlanBauen(items, await standorteHolen(z, hosts, o.holer));
 }
+
+// ---------- Host-Gruppen and Engpässe (0.119.0) ----------
+
+export const GRUPPEN_MAX = 2000;
+/** Groups kept in the stand of a source (the slide shows a choice of them). */
+export const GRUPPEN_STAND_MAX = 300;
+
+export interface ZabbixGruppe {
+  groupid: string;
+  name: string;
+  hostids: string[];
+}
+
+/** Host groups with monitored hosts and their hosts. */
+export async function gruppenHolen(z: ZabbixZugang, holer?: Holer): Promise<ZabbixGruppe[]> {
+  const roh = await rufen<{ groupid?: string; name?: string; hosts?: { hostid?: string }[] }[]>(
+    z,
+    'hostgroup.get',
+    {
+      output: ['groupid', 'name'],
+      selectHosts: ['hostid'],
+      with_monitored_hosts: true,
+      limit: GRUPPEN_MAX,
+    },
+    { holer },
+  );
+  return (Array.isArray(roh) ? roh : [])
+    .filter((g) => /^[0-9]{1,20}$/.test(String(g.groupid)))
+    .map((g) => ({
+      groupid: String(g.groupid),
+      name: text(g.name, 120) || String(g.groupid),
+      hostids: (g.hosts ?? []).map((h) => String(h.hostid)).filter((h) => /^[0-9]{1,20}$/.test(h)),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+    .slice(0, GRUPPEN_MAX);
+}
+
+export interface GruppeStand {
+  id: string;
+  name: string;
+  /** Monitored hosts of the group. */
+  hosts: number;
+  /** Hosts without an open problem. */
+  ok: number;
+  /** Hosts per worst severity, index 0 (not classified) to 5 (disaster). */
+  schwere: number[];
+}
+
+/** Per group: hosts, hosts without problem and hosts per worst severity. */
+export function gruppenBauen(
+  gruppen: ZabbixGruppe[],
+  status: Record<string, number>,
+): GruppeStand[] {
+  return gruppen
+    .map((g) => {
+      const schwere = [0, 0, 0, 0, 0, 0];
+      let hosts = 0;
+      let ok = 0;
+      for (const h of new Set(g.hostids)) {
+        const s = status[h];
+        // only monitored hosts are in the status
+        if (s === undefined) continue;
+        hosts++;
+        if (s < 0) ok++;
+        else schwere[s]!++;
+      }
+      return { id: g.groupid, name: g.name, hosts, ok, schwere };
+    })
+    .filter((g) => g.hosts > 0)
+    .slice(0, GRUPPEN_STAND_MAX);
+}
+
+export const ENGPASS_ZEILEN = 5;
+
+export interface EngpassStand {
+  cpu: { host: string; wert: number }[];
+  speicher: { host: string; wert: number }[];
+  platte: { host: string; fs: string; wert: number }[];
+}
+
+/** Keys of the standard OS templates (Linux by Zabbix agent, Windows by Zabbix agent). */
+export const ENGPASS_SCHLUESSEL = {
+  cpu: ['system.cpu.util'],
+  speicher: ['vm.memory.util', 'vm.memory.size[pused]'],
+  platte: 'vfs.fs.dependent.size[*,pused]',
+} as const;
+
+/** Key of a choice of groups in the stand (the same function as on the player). */
+export { engpassSchluessel } from '@infobildschirme/manifest';
+
+/** The 5 hosts with the highest CPU, memory and disk use (per filesystem), optionally of groups. */
+export async function engpaesseHolen(
+  z: ZabbixZugang,
+  gruppen: readonly string[],
+  o: { holer?: Holer; jetzt?: number } = {},
+): Promise<EngpassStand> {
+  const jetzt = Math.floor((o.jetzt ?? Date.now()) / 1000);
+  const grund = {
+    output: ['hostid', 'key_', 'lastvalue', 'lastclock'],
+    selectHosts: ['hostid', 'name'],
+    selectTags: ['tag', 'value'],
+    monitored: true,
+    limit: NETZ_ITEMS_MAX,
+    ...(gruppen.length ? { groupids: [...gruppen] } : {}),
+  };
+  type Roh = {
+    key_?: string;
+    lastvalue?: string;
+    lastclock?: string;
+    hosts?: { name?: string }[];
+    tags?: { tag?: string; value?: string }[];
+  }[];
+  const [genau, platten] = await Promise.all([
+    rufen<Roh>(
+      z,
+      'item.get',
+      { ...grund, filter: { key_: [...ENGPASS_SCHLUESSEL.cpu, ...ENGPASS_SCHLUESSEL.speicher] } },
+      { holer: o.holer },
+    ),
+    rufen<Roh>(
+      z,
+      'item.get',
+      { ...grund, search: { key_: ENGPASS_SCHLUESSEL.platte }, searchWildcardsEnabled: true },
+      { holer: o.holer },
+    ),
+  ]);
+  const wert = (i: Roh[number]) => {
+    const zeit = Number(i.lastclock) || 0;
+    const v = i.lastvalue === undefined || i.lastvalue === '' ? NaN : Number(i.lastvalue);
+    return Number.isFinite(v) && zeit > 0 && jetzt - zeit <= NETZ_ALT_S
+      ? Math.min(100, Math.max(0, v))
+      : null;
+  };
+  const top = <T extends { wert: number }>(l: T[]) =>
+    l.sort((a, b) => b.wert - a.wert).slice(0, ENGPASS_ZEILEN);
+  const host = (i: Roh[number]) => text(i.hosts?.[0]?.name, 120) || '?';
+  const liste = (keys: readonly string[]) => {
+    // one value per host (Linux and Windows keys never both on one host; if so, the higher)
+    const m = new Map<string, number>();
+    for (const i of Array.isArray(genau) ? genau : []) {
+      const w = wert(i);
+      if (w === null || !keys.includes(text(i.key_, 255))) continue;
+      const h = host(i);
+      m.set(h, Math.max(m.get(h) ?? 0, w));
+    }
+    return top([...m].map(([h, w]) => ({ host: h, wert: w })));
+  };
+  return {
+    cpu: liste(ENGPASS_SCHLUESSEL.cpu),
+    speicher: liste(ENGPASS_SCHLUESSEL.speicher),
+    platte: top(
+      (Array.isArray(platten) ? platten : []).flatMap((i) => {
+        const key = text(i.key_, 255);
+        const w = wert(i);
+        if (w === null || !key.startsWith('vfs.fs.dependent.size[') || !key.endsWith(',pused]')) {
+          return [];
+        }
+        const fs =
+          text(i.tags?.find((t) => t.tag === 'filesystem')?.value, 60) ||
+          text(key.slice('vfs.fs.dependent.size['.length, -',pused]'.length), 60);
+        return [{ host: host(i), fs, wert: w }];
+      }),
+    ),
+  };
+}

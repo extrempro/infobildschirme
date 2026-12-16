@@ -260,6 +260,16 @@
             name: 'Zabbix-WLAN',
             href: `/inhalte/playlists/${p.id}/zabbix?ansicht=wlan`,
           },
+          {
+            art: 'zabbix-gruppen',
+            name: 'Zabbix-Host-Gruppen',
+            href: `/inhalte/playlists/${p.id}/zabbix?ansicht=gruppen`,
+          },
+          {
+            art: 'zabbix-engpaesse',
+            name: 'Zabbix-Engpässe',
+            href: `/inhalte/playlists/${p.id}/zabbix?ansicht=engpaesse`,
+          },
         ]
       : []),
   ]);

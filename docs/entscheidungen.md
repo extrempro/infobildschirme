@@ -1003,6 +1003,13 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Sicherheit:** Ausschalten fragt immer nach und geht nicht, solange ein Notfall läuft; Beenden bleibt immer möglich. Die Datenbank lehnt ein Auslösen ohne Funktion zusätzlich ab (Trigger).
 - **Rolle nicht gesperrt:** Die Rolle „Notfall auslösen“ lässt sich weiter vergeben (Konten, SSO-Gruppen, Einladungen); ohne Funktion wirkt sie nicht. Eine Sperre an drei Stellen hätte mehr Fehlerquellen als Nutzen.
 
+## 2026-12 – Zabbix-Host-Gruppen und -Engpässe (0.119.0)
+
+- **Auswahl von Gruppen statt Hosts:** Beide Folien zeigen ohne Auswahl alles; wer weniger will, hakt Host-Gruppen an – die Gruppen pflegt die IT ohnehin in Zabbix. Der Katalog liegt wie Hosts und Werte in der Datenbank, damit die Auswahl ohne Token und ohne laufendes Zabbix geht.
+- **Engpässe je Auswahl vorberechnet:** Die Top 5 hängen von der Auswahl ab; der Worker rechnet sie je verschiedener Auswahl der Folien einer Quelle (höchstens 20). So bleibt der Stand klein, und der Player muss nichts filtern, was er nicht sieht.
+- **Feste Schlüssel der Standard-Vorlagen:** Linux und Windows by Zabbix agent; andere Vorlagen (z. B. SNMP-Server) erscheinen nicht. Folgt nur bei Bedarf.
+- **Ohne „Keine Daten seit“ je Gruppe:** Das Mockup zeigte es; es bräuchte die Erreichbarkeit jedes Hosts und bleibt vorerst weg.
+
 ## 2026-12 – Zabbix-WLAN (0.118.0)
 
 - **Verdichtet speichern:** Statt aller Access Points stehen je Standort die Summen und nur die ausgefallenen APs im Stand – das hält die Live-Daten klein, auch bei Hunderten APs. Die Zahl der ausgefallenen kommt aus den Summen, die Namen sind auf 30 begrenzt.

@@ -28,6 +28,7 @@ import {
 } from '../../src/lib/server/inhalte.ts';
 import {
   kartenHosts,
+  katalogGruppen,
   katalogHosts,
   katalogItems,
   nutzung,
@@ -54,6 +55,20 @@ const zabbix: Holer = async (_url, o) => {
     status: 200,
     text: JSON.stringify({ jsonrpc: '2.0', id: q.id, result }),
   });
+  // bottlenecks (0.119.0): exact keys of the OS templates
+  if (q.method === 'item.get' && q.params.filter?.key_) {
+    return antwort([
+      {
+        key_: 'system.cpu.util',
+        lastvalue: '42',
+        lastclock: String(Math.floor(Date.now() / 1000) - 30),
+        hosts: [{ name: 'Server A' }],
+      },
+    ]);
+  }
+  if (q.method === 'hostgroup.get') {
+    return antwort([{ groupid: '2', name: 'Server', hosts: [{ hostid: '10' }, { hostid: '11' }] }]);
+  }
   // network views: items by key prefix, site from the host tag
   if (q.method === 'item.get' && q.params.search?.key_) {
     return antwort([
@@ -507,5 +522,45 @@ describe('Datenquellen', () => {
       geraete: null,
     });
     await als([a], (c) => removeFolie(c, pl, folie, it_, null));
+  });
+
+  it('Host-Gruppen und Engpässe: Katalog, Auswahl geprüft, Stand je Auswahl', async () => {
+    const quelle = await als([a], (c) =>
+      anlegen(c, a, 'zabbix', { ...eingabe, name: 'Gruppen' }, it_, null),
+    );
+    const { id: pl } = await als([a], (c) =>
+      createPlaylist(c, { bereichId: a, name: 'IT-Gruppen', ausrichtung: 'quer' }, it_, null),
+    );
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    expect(await als([a], (c) => katalogGruppen(c, quelle))).toEqual([
+      { groupid: '2', name: 'Server' },
+    ]);
+    expect(await als([b], (c) => katalogGruppen(c, quelle))).toEqual([]);
+    const ohne = (await als([a], (c) => getDatenquelle(c, quelle)))!.stand;
+    expect(ohne?.gruppen).toBeUndefined();
+    expect(ohne?.engpaesse).toBeUndefined();
+
+    const g = { vorlage: 'zabbix' as const, quelle, ansicht: 'gruppen' as const, titel: null };
+    await expect(
+      als([a], (c) => addVorlage(c, pl, { ...g, gruppen: ['9'] }, it_, null)),
+    ).rejects.toThrow(/Host-Gruppen gibt es in Zabbix nicht mehr/);
+    const { id: f1 } = await als([a], (c) => addVorlage(c, pl, { ...g, gruppen: [] }, it_, null));
+    const { id: f2 } = await als([a], (c) =>
+      addVorlage(c, pl, { ...g, ansicht: 'engpaesse', gruppen: ['2'] }, it_, null),
+    );
+    expect(await als([a], (c) => getZabbixFolie(c, pl, f2))).toMatchObject({
+      ansicht: 'engpaesse',
+      gruppen: ['2'],
+    });
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    const mit = (await als([a], (c) => getDatenquelle(c, quelle)))!.stand;
+    expect(mit?.gruppen).toEqual([
+      { id: '2', name: 'Server', hosts: 2, ok: 1, schwere: [0, 0, 0, 0, 1, 0] },
+    ]);
+    expect(mit?.engpaesse).toEqual({
+      '2': { cpu: [{ host: 'Server A', wert: 42 }], speicher: [], platte: [] },
+    });
+    await als([a], (c) => removeFolie(c, pl, f1, it_, null));
+    await als([a], (c) => removeFolie(c, pl, f2, it_, null));
   });
 });

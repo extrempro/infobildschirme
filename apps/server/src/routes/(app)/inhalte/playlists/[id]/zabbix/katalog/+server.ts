@@ -2,7 +2,12 @@
 // host. Read with the person's rights (RLS: only sources of their areas); no token involved.
 import { error, json } from '@sveltejs/kit';
 import { z } from 'zod';
-import { kartenHosts, katalogHosts, katalogItems } from '#lib/server/datenquellen.ts';
+import {
+  kartenHosts,
+  katalogGruppen,
+  katalogHosts,
+  katalogItems,
+} from '#lib/server/datenquellen.ts';
 import { mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import type { RequestHandler } from './$types';
 
@@ -15,9 +20,11 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   const daten = await mitInhaltsKontext(a, async (c) =>
     url.searchParams.get('art') === 'karte'
       ? { hosts: await kartenHosts(c, quelle) }
-      : host === null
-        ? { hosts: await katalogHosts(c, quelle) }
-        : { items: await katalogItems(c, quelle, { host }) },
+      : url.searchParams.get('art') === 'gruppen'
+        ? { gruppen: await katalogGruppen(c, quelle) }
+        : host === null
+          ? { hosts: await katalogHosts(c, quelle) }
+          : { items: await katalogItems(c, quelle, { host }) },
   );
   return json(daten, { headers: { 'Cache-Control': 'no-store' } });
 };

@@ -3,6 +3,8 @@ import type { Live, ZabbixFolie } from '@infobildschirme/manifest';
 import {
   bitText,
   dauerText,
+  engpaesseDaten,
+  gruppenDaten,
   firewallsDaten,
   laufzeitText,
   karteDaten,
@@ -539,5 +541,94 @@ describe('Zabbix-WLAN', () => {
     );
     expect(leer.hinweis).toBe('Zabbix meldet keine Access Points.');
     expect(leer.aps).toBeNull();
+  });
+});
+
+describe('Zabbix-Host-Gruppen und -Engpässe', () => {
+  const mit = (
+    stand: Record<string, unknown>,
+    standAm = new Date(jetzt - 60_000).toISOString(),
+  ): Live => ({
+    abgerufen_am: new Date(jetzt).toISOString(),
+    quellen: {
+      [quelle]: {
+        name: 'Monitoring A',
+        stand: { version: '8.0.0', hosts: 2, probleme: [0, 0, 0, 0, 0, 0], ...stand } as never,
+        stand_am: standAm,
+        fehler: null,
+      },
+    },
+  });
+  const gruppen = [
+    { id: '1', name: 'Drucker', hosts: 24, ok: 24, schwere: [0, 0, 0, 0, 0, 0] },
+    { id: '2', name: 'Server', hosts: 45, ok: 42, schwere: [0, 0, 0, 0, 2, 1] },
+    { id: '3', name: 'Speicher', hosts: 6, ok: 5, schwere: [0, 0, 1, 0, 0, 0] },
+  ];
+
+  it('Gruppen: Probleme zuerst, Schweregrade in Worten, Auswahl, Zusammenfassung', () => {
+    const f: ZabbixFolie = { ...folie, ansicht: 'gruppen' };
+    const d = gruppenDaten(f, mit({ gruppen }), false, 'Europe/Berlin', jetzt);
+    expect(d.titel).toBe('Host-Gruppen');
+    expect(d.zeilen.map((z) => [z.name, z.zahl, z.wort])).toEqual([
+      ['Server', '42 von 45 ohne Problem', 'Katastrophe · 1, Hoch · 2'],
+      ['Speicher', '5 von 6 ohne Problem', 'Warnung · 1'],
+      ['Drucker', '24 von 24 ohne Problem', 'Kein Problem'],
+    ]);
+    expect(d.zusammenfassung).toBe('3 Gruppen · 2 mit Problemen');
+    const w = gruppenDaten(
+      { ...f, gruppen: ['1', '9'] },
+      mit({ gruppen }),
+      false,
+      'Europe/Berlin',
+      jetzt,
+    );
+    expect(w.zeilen.map((z) => z.name)).toEqual(['Drucker']);
+    expect(w.zusammenfassung).toBe('1 Gruppe · keine Probleme · 1 gewählte fehlt in Zabbix');
+    expect(
+      gruppenDaten({ ...f, gruppen: ['9'] }, mit({ gruppen }), false, 'Europe/Berlin', jetzt)
+        .hinweis,
+    ).toMatch(/gibt es in Zabbix nicht mehr/);
+    expect(gruppenDaten(f, null, false, 'Europe/Berlin', jetzt).hinweis).toBe(
+      'Noch keine Zahlen von Zabbix.',
+    );
+  });
+
+  it('Engpässe: Spalten aus der Auswahl der Folie, Wörter ab 80 %', () => {
+    const e = {
+      cpu: [
+        { host: 'Server A', wert: 94 },
+        { host: 'Server D', wert: 81 },
+      ],
+      speicher: [],
+      platte: [{ host: 'Server E', fs: 'D:', wert: 97.4 }],
+    };
+    const f: ZabbixFolie = { ...folie, ansicht: 'engpaesse', gruppen: ['7', '3'] };
+    const d = engpaesseDaten(f, mit({ engpaesse: { '3,7': e } }), 'Europe/Berlin', jetzt);
+    expect(d.titel).toBe('Engpässe');
+    expect(d.spalten.map((s) => s.titel)).toEqual(['CPU-Last', 'Arbeitsspeicher', 'Plattenplatz']);
+    expect(d.spalten[0]!.zeilen.map((z) => z.text)).toEqual(['94 % · kritisch', '81 % · hoch']);
+    expect(d.spalten[1]!.zeilen).toEqual([]);
+    expect(d.spalten[2]!.zeilen[0]).toMatchObject({
+      host: 'Server E · D:',
+      text: '97 % · kritisch',
+    });
+    expect(d.hinweis).toBeNull();
+    // the choice of another slide is not this one
+    expect(
+      engpaesseDaten(
+        { ...f, gruppen: undefined },
+        mit({ engpaesse: { '3,7': e } }),
+        'Europe/Berlin',
+        jetzt,
+      ).hinweis,
+    ).toBe('Noch keine Zahlen von Zabbix.');
+    expect(
+      engpaesseDaten(
+        f,
+        mit({ engpaesse: { '3,7': { cpu: [], speicher: [], platte: [] } } }),
+        'Europe/Berlin',
+        jetzt,
+      ).hinweis,
+    ).toBe('Zabbix meldet keine Werte aus den Vorlagen für Linux und Windows.');
   });
 });
