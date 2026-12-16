@@ -1,0 +1,19 @@
+# Datenpartition öffnen (Stufe 3b, ab 0.123.0): stellt /var als /dev/mapper/infobildschirme-daten
+# bereit – verschlüsselt mit dem TPM (nur mit unserem Secure Boot) oder als einfache Abbildung.
+# Verschlüsselt eine mit 0.123.0 eingerichtete Partition beim ersten Start mit Secure Boot und TPM
+# an Ort und Stelle (dauert je nach Größe einige Minuten, Fortschritt im Startbild).
+[Unit]
+Description=Infobildschirme: Datenpartition öffnen
+DefaultDependencies=no
+Wants=dev-disk-by\x2dpartlabel-infobildschirme\x2dvar.device
+After=dev-disk-by\x2dpartlabel-infobildschirme\x2dvar.device systemd-repart.service plymouth-start.service systemd-udevd.service
+Before=var.mount local-fs-pre.target
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/infobildschirme-daten oeffnen
+# Verschlüsseln an Ort und Stelle: großzügig, eine große SSD braucht einige Minuten.
+TimeoutStartSec=3h

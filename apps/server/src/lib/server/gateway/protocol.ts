@@ -207,6 +207,13 @@ const messwerteSchema = z
         io_fehler: z.number().int().min(0).optional(),
         wurzel_schreibgeschuetzt: z.boolean().optional(),
         secure_boot: z.enum(['an', 'aus', 'setup']).optional(),
+        // Datenpartition (Stufe 3b, Agent 0.123.0): verschlüsselt mit dem TPM oder warum nicht.
+        daten: z
+          .strictObject({
+            verschluesselt: z.boolean(),
+            grund: z.string().max(160).optional(),
+          })
+          .optional(),
         ssd: z
           .strictObject({
             gesund: z.boolean(),

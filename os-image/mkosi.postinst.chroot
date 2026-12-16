@@ -30,6 +30,28 @@ if ! apt-mark showhold | grep -q '^linux-image-'; then
   exit 1
 fi
 
+# Datenpartition verschlüsseln (Stufe 3b): Ohne TPM-Token für cryptsetup und die tss2-Bibliotheken
+# bliebe jedes Gerät still unverschlüsselt (oder ließe sich nach dem Verschlüsseln nicht öffnen).
+for datei in libcryptsetup-token-systemd-tpm2.so libtss2-esys.so.0 libtss2-mu.so.0 libtss2-rc.so.0 libtss2-tcti-device.so.0; do
+  if ! find /usr/lib /lib -name "$datei*" 2>/dev/null | grep -q .; then
+    echo "Fehler: $datei fehlt im Image (Pakete systemd-cryptsetup und libtss2-* in mkosi.conf)." >&2
+    exit 1
+  fi
+done
+for programm in cryptsetup systemd-cryptenroll dmsetup resize2fs dumpe2fs e2fsck mkfs.ext4; do
+  command -v "$programm" > /dev/null || { echo "Fehler: $programm fehlt im Image." >&2; exit 1; }
+done
+
 # Gerätedaten (Kopplung, Anzeige, VPN-Client aus BEHALTEN) gehören nie ins Image – sonst haben
 # alle Geräte dieselbe Identität. Zuletzt, nach Paketen und eigenen Dateien.
 /usr/lib/infobildschirme/geraetedaten-leeren
+
+# Merker auf der Datenpartition: mit 0.123.0 oder neuer eingerichtet, darf verschlüsselt werden
+# (infobildschirme-daten). Geräte, die vorher installiert wurden, haben ihn nicht.
+mkdir -p /var/lib/infobildschirme-daten
+touch /var/lib/infobildschirme-daten/verschluesseln
+# Vorlage für /var: Lässt sich die verschlüsselte Partition nicht mehr öffnen, legt
+# infobildschirme-daten sie neu an und füllt sie damit (Paketstatus von dpkg, Ordner).
+mkdir -p /usr/share/infobildschirme
+tar -C /var --numeric-owner --exclude=./cache/apt/archives --exclude=./log/journal -cf - . \
+  | zstd -q -19 -o /usr/share/infobildschirme/var-vorlage.tar.zst

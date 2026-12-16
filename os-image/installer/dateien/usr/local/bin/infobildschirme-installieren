@@ -176,11 +176,21 @@ fi
 if [ "$behalten" = ja ]; then
   rm -rf "$arbeit"
   mkdir -p "$arbeit/alt" "$arbeit/neu" "$arbeit/sicher"
-  mount -o ro "$dev/$alt_teil" "$arbeit/alt" || ende 1 "Die Daten des Players lassen sich nicht lesen. Nichts geschrieben.
+  alt_quelle="$dev/$alt_teil"
+  # Ab 0.123.0 ist die Datenpartition verschlüsselt: Der TPM gibt den Schlüssel auch dem Stick
+  # frei, weil er mit demselben Secure-Boot-Schlüssel signiert ist (PCR 7).
+  if cryptsetup isLuks "$alt_quelle" 2> /dev/null; then
+    cryptsetup open --readonly --token-only "$alt_quelle" infobildschirme-alt 2> /dev/null || ende 1 "Die Daten des Players sind verschlüsselt und lassen sich mit diesem Stick nicht öffnen.
+Ist Secure Boot an und der Stick mit demselben Schlüssel signiert? Nichts geschrieben.
+Zum Neueinrichten den Stick neu starten und 2 wählen."
+    alt_quelle="$dev/mapper/infobildschirme-alt"
+  fi
+  mount -o ro "$alt_quelle" "$arbeit/alt" || ende 1 "Die Daten des Players lassen sich nicht lesen. Nichts geschrieben.
 Zum Neueinrichten den Stick neu starten und 2 wählen."
   fehlt=""
   if ! identitaet_sichern "$arbeit/alt" "$arbeit/sicher"; then
     umount "$arbeit/alt" 2> /dev/null || true
+    cryptsetup close infobildschirme-alt 2> /dev/null || true
     if [ -n "$fehlt" ]; then
       ende 1 "Auf dem Player fehlt $fehlt (BEHALTEN beim Bau). Nichts geschrieben.
 Zum Neueinrichten den Stick neu starten und 2 wählen."
@@ -189,6 +199,7 @@ Zum Neueinrichten den Stick neu starten und 2 wählen."
 Zum Neueinrichten den Stick neu starten und 2 wählen."
   fi
   umount "$arbeit/alt" || true
+  cryptsetup close infobildschirme-alt 2> /dev/null || true
   printf '\nÜbernommen werden: %s\n' "$(behalten_pfade | tr '\n' ' ')"
   printf 'Das System wird neu geschrieben; Kopplung und VPN bleiben. Medien lädt der Player neu.\n\n'
 else

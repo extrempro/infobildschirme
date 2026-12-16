@@ -3,6 +3,7 @@ package hardware
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -84,5 +85,47 @@ func TestSecureBoot(t *testing.T) {
 	setze("SetupMode", 1)
 	if got := r.Read().SecureBoot; got != "setup" {
 		t.Fatalf("setup: %q", got)
+	}
+}
+
+func TestDaten(t *testing.T) {
+	dir := t.TempDir()
+	pfad := filepath.Join(dir, "daten.json")
+	r := Reader{SysRoot: dir, ProcRoot: dir, SmartPfad: "/nicht/da", DatenPfad: pfad}
+	if r.Read().Daten != nil {
+		t.Fatal("ohne Datei: Zustand erfunden")
+	}
+	if err := os.WriteFile(pfad, []byte(`{"verschluesselt":false,"grund":"secure-boot-aus"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d := r.Read().Daten
+	if d == nil || d.Verschluesselt || d.Grund != "secure-boot-aus" {
+		t.Fatalf("Zustand: %+v", d)
+	}
+	if err := os.WriteFile(pfad, []byte(`kaputt`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if r.Read().Daten != nil {
+		t.Fatal("kaputte Datei angenommen")
+	}
+}
+
+func TestDatenText(t *testing.T) {
+	var keiner *Daten
+	for _, c := range []struct {
+		d    *Daten
+		want string
+	}{
+		{keiner, "unbekannt"},
+		{&Daten{Verschluesselt: true}, "verschlüsselt (TPM, Secure Boot)"},
+		{&Daten{Verschluesselt: true, Grund: "neu-angelegt"}, "neu angelegt"},
+		{&Daten{Grund: "vor-0.123"}, "mit dem Stick neu installieren"},
+		{&Daten{Grund: "kein-tpm"}, "kein TPM 2.0"},
+		{&Daten{Grund: "secure-boot-aus"}, "nicht verschlüsselt (Secure Boot aus)"},
+		{&Daten{Grund: "fehler: Dateisystem fehlerhaft (e2fsck)"}, "Fehler: Dateisystem fehlerhaft"},
+	} {
+		if got := c.d.Text(); !strings.Contains(got, c.want) {
+			t.Errorf("%+v: %q", c.d, got)
+		}
 	}
 }

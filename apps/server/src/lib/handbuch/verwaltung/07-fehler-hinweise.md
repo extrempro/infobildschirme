@@ -34,3 +34,4 @@ Die Flotte zeigt je Player Hinweise in Klartext. Der Filter „Mit Hinweisen“ 
 ## Datenträger
 - **SSD meldet Fehler (SMART)**, **SSD zu x % verschlissen** (ab 80 %), **SSD: x Medienfehler**, **Lese-/Schreibfehler am Datenträger**, **Dateisystem meldet Fehler** – Austausch planen. Bis dahin läuft der Player meist weiter.
 - **System nicht schreibgeschützt** – die Systempartition ist beschreibbar eingehängt. Das sollte nur kurz bei Updates so sein; dauerhaft: Player neu starten, sonst neu aufsetzen.
+- **Daten nicht verschlüsselt** – die Datenpartition des Players ist nicht verschlüsselt. Den Grund nennt die Diagnose unter System › Datenpartition: vor 0.123.0 eingerichtet (mit dem Installations-Stick neu installieren, „Gerät behalten“), kein TPM 2.0 (im BIOS einschalten) oder Secure Boot aus (einschalten, siehe Einstieg 3). Der Player läuft trotzdem normal.

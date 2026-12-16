@@ -4,6 +4,25 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.123.0] – 2026-12-16
+
+### Neu
+
+- **Verschlüsselte Datenpartition (Stufe 3b):** Neu installierte Player verschlüsseln `/var` beim ersten Start mit Secure Boot; den Schlüssel hält der TPM und gibt ihn nur mit unserem Secure Boot frei. Fortschritt im Startbild, ein Stromausfall mittendrin schadet nicht.
+- Diagnose › System zeigt „Datenpartition“ (verschlüsselt oder warum nicht), das Wartungsmenü „Daten“; die Flotte meldet „Daten nicht verschlüsselt“.
+- Der Installations-Stick öffnet bei „Gerät behalten“ auch eine verschlüsselte Datenpartition (mit dem TPM).
+
+### Behoben
+
+- **Player bekamen bei jedem Neustart eine neue DHCP-Adresse:** Sie meldeten sich mit einer Kennung aus der Maschinen-ID, die bei schreibgeschützter Wurzel je Start neu ist. Jetzt mit der MAC-Adresse – Reservierungen beim DHCP-Server greifen wieder.
+
+### Betrieb
+
+- **Reihenfolge: erst der Server, dann die Player.** Ein Server bis 0.122.x lehnt die Meldungen von Playern mit 0.123.0 ab (neues Feld zur Datenpartition), sie erscheinen dann offline.
+- Bestehende Player bleiben unverschlüsselt und zeigen in der Flotte den Hinweis „Daten nicht verschlüsselt“. Verschlüsseln: mit einem Stick ab 0.123.0 neu installieren, „Gerät behalten“ wählen, mit Secure Boot starten. Im BIOS muss der TPM an sein (oft „PTT“ oder „fTPM“).
+- Die Verschlüsselung ist noch nicht an echter Hardware geprüft: erst an einem Gerät ausprobieren (Prüfliste in `os-image/README.md`, Abschnitt „Datenpartition verschlüsseln“).
+- Die neue DHCP-Kennung wirkt nach dem Image-Update; die alten Leases laufen beim DHCP-Server von selbst ab.
+
 ## [0.122.0] – 2026-12-16
 
 ### Neu

@@ -30,5 +30,5 @@ Die Geräte-Info ist der erste Griff, wenn ein Player vor Ort nicht so tut, wie 
 - **Kopplung ✗** – das Gerät ist nicht (mehr) gekoppelt; siehe [Koppeln](thema:bildschirme.koppeln).
 
 ## Gut zu wissen
-- Die Geräte-Info zeigt keine Geheimnisse, keine Rohtexte von Fehlern und keinen Sicherheitsstand (Secure Boot steht nur in der Diagnose und in der Notfall-Konsole) – sie darf auch vor Publikum geöffnet werden.
+- Die Geräte-Info zeigt keine Geheimnisse, keine Rohtexte von Fehlern und keinen Sicherheitsstand (Secure Boot und Verschlüsselung stehen nur in der Diagnose und in der Notfall-Konsole) – sie darf auch vor Publikum geöffnet werden.
 - Hilft sie nicht weiter, kommt als nächster Schritt die [Notfall-Konsole](thema:bildschirme.notfall-konsole).

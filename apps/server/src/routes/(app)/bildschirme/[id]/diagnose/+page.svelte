@@ -20,6 +20,7 @@
     geraetZeilen,
     ramText,
     secureBootZeile,
+    datenZeile,
     signalGuete,
     speicherText,
     steuerungZeile,
@@ -354,6 +355,7 @@
           z.display.steuerung?.art === 'mdc',
         ),
         secureBootZeile(z.hardware?.secureBoot),
+        datenZeile(z.hardware?.daten),
         { k: 'Anzeige', v: data.system.montage, m: data.system.aufloesung },
       ])}
       {@render abschnitt('Hardware jetzt', [

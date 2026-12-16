@@ -74,7 +74,10 @@ if grep -rqs "debug-shell" "$extra/etc/systemd/system-preset" "$quelle/mkosi.con
 # /var wird über den Partitionsnamen eingehängt; Name in repart/ und repart.d gleich.
 label="$(sed -n 's/^Label=//p' "$quelle/repart/20-var.conf")"
 [ -n "$label" ] || fehler "repart/20-var.conf ohne Label"
-enthaelt "$extra/etc/fstab" "PARTLABEL=$label  /var"
+enthaelt "$extra/etc/fstab" "/dev/mapper/infobildschirme-daten  /var"
+enthaelt "$extra/etc/fstab" "x-systemd.requires=infobildschirme-daten.service"
+enthaelt "$quelle/dateien/usr/local/sbin/infobildschirme-daten" "by-partlabel/$label"
+enthaelt "$extra/etc/systemd/system/infobildschirme-daten.service" "partlabel-infobildschirme\\x2dvar.device"
 enthaelt "$extra/etc/fstab" "x-systemd.growfs"
 enthaelt "$extra/usr/lib/repart.d/20-var.conf" "Label=$label"
 if grep -q '^SizeMaxBytes' "$extra/usr/lib/repart.d/20-var.conf"; then fehler "repart.d/20-var.conf darf nicht begrenzt sein"; fi
@@ -660,8 +663,13 @@ echo schluessel > "$lokal/var/lib/netbird/config.json"
 if sh "$tmp/repo/os-image/build.sh" 1.2.6 > /dev/null 2>&1; then fehler "VPN-Daten aus lokal/ angenommen"; fi
 rm -rf "$lokal/var/lib/netbird" "$lokal/bau.conf"
 enthaelt "$quelle/mkosi.postinst.chroot" "/usr/lib/infobildschirme/geraetedaten-leeren"
-[ "$(grep -v '^$' "$quelle/mkosi.postinst.chroot" | tail -1)" = "/usr/lib/infobildschirme/geraetedaten-leeren" ] \
-  || fehler "Gerätedaten nicht als Letztes geleert"
+# Geleert wird nach Paketen und eigenen Dateien; danach nur noch Merker und Vorlage für /var
+# (die Vorlage darf keine Gerätedaten enthalten, deshalb nach dem Leeren).
+nach="$(sed -n '\|^/usr/lib/infobildschirme/geraetedaten-leeren$|,$p' "$quelle/mkosi.postinst.chroot" | grep -v '^#' | grep -v '^$' | sed 1d)"
+grep -q '^/usr/lib/infobildschirme/geraetedaten-leeren$' "$quelle/mkosi.postinst.chroot" \
+  || fehler "Gerätedaten werden nicht geleert"
+printf '%s\n' "$nach" | grep -qvE '^(mkdir -p /var/lib/infobildschirme-daten|touch /var/lib/infobildschirme-daten/verschluesseln|mkdir -p /usr/share/infobildschirme|tar -C /var .*|  \| zstd .*var-vorlage.tar.zst)$' \
+  && fehler "Nach dem Leeren der Gerätedaten kommt noch etwas anderes: $nach"
 gw="$tmp/geraetedaten"
 mkdir -p "$gw/usr/lib/infobildschirme" "$gw/var/lib/netbird/profil" "$gw/var/lib/infobildschirme" "$gw/var/lib/anderes"
 printf 'lib/netbird\n' > "$gw/usr/lib/infobildschirme/geraetedaten"
@@ -946,5 +954,118 @@ enthaelt "$quelle/dateien/efi/loader/loader.conf" "secure-boot-enroll force"
 
 # Display-Steuerung: der Agent darf an serielle Schnittstellen (MDC) und CEC
 enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "SupplementaryGroups=dialout video"
+
+enthaelt "$extra/etc/systemd/network/20-lan.network" "ClientIdentifier=mac"
+enthaelt "$extra/etc/systemd/network/30-wlan.network" "ClientIdentifier=mac"
+# Datenpartition verschlüsseln (Stufe 3b, 0.123.0): infobildschirme-daten mit Platzhaltern für
+# cryptsetup & Co. Zustand je Fall in $dz (luks, tpm-ok, merker), Aufrufe in $dz/aufrufe.
+daten="$quelle/dateien/usr/local/sbin/infobildschirme-daten"
+test -x "$daten" || fehler "infobildschirme-daten fehlt oder nicht ausführbar"
+for paket in cryptsetup-bin systemd-cryptsetup dmsetup libtss2-esys-3.0.2-0t64 libtss2-tcti-device0t64; do
+  grep -qx "    $paket" "$quelle/mkosi.conf" || fehler "Paket $paket fehlt (Verschlüsselung)"
+  grep -qx "    $paket" "$quelle/installer/mkosi.conf" || [ "$paket" = dmsetup ] || fehler "Stick: Paket $paket fehlt"
+done
+enthaelt "$quelle/mkosi.postinst.chroot" "touch /var/lib/infobildschirme-daten/verschluesseln"
+enthaelt "$quelle/mkosi.postinst.chroot" "var-vorlage.tar.zst"
+enthaelt "$quelle/dateien/usr/local/sbin/infobildschirme-daten" "--tpm2-pcrs=7 "
+db="$tmp/daten-bin"
+mkdir -p "$db"
+platzhalter() { printf '#!/bin/sh\n%s\n' "$2" > "$db/$1"; chmod +x "$db/$1"; }
+# shellcheck disable=SC2016 # Platzhalter-Programme: $… erst beim Aufruf
+{
+  platzhalter cryptsetup 'echo "cryptsetup $*" >> "$DZ/aufrufe"
+case "$1" in
+  isLuks) [ -e "$DZ/luks" ] ;;
+  luksDump) [ -e "$DZ/reencrypt" ] && echo "Requirements: online-reencrypt-v2"; exit 0 ;;
+  luksFormat) case "$*" in *probe.img*) exit 0 ;; esac; touch "$DZ/luks"; rm -f "$DZ/tpm-ok" ;;
+  reencrypt) case "$*" in *--init-only*) touch "$DZ/luks" ;; *--resume-only*) echo "{\"device\":\"x\",\"bytes\":\"50\",\"device_bytes\":\"100\"}"; rm -f "$DZ/reencrypt" ;; esac ;;
+  open)
+    case "$*" in *--token-only*) [ -e "$DZ/tpm-ok" ] || { echo "kein Token" >&2; exit 1; } ;; esac
+    case "$*" in *--test-passphrase*) exit 0 ;; esac
+    for a; do n="$a"; done; touch "$DM/$n" ;;
+esac'
+  platzhalter systemd-cryptenroll 'echo "cryptenroll $*" >> "$DZ/aufrufe"; [ -e "$DZ/tpm-kaputt" ] && exit 1; case "$*" in *--tpm2-device*) touch "$DZ/tpm-ok" ;; esac; exit 0'
+  platzhalter dmsetup 'echo "dmsetup $*" >> "$DZ/aufrufe"; touch "$DM/$2"'
+  platzhalter blockdev 'case "$1" in --getsz) echo 2048000 ;; --getsize64) echo 1048576000 ;; esac'
+  platzhalter dumpe2fs 'printf "Block count:              256000\nBlock size:               4096\n"'
+  platzhalter e2fsck 'echo "e2fsck $*" >> "$DZ/aufrufe"'
+  platzhalter resize2fs 'echo "resize2fs $*" >> "$DZ/aufrufe"'
+  platzhalter mount 'echo "mount $*" >> "$DZ/aufrufe"; for a; do z="$a"; done; [ -e "$DZ/merker" ] && case "$*" in *"-o ro"*) mkdir -p "$z/lib/infobildschirme-daten"; touch "$z/lib/infobildschirme-daten/verschluesseln" ;; esac; exit 0'
+  platzhalter umount 'for a; do z="$a"; done; rm -rf "${z:?}/lib"'
+  platzhalter mkfs.ext4 'echo "mkfs.ext4 $*" >> "$DZ/aufrufe"'
+  platzhalter plymouth 'echo "plymouth $*" >> "$DZ/aufrufe"'
+  platzhalter zstd 'echo vorlage'
+  platzhalter tar 'echo "tar $*" >> "$DZ/aufrufe"'
+}
+# Fall: $1 = Bezeichnung, Rest = Zustände (luks, tpm-ok, merker, tpm, sb-an, sb-aus); Ergebnis in $dz.
+fall() {
+  dz="$tmp/daten-$1"
+  shift
+  rm -rf "$dz"
+  mkdir -p "$dz/mapper" "$dz/efi" "$dz/arbeit"
+  : > "$dz/aufrufe"
+  for z; do
+    case "$z" in
+      tpm) touch "$dz/tpmrm0" ;;
+      sb-an) printf '\007\000\000\000\001' > "$dz/efi/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+             printf '\007\000\000\000\000' > "$dz/efi/SetupMode-8be4df61-93ca-11d2-aa0d-00e098032b8c" ;;
+      sb-setup) printf '\007\000\000\000\001' > "$dz/efi/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+                printf '\007\000\000\000\001' > "$dz/efi/SetupMode-8be4df61-93ca-11d2-aa0d-00e098032b8c" ;;
+      sb-aus) printf '\007\000\000\000\000' > "$dz/efi/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c" ;;
+      *) touch "$dz/$z" ;;
+    esac
+  done
+  touch "$dz/vorlage"
+  DZ="$dz" DM="$dz/mapper" PATH="$db:$PATH" DATEN_TEIL="$dz/teil" DATEN_MAPPER="$dz/mapper" \
+    DATEN_STATUS="$dz/status.json" DATEN_EFIVARS="$dz/efi" DATEN_TPM="$dz/tpmrm0" \
+    DATEN_ARBEIT="$dz/arbeit" DATEN_VORLAGE="$dz/vorlage" sh "$daten" oeffnen 2> "$dz/log" \
+    && echo 0 > "$dz/rc" || echo $? > "$dz/rc"
+}
+# Vor 0.123.0 eingerichtet: bleibt unverschlüsselt, nur abgebildet.
+fall alt tpm sb-an
+enthaelt "$dz/status.json" '{"verschluesselt":false,"grund":"vor-0.123"}'
+enthaelt "$dz/aufrufe" "dmsetup create infobildschirme-daten --table 0 2048000 linear $dz/teil 0"
+fehlt "$dz/aufrufe" "reencrypt"
+# Kein TPM bzw. Secure Boot aus: unverschlüsselt mit Grund (Warnung in der Verwaltung).
+fall ohne-tpm merker sb-an
+enthaelt "$dz/status.json" '"grund":"kein-tpm"'
+fall sb-aus merker tpm sb-aus
+enthaelt "$dz/status.json" '"grund":"secure-boot-aus"'
+fehlt "$dz/aufrufe" "reencrypt"
+# Setup-Modus zählt als aus.
+fall setup merker tpm sb-setup
+enthaelt "$dz/status.json" '"grund":"secure-boot-aus"'
+# Mit 0.123.0 eingerichtet, TPM und Secure Boot: an Ort und Stelle verschlüsseln. Erst die
+# Probe, dann verkleinern (32 MiB für den Kopf), init, TPM eintragen, verschlüsseln, Startschlüssel weg.
+fall neu merker tpm sb-an
+enthaelt "$dz/status.json" '{"verschluesselt":true,"grund":""}'
+enthaelt "$dz/aufrufe" "resize2fs $dz/teil 247808"
+enthaelt "$dz/aufrufe" "--reduce-device-size 32M --init-only"
+enthaelt "$dz/aufrufe" "--tpm2-pcrs=7 $dz/teil"
+enthaelt "$dz/aufrufe" "cryptenroll --wipe-slot=password $dz/teil"
+enthaelt "$dz/aufrufe" "Daten werden verschlüsselt: 50 %"
+[ "$(grep -n 'probe.img' "$dz/aufrufe" | head -1 | cut -d: -f1)" -lt "$(grep -n 'init-only' "$dz/aufrufe" | cut -d: -f1)" ] || fehler "TPM-Probe erst nach dem Verschlüsseln"
+[ ! -e "$dz/arbeit/schluessel" ] || fehler "Startschlüssel bleibt liegen"
+# TPM kann nicht binden: nichts anfassen, unverschlüsselt weiter.
+fall tpm-kaputt merker tpm sb-an tpm-kaputt
+enthaelt "$dz/status.json" '"verschluesselt":false,"grund":"fehler: TPM bindet keinen Schlüssel an Secure Boot"'
+fehlt "$dz/aufrufe" "init-only"
+enthaelt "$dz/aufrufe" "dmsetup create"
+# Verschlüsselt: mit dem TPM öffnen; unterbrochenes Verschlüsseln vorher fortsetzen.
+fall offen luks tpm-ok reencrypt sb-an
+enthaelt "$dz/status.json" '{"verschluesselt":true,"grund":""}'
+enthaelt "$dz/aufrufe" "reencrypt --resume-only --batch-mode --token-only"
+[ -e "$dz/mapper/infobildschirme-daten" ] || fehler "nicht geöffnet"
+# TPM gibt nichts frei, Secure Boot an: neu anlegen und aus der Vorlage füllen.
+fall neu-anlegen luks sb-an
+enthaelt "$dz/status.json" '{"verschluesselt":true,"grund":"neu-angelegt"}'
+enthaelt "$dz/aufrufe" "cryptsetup luksFormat"
+enthaelt "$dz/aufrufe" "mkfs.ext4 -q -L infobildschirme-var $dz/mapper/infobildschirme-daten"
+enthaelt "$dz/aufrufe" "tar -x -C $dz/arbeit/neu"
+# ... Secure Boot aus: nichts löschen, Hinweis im Startbild, Start bricht ab.
+fall verschlossen luks sb-aus
+[ "$(cat "$dz/rc")" = 1 ] || fehler "verschlossen: Start geht weiter"
+fehlt "$dz/aufrufe" "luksFormat"
+enthaelt "$dz/aufrufe" "Secure Boot ist aus"
 
 echo "os-image/test.sh: alles in Ordnung"

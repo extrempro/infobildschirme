@@ -85,12 +85,14 @@ func TestUnbekannterBefehlAmSocket(t *testing.T) {
 func TestStandText(t *testing.T) {
 	zone, _ := time.LoadLocation("Europe/Berlin")
 	s := Stand{Hersteller: "Hersteller A", Modell: "Mini-PC X", BIOS: "1.07", SecureBoot: "setup",
+		Daten:     "nicht verschlüsselt (Secure Boot aus)",
 		Steuerbar: true, AusVonHand: true, Pruefung: "✓ Display per RS232 (MDC) an ttyS0",
 		GeprueftUm: time.Date(2026, 12, 15, 8, 5, 0, 0, time.UTC), Abbrueche2h: 1, Abbrueche24h: 3}
 	text := s.Text(zone)
 	for _, w := range []string{
 		"Gerät:        Hersteller A Mini-PC X (BIOS 1.07)",
 		"Secure Boot:  Setup-Modus",
+		"Daten:        nicht verschlüsselt (Secure Boot aus)",
 		"Display:      steuerbar, von der IT ausgeschaltet",
 		"Geprüft 15.12. 09:05:\n    ✓ Display per RS232",
 		"1 in 2 Std., 3 in 24 Std.",

@@ -6,6 +6,7 @@ import {
   eingangZeile,
   geraetZeilen,
   secureBootZeile,
+  datenZeile,
   steuerungZeile,
   ramText,
   selbsttestPunkte,
@@ -118,6 +119,17 @@ describe('Secure Boot (0.106.0)', () => {
     expect(secureBootZeile('setup')).toMatchObject({ v: 'Setup-Modus', ton: 'warn' });
     expect(secureBootZeile('aus').v).toBe('Aus');
     expect(secureBootZeile(null).ton).toBe('fehlt');
+    expect(datenZeile({ verschluesselt: true, grund: '' })).toMatchObject({
+      v: 'Verschlüsselt',
+      ton: 'ok',
+    });
+    expect(datenZeile({ verschluesselt: true, grund: 'neu-angelegt' }).ton).toBe('warn');
+    expect(datenZeile({ verschluesselt: false, grund: 'vor-0.123' }).m).toContain('Gerät behalten');
+    expect(datenZeile({ verschluesselt: false, grund: 'kein-tpm' }).m).toContain('TPM');
+    expect(datenZeile({ verschluesselt: false, grund: 'fehler: Dateisystem fehlerhaft' }).m).toBe(
+      'Fehler: Dateisystem fehlerhaft',
+    );
+    expect(datenZeile(null).ton).toBe('fehlt');
   });
 });
 

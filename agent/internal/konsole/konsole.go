@@ -117,7 +117,9 @@ type Stand struct {
 	Hersteller, Modell, BIOS string
 	// SecureBoot: an, aus, setup or empty (no UEFI).
 	SecureBoot string
-	Steuerbar  bool
+	// Daten: state of the data partition in words (hardware.Daten.Text, 0.123.0).
+	Daten     string
+	Steuerbar bool
 	// AusVonHand: switched off by the IT („Display aus“, also from the console).
 	AusVonHand bool
 	// Pruefung: text and time of the last display check; empty before the first.
@@ -143,6 +145,9 @@ func (s Stand) Text(zone *time.Location) string {
 		sb = "unbekannt"
 	}
 	fmt.Fprintf(&b, "  Secure Boot:  %s\n", sb)
+	if s.Daten != "" {
+		fmt.Fprintf(&b, "  Daten:        %s\n", s.Daten)
+	}
 	display := "nicht steuerbar"
 	if s.Steuerbar {
 		display = "steuerbar"

@@ -143,7 +143,7 @@ WARTUNG_PASSWORT_HASH='$y$j9T$...'
 
 **Bootmenü:** Es bleibt verborgen und lässt sich nicht bearbeiten (`/efi/loader/loader.conf`: `timeout 0`, `editor no`, `auto-firmware no`). Damit kann niemand beim Start Kernel-Parameter wie `systemd.debug-shell=1` setzen. Geräte, die vor dieser Version installiert wurden, bekommen die Datei beim ersten Start nach dem Update (`infobildschirme-bootmenue.service`, stellt sie auch wieder her, falls sie jemand ändert).
 
-Ganz zu ist das Gerät erst mit **Firmware-Passwort und gesperrtem Start von USB** (je Gerät im BIOS/UEFI, siehe Prüfliste) – sonst kann jemand von einem eigenen Stick starten und die Datenpartition lesen. Dazu kommt Secure Boot (nächster Abschnitt); ein verschlüsselter Datenträger folgt (Abschnitt „Offen“).
+Ganz zu ist das Gerät erst mit **Firmware-Passwort und gesperrtem Start von USB** (je Gerät im BIOS/UEFI, siehe Prüfliste) – sonst kann jemand von einem eigenen Stick starten und die Datenpartition lesen. Dazu kommen Secure Boot und die verschlüsselte Datenpartition (nächste Abschnitte).
 
 ### Secure Boot mit eigenen Schlüsseln
 
@@ -174,6 +174,30 @@ chmod 0600 db.key
 4. Prüfen (Notfall-Konsole oder SSH): `sudo bootctl status` zeigt `Secure Boot: enabled (user)`. Die Startpartition hängt unter `/boot` und ist nur für root lesbar. Die Diagnose zeigt „An“ ab Agent 0.116.1.
 
 **Risiko:** Ohne Microsoft-Schlüssel lädt die Firmware keine von Microsoft signierten Zusatzprogramme (Option-ROMs) mehr, etwa von Grafik- oder Netzwerkkarten. Bei eingebauter Intel-Grafik ist das in der Regel kein Problem, im schlimmsten Fall bleibt das BIOS-Bild dunkel. Deshalb zuerst an **einem** Gerät testen. Zurück: im BIOS die Werkseinstellung der Schlüssel wiederherstellen.
+
+### Datenpartition verschlüsseln (Stufe 3b, ab 0.123.0)
+
+`/var` (Kopplung, Geräteschlüssel, VPN-Identität, Medien) liegt verschlüsselt mit LUKS2 auf der SSD. Den Schlüssel hält der TPM 2.0 und gibt ihn nur frei, wenn Secure Boot mit unseren Schlüsseln an ist (PCR 7). Ein BIOS-Update ändert daran nichts; der Schlüssel hängt nicht an der Firmware-Version (Entscheidung 12/2026). Kein Wiederherstellungsschlüssel: Auf `/var` liegt nichts, das der Player nicht neu holen kann.
+
+**Ablauf** (`infobildschirme-daten.service` vor dem Einhängen von `/var`, Skript `/usr/local/sbin/infobildschirme-daten`):
+
+- `/var` ist immer `/dev/mapper/infobildschirme-daten` (fstab): verschlüsselt geöffnet oder, solange unverschlüsselt, als einfache Abbildung der Partition (`dmsetup`).
+- **Verschlüsseln an Ort und Stelle:** nur auf Geräten, die mit 0.123.0 oder neuer installiert wurden (Merker `/var/lib/infobildschirme-daten/verschluesseln` aus dem Image), sobald Secure Boot an ist (nicht im Setup-Modus) und ein TPM da ist. Zuerst eine Probe an einer Testdatei in `/run` (bindet der TPM an PCR 7 und gibt wieder frei?), dann Dateisystem um 32 MiB verkleinern, `cryptsetup reencrypt --encrypt --init-only`, TPM eintragen (`systemd-cryptenroll --tpm2-pcrs=7`), verschlüsseln mit Fortschritt im Startbild, den Startschlüssel aus dem Speicher wieder austragen. Ein Stromausfall mittendrin schadet nicht: Beim nächsten Start macht das Skript mit dem TPM weiter.
+- **Öffnen:** mit dem TPM (`cryptsetup open --token-only`).
+- **TPM gibt nichts frei, Secure Boot an** (Hauptplatine getauscht, TPM gelöscht, andere Schlüssel): Partition neu anlegen, mit `/usr/share/infobildschirme/var-vorlage.tar.zst` (Paketstatus, Ordner aus dem Image) füllen; der Player zeigt einen Kopplungscode, VPN neu anmelden.
+- **TPM gibt nichts frei, Secure Boot aus:** nichts löschen. Das Startbild meldet „Secure Boot ist aus - die Daten bleiben verschlossen“; Secure Boot wieder einschalten genügt.
+- Zustand für Diagnose und Wartungsmenü: `/run/infobildschirme-daten.json` (`verschluesselt`, `grund`: `vor-0.123`, `kein-tpm`, `secure-boot-aus`, `neu-angelegt`, `fehler: …`). Protokoll: `journalctl -u infobildschirme-daten`.
+
+**Bestehende Geräte** (vor 0.123.0 installiert) bleiben unverschlüsselt; die Flotte zeigt „Daten nicht verschlüsselt“. Verschlüsseln: Stick eines Images ab 0.123.0, „Gerät behalten“; beim nächsten Start mit Secure Boot verschlüsselt der Player. Der Stick öffnet eine schon verschlüsselte Datenpartition für „Gerät behalten“ ebenfalls mit dem TPM – das klappt nur mit Secure Boot an und einem Stick, der mit demselben Schlüssel signiert ist.
+
+**Am ersten Gerät prüfen** (noch nicht an echter Hardware getestet):
+
+1. Neu installieren, Secure Boot einschalten, starten: Startbild zeigt den Fortschritt, danach läuft der Player; Diagnose › Datenpartition „Verschlüsselt“. `cryptsetup luksDump /dev/disk/by-partlabel/infobildschirme-var` zeigt ein Token `systemd-tpm2` mit PCR 7 und **keinen** Passwort-Slot.
+2. Neustart: öffnet ohne Eingabe. Image-Update und Zurücksetzen: öffnet weiter.
+3. Secure Boot aus: Startbild „Secure Boot ist aus …“, nichts gelöscht; wieder an: Player läuft mit seinen Daten.
+4. Stick „Gerät behalten“ auf dem verschlüsselten Gerät: Kopplung bleibt.
+5. Strom während des Verschlüsselns ziehen (zweites Gerät): nächster Start macht weiter.
+6. Dauer bei voller SSD notieren (Handbuch nennt „einige Minuten“).
 
 ### Logo
 
@@ -237,10 +261,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.122.0 --installer
+os-image/build-im-container.sh 0.123.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.122.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.123.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -344,5 +368,5 @@ Debian 13 liefert `cage` 0.2.0 (mit wlroots 0.18). Für den Kiosk wird nur gebra
 ## Offen
 
 - **TPM:** Der Geräteschlüssel liegt als Datei in `/var/lib/infobildschirme/schluessel` (Modus 0600, eigenes Konto). Die TPM-Anbindung folgt mit echter Hardware; die Schnittstelle steht (`agent/internal/keystore`).
-- Verschlüsselter Datenträger (Spec 3.3, Stufe 3b): `/var` mit LUKS2, Schlüssel im TPM, nur bei Start mit unserem Secure Boot freigegeben; gibt der TPM ihn nicht frei, wird `/var` neu angelegt und der Player neu gekoppelt (Entscheidung 12/2026). Folgt, sobald Secure Boot (Stufe 3a) an einem Gerät läuft.
-- Gleiche Maschinen-ID auf allen Geräten vermeiden: Das Image wird ohne `/etc/machine-id` ausgeliefert; bei schreibgeschützter Wurzel vergibt systemd sie je Start neu. Am Gerät prüfen, ob eine feste Kennung auf der Datenpartition nötig ist.
+- Gleiche Maschinen-ID auf allen Geräten vermeiden: Das Image wird ohne `/etc/machine-id` ausgeliefert; bei schreibgeschützter Wurzel vergibt systemd sie je Start neu. Folgen: Das Journal legt je Start einen eigenen Ordner an. Beim DHCP meldet sich der Player ab 0.123.0 mit der MAC (`ClientIdentifier=mac`), sonst bekäme er je Start eine neue Adresse. Eine feste Kennung auf der Datenpartition ist noch offen.
+- Verschlüsselte Datenpartition: noch nicht an echter Hardware geprüft (Prüfliste unten im Abschnitt Verschlüsselung).
