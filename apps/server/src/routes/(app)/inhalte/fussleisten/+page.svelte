@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Leer from '#lib/components/Leer.svelte';
   import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
@@ -37,7 +38,11 @@
 </p>
 
 {#if data.leisten.length === 0}
-  <div class="sg-notice sg-notice--info"><span>Noch keine Fußleisten.</span></div>
+  <Leer
+    text={data.darfAnlegen
+      ? 'Noch keine Fußleisten. Lege die erste mit „Fußleiste anlegen“ an.'
+      : 'Noch keine Fußleisten.'}
+  />
 {:else}
   <div class="tabelle-rahmen">
     <table use:zeilenLinks>

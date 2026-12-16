@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Leer from '#lib/components/Leer.svelte';
   import Hilfe from '#lib/components/Hilfe.svelte';
   import Format from '#lib/components/Format.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -20,9 +21,18 @@
   <title>Playlists – Inhalte – Infobildschirme</title>
 </svelte:head>
 
-<div class="mit-hilfe">
-  <h1>Playlists</h1>
-  <Hilfe thema="playlist.anlegen" name="Playlists" />
+<div class="kopfzeile">
+  <div class="mit-hilfe">
+    <h1>Playlists</h1>
+    <Hilfe thema="playlist.anlegen" name="Playlists" />
+  </div>
+  {#if data.bereiche.length > 0}
+    <div class="sg-titel-knoepfe">
+      <a class="sg-btn sg-btn--primary" href="/inhalte/playlists/neu">
+        <Icon fuer="Playlist anlegen" />Playlist anlegen
+      </a>
+    </div>
+  {/if}
 </div>
 <p class="einleitung">
   Eine Playlist ist eine Folge von Folien. Im Zeitplan legst du fest, wann sie auf welcher Gruppe
@@ -33,16 +43,14 @@
   <div class="sg-notice sg-notice--info abstand">
     <span>Im gewählten Bereich darfst du keine Inhalte bearbeiten.</span>
   </div>
-{:else}
-  <p class="abstand">
-    <a class="sg-btn sg-btn--primary" href="/inhalte/playlists/neu">
-      <Icon fuer="Playlist anlegen" /> Playlist anlegen
-    </a>
-  </p>
 {/if}
 
 {#if data.playlists.length === 0}
-  <div class="sg-notice sg-notice--info"><span>Noch keine Playlists.</span></div>
+  <Leer
+    text={data.bereiche.length > 0
+      ? 'Noch keine Playlists. Lege die erste mit „Playlist anlegen“ an.'
+      : 'Noch keine Playlists.'}
+  />
 {:else}
   <div class="tabelle-rahmen">
     <table use:zeilenLinks>

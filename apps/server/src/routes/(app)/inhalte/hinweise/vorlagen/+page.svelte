@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Leer from '#lib/components/Leer.svelte';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Hilfe from '#lib/components/Hilfe.svelte';
   import HinweisVorlageFormular from '#lib/components/HinweisVorlageFormular.svelte';
@@ -93,7 +94,11 @@
 {/if}
 
 {#if data.vorlagen.length === 0}
-  <div class="sg-notice sg-notice--info"><span>Noch keine Vorlagen.</span></div>
+  <Leer
+    text={!voll && data.bereiche.length > 0
+      ? 'Noch keine Vorlagen. Lege die erste mit „Vorlage anlegen“ an.'
+      : 'Noch keine Vorlagen.'}
+  />
 {:else}
   <div class="tabelle-rahmen">
     <table use:zeilenLinks>

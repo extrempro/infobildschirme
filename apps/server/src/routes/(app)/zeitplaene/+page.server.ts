@@ -1,4 +1,5 @@
 import { istDatum, nachDatum, ortsMitternacht, tagesVerlauf } from '@infobildschirme/schedule';
+import { darf } from '#lib/server/auth/rights.ts';
 import { mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import { listAusnahmen, listPlaylists, listZeitplaene } from '#lib/server/inhalte.ts';
 import {
@@ -63,5 +64,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     ebenen: EBENE_TEXT,
     vorwahl: vorwahl ? { id: vorwahl.id, name: vorwahl.name } : null,
     mehrereBereiche: new Set(gruppen.map((g) => g.bereich_id)).size > 1,
+    // only the IT creates groups: the empty state links there
+    darfGruppen: darf(a.zugriff, 'verwaltung'),
   };
 };

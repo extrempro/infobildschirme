@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Leer from '#lib/components/Leer.svelte';
   import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { afterNavigate } from '$app/navigation';
@@ -18,25 +19,30 @@
   <title>Wegweiser – Inhalte – Infobildschirme</title>
 </svelte:head>
 
-<div class="mit-hilfe">
-  <h1>Wegweiser</h1>
-  <Hilfe thema="wegweiser.aufbauen" name="Wegweiser" />
+<div class="kopfzeile">
+  <div class="mit-hilfe">
+    <h1>Wegweiser</h1>
+    <Hilfe thema="wegweiser.aufbauen" name="Wegweiser" />
+  </div>
+  {#if data.darfAnlegen}
+    <div class="sg-titel-knoepfe">
+      <a class="sg-btn sg-btn--primary" href="/inhalte/wegweiser/neu">
+        <Icon fuer="Wegweiser anlegen" />Wegweiser anlegen
+      </a>
+    </div>
+  {/if}
 </div>
 <p class="einleitung">
   Ein Wegweiser zeigt Ebenen mit Symbolen links, in der Mitte und rechts – dauerhaft, ohne
   Folienwechsel. Symbole schaltest du von Hand, nach Zeitplan oder für einzelne Bildschirme.
 </p>
 
-{#if data.darfAnlegen}
-  <p class="abstand">
-    <a class="sg-btn sg-btn--primary" href="/inhalte/wegweiser/neu">
-      <Icon fuer="Wegweiser anlegen" /> Wegweiser anlegen
-    </a>
-  </p>
-{/if}
-
 {#if data.wegweiser.length === 0}
-  <div class="sg-notice sg-notice--info"><span>Noch keine Wegweiser.</span></div>
+  <Leer
+    text={data.darfAnlegen
+      ? 'Noch keine Wegweiser. Lege den ersten mit „Wegweiser anlegen“ an.'
+      : 'Noch keine Wegweiser.'}
+  />
 {:else}
   <div class="tabelle-rahmen">
     <table use:zeilenLinks>
@@ -89,9 +95,6 @@
   .einleitung {
     margin: 0 0 var(--space-4);
     color: var(--ink-secondary);
-  }
-  .abstand {
-    margin: 0 0 var(--space-4);
   }
   .block {
     display: block;

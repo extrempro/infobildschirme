@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Leer from '#lib/components/Leer.svelte';
   import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
@@ -31,25 +32,30 @@
   <title>Kampagnen – Inhalte – Infobildschirme</title>
 </svelte:head>
 
-<div class="mit-hilfe">
-  <h1>Kampagnen</h1>
-  <Hilfe thema="kampagnen.uebersicht" name="Kampagnen" />
+<div class="kopfzeile">
+  <div class="mit-hilfe">
+    <h1>Kampagnen</h1>
+    <Hilfe thema="kampagnen.uebersicht" name="Kampagnen" />
+  </div>
+  {#if data.darfAnlegen}
+    <div class="sg-titel-knoepfe">
+      <a class="sg-btn sg-btn--primary" href="/inhalte/kampagnen/neu">
+        <Icon fuer="Kampagne anlegen" />Kampagne anlegen
+      </a>
+    </div>
+  {/if}
 </div>
 <p class="einleitung">
   Trailer oder Plakat einer Produktion. Eine Kampagne belegt Plätze in den Standard-Playlists der
   gewählten Gruppen und endet von selbst – bei der letzten Vorstellung oder am Rechte-Ende.
 </p>
 
-{#if data.darfAnlegen}
-  <p class="abstand">
-    <a class="sg-btn sg-btn--primary" href="/inhalte/kampagnen/neu">
-      <Icon fuer="Kampagne anlegen" /> Kampagne anlegen
-    </a>
-  </p>
-{/if}
-
 {#if data.kampagnen.length === 0}
-  <div class="sg-notice sg-notice--info"><span>Noch keine Kampagnen.</span></div>
+  <Leer
+    text={data.darfAnlegen
+      ? 'Noch keine Kampagnen. Lege die erste mit „Kampagne anlegen“ an.'
+      : 'Noch keine Kampagnen.'}
+  />
 {:else}
   <div class="tabelle-rahmen">
     <table use:zeilenLinks>

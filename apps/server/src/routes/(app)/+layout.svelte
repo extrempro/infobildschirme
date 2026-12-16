@@ -415,7 +415,15 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* the version line stays at the bottom of the window on short pages (usability 12/2026) */
+  :global(.app-root:has(> .fuss)) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
   main {
+    width: 100%;
+    box-sizing: border-box;
     max-width: var(--inhalt-breite);
     margin: 0 auto;
     padding: var(--space-4) var(--space-5) var(--space-16);
@@ -439,8 +447,10 @@
     margin-left: var(--space-2);
   }
   .fuss {
+    width: 100%;
+    box-sizing: border-box;
     max-width: var(--inhalt-breite);
-    margin: 0 auto;
+    margin: auto auto 0;
     padding: 0 var(--space-5) var(--space-6);
   }
   .fuss p {
@@ -448,6 +458,8 @@
   }
   /* grouped side bar (Verwaltung) */
   .mit-leiste {
+    width: 100%;
+    box-sizing: border-box;
     max-width: var(--inhalt-breite);
     margin: 0 auto;
     padding: var(--space-4) var(--space-5) 0;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Leer from '#lib/components/Leer.svelte';
   import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import ZeitBalken from '#lib/components/ZeitBalken.svelte';
@@ -96,7 +97,7 @@
 </section>
 
 {#if data.gruppen.length === 0}
-  <div class="sg-notice sg-notice--info"><span>Noch keine Gruppen.</span></div>
+  <Leer text="Noch keine Gruppen. Lege die erste mit „Gruppe anlegen“ an." />
 {:else}
   {#if mehrereBereiche}
     <div class="filter abstand" role="group" aria-label="Nach Bereich filtern">

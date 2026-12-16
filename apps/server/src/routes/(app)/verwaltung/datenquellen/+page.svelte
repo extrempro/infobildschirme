@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Leer from '#lib/components/Leer.svelte';
   // Verwaltung › Datenquellen: the Spielplan first, then the further sources (Zabbix …).
   import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -49,9 +50,9 @@
 <section class="karte" aria-labelledby="weitere-titel">
   <h2 id="weitere-titel">Weitere Datenquellen</h2>
   {#if data.quellen.length === 0}
-    <div class="sg-notice sg-notice--info">
-      <span>Noch keine weitere Datenquelle. Lege z. B. Zabbix für das Monitoring an.</span>
-    </div>
+    <Leer
+      text="Noch keine weitere Datenquelle. Lege z. B. Zabbix für das Monitoring mit „Datenquelle anlegen“ an."
+    />
   {:else}
     <table class="sg-table" use:zeilenLinks>
       <caption class="vh">Weitere Datenquellen mit Stand</caption>

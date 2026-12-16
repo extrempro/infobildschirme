@@ -2,7 +2,6 @@
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
-  import Pfad from '#lib/components/Pfad.svelte';
   import SymbolIcon from '#lib/components/SymbolIcon.svelte';
   import { bisText, endeteText, ortText, wann } from '#lib/hinweis-text.ts';
   import { toast } from '#lib/toast.svelte.ts';
@@ -30,9 +29,6 @@
   <title>Hinweise – Infobildschirme</title>
 </svelte:head>
 
-{#if !data.nurSchmal}
-  <Pfad teile={[{ text: 'Inhalte', href: '/inhalte' }, { text: 'Hinweise' }]} />
-{/if}
 <div class="titelzeile">
   <div class="mit-hilfe">
     <h1>Hinweise</h1>

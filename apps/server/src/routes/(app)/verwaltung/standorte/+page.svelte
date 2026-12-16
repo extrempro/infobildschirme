@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Leer from '#lib/components/Leer.svelte';
   import Hilfe from '#lib/components/Hilfe.svelte';
   import { kuerzelAusName } from '#lib/kuerzel.ts';
   // Verwaltung › Standorte (overhaul 0.91.0, after the agreed mockup): one row per location
@@ -117,7 +118,7 @@
 </section>
 
 {#if data.standorte.length === 0}
-  <div class="sg-notice sg-notice--info"><span>Noch keine Standorte.</span></div>
+  <Leer text="Noch keine Standorte. Lege den ersten mit „Standort anlegen“ an." />
 {:else}
   <div class="tabelle-rahmen">
     <table use:zeilenLinks>
