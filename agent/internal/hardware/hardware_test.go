@@ -66,8 +66,11 @@ func TestSecureBoot(t *testing.T) {
 	}
 	dir := filepath.Join(root, "firmware/efi/efivars")
 	_ = os.MkdirAll(dir, 0o755)
+	// the file names are fixed by the UEFI specification (EFI_GLOBAL_VARIABLE), not by our
+	// constant: a wrong GUID made the agent report nothing (fixed in 0.116.1)
 	setze := func(name string, wert byte) {
-		_ = os.WriteFile(filepath.Join(dir, name+"-"+efiGlobal), []byte{6, 0, 0, 0, wert}, 0o644)
+		_ = os.WriteFile(filepath.Join(dir, name+"-8be4df61-93ca-11d2-aa0d-00e098032b8c"),
+			[]byte{6, 0, 0, 0, wert}, 0o644)
 	}
 	setze("SecureBoot", 1)
 	setze("SetupMode", 0)

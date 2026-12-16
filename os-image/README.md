@@ -166,9 +166,12 @@ chmod 0600 db.key
 **Am Gerät einschalten** (je Gerät einmal, am besten zusammen mit Firmware-Passwort und USB-Sperre):
 
 1. Gerät mit dem Installations-Stick eines **signierten** Images neu installieren („Gerät behalten“ übernimmt Kopplung und VPN). Ein Image-Update reicht nicht: Es ersetzt nur das Kernel-Paket, nicht `systemd-boot`.
-2. Im BIOS/UEFI unter Secure Boot die vorhandenen Schlüssel löschen („Clear/Delete all keys“, „Custom Mode“, „Setup Mode“ – je nach Hersteller).
+2. Im BIOS/UEFI **Secure Boot ausschalten** und die vorhandenen Schlüssel löschen („Clear/Delete all keys“, „Custom Mode“, „Setup Mode“ – je nach Hersteller). Entscheidend ist, dass der **Platform Key (PK)** weg ist.
+   - **AMI Aptio** (häufig bei lüfterlosen Mini-PCs): Security › Secure Boot › **Secure Boot Mode: Custom**, dann **Factory Key Provision: Disabled** (sonst spielt das BIOS die Werksschlüssel beim nächsten Start wieder ein), dann Key Management › **Reset To Setup Mode** und bestätigen; die Frage nach „Restore Factory Defaults“ mit **No** beantworten.
+   - Kontrolle vor dem Neustart im BIOS: „System Mode“ bzw. „Platform Key“ zeigt **Setup** bzw. **Not installed**. Im System: `sudo bootctl status` zeigt `Secure Boot: disabled (setup)`; steht dort nur `disabled`, hat das Löschen nicht gegriffen und `systemd-boot` trägt nichts ein.
+   - Secure Boot **nicht** einschalten, bevor die Schlüssel eingetragen sind – sonst meldet die Firmware ein ungültiges Zertifikat und startet nicht (zurück: Secure Boot wieder aus).
 3. Neu starten: `systemd-boot` trägt unsere Schlüssel ein (`secure-boot-enroll force` in `loader.conf`) und startet neu. Danach Secure Boot im BIOS einschalten, falls es nicht von selbst an ist.
-4. Prüfen (Notfall-Konsole oder SSH): `bootctl status` zeigt `Secure Boot: enabled (user)`.
+4. Prüfen (Notfall-Konsole oder SSH): `sudo bootctl status` zeigt `Secure Boot: enabled (user)`. Die Startpartition hängt unter `/boot` und ist nur für root lesbar. Die Diagnose zeigt „An“ ab Agent 0.116.1.
 
 **Risiko:** Ohne Microsoft-Schlüssel lädt die Firmware keine von Microsoft signierten Zusatzprogramme (Option-ROMs) mehr, etwa von Grafik- oder Netzwerkkarten. Bei eingebauter Intel-Grafik ist das in der Regel kein Problem, im schlimmsten Fall bleibt das BIOS-Bild dunkel. Deshalb zuerst an **einem** Gerät testen. Zurück: im BIOS die Werkseinstellung der Schlüssel wiederherstellen.
 
@@ -234,10 +237,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.116.0 --installer
+os-image/build-im-container.sh 0.116.1 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.116.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.116.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
