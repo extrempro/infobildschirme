@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import { untrack } from 'svelte';
   import Format from '#lib/components/Format.svelte';
   import { behalten } from '#lib/behalten.ts';
@@ -211,7 +212,10 @@
   ]}
 />
 <div class="kopfzeile">
-  <h1>{m.name}</h1>
+  <div class="mit-hilfe">
+    <h1>{m.name}</h1>
+    <Hilfe thema="medien.hochladen" name="Medium" />
+  </div>
   <span class={`sg-kind ${ART_KLASSE[m.art]}`}>{ART_TEXT[m.art]}</span>
   <span class={`sg-chip ${MEDIEN_STATUS[m.status].klasse}`}>{MEDIEN_STATUS[m.status].text}</span>
   <div class="sg-titel-knoepfe">

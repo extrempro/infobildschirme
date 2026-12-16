@@ -3,6 +3,7 @@ package control
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,6 +25,12 @@ func (r *recorder) run(_ context.Context, a Action) error {
 	defer r.mu.Unlock()
 	r.calls = append(r.calls, names[a])
 	return nil
+}
+
+func (r *recorder) snapshot() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.calls...)
 }
 
 func (r *recorder) wait(t *testing.T, n int) []string {
@@ -402,5 +409,154 @@ func TestFolieSeitUndGesundheit(t *testing.T) {
 	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "aus"}})
 	if aktiv, _, _ := c.Bildlage(time.Minute); aktiv {
 		t.Fatal("in der Abschaltzeit aktiv")
+	}
+}
+
+func TestWatchdogWartetOhneDisplay(t *testing.T) {
+	c, rec := newControl(t)
+	var mu sync.Mutex
+	da := false
+	c.DisplayDa = func() bool { mu.Lock(); defer mu.Unlock(); return da }
+	var logs []string
+	var logMu sync.Mutex
+	c.Log = func(format string, args ...any) {
+		logMu.Lock()
+		defer logMu.Unlock()
+		logs = append(logs, fmt.Sprintf(format, args...))
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// silent UI, but no screen: no restart
+	go c.Watchdog(ctx, 2*time.Millisecond, 10*time.Millisecond, 0)
+	time.Sleep(60 * time.Millisecond)
+	for _, call := range rec.snapshot() {
+		if call == "kiosk restart" {
+			t.Fatal("Kiosk ohne Display neu gestartet")
+		}
+	}
+	// screen back: the watchdog judges again
+	mu.Lock()
+	da = true
+	mu.Unlock()
+	found := false
+	for _, call := range rec.wait(t, 1) {
+		found = found || call == "kiosk restart"
+	}
+	if !found {
+		t.Fatal("Kiosk nach Rückkehr des Displays nicht neu gestartet")
+	}
+	logMu.Lock()
+	defer logMu.Unlock()
+	text := strings.Join(logs, "\n")
+	if !strings.Contains(text, "Kein Display angeschlossen") || !strings.Contains(text, "Display wieder angeschlossen") {
+		t.Errorf("Protokoll: %s", text)
+	}
+}
+
+func TestGesund(t *testing.T) {
+	for _, f := range []struct {
+		ui, gateway, manifest, display, want bool
+	}{
+		{true, true, false, true, true},
+		{true, false, true, true, true},
+		{false, true, true, true, false},  // UI never reported with a screen: not healthy
+		{false, true, false, false, true}, // no screen: the gateway is enough
+		{false, false, true, false, false},
+	} {
+		if got := Gesund(f.ui, f.gateway, f.manifest, f.display); got != f.want {
+			t.Errorf("%+v: %v", f, got)
+		}
+	}
+}
+
+func TestDisplayPruefenBefehl(t *testing.T) {
+	c, _ := newControl(t)
+	if ok, m := c.Execute("id", "display_pruefen"); ok || !strings.Contains(m, "nicht eingerichtet") {
+		t.Fatalf("ohne Prüfung: %v %q", ok, m)
+	}
+	c.DisplayPruefen = func() (bool, string) { return true, "✓ Display per RS232 (MDC) an ttyS0" }
+	if ok, m := c.Execute("id", "display_pruefen"); !ok || !strings.HasPrefix(m, "✓ Display") {
+		t.Fatalf("%v %q", ok, m)
+	}
+}
+
+// anzeigeFake switches over "RS232" and records the calls.
+type anzeigeFake struct {
+	mu        sync.Mutex
+	steuerbar bool
+	fehler    error
+	an        []bool
+}
+
+func (a *anzeigeFake) Steuerbar() bool { return a.steuerbar }
+func (a *anzeigeFake) Schalten(_ context.Context, an bool) (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.an = append(a.an, an)
+	return "RS232", a.fehler
+}
+func (a *anzeigeFake) aufrufe() []bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]bool(nil), a.an...)
+}
+
+func TestDisplayUeberAnzeige(t *testing.T) {
+	c, rec := newControl(t)
+	f := &anzeigeFake{steuerbar: true}
+	c.Anzeige = f
+	if ok, msg := c.Execute("id", "display_aus"); !ok || !strings.Contains(msg, "per RS232") {
+		t.Fatalf("%v %q", ok, msg)
+	}
+	if s, aus := c.Display(); !s || !aus {
+		t.Fatal("Display()")
+	}
+	if ok, msg := c.Execute("id", "display_an"); !ok || msg != "Display an per RS232" {
+		t.Fatalf("%v %q", ok, msg)
+	}
+	// the shutdown time switches through the same way
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "aus"}})
+	deadline := time.Now().Add(2 * time.Second)
+	for len(f.aufrufe()) < 3 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if got := f.aufrufe(); len(got) != 3 || got[0] || !got[1] || got[2] {
+		t.Fatalf("Aufrufe: %v", got)
+	}
+	if len(rec.snapshot()) != 0 {
+		t.Fatalf("CEC über Run trotz Anzeige: %v", rec.snapshot())
+	}
+	// fails: an error message, the state stays
+	f.fehler = errors.New("kein Display")
+	if ok, msg := c.Execute("id", "display_aus"); ok || !strings.Contains(msg, "reagiert nicht") {
+		t.Fatalf("%v %q", ok, msg)
+	}
+	f.steuerbar = false
+	if ok, msg := c.Execute("id", "display_aus"); ok || !strings.Contains(msg, "Display prüfen") {
+		t.Fatalf("%v %q", ok, msg)
+	}
+	if s, _ := c.Display(); s {
+		t.Fatal("steuerbar ohne Weg")
+	}
+}
+
+func TestDisplaySoll(t *testing.T) {
+	c, _ := newControl(t)
+	now := time.Date(2027, 1, 13, 22, 0, 0, 0, time.UTC)
+	c.Now = func() time.Time { return now }
+	if !c.DisplaySoll() {
+		t.Fatal("ohne Meldung der Oberfläche: an (wecken)")
+	}
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "aus"}})
+	if c.DisplaySoll() {
+		t.Fatal("Abschaltzeit: aus")
+	}
+	now = now.Add(3 * time.Minute)
+	if !c.DisplaySoll() {
+		t.Fatal("alte Meldung: an")
+	}
+	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "playlist"}})
+	if ok, _ := c.Execute("id", "display_aus"); !ok || c.DisplaySoll() {
+		t.Fatal("von der IT aus: aus")
 	}
 }

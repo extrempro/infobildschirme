@@ -125,13 +125,50 @@ test.describe('Hinweise', () => {
 
     // end it: it moves to „Abgelaufen“, from where it can run again
     await page.goto('/inhalte/hinweise');
+    // diagnosis (see below): script errors and the reload of the data after the action
+    const protokoll: string[] = [];
+    page.on('pageerror', (e) => protokoll.push(`Skriptfehler: ${e.message}`));
+    page.on('console', (m) => {
+      if (m.type() === 'error') protokoll.push(`Konsole: ${m.text().slice(0, 160)}`);
+    });
+    page.on('response', async (r) => {
+      if (!r.url().includes('/inhalte/hinweise')) return;
+      const daten = r.url().includes('__data.json') || r.request().method() === 'POST';
+      const text = daten ? await r.text().catch(() => '') : '';
+      // the part around the title: shows in which list it came and its start and end
+      const i = text.indexOf(titel);
+      protokoll.push(
+        `${new Date().toISOString()} ${r.request().method()} ${new URL(r.url()).pathname}${new URL(r.url()).search} → ${r.status()} Date: ${r.headers()['date'] ?? '–'}` +
+          (daten ? ` | ${i < 0 ? 'ohne Titel' : text.slice(Math.max(0, i - 400), i + 300)}` : ''),
+      );
+    });
     await zeile.getByRole('button', { name: 'Beenden' }).click();
     await page
       .getByRole('dialog', { name: 'Hinweis beenden?' })
       .getByRole('button', { name: 'Beenden' })
       .click();
     await toast(page, `„${titel}“ beendet.`);
-    await expect(zeile).toHaveCount(0);
+    try {
+      await expect(zeile).toHaveCount(0);
+    } catch (fehler) {
+      // Diagnosis for the CI (seen only there, desktop and tablet): is only the page stale,
+      // or does the server still list the note as running – and until when?
+      console.log('DIAGNOSE Uhr Test:', new Date().toISOString());
+      console.log('DIAGNOSE Ablauf:', JSON.stringify(protokoll));
+      console.log('DIAGNOSE Zeile nach Beenden:', await zeile.allInnerTexts());
+      // stale data (counts unchanged) or a stale display (counts right, row still there)?
+      console.log(
+        'DIAGNOSE Überschriften:',
+        await page.getByRole('heading', { level: 2 }).allInnerTexts(),
+      );
+      await page.reload();
+      console.log('DIAGNOSE nach Neuladen:', await zeile.count(), await zeile.allInnerTexts());
+      console.log(
+        'DIAGNOSE Abgelaufen:',
+        await page.getByTestId('abgelaufen').getByRole('listitem').allInnerTexts(),
+      );
+      throw fehler;
+    }
     await page.getByRole('heading', { level: 2, name: /^Abgelaufen/ }).click();
     const alt = page.getByTestId('abgelaufen').getByRole('listitem').filter({ hasText: titel });
     await expect(alt).toContainText('endete heute');

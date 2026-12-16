@@ -454,6 +454,8 @@ export function zeigbar(m: Manifest | null, f: Folie, jetzt: Date): boolean {
   if (f.art === 'vorlage' && f.vorlage === 'hinweis') {
     return hinweisAktiv(f, jetzt);
   }
+  // always: without figures the slide says so (spec 8.3)
+  if (f.art === 'vorlage' && f.vorlage === 'zabbix') return true;
   if (f.art === 'kampagne') return kampagnenDaten(m, f, jetzt) !== null;
   if (f.vorlage === 'monat') return monatDaten(m, f, jetzt) !== null;
   return f.vorlage === 'fokus'

@@ -102,4 +102,23 @@ describe('Übersicht', () => {
       erste: { id: g.rows[0]!.id, gruppe: 'Foyer', ab: 'jetzt' },
     });
   });
+
+  it('Hinweise: laufende und geplante je Bereich (0.102.0)', async () => {
+    await db.owner.query(
+      `INSERT INTO hinweise (bereich_id, titel, art, ab, bis) VALUES
+         ($1, 'Läuft A', 'band', now() - interval '1 hour', now() + interval '1 hour'),
+         ($1, 'Geplant A', 'band', now() + interval '1 day', now() + interval '2 days'),
+         ($1, 'Vorbei A', 'band', now() - interval '2 days', now() - interval '1 day'),
+         ($2, 'Läuft B', 'folie', now() - interval '1 hour', now() + interval '1 hour')`,
+      [bereichA, bereichB],
+    );
+    const a = await withContext(db.appPool, ctx([bereichA]), (c) =>
+      uebersichtLaden(c, { it: false }),
+    );
+    expect(a.zahlen.hinweise).toEqual({ laeuft: 1, geplant: 1 });
+    const beide = await withContext(db.appPool, ctx([bereichA, bereichB]), (c) =>
+      uebersichtLaden(c, { it: false }),
+    );
+    expect(beide.zahlen.hinweise).toEqual({ laeuft: 2, geplant: 1 });
+  });
 });

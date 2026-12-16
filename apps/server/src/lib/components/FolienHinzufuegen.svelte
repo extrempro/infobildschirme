@@ -20,7 +20,6 @@
   }
 
   let {
-    playlistId,
     ausrichtung,
     medien,
     seiten,
@@ -28,12 +27,11 @@
     folien,
     onfertig,
   }: {
-    playlistId: string;
     ausrichtung: 'quer' | 'hoch' | 'beides';
     medien: Medium[];
     /** Empty when the area has no pages. */
     seiten: { id: string; name: string; kuerzel: string; raster: string }[] | null;
-    vorlagen: { art: string; name: string }[];
+    vorlagen: { art: string; name: string; href: string }[];
     /** Names of the slides in order (for „nach Folie …“). */
     folien: string[];
     onfertig: () => void;
@@ -238,13 +236,14 @@
   {/if}
 
   {#if art === 'vorlagen'}
-    <p class="sg-meta">Folien mit Daten aus dem Spielplan; sie haben eigene Einstellungen.</p>
+    <p class="sg-meta">
+      Folien mit Daten aus dem Spielplan{vorlagen.some((v) => v.art.startsWith('zabbix'))
+        ? ' oder aus Zabbix'
+        : ''}; sie haben eigene Einstellungen.
+    </p>
     <div class="knoepfe">
       {#each vorlagen as v (v.art)}
-        <a
-          class="sg-btn sg-btn--secondary"
-          href={`/inhalte/playlists/${playlistId}/vorlage?art=${v.art}`}
-        >
+        <a class="sg-btn sg-btn--secondary" href={v.href}>
           <Icon fuer={v.name} />{v.name} …
         </a>
       {/each}

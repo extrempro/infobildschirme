@@ -558,6 +558,33 @@
         <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
       </form>
     </section>
+    <section class="karte" aria-labelledby="eingang-titel">
+      <div class="mit-hilfe">
+        <h2 id="eingang-titel">Eingang am Display</h2>
+        <Hilfe thema="bildschirme.einstellungen" name="Eingang am Display" />
+      </div>
+      <form method="POST" action="?/display_eingang" use:enhance={behalten}>
+        <label class="sg-field">
+          <span class="sg-field__label">Eingang</span>
+          <select
+            class="sg-field__input"
+            name="display_eingang"
+            aria-describedby="eingang-hinweis"
+            value={b.displayEingang ?? ''}
+          >
+            <option value="">Beim nächsten „Display prüfen“ übernehmen</option>
+            <option value="nicht">Nicht korrigieren</option>
+            {#each data.eingaenge as e (e)}<option value={e}>{e}</option>{/each}
+          </select>
+          <span class="sg-field__hint" id="eingang-hinweis">
+            Nur mit Samsung-Display am seriellen Kabel (RS232): Der Player prüft alle 5 Minuten und
+            stellt einen anderen Eingang zurück. Ohne Auswahl übernimmt er den Eingang, den das
+            Display beim nächsten „Display prüfen“ zeigt.
+          </span>
+        </label>
+        <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
+      </form>
+    </section>
   {/if}
 </div>
 

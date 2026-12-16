@@ -12,14 +12,14 @@ Die Flotte zeigt je Player Hinweise in Klartext. Der Filter „Mit Hinweisen“ 
 - **Noch nie verbunden** – gekoppelt, aber nie mit dem Gateway verbunden. Gateway-Port, VPN und Uhrzeit des Geräts prüfen.
 - **VPN …** – der VPN-Client meldet ein Problem (Dienst läuft nicht, Anmeldung fehlgeschlagen, nicht verbunden).
 - **Nur x % erreichbar in 7 Tagen** – häufige Aussetzer. Diagnose › Netzwerk zeigt den Streifen je Stunde.
-- **Paketverlust x %** (über 5 %) und **x Verbindungsabbrüche in 24 Std.** (ab 5) – Leitung, WLAN-Signal, Switch.
+- **Paketverlust x %** (über 5 %) und **x Verbindungsabbrüche in 2 Std.** (mehr als 12, also anhaltend über 6 je Stunde) – Leitung, WLAN-Signal, Switch. Einzelne Abbrüche, etwa wenn ein Access Point nachts neu startet, warnen nicht; Neustarts des Servers zählen nicht mit. Den Verlauf siehst du in der Diagnose unter Netzwerk.
 - **Namensauflösung (DNS) fehlgeschlagen** – der Player findet den Server nicht. DNS im Netz des Standorts prüfen.
 
 ## Gerät und Zertifikat
 - **Gerät gesperrt** – bewusst gesperrt; verbindet sich nicht mehr.
 - **Gerätezertifikat läuft bald ab** – die automatische Erneuerung hat nicht geklappt. Ist der Player online? Sonst nach Ablauf „Neu koppeln“.
 - **Uhr weicht um x s ab** – Zeitabgleich (NTP) funktioniert nicht; Einträge laufen zur falschen Zeit.
-- **Kein Bildschirm-Signal (HDMI)** – Kabel, Eingang, Display.
+- **Display aus oder nicht angeschlossen** – Strom, Kabel, Eingang des Displays. Ein ausgeschaltetes Display meldet sich oft ganz vom Anschluss ab; dann kann die Oberfläche nicht starten. Der Player startet die Anzeige so lange nicht neu, und ein Update gilt trotzdem als gesund, wenn der Player den Server erreicht.
 - **Display von der IT ausgeschaltet** – mit „Display aus“; bleibt aus bis „Display an“ oder Neustart des Agents.
 
 ## Wiedergabe

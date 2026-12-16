@@ -2,7 +2,7 @@
 // mapping), the OIDC mock and the built server. Used as Playwright webServer command.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,11 +11,13 @@ import { createIntermediate, createRoot } from '../../apps/server/src/lib/server
 import { migrate } from '../../apps/server/src/lib/server/db/migrate.ts';
 import { startOidcMock } from './oidc-mock.ts';
 import { startSpielplanApi } from './spielplan-api.ts';
+import { startZabbixApi, ZABBIX_TOKEN } from './zabbix-api.ts';
 
 const port = Number(process.env.E2E_PORT ?? 4173);
 const idpPort = Number(process.env.E2E_IDP_PORT ?? 4174);
 const gatewayPort = Number(process.env.E2E_GATEWAY_PORT ?? 4175);
 const apiPort = Number(process.env.E2E_API_PORT ?? 4176);
+const zabbixPort = Number(process.env.E2E_ZABBIX_PORT ?? 4177);
 const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
 if (!adminUrl) throw new Error('TEST_DATABASE_ADMIN_URL fehlt (siehe .env.example)');
 
@@ -91,6 +93,10 @@ const idp = await startOidcMock({ port: idpPort, clientId, clientSecret });
 
 // Invented Spielplan-API (spec 8.1) for the data source page.
 const api = await startSpielplanApi(apiPort);
+// Invented Zabbix (0.112.0): its token as „Docker secret“ in an own directory.
+const zabbix = await startZabbixApi(zabbixPort);
+const datenquellenSecrets = await mkdtemp(join(tmpdir(), 'signage-e2e-datenquellen-'));
+await writeFile(join(datenquellenSecrets, 'zabbix-token'), ZABBIX_TOKEN);
 
 const serverDir = fileURLToPath(new URL('../../apps/server/', import.meta.url));
 // Worker: converts uploads and builds manifests (runs from source, Node type stripping).
@@ -110,6 +116,7 @@ const worker = spawn(process.execPath, ['src/worker.ts'], {
     SPIELPLAN_URL: `http://127.0.0.1:${apiPort}/spielplan`,
     // Only here: the invented API runs on the same machine.
     SPIELPLAN_ERLAUBE_LOOPBACK: '1',
+    DATENQUELLEN_SECRETS: datenquellenSecrets,
   },
 });
 // Player gateway (mTLS) for the test with the real agent (tests/zusammenspiel.spec.ts).
@@ -178,6 +185,7 @@ async function stop() {
   }
   idp.close();
   api.close();
+  zabbix.close();
   await rm(medien, { recursive: true, force: true }).catch(() => undefined);
   await rm(zertifikate, { recursive: true, force: true }).catch(() => undefined);
   await rm(bauAusgabe, { recursive: true, force: true }).catch(() => undefined);

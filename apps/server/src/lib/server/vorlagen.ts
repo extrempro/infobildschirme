@@ -1,6 +1,13 @@
 // Settings of the template slides (spec 7.4): what the editors choose in the admin UI.
 // Checked here from the form; stored as JSON in folien.einstellungen and turned into the
 // manifest slide by the manifest builder.
+import {
+  KARTE_KNOTEN_MAX,
+  KARTE_NAME_MAX,
+  KARTE_VERBINDUNGEN_MAX,
+  ZABBIX_ITEMS_MAX,
+  ZABBIX_ZEITRAEUME,
+} from '@infobildschirme/manifest';
 import { z } from 'zod';
 
 /** „Alle“ kommenden Termine: so viele passen, dann „+N“ (manifest TERMINE_MAX). */
@@ -90,12 +97,153 @@ export const monatSchema = z.object({
   sparten: liste(50, 'Sparten').optional(),
 });
 
-export const vorlageSchema = z.discriminatedUnion('vorlage', [
-  fokusSchema,
-  auswahlSchema,
-  monatSchema,
+/**
+ * „Zabbix“ (0.113.0, spec 8.3): figures of a data source of the same area. Own page
+ * (inhalte/playlists/[id]/zabbix), not among the programme templates.
+ */
+export const ZABBIX_VORLAGE = 'Zabbix-Übersicht';
+/** „Statistik“ (0.114.0): history of up to four values as lines. */
+export const ZABBIX_STATISTIK = 'Zabbix-Statistik';
+/** „Karte“ (0.115.0): own map with hosts and their state. */
+export const ZABBIX_KARTE = 'Zabbix-Karte';
+export const ZABBIX_NAMEN = {
+  uebersicht: ZABBIX_VORLAGE,
+  statistik: ZABBIX_STATISTIK,
+  karte: ZABBIX_KARTE,
+  // network views from „FortiGate by SNMP“ (0.116.0 ff.)
+  wan: 'Zabbix-WAN',
+} as const;
+export type ZabbixAnsicht = keyof typeof ZABBIX_NAMEN;
+/** Views with no settings beyond source and title. */
+export const ZABBIX_EINFACH = ['uebersicht', 'wan'] as const;
+
+const knotenId = z.string().regex(/^k[0-9]{1,4}$/, 'Ungültige Karte.');
+const lage = z.number('Ungültige Karte.').min(0).max(100);
+
+/** The map as the editor sends it (JSON in one field); names come from the host catalog. */
+export const karteSchema = z
+  .object({
+    format: z.enum(['quer', 'hoch'], 'Wähle das Format der Karte.'),
+    hintergrund: z.uuid('Unbekanntes Bild.').nullable(),
+    knoten: z
+      .array(
+        z.object({
+          id: knotenId,
+          hostid: z.string().regex(/^[0-9]{1,20}$/, 'Unbekannter Host.'),
+          beschriftung: z
+            .string()
+            .trim()
+            .max(
+              KARTE_NAME_MAX,
+              `Eine Beschriftung darf höchstens ${KARTE_NAME_MAX} Zeichen haben.`,
+            )
+            .transform((v) => (v === '' ? null : v))
+            .nullable(),
+          x: lage,
+          y: lage,
+        }),
+      )
+      .min(1, 'Setze mindestens einen Host auf die Karte.')
+      .max(KARTE_KNOTEN_MAX, `Höchstens ${KARTE_KNOTEN_MAX} Hosts je Karte.`),
+    verbindungen: z
+      .array(z.object({ von: knotenId, nach: knotenId }))
+      .max(KARTE_VERBINDUNGEN_MAX, `Höchstens ${KARTE_VERBINDUNGEN_MAX} Verbindungen je Karte.`),
+  })
+  .superRefine((k, ctx) => {
+    const ids = new Set(k.knoten.map((x) => x.id));
+    if (ids.size !== k.knoten.length) ctx.addIssue({ code: 'custom', message: 'Ungültige Karte.' });
+    const paare = new Set<string>();
+    for (const v of k.verbindungen) {
+      const paar = [v.von, v.nach].sort().join('-');
+      if (!ids.has(v.von) || !ids.has(v.nach) || v.von === v.nach || paare.has(paar)) {
+        ctx.addIssue({ code: 'custom', message: 'Ungültige Verbindung.' });
+      }
+      paare.add(paar);
+    }
+  });
+export type KarteEinstellungen = z.infer<typeof karteSchema>;
+
+export const zabbixSchema = z.discriminatedUnion('ansicht', [
+  z.object({
+    vorlage: z.literal('zabbix'),
+    quelle: z.uuid('Wähle eine Datenquelle.'),
+    ansicht: z.enum(ZABBIX_EINFACH),
+    titel: optionalText(120, 'Der eigene Titel'),
+  }),
+  z.object({
+    vorlage: z.literal('zabbix'),
+    quelle: z.uuid('Wähle eine Datenquelle.'),
+    ansicht: z.literal('statistik'),
+    titel: optionalText(120, 'Der eigene Titel'),
+    items: z
+      .array(z.string().regex(/^[0-9]{1,20}$/, 'Unbekannter Wert.'))
+      .transform((l) => [...new Set(l)])
+      .pipe(
+        z
+          .array(z.string())
+          .min(1, 'Wähle mindestens einen Wert.')
+          .max(ZABBIX_ITEMS_MAX, `Höchstens ${ZABBIX_ITEMS_MAX} Werte.`),
+      ),
+    zeitraum: z.enum(ZABBIX_ZEITRAEUME, 'Wähle einen Zeitraum.'),
+  }),
+  z.object({
+    vorlage: z.literal('zabbix'),
+    quelle: z.uuid('Wähle eine Datenquelle.'),
+    ansicht: z.literal('karte'),
+    titel: optionalText(120, 'Der eigene Titel'),
+    karte: karteSchema,
+  }),
+]);
+export type ZabbixEinstellungen = z.infer<typeof zabbixSchema>;
+
+export const vorlageSchema = z.union([
+  z.discriminatedUnion('vorlage', [fokusSchema, auswahlSchema, monatSchema]),
+  zabbixSchema,
 ]);
 export type VorlageEinstellungen = z.infer<typeof vorlageSchema>;
+
+/** JSON of a form field; anything unreadable counts as null (the schema then says what is wrong). */
+export function jsonLesen(wert: FormDataEntryValue | null): unknown {
+  try {
+    return JSON.parse(String(wert ?? 'null'));
+  } catch {
+    return null;
+  }
+}
+
+/** Reads the settings of a Zabbix slide from its form. */
+export function zabbixAusFormular(form: FormData): ZabbixEinstellungen {
+  const a = String(form.get('ansicht') ?? '');
+  const ansicht: ZabbixAnsicht = a in ZABBIX_NAMEN ? (a as ZabbixAnsicht) : 'uebersicht';
+  if (ansicht === 'karte') {
+    const karte = jsonLesen(form.get('karte'));
+    return zabbixSchema.parse({
+      vorlage: 'zabbix',
+      quelle: String(form.get('quelle') ?? ''),
+      titel: String(form.get('titel') ?? ''),
+      ansicht,
+      karte,
+    });
+  }
+  const grund = {
+    vorlage: 'zabbix',
+    quelle: String(form.get('quelle') ?? ''),
+    titel: String(form.get('titel') ?? ''),
+  };
+  return zabbixSchema.parse(
+    ansicht === 'statistik'
+      ? {
+          ...grund,
+          ansicht,
+          items: form
+            .getAll('item')
+            .map(String)
+            .filter((x) => x !== ''),
+          zeitraum: String(form.get('zeitraum') ?? ''),
+        }
+      : { ...grund, ansicht },
+  );
+}
 
 /** Reads the settings from the form of the template page. */
 export function ausFormular(art: VorlageArt, form: FormData): VorlageEinstellungen {

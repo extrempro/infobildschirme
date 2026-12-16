@@ -15,7 +15,8 @@ gruppe: Einstieg
 - Bei Bedarf [Flotte](/bildschirme/flotte) mit Filter „Mit Hinweisen“.
 
 ## Wöchentlich
-- Flotte: Erreichbarkeit unter 95 %, SSD-Verschleiß, Paketverlust.
+- Flotte: Erreichbarkeit unter 95 %, SSD-Verschleiß, Paketverlust und **Verbindungsabbrüche** (Warnung erst ab mehr als 12 in 2 Stunden). Bei einer Warnung zeigt die Diagnose unter Netzwerk den Verlauf der Abbrüche neben dem WLAN-Signal – so siehst du, ob es an einer Uhrzeit, am Signal oder am Kanal liegt.
+- Filter **Gerät** in der Flotte: Hat nur ein Modell Probleme, liegt es eher am Gerät als am Netz.
 - [Updates](/verwaltung/updates): Steht eine neue Version an, erst Ring 0, dann Ring 1, dann Ring 2 – jeweils mit etwas Abstand.
 
 ## Vierteljährlich

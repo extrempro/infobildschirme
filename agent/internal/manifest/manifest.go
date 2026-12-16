@@ -44,6 +44,9 @@ type Content struct {
 		// Drehung is the rotation of the picture in degrees (0, 90, 180, 270), applied by
 		// the kiosk; missing = 0.
 		Drehung int `json:"drehung"`
+		// DisplayEingang is the input the display should show ("HDMI 1"); empty = do not
+		// correct (0.110.0, only over RS232).
+		DisplayEingang string `json:"display_eingang"`
 	} `json:"bildschirm"`
 	Playlists []struct {
 		Folien []struct {
@@ -52,6 +55,10 @@ type Content struct {
 			Datei string `json:"datei"`
 			// Kampagne names the campaign of a campaign slide (art "kampagne").
 			Kampagne string `json:"kampagne"`
+			// Vorlage and Quelle: a Zabbix slide names its data source (0.113.0); its figures
+			// come live (package live).
+			Vorlage string `json:"vorlage"`
+			Quelle  string `json:"quelle"`
 		} `json:"folien"`
 	} `json:"playlists"`
 	// Kampagnen are the campaigns with places in the playlists (spec 7.5); the
@@ -77,6 +84,8 @@ type Content struct {
 	// by package update against the root CA in the image; nil without.
 	Update *Envelope `json:"update"`
 }
+
+var eingangRe = regexp.MustCompile(`^[A-Za-z0-9 ]{1,20}$`)
 
 var (
 	shaRe     = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -183,6 +192,9 @@ func Verify(env *Envelope, roots *x509.CertPool, now time.Time) (*Content, error
 	if !ValidRotation(c.Bildschirm.Drehung) {
 		return nil, errors.New("Manifest: ungültige Drehung")
 	}
+	if c.Bildschirm.DisplayEingang != "" && !eingangRe.MatchString(c.Bildschirm.DisplayEingang) {
+		return nil, errors.New("Manifest: ungültiger Eingang des Displays")
+	}
 	known := make(map[string]bool, len(c.Dateien))
 	for _, f := range c.Dateien {
 		if !shaRe.MatchString(f.SHA256) || f.Groesse <= 0 || f.Groesse > MaxFileSize {
@@ -242,4 +254,16 @@ func Verify(env *Envelope, roots *x509.CertPool, now time.Time) (*Content, error
 		}
 	}
 	return &c, nil
+}
+
+// HatLive reports whether a slide shows live figures of a data source (spec 8.3).
+func (c *Content) HatLive() bool {
+	for _, p := range c.Playlists {
+		for _, f := range p.Folien {
+			if f.Art == "vorlage" && f.Vorlage == "zabbix" && f.Quelle != "" {
+				return true
+			}
+		}
+	}
+	return false
 }

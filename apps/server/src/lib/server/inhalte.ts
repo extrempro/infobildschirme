@@ -14,7 +14,15 @@ import type { PoolClient } from 'pg';
 import { tageText } from '../inhalte-text.ts';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
-import type { VorlageArt, VorlageEinstellungen } from './vorlagen.ts';
+import {
+  karteSchema,
+  ZABBIX_NAMEN,
+  type KarteEinstellungen,
+  type ZabbixAnsicht,
+  type VorlageArt,
+  type VorlageEinstellungen,
+  type ZabbixEinstellungen,
+} from './vorlagen.ts';
 
 /** Error with a message for the editors. */
 export class InhaltFehler extends Error {}
@@ -451,8 +459,10 @@ export interface FolieZeile {
   hochformat: boolean;
   querformat: boolean;
   video_dauer_ms: number | null;
-  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat' | null;
+  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat' | 'zabbix' | null;
   einstellungen: Record<string, unknown>;
+  /** Template "Zabbix": name of the data source. */
+  datenquelle: string | null;
   /** Template "Fokus": title of the production; null = no longer in the API. */
   produktion: string | null;
   /** Template "Fokus": upcoming performances of the production. */
@@ -486,9 +496,11 @@ export async function getPlaylist(c: PoolClient, id: string): Promise<PlaylistDe
             (SELECT count(*)::int FROM spielplan_termine t
               WHERE t.produktion_id = sp.id AND t.beginn > now()) AS produktion_termine,
             EXISTS (SELECT 1 FROM spielplan_bilder b
-                     WHERE b.produktion_id = sp.id AND b.status = 'ok') AS produktion_bild
+                     WHERE b.produktion_id = sp.id AND b.status = 'ok') AS produktion_bild,
+            dq.name AS datenquelle
        FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id
        LEFT JOIN medien m ON m.id = f.medium_id
+       LEFT JOIN datenquellen dq ON dq.id = f.datenquelle_id
        LEFT JOIN seiten se ON se.id = f.seite_id
        LEFT JOIN spielplan_produktionen sp
               ON f.vorlage = 'fokus' AND sp.aktiv AND sp.id::text = f.einstellungen ->> 'produktion'
@@ -732,12 +744,19 @@ export async function addVorlage(
   ip: string | null,
 ): Promise<{ id: string }> {
   const p = await playlistZeile(c, playlistId);
-  await funktionPruefen(c, p.bereich_id, e.vorlage);
+  if (e.vorlage === 'zabbix') await quellePruefen(c, p.bereich_id, e);
+  else await funktionPruefen(c, p.bereich_id, e.vorlage);
   await produktionPruefen(c, e);
   const f = await c.query<{ id: string }>(
-    `INSERT INTO folien (bereich_id, art, vorlage, einstellungen, dauer_ms)
-     VALUES ($1, 'vorlage', $2, $3, $4) RETURNING id`,
-    [p.bereich_id, e.vorlage, JSON.stringify(einstellungenOhneArt(e)), VORLAGE_DAUER_MS],
+    `INSERT INTO folien (bereich_id, art, vorlage, einstellungen, dauer_ms, datenquelle_id)
+     VALUES ($1, 'vorlage', $2, $3, $4, $5) RETURNING id`,
+    [
+      p.bereich_id,
+      e.vorlage,
+      JSON.stringify(einstellungenOhneArt(e)),
+      VORLAGE_DAUER_MS,
+      e.vorlage === 'zabbix' ? e.quelle : null,
+    ],
   );
   await c.query(
     `INSERT INTO playlist_folien (playlist_id, folie_id, bereich_id, position)
@@ -768,11 +787,19 @@ export async function updateVorlage(
   ip: string | null,
 ): Promise<void> {
   const p = await playlistZeile(c, playlistId);
+  if (e.vorlage === 'zabbix') await quellePruefen(c, p.bereich_id, e);
   await produktionPruefen(c, e);
   const r = await c.query(
-    `UPDATE folien SET einstellungen = $3 WHERE id = $2 AND art = 'vorlage' AND vorlage = $4
+    `UPDATE folien SET einstellungen = $3, datenquelle_id = $5
+      WHERE id = $2 AND art = 'vorlage' AND vorlage = $4
         AND id IN (SELECT folie_id FROM playlist_folien WHERE playlist_id = $1)`,
-    [playlistId, folieId, JSON.stringify(einstellungenOhneArt(e)), e.vorlage],
+    [
+      playlistId,
+      folieId,
+      JSON.stringify(einstellungenOhneArt(e)),
+      e.vorlage,
+      e.vorlage === 'zabbix' ? e.quelle : null,
+    ],
   );
   if (r.rowCount === 0) throw new InhaltFehler('Diese Folie gibt es nicht mehr.');
   await c.query('UPDATE playlists SET geaendert_am = now() WHERE id = $1', [playlistId]);
@@ -793,8 +820,11 @@ export async function getVorlage(
   c: PoolClient,
   playlistId: string,
   folieId: string,
-): Promise<{ vorlage: VorlageArt; einstellungen: Record<string, unknown> } | null> {
-  const r = await c.query<{ vorlage: VorlageArt; einstellungen: Record<string, unknown> }>(
+): Promise<{ vorlage: VorlageArt | 'zabbix'; einstellungen: Record<string, unknown> } | null> {
+  const r = await c.query<{
+    vorlage: VorlageArt | 'zabbix';
+    einstellungen: Record<string, unknown>;
+  }>(
     `SELECT f.vorlage, f.einstellungen FROM folien f
        JOIN playlist_folien pf ON pf.folie_id = f.id AND pf.playlist_id = $1
       WHERE f.id = $2 AND f.art = 'vorlage'`,
@@ -806,7 +836,104 @@ export async function getVorlage(
 function einstellungenOhneArt(e: VorlageEinstellungen): Record<string, unknown> {
   const rest: Record<string, unknown> = { ...e };
   delete rest.vorlage;
+  // the source of a Zabbix slide is a column (foreign key), not a setting
+  delete rest.quelle;
   return rest;
+}
+
+/**
+ * A Zabbix slide takes only a Zabbix source of the playlist's area, a „Statistik“ only items of
+ * its catalog.
+ */
+async function quellePruefen(
+  c: PoolClient,
+  bereichId: string,
+  e: ZabbixEinstellungen,
+): Promise<void> {
+  const r = await c.query(
+    `SELECT 1 FROM datenquellen WHERE id = $1 AND bereich_id = $2 AND art = 'zabbix'`,
+    [e.quelle, bereichId],
+  );
+  if (r.rowCount === 0) {
+    throw new InhaltFehler('Diese Datenquelle gibt es in diesem Bereich nicht. Wähle eine andere.');
+  }
+  if (e.ansicht === 'statistik') {
+    const n = await c.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM datenquellen_items
+        WHERE datenquelle_id = $1 AND itemid = ANY ($2::text[])`,
+      [e.quelle, e.items],
+    );
+    if (n.rows[0]!.n !== e.items.length) {
+      throw new InhaltFehler('Einen der Werte gibt es in Zabbix nicht mehr. Wähle ihn neu.');
+    }
+    // new values: wake the worker so the series are there in seconds, not at the next minute
+    await c.query('SELECT datenquelle_abruf_anfordern()');
+  }
+  if (e.ansicht === 'wan') {
+    // the network data comes with the next fetch
+    await c.query('SELECT datenquelle_abruf_anfordern()');
+  }
+  if (e.ansicht === 'karte') {
+    // the background: an image of the same area with the version of the map's format
+    if (e.karte.hintergrund) {
+      const b = await c.query(
+        `SELECT 1 FROM medien m JOIN medien_varianten v ON v.medium_id = m.id AND v.art = $3
+          WHERE m.id = $1 AND m.bereich_id = $2 AND m.art = 'bild' AND m.status = 'fertig'`,
+        [e.karte.hintergrund, bereichId, e.karte.format],
+      );
+      if (b.rowCount === 0) {
+        throw new InhaltFehler(
+          `Dieses Bild gibt es nicht im Format „${e.karte.format === 'quer' ? 'Quer' : 'Hoch'}“. Wähle ein anderes.`,
+        );
+      }
+    }
+    // the state per host comes with the next fetch
+    await c.query('SELECT datenquelle_abruf_anfordern()');
+  }
+}
+
+/** One Zabbix slide of a playlist, for its page. */
+export async function getZabbixFolie(
+  c: PoolClient,
+  playlistId: string,
+  folieId: string,
+): Promise<{
+  quelle: string;
+  titel: string;
+  ansicht: ZabbixAnsicht;
+  items: string[];
+  zeitraum: string;
+  karte: KarteEinstellungen | null;
+} | null> {
+  const r = await c.query<{
+    quelle: string;
+    titel: string | null;
+    ansicht: string | null;
+    items: string[] | null;
+    zeitraum: string | null;
+    karte: unknown;
+  }>(
+    `SELECT f.datenquelle_id AS quelle, f.einstellungen ->> 'titel' AS titel,
+            f.einstellungen ->> 'ansicht' AS ansicht, f.einstellungen -> 'karte' AS karte,
+            ARRAY(SELECT jsonb_array_elements_text(coalesce(f.einstellungen -> 'items', '[]'::jsonb))) AS items,
+            f.einstellungen ->> 'zeitraum' AS zeitraum
+       FROM folien f
+       JOIN playlist_folien pf ON pf.folie_id = f.id AND pf.playlist_id = $1
+      WHERE f.id = $2 AND f.art = 'vorlage' AND f.vorlage = 'zabbix'`,
+    [playlistId, folieId],
+  );
+  const z = r.rows[0];
+  return z
+    ? {
+        quelle: z.quelle,
+        titel: z.titel ?? '',
+        ansicht:
+          z.ansicht && z.ansicht in ZABBIX_NAMEN ? (z.ansicht as ZabbixAnsicht) : 'uebersicht',
+        items: z.items ?? [],
+        zeitraum: z.zeitraum ?? '24h',
+        karte: z.ansicht === 'karte' ? (karteSchema.safeParse(z.karte).data ?? null) : null,
+      }
+    : null;
 }
 
 async function produktionPruefen(c: PoolClient, e: VorlageEinstellungen): Promise<void> {

@@ -129,6 +129,52 @@ zustand() {
   echo
   echo "  Speicher:"
   df -h --output=target,size,used,avail,pcent / /var 2>/dev/null | sed 's/^/    /'
+  echo
+  echo "  Gerät, Secure Boot, Display, Verbindung (vom Agent):"
+  infobildschirme-agent konsole stand 2>&1 | sed 's/^  /    /'
+}
+
+display_menue() {
+  local wahl
+  while :; do
+    printf '\033[H\033[2J'
+    echo "Display"
+    echo
+    echo " 1  Prüfen               RS232 (Samsung MDC) und HDMI-CEC, wie in der Diagnose"
+    echo " 2  Einschalten          auch wenn die IT es ausgeschaltet hat"
+    echo " 3  Schalten testen      10 Sekunden aus, dann wieder an"
+    echo " 0  Zurück"
+    echo
+    printf 'Auswahl: '
+    read -r -t "$WARTEN" wahl || zurueck "keine Eingabe"
+    echo
+    case "$wahl" in
+      1)
+        echo "Prüfe das Display (bis zu einer Minute) ..."
+        infobildschirme-agent konsole display-pruefen
+        melden "Display geprüft"
+        ;;
+      2)
+        infobildschirme-agent konsole display-an
+        melden "Display eingeschaltet"
+        ;;
+      3)
+        echo "Das Display geht für 10 Sekunden aus, mit dieser Anzeige."
+        if bestaetigen "Weiter?"; then
+          melden "Display-Schalten getestet"
+          if infobildschirme-agent konsole display-aus; then
+            sleep "${INFOBILDSCHIRME_WARTUNG_DISPLAY_PAUSE:-10}"
+            infobildschirme-agent konsole display-an
+            echo "Ist das Display wieder an, funktioniert das Schalten. Bleibt es aus:"
+            echo "Standby-Einstellung am Display prüfen, dann 2 (Einschalten)."
+          fi
+        fi
+        ;;
+      0 | '') return ;;
+      *) continue ;;
+    esac
+    weiter
+  done
 }
 
 protokolle() {
@@ -301,6 +347,7 @@ while :; do
  7  Netzwerk neu anfordern   DHCP erneuern, Adresse anzeigen
  8  Protokolle auf USB-Stick sichern
  9  Shell öffnen
+ D  Display                  prüfen, einschalten, Schalten testen
 
  N  Neu starten    A  Ausschalten    0  Zurück zum Bild
 MENUE
@@ -309,7 +356,11 @@ MENUE
   echo
   case "$wahl" in
     1) zustand; weiter ;;
-    2) infobildschirme-agent pruefen; weiter ;;
+    2)
+      infobildschirme-agent pruefen
+      infobildschirme-agent konsole stand 2>/dev/null | grep -A3 -E '^ *(Display|Geprüft)'
+      weiter
+      ;;
     3) protokolle ;;
     4) neu_starten infobildschirme-kiosk "Anzeige"; weiter ;;
     5) neu_starten infobildschirme-agent "Agent"; weiter ;;
@@ -317,6 +368,7 @@ MENUE
     7) netz_neu; weiter ;;
     8) usb_sichern; weiter ;;
     9) shell_oeffnen ;;
+    d | D) display_menue ;;
     n | N)
       if bestaetigen "Wirklich neu starten?"; then
         melden "Neustart"

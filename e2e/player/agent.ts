@@ -135,6 +135,8 @@ export async function agent(
       synchronisiert: true,
       agent: 'infobildschirme-agent/test',
       image: 'infobildschirme-player/test',
+      geraet: 'Hersteller A Mini-PC X',
+      display: 'steuerbar per RS232',
       pruefung: {
         geprueft_um: new Date(Date.UTC(2027, 0, 13, 9, 0)).toISOString(),
         schritte: [

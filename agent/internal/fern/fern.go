@@ -36,6 +36,9 @@ const (
 )
 
 // Units whose journal goes to the server, besides the VPN services of the image.
+// uidRe is a numeric account id (journal match _UID=…).
+var uidRe = regexp.MustCompile(`^[0-9]{1,10}$`)
+
 var Units = []string{
 	"infobildschirme-agent.service",
 	"infobildschirme-kiosk.service",
@@ -75,6 +78,9 @@ type Diagnose struct {
 	Now      func() time.Time
 	// VPNUnits are added to Units (checked names).
 	VPNUnits []string
+	// KioskUID is the account of the kiosk (cage, Chromium). They run in a session of their
+	// own, so their messages are not under infobildschirme-kiosk.service; empty = left out.
+	KioskUID string
 
 	// bild serialises the screenshot service (command and image check share the file).
 	bild sync.Mutex
@@ -158,6 +164,12 @@ func (d *Diagnose) Logs(ctx context.Context, id string) error {
 		kernel = nil // kernel messages are optional
 	}
 	zeilen := append(Parse(eigen, ""), Parse(kernel, "kernel")...)
+	if uidRe.MatchString(d.KioskUID) {
+		// cage and Chromium (why the UI does not start); optional like the kernel
+		if kiosk, err := d.Run(ctx, "journalctl", "--no-pager", "-o", "json", "--since", "-1h", "_UID="+d.KioskUID); err == nil {
+			zeilen = append(zeilen, Parse(kiosk, "")...)
+		}
+	}
 	sort.SliceStable(zeilen, func(i, j int) bool { return zeilen[i].T < zeilen[j].T })
 	if len(zeilen) > MaxZeilen {
 		zeilen = zeilen[len(zeilen)-MaxZeilen:]
@@ -195,6 +207,11 @@ func Parse(raw []byte, quelle string) []Zeile {
 		p, err := strconv.Atoi(prio)
 		if err != nil || p < 0 || p > 7 {
 			p = 6
+		}
+		// a login session or the user's service manager says nothing: the program does
+		// (cage, chromium)
+		if strings.HasPrefix(unit, "session-") || strings.HasPrefix(unit, "user@") {
+			unit = ""
 		}
 		q := quelle
 		if q == "" {

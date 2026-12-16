@@ -115,6 +115,15 @@ Firmware für gängige WLAN-Chips liegt im Image (Intel, Realtek, MediaTek/Ralin
 
 Kabel und WLAN dürfen gleichzeitig verbunden sein; Verkehr geht dann übers Kabel. Die Funk-Region ist fest Deutschland (`cfg80211.ieee80211_regdom=DE`). Die Geräte-Info zeigt im Schritt „Netzwerk“ Name und Signalstärke (z. B. „WLAN „Test A“ verbunden · -62 dBm“; besser als -67 dBm ist gut, schlechter als -75 dBm wackelig). Der Rechnername kommt weiter von der kabelgebundenen Karte; ein Gerät ohne Kabelkarte heißt `player`.
 
+### Display-Steuerung: RS232 (Samsung MDC) und HDMI-CEC
+
+Der Agent stellt einmal nach dem Start fest, wie er das Display steuern kann, und auf Wunsch wieder („Display prüfen“ in der Diagnose). Etappe 1 (0.105.0) prüft und meldet, Etappe 2 (0.108.0) schaltet ein und aus, Etappe 3 (0.110.0) hält über RS232 alle 5 Minuten Strom und Eingang und weckt das Display nach dem Start. „Display prüfen“ fragt die IDs 0, 1 und die Broadcast-ID 0xFE.
+
+- **RS232 (Samsung MDC):** Kabel von der seriellen Schnittstelle des Players (eingebaut `/dev/ttyS*` oder USB-Adapter) zu „RS232C IN“ des Displays, beim Display über den mitgelieferten Adapter. 9600 Baud, 8N1, Display-ID 0 oder 1, „Secured Protocol“ ist nur für LAN und spielt hier keine Rolle. Der Agent fragt alle echten Schnittstellen (`/sys/class/tty/ttyS*/type` ungleich 0, `/dev/serial/by-id/*`) mit einer reinen Statusabfrage und merkt sich die gefundene in `/var/lib/infobildschirme/display-mdc`. Fest einstellen (dann keine Suche): `INFOBILDSCHIRME_MDC_PORT=/dev/ttyS0` in `agent.env`.
+- **HDMI-CEC:** das Gerät aus `INFOBILDSCHIRME_CEC_DEVICE`, sonst das erste `/dev/cec*`. Antwortet das Display nicht, am Display „Anynet+ (HDMI-CEC)“ einschalten.
+- Der Agent ist dafür in den Gruppen `dialout` (serielle Schnittstellen) und `video` (CEC).
+- **Schalten (0.108.0):** „Display aus/an“ und die Abschaltzeit gehen zuerst über RS232 (MDC-Befehl Strom), ohne Antwort über HDMI-CEC. Einmal je Display-Modell prüfen, dass es sich nach „Display aus“ über RS232 wieder einschalten lässt; falls nicht, in den Energie-Einstellungen des Displays die Standby-Optionen prüfen (Bezeichnung je nach Modell und Firmware).
+
 ### Notfall-Konsole und Bootmenü
 
 Für den Fall, dass weder VPN noch SSH gehen, gibt es am Gerät eine Textkonsole – geschützt durch ein **Wartungspasswort** (Spec 3.3). In `os-image/lokal/bau.conf` steht nur sein Hash, in **einfachen** Anführungszeichen (sonst wertet die Shell die `$` aus):
@@ -130,11 +139,38 @@ WARTUNG_PASSWORT_HASH='$y$j9T$...'
 - Ohne `WARTUNG_PASSWORT_HASH` bleibt root gesperrt; dann gibt es am Gerät keine Anmeldung.
 - Der Bau nimmt nur Hashes (`$y$…`, `$6$…`) und bricht bei einem Klartext-Passwort ab.
 
-**Benutzen:** Tastatur anschließen, `Strg+Alt+F9` → Anmeldung als `root` mit dem Wartungspasswort (deutsche Tastaturbelegung, `infobildschirme-tastatur.service` lädt sie vor der Anmeldung). Danach erscheint das **Wartungsmenü** (`/usr/local/sbin/infobildschirme-wartung`, gestartet aus `/etc/profile.d/infobildschirme-wartung.sh`, nur auf tty9): `1` Zustand, `2` Prüfkette wie `Strg+Alt+I` (`infobildschirme-agent pruefen`), `3` Protokolle, `4` Anzeige neu, `5` Agent neu, `6` VPN neu, `7` DHCP erneuern, `8` Protokolle auf einen USB-Stick (FAT32/exFAT/NTFS/ext4, eingehängt mit `nosuid,nodev,noexec`, danach ausgehängt), `9` Shell (`exit` zurück ins Menü), `N`/`A` Neustart/Ausschalten nach Rückfrage, `0` zurück zum Bild. Nach 10 Minuten ohne Eingabe meldet das Menü ab und schaltet auf tty1. Jede Auswahl steht im Journal (`journalctl -t infobildschirme-wartung`); die Zeit der Anmeldung merkt sich `/var/lib/infobildschirme-wartung/anmeldung`, der Agent schickt sie mit dem Heartbeat, und die Verwaltung zeigt „An der Notfall-Konsole angemeldet“ in der Diagnose. Kein Entkoppeln, kein Löschen von Daten im Menü. Andere Textkonsolen (`Strg+Alt+F2` …) haben keine Anmeldung. Startet das System nicht, bleibt das Startbild mit „Startfehler – bitte IT informieren“ stehen; der Rettungsmodus dahinter verlangt ebenfalls das Wartungspasswort (am Gerät noch zu prüfen, siehe Prüfliste).
+**Benutzen:** Tastatur anschließen, `Strg+Alt+F9` → Anmeldung als `root` mit dem Wartungspasswort (deutsche Tastaturbelegung, `infobildschirme-tastatur.service` lädt sie vor der Anmeldung). Danach erscheint das **Wartungsmenü** (`/usr/local/sbin/infobildschirme-wartung`, gestartet aus `/etc/profile.d/infobildschirme-wartung.sh`, nur auf tty9): `1` Zustand, `2` Prüfkette wie `Strg+Alt+I` (`infobildschirme-agent pruefen`), `3` Protokolle, `4` Anzeige neu, `5` Agent neu, `6` VPN neu, `7` DHCP erneuern, `8` Protokolle auf einen USB-Stick (FAT32/exFAT/NTFS/ext4, eingehängt mit `nosuid,nodev,noexec`, danach ausgehängt), `9` Shell (`exit` zurück ins Menü), `D` Display (prüfen, einschalten, Schalten testen: 10 s aus, dann an; ab 0.109.0), `N`/`A` Neustart/Ausschalten nach Rückfrage, `0` zurück zum Bild. Nach 10 Minuten ohne Eingabe meldet das Menü ab und schaltet auf tty1. Jede Auswahl steht im Journal (`journalctl -t infobildschirme-wartung`); die Zeit der Anmeldung merkt sich `/var/lib/infobildschirme-wartung/anmeldung`, der Agent schickt sie mit dem Heartbeat, und die Verwaltung zeigt „An der Notfall-Konsole angemeldet“ in der Diagnose. Kein Entkoppeln, kein Löschen von Daten im Menü. Ab 0.109.0 fragt das Menü den laufenden Agent über `/run/infobildschirme/konsole.sock` (Rechte `0600`, nur Agent und root; der Kiosk erreicht ihn nicht): `infobildschirme-agent konsole stand|display-pruefen|display-an|display-aus`. Punkt `1` zeigt so zusätzlich Gerät mit BIOS, Secure Boot, Display und Abbrüche, Punkt `2` den Stand des Displays. Andere Textkonsolen (`Strg+Alt+F2` …) haben keine Anmeldung. Startet das System nicht, bleibt das Startbild mit „Startfehler – bitte IT informieren“ stehen; der Rettungsmodus dahinter verlangt ebenfalls das Wartungspasswort (am Gerät noch zu prüfen, siehe Prüfliste).
 
 **Bootmenü:** Es bleibt verborgen und lässt sich nicht bearbeiten (`/efi/loader/loader.conf`: `timeout 0`, `editor no`, `auto-firmware no`). Damit kann niemand beim Start Kernel-Parameter wie `systemd.debug-shell=1` setzen. Geräte, die vor dieser Version installiert wurden, bekommen die Datei beim ersten Start nach dem Update (`infobildschirme-bootmenue.service`, stellt sie auch wieder her, falls sie jemand ändert).
 
-Ganz zu ist das Gerät erst mit **Firmware-Passwort und gesperrtem Start von USB** (je Gerät im BIOS/UEFI, siehe Prüfliste) – sonst kann jemand von einem eigenen Stick starten und die Datenpartition lesen. Secure Boot und ein verschlüsselter Datenträger folgen (Abschnitt „Offen“).
+Ganz zu ist das Gerät erst mit **Firmware-Passwort und gesperrtem Start von USB** (je Gerät im BIOS/UEFI, siehe Prüfliste) – sonst kann jemand von einem eigenen Stick starten und die Datenpartition lesen. Dazu kommt Secure Boot (nächster Abschnitt); ein verschlüsselter Datenträger folgt (Abschnitt „Offen“).
+
+### Secure Boot mit eigenen Schlüsseln
+
+Mit einem eigenen Schlüssel signiert der Bau `systemd-boot` und die Kernel-Pakete (UKI) von Image und Installations-Stick. Ist Secure Boot am Gerät an und stehen in der Firmware **nur unsere Schlüssel**, startet nichts anderes mehr – kein fremder Stick, kein veränderter Kernel, auch keine von Microsoft signierten Systeme (Entscheidung 12/2026).
+
+**Schlüssel einmal anlegen** (RSA 2048 – größere Schlüssel nehmen manche Firmware nicht an):
+
+```sh
+mkdir -p os-image/lokal/secureboot && cd os-image/lokal/secureboot
+openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 3650 \
+  -subj "/CN=Infobildschirme Secure Boot/" -keyout db.key -out db.crt
+chmod 0600 db.key
+```
+
+- Beide Dateien gehören zusätzlich in den Passwort-Tresor. Ohne `db.key` lässt sich kein Update mehr signieren, das die Geräte starten; ein neuer Schlüssel heißt: alle Geräte neu eintragen (Setup-Modus, siehe unten).
+- Für den Bau-Dienst liegen sie in `deploy/bau-lokal/secureboot/` (wie die übrigen lokalen Einstellungen).
+- Der Bau prüft, dass Schlüssel und Zertifikat zusammenpassen, nimmt `secureboot/` aus dem Image heraus und bricht ab, wenn der Schlüssel an anderer Stelle in `lokal/` liegt. Ohne die Dateien entsteht ein unsigniertes Image (Hinweis beim Bau); dann Secure Boot am Gerät aus lassen.
+- mkosi legt PK, KEK und db aus dem Zertifikat auf die Startpartition (`loader/keys/auto/`).
+
+**Am Gerät einschalten** (je Gerät einmal, am besten zusammen mit Firmware-Passwort und USB-Sperre):
+
+1. Gerät mit dem Installations-Stick eines **signierten** Images neu installieren („Gerät behalten“ übernimmt Kopplung und VPN). Ein Image-Update reicht nicht: Es ersetzt nur das Kernel-Paket, nicht `systemd-boot`.
+2. Im BIOS/UEFI unter Secure Boot die vorhandenen Schlüssel löschen („Clear/Delete all keys“, „Custom Mode“, „Setup Mode“ – je nach Hersteller).
+3. Neu starten: `systemd-boot` trägt unsere Schlüssel ein (`secure-boot-enroll force` in `loader.conf`) und startet neu. Danach Secure Boot im BIOS einschalten, falls es nicht von selbst an ist.
+4. Prüfen (Notfall-Konsole oder SSH): `bootctl status` zeigt `Secure Boot: enabled (user)`.
+
+**Risiko:** Ohne Microsoft-Schlüssel lädt die Firmware keine von Microsoft signierten Zusatzprogramme (Option-ROMs) mehr, etwa von Grafik- oder Netzwerkkarten. Bei eingebauter Intel-Grafik ist das in der Regel kein Problem, im schlimmsten Fall bleibt das BIOS-Bild dunkel. Deshalb zuerst an **einem** Gerät testen. Zurück: im BIOS die Werkseinstellung der Schlüssel wiederherstellen.
 
 ### Logo
 
@@ -198,10 +234,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.101.0 --installer
+os-image/build-im-container.sh 0.116.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.101.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten (Secure Boot aus, wie beim Player).
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.116.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -276,6 +312,7 @@ Abgelehnt wird: falsche Signatur oder fremde Wurzel, veränderte Dateien, diesel
 |---|---|
 | VA-API aktiv | `vainfo`; in Chromium `chrome://gpu` („Video Decode: Hardware accelerated“) – sonst Flags in `usr/local/bin/infobildschirme-chromium` anpassen oder Plan B mpv (Spec 3.3) |
 | CPU-Last und Temperatur bei 1080p-Video | `top`, Temperatur in der Verwaltung (Warnung ab 70 °C) |
+| Display-Steuerung | Kabel RS232 an „RS232C IN“, Player neu starten: nach etwa 20 s im Journal `Display prüfen: ✓ Display per RS232 (MDC) an ttyS…` (`journalctl -u infobildschirme-agent -b | grep Display`); Diagnose › System zeigt „RS232 (Samsung MDC)“ mit Modell und Eingang. Kabel ab, „Display prüfen“: „✗ Kein Display per RS232“. Player ohne serielle Schnittstelle: „✗ Keine serielle Schnittstelle“. Mit CEC-Display: „✓ Display per CEC“. In der Diagnose „Display aus“: Meldung „Display aus per RS232 …“, das Display geht in den Standby; „Display an“ weckt es wieder. Bleibt es aus: Standby-Einstellung am Display prüfen |
 | HDMI-CEC vorhanden | `ls /dev/cec*`, `cec-ctl -d /dev/cec0 --playback`, dann `--standby` / `--image-view-on`. Viele Mini-PCs haben **kein** CEC: dann `INFOBILDSCHIRME_CEC_DEVICE` in `agent.env` leeren (Bild bleibt in der Abschaltzeit schwarz) und Steuerung per LAN/RS-232 des Displays klären |
 | Schreibschutz | `findmnt /` zeigt `ro`; `touch /usr/test` scheitert |
 | Updates | `sudo unattended-upgrade -d` – läuft durch, danach ist `/` wieder `ro`; Kernel-Update übersteht den Neustart; mit VPN-Client erscheint dessen Paketquelle unter „Allowed origins“ |
@@ -285,8 +322,9 @@ Abgelehnt wird: falsche Signatur oder fremde Wurzel, veränderte Dateien, diesel
 | Geräte-Info | Tastatur anschließen, `Strg+Alt+I`: Prüfkette von Netzwerk bis Gateway. Kabel ziehen (ohne WLAN) → „Netzwerk ✗ kein Netzwerkkabel erkannt“, Rest „nicht geprüft“. Falscher Anmeldeschlüssel → „VPN-Anmeldung ✗ fehlgeschlagen: Anmeldedaten ungültig oder abgelaufen (n Versuche)“. TCP zum VPN-Server in der Firewall sperren → „VPN-Server ✗ Zeitüberschreitung“ mit Hinweis auf die Firewall. NTP sperren → „Uhrzeit !“. `T` prüft sofort neu; schließt mit `Esc` und nach einer Minute. `Strg+Shift+I` öffnet **keine** Entwicklerwerkzeuge |
 | Notfall-Konsole | Image mit `WARTUNG_PASSWORT_HASH`: `Strg+Alt+F9` zeigt eine Anmeldung, root mit dem Wartungspasswort klappt, falsches Passwort nicht; `Strg+Alt+F2` zeigt keine Anmeldung; `Strg+Alt+F1` führt zurück zum Kiosk. Ohne Hash: Anmeldung als root scheitert. `systemctl rescue` in der Notfall-Konsole: Der Rettungsmodus fragt nach dem Wartungspasswort |
 | Bootmenü | Beim Start eine Taste halten (z. B. Leertaste): Das Menü erscheint, `e` öffnet **keinen** Editor; kein Eintrag „Reboot into Firmware“. `loader/loader.conf` auf der Startpartition enthält `editor no`. Datei auf einem alten Gerät löschen → nach dem nächsten Start wieder da |
+| Secure Boot | Image und Stick mit `lokal/secureboot/` bauen (Meldung „Secure Boot: Image und Stick werden signiert.“). Ein Gerät neu installieren, im BIOS alle Schlüssel löschen, neu starten: Gerät startet ein zweites Mal von selbst, `bootctl status` zeigt `Secure Boot: enabled (user)`. BIOS-Bild bleibt sichtbar. Fremder Stick (z. B. ein Linux-Live-System) startet nicht, auch bei erlaubtem USB-Start. Image-Update auf diesem Gerät startet weiter. Unsignierter Stick startet nicht |
 | Firmware-Sperre | Im BIOS/UEFI ein Passwort setzen, nur von der internen Platte starten, Start von USB aus; danach startet ein fremder Stick nicht. Für den Installations-Stick die Sperre kurz aufheben |
-| Tastatur | Schon im Passwortfeld der Notfall-Konsole (`Strg+Alt+F9`) deutsch: Ein Passwort mit `y`/`z` klappt. In der Shell: `y`/`z`, `ß`, `-` und `/` liegen wie auf einer deutschen Tastatur; `systemctl status infobildschirme-tastatur` ist `active (exited)` ohne Fehler, `cat /etc/vconsole.conf` zeigt `de-latin1-nodeadkeys` |
+| Tastatur | Schon im Passwortfeld der Notfall-Konsole (`Strg+Alt+F9`) deutsch: Ein Passwort mit `y`/`z` klappt. In der Shell: `y`/`z`, `ß`, `-` und `/` liegen wie auf einer deutschen Tastatur; `systemctl status infobildschirme-tastatur` ist `active (exited)` ohne Fehler; `sudo dumpkeys -C /dev/tty9 | grep -m1 '^keycode  21'` zeigt `z` (US-Layout: `y`); `cat /etc/vconsole.conf` (Verweis auf `/etc/default/keyboard`) zeigt `KEYMAP="de-latin1-nodeadkeys"` |
 | Wartungsmenü | Nach der Anmeldung auf tty9 erscheint das Menü (keine Shell). `2` zeigt die Prüfkette wie `Strg+Alt+I`; `4` startet die Anzeige neu (Bild kommt nach wenigen Sekunden wieder); `8` mit FAT32-Stick: Ordner mit `journal.txt` u. a., „Der Stick kann jetzt ab.“; ohne Stick Hinweis. `9` öffnet eine Shell, `exit` führt ins Menü zurück. `N` und dann `n`: kein Neustart. 10 Minuten nichts tippen → zurück zum Bild. In der Diagnose des Bildschirms steht „An der Notfall-Konsole angemeldet“; mit gezogenem Kabel anmelden, Kabel wieder einstecken → Eintrag kommt nach, mit der Uhrzeit der Anmeldung. Rettungsmodus (`systemctl rescue`) zeigt weiter eine Shell, kein Menü |
 | Rechnername | `hostname` zeigt `player-` und die letzten vier Stellen der MAC (`ip link`); gleicher Name im VPN und beim DHCP-Server |
 | Kiosk ohne Browser-Leisten | keine Übersetzungs-Leiste, keine Anmelde- oder Passwort-Abfragen (Richtlinien in `/etc/chromium/policies/managed/`) |
@@ -303,5 +341,5 @@ Debian 13 liefert `cage` 0.2.0 (mit wlroots 0.18). Für den Kiosk wird nur gebra
 ## Offen
 
 - **TPM:** Der Geräteschlüssel liegt als Datei in `/var/lib/infobildschirme/schluessel` (Modus 0600, eigenes Konto). Die TPM-Anbindung folgt mit echter Hardware; die Schnittstelle steht (`agent/internal/keystore`).
-- Secure Boot (mit signiertem Kernel-Paket ist die Kommandozeile auch ohne `editor no` fest) und verschlüsselter Datenträger (Spec 3.3) – brauchen die Zielgeräte und eigene Schlüssel im Bau. Firmware-Passwort und USB-Sperre stellt die IT je Gerät ein (Prüfliste).
+- Verschlüsselter Datenträger (Spec 3.3, Stufe 3b): `/var` mit LUKS2, Schlüssel im TPM, nur bei Start mit unserem Secure Boot freigegeben; gibt der TPM ihn nicht frei, wird `/var` neu angelegt und der Player neu gekoppelt (Entscheidung 12/2026). Folgt, sobald Secure Boot (Stufe 3a) an einem Gerät läuft.
 - Gleiche Maschinen-ID auf allen Geräten vermeiden: Das Image wird ohne `/etc/machine-id` ausgeliefert; bei schreibgeschützter Wurzel vergibt systemd sie je Start neu. Am Gerät prüfen, ob eine feste Kennung auf der Datenpartition nötig ist.

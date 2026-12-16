@@ -13,7 +13,8 @@ seite: /bildschirme/koppeln | Player koppeln
 ## Absichern (je Gerät einmal)
 1. Im BIOS/UEFI ein **Firmware-Passwort** setzen (im Passwort-Tresor ablegen).
 2. **Nur von der internen Platte starten**, Start von USB ausschalten.
-- Ohne diese Sperre könnte jemand von einem eigenen Stick starten und die Daten des Players lesen, z. B. die VPN-Identität. Zum Neuaufsetzen mit dem Installations-Stick die Sperre kurz aufheben.
+3. **Secure Boot** (nur mit einem signierten Image): unter Secure Boot alle Schlüssel löschen (Setup-Modus) und neu starten. Der Player trägt die eigenen Schlüssel selbst ein und startet einmal neu. Danach Secure Boot einschalten, falls es nicht schon an ist. `bootctl status` zeigt dann `Secure Boot: enabled (user)`. Erst an einem Gerät ausprobieren, Einzelheiten in der Image-Anleitung (`os-image/README.md`).
+- Ohne diese Sperre könnte jemand von einem eigenen Stick starten und die Daten des Players lesen, z. B. die VPN-Identität. Mit Secure Boot startet ohnehin nur noch, was mit unserem Schlüssel signiert ist, auch kein fremder Stick. Zum Neuaufsetzen mit dem Installations-Stick die USB-Sperre kurz aufheben.
 
 ## Erster Start
 - Das **Startbild** (weißer Grund, Logo) zeigt den Fortschritt: „System startet …“, „Netzwerk wird verbunden …“, „VPN-Anmeldung …“, „Anzeige startet …“.
@@ -30,8 +31,9 @@ seite: /bildschirme/koppeln | Player koppeln
 1. Die Seite des Bildschirms zeigt Status, Gerät und Zertifikat.
 2. „Identifizieren“ blendet den Namen groß ein – so prüfst du, ob der richtige Bildschirm gemeint ist.
 3. „Testbild“ zeigt 60 Sekunden ein Prüfbild für Format, Drehung und Schärfe.
-4. Die **Diagnose** zeigt Netz, Inhalte und Hardware; „Selbsttest“ prüft DNS, Zeit, Speicher, HDMI, Zertifikat und Inhalte.
-5. Vor Ort hilft die [Geräte-Info](thema:bildschirme.geraete-info) (`Strg+Alt+I`).
+4. Die **Diagnose** zeigt Netz, Inhalte und Hardware; „Selbsttest“ prüft DNS, Zeit, Speicher, HDMI, Zertifikat und Inhalte. Unter System › Gerät stehen Modell, BIOS und **Secure Boot** – nach Schritt 3 oben muss dort „An“ stehen.
+5. **Display-Steuerung:** Hat das Display einen RS232-Eingang (Samsung, z. B. „RS232C IN“), das serielle Kabel zum Player stecken – dann schaltet der Player das Display in der Abschaltzeit sicher aus und an. Ohne Kabel versucht er HDMI-CEC. „Display prüfen“ in der Diagnose zeigt, welcher Weg geht; „Display aus“ und „Display an“ einmal ausprobieren.
+6. Vor Ort hilft die [Geräte-Info](thema:bildschirme.geraete-info) (`Strg+Alt+I`).
 
 ## Weiter
 [Einstieg 4: Täglicher Betrieb](thema:tutorial.it-betrieb).

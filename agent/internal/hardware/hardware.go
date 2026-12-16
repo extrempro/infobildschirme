@@ -28,6 +28,9 @@ type Stand struct {
 	// WurzelSchreibgeschuetzt: the root file system is mounted read-only, as it should be.
 	WurzelSchreibgeschuetzt *bool `json:"wurzel_schreibgeschuetzt,omitempty"`
 	SSD                     *SSD  `json:"ssd,omitempty"`
+	// SecureBoot: "an" (with keys), "setup" (keys deleted, not yet enrolled), "aus";
+	// empty without UEFI variables (0.106.0).
+	SecureBoot string `json:"secure_boot,omitempty"`
 }
 
 // SSD is the summary of the SMART report.
@@ -54,6 +57,7 @@ func (r Reader) Read() Stand {
 	s.DateisystemFehler = summe(r.glob("fs/ext4/*/errors_count"), 10)
 	s.IOFehler = summe(r.glob("block/*/device/ioerr_cnt"), 0)
 	s.WurzelSchreibgeschuetzt = r.wurzelRO()
+	s.SecureBoot = r.secureBoot()
 	pfad := r.SmartPfad
 	if pfad == "" {
 		pfad = SmartDatei
@@ -195,4 +199,31 @@ func Smart(raw []byte) *SSD {
 		}
 	}
 	return s
+}
+
+// UEFI variables of the global namespace (SecureBoot, SetupMode): 4 bytes attributes, then
+// one byte value; readable for everybody.
+const efiGlobal = "8be4df61-93ca-11d0-aa0d-00a0c90f8a6e"
+
+func (r Reader) efiByte(name string) (byte, bool) {
+	raw, err := os.ReadFile(filepath.Join(r.SysRoot, "firmware/efi/efivars", name+"-"+efiGlobal))
+	if err != nil || len(raw) < 5 {
+		return 0, false
+	}
+	return raw[4], true
+}
+
+// secureBoot reads whether Secure Boot is on, the firmware waits in setup mode, or it is off.
+func (r Reader) secureBoot() string {
+	sb, ok := r.efiByte("SecureBoot")
+	if !ok {
+		return ""
+	}
+	if setup, ok := r.efiByte("SetupMode"); ok && setup == 1 {
+		return "setup"
+	}
+	if sb == 1 {
+		return "an"
+	}
+	return "aus"
 }

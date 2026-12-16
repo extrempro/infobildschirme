@@ -373,10 +373,13 @@ for dienst in systemd-resolved systemd-timesyncd; do
 done
 enthaelt "$quelle/repart/10-system-a.conf" "GrowFileSystem=no"
 # Deutsches Tastaturlayout: Konsole, Kiosk, Prüfung beim Bau
-# /etc/vconsole.conf schreibt mkosi.postinst.chroot (Debian legt dort einen Verweis an,
-# an dem das Kopieren der Dateien scheitert) – also nicht in dateien/.
+# /etc/vconsole.conf ist Debians Verweis auf /etc/default/keyboard: nicht in dateien/ (das Kopieren
+# scheitert am Verweis) und nicht ersetzen (ein späterer Bauschritt legt ihn wieder an), sondern
+# das Ziel mitbringen.
 test ! -e "$extra/etc/vconsole.conf" && test ! -L "$extra/etc/vconsole.conf" || fehler "vconsole.conf gehört nicht in dateien/ (Bau scheitert am Verweis)"
-enthaelt "$quelle/mkosi.postinst.chroot" "rm -f /etc/vconsole.conf"
+fehlt "$quelle/mkosi.postinst.chroot" "rm -f /etc/vconsole.conf"
+enthaelt "$extra/etc/default/keyboard" 'KEYMAP="de-latin1-nodeadkeys"'
+enthaelt "$extra/etc/default/keyboard" 'XKBLAYOUT="de"'
 enthaelt "$extra/etc/systemd/system/infobildschirme-kiosk.service" "XKB_DEFAULT_LAYOUT=de"
 enthaelt "$quelle/mkosi.conf" "console-data"
 test -x "$quelle/mkosi.postinst.chroot" || fehler "mkosi.postinst.chroot fehlt oder ist nicht ausführbar"
@@ -778,8 +781,7 @@ if smart_lauf '/dev/x;rm' 2> /dev/null; then fehler "Gerätename nicht geprüft"
 
 # Tastatur: deutsches Layout vor der Anmeldung (sonst US-Layout, z. B. y/z im Passwort vertauscht)
 tast="$extra/etc/systemd/system/infobildschirme-tastatur.service"
-# shellcheck disable=SC2016 # wörtlich so in der Unit-Datei
-enthaelt "$tast" 'loadkeys -q "$$KEYMAP"'
+enthaelt "$tast" "ExecStart=/usr/bin/loadkeys -q de-latin1-nodeadkeys"
 enthaelt "$tast" "Before=sysinit.target getty@tty9.service"
 enthaelt "$extra/etc/systemd/system-preset/50-infobildschirme.preset" "enable infobildschirme-tastatur.service"
 
@@ -796,6 +798,14 @@ test -x "$menue" || fehler "Wartungsmenü nicht ausführbar"
 if grep -v '^[[:space:]]*#' "$menue" | grep -qF -e '–' -e '—' -e '…' -e '„' -e '“' -e '”' -e '›' -e '✓' -e '✗' -e '·'; then
   fehler "Wartungsmenü: Zeichen, die die Textkonsole nicht zeigt"
 fi
+# Jeder Punkt des Hauptmenüs steht im Handbuch (Thema Notfall-Konsole), sonst veraltet es.
+handbuch_konsole="$quelle/../apps/server/src/lib/handbuch/verwaltung/092-notfall-konsole.md"
+test -f "$handbuch_konsole" || fehler "Handbuch Notfall-Konsole fehlt"
+menue_tasten=$(sed -n "/^  cat << 'MENUE'$/,/^MENUE$/p" "$menue" | grep -oE '(^| )[0-9A-Z]  [[:alpha:]]' | sed -E 's/^ ?([0-9A-Z]).*/\1/' | sort -u)
+[ -n "$menue_tasten" ] || fehler "Wartungsmenü: keine Menüpunkte gefunden"
+for taste in $menue_tasten; do
+  grep -qF -- "\`$taste\`" "$handbuch_konsole" || fehler "Handbuch Notfall-Konsole: Menüpunkt $taste fehlt"
+done
 w="$tmp/wartung"
 mkdir -p "$w/bin" "$w/etc" "$w/usb" "$w/sys/class/net/lo" "$w/sys/class/net/eth0" "$w/sys/class/net/vpn0" \
   "$w/sys/class/thermal/thermal_zone0" "$w/sys/class/thermal/thermal_zone1" "$w/proc"
@@ -818,6 +828,7 @@ menue_lauf() {
   printf '%b' "$1" | PATH="$w/bin:$PATH" INFOBILDSCHIRME_WARTUNG_ETC="$w/etc" INFOBILDSCHIRME_WARTUNG_STAND="$w/stand" \
     INFOBILDSCHIRME_WARTUNG_USB="$w/usb" INFOBILDSCHIRME_WARTUNG_LAUF="$w/lauf" INFOBILDSCHIRME_WARTUNG_SYS="$w/sys" \
     INFOBILDSCHIRME_WARTUNG_PROC="$w/proc" INFOBILDSCHIRME_WARTUNG_WARTEN=5 INFOBILDSCHIRME_WARTUNG_PAUSE=0 \
+    INFOBILDSCHIRME_WARTUNG_DISPLAY_PAUSE=0 \
     "$bash_echt" "$menue" > "$w/ausgabe" 2>&1 || fehler "Wartungsmenü endet mit Fehler: $(cat "$w/ausgabe")"
   touch "$w/aufrufe"
 }
@@ -840,6 +851,15 @@ enthaelt "$w/ausgabe" "51 °C"
 enthaelt "$w/ausgabe" "1 T. 2 Std. 3 Min."
 aufruf "infobildschirme-agent pruefen"
 aufruf "df -h --output=target,size,used,avail,pcent / /var"
+aufruf "infobildschirme-agent konsole stand"
+# D Display: prüfen, einschalten, Schalten testen nur nach Bestätigung
+menue_lauf 'D\n1\n\n2\n\n3\nn\n\n3\nj\n\n0\n0\n'
+aufruf "infobildschirme-agent konsole display-pruefen"
+aufruf "infobildschirme-agent konsole display-an"
+aufruf "infobildschirme-agent konsole display-aus"
+aufruf "logger -t infobildschirme-wartung -- Display-Schalten getestet"
+[ "$(grep -c 'konsole display-aus' "$w/aufrufe")" = 1 ] || fehler "Wartungsmenü: Schalten testen ohne Bestätigung"
+[ "$(grep -c 'konsole display-an' "$w/aufrufe")" = 2 ] || fehler "Wartungsmenü: Display nach dem Test nicht wieder an"
 # 3 Protokolle: VPN-Dienste aus vpn.env
 menue_lauf '3\n3\n\n4\n\n0\n0\n'
 aufruf "journalctl -b --no-pager -n 40 -u vpn.service"
@@ -888,5 +908,43 @@ aufruf "mount -o nosuid,nodev,noexec -t ntfs3 $w/stick-geraet $w/lauf/stick"
 BLKID_TYP=iso9660 menue_lauf '8\n\n0\n'
 kein_aufruf "mount"
 enthaelt "$w/ausgabe" "FAT32 oder exFAT"
+
+# Secure Boot (Stufe 3a): mit Schlüssel und Zertifikat aus lokal/secureboot/ signiert mkosi Image
+# und Stick und legt die eigenen Schlüssel zum Eintragen bei; der Schlüssel kommt nie ins Image.
+sh "$tmp/repo/os-image/build.sh" 1.2.3 --installer > /dev/null 2> "$tmp/hinweis"
+fehlt "$tmp/mkosi-aufruf" "--secure-boot"
+enthaelt "$tmp/hinweis" "nicht signiert"
+if command -v openssl > /dev/null; then
+  sb="$lokal/secureboot"
+  mkdir -p "$sb"
+  openssl req -new -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=Test Secure Boot/" \
+    -keyout "$sb/db.key" -out "$sb/db.crt" 2> /dev/null
+  sh "$tmp/repo/os-image/build.sh" 1.2.3 --installer > /dev/null
+  for aufruf in "$tmp/mkosi-aufruf" "$tmp/mkosi-installer"; do
+    enthaelt "$aufruf" "--secure-boot=yes --secure-boot-key=$tmp/repo/os-image/lokal/secureboot/db.key"
+    enthaelt "$aufruf" "--secure-boot-certificate=$tmp/repo/os-image/lokal/secureboot/db.crt"
+    enthaelt "$aufruf" "--secure-boot-auto-enroll=yes"
+  done
+  test ! -e "$extra/secureboot" || fehler "Secure-Boot-Schlüssel im Image"
+  # nur eine der Dateien, falsches Paar, Kopie des Schlüssels an anderer Stelle: Abbruch
+  mv "$sb/db.crt" "$tmp/db.crt"
+  if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2> "$tmp/fehler"; then fehler "Secure Boot ohne Zertifikat angenommen"; fi
+  enthaelt "$tmp/fehler" "beide Dateien"
+  openssl req -new -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=Anderes/" \
+    -keyout "$tmp/anders.key" -out "$sb/db.crt" 2> /dev/null
+  if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2> "$tmp/fehler"; then fehler "falsches Zertifikat angenommen"; fi
+  enthaelt "$tmp/fehler" "passt nicht"
+  mv "$tmp/db.crt" "$sb/db.crt"
+  mkdir -p "$lokal/etc/infobildschirme"
+  cp "$sb/db.key" "$lokal/etc/infobildschirme/kopie.key"
+  if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2> "$tmp/fehler"; then fehler "Kopie des Schlüssels angenommen"; fi
+  enthaelt "$tmp/fehler" "käme ins Image"
+  rm -rf "$sb" "$lokal/etc/infobildschirme/kopie.key"
+fi
+# Bootmenü: eigene Schlüssel im Setup-Modus eintragen
+enthaelt "$quelle/dateien/efi/loader/loader.conf" "secure-boot-enroll force"
+
+# Display-Steuerung: der Agent darf an serielle Schnittstellen (MDC) und CEC
+enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "SupplementaryGroups=dialout video"
 
 echo "os-image/test.sh: alles in Ordnung"

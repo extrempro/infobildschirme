@@ -2,7 +2,7 @@
 
 Server, Worker, Gateway und Datenbank laufen mit Docker Compose. Vor dem Server steht ein Reverse Proxy mit öffentlich gültigem Zertifikat (ACME), der auf den Server-Port weiterleitet (Spec 15.2).
 
-> **Stand:** Version 0.101.0 (Etappen 1 bis 3) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Vorlagen, Kampagnen, Zeitplänen, Notfall, Updates und Hintergrundaufträgen. Datensicherung im Worker. Player: `os-image/README.md`.
+> **Stand:** Version 0.116.0 (Etappen 1 bis 3) – Verwaltung mit Anmeldung, Koppeln, Player-Gateway, Medien, Playlists, Vorlagen, Kampagnen, Zeitplänen, Notfall, Updates und Hintergrundaufträgen. Datensicherung im Worker. Player: `os-image/README.md`.
 
 ## Überblick
 
@@ -54,7 +54,7 @@ Mindestens anpassen:
 
 ```sh
 PUBLIC_URL=https://signage.example.com
-IMAGE=ghcr.io/extrempro/infobildschirme:0.101.0
+IMAGE=ghcr.io/extrempro/infobildschirme:0.116.0
 GATEWAY_URL=wss://gateway.signage.example.com:8443/v1/verbinden
 OIDC_ISSUER=…               # siehe „Anmeldung einrichten“
 OIDC_CLIENT_ID=…
@@ -105,6 +105,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | `backup_key` | Passphrase der Datensicherung (GnuPG, AES-256). **Ohne sie lässt sich keine Sicherung zurückspielen** – getrennt vom Server im Passwort-Tresor. Leer = keine Sicherung | Skript | worker |
 | `backup_s3_access_key`, `backup_s3_secret_key` | Zugang zum Object Storage für die Kopie außer Haus | von Hand | worker |
 | `bau_token` | Token des Bau-Dienstes (siehe „Bau-Dienst“). Leer = Bau aus der Verwaltung aus | von Hand | server, bau |
+| `datenquellen/<name>` | Tokens weiterer Datenquellen (z. B. API-Token von Zabbix), eine Datei je Token; der Name steht in Verwaltung › Datenquellen. Eigenes Verzeichnis, eingebunden nach `/run/datenquellen` (nicht `/run/secrets`) | von Hand | worker |
 
 - `deploy/secrets/` und `deploy/ca/` stehen in `.gitignore`.
 - Die Datenbank-Passwörter werden nur beim **ersten** Start der Datenbank gesetzt. Zum Wechseln: `ALTER ROLE <rolle> PASSWORD '…'` als Eigentümer, dann das Secret ändern und den Dienst neu starten.
@@ -114,7 +115,7 @@ Dann im Browser `https://signage.example.com` öffnen und mit einem Konto aus `O
 | Variable | Bedeutung | Vorgabe |
 |---|---|---|
 | `PUBLIC_URL` | Öffentliche Adresse der Verwaltung (wird zu `ORIGIN`) | `http://localhost` |
-| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.101.0` oder `:latest` (siehe Tags) | lokal bauen |
+| `IMAGE` | Image aus der Container-Registry, z. B. `ghcr.io/extrempro/infobildschirme:0.116.0` oder `:latest` (siehe Tags) | lokal bauen |
 | `BIND`, `PORT` | Adresse und Port, an die der Server auf dem Host gebunden wird | `127.0.0.1` / `80` |
 | `OIDC_ISSUER` | Aussteller des Identity Providers (https); leer = nur lokale Konten | – |
 | `OIDC_CLIENT_ID` | Client-ID der App beim Identity Provider | – |
@@ -148,7 +149,7 @@ Einmalig, **auf einem vertrauenswürdigen Rechner** (nicht auf dem Server). Das 
 ```sh
 mkdir ca-einrichtung && chmod 700 ca-einrichtung
 ca() { docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/ca-einrichtung:/ca" \
-  ghcr.io/extrempro/infobildschirme:0.101.0 node build-dienste/ca-cli.js "$@"; }
+  ghcr.io/extrempro/infobildschirme:0.116.0 node build-dienste/ca-cli.js "$@"; }
 
 # 1. Wurzel-CA (10 Jahre). Den Schlüssel danach verschlüsselt und offline im Passwort-Tresor ablegen und hier löschen.
 ca wurzel /ca
@@ -181,7 +182,7 @@ Der Workflow `.github/workflows/image.yml` baut das Image und legt es in der Con
 
 | Stand im Repository | Image |
 |---|---|
-| Versions-Tag, z. B. `v0.101.0` | `ghcr.io/extrempro/infobildschirme:0.101.0` und `:0.5` |
+| Versions-Tag, z. B. `v0.116.0` | `ghcr.io/extrempro/infobildschirme:0.116.0` und `:0.5` |
 | Merge in `main` | `ghcr.io/extrempro/infobildschirme:main` und `:sha-<commit>` |
 
 Den Versions-Tag legt `.github/workflows/release.yml` selbst an: Steht nach einem Merge in `main` eine neue Version in `package.json`, entstehen Tag `v<Version>`, ein GitHub-Release mit dem Abschnitt aus `CHANGELOG.md` und das Image dazu. Neue Versionen stehen also unter **Releases** im Repository.
@@ -190,7 +191,7 @@ Tags in der Registry:
 
 | Tag | Inhalt | Für |
 |---|---|---|
-| `0.101.0` | genau diese Version | Produktion (empfohlen) |
+| `0.116.0` | genau diese Version | Produktion (empfohlen) |
 | `0.26` | neuester Patch dieser Version | Produktion mit Patches |
 | `latest` | neueste veröffentlichte Version | Test/Staging: beim Aktualisieren bleibt die `.env` gleich |
 | `main` | neuester Stand von `main`, unveröffentlicht | Entwicklung |
@@ -201,15 +202,30 @@ Für den Betrieb nie `main` eintragen. Im Image stecken keine Geheimnisse. Ein I
 
 ## Aktualisieren
 
-`IMAGE` in `deploy/.env` auf die neue Version setzen (siehe `CHANGELOG.md`; bei `latest` entfällt das), dann:
+Mit einer Version ändern sich nicht nur die Images, sondern manchmal auch die Dateien in diesem Ordner: Compose-Datei, `db/init/`, `secrets-erzeugen.sh`, neue Secrets. Was dazukommt, steht im `CHANGELOG.md` unter **Betrieb**. Deshalb immer alle Schritte, auch wenn dort nichts steht:
 
-```sh
-docker compose pull
-docker compose up -d
-docker compose --profile gateway up -d
-```
+1. **Lesen:** in `CHANGELOG.md` alle Versionen seit der laufenden (Verwaltung, unten in der Seitenleiste), besonders die Abschnitte **Betrieb**.
+2. **Sichern:** vor Versionen mit neuen Migrationen eine Datensicherung (siehe „Sicherung und Wiederherstellung“); zurück geht es nur mit ihr.
+3. **Dateien holen:** im Ordner des Klons
+   ```sh
+   git status   # eigene Änderungen an versionierten Dateien? Erst klären, sonst gehen sie verloren
+   git pull
+   ```
+   `.env`, `secrets/`, `ca/` und `bau-lokal/` sind nicht versioniert und bleiben unberührt. Wer die Compose-Datei anpassen muss, legt die Änderungen in eine `docker-compose.override.yml` statt in die Datei selbst.
+4. **Secrets ergänzen:** `./secrets-erzeugen.sh` – legt nur an, was fehlt (neue Passwörter, leere Dateien und Ordner für Secrets von Hand), und überschreibt nichts. Danach die Secrets von Hand füllen, die der Abschnitt **Betrieb** nennt.
+5. **Version setzen:** `IMAGE` in `deploy/.env` auf die neue Version (bei `latest` entfällt das), `BAU_IMAGE` auf dieselbe, falls der Bau-Dienst läuft.
+6. **Starten:**
+   ```sh
+   docker compose pull
+   docker compose up -d
+   docker compose --profile gateway up -d
+   ```
+   `up -d` erstellt Container mit geänderter Compose-Datei neu; ein Neustart (`restart`) übernähme neue Einbindungen und Umgebungsvariablen nicht.
+7. **Prüfen:** Version in der Seitenleiste, `docker compose ps` (alle `healthy`), bei neuen Secrets die Funktion dazu (z. B. Verwaltung › Datenquellen › „Jetzt abrufen“).
 
 Der Worker wendet neue Migrationen beim Start an; der Server startet parallel. Eine Migration hält eine Sperre, mehrfache Starts sind unkritisch.
+
+**Neue Ordner vor dem Start anlegen:** Fehlt der Quellordner einer Einbindung, legt Docker ihn beim Start als `root` an – die Dienste laufen aber als Benutzer `node` und können darin nichts lesen. Deshalb Schritt 4 vor Schritt 6. Ist es doch passiert: `sudo chown -R "$(docker compose exec worker id -u | tr -d '\r')" secrets/<ordner>`.
 
 ## Image-Updates für die Player
 

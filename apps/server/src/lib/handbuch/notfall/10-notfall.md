@@ -25,5 +25,6 @@ seite: /notfall | Notfall öffnen
 
 ## Gut zu wissen
 - Auslösen und Beenden stehen mit Text, Ziel und Dauer im Protokoll.
+- Zur Wahl stehen nur Bereiche, in denen die IT den Notfall eingeschaltet hat.
 - Die vorbereiteten Texte pflegt die IT.
 - Zum Üben eine Gruppe ohne Publikum wählen und vorher Bescheid geben.

@@ -1,0 +1,201 @@
+// Live data of external sources (0.113.0, spec 8.3): the slide in the manifest names its source;
+// the figures come separately every minute (gateway `/v1/live`, agent `/api/live`), because the
+// manifest is signed and changes only with the content.
+import { z } from 'zod';
+
+/** Severities of Zabbix, 0 = not classified … 5 = disaster. */
+export const ZABBIX_SCHWEREGRADE = [
+  'Nicht klassifiziert',
+  'Information',
+  'Warnung',
+  'Mittel',
+  'Hoch',
+  'Katastrophe',
+] as const;
+
+/** Most problems in the list of the overview. */
+export const ZABBIX_TOP_MAX = 20;
+
+/** Views of a Zabbix slide. */
+export const ZABBIX_ANSICHTEN = ['uebersicht', 'statistik', 'karte', 'wan'] as const;
+
+/** Limits of a map (0.115.0). */
+export const KARTE_KNOTEN_MAX = 60;
+export const KARTE_VERBINDUNGEN_MAX = 120;
+export const KARTE_NAME_MAX = 40;
+
+const knotenId = z.string().regex(/^k[0-9]{1,4}$/);
+const lage = z.number().min(0).max(100);
+
+/**
+ * A map of own making (spec 8.3, 0.115.0): hosts placed on a background (an image of the area's
+ * media or none), positions in percent of the map box (aspect of `format`), lines between them.
+ */
+export const zabbixKarteSchema = z.strictObject({
+  format: z.enum(['quer', 'hoch']),
+  /** File (image/webp) in `dateien`, or null for the plain grid. */
+  hintergrund: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullable(),
+  knoten: z
+    .array(
+      z.strictObject({
+        id: knotenId,
+        hostid: z.string().regex(/^[0-9]{1,20}$/),
+        name: z.string().min(1).max(KARTE_NAME_MAX),
+        x: lage,
+        y: lage,
+      }),
+    )
+    .max(KARTE_KNOTEN_MAX),
+  verbindungen: z
+    .array(z.strictObject({ von: knotenId, nach: knotenId }))
+    .max(KARTE_VERBINDUNGEN_MAX),
+});
+
+/** Periods of the „Statistik“ (0.114.0). */
+export const ZABBIX_ZEITRAEUME = ['6h', '24h', '7d'] as const;
+export const ZABBIX_ZEITRAUM_TEXT: Record<(typeof ZABBIX_ZEITRAEUME)[number], string> = {
+  '6h': 'letzte 6 Stunden',
+  '24h': 'letzte 24 Stunden',
+  '7d': 'letzte 7 Tage',
+};
+/** Most values on one „Statistik“ slide. */
+export const ZABBIX_ITEMS_MAX = 4;
+/** Most points of one series. */
+export const ZABBIX_PUNKTE_MAX = 120;
+
+export const itemIdSchema = z.string().regex(/^[0-9]{1,20}$/);
+
+/**
+ * Spec 8.3: a slide with figures of a Zabbix source of the same area. „Statistik“ (0.114.0)
+ * names its items and period; the overview has neither.
+ */
+export const zabbixFolieSchema = z.strictObject({
+  id: z.uuid(),
+  art: z.literal('vorlage'),
+  vorlage: z.literal('zabbix'),
+  dauer_ms: z.int().min(1000).max(3_600_000),
+  quelle: z.uuid(),
+  ansicht: z.enum(ZABBIX_ANSICHTEN),
+  titel: z.string().min(1).max(120).nullable(),
+  items: z.array(itemIdSchema).min(1).max(ZABBIX_ITEMS_MAX).optional(),
+  zeitraum: z.enum(ZABBIX_ZEITRAEUME).optional(),
+  /** „Karte“ (0.115.0) */
+  karte: zabbixKarteSchema.optional(),
+});
+
+const anzahl = z.int().min(0).max(10_000_000);
+
+export const zabbixProblemSchema = z.strictObject({
+  name: z.string().max(200),
+  host: z.string().max(120),
+  schweregrad: z.int().min(0).max(5),
+  seit: z.iso.datetime({ offset: true }),
+});
+
+const messwert = z.number().nullable();
+const kurz = (n: number) => z.string().max(n);
+
+/** „Internet und WAN“ (0.116.0): per firewall with SD-WAN its links and health checks. */
+export const zabbixWanSchema = z
+  .array(
+    z.strictObject({
+      name: kurz(120),
+      standort: kurz(60).nullable(),
+      leitungen: z
+        .array(
+          z.strictObject({
+            name: kurz(64),
+            beschreibung: kurz(120),
+            oben: z.boolean().nullable(),
+            ein: messwert,
+            aus: messwert,
+            bandbreite: messwert,
+          }),
+        )
+        .max(16),
+      pruefungen: z
+        .array(
+          z.strictObject({
+            name: kurz(64),
+            leitungen: z
+              .array(
+                z.strictObject({
+                  name: kurz(64),
+                  lebt: z.boolean().nullable(),
+                  latenz: messwert,
+                  jitter: messwert,
+                  verlust: messwert,
+                }),
+              )
+              .max(16),
+          }),
+        )
+        .max(24),
+    }),
+  )
+  .max(20);
+
+/** What the worker last fetched from Zabbix. */
+export const zabbixStandSchema = z.strictObject({
+  version: z.string().max(20),
+  hosts: anzahl,
+  probleme: z.tuple([anzahl, anzahl, anzahl, anzahl, anzahl, anzahl]),
+  top: z.array(zabbixProblemSchema).max(ZABBIX_TOP_MAX).optional(),
+  /**
+   * Worst open severity per monitored host (hostid → 0–5, -1 = no problem), only for sources
+   * with maps (0.115.0). A host missing here no longer exists in Zabbix or is not monitored.
+   */
+  hoststatus: z
+    .record(z.string().regex(/^[0-9]{1,20}$/), z.int().min(-1).max(5))
+    .refine((r) => Object.keys(r).length <= 5000, 'zu viele Hosts')
+    .optional(),
+  /** Only for sources with a „WAN“ slide (0.116.0). */
+  wan: zabbixWanSchema.optional(),
+});
+
+/** History of one item for a period: points [Unix seconds, value]. */
+export const zabbixReiheSchema = z.strictObject({
+  host: z.string().max(120),
+  name: z.string().max(200),
+  einheit: z.string().max(20),
+  punkte: z.array(z.tuple([z.number(), z.number()])).max(ZABBIX_PUNKTE_MAX),
+  stand_am: z.iso.datetime({ offset: true }),
+});
+
+/** One source in the live data: last good figures, when, and the last error (or null). */
+export const liveQuelleSchema = z.strictObject({
+  name: z.string().max(200),
+  stand: zabbixStandSchema.nullable(),
+  stand_am: z.iso.datetime({ offset: true }).nullable(),
+  fehler: z.string().max(500).nullable(),
+  /** Series of the „Statistik“ slides, key `<itemid>|<zeitraum>` (0.114.0). */
+  reihen: z.record(z.string().max(40), zabbixReiheSchema).optional(),
+});
+
+/** Answer of `/v1/live` and `/api/live`: the sources the manifest of this screen names. */
+export const liveSchema = z.strictObject({
+  abgerufen_am: z.iso.datetime({ offset: true }),
+  quellen: z.record(z.uuid(), liveQuelleSchema),
+});
+
+/** From when the figures count as old on the screen (two missed fetches and some slack). */
+export const LIVE_ALT_MS = 5 * 60_000;
+
+export type ZabbixFolie = z.infer<typeof zabbixFolieSchema>;
+export type ZabbixZeitraum = (typeof ZABBIX_ZEITRAEUME)[number];
+export type ZabbixKarte = z.infer<typeof zabbixKarteSchema>;
+export type ZabbixWan = z.infer<typeof zabbixWanSchema>;
+export type ZabbixReihe = z.infer<typeof zabbixReiheSchema>;
+export type ZabbixStand = z.infer<typeof zabbixStandSchema>;
+export type ZabbixProblem = z.infer<typeof zabbixProblemSchema>;
+export type LiveQuelle = z.infer<typeof liveQuelleSchema>;
+export type Live = z.infer<typeof liveSchema>;
+
+/** Checks live data; anything wrong counts as none (the slide then says so). */
+export function livePruefen(daten: unknown): Live | null {
+  const r = liveSchema.safeParse(daten);
+  return r.success ? r.data : null;
+}

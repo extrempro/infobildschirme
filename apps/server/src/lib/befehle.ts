@@ -11,4 +11,5 @@ export const BEFEHL_TEXT = {
   display_an: 'Display an',
   update_jetzt: 'Update jetzt einspielen',
   prozesse: 'Prozesse',
+  display_pruefen: 'Display prüfen',
 } as const;

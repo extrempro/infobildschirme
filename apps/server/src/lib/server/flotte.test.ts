@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   ereignis,
+  geraetAus,
+  geraetName,
+  korrekturAus,
   flotteZeile,
+  steuerungAus,
   kennzahlen,
   logFilter,
   logText,
@@ -227,9 +231,57 @@ describe('Logs', () => {
 describe('Display und Sammelaktion', () => {
   it('Display aus durch die IT ist ein Hinweis', () => {
     const z = flotteZeile(roh({ messwerte: { display: { steuerbar: true, aus: true } } }), now);
-    expect(z.display).toEqual({ steuerbar: true, aus: true });
+    expect(z.display).toEqual({
+      steuerbar: true,
+      aus: true,
+      steuerung: null,
+      eingangSoll: null,
+      korrektur: null,
+    });
     expect(z.hinweise).toEqual(['Display von der IT ausgeschaltet']);
-    expect(flotteZeile(roh(), now).display).toEqual({ steuerbar: false, aus: false });
+    expect(flotteZeile(roh(), now).display).toEqual({
+      steuerbar: false,
+      aus: false,
+      steuerung: null,
+      eingangSoll: null,
+      korrektur: null,
+    });
+  });
+
+  it('Eingang und letzte Korrektur (0.110.0)', () => {
+    const z = flotteZeile(
+      roh({
+        display_eingang: 'HDMI 1',
+        messwerte: {
+          display: {
+            steuerbar: true,
+            aus: false,
+            korrektur: {
+              zeit: '2026-12-15T09:00:00Z',
+              art: 'eingang',
+              eingang: 'HDMI 1',
+              vorher: 'HDMI 2',
+            },
+          },
+        },
+      }),
+      now,
+    );
+    expect(z.display).toMatchObject({
+      eingangSoll: 'HDMI 1',
+      korrektur: { art: 'eingang', eingang: 'HDMI 1', vorher: 'HDMI 2' },
+    });
+    expect(korrekturAus({ zeit: 'x', art: 'weg' })).toBeNull();
+    expect(
+      ereignis({
+        zeit: new Date(),
+        anzeigename: null,
+        modul: 'bildschirme',
+        aktion: 'display_eingang_gelernt',
+        ergebnis: 'ok',
+        details: { eingang: 'HDMI 1' },
+      }).text,
+    ).toBe('Eingang HDMI 1 übernommen');
   });
 
   it('wählt nur Player mit aktivem Gerät: alle, mit Hinweisen, Gruppe', () => {
@@ -283,10 +335,12 @@ describe('Uhr, HDMI und Start', () => {
     expect(mit({ uhr_abweichung_s: -95.4 }).hinweise).toContain('Uhr weicht um 95 s ab');
   });
   it('kein HDMI-Signal nur, wenn das Display nicht von der IT aus ist', () => {
-    expect(mit({ hdmi: { verbunden: false } }).hinweise).toContain('Kein Bildschirm-Signal (HDMI)');
+    expect(mit({ hdmi: { verbunden: false } }).hinweise).toContain(
+      'Display aus oder nicht angeschlossen',
+    );
     expect(
       mit({ hdmi: { verbunden: false }, display: { steuerbar: true, aus: true } }).hinweise,
-    ).not.toContain('Kein Bildschirm-Signal (HDMI)');
+    ).not.toContain('Display aus oder nicht angeschlossen');
   });
   it('liest HDMI und Start', () => {
     const z = mit({
@@ -358,7 +412,7 @@ describe('Netz, Hardware und Sync', () => {
   it('Hinweise ab den Grenzen', () => {
     const z = mit({
       verlust_prozent: 12.5,
-      verbindung: { abbrueche_24h: 6, dns_ok: false },
+      verbindung: { abbrueche_24h: 40, abbrueche_2h: 13, dns_ok: false },
       hardware: {
         io_fehler: 2,
         dateisystem_fehler: 1,
@@ -370,7 +424,7 @@ describe('Netz, Hardware und Sync', () => {
     expect(z.hinweise).toEqual(
       expect.arrayContaining([
         'Paketverlust 12,5 %',
-        '6 Verbindungsabbrüche in 24 Std.',
+        '13 Verbindungsabbrüche in 2 Std.',
         'Namensauflösung (DNS) fehlgeschlagen',
         'SSD meldet Fehler (SMART)',
         'SSD zu 85 % verschlissen',
@@ -385,7 +439,14 @@ describe('Netz, Hardware und Sync', () => {
   it('unter den Grenzen keine Hinweise', () => {
     const z = mit({
       verlust_prozent: 2.5,
-      verbindung: { abbrueche_24h: 1, dns_ok: true, dns_ms: 8, wlan_kanal: 36, wlan_mhz: 5180 },
+      verbindung: {
+        abbrueche_24h: 30,
+        abbrueche_2h: 12,
+        dns_ok: true,
+        dns_ms: 8,
+        wlan_kanal: 36,
+        wlan_mhz: 5180,
+      },
       hardware: {
         io_fehler: 0,
         wurzel_schreibgeschuetzt: true,
@@ -395,6 +456,11 @@ describe('Netz, Hardware und Sync', () => {
     });
     expect(z.hinweise.join()).not.toMatch(/Paketverlust|Abbrüche|DNS|SSD|Datenträger|Prüfsumme/);
     expect(z.netzStand).toMatchObject({ wlanKanal: 36, dnsMs: 8 });
+  });
+  it('ältere Agents (ohne abbrueche_2h) warnen nicht, ihre Zählung ist unzuverlässig', () => {
+    const z = mit({ verbindung: { abbrueche_24h: 300 } });
+    expect(z.hinweise.join()).not.toMatch(/Abbrüche/);
+    expect(z.netzStand).toMatchObject({ abbrueche24h: 300, abbrueche2h: null });
   });
   it('wartender Inhaltsstand über 24 Std.', () => {
     const z = mit(
@@ -429,5 +495,75 @@ describe('Netz, Hardware und Sync', () => {
       'An der Notfall-Konsole angemeldet (am 13.1.2027, 09:15 Uhr)',
     );
     expect(konsole('kaputt').text).toBe('An der Notfall-Konsole angemeldet');
+  });
+});
+
+describe('Display-Steuerung aus dem Heartbeat (0.105.0)', () => {
+  it('liest das Ergebnis, Unbekanntes zählt als nicht gemeldet', () => {
+    expect(
+      steuerungAus({
+        art: 'mdc',
+        modell: 'QM43C',
+        an: true,
+        eingang: 'HDMI 1',
+        geprueft: '2026-12-15T09:00:00Z',
+      }),
+    ).toEqual({
+      art: 'mdc',
+      modell: 'QM43C',
+      an: true,
+      eingang: 'HDMI 1',
+      temperaturC: null,
+      geprueft: '2026-12-15T09:00:00Z',
+    });
+    expect(steuerungAus({ art: 'lan', geprueft: 'x' })).toBeNull();
+    expect(steuerungAus(null)).toBeNull();
+  });
+});
+
+describe('Geräteangaben (0.107.0)', () => {
+  it('liest die Angaben und bildet den Namen', () => {
+    const g = geraetAus({
+      hersteller: 'Hersteller A',
+      modell: 'Mini-PC X',
+      bios: '1.07',
+      ram_mb: 8000,
+    });
+    expect(g).toMatchObject({
+      hersteller: 'Hersteller A',
+      modell: 'Mini-PC X',
+      bios: '1.07',
+      ramMb: 8000,
+      cpu: null,
+    });
+    expect(geraetName(g)).toBe('Hersteller A Mini-PC X');
+    expect(geraetName(geraetAus({ hersteller: 'Hersteller A', modell: 'Hersteller A Box' }))).toBe(
+      'Hersteller A Box',
+    );
+    expect(geraetName(geraetAus({ modell: 'Box' }))).toBe('Box');
+    expect(geraetAus({})).toBeNull();
+    expect(geraetAus(null)).toBeNull();
+    expect(geraetName(geraetAus({ cpu: 'CPU' }))).toBeNull();
+  });
+  it('Protokoll: anderes Gerät oder neues BIOS', () => {
+    const basis = {
+      zeit: new Date(),
+      anzeigename: null,
+      modul: 'bildschirme',
+      aktion: 'geraet_geaendert',
+      ergebnis: 'ok' as const,
+    };
+    expect(
+      ereignis({
+        ...basis,
+        details: { modell: 'A X', modell_vorher: 'B Y', bios: '2', bios_vorher: '1' },
+      }).text,
+    ).toBe('Anderes Gerät: A X (vorher B Y)');
+    expect(
+      ereignis({
+        ...basis,
+        details: { modell: 'A X', modell_vorher: 'A X', bios: '2', bios_vorher: '1' },
+      }).text,
+    ).toBe('BIOS 2 (vorher 1)');
   });
 });

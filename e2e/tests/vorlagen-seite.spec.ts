@@ -89,7 +89,18 @@ test.describe('Vorlagen durchspielen', () => {
 
     await page.goto('/inhalte/vorlagen');
     await nav.getByRole('link', { name: /automatisch/ }).click();
-    await expect(page.getByRole('spinbutton', { name: 'Höchstens Produktionen' })).toBeVisible();
+    const anzahl = page.getByRole('spinbutton', { name: 'Höchstens Produktionen' });
+    await expect(anzahl).toBeVisible();
+    // the format switch (icon and word per button) must not run into the field next to it
+    const format = await page.getByRole('group', { name: 'Format' }).boundingBox();
+    const feld = await anzahl.boundingBox();
+    expect(format && feld).toBeTruthy();
+    const ueberlappt =
+      format!.x < feld!.x + feld!.width &&
+      feld!.x < format!.x + format!.width &&
+      format!.y < feld!.y + feld!.height &&
+      feld!.y < format!.y + format!.height;
+    expect(ueberlappt).toBe(false);
     await expectNoSeriousA11yViolations(page);
   });
 });

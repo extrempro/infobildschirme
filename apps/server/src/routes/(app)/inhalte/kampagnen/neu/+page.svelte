@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import Assistent from '#lib/components/Assistent.svelte';
   import { kampagnenSchritte } from '#lib/kampagnen-schritte.ts';
@@ -19,7 +20,10 @@
     { text: 'Kampagne anlegen' },
   ]}
 />
-<h1>Kampagne anlegen</h1>
+<div class="mit-hilfe">
+  <h1>Kampagne anlegen</h1>
+  <Hilfe thema="kampagnen.uebersicht" name="Neue Kampagne" />
+</div>
 <Assistent schritt={1} schritte={kampagnenSchritte(null)} />
 <Grunddaten
   produktionen={data.produktionen}

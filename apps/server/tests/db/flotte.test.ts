@@ -372,3 +372,70 @@ describe('Anmeldung an der Notfall-Konsole im Protokoll (Migration 0060)', () =>
     expect(await zaehlen()).toEqual(['2026-12-04T09:00:00Z', '2026-12-04T10:30:00Z']);
   });
 });
+
+describe('Display prüfen (Migration 0061)', () => {
+  it('erlaubt den Befehl „display_pruefen“, Unbekanntes nicht', async () => {
+    await expect(
+      db.owner.query("INSERT INTO befehle (bildschirm_id, art) VALUES ($1, 'display_pruefen')", [
+        bildschirm,
+      ]),
+    ).resolves.toBeTruthy();
+    await expect(
+      db.owner.query("INSERT INTO befehle (bildschirm_id, art) VALUES ($1, 'display_lan')", [
+        bildschirm,
+      ]),
+    ).rejects.toThrow(/befehle_art_check/);
+  });
+});
+
+describe('Geräteangaben aus hello (Migration 0062)', () => {
+  const hallo = async (geraet: Record<string, unknown> | null) =>
+    (
+      await db.gatewayPool.query<{ ok: boolean | null }>(
+        'SELECT gateway_hallo($1, $2, $3, $4) AS ok',
+        [player, 'infobildschirme-agent/0.107.0', 'test', geraet && JSON.stringify(geraet)],
+      )
+    ).rows[0]!.ok;
+  const geaendert = async () =>
+    (
+      await db.owner.query<{ details: Record<string, string> }>(
+        "SELECT details FROM audit_log WHERE aktion = 'geraet_geaendert' AND objekt = $1 ORDER BY zeit, id",
+        [bildschirm],
+      )
+    ).rows.map((r) => r.details);
+
+  it('speichert die Angaben, protokolliert Modell- und BIOS-Wechsel, nicht das erste Melden', async () => {
+    const a = { hersteller: 'Hersteller A', modell: 'Mini-PC X', bios: '1.07' };
+    expect(await hallo(a)).toBe(true);
+    expect(await hallo(a)).toBe(true);
+    expect(await hallo(null)).toBe(true); // older agent: details stay
+    expect(await geaendert()).toEqual([]);
+    const zeilen = await als([oeffentlich, intern], (c) => listFlotte(c), true);
+    expect(zeilen[0]!.geraet).toMatchObject({ hersteller: 'Hersteller A', modell: 'Mini-PC X' });
+
+    await hallo({ ...a, bios: '1.08' });
+    await hallo({ ...a, modell: 'Mini-PC Y', bios: '1.08' });
+    expect(await geaendert()).toEqual([
+      expect.objectContaining({ bios_vorher: '1.07', bios: '1.08' }),
+      expect.objectContaining({
+        modell_vorher: 'Hersteller A Mini-PC X',
+        modell: 'Hersteller A Mini-PC Y',
+      }),
+    ]);
+  });
+
+  it('die App darf die Funktion nicht aufrufen', async () => {
+    await expect(
+      db.appPool.query('SELECT gateway_hallo($1, $2, $3, $4)', [player, 'a', 'b', null]),
+    ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('Abbrüche im Verlauf (Migration 0063)', () => {
+  it('die Stichprobe speichert die Abbrüche der letzten zwei Stunden', async () => {
+    await db.owner.query('DELETE FROM player_messwerte WHERE bildschirm_id = $1', [bildschirm]);
+    await heartbeat({ temperatur_c: 45, verbindung: { abbrueche_24h: 20, abbrueche_2h: 7 } });
+    const v = await als([oeffentlich], (c) => messwertVerlauf(c, bildschirm), true);
+    expect(v.at(-1)).toMatchObject({ abbrueche_2h: 7 });
+  });
+});

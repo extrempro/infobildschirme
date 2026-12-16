@@ -1,0 +1,479 @@
+// Zabbix slide (spec 8.3): what the overview shows from the live figures of its source.
+import {
+  LIVE_ALT_MS,
+  ZABBIX_SCHWEREGRADE,
+  ZABBIX_ZEITRAUM_TEXT,
+  type Live,
+  type ZabbixFolie,
+  type ZabbixProblem,
+} from '@infobildschirme/manifest';
+
+/** Problems in the list: as many as fit the orientation; the rest as „+N weitere“. */
+export const ZEILEN = { quer: 4, hoch: 6 } as const;
+
+export interface Kachel {
+  grad: number;
+  name: string;
+  n: number;
+}
+
+export interface ZabbixDaten {
+  titel: string;
+  /** Severities from the highest down; null = no figures yet. */
+  kacheln: Kachel[] | null;
+  hosts: number | null;
+  probleme: (ZabbixProblem & { dauer: string; grad: string })[];
+  weitere: number;
+  /** Time of the figures (HH:MM, Berlin) or null. */
+  stand: string | null;
+  /** Note when the figures are old or missing; null = all fine. */
+  hinweis: string | null;
+}
+
+const uhrzeit = (d: Date, zone: string) =>
+  new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: zone }).format(
+    d,
+  );
+
+/** „seit 5 Min.“, „seit 3 Std. 10 Min.“, „seit 2 Tagen“. */
+export function dauerText(seit: string, jetzt: number): string {
+  const min = Math.max(0, Math.floor((jetzt - Date.parse(seit)) / 60_000));
+  if (min < 1) return 'gerade eben';
+  if (min < 60) return `seit ${min} Min.`;
+  const std = Math.floor(min / 60);
+  if (std < 24) return min % 60 ? `seit ${std} Std. ${min % 60} Min.` : `seit ${std} Std.`;
+  const tage = Math.floor(std / 24);
+  return tage === 1 ? 'seit 1 Tag' : `seit ${tage} Tagen`;
+}
+
+/**
+ * Data of the overview. `jetzt` is the real clock (not the time travel of the preview): the age
+ * of the figures counts against it.
+ */
+export function zabbixDaten(
+  folie: ZabbixFolie,
+  live: Live | null,
+  hoch: boolean,
+  zone: string,
+  jetzt: number,
+): ZabbixDaten {
+  const q = live?.quellen[folie.quelle];
+  const titel = folie.titel ?? q?.name ?? 'Zabbix';
+  const s = q?.stand ?? null;
+  const stand = q?.stand_am ? new Date(q.stand_am) : null;
+  let hinweis: string | null = null;
+  if (!s || !stand) {
+    hinweis = 'Noch keine Zahlen von Zabbix.';
+  } else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
+    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+  }
+  if (!s) {
+    return { titel, kacheln: null, hosts: null, probleme: [], weitere: 0, stand: null, hinweis };
+  }
+  const kacheln = s.probleme
+    .map((n, grad) => ({ grad, name: ZABBIX_SCHWEREGRADE[grad]!, n }))
+    .reverse();
+  const max = hoch ? ZEILEN.hoch : ZEILEN.quer;
+  const top = s.top ?? [];
+  const probleme = top.slice(0, max).map((p) => ({
+    ...p,
+    dauer: dauerText(p.seit, jetzt),
+    grad: ZABBIX_SCHWEREGRADE[p.schweregrad]!,
+  }));
+  const gesamt = s.probleme.reduce((a, b) => a + b, 0);
+  return {
+    titel,
+    kacheln,
+    hosts: s.hosts,
+    probleme,
+    weitere: Math.max(0, gesamt - probleme.length),
+    stand: stand ? uhrzeit(stand, zone) : null,
+    hinweis,
+  };
+}
+
+// ---------- „Statistik“ (0.114.0) ----------
+
+const zahl = (v: number) => {
+  const a = Math.abs(v);
+  const stellen = a >= 100 ? 0 : a >= 10 ? 1 : 2;
+  return v.toLocaleString('de-DE', { maximumFractionDigits: stellen });
+};
+
+/** A value with the unit of Zabbix: bytes in steps of 1024, bit rates of 1000, else as is. */
+export function wertText(v: number, einheit: string): string {
+  const stufen = (basis: number, namen: string[]) => {
+    let i = 0;
+    let x = v;
+    while (Math.abs(x) >= basis && i < namen.length - 1) {
+      x /= basis;
+      i++;
+    }
+    return `${zahl(x)} ${namen[i]}`;
+  };
+  if (einheit === 'B') return stufen(1024, ['B', 'KB', 'MB', 'GB', 'TB', 'PB']);
+  if (einheit === 'bps') return stufen(1000, ['bps', 'Kbps', 'Mbps', 'Gbps', 'Tbps']);
+  if (einheit === 'Bps') return stufen(1024, ['B/s', 'KB/s', 'MB/s', 'GB/s', 'TB/s']);
+  if (einheit === 's' && Math.abs(v) < 1 && v !== 0) return `${zahl(v * 1000)} ms`;
+  if (einheit === '%') return `${zahl(v)} %`;
+  return einheit ? `${zahl(v)} ${einheit}` : zahl(v);
+}
+
+export interface Feld {
+  itemid: string;
+  name: string;
+  host: string;
+  /** Last value with unit; null = no values. */
+  aktuell: string | null;
+  min: string | null;
+  max: string | null;
+  /** Points of the line in a 1000 × 300 box (y down), empty without values. */
+  linie: string;
+  /** Labels below the line: start, middle, end. */
+  zeiten: [string, string, string] | null;
+  /** Text for screen readers. */
+  beschreibung: string;
+}
+
+export interface StatistikDaten {
+  titel: string;
+  untertitel: string;
+  felder: Feld[];
+  stand: string | null;
+  hinweis: string | null;
+}
+
+/** Data of the „Statistik“: one field per item, in the order of the slide. */
+export function statistikDaten(
+  folie: ZabbixFolie,
+  live: Live | null,
+  zone: string,
+  jetzt: number,
+): StatistikDaten {
+  const q = live?.quellen[folie.quelle];
+  const zeitraum = folie.zeitraum ?? '24h';
+  const zeit = (s: number) =>
+    new Intl.DateTimeFormat('de-DE', {
+      timeZone: zone,
+      ...(zeitraum === '7d'
+        ? { weekday: 'short', day: 'numeric', month: 'numeric' }
+        : { hour: '2-digit', minute: '2-digit' }),
+    }).format(new Date(s * 1000));
+  let aeltester: number | null = null;
+  const felder = (folie.items ?? []).map((itemid): Feld => {
+    const r = q?.reihen?.[`${itemid}|${zeitraum}`];
+    if (!r) {
+      return {
+        itemid,
+        name: 'Wert fehlt',
+        host: '',
+        aktuell: null,
+        min: null,
+        max: null,
+        linie: '',
+        zeiten: null,
+        beschreibung: 'Für diesen Wert liegen keine Zahlen vor.',
+      };
+    }
+    const t = Date.parse(r.stand_am);
+    aeltester = aeltester === null ? t : Math.min(aeltester, t);
+    const p = r.punkte;
+    if (p.length === 0) {
+      return {
+        itemid,
+        name: r.name,
+        host: r.host,
+        aktuell: null,
+        min: null,
+        max: null,
+        linie: '',
+        zeiten: null,
+        beschreibung: `${r.name}, ${r.host}: keine Werte im Zeitraum.`,
+      };
+    }
+    const werte = p.map(([, v]) => v);
+    const lo = Math.min(...werte);
+    const hi = Math.max(...werte);
+    const t0 = p[0]![0];
+    const t1 = p.at(-1)![0];
+    const breite = Math.max(1, t1 - t0);
+    const hoehe = hi - lo;
+    const linie = p
+      .map(([ts, v]) => {
+        const x = p.length === 1 ? 500 : ((ts - t0) / breite) * 1000;
+        const y = hoehe === 0 ? 150 : 290 - ((v - lo) / hoehe) * 280;
+        return `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`;
+      })
+      .join(' ');
+    const aktuell = wertText(werte.at(-1)!, r.einheit);
+    const min = wertText(lo, r.einheit);
+    const max = wertText(hi, r.einheit);
+    return {
+      itemid,
+      name: r.name,
+      host: r.host,
+      aktuell,
+      min,
+      max,
+      linie,
+      zeiten: [zeit(t0), zeit(Math.round((t0 + t1) / 2)), zeit(t1)],
+      beschreibung: `${r.name}, ${r.host}: zuletzt ${aktuell}, Minimum ${min}, Maximum ${max}.`,
+    };
+  });
+  const stand = aeltester !== null ? new Date(aeltester) : null;
+  let hinweis: string | null = null;
+  if (!stand) hinweis = 'Noch keine Zahlen von Zabbix.';
+  else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
+    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+  }
+  return {
+    titel: folie.titel ?? q?.name ?? 'Zabbix',
+    untertitel: ZABBIX_ZEITRAUM_TEXT[zeitraum].replace(/^l/, 'L'),
+    felder,
+    stand: stand ? uhrzeit(stand, zone) : null,
+    hinweis,
+  };
+}
+
+// ---------- „Karte“ (0.115.0) ----------
+
+export type KnotenZustand = 'ok' | 'problem' | 'fehlt' | 'unbekannt';
+
+export interface KartenKnoten {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  zustand: KnotenZustand;
+  /** Severity 0–5 for problems, else null. */
+  grad: number | null;
+  /** Word next to the name: severity, „Fehlt in Zabbix“ or null for OK. */
+  wort: string | null;
+}
+
+export interface KartenDaten {
+  titel: string;
+  knoten: KartenKnoten[];
+  linien: { x1: number; y1: number; x2: number; y2: number; schwer: boolean }[];
+  zusammenfassung: string;
+  stand: string | null;
+  hinweis: string | null;
+}
+
+export function karteDaten(
+  folie: ZabbixFolie,
+  live: Live | null,
+  zone: string,
+  jetzt: number,
+): KartenDaten {
+  const q = live?.quellen[folie.quelle];
+  const status = q?.stand?.hoststatus;
+  const k = folie.karte!;
+  const knoten = k.knoten.map((n): KartenKnoten => {
+    const s = status?.[n.hostid];
+    if (!status) return { ...n, zustand: 'unbekannt', grad: null, wort: null };
+    if (s === undefined) return { ...n, zustand: 'fehlt', grad: null, wort: 'Fehlt in Zabbix' };
+    if (s < 0) return { ...n, zustand: 'ok', grad: null, wort: null };
+    return { ...n, zustand: 'problem', grad: s, wort: ZABBIX_SCHWEREGRADE[s]! };
+  });
+  const nach = new Map(knoten.map((n) => [n.id, n]));
+  const linien = k.verbindungen.flatMap((v) => {
+    const a = nach.get(v.von);
+    const b = nach.get(v.nach);
+    return a && b
+      ? [
+          {
+            x1: a.x,
+            y1: a.y,
+            x2: b.x,
+            y2: b.y,
+            schwer: a.zustand === 'problem' || b.zustand === 'problem',
+          },
+        ]
+      : [];
+  });
+  const zahl = (z: KnotenZustand) => knoten.filter((n) => n.zustand === z).length;
+  const teile = status
+    ? [
+        `${zahl('problem')} ${zahl('problem') === 1 ? 'Host' : 'Hosts'} mit Problemen`,
+        `${zahl('ok')} ohne Problem`,
+        ...(zahl('fehlt')
+          ? [`${zahl('fehlt')} ${zahl('fehlt') === 1 ? 'fehlt' : 'fehlen'} in Zabbix`]
+          : []),
+      ]
+    : [];
+  const stand = q?.stand_am ? new Date(q.stand_am) : null;
+  let hinweis: string | null = null;
+  if (!status || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
+  else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
+    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+  }
+  return {
+    titel: folie.titel ?? q?.name ?? 'Zabbix',
+    knoten,
+    linien,
+    zusammenfassung: teile.join(' · '),
+    stand: stand && status ? uhrzeit(stand, zone) : null,
+    hinweis,
+  };
+}
+
+// ---------- „Internet und WAN“ (0.116.0) ----------
+
+/** Above these a health check counts as „Erhöht“ (ms, ms, %). */
+export const WAN_GRENZEN = { latenz: 40, jitter: 10, verlust: 1 } as const;
+
+export type WanZustand = 'gut' | 'erhoeht' | 'aus' | 'unbekannt';
+
+export interface WanLeitungZeile {
+  name: string;
+  zustand: WanZustand;
+  wort: string;
+  ein: string;
+  aus: string;
+  /** Share of the bandwidth 0–100, null when unknown. */
+  einProzent: number | null;
+  ausProzent: number | null;
+}
+
+export interface WanPruefungZeile {
+  name: string;
+  zustand: WanZustand;
+  wort: string;
+  werte: string;
+}
+
+export interface WanGruppe {
+  /** Firewall (with site), only shown when the source has more than one. */
+  name: string | null;
+  leitungen: WanLeitungZeile[];
+  pruefungen: WanPruefungZeile[];
+}
+
+export interface WanDaten {
+  titel: string;
+  gruppen: WanGruppe[];
+  zusammenfassung: string;
+  stand: string | null;
+  hinweis: string | null;
+}
+
+const deZahl = (n: number, stellen = 0) =>
+  new Intl.NumberFormat('de-DE', { maximumFractionDigits: stellen }).format(n);
+
+/** bit/s as „412 Mbit/s“, „1,2 Gbit/s“, „800 kbit/s“. */
+export function bitText(bps: number): string {
+  if (bps >= 1e9) return `${deZahl(bps / 1e9, 1)} Gbit/s`;
+  if (bps >= 1e6) return `${deZahl(bps / 1e6, bps >= 1e8 ? 0 : 1)} Mbit/s`;
+  if (bps >= 1e3) return `${deZahl(bps / 1e3)} kbit/s`;
+  return `${deZahl(bps)} bit/s`;
+}
+
+const anteil = (wert: number | null, bandbreite: number | null) =>
+  wert === null || !bandbreite
+    ? null
+    : Math.min(100, Math.max(0, Math.round((wert / bandbreite) * 100)));
+
+function richtung(wert: number | null, bandbreite: number | null): [string, number | null] {
+  if (wert === null) return ['–', null];
+  const p = anteil(wert, bandbreite);
+  return [p === null ? bitText(wert) : `${bitText(wert)} · ${deZahl(p)} %`, p];
+}
+
+export function wanDaten(
+  folie: ZabbixFolie,
+  live: Live | null,
+  zone: string,
+  jetzt: number,
+): WanDaten {
+  const q = live?.quellen[folie.quelle];
+  const wan = q?.stand?.wan;
+  const mehrere = (wan?.length ?? 0) > 1;
+  let unten = 0;
+  let leitungenGesamt = 0;
+  let erhoeht = 0;
+  const gruppen = (wan ?? []).map((f): WanGruppe => {
+    const leitungen = f.leitungen.map((l): WanLeitungZeile => {
+      leitungenGesamt++;
+      const [ein, einProzent] = richtung(l.ein, l.bandbreite);
+      const [aus, ausProzent] = richtung(l.aus, l.bandbreite);
+      if (l.oben === false) unten++;
+      const zustand: WanZustand = l.oben === null ? 'unbekannt' : l.oben ? 'gut' : 'aus';
+      return {
+        name: l.beschreibung ? `${l.beschreibung} (${l.name})` : l.name,
+        zustand,
+        wort: l.oben === null ? 'Keine Daten' : l.oben ? 'Oben' : 'Unten',
+        ein: l.oben === false ? '–' : ein,
+        aus: l.oben === false ? '–' : aus,
+        einProzent: l.oben === false ? null : einProzent,
+        ausProzent: l.oben === false ? null : ausProzent,
+      };
+    });
+    const pruefungen = f.pruefungen.map((p): WanPruefungZeile => {
+      const lebend = p.leitungen.filter((l) => l.lebt === true);
+      const bekannt = p.leitungen.filter((l) => l.lebt !== null);
+      if (bekannt.length === 0) {
+        return { name: p.name, zustand: 'unbekannt', wort: 'Keine Daten', werte: '' };
+      }
+      if (lebend.length === 0) {
+        return {
+          name: p.name,
+          zustand: 'aus',
+          wort: 'Keine Antwort',
+          werte: `auf ${p.leitungen.length === 1 ? 'der Leitung' : `allen ${p.leitungen.length} Leitungen`}`,
+        };
+      }
+      // the best answering link carries the traffic
+      const beste = [...lebend].sort((a, b) => (a.latenz ?? Infinity) - (b.latenz ?? Infinity))[0]!;
+      const schlecht =
+        (beste.latenz ?? 0) >= WAN_GRENZEN.latenz ||
+        (beste.jitter ?? 0) >= WAN_GRENZEN.jitter ||
+        (beste.verlust ?? 0) >= WAN_GRENZEN.verlust;
+      if (schlecht) erhoeht++;
+      const teile = [
+        beste.latenz !== null ? `Latenz ${deZahl(beste.latenz)} ms` : null,
+        beste.jitter !== null ? `Jitter ${deZahl(beste.jitter)} ms` : null,
+        beste.verlust !== null ? `Verlust ${deZahl(beste.verlust)} %` : null,
+      ].filter(Boolean);
+      if (lebend.length < p.leitungen.length) {
+        teile.push(`${lebend.length} von ${p.leitungen.length} Leitungen antworten`);
+      }
+      return {
+        name: p.name,
+        zustand: schlecht ? 'erhoeht' : 'gut',
+        wort: schlecht ? 'Erhöht' : 'Gut',
+        werte: teile.join(' · '),
+      };
+    });
+    return {
+      name: mehrere ? (f.standort ? `${f.name} · ${f.standort}` : f.name) : null,
+      leitungen,
+      pruefungen,
+    };
+  });
+  const stand = q?.stand_am ? new Date(q.stand_am) : null;
+  let hinweis: string | null = null;
+  if (!wan || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
+  else if (wan.length === 0) hinweis = 'Zabbix meldet keine Firewall mit SD-WAN-Prüfungen.';
+  else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
+    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+  }
+  const teile =
+    wan && wan.length > 0
+      ? [
+          unten === 0
+            ? `Alle ${leitungenGesamt} Leitungen oben`
+            : `${unten} von ${leitungenGesamt} Leitungen unten`,
+          erhoeht === 0
+            ? 'Qualität gut'
+            : `${erhoeht} ${erhoeht === 1 ? 'Prüfung' : 'Prüfungen'} mit erhöhten Werten`,
+        ]
+      : [];
+  return {
+    titel: folie.titel ?? 'Internet und WAN',
+    gruppen,
+    zusammenfassung: teile.join(' · '),
+    stand: stand && wan ? uhrzeit(stand, zone) : null,
+    hinweis,
+  };
+}

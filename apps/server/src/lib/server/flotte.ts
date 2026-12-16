@@ -3,6 +3,7 @@
 import { prozentText } from '#lib/prozent.ts';
 import { BILD_TEXT, START_GRUND } from '#lib/diagnose-text.ts';
 import { datumZeit } from '#lib/format.ts';
+import type { GeraetStand } from '#lib/geraet.ts';
 import type { PoolClient } from 'pg';
 import { bildschirmStatus, STATUS_TEXT, type Status } from './bildschirm-status.ts';
 import { kuerzel } from './bildschirme.ts';
@@ -36,6 +37,10 @@ export interface FlotteRoh {
   ausfall_s?: number | null;
   /** Since when the server's manifest is current (age of a waiting stand). */
   manifest_seit?: Date | null;
+  /** Device details from the hello message (agent 0.107.0). */
+  geraet?: Record<string, unknown> | null;
+  /** Input of the display (0.110.0): null = learn, 'nicht' = do not correct. */
+  display_eingang?: string | null;
 }
 
 export type Sync = 'aktuell' | 'laedt' | 'unbekannt';
@@ -51,8 +56,16 @@ export interface FlotteZeile {
    * newer than the running version, waiting for the night window; null otherwise.
    */
   updateJetzt: string | null;
-  /** Display: switchable by HDMI-CEC, switched off by the IT. */
-  display: { steuerbar: boolean; aus: boolean };
+  /** Display: switchable (RS232 or HDMI-CEC), switched off by the IT, how it can be controlled. */
+  display: {
+    steuerbar: boolean;
+    aus: boolean;
+    steuerung: DisplaySteuerung | null;
+    /** Input to keep (0.110.0): null = learn at the next check, 'nicht' = do not correct. */
+    eingangSoll: string | null;
+    /** Last correction of the display watch. */
+    korrektur: DisplayKorrektur | null;
+  };
   kuerzel: string;
   name: string;
   gruppe: string | null;
@@ -85,6 +98,8 @@ export interface FlotteZeile {
   netzStand: VerbindungStand | null;
   verlustProzent: number | null;
   hardware: HardwareStand | null;
+  /** Manufacturer, model, CPU … (agent 0.107.0); null if not reported yet. */
+  geraet: GeraetStand | null;
   syncStand: SyncStand | null;
   /** The server has a newer stand the player has not taken over since … (null if current). */
   neuerStandSeit: Date | null;
@@ -97,6 +112,25 @@ export interface FlotteZeile {
   hinweise: string[];
 }
 
+/** Device details from the stored hello message; null without manufacturer and model. */
+export function geraetAus(v: unknown): GeraetStand | null {
+  const o = objekt(v);
+  if (!o) return null;
+  const t = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim() : null);
+  const g: GeraetStand = {
+    hersteller: t(o.hersteller),
+    modell: t(o.modell),
+    version: t(o.version),
+    board: t(o.board),
+    bios: t(o.bios),
+    biosDatum: t(o.bios_datum),
+    cpu: t(o.cpu),
+    ramMb: zahl(o.ram_mb),
+    ssdGb: zahl(o.ssd_gb),
+  };
+  return Object.values(g).some((x) => x !== null) ? g : null;
+}
+
 export interface HdmiStand {
   verbunden: boolean;
   modell: string | null;
@@ -107,6 +141,7 @@ export interface HdmiStand {
 export const UHR_GRENZE_S = 30;
 
 export { START_GRUND };
+export { geraetName, type GeraetStand } from '#lib/geraet.ts';
 
 export interface GesundheitStand {
   uiNeustarts: number;
@@ -117,6 +152,8 @@ export interface GesundheitStand {
 
 export interface VerbindungStand {
   abbrueche24h: number;
+  /** Breaks of the last two hours (agent 0.107.0, without planned ones); null before. */
+  abbrueche2h: number | null;
   dnsOk: boolean | null;
   dnsMs: number | null;
   wlanKanal: number | null;
@@ -129,6 +166,8 @@ export interface HardwareStand {
   dateisystemFehler: number | null;
   ioFehler: number | null;
   wurzelSchreibgeschuetzt: boolean | null;
+  /** Secure Boot (agent 0.106.0): on with keys, waiting in setup mode, off; null = unknown. */
+  secureBoot: 'an' | 'aus' | 'setup' | null;
   ssd: {
     gesund: boolean;
     verschleissProzent: number | null;
@@ -148,7 +187,8 @@ export interface SyncStand {
 /** Limits of the hints. */
 export const GRENZEN_2B = {
   verlustProzent: 5,
-  abbrueche24h: 5,
+  /** More than 6 per hour over two hours: a lasting problem, not one restart of the AP. */
+  abbrueche2h: 12,
   ssdVerschleiss: 80,
   standStunden: 24,
 } as const;
@@ -162,6 +202,7 @@ function verbindungAus(v: unknown): VerbindungStand | null {
   if (!o || zahl(o.abbrueche_24h) === null) return null;
   return {
     abbrueche24h: zahl(o.abbrueche_24h) ?? 0,
+    abbrueche2h: zahl(o.abbrueche_2h),
     dnsOk: wahr(o.dns_ok),
     dnsMs: zahl(o.dns_ms),
     wlanKanal: zahl(o.wlan_kanal),
@@ -179,6 +220,10 @@ function hardwareAus(v: unknown): HardwareStand | null {
     dateisystemFehler: zahl(o.dateisystem_fehler),
     ioFehler: zahl(o.io_fehler),
     wurzelSchreibgeschuetzt: wahr(o.wurzel_schreibgeschuetzt),
+    secureBoot:
+      o.secure_boot === 'an' || o.secure_boot === 'aus' || o.secure_boot === 'setup'
+        ? o.secure_boot
+        : null,
     ssd:
       s && typeof s.gesund === 'boolean'
         ? {
@@ -219,8 +264,9 @@ export function hinweise2b(z: {
     if (z.verlustProzent !== null && z.verlustProzent > GRENZEN_2B.verlustProzent) {
       h.push(`Paketverlust ${de(z.verlustProzent)} %`);
     }
-    if (z.verbindung && z.verbindung.abbrueche24h >= GRENZEN_2B.abbrueche24h) {
-      h.push(`${de(z.verbindung.abbrueche24h)} Verbindungsabbrüche in 24 Std.`);
+    // Only agents from 0.107.0 count reliably (before, quiet connections ended after 90 s).
+    if (z.verbindung?.abbrueche2h != null && z.verbindung.abbrueche2h > GRENZEN_2B.abbrueche2h) {
+      h.push(`${de(z.verbindung.abbrueche2h)} Verbindungsabbrüche in 2 Std.`);
     }
     if (z.verbindung?.dnsOk === false) h.push('Namensauflösung (DNS) fehlgeschlagen');
     if (
@@ -344,7 +390,13 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     string,
     unknown
   >;
-  const display = { steuerbar: d.steuerbar === true, aus: d.aus === true };
+  const display = {
+    steuerbar: d.steuerbar === true,
+    aus: d.aus === true,
+    steuerung: steuerungAus(d.steuerung),
+    eingangSoll: r.display_eingang ?? null,
+    korrektur: korrekturAus(d.korrektur),
+  };
   if (display.aus && (s.status === 'online' || s.status === 'warnung')) {
     hinweise.push('Display von der IT ausgeschaltet');
   }
@@ -387,7 +439,8 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     if (uhr !== null && Math.abs(uhr) > UHR_GRENZE_S) {
       hinweise.push(`Uhr weicht um ${Math.round(Math.abs(uhr)).toLocaleString('de-DE')} s ab`);
     }
-    if (hdmi && !hdmi.verbunden && !display.aus) hinweise.push('Kein Bildschirm-Signal (HDMI)');
+    if (hdmi && !hdmi.verbunden && !display.aus)
+      hinweise.push('Display aus oder nicht angeschlossen');
     if (gesundheit?.bild && gesundheit.bild.zustand !== 'ok') {
       hinweise.push(BILD_TEXT[gesundheit.bild.zustand]);
     }
@@ -424,6 +477,7 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     netzStand: verbindung,
     verlustProzent,
     hardware,
+    geraet: geraetAus(r.geraet),
     syncStand: sync,
     neuerStandSeit,
     signal: zahl(m.signal_dbm),
@@ -437,7 +491,7 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
 
 const SELECT_FLOTTE = `
   SELECT b.id, b.gruppe_id, b.bereich_id, (p.id IS NOT NULL) AS aktiv, b.nummer, b.name, g.name AS gruppe, s.name AS standort, br.name AS bereich,
-         b.letzter_heartbeat, b.messwerte, b.update_ring, p.version, p.zertifikat_gueltig_bis,
+         b.letzter_heartbeat, b.messwerte, b.update_ring, b.display_eingang, p.version, p.geraet, p.zertifikat_gueltig_bis,
          us.version AS update_version, us.zustand AS update_zustand, m.version AS manifest_version,
          (p.id IS NULL AND EXISTS (SELECT 1 FROM player x WHERE x.bildschirm_id = b.id AND x.gesperrt_am IS NOT NULL)) AS gesperrt,
          v.gesamt_s, v.ausfall_s, m.erstellt_am AS manifest_seit
@@ -583,6 +637,8 @@ export interface MesswertZeile {
   /** From 0.79.0. */
   ram_belegt_prozent: number | null;
   cpu_last_prozent: number | null;
+  /** From 0.107.0: breaks of the two hours before the sample. */
+  abbrueche_2h: number | null;
 }
 
 /** Samples of the last `stunden` hours, oldest first. */
@@ -593,12 +649,59 @@ export async function messwertVerlauf(
 ): Promise<MesswertZeile[]> {
   const { rows } = await c.query<MesswertZeile>(
     `SELECT zeit, temperatur_c, speicher_belegt_prozent, signal_dbm, latenz_ms,
-            ram_belegt_prozent, cpu_last_prozent FROM player_messwerte
+            ram_belegt_prozent, cpu_last_prozent, abbrueche_2h FROM player_messwerte
       WHERE bildschirm_id = $1 AND zeit > now() - make_interval(hours => $2)
       ORDER BY zeit`,
     [bildschirmId, stunden],
   );
   return rows;
+}
+
+/** Result of „Display prüfen“ from the heartbeat (agent 0.105.0). */
+export interface DisplaySteuerung {
+  art: 'mdc' | 'cec' | 'keine';
+  modell: string | null;
+  an: boolean | null;
+  eingang: string | null;
+  temperaturC: number | null;
+  geprueft: string;
+}
+
+/** Last correction of the display watch (agent 0.110.0). */
+export interface DisplayKorrektur {
+  zeit: string;
+  art: 'an' | 'standby' | 'eingang';
+  eingang: string | null;
+  vorher: string | null;
+}
+
+export function korrekturAus(v: unknown): DisplayKorrektur | null {
+  if (!v || typeof v !== 'object') return null;
+  const k = v as Record<string, unknown>;
+  if (k.art !== 'an' && k.art !== 'standby' && k.art !== 'eingang') return null;
+  if (typeof k.zeit !== 'string') return null;
+  return {
+    zeit: k.zeit,
+    art: k.art,
+    eingang: typeof k.eingang === 'string' ? k.eingang : null,
+    vorher: typeof k.vorher === 'string' ? k.vorher : null,
+  };
+}
+
+/** Reads display.steuerung; anything unexpected counts as not reported. */
+export function steuerungAus(v: unknown): DisplaySteuerung | null {
+  if (!v || typeof v !== 'object') return null;
+  const s = v as Record<string, unknown>;
+  if (s.art !== 'mdc' && s.art !== 'cec' && s.art !== 'keine') return null;
+  if (typeof s.geprueft !== 'string') return null;
+  return {
+    art: s.art,
+    modell: typeof s.modell === 'string' ? s.modell : null,
+    an: typeof s.an === 'boolean' ? s.an : null,
+    eingang: typeof s.eingang === 'string' ? s.eingang : null,
+    temperaturC: typeof s.temperatur_c === 'number' ? s.temperatur_c : null,
+    geprueft: s.geprueft,
+  };
 }
 
 export interface EreignisRoh {
@@ -701,6 +804,29 @@ export function ereignis(r: EreignisRoh): Ereignis {
         text: `An der Notfall-Konsole angemeldet${spaeter ? ` (am ${datumZeit(t)} Uhr)` : ''}`,
       };
     }
+    case 'geraet_geaendert': {
+      const modell = text(d.modell) !== text(d.modell_vorher);
+      return {
+        ...basis,
+        art: 'Gerät',
+        text: modell
+          ? `Anderes Gerät: ${text(d.modell) || 'unbekannt'} (vorher ${text(d.modell_vorher) || 'unbekannt'})`
+          : `BIOS ${text(d.bios) || 'unbekannt'} (vorher ${text(d.bios_vorher) || 'unbekannt'})`,
+      };
+    }
+    case 'display_eingang_gelernt':
+      return { ...basis, art: 'Display', text: `Eingang ${text(d.eingang)} übernommen` };
+    case 'display_eingang_gesetzt':
+      return {
+        ...basis,
+        art: 'Einstellung',
+        text:
+          d.nachher === null
+            ? 'Eingang am Display: beim nächsten „Display prüfen“ übernehmen'
+            : d.nachher === 'nicht'
+              ? 'Eingang am Display: nicht korrigieren'
+              : `Eingang am Display auf ${text(d.nachher)} gesetzt`,
+      };
     case 'gesperrt':
       return { ...basis, art: 'Gerät', text: 'Gerät gesperrt' };
     case 'ausgemustert':

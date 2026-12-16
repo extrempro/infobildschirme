@@ -3,6 +3,10 @@ import {
   imageVersion,
   mittelMax,
   prozessZeilen,
+  eingangZeile,
+  geraetZeilen,
+  secureBootZeile,
+  steuerungZeile,
   ramText,
   selbsttestPunkte,
   signalGuete,
@@ -61,5 +65,102 @@ describe('Diagnose-Hilfen', () => {
     ]);
     expect(prozessZeilen('Unbekannter Befehl')).toBeNull();
     expect(prozessZeilen(null)).toBeNull();
+  });
+});
+
+describe('Display-Steuerung (0.105.0)', () => {
+  const geprueft = '2026-12-15T09:00:00Z';
+  it('MDC mit Modell, Zustand, Eingang und Temperatur', () => {
+    expect(
+      steuerungZeile({
+        art: 'mdc',
+        modell: 'QM43C',
+        an: true,
+        eingang: 'HDMI 1',
+        temperaturC: 41,
+        geprueft,
+      }),
+    ).toEqual({
+      k: 'Display-Steuerung',
+      v: 'RS232 (Samsung MDC)',
+      m: 'QM43C · an · Eingang HDMI 1 · 41 °C · geprüft 15.12., 10:00',
+      ton: 'ok',
+    });
+  });
+  it('CEC im Standby, keine Steuerung, nicht geprüft', () => {
+    expect(
+      steuerungZeile({
+        art: 'cec',
+        modell: null,
+        an: false,
+        eingang: null,
+        temperaturC: null,
+        geprueft,
+      }).m,
+    ).toBe('im Standby · geprüft 15.12., 10:00');
+    expect(
+      steuerungZeile({
+        art: 'keine',
+        modell: null,
+        an: null,
+        eingang: null,
+        temperaturC: null,
+        geprueft,
+      }).v,
+    ).toBe('Keine');
+    expect(steuerungZeile(null).ton).toBe('fehlt');
+  });
+});
+
+describe('Secure Boot (0.106.0)', () => {
+  it('an, Setup-Modus, aus, unbekannt', () => {
+    expect(secureBootZeile('an')).toMatchObject({ v: 'An', ton: 'ok' });
+    expect(secureBootZeile('setup')).toMatchObject({ v: 'Setup-Modus', ton: 'warn' });
+    expect(secureBootZeile('aus').v).toBe('Aus');
+    expect(secureBootZeile(null).ton).toBe('fehlt');
+  });
+});
+
+describe('Geräteangaben (0.107.0)', () => {
+  it('Modell mit Board und BIOS, Ausstattung', () => {
+    const z = geraetZeilen(
+      {
+        hersteller: 'Hersteller A',
+        modell: 'Mini-PC X',
+        version: null,
+        board: 'Board 1',
+        bios: '1.07',
+        biosDatum: '2025-03-14',
+        cpu: 'CPU 1',
+        ramMb: null,
+        ssdGb: 128,
+      },
+      8192,
+    );
+    expect(z[0]).toMatchObject({
+      k: 'Modell',
+      v: 'Hersteller A Mini-PC X',
+      m: 'Board Board 1 · BIOS 1.07 vom 14.03.2025',
+    });
+    expect(z[1]).toMatchObject({ k: 'Ausstattung', v: 'CPU 1', m: '8 GB RAM · 128 GB SSD' });
+    expect(geraetZeilen(null)[0]!.ton).toBe('fehlt');
+  });
+});
+
+describe('Eingang am Display (0.110.0)', () => {
+  it('Soll, Lernen, nicht korrigieren, letzte Korrektur', () => {
+    expect(eingangZeile(null, null, true)).toMatchObject({
+      v: 'wird übernommen',
+      m: 'beim nächsten „Display prüfen“',
+    });
+    expect(eingangZeile('nicht', null, true).v).toBe('nicht korrigiert');
+    expect(eingangZeile('HDMI 1', null, false).m).toBe('nur mit RS232 (Samsung MDC)');
+    expect(
+      eingangZeile(
+        'HDMI 1',
+        { zeit: '2026-12-15T09:00:00Z', art: 'eingang', eingang: 'HDMI 1', vorher: 'HDMI 2' },
+        true,
+      ).m,
+    ).toBe('alle 5 Minuten geprüft · zuletzt HDMI 2 auf HDMI 1 gestellt (15.12., 10:00)');
   });
 });

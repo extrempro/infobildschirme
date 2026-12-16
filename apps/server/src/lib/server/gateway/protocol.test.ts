@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseEingehend } from './protocol.ts';
+import { BEFEHLE, parseEingehend } from './protocol.ts';
 
 const hb = (messwerte: unknown) => JSON.stringify({ v: 1, typ: 'heartbeat', messwerte });
 
@@ -147,5 +147,90 @@ describe('Heartbeat mit Anmeldung an der Notfall-Konsole (0.101.0)', () => {
     { wartung: {} },
   ])('lehnt %j ab', (m) => {
     expect(parseEingehend(hb(m))).toBeNull();
+  });
+});
+
+describe('Heartbeat mit Display-Steuerung (0.105.0)', () => {
+  const display = (steuerung: unknown) => ({
+    display: { steuerbar: false, aus: false, steuerung },
+  });
+  it('nimmt das Ergebnis von „Display prüfen“ an', () => {
+    expect(
+      parseEingehend(
+        hb(
+          display({
+            art: 'mdc',
+            modell: 'QM43C',
+            an: true,
+            eingang: 'HDMI 1',
+            temperatur_c: 41,
+            geprueft: '2026-12-15T09:00:00Z',
+          }),
+        ),
+      )?.typ,
+    ).toBe('heartbeat');
+    expect(
+      parseEingehend(hb(display({ art: 'keine', geprueft: '2026-12-15T09:00:00Z' })))?.typ,
+    ).toBe('heartbeat');
+  });
+  it.each([
+    { art: 'lan', geprueft: '2026-12-15T09:00:00Z' },
+    { art: 'mdc', modell: '<b>', geprueft: '2026-12-15T09:00:00Z' },
+    { art: 'mdc', temperatur_c: 300, geprueft: '2026-12-15T09:00:00Z' },
+    { art: 'mdc' },
+  ])('lehnt %j ab', (s) => {
+    expect(parseEingehend(hb(display(s)))).toBeNull();
+  });
+  it('kennt den Befehl', () => {
+    expect(BEFEHLE).toContain('display_pruefen');
+  });
+});
+
+describe('Heartbeat mit Secure Boot (0.106.0)', () => {
+  it('nimmt an, setup und aus an, sonst nichts', () => {
+    for (const z of ['an', 'aus', 'setup']) {
+      expect(parseEingehend(hb({ hardware: { secure_boot: z } }))?.typ).toBe('heartbeat');
+    }
+    expect(parseEingehend(hb({ hardware: { secure_boot: 'ja' } }))).toBeNull();
+  });
+});
+
+describe('hello mit Geräteangaben (0.107.0)', () => {
+  const hallo = (geraet?: unknown) =>
+    JSON.stringify({ v: 1, typ: 'hello', version: 'a', image: 'b', geraet });
+  it('nimmt gültige Angaben an, sonst nichts', () => {
+    expect(parseEingehend(hallo())?.typ).toBe('hello');
+    expect(
+      parseEingehend(
+        hallo({
+          hersteller: 'Hersteller A',
+          modell: 'Mini-PC X',
+          bios: '1.07',
+          bios_datum: '2025-03-14',
+          cpu: 'CPU @ 2.00GHz',
+          ram_mb: 8000,
+          ssd_gb: 128,
+        }),
+      )?.typ,
+    ).toBe('hello');
+    expect(parseEingehend(hallo({ modell: '<script>' }))).toBeNull();
+    expect(parseEingehend(hallo({ seriennummer: '1' }))).toBeNull();
+    expect(parseEingehend(hallo({ bios_datum: '14.03.2025' }))).toBeNull();
+  });
+});
+
+describe('Heartbeat mit Korrektur des Displays (0.110.0)', () => {
+  it('nimmt die letzte Korrektur an, sonst nichts', () => {
+    const d = (korrektur: unknown) => hb({ display: { steuerbar: true, aus: false, korrektur } });
+    expect(
+      parseEingehend(
+        d({ zeit: '2026-12-15T09:00:00Z', art: 'eingang', eingang: 'HDMI 1', vorher: 'HDMI 2' }),
+      )?.typ,
+    ).toBe('heartbeat');
+    expect(parseEingehend(d({ zeit: '2026-12-15T09:00:00Z', art: 'an' }))?.typ).toBe('heartbeat');
+    expect(parseEingehend(d({ zeit: '2026-12-15T09:00:00Z', art: 'weg' }))).toBeNull();
+    expect(
+      parseEingehend(d({ zeit: '2026-12-15T09:00:00Z', art: 'eingang', eingang: '<x>' })),
+    ).toBeNull();
   });
 });

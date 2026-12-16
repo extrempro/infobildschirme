@@ -13,6 +13,7 @@ import (
 	"github.com/extrempro/infobildschirme/agent/internal/bildpruefung"
 	"github.com/extrempro/infobildschirme/agent/internal/hardware"
 	"github.com/extrempro/infobildschirme/agent/internal/hdmi"
+	"github.com/extrempro/infobildschirme/agent/internal/konsole"
 	"github.com/extrempro/infobildschirme/agent/internal/netzpruefung"
 	"github.com/extrempro/infobildschirme/agent/internal/start"
 	"log"
@@ -22,23 +23,28 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"os/user"
 	"path/filepath"
 	"sync"
 	"syscall"
 	"time"
 
+	"github.com/extrempro/infobildschirme/agent/internal/anzeige"
 	"github.com/extrempro/infobildschirme/agent/internal/config"
 	"github.com/extrempro/infobildschirme/agent/internal/control"
 	"github.com/extrempro/infobildschirme/agent/internal/diagnose"
 	"github.com/extrempro/infobildschirme/agent/internal/erneuerung"
 	"github.com/extrempro/infobildschirme/agent/internal/fern"
 	"github.com/extrempro/infobildschirme/agent/internal/gateway"
+	"github.com/extrempro/infobildschirme/agent/internal/geraet"
 	"github.com/extrempro/infobildschirme/agent/internal/keystore"
+	"github.com/extrempro/infobildschirme/agent/internal/live"
 	"github.com/extrempro/infobildschirme/agent/internal/local"
 	"github.com/extrempro/infobildschirme/agent/internal/manifest"
 	"github.com/extrempro/infobildschirme/agent/internal/metrics"
 	"github.com/extrempro/infobildschirme/agent/internal/pairing"
 	"github.com/extrempro/infobildschirme/agent/internal/prozesse"
+	"github.com/extrempro/infobildschirme/agent/internal/seriell"
 	"github.com/extrempro/infobildschirme/agent/internal/store"
 	"github.com/extrempro/infobildschirme/agent/internal/syncer"
 	"github.com/extrempro/infobildschirme/agent/internal/update"
@@ -52,6 +58,9 @@ func main() {
 	}
 	if len(os.Args) == 2 && os.Args[1] == "pruefen" {
 		os.Exit(pruefenCommand(wartung.Adresse(agentEnv), os.Stdout, os.Stderr))
+	}
+	if len(os.Args) == 3 && os.Args[1] == "konsole" {
+		os.Exit(konsoleCommand(os.Args[2], os.Stdout, os.Stderr))
 	}
 	if len(os.Args) == 2 && os.Args[1] == "bootmenue-sichern" {
 		os.Exit(bootmenueCommand(update.Standard(bootmenueRunDir), os.Stdout, os.Stderr))
@@ -130,6 +139,11 @@ func run(ctx context.Context, cfg *config.Config) error {
 		return fmt.Errorf("Schlüssel: %w", err)
 	}
 	ctl := control.New(cfg.Actions, log.Printf)
+	// Display control (0.105.0 check, 0.108.0 switching): set before the local server starts.
+	anz := &anzeige.Pruefer{SysRoot: "/sys", DevRoot: "/dev", MDCPort: cfg.MDCPort,
+		CECGeraet: cfg.Actions.CECDevice, Merker: filepath.Join(cfg.DataDir, "display-mdc"),
+		Oeffnen: oeffnen, Run: cecCtl}
+	ctl.Anzeige = anz
 	ctl.DisplayDir = cfg.DisplayDir
 	sy := &syncer.Syncer{
 		Dir: dir, Log: log.Printf,
@@ -148,6 +162,10 @@ func run(ctx context.Context, cfg *config.Config) error {
 	}
 	drehen()
 
+	// Live figures of data sources (0.113.0): the last ones from disk at once, fetched once paired.
+	lv := &live.Holer{Pfad: filepath.Join(cfg.DataDir, "live.json"), Log: log.Printf}
+	lv.Load()
+
 	diag := &diagnose.State{}
 	diag.SetServer(cfg.ServerURL)
 	sys := diagnose.Default()
@@ -157,9 +175,13 @@ func run(ctx context.Context, cfg *config.Config) error {
 		EnrolDir: "/var/lib/infobildschirme-vpn", EnrolUnit: "infobildschirme-vpn-anmelden.service",
 		Server: cfg.VPNServer, ErrorFile: "/run/infobildschirme-vpn/fehler",
 	}
+	geraetName := geraet.Lesen("/sys", "/proc").Name()
 	info := func() any {
 		i := diag.Info(sys, version.String(), cfg.Image, sy.ActiveVersion())
 		i.Drehung = ctl.Drehung()
+		i.Geraet = geraetName
+		steuerbar, aus := ctl.Display()
+		i.Display = anzeige.Kurz(anz.Stand(), steuerbar, aus)
 		return i
 	}
 
@@ -169,7 +191,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 		return err
 	}
 	srv := &http.Server{
-		Handler: (&local.Server{Control: ctl, Sync: sy, WebDir: cfg.WebDir, LogoPath: cfg.LogoPath, Version: version.String(), Diagnose: info,
+		Handler: (&local.Server{Control: ctl, Sync: sy, WebDir: cfg.WebDir, LogoPath: cfg.LogoPath, Version: version.String(), Diagnose: info, Live: lv.Daten,
 			Probe: func(ctx context.Context) { diag.Probe(ctx, sys) }}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -180,11 +202,11 @@ func run(ctx context.Context, cfg *config.Config) error {
 	}()
 	defer srv.Close()
 	log.Printf("%s gestartet, Oberfläche auf http://%s", version.String(), listener.Addr())
+	ctl.DisplayDa = func() bool { return hdmi.Angeschlossen("/sys") }
 	go ctl.Watchdog(ctx, 15*time.Second, 90*time.Second, 3*time.Minute)
-	// Healthy for the check after an image update: the UI lives and the gateway is reached
-	// or a manifest plays (offline with the last state counts; spec 6.6).
+	// Healthy for the check after an image update (control.Gesund, spec 6.6).
 	go ctl.MarkHealthy(ctx, 5*time.Second, func() bool {
-		return ctl.UISeen() && (diag.Connected() || sy.ActiveVersion() != "")
+		return control.Gesund(ctl.UISeen(), diag.Connected(), sy.ActiveVersion() != "", ctl.DisplayDa())
 	}, filepath.Join(cfg.RunDir, "gesund"))
 
 	p, err := dir.LoadPairing()
@@ -270,9 +292,15 @@ func run(ctx context.Context, cfg *config.Config) error {
 		ForceAttemptHTTP2:     false,
 	}}
 
+	lv.HTTP, lv.BaseURL = sy.HTTP, base
+	go lv.Run(ctx, time.Minute, func() bool {
+		_, c := sy.Active()
+		return c != nil && c.HatLive()
+	})
+
 	// Screenshot and logs on request of the IT (spec 6.3), uploaded over the gateway.
 	fd := &fern.Diagnose{HTTP: sy.HTTP, BaseURL: base, Run: fern.Run, ReadFile: os.ReadFile,
-		Stat: os.Stat, VPNUnits: cfg.VPNServices}
+		Stat: os.Stat, VPNUnits: cfg.VPNServices, KioskUID: kioskUID()}
 	ctl.Screenshot = fd.Screenshot
 	ctl.Logs = fd.Logs
 	// Image check (diagnosis): every 10 minutes a picture, judged on the player.
@@ -389,6 +417,12 @@ func run(ctx context.Context, cfg *config.Config) error {
 	// Network, sync and hardware for the diagnosis.
 	np := &netzpruefung.Pruefer{IW: netzpruefung.IW}
 	hw := hardware.Reader{SysRoot: "/sys", ProcRoot: "/proc"}
+	// The maintenance menu (root on tty9) asks the agent through a socket only it and root reach.
+	go func() {
+		if err := konsole.Bedienen(ctx, konsole.Pfad, konsoleHandler(ctl, anz, hw, np), log.Printf); err != nil {
+			log.Printf("Notfall-Konsole: Socket nicht verfügbar: %v", err)
+		}
+	}()
 	go func() {
 		host := ""
 		if u, err := url.Parse(cfg.ServerURL); err == nil {
@@ -433,11 +467,56 @@ func run(ctx context.Context, cfg *config.Config) error {
 	}
 	waechter := &prozesse.Waechter{Grenze: 90, Dauer: 5 * time.Minute, Pause: time.Hour,
 		Messen: func(c context.Context) string { return prozesse.Text(pl.Messen(c, 2*time.Second), 5) }}
+	// Display control (spec 3.3): once shortly after the start (cage is up), then only on
+	// the command „display_pruefen“ from the admin UI.
+	ctl.DisplayPruefen = func() (bool, string) {
+		c, cancel := context.WithTimeout(ctx, time.Minute)
+		defer cancel()
+		e := anz.Pruefen(c)
+		log.Printf("Display prüfen: %s", e.Text())
+		return e.Ok(), e.Text()
+	}
+	go func() {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(20 * time.Second):
+		}
+		ctl.DisplayPruefen()
+		// Display watch (0.110.0): right after the check (wakes a display in standby, so the
+		// UI gets a picture signal after a start), then every 5 minutes – power as it should
+		// be and the input from the manifest. Only over RS232.
+		angleichen := func() {
+			soll := anzeige.Soll{An: ctl.DisplaySoll()}
+			if _, c := sy.Active(); c != nil {
+				soll.Eingang = c.Bildschirm.DisplayEingang
+			}
+			k, err := anz.Angleichen(soll)
+			if err != nil {
+				log.Printf("Display angleichen: %v", err)
+			}
+			if k != nil {
+				log.Printf("Display angeglichen: %s %s", k.Art, k.Eingang)
+			}
+		}
+		angleichen()
+		t := time.NewTicker(5 * time.Minute)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				angleichen()
+			}
+		}
+	}()
 	ctl.Selbsttest = func() (bool, string) {
-		return selbsttest(ctx, cfg, reader, p.Zertifikat, sy.ActiveVersion() != "")
+		return selbsttest(ctx, cfg, reader, p.Zertifikat, sy.ActiveVersion() != "", anz.Stand())
 	}
 	gw := &gateway.Client{
 		URL: p.Gateway, TLS: tlsCfg, Version: version.String(), Image: cfg.Image,
+		Geraet: geraet.Lesen("/sys", "/proc"),
 		Metrics: func() metrics.Values {
 			v := reader.Read()
 			v.ManifestVersion = sy.ActiveVersion()
@@ -452,7 +531,14 @@ func run(ctx context.Context, cfg *config.Config) error {
 			}
 			v.Netz = sys.Netz()
 			steuerbar, aus := ctl.Display()
-			v.Display = map[string]bool{"steuerbar": steuerbar, "aus": aus}
+			display := map[string]any{"steuerbar": steuerbar, "aus": aus}
+			if e := anz.Stand(); e != nil {
+				display["steuerung"] = e.Steuerung()
+			}
+			if k := anz.LetzteKorrektur(); k != nil {
+				display["korrektur"] = k
+			}
+			v.Display = display
 			// The UI reports every 15 s; older reports say nothing about now.
 			if w := ctl.Wiedergabe(time.Minute); w != nil {
 				v.Wiedergabe = w
@@ -477,6 +563,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 				request()
 			}
 		},
+		OnGeplant: np.Geplant,
 		OnConnected: func(on bool) {
 			np.Verbindung(on)
 			diag.SetConnected(on)
@@ -561,4 +648,30 @@ func run(ctx context.Context, cfg *config.Config) error {
 		return errNeustart
 	}
 	return err
+}
+
+// kioskUID is the account id of the kiosk (os-image: user kiosk); empty when unknown.
+func kioskUID() string {
+	u, err := user.Lookup("kiosk")
+	if err != nil {
+		return ""
+	}
+	return u.Uid
+}
+
+// oeffnen opens a serial port for the display check.
+func oeffnen(pfad string) (anzeige.Port, error) {
+	f, err := seriell.Open(pfad)
+	if err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+// cecCtl runs cec-ctl (only this program) for the display check.
+func cecCtl(ctx context.Context, name string, args ...string) ([]byte, error) {
+	if name != "cec-ctl" {
+		return nil, errors.New("nur cec-ctl")
+	}
+	return exec.CommandContext(ctx, "cec-ctl", args...).CombinedOutput()
 }

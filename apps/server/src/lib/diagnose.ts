@@ -1,6 +1,8 @@
 // Helpers of the diagnosis page (spec 6.4): absolute values, signal quality, versions, the
 // selftest result as a list.
 
+import { geraetName, type GeraetStand } from '#lib/geraet.ts';
+
 function teile(v: string): [number, number, number] | null {
   const m = /(\d+)\.(\d+)\.(\d+)$/.exec(v);
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -91,4 +93,139 @@ export function prozessZeilen(meldung: string | null): ProzessZeile[] | null {
     zeilen.push({ name: m[1]!, anzahl: Number(m[2] ?? 1), ramMb: Number(m[3]), cpu: Number(m[4]) });
   }
   return zeilen.length ? zeilen : null;
+}
+
+/** How the display can be controlled (heartbeat display.steuerung, agent 0.105.0). */
+export interface Steuerung {
+  art: 'mdc' | 'cec' | 'keine';
+  modell: string | null;
+  an: boolean | null;
+  eingang: string | null;
+  temperaturC: number | null;
+  geprueft: string;
+}
+
+/** Row „Display-Steuerung“ of the diagnosis (System). */
+export function steuerungZeile(s: Steuerung | null): {
+  k: string;
+  v: string;
+  m: string;
+  ton: string;
+} {
+  const k = 'Display-Steuerung';
+  if (!s)
+    return { k, v: 'noch nicht geprüft', m: 'mit „Display prüfen“ feststellen', ton: 'fehlt' };
+  const zeit = new Intl.DateTimeFormat('de-DE', {
+    day: 'numeric',
+    month: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Europe/Berlin',
+  }).format(new Date(s.geprueft));
+  if (s.art === 'keine') {
+    return { k, v: 'Keine', m: `weder RS232 (MDC) noch CEC · geprüft ${zeit}`, ton: '' };
+  }
+  const teile = [
+    s.modell,
+    s.an === null ? null : s.an ? 'an' : s.art === 'cec' ? 'im Standby' : 'aus',
+    s.eingang ? `Eingang ${s.eingang}` : null,
+    s.temperaturC === null ? null : `${s.temperaturC} °C`,
+  ].filter(Boolean);
+  return {
+    k,
+    v: s.art === 'mdc' ? 'RS232 (Samsung MDC)' : 'HDMI-CEC',
+    m: [...teile, `geprüft ${zeit}`].join(' · '),
+    ton: 'ok',
+  };
+}
+
+/** Row „Secure Boot“ of the diagnosis (System, agent 0.106.0). */
+export function secureBootZeile(s: 'an' | 'aus' | 'setup' | null | undefined): {
+  k: string;
+  v: string;
+  m: string;
+  ton: string;
+} {
+  const k = 'Secure Boot';
+  if (s === 'an') return { k, v: 'An', m: 'startet nur signierte Software', ton: 'ok' };
+  if (s === 'setup') {
+    return {
+      k,
+      v: 'Setup-Modus',
+      m: 'Schlüssel gelöscht, noch nicht eingetragen – mit einem signierten Image neu starten',
+      ton: 'warn',
+    };
+  }
+  if (s === 'aus') return { k, v: 'Aus', m: 'im BIOS einschalten (Handbuch: Einstieg 3)', ton: '' };
+  return { k, v: 'noch nicht gemeldet', m: 'meldet der Agent ab 0.106.0', ton: 'fehlt' };
+}
+
+/** Rows „Modell“ and „Ausstattung“ of the diagnosis (System › Gerät, agent 0.107.0). */
+export function geraetZeilen(
+  g: GeraetStand | null,
+  ramGesamtMb: number | null = null,
+): { k: string; v: string; m: string; ton: string }[] {
+  if (!g) {
+    return [
+      { k: 'Modell', v: 'noch nicht gemeldet', m: 'meldet der Agent ab 0.107.0', ton: 'fehlt' },
+    ];
+  }
+  const datum = g.biosDatum ? g.biosDatum.split('-').reverse().join('.') : null;
+  const bios = g.bios ? `BIOS ${g.bios}${datum ? ` vom ${datum}` : ''}` : '';
+  const ram = g.ramMb ?? ramGesamtMb;
+  const gb = (mb: number) => `${Math.round(mb / 1024).toLocaleString('de-DE')} GB`;
+  const ausstattung = [
+    g.cpu ?? '',
+    ram ? `${gb(ram)} RAM` : '',
+    g.ssdGb ? `${g.ssdGb.toLocaleString('de-DE')} GB SSD` : '',
+  ].filter(Boolean);
+  return [
+    {
+      k: 'Modell',
+      v: geraetName(g) ?? 'unbekannt',
+      m: [g.version ? `Version ${g.version}` : '', g.board ? `Board ${g.board}` : '', bios]
+        .filter(Boolean)
+        .join(' · '),
+      ton: '',
+    },
+    ...(ausstattung.length
+      ? [{ k: 'Ausstattung', v: ausstattung[0]!, m: ausstattung.slice(1).join(' · '), ton: '' }]
+      : []),
+  ];
+}
+
+/** Row „Eingang am Display“ (System, 0.110.0): the input to keep and the last correction. */
+export function eingangZeile(
+  soll: string | null,
+  korrektur: {
+    zeit: string;
+    art: 'an' | 'standby' | 'eingang';
+    eingang: string | null;
+    vorher: string | null;
+  } | null,
+  rs232: boolean,
+): { k: string; v: string; m: string; ton: string } {
+  const k = 'Eingang am Display';
+  const v = soll === null ? 'wird übernommen' : soll === 'nicht' ? 'nicht korrigiert' : soll;
+  const teile: string[] = [];
+  if (!rs232) teile.push('nur mit RS232 (Samsung MDC)');
+  else if (soll === null) teile.push('beim nächsten „Display prüfen“');
+  else if (soll !== 'nicht') teile.push('alle 5 Minuten geprüft');
+  if (korrektur) {
+    const zeit = new Intl.DateTimeFormat('de-DE', {
+      day: 'numeric',
+      month: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Europe/Berlin',
+    }).format(new Date(korrektur.zeit));
+    teile.push(
+      korrektur.art === 'eingang'
+        ? `zuletzt ${korrektur.vorher ?? '?'} auf ${korrektur.eingang ?? '?'} gestellt (${zeit})`
+        : korrektur.art === 'an'
+          ? `zuletzt eingeschaltet (${zeit})`
+          : `zuletzt in den Standby geschaltet (${zeit})`,
+    );
+  }
+  return { k, v, m: teile.join(' · '), ton: '' };
 }

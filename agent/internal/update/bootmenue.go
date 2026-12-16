@@ -20,6 +20,9 @@ const LoaderConf = `# Infobildschirme: Bootmenü verborgen, Kernel-Kommandozeile
 timeout 0
 editor no
 auto-firmware no
+# Secure Boot (Stufe 3a): Steht die Firmware im Setup-Modus, trägt systemd-boot die eigenen
+# Schlüssel aus loader/keys/auto ein (nur bei signierten Images vorhanden).
+secure-boot-enroll force
 `
 
 // SecureBootMenu writes LoaderConf into the boot partition if it is missing or differs.

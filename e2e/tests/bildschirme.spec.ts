@@ -212,6 +212,20 @@ test.describe('Bildschirme koppeln und steuern', () => {
     await expect(montage.getByLabel('Hochformat, um 270° gedreht')).toBeChecked();
     await expect(page.getByText('Hochformat, um 270° gedreht').first()).toBeVisible();
 
+    // Input of the display (0.110.0): learn by default, set, stays after saving
+    const eingangKarte = page.getByRole('region', { name: 'Eingang am Display' });
+    const eingang = eingangKarte.getByRole('combobox', { name: 'Eingang' });
+    await expect(eingang).toHaveValue('');
+    await eingang.selectOption('HDMI 2');
+    await eingangKarte.getByRole('button', { name: 'Speichern' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'hält das Display auf HDMI 2' }),
+    ).toBeVisible();
+    await expect(eingang).toHaveValue('HDMI 2');
+    await page.reload();
+    await expect(eingang).toHaveValue('HDMI 2');
+    await expectNoSeriousA11yViolations(page);
+
     // Group: the IT moves the screen; the schedule page lists it under the new group.
     const detail = page.url();
     const zweite = `${gruppe} B`;

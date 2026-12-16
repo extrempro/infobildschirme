@@ -74,3 +74,17 @@ describe('suchen', () => {
     expect(suchen(l, '  ')).toEqual([]);
   });
 });
+
+describe('Code und Tabellen (0.109.0)', () => {
+  it('`…` wird Code, auch neben Fett und Link', () => {
+    expect(zeile('Taste `Strg+Alt+F9`, dann **root**')).toEqual([
+      { art: 'text', text: 'Taste ' },
+      { art: 'code', text: 'Strg+Alt+F9' },
+      { art: 'text', text: ', dann ' },
+      { art: 'fett', text: 'root' },
+    ]);
+  });
+  it('Tabellen sind nicht erlaubt', () => {
+    expect(() => bloecke('| a | b |\n|---|---|')).toThrow(HandbuchFehler);
+  });
+});

@@ -5,9 +5,11 @@ kurz: Schwarz, Logo und Uhr, Startbild, Kopplungscode, alter Stand, Testbild –
 gruppe: Fehlersuche
 ---
 ## Schwarz
+Der Reihe nach:
 - **Abschaltzeit oder Ausnahme „Displays aus“** – gewollt. Die Zeitreise der Gruppe zeigt es.
-- **Display von der IT ausgeschaltet** – steht so in der Flotte. „Display an“ auf der Seite des Bildschirms.
-- **Kein Signal** – Flotte zeigt „Kein Bildschirm-Signal (HDMI)“: Kabel, Eingang des Displays, Display selbst prüfen.
+- **Display von der IT ausgeschaltet** – steht so in der Flotte und in der Geräte-Info („von der IT ausgeschaltet“). „Display an“ auf der Seite des Bildschirms oder in der Diagnose.
+- **Display im Standby, obwohl es an sein soll** – in der Diagnose „Display prüfen“, dann „Display an“. Vor Ort geht dasselbe in der [Notfall-Konsole](thema:bildschirme.notfall-konsole) unter `D`. Lässt sich ein Samsung-Display über RS232 aus-, aber nicht wieder einschalten, die Standby-Einstellung am Display prüfen.
+- **Kein Signal** – Flotte zeigt „Display aus oder nicht angeschlossen“: Strom, Kabel und Eingang des Displays prüfen. Erst wenn das Display wieder da ist, kommt das Bild (bis zu etwa 4 Minuten).
 - **„Bild schwarz“** in der Flotte – der Player prüft alle 10 Minuten ein Bildschirmfoto. Seite neu laden, sonst Player neu starten.
 - Gar nichts, auch kein Startbild: Strom oder Hardware des Players.
 

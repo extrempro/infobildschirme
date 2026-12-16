@@ -16,8 +16,15 @@ func TestAbbruecheUndDNS(t *testing.T) {
 	p.Verbindung(true)
 	jetzt = jetzt.Add(25 * time.Hour)
 	p.Verbindung(false)
-	if s := p.Stand(context.Background(), ""); s.Abbrueche24h != 1 {
+	p.Verbindung(true)
+	p.Geplant() // server restart: not counted
+	p.Verbindung(false)
+	if s := p.Stand(context.Background(), ""); s.Abbrueche24h != 1 || s.Abbrueche2h != 1 {
 		t.Fatalf("%+v", s)
+	}
+	jetzt = jetzt.Add(3 * time.Hour)
+	if s := p.Stand(context.Background(), ""); s.Abbrueche24h != 1 || s.Abbrueche2h != 0 {
+		t.Fatalf("nach 3 Std.: %+v", s)
 	}
 	p.Lookup = func(context.Context, string) error { return errors.New("nein") }
 	p.DNS(context.Background(), "signage.example.com")

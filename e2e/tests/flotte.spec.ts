@@ -99,10 +99,13 @@ test.describe('Flotte & Diagnose', () => {
       await expect(page.getByRole('heading', { level: 3, name: t })).toBeVisible();
     }
     for (const feld of [
+      'Modell',
       'Software',
       'Laufzeit',
       'Uhr',
       'Bildschirm-Signal',
+      'Display-Steuerung',
+      'Secure Boot',
       'Temperatur',
       'Speicher',
       'Arbeitsspeicher',
@@ -228,6 +231,14 @@ test.describe('Flotte & Diagnose', () => {
       ereignisse.getByRole('row').filter({ hasText: '„Selbsttest“ gesendet' }),
     ).toBeVisible();
 
+    // Display check (0.105.0): command, and the row in „System“ before any result
+    await page.getByRole('button', { name: 'Display prüfen' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
+    await page.reload();
+    await expect(
+      ereignisse.getByRole('row').filter({ hasText: '„Display prüfen“ gesendet' }),
+    ).toBeVisible();
+
     // Test pattern from the diagnosis; display on/off only with HDMI-CEC (not reported here).
     await page
       .getByRole('region', { name: 'Fernaktionen' })
@@ -241,7 +252,11 @@ test.describe('Flotte & Diagnose', () => {
     await page.getByRole('button', { name: 'Testbild' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Befehl gesendet.' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Display (aus|an)$/ })).toHaveCount(0);
-    await expect(page.getByText('Display aus/an gibt es nur mit HDMI-CEC am Gerät.')).toBeVisible();
+    await expect(
+      page.getByText(
+        /Display aus\/an gibt es nur, wenn der Player das Display über RS232 oder HDMI-CEC/,
+      ),
+    ).toBeVisible();
 
     // Bulk action: tick rows, choose the action, confirm with the number, send.
     await page.goto('/bildschirme/flotte');

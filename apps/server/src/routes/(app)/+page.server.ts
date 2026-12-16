@@ -49,5 +49,7 @@ export const load: PageServerLoad = async ({ locals }) => {
         };
       })
     : null;
-  return { it, uebersicht, system, jetzt: new Date().toISOString() };
+  // the tile „Hinweise“ only for those who may open the list
+  const hinweise = darf(a.zugriff, 'hinweise');
+  return { it, hinweise, uebersicht, system, jetzt: new Date().toISOString() };
 };

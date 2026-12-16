@@ -3,6 +3,7 @@
 // changes; the database then notifies the gateway (trigger manifest_melden).
 import { texteLesen } from '../fussleisten.ts';
 import type { Funktion } from '../auth/rights.ts';
+import { karteSchema } from '../vorlagen.ts';
 import { createHash } from 'node:crypto';
 import {
   seiteAlleTermine,
@@ -28,6 +29,12 @@ import {
   manifestPruefen,
   MANIFEST_SCHEMA,
   TERMINE_MAX,
+  KARTE_NAME_MAX,
+  ZABBIX_ITEMS_MAX,
+  ZABBIX_ZEITRAEUME,
+  type ZabbixFolie,
+  type ZabbixKarte,
+  type ZabbixZeitraum,
   type Datei,
   type Darstellung as ManifestDarstellung,
   type FokusFolie,
@@ -59,6 +66,8 @@ export interface BildschirmZeile {
   ausrichtung: 'quer' | 'hoch';
   drehung: number;
   aufloesung: string;
+  /** Input of the display (0.110.0): null = not learnt yet, 'nicht' = do not correct. */
+  display_eingang?: string | null;
   gruppe_id: string;
   abschalt_von: string | null;
   abschalt_bis: string | null;
@@ -177,9 +186,11 @@ interface VorlageZeile {
   playlist_id: string;
   position: number;
   id: string;
-  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat';
+  vorlage: 'fokus' | 'heute' | 'auswahl' | 'monat' | 'zabbix';
   dauer_ms: number;
   einstellungen: Record<string, unknown>;
+  /** Template "Zabbix": its data source (same area, foreign key). */
+  datenquelle_id?: string | null;
 }
 
 interface ProduktionZeile {
@@ -297,6 +308,15 @@ export interface Bestand {
   mitnutzung?: MitnutzungBestand[];
   /** Notes that have not ended, with their groups; missing = none. */
   hinweise?: HinweisZeile[];
+  /** Zabbix maps (0.115.0): host names and background files; missing = none. */
+  karten?: KartenBestand;
+}
+
+export interface KartenBestand {
+  /** `<quelle>|<hostid>` → name in Zabbix */
+  hosts: Map<string, string>;
+  /** `<medium>|<format>` → file of the image version */
+  hintergruende: Map<string, Datei>;
 }
 
 export interface HinweisZeile {
@@ -382,7 +402,7 @@ export async function bestandLaden(
   nur?: { eintraege: EintragZeile[] },
 ): Promise<Bestand> {
   const bildschirme = await pool.query<BildschirmZeile>(
-    `SELECT b.id, b.bereich_id, b.standort_id, b.nummer, b.name, b.ausrichtung, b.drehung, b.aufloesung, b.gruppe_id,
+    `SELECT b.id, b.bereich_id, b.standort_id, b.nummer, b.name, b.ausrichtung, b.drehung, b.aufloesung, b.gruppe_id, b.display_eingang,
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(g.abschalt_bis, 'HH24:MI') AS abschalt_bis,
             g.abschalt_wochenende, g.abschalt_verlaengern, g.abschalt_spielstaetten,
@@ -454,7 +474,8 @@ export async function bestandLaden(
     [ids],
   );
   const vorlagen = await pool.query<VorlageZeile>(
-    `SELECT pf.playlist_id, pf.position, f.id, f.vorlage, f.dauer_ms, f.einstellungen
+    `SELECT pf.playlist_id, pf.position, f.id, f.vorlage, f.dauer_ms, f.einstellungen,
+            f.datenquelle_id
        FROM playlist_folien pf JOIN folien f ON f.id = pf.folie_id
       WHERE pf.playlist_id = ANY ($1::uuid[]) AND f.art = 'vorlage'
       ORDER BY pf.playlist_id, pf.position`,
@@ -462,6 +483,8 @@ export async function bestandLaden(
   );
   const kampagnen = nur ? [] : await kampagnenLaden(pool);
   const seiten = await seitenLaden(pool, ids);
+  // Zabbix slides need no programme (their figures come live, spec 8.3)
+  const programm = vorlagen.rows.filter((v) => v.vorlage !== 'zabbix');
   const wegweiserIds = [
     ...new Set(bildschirme.rows.flatMap((b) => (b.wegweiser_id ? [b.wegweiser_id] : []))),
   ];
@@ -482,11 +505,11 @@ export async function bestandLaden(
     vorlagen: vorlagen.rows,
     kampagnen,
     spielplan:
-      vorlagen.rows.length > 0 || kampagnen.length > 0 || seiten.seiten.length > 0
+      programm.length > 0 || kampagnen.length > 0 || seiten.seiten.length > 0
         ? await spielplanLaden(
             pool,
             [
-              ...vorlagen.rows.flatMap((v) =>
+              ...programm.flatMap((v) =>
                 v.vorlage === 'fokus' && typeof v.einstellungen.produktion === 'string'
                   ? [v.einstellungen.produktion]
                   : [],
@@ -494,8 +517,8 @@ export async function bestandLaden(
               ...kampagnen.filter((k) => k.hochformat === 'fokus').map((k) => k.produktion_id),
               ...seitenProduktionen(seiten),
             ],
-            vorlagen.rows.some((v) => v.vorlage === 'auswahl'),
-            vorlagen.rows.some((v) => v.vorlage === 'monat') ? MONAT_TAGE : SPIELPLAN_TAGE,
+            programm.some((v) => v.vorlage === 'auswahl'),
+            programm.some((v) => v.vorlage === 'monat') ? MONAT_TAGE : SPIELPLAN_TAGE,
           )
         : null,
     // the foot strips need address, logo and the colour of important texts too (0.88.0)
@@ -508,6 +531,7 @@ export async function bestandLaden(
         ? await darstellungBestand(pool)
         : undefined,
     seiten,
+    karten: await kartenLaden(pool, vorlagen.rows),
     hinweise: nur
       ? []
       : (
@@ -783,10 +807,111 @@ export function besetzungText(roh: ProduktionZeile['besetzung']): string | null 
   return text.length > 3000 ? `${text.slice(0, 2998).trimEnd()} …` : text;
 }
 
+/** Host names and background images of the maps of these slides (one query each). */
+async function kartenLaden(pool: Pool, vorlagen: VorlageZeile[]): Promise<KartenBestand> {
+  const karten = vorlagen.flatMap((v) =>
+    v.vorlage === 'zabbix' && v.einstellungen.ansicht === 'karte' && v.datenquelle_id
+      ? [{ quelle: v.datenquelle_id, karte: v.einstellungen.karte as Record<string, unknown> }]
+      : [],
+  );
+  const hosts = new Map<string, string>();
+  const hintergruende = new Map<string, Datei>();
+  if (karten.length === 0) return { hosts, hintergruende };
+  const paare = karten.flatMap(({ quelle, karte }) =>
+    (Array.isArray(karte?.knoten) ? karte.knoten : []).flatMap((k: { hostid?: unknown }) =>
+      typeof k.hostid === 'string' ? [{ quelle, hostid: k.hostid }] : [],
+    ),
+  );
+  if (paare.length > 0) {
+    const r = await pool.query<{ quelle: string; hostid: string; name: string }>(
+      `SELECT h.datenquelle_id::text AS quelle, h.hostid, h.name
+         FROM jsonb_to_recordset($1::jsonb) AS p(quelle text, hostid text)
+         JOIN datenquellen_hosts h ON h.datenquelle_id::text = p.quelle AND h.hostid = p.hostid`,
+      [JSON.stringify(paare)],
+    );
+    for (const x of r.rows) hosts.set(`${x.quelle}|${x.hostid}`, x.name);
+  }
+  const bilder = karten.flatMap(({ karte }) =>
+    typeof karte?.hintergrund === 'string' ? [karte.hintergrund] : [],
+  );
+  if (bilder.length > 0) {
+    const r = await pool.query<{ medium: string; art: string; sha256: string; groesse: string }>(
+      `SELECT v.medium_id::text AS medium, v.art, d.sha256, d.groesse::text AS groesse
+         FROM medien_varianten v JOIN dateien d ON d.sha256 = v.sha256
+         JOIN medien m ON m.id = v.medium_id AND m.art = 'bild' AND m.status = 'fertig'
+        WHERE v.medium_id = ANY ($1::uuid[]) AND v.art IN ('quer', 'hoch')`,
+      [[...new Set(bilder)]],
+    );
+    for (const x of r.rows) {
+      hintergruende.set(`${x.medium}|${x.art}`, {
+        sha256: x.sha256,
+        groesse: Number(x.groesse),
+        mime: 'image/webp',
+      });
+    }
+  }
+  return { hosts, hintergruende };
+}
+
+/** A map as stored → manifest map; invalid ones fall back to null (overview). */
+function karteFuer(
+  quelle: string,
+  e: unknown,
+  karten: KartenBestand | undefined,
+  dateien: Map<string, Datei>,
+): ZabbixKarte | null {
+  const k = karteSchema.safeParse(e);
+  if (!k.success) return null;
+  const bild = k.data.hintergrund
+    ? karten?.hintergruende.get(`${k.data.hintergrund}|${k.data.format}`)
+    : undefined;
+  if (bild) dateien.set(bild.sha256, bild);
+  return {
+    format: k.data.format,
+    hintergrund: bild?.sha256 ?? null,
+    knoten: k.data.knoten.map((n) => ({
+      id: n.id,
+      hostid: n.hostid,
+      name: (
+        n.beschriftung ??
+        karten?.hosts.get(`${quelle}|${n.hostid}`) ??
+        `Host ${n.hostid}`
+      ).slice(0, KARTE_NAME_MAX),
+      x: n.x,
+      y: n.y,
+    })),
+    verbindungen: k.data.verbindungen,
+  };
+}
+
 /** Settings of a template slide as stored; invalid ones are skipped (logged by the caller). */
-function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
+function vorlageFolie(
+  v: VorlageZeile,
+  karten?: KartenBestand,
+  dateien: Map<string, Datei> = new Map(),
+): VorlageFolie | null {
   const e = v.einstellungen;
   if (v.vorlage === 'auswahl') return null;
+  if (v.vorlage === 'zabbix') {
+    if (!v.datenquelle_id) return null;
+    const titel = typeof e.titel === 'string' && e.titel.trim() !== '' ? e.titel.trim() : null;
+    return {
+      id: v.id,
+      art: 'vorlage',
+      vorlage: 'zabbix',
+      dauer_ms: Math.min(Math.max(v.dauer_ms, 1000), 3_600_000),
+      quelle: v.datenquelle_id,
+      titel: titel ? titel.slice(0, 120) : null,
+      ...(e.ansicht === 'karte'
+        ? (() => {
+            const karte = karteFuer(v.datenquelle_id, e.karte, karten, dateien);
+            return karte
+              ? { ansicht: 'karte' as const, karte }
+              : { ansicht: 'uebersicht' as const };
+          })()
+        : zabbixAnsicht(e)),
+    };
+  }
   if (v.vorlage === 'monat') {
     return {
       id: v.id,
@@ -827,6 +952,26 @@ function vorlageFolie(v: VorlageZeile): VorlageFolie | null {
     spielstaette: text(e.spielstaette),
     leer: e.leer === 'ueberspringen' ? 'ueberspringen' : 'hinweis',
   };
+}
+
+/** View of a Zabbix slide; a „Statistik“ without valid items falls back to the overview. */
+function zabbixAnsicht(
+  e: Record<string, unknown>,
+): Pick<ZabbixFolie, 'ansicht' | 'items' | 'zeitraum'> {
+  const items = Array.isArray(e.items)
+    ? [
+        ...new Set(
+          e.items.filter((x): x is string => typeof x === 'string' && /^[0-9]{1,20}$/.test(x)),
+        ),
+      ].slice(0, ZABBIX_ITEMS_MAX)
+    : [];
+  const zeitraum = (ZABBIX_ZEITRAEUME as readonly unknown[]).includes(e.zeitraum)
+    ? (e.zeitraum as ZabbixZeitraum)
+    : '24h';
+  if (e.ansicht === 'wan') return { ansicht: 'wan' };
+  return e.ansicht === 'statistik' && items.length > 0
+    ? { ansicht: 'statistik', items, zeitraum }
+    : { ansicht: 'uebersicht' };
 }
 
 /** Strings of a stored list setting (venues, divisions); invalid entries dropped. */
@@ -995,13 +1140,15 @@ export function manifestFuer(bildschirm: BildschirmZeile, bestand: Bestand): Man
         .filter(
           (v) =>
             v.playlist_id === p.id &&
-            (v.vorlage === 'heute' || kannBereich(pb, v.vorlage as Funktion)),
+            (v.vorlage === 'heute' ||
+              v.vorlage === 'zabbix' ||
+              kannBereich(pb, v.vorlage as Funktion)),
         )
         .flatMap((v): [number, Folie][] => {
           if (v.vorlage === 'auswahl') {
             return auswahlFolien(v, bestand.spielplan, mitKampagne).map((f) => [v.position, f]);
           }
-          const f = vorlageFolie(v);
+          const f = vorlageFolie(v, bestand.karten, dateien);
           return f ? [[v.position, f]] : [];
         });
       // Pages: zones with media in the fitting version and live blocks.
@@ -1089,6 +1236,9 @@ export function manifestFuer(bildschirm: BildschirmZeile, bestand: Bestand): Man
       zeitzone: ZEITZONE,
       ...(b.drehung === 90 || b.drehung === 180 || b.drehung === 270 ? { drehung: b.drehung } : {}),
       ...(b.versatz !== null && b.versatz !== undefined ? { versatz: b.versatz } : {}),
+      ...(b.display_eingang && b.display_eingang !== 'nicht'
+        ? { display_eingang: b.display_eingang }
+        : {}),
     },
     abschaltzeit:
       ab.von && ab.bis
@@ -1359,9 +1509,12 @@ function spielplanFuer(
   const vorlagen = [
     ...playlists
       .flatMap((p) => p.folien)
-      .filter((f): f is VorlageFolie => f.art === 'vorlage' && f.vorlage !== 'hinweis'),
+      .filter(
+        (f): f is VorlageFolie =>
+          f.art === 'vorlage' && f.vorlage !== 'hinweis' && f.vorlage !== 'zabbix',
+      ),
     ...zusatz,
-  ] as Exclude<VorlageFolie, { vorlage: 'hinweis' }>[];
+  ] as Exclude<VorlageFolie, { vorlage: 'hinweis' | 'zabbix' }>[];
   const seiten = playlists.flatMap((p) => p.folien).filter((f) => f.art === 'seite');
   // the next performance in a foot strip needs the dates too
   const fussVorstellung = playlists.some((p) => p.fuss?.plaetze.includes('vorstellung'));

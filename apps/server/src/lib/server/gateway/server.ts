@@ -23,6 +23,8 @@ import {
 const CLIENT_AUTH_OID = '1.3.6.1.5.5.7.3.2';
 export const PFAD = '/v1/verbinden';
 export const MANIFEST_PFAD = '/v1/manifest';
+/** Live figures of the data sources the manifest names (spec 8.3, 0.113.0). */
+export const LIVE_PFAD = '/v1/live';
 export const DATEI_PFAD = /^\/v1\/dateien\/([0-9a-f]{64})$/;
 /** Uploads for diagnosis commands (spec 6.3) with their size limits. */
 export const HOCHLADEN = {
@@ -274,7 +276,10 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
       if (url.pathname in HOCHLADEN)
         return void (await hochladen(url.pathname as keyof typeof HOCHLADEN, req, res, kopf));
       const datei = DATEI_PFAD.exec(url.pathname)?.[1];
-      if (url.pathname !== MANIFEST_PFAD && !datei) return void res.writeHead(404, kopf).end();
+      const live = url.pathname === LIVE_PFAD;
+      if (url.pathname !== MANIFEST_PFAD && !datei && !live) {
+        return void res.writeHead(404, kopf).end();
+      }
       if (req.method !== 'GET') {
         return void res.writeHead(405, { ...kopf, Allow: 'GET' }).end();
       }
@@ -284,6 +289,18 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
         return void res.writeHead(429, { ...kopf, 'Retry-After': '60' }).end();
       }
       if (datei) return void (await dateiSenden(p.playerId, datei, req.headers.range, res, kopf));
+      if (live) {
+        const r = await opts.pool.query<{ quellen: Record<string, unknown> }>(
+          'SELECT gateway_live($1) AS quellen',
+          [p.playerId],
+        );
+        return void res.writeHead(200, { ...kopf, 'Content-Type': 'application/json' }).end(
+          JSON.stringify({
+            abgerufen_am: new Date().toISOString(),
+            quellen: r.rows[0]?.quellen ?? {},
+          }),
+        );
+      }
       const m = await manifestVon(p.playerId);
       if (!m) {
         return void res
@@ -343,10 +360,11 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
       }
       try {
         if (n.typ === 'hello') {
-          const r = await opts.pool.query('SELECT gateway_hallo($1, $2, $3) AS ok', [
+          const r = await opts.pool.query('SELECT gateway_hallo($1, $2, $3, $4) AS ok', [
             playerId,
             n.version,
             n.image,
+            n.geraet === undefined ? null : JSON.stringify(n.geraet),
           ]);
           if (!r.rows[0]?.ok) ws.close(SCHLIESSEN.gesperrt, 'Gesperrt');
           else {
@@ -372,6 +390,11 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
             JSON.stringify(messwerte),
           ]);
           if (!r.rows[0]?.ok) ws.close(SCHLIESSEN.gesperrt, 'Gesperrt');
+          // Input of the display (0.110.0): learnt from the first check over RS232.
+          const st = n.messwerte.display?.steuerung;
+          if (r.rows[0]?.ok && st?.art === 'mdc' && st.eingang) {
+            await opts.pool.query('SELECT gateway_display_eingang($1, $2)', [playerId, st.eingang]);
+          }
         } else if (n.typ === 'update_stand') {
           const r = await opts.pool.query(
             'SELECT gateway_update_stand($1, $2, $3, $4, $5, $6) AS ok',
@@ -502,7 +525,22 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
     close: async () => {
       beendet = true;
       clearInterval(takt);
-      for (const v of verbindungen.values()) v.ws.terminate();
+      // Announce the restart (1012), so players do not count it as a network break; whoever
+      // does not answer within a second is cut off.
+      const offen = [...verbindungen.values()];
+      for (const v of offen) v.ws.close(SCHLIESSEN.neustart, 'Neustart');
+      await new Promise<void>((resolve) => {
+        const ende = setTimeout(resolve, 1000);
+        const pruefen = () => {
+          if (offen.every((v) => v.ws.readyState === WebSocket.CLOSED)) {
+            clearTimeout(ende);
+            resolve();
+          }
+        };
+        for (const v of offen) v.ws.once('close', pruefen);
+        pruefen();
+      });
+      for (const v of offen) v.ws.terminate();
       wss.close();
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await listen?.end().catch(() => undefined);

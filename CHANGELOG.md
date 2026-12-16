@@ -4,6 +4,158 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.116.0] – 2026-12-16
+
+### Neu
+
+- **Vorlage „Zabbix-WAN“:** Internet und WAN der Firewalls auf einen Blick, ohne Werte auszuwählen. Je Firewall die Leitungen mit Oben/Unten und Verkehr und die SD-WAN-Prüfungen mit Latenz, Jitter, Verlust und Urteil („Gut“, „Erhöht“, „Keine Antwort“). Die Zahlen kommen aus der Zabbix-Vorlage „FortiGate by SNMP“; den Standort einer Firewall nennt das Host-Tag `standort`.
+
+### Betrieb
+
+- Nichts von Hand: keine neuen Secrets, Ordner oder Umgebungsvariablen. Die Rolle des API-Benutzers in Zabbix braucht `item.get` und `host.get` (schon für Statistik und Karte nötig). **Reihenfolge:** erst die Player auf 0.116.0 bringen, dann WAN-Folien anlegen. Ein älterer Player lehnt ein Manifest mit WAN-Folie ab und zeigt weiter seinen letzten Stand – nach einem Neustart nur den Rückfall.
+
+## [0.115.0] – 2026-12-15
+
+### Neu
+
+- **Vorlage „Zabbix-Karte“ mit eigenem Editor:** Hosts aus Zabbix auf einem Bild aus den Medien oder einem Raster platzieren und verbinden – per Maus oder Tastatur. Auf dem Bildschirm zeigt jeder Host seinen Zustand mit Zeichen, Wort und Farbe; Hosts, die es in Zabbix nicht mehr gibt, werden genannt.
+
+## [0.114.0] – 2026-12-15
+
+### Neu
+
+- **Vorlage „Zabbix-Statistik“:** der Verlauf von bis zu 4 Werten aus Zabbix über 6 Stunden, 24 Stunden oder 7 Tage – je Wert ein Feld mit letztem Wert, Minimum, Maximum und Linie. Die Werte wählst du über Host und Wert aus einer Liste, die der Server alle 15 Minuten aus Zabbix lädt.
+
+### Geändert
+
+- Der Abruf von Zabbix nutzt zusätzlich `item.get`, `history.get` und `trend.get`, sobald Statistik-Folien Werte zeigen.
+
+## [0.113.0] – 2026-12-15
+
+### Neu
+
+- **Vorlage „Zabbix-Übersicht“:** Folie mit offenen Problemen nach Schweregrad, überwachten Hosts und den wichtigsten Problemen mit Host und Dauer. Wählbar in Playlists, deren Bereich eine Zabbix-Datenquelle hat. Die Zahlen kommen jede Minute neu; sind sie älter als 5 Minuten oder fehlen, sagt die Folie es. Ohne Netz zeigt der Bildschirm den letzten Stand.
+- Verwaltung › Datenquellen: Karte „Genutzt in“ mit den Playlists, die eine Quelle zeigen. Eine genutzte Quelle lässt sich nicht löschen.
+
+### Geändert
+
+- Der Abruf von Zabbix holt zusätzlich die wichtigsten offenen Probleme (`trigger.get`). Die Rolle in Zabbix braucht diese Methode.
+
+## [0.112.0] – 2026-12-15
+
+### Neu
+
+- **Verwaltung › Datenquellen:** neben dem Spielplan weitere Datenquellen je Bereich, zuerst **Zabbix** (ab Version 8). Der Server ruft jede Minute ab und zeigt Version, überwachte Hosts und offene Probleme nach Schweregrad, dazu ein Abruf-Protokoll und „Jetzt abrufen“. Das API-Token liegt nur als Datei auf dem Server (`deploy/secrets/datenquellen/`), in der Verwaltung steht nur ihr Name.
+
+### Geändert
+
+- Menü: „Datenquelle“ heißt jetzt „Datenquellen“; der Spielplan ist von dort erreichbar.
+
+### Betrieb
+
+- **Compose-Datei geändert:** Der Worker bindet `deploy/secrets/datenquellen/` nach `/run/datenquellen` ein (Variable `DATENQUELLEN_SECRETS`). `git pull` im Ordner, dann `./secrets-erzeugen.sh` (legt den Ordner an), dann `docker compose up -d` – siehe `deploy/README.md`, „Aktualisieren“.
+- Tokens als Datei in diesen Ordner, lesbar für den Benutzer des Workers (`node`).
+
+## [0.111.0] – 2026-12-15
+
+### Neu
+
+- **Notfall je Bereich ein- und ausschalten:** neue Funktion „Notfall“ unter Verwaltung › Bereiche. Ohne sie gibt es für den Bereich keinen Notfall-Knopf und kein Auslösen. Ausschalten fragt immer nach und geht erst, wenn kein Notfall läuft. Bestehende Bereiche behalten den Notfall. Verwaltung › Notfall-Texte nennt Bereiche ohne Notfall.
+
+## [0.110.0] – 2026-12-15
+
+### Neu
+
+- **Display-Wächter über RS232:** Der Player hält Samsung-Displays alle 5 Minuten auf dem richtigen Eingang und im richtigen Zustand (an, in der Abschaltzeit Standby) und weckt das Display nach einem Neustart.
+- **Eingang am Display** auf der Seite des Bildschirms: übernimmt ihn bei der ersten Display-Prüfung, lässt sich ändern oder abschalten. Die Diagnose zeigt Eingang und letzte Korrektur, die Ereignisse das Übernehmen und Ändern.
+
+### Geändert
+
+- **Display prüfen** findet auch Displays mit einer anderen MDC-ID als 0 oder 1.
+
+## [0.109.0] – 2026-12-15
+
+### Neu
+
+- **Notfall-Konsole:** Neuer Punkt `D` Display – prüfen, einschalten und Schalten testen (10 Sekunden aus, dann wieder an). „Zustand anzeigen“ nennt zusätzlich Gerät mit BIOS, Secure Boot, Display und Verbindungsabbrüche; „Verbindung prüfen“ den Stand des Displays.
+- **Geräte-Info (Strg+Alt+I):** zeigt Gerät (Hersteller, Modell) und ob das Display steuerbar ist oder von der IT ausgeschaltet wurde.
+- **Hilfe („i“)** auch auf den Seiten zum Anlegen, Bearbeiten und Prüfen, an „Braucht Aufmerksamkeit“ in der Flotte; die Diagnose verweist auf Geräte-Info und Notfall-Konsole.
+
+### Geändert
+
+- **Handbuch:** Das Wartungsmenü der Notfall-Konsole erscheint als Liste statt als Text voller „|“; Tasten, Befehle und Pfade stehen in Schreibmaschinenschrift statt mit sichtbaren Backticks. Tabellen lehnt das Handbuch künftig beim Laden ab.
+- **Handbuch:** Notfall-Konsole, Geräte-Info, „Schwarz“ unter Fehler am Bildschirm, Einstieg Player (Secure Boot prüfen, RS232-Kabel) und Täglicher Betrieb (Abbrüche, Filter Gerät) aktualisiert.
+
+## [0.108.0] – 2026-12-15
+
+### Neu
+
+- **Display schalten über RS232:** „Display aus/an“ und die Abschaltzeit schalten Samsung-Displays (MDC, z. B. QM43C) über das serielle Kabel; ohne Antwort dort weiter über HDMI-CEC. Die Meldung nennt den Weg („Display aus per RS232“). Display aus/an gibt es damit auch auf Geräten ohne HDMI-CEC.
+
+## [0.107.0] – 2026-12-15
+
+### Neu
+
+- **Geräteangaben:** Der Player meldet Hersteller, Modell, Board, BIOS, CPU, Arbeitsspeicher und SSD. Die Diagnose zeigt sie unter System › Gerät, die Flotte unter dem Namen mit Filter „Gerät“, der Excel-Export mit Gerät und BIOS. Ein anderes Modell oder BIOS steht in den Ereignissen.
+- **Verlauf der Verbindungsabbrüche** in Diagnose › Netzwerk.
+
+### Geändert
+
+- **Verbindungsabbrüche:** Ruhige, aber gesunde Verbindungen enden nicht mehr nach 90 Sekunden (die Pings des Gateways zählen jetzt als Lebenszeichen). Neustarts des Servers zählen nicht mehr als Abbruch. Die Flotte warnt erst bei mehr als 12 Abbrüchen in 2 Stunden statt ab 5 in 24 Stunden.
+
+## [0.106.0] – 2026-12-15
+
+### Neu
+
+- **Secure Boot in der Diagnose:** Unter System steht „Secure Boot“ mit An, Aus oder Setup-Modus (Schlüssel gelöscht, aber noch nicht eingetragen). Der Player liest das aus der Firmware und meldet es mit den Hardware-Werten.
+
+### Geändert
+
+- **Hinweise:** Ein beendeter Hinweis wandert sofort nach „Abgelaufen“; vorher konnte er direkt nach dem Beenden noch unter „Läuft jetzt“ stehen.
+- **Flotte:** Kürzel, Standort, Software-Angaben und Messwerte brechen nicht mehr mitten im Wort oder zwischen Zahl und Einheit um; die letzte Meldung steht kurz als „heute, 17:53“ oder „14.12., 09:05“.
+
+## [0.105.0] – 2026-12-15
+
+### Neu
+
+- **Display prüfen:** Der Player stellt fest, ob er das Display über RS232 (Samsung MDC, z. B. QM43C) oder HDMI-CEC steuern kann – einmal nach dem Start und auf Knopfdruck in der Diagnose. Die Diagnose zeigt unter System die „Display-Steuerung“ mit Modell, an/aus, Eingang und Temperatur des Displays; der Selbsttest nennt sie mit. Ein/Aus und Eingang über RS232 folgen.
+
+## [0.104.0] – 2026-12-15
+
+### Behoben
+
+- **Update auf Playern mit ausgeschaltetem Display:** Ein ausgeschaltetes Display meldet sich oft ganz vom Anschluss ab; dann kann die Oberfläche nicht starten, und das Update wurde zurückgesetzt. Ohne Display gilt eine neue Version jetzt als gesund, wenn der Player den Server erreicht.
+- **Keine Neustart-Schleife der Anzeige ohne Display:** Der Player startet die Anzeige nicht mehr alle drei Minuten neu, solange kein Display angeschlossen ist.
+
+### Geändert
+
+- **Diagnose und Flotte:** „Display aus oder nicht angeschlossen“ statt „Kein Signal“, mit Hinweis, was der Player dann tut.
+- **Logs in der Diagnose** enthalten jetzt auch die Meldungen von cage und Chromium – sie zeigen, warum die Oberfläche nicht startet.
+
+## [0.103.0] – 2026-12-15
+
+### Sicherheit
+
+- **Secure Boot mit eigenen Schlüsseln (Player):** Liegen Schlüssel und Zertifikat in den lokalen Bau-Einstellungen, signiert der Bau Bootloader und Kernel-Pakete von Image und Installations-Stick. Im Setup-Modus der Firmware trägt der Player die eigenen Schlüssel selbst ein; danach startet nur noch, was mit diesem Schlüssel signiert ist. Der Schlüssel kommt nie ins Image.
+
+## [0.102.0] – 2026-12-15
+
+### Neu
+
+- **Übersicht:** Kennzahl „Hinweise laufen jetzt“ mit der Zahl der geplanten Hinweise und einem Link zur Liste der Hinweise.
+
+## [0.101.2] – 2026-12-15
+
+### Behoben
+
+- **Vorlagen:** Die Formatwahl (Quer/Hoch) lief bei breiteren Fenstern in das Feld „Höchstens Produktionen“ daneben. Die Felder brechen jetzt um, statt sich zu überlagern.
+
+## [0.101.1] – 2026-12-15
+
+### Behoben
+
+- **Notfall-Konsole:** Die Tastatur war weiter englisch belegt. Ursache: Die Einstellung zeigte im Image ins Leere. Das Image bringt die deutsche Belegung jetzt als eigene Datei mit und lädt sie vor der Anmeldung mit festem Namen.
+
 ## [0.101.0] – 2026-12-15
 
 ### Neu

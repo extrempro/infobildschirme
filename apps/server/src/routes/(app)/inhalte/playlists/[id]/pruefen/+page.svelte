@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Format from '#lib/components/Format.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
@@ -29,7 +30,10 @@
     { text: 'Prüfen' },
   ]}
 />
-<h1>{p.name}: prüfen</h1>
+<div class="mit-hilfe">
+  <h1>{p.name}: prüfen</h1>
+  <Hilfe thema="tutorial.redaktion-pruefen" name="Prüfung der Playlist" />
+</div>
 <Assistent schritt={4} playlistId={p.id} />
 
 <section class="karte" aria-labelledby="zusammenfassung-titel">

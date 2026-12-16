@@ -46,6 +46,7 @@ export const FUNKTIONEN = [
   'auswahl',
   'monat',
   'hinweise',
+  'notfall',
 ] as const;
 export type Funktion = (typeof FUNKTIONEN)[number];
 
@@ -170,13 +171,24 @@ export function hatFunktion(zugriff: Zugriff, bereichId: string, f: Funktion): b
   return zugriff.bereiche.some((b) => b.id === bereichId && b.funktionen.includes(f));
 }
 
-/** Areas in which the person may trigger an emergency (IT: all; else role „Notfall“). */
-export function notfallBereiche(zugriff: Zugriff): string[] {
+/**
+ * Areas in which the person may end an emergency (IT: all; else role „Notfall“) – also where
+ * the function was switched off since, so a running one can always be ended.
+ */
+export function notfallBeendenBereiche(zugriff: Zugriff): string[] {
   if (zugriff.voll) return zugriff.bereiche.map((b) => b.id);
   const eigene = new Set(
     zugriff.rollen.filter((r) => r.rolle === 'notfall' && r.bereich_id).map((r) => r.bereich_id),
   );
   return zugriff.bereiche.filter((b) => eigene.has(b.id)).map((b) => b.id);
+}
+
+/** Areas in which the person may trigger an emergency: as above, with the function „Notfall“. */
+export function notfallBereiche(zugriff: Zugriff): string[] {
+  const mit = new Set(
+    zugriff.bereiche.filter((b) => b.funktionen.includes('notfall')).map((b) => b.id),
+  );
+  return notfallBeendenBereiche(zugriff).filter((id) => mit.has(id));
 }
 
 /**
@@ -252,8 +264,9 @@ export function darf(zugriff: Zugriff | null | undefined, recht: Recht): boolean
       // See screens: every role with an area or a location.
       return zugriff.voll || zugriff.bereiche.length > 0 || zugriff.standorte.length > 0;
     case 'notfall':
-      // Trigger and end emergencies (spec 10): the IT and the role „Notfall auslösen“.
-      return zugriff.voll || zugriff.rollen.some((r) => r.rolle === 'notfall');
+      // Trigger and end emergencies (spec 10): the IT and the role „Notfall auslösen“, only
+      // where the area has the function (0.111.0).
+      return notfallBereiche(zugriff).length > 0;
     case 'inhalte':
       // Any editorial role; the area is checked per action (inhaltsBereiche).
       return (

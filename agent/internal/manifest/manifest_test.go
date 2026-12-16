@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"crypto/x509"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -174,5 +175,21 @@ func TestParseRoot(t *testing.T) {
 	}
 	if _, err := ParseRoot(testca.New("Test").RootPEM()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestHatLive(t *testing.T) {
+	var c Content
+	if err := json.Unmarshal([]byte(`{"playlists":[{"folien":[{"art":"vorlage","vorlage":"fokus"}]}]}`), &c); err != nil {
+		t.Fatal(err)
+	}
+	if c.HatLive() {
+		t.Fatal("Fokus hat keine Live-Daten")
+	}
+	if err := json.Unmarshal([]byte(`{"playlists":[{"folien":[{"art":"vorlage","vorlage":"zabbix","quelle":"11111111-1111-4111-8111-111111111111"}]}]}`), &c); err != nil {
+		t.Fatal(err)
+	}
+	if !c.HatLive() {
+		t.Fatal("Zabbix-Folie nicht erkannt")
 	}
 }

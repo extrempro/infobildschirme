@@ -5,6 +5,7 @@ import {
   getBildschirm,
   retireBildschirm,
   setGruppe,
+  setDisplayEingang,
   setMontage,
   umbenennen,
 } from '../../src/lib/server/bildschirme.ts';
@@ -155,5 +156,74 @@ describe('Montage', () => {
     await expect(
       withContext(db.appPool, ctx, (c) => retireBildschirm(c, b, it_, null)),
     ).rejects.toThrow('gibt es nicht mehr');
+  });
+});
+
+describe('Eingang am Display (Migration 0064)', () => {
+  it('lernt einmal aus dem Heartbeat, IT ändert, Manifest trägt ihn', async () => {
+    // a screen of its own: the one above is retired by now
+    const b = (
+      await db.owner.query<{
+        id: string;
+        bereich_id: string;
+        name: string;
+        display_eingang: string | null;
+      }>(
+        `INSERT INTO bildschirme (bereich_id, gruppe_id, standort_id, name, ausrichtung, drehung, aufloesung)
+         SELECT bereich_id, gruppe_id, standort_id, 'Foyer', 'quer', 0, '1920x1080'
+           FROM bildschirme LIMIT 1
+         RETURNING id, bereich_id, name, display_eingang`,
+      )
+    ).rows[0]!;
+    const player = (
+      await db.owner.query<{ id: string }>(
+        `INSERT INTO player (bildschirm_id, geraetekennung, zertifikat_seriennummer,
+                             zertifikat_fingerabdruck, zertifikat_gueltig_bis)
+         VALUES ($1, $2, 'e0e0e0', $3, now() + interval '1 year') RETURNING id`,
+        [b.id, 'e'.repeat(64), Buffer.alloc(32, 9)],
+      )
+    ).rows[0]!.id;
+    const lernen = async (e: string) =>
+      (
+        await db.gatewayPool.query<{ ok: boolean }>(
+          'SELECT gateway_display_eingang($1, $2) AS ok',
+          [player, e],
+        )
+      ).rows[0]!.ok;
+    expect(await lernen('<x>')).toBe(false);
+    expect(await lernen('HDMI 2')).toBe(true);
+    expect(await lernen('HDMI 1')).toBe(false); // already learnt: stays
+    const manifest = async () => {
+      const bestand = await bestandLaden(db.jobsPool);
+      return manifestFuer(
+        bestand.bildschirme.find((z) => z.id === b.id)!,
+        bestand,
+      ).bildschirm;
+    };
+    expect(await manifest()).toMatchObject({ display_eingang: 'HDMI 2' });
+    const zeile = (await withContext(
+      db.appPool,
+      { bereiche: [b.bereich_id], voll: true, standorte: [] },
+      (c) => getBildschirm(c, b.id),
+    ))!;
+    expect(zeile.display_eingang).toBe('HDMI 2');
+    await withContext(db.appPool, { bereiche: [b.bereich_id], voll: true, standorte: [] }, (c) =>
+      setDisplayEingang(c, zeile, 'nicht', it_, null),
+    );
+    expect(await manifest()).not.toHaveProperty('display_eingang');
+    expect(await lernen('HDMI 1')).toBe(false); // 'nicht' is a choice, not „not learnt“
+    const log = await db.owner.query<{ aktion: string }>(
+      "SELECT aktion FROM audit_log WHERE aktion LIKE 'display_eingang_%' ORDER BY id",
+    );
+    expect(log.rows.map((r) => r.aktion)).toEqual([
+      'display_eingang_gelernt',
+      'display_eingang_gesetzt',
+    ]);
+    await expect(
+      db.owner.query("UPDATE bildschirme SET display_eingang = 'x;y' WHERE id = $1", [b.id]),
+    ).rejects.toThrow(/check/);
+    await expect(
+      db.appPool.query('SELECT gateway_display_eingang($1, $2)', [player, 'HDMI 1']),
+    ).rejects.toThrow(/permission denied/);
   });
 });

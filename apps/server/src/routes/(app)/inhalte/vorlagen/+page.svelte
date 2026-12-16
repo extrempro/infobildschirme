@@ -453,10 +453,21 @@
     grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
     gap: var(--space-4) var(--space-5);
   }
+  /* Flex statt Raster: Die Formatwahl (Icon und Wort je Knopf) ist breiter als eine
+     13rem-Spalte und lief sonst in das Feld daneben. Sie behält ihre Breite, die Felder
+     teilen sich den Rest und brechen um, wenn es eng wird. */
   .raster3 {
-    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
     gap: var(--space-4) var(--space-5);
-    align-items: start;
+  }
+  .raster3 > * {
+    flex: 1 1 13rem;
+    min-width: 0;
+  }
+  .raster3 > .gruppe:has(.segmente) {
+    flex: 0 0 auto;
   }
   .fuss {
     display: flex;

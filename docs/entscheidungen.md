@@ -938,10 +938,104 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Mit „Protokolle auf USB-Stick sichern“** für Geräte ganz ohne Netz (abgestimmt). Eingehängt nur mit `nosuid,nodev,noexec`, danach ausgehängt.
 - **Anmeldung als Ereignis in Diagnose und Protokoll** (abgestimmt): Das Menü schreibt nur die Zeit, der Agent schickt sie im Heartbeat, der Server protokolliert jede neue Zeit einmal. Kein Benutzername (immer root), keine Auswahl im Menü (die steht im Journal des Geräts).
 - **Bewusst nicht im Menü:** Entkoppeln und Daten löschen. Der Rettungsmodus bleibt eine Shell (falls das Menü selbst nicht startet).
-- **Tastatur:** Das deutsche Layout lädt ein eigener Dienst vor der Anmeldung (`loadkeys` mit der Tabelle aus `/etc/vconsole.conf`). Am Gerät war es trotz `vconsole.conf` englisch; vermutete Ursache: Debian wendet die Datei nur in der Initrd an, und dort fehlt die Tabelle. Der Dienst wirkt unabhängig davon.
+- **Tastatur:** Das deutsche Layout lädt ein eigener Dienst vor der Anmeldung. Nachtrag 0.101.1: Am Gerät war `/etc/vconsole.conf` wieder Debians Verweis auf `/etc/default/keyboard` – ein späterer Bauschritt hatte die Datei aus `mkosi.postinst.chroot` ersetzt, und das Ziel fehlte. Deshalb bringt das Image jetzt `/etc/default/keyboard` mit (Verweis bleibt), und der Dienst lädt `de-latin1-nodeadkeys` mit festem Namen statt aus der Datei. Die frühere Vermutung (nur in der Initrd angewendet) stimmte nicht.
+
+## 2026-12 – Display-Steuerung über RS232 (Samsung MDC) und CEC (0.105.0)
+
+- **RS232 statt LAN** für Samsung-Signage-Displays (QM43C) (abgestimmt): kein Display im Netz, keine Firewall-Regel, kein PIN – das „Secured Protocol“ mit PIN gilt nur über LAN. Viele Player haben RS232 eingebaut, sonst ein USB-Adapter.
+- **Automatisch finden** (abgestimmt): Der Agent fragt alle echten seriellen Schnittstellen mit einer reinen Statusabfrage (IDs 0 und 1) und merkt sich die gefundene; ein Eintrag in `agent.env` geht vor und schaltet die Suche ab. CEC ebenso: eingetragenes Gerät oder das erste `/dev/cec*`.
+- **Prüfen einmal nach dem Start, sonst auf Knopfdruck** in der Diagnose (abgestimmt, nicht stündlich).
+- **In Etappen:** 1 Prüfen und Melden (dieser Stand), 2 Ein/Aus über MDC, 3 Eingang lernen und alle 5 Minuten korrigieren, Wecken vor der Gesundheitsprüfung (abgestimmt: alles).
+- Ein Player ohne Display-Steuerung ist kein Fehler: Der Selbsttest nennt sie nur, wenn es sie gibt.
+
+## 2026-12 – Player ohne Display: Update und Watchdog (0.104.0)
+
+- Anlass: Ein Update ging auf einem Player zurück, obwohl das Image in Ordnung war. Das Display war ausgeschaltet und hatte sich vom Anschluss abgemeldet; ohne Ausgang startet die Oberfläche nicht, die Gesundheitsprüfung verlangte aber ihr Lebenszeichen, und der Watchdog startete den Kiosk alle drei Minuten neu.
+- **Ohne Display genügt das erreichte Gateway** für die Gesundheitsprüfung (abgestimmt). Mit Display bleibt es bei Oberfläche plus Gateway oder Manifest. Ohne Display und ohne Netz gilt die Version nicht als gesund: Dann lässt sich nichts beurteilen.
+- **Watchdog ruht ohne Display** (abgestimmt) und wartet nach der Rückkehr die Anlaufzeit ab; Ein- und Ausstieg stehen im Journal.
+- „Display da“ heißt: irgendein Anschluss (HDMI, DisplayPort …) meldet `connected`. Ein Display im Standby, das angemeldet bleibt, zählt als da – dort läuft die Oberfläche normal.
+- **Logs der Diagnose mit cage und Chromium** (abgestimmt): Sie laufen in einer eigenen Sitzung des Kontos `kiosk` und fehlten bisher.
+
+## 2026-12 – Absicherung Stufe 3: Secure Boot (0.103.0)
+
+- **Signaturschlüssel im Bau-Container** (`lokal/secureboot/`, für den Bau-Dienst `deploy/bau-lokal/secureboot/`) statt offline mit Handschritt bei jedem Bau (abgestimmt). Abwägung: Wer den Bau-Rechner hat, kann signieren. Der Schlüssel kommt nie ins Image; der Bau bricht ab, wenn er an anderer Stelle in `lokal/` liegt (`lokal/` wird sonst komplett ins Image kopiert).
+- **Nur eigene Schlüssel in der Firmware**, die von Microsoft raus (abgestimmt; zuerst „behalten“, dann geändert). Damit starten keine fremden Systeme, auch keine von Microsoft signierten. Risiko: keine Microsoft-signierten Option-ROMs mehr; erst an einem Gerät testen. Eintragen automatisch im Setup-Modus durch `systemd-boot`.
+- **Bestehende Geräte** über eine Neuinstallation mit dem Stick („Gerät behalten“), nicht über ein Bootloader-Update aus der Ferne: `systemd-boot` hat keine A/B-Aufteilung, ein Fehler dort machte das Gerät unbrauchbar. Der Termin vor Ort ist für Stufe 2 ohnehin nötig.
+- **Stufe 3b** (Verschlüsselung `/var` mit TPM) erst, wenn 3a an einem Gerät läuft. Gibt der TPM den Schlüssel nicht frei: `/var` neu anlegen und neu koppeln statt Wiederherstellungsschlüssel je Gerät (abgestimmt). **Keine dm-verity** für die Systempartition: Die nächtlichen apt-Updates bleiben (abgestimmt). Restlücke: Wer eine ausbaubare SSD an einem anderen Rechner verändert, umgeht die Prüfung der Systempartition.
 
 ## 2026-12 – Monatsspielplan im Hochformat mit kleinerem Rand (0.100.1)
 
 - **Ausnahme vom Sicherheitsrand:** Im Hochformat hat der Monatsspielplan oben und unten 40 px statt 5 % der Höhe (96 px); links und rechts bleiben 5 % der Breite. Die lange Liste braucht die Höhe, die Displays haben keinen Overscan. Andere Vorlagen behalten den Rand.
 - **Bewusst nicht:** kleineres Logo im Kopf (abgelehnt) und Restplatz unten auf die Abstände zwischen den Tagen verteilen (abgelehnt, die Termine bleiben oben ausgerichtet).
 
+
+## 2026-12 – Geräteangaben und Verbindungsabbrüche (0.107.0)
+
+- **Geräteangaben einmal je Verbindung** mit `hello`, nicht im Heartbeat: Sie ändern sich praktisch nie. Gespeichert am Player (nicht am Bildschirm), damit ein Gerätetausch sichtbar wird. Keine Seriennummer: nur als root lesbar, der Agent läuft ohne root; bei Bedarf später über einen eigenen Dienst.
+- **Lese-Frist je Rahmen statt fest:** Die 90 Sekunden beginnen mit jedem Rahmen neu, auch mit dem Ping. Vorher endete jede ruhige Verbindung nach 90 Sekunden – Ursache für Hunderte gezählter „Abbrüche“ am Tag.
+- **Warnung nach Rate:** mehr als 12 Abbrüche in 2 Stunden (ab Agent 0.107.0), statt 5 in 24 Stunden. Geplante Trennungen (Server-Neustart mit 1012, Sperre) zählen nicht. Ältere Agents bekommen keine Warnung, ihre Zählung ist unbrauchbar.
+- **Bewusst nicht:** eigene Warnung „Erreichbarkeit unter 98 % in 6 Stunden“. Stichproben alle 5 Minuten erkennen erst Lücken über 12 Minuten; das deckt schon der Zustand „offline“ (nach 5 Minuten) und die Erreichbarkeit über 7 Tage ab.
+
+## 2026-12 – Display schalten über RS232 (0.108.0, Etappe 2)
+
+- **RS232 zuerst, HDMI-CEC als Rückfall:** MDC bestätigt jeden Befehl (ACK), CEC oft nicht. Antwortet das Display über RS232 nicht (Kabel, belegter Anschluss), versucht der Agent CEC; erst wenn beides scheitert, meldet der Befehl einen Fehler.
+- **Gleicher Weg für die Abschaltzeit** wie für „Display aus/an“.
+- **Vor der ersten Prüfung** nach dem Start gilt der gemerkte Anschluss; eine Prüfung ohne Antwort über RS232 hebt ihn auf.
+
+## 2026-12 – Notfall-Konsole und Geräte-Info mit Display (0.109.0)
+
+- **Konsole fragt den Agent über einen Unix-Socket**, nicht über den lokalen HTTP-Server: den erreicht auch der Kiosk, und Schalten des Displays soll nur root vor Ort können. Der Socket hat `0600` und nimmt nur vier feste Befehle an.
+- **„Display aus“ nur als Test:** In der Konsole geht das Display mit der Konsole selbst aus. Deshalb gibt es kein dauerhaftes Aus im Menü, sondern „Schalten testen“ (10 s aus, dann an).
+- **Geräte-Info ohne Secure Boot:** Sie ist ohne Anmeldung vor Publikum sichtbar; der Sicherheitsstand bleibt in Diagnose und Notfall-Konsole.
+- **„i“ auch auf Unterseiten** zum Anlegen, Bearbeiten und Prüfen; nicht auf Konto, Handbuch und Großansicht. Eine Monitoring-Karte, an die man „Monitoring“ hängen könnte, gibt es in der Oberfläche nicht – das Thema bleibt im Handbuch.
+
+## 2026-12 – Display-Wächter über RS232 (0.110.0, Etappe 3)
+
+- **Eingang lernen statt vorgeben:** Der Server übernimmt den Eingang aus der ersten Prüfung über RS232; die IT kann ihn ändern oder „nicht korrigieren“ wählen. NULL heißt „übernehmen“, `nicht` ist eine bewusste Wahl und wird nie überschrieben.
+- **Nur RS232:** HDMI-CEC liefert den Eingang nicht verlässlich; dort gibt es keinen Wächter.
+- **Erst Strom, dann Eingang:** Ein Display, das gerade aufwacht, lehnt den Eingangswechsel oft ab; den Eingang stellt der Agent erst im nächsten Lauf, wenn das Display schon an war.
+- **Wecken ohne Meldung der Oberfläche:** Nach einem Start kennt der Agent die Abschaltzeit noch nicht; er schaltet das Display ein, damit die Oberfläche überhaupt ein Bild bekommt. Liegt der Start in der Abschaltzeit, schaltet die erste Meldung der Oberfläche es wieder aus.
+- **Broadcast-ID 0xFE** bei der Prüfung, damit auch Displays mit ID über 1 gefunden werden; danach gilt die eigene ID des Displays.
+
+## 2026-12 – Notfall je Bereich ein- und ausschaltbar (0.111.0)
+
+- **Variante A:** Notfall ist eine Funktion des Bereichs wie Seiten oder Kampagnen, kein Hauptschalter für die ganze Anwendung. Bestehende Bereiche bleiben an, damit sich ohne bewusste Entscheidung nichts ändert.
+- **Sicherheit:** Ausschalten fragt immer nach und geht nicht, solange ein Notfall läuft; Beenden bleibt immer möglich. Die Datenbank lehnt ein Auslösen ohne Funktion zusätzlich ab (Trigger).
+- **Rolle nicht gesperrt:** Die Rolle „Notfall auslösen“ lässt sich weiter vergeben (Konten, SSO-Gruppen, Einladungen); ohne Funktion wirkt sie nicht. Eine Sperre an drei Stellen hätte mehr Fehlerquellen als Nutzen.
+
+## 2026-12 – Netz-Folien aus „FortiGate by SNMP“, zuerst WAN (0.116.0)
+
+- **Abgestimmte Auswahl:** Nach Mockups die Folien Internet/WAN, Firewalls, Standort-Verbindungen, WLAN, Engpässe und Host-Gruppen, je eine Etappe. Die Werte kommen fest aus den Schlüsseln der Standard-Vorlage „FortiGate by SNMP“ – niemand wählt einzelne Werte aus.
+- **Suche am Schlüssel statt Katalog:** `item.get` mit Suche am Anfang des Schlüssels holt genau die Werte der Vorlage, für alle Firewalls einer Quelle in einem Aufruf. Nur Quellen mit einer passenden Folie werden so abgefragt.
+- **Leitungen aus den SD-WAN-Prüfungen:** Welche Schnittstellen Leitungen ins Internet sind, ergibt sich aus den Health Checks (Tag `interface`) – keine Auswahl von Uplinks nötig.
+- **Urteil der Prüfung nach der besten Leitung:** Das SD-WAN leitet über die beste Leitung; deren Werte bestimmen das Urteil, ausgefallene Leitungen stehen als „n von m Leitungen antworten“ daneben. Grenzen fest (40 ms, 10 ms, 1 %), bis jemand andere braucht.
+- **Standort über das Host-Tag `standort`:** gilt auch für die folgenden Netz-Folien; die Vorlage liefert keine Gegenstelle der VPN-Tunnel.
+- **Alte Werte als „Keine Daten“:** Nach 15 Minuten ohne neuen Wert (Firewall nicht erreichbar, Discovery entfernt) zeigt die Folie keinen alten Zustand.
+
+## 2026-12 – Zabbix-Karte mit eigenem Editor (0.115.0)
+
+- **Karte gehört zur Folie:** Keine eigene Liste von Karten mit Rechten und Navigation; die Karte steht in den Einstellungen der Folie und kommt fertig ins Manifest (Namen aufgelöst, Hintergrund als Datei). Wiederverwenden heißt: Folie kopieren.
+- **Hintergrund aus den Medien:** Bilder des Bereichs in der Fassung des Formats – so gelten die Positionen im Editor und auf dem Bildschirm für dasselbe Bild, und Hochladen, Prüfen und Verteilen gibt es schon.
+- **Tastatur zuerst:** Hosts sind Knöpfe; Pfeiltasten und Zahlenfelder statt nur Ziehen, Verbindungen aus einer Liste statt Linien zeichnen (WCAG 2.5.7 Ziehbewegungen).
+- **Zustand nur bei Bedarf:** Den Zustand aller Hosts holt der Worker nur für Quellen mit Karten; ohne Karte bleibt es bei der Übersicht.
+
+## 2026-12 – Zabbix-Statistik (0.114.0)
+
+- **Katalog statt Suche in Zabbix:** Die Auswahl der Werte liest einen Katalog in der Datenbank, den der Worker alle 15 Minuten lädt. So braucht die App das Token nie, und die Auswahl hängt nicht davon ab, ob Zabbix gerade antwortet. Obergrenze 5.000 Werte je Quelle; wer mehr braucht, schränkt die Host-Gruppen des API-Benutzers ein.
+- **Ein Feld je Wert:** Werte mit verschiedenen Einheiten nie in einem Diagramm mit zwei Achsen; jedes Feld hat seine eigene Skala, Name und Host stehen im Feld (keine Legende). Zahlen (letzter Wert, Minimum, Maximum) als Text, die Linie zeigt nur den Verlauf.
+- **Gemittelt auf 96 Punkte:** reicht für eine Linie auf dem Bildschirm und hält die Live-Daten klein; 7 Tage aus den Trends von Zabbix (Stundenmittel).
+
+## 2026-12 – Zabbix-Übersicht mit Live-Daten (0.113.0)
+
+- **Zahlen nicht ins Manifest:** Das Manifest ist signiert und ändert sich nur mit dem Inhalt; jede Minute ein neues Manifest hieße jede Minute Signatur, Versand und Umschalten auf allen Bildschirmen. Stattdessen ein eigener, kleiner Abruf (`/v1/live`) über dieselbe mTLS-Verbindung. Die Folie selbst steht im Manifest und läuft damit offline wie jede andere.
+- **Nur, was das Manifest nennt:** Das Gateway liefert die Quellen, die das (vom Server gebaute) Manifest des Bildschirms nennt – so gilt Mitnutzung über Bereichsgrenzen ohne eigene Rechteprüfung, und ein Player kann keine fremde Quelle erfragen.
+- **Nie übersprungen, Alter in Worten:** Eine leere oder alte Übersicht sagt, was los ist, statt zu verschwinden – für das Monitoring ist „keine Zahlen“ selbst eine Information.
+- **Eigene Seite statt der Vorlagen-Seite:** Die Seite der Spielplan-Vorlagen ist ganz auf Spielstätten und Produktionen ausgelegt; die Zabbix-Folie hat nur Quelle und Titel. Keine eigene Bereichsfunktion: die Datenquelle des Bereichs ist der Schalter.
+- **Löschen gesperrt statt stiller Lücke:** Eine genutzte Quelle lässt sich nicht löschen (Fremdschlüssel); die Seite nennt die Playlists.
+
+## 2026-12 – Weitere Datenquellen, zuerst Zabbix (0.112.0)
+
+- **Eigene Liste, Spielplan bleibt:** Zabbix kommt als erste Art in eine neue Liste der Datenquellen. Der Spielplan zieht erst um, wenn es mehrere Arten gibt (Intranet vorerst nicht); so bleibt der riskante Umbau außen vor.
+- **Token nur als Datei in eigenem Verzeichnis:** In der Verwaltung steht nur der Name. Ein eigenes Verzeichnis statt `/run/secrets`, weil der Worker dort seine eigenen Passwörter und den CA-Schlüssel hat – sonst könnte jemand mit Verwaltungsrecht über den Namen eines Secrets dessen Inhalt an eine Adresse seiner Wahl schicken lassen.
+- **Jede Minute:** Für das Monitoring reicht eine Minute (abgestimmt); Fehler behalten den letzten guten Stand.
+- **Karten mit eigenem Editor (Variante b):** Es gibt noch keine Maps in Zabbix; die Karten entstehen in der App und folgen den Design-Bausteinen. Hosts, die es in Zabbix nicht mehr gibt, werden auf der Karte gemeldet.

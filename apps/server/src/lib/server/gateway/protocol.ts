@@ -28,6 +28,7 @@ export const BEFEHLE = [
   'display_an',
   'update_jetzt',
   'prozesse',
+  'display_pruefen',
 ] as const;
 export type Befehl = (typeof BEFEHLE)[number];
 /** Commands at the screen page (control right); screenshot and logs only in the diagnosis (IT). */
@@ -100,7 +101,45 @@ const messwerteSchema = z
       })
       .strict()
       .optional(),
-    display: z.object({ steuerbar: z.boolean(), aus: z.boolean() }).strict().optional(),
+    display: z
+      .object({
+        steuerbar: z.boolean(),
+        aus: z.boolean(),
+        // how the display can be controlled, from „Display prüfen“ (0.105.0)
+        steuerung: z
+          .strictObject({
+            art: z.enum(['mdc', 'cec', 'keine']),
+            modell: z
+              .string()
+              .regex(/^[A-Za-z0-9 ._-]{1,40}$/)
+              .optional(),
+            an: z.boolean().optional(),
+            eingang: z
+              .string()
+              .regex(/^[A-Za-z0-9 ]{1,20}$/)
+              .optional(),
+            temperatur_c: z.number().int().min(-60).max(125).optional(),
+            geprueft: z.iso.datetime({ offset: true }),
+          })
+          .optional(),
+        // last correction of the display watch (0.110.0)
+        korrektur: z
+          .strictObject({
+            zeit: z.iso.datetime({ offset: true }),
+            art: z.enum(['an', 'standby', 'eingang']),
+            eingang: z
+              .string()
+              .regex(/^[A-Za-z0-9 ]{1,20}$/)
+              .optional(),
+            vorher: z
+              .string()
+              .regex(/^[A-Za-z0-9 ]{1,20}$/)
+              .optional(),
+          })
+          .optional(),
+      })
+      .strict()
+      .optional(),
     // why and when it started, its clock, the HDMI output
     start: z
       .strictObject({
@@ -152,6 +191,7 @@ const messwerteSchema = z
     verbindung: z
       .strictObject({
         abbrueche_24h: z.number().int().min(0).max(100000),
+        abbrueche_2h: z.number().int().min(0).max(100000).optional(),
         dns_ok: z.boolean().optional(),
         dns_ms: z.number().int().min(0).max(60000).optional(),
         wlan_kanal: z.number().int().min(1).max(233).optional(),
@@ -165,6 +205,7 @@ const messwerteSchema = z
         dateisystem_fehler: z.number().int().min(0).optional(),
         io_fehler: z.number().int().min(0).optional(),
         wurzel_schreibgeschuetzt: z.boolean().optional(),
+        secure_boot: z.enum(['an', 'aus', 'setup']).optional(),
         ssd: z
           .strictObject({
             gesund: z.boolean(),
@@ -195,12 +236,37 @@ const messwerteSchema = z
   .strict();
 export type Messwerte = z.infer<typeof messwerteSchema>;
 
+// Device details from the firmware (agent 0.107.0), sent once per connection with hello.
+const geraetText = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .regex(/^[A-Za-z0-9 ._+()/,:@-]*$/)
+    .optional();
+export const geraetSchema = z
+  .object({
+    hersteller: geraetText(60),
+    modell: geraetText(60),
+    version: geraetText(40),
+    board: geraetText(80),
+    bios: geraetText(40),
+    bios_datum: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+    cpu: geraetText(80),
+    ram_mb: z.number().int().min(1).max(10_000_000).optional(),
+    ssd_gb: z.number().int().min(1).max(1_000_000).optional(),
+  })
+  .strict();
+
 export const eingehendSchema = z.discriminatedUnion('typ', [
   z.object({
     v: z.literal(PROTOKOLL_VERSION),
     typ: z.literal('hello'),
     version: z.string().max(40),
     image: z.string().max(80),
+    geraet: geraetSchema.optional(),
   }),
   z.object({
     v: z.literal(PROTOKOLL_VERSION),
@@ -255,4 +321,6 @@ export const SCHLIESSEN = {
   ungueltig: 4002,
   gesperrt: 4003,
   zeitueberschreitung: 4004,
+  /** Server restarts (RFC 6455 „service restart“); the player does not count it as a break. */
+  neustart: 1012,
 } as const;

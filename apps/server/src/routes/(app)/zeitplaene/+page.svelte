@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import { lage } from '#lib/lage.ts';
   import Icon from '#lib/components/Icon.svelte';
   import ZeitBalken from '#lib/components/ZeitBalken.svelte';
@@ -45,7 +46,10 @@
 
 <div class="kopfzeile">
   <div>
-    <h1>Zeitpläne</h1>
+    <div class="mit-hilfe">
+      <h1>Zeitpläne</h1>
+      <Hilfe thema="zeitplan.eintraege" name="Zeitpläne" />
+    </div>
     <p class="einleitung">
       Was wann auf welcher Gruppe läuft. Eine Zeile öffnet Woche, Einträge und Abschaltzeit.
     </p>

@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
-import { notfallBereiche } from '#lib/server/auth/rights.ts';
+import { notfallBeendenBereiche, notfallBereiche } from '#lib/server/auth/rights.ts';
 import { handelnd, mitKontext, requireRight, type Angemeldet } from '#lib/server/guard.ts';
 import {
   ausloesen,
@@ -119,7 +119,7 @@ export const actions: Actions = {
     if (!id.success) return fail(400, { fehler: 'Unbekannter Notfall.' });
     try {
       await mitKontext(a, (c) =>
-        beenden(c, id.data, notfallBereiche(a.zugriff), handelnd(a), clientIp(event)),
+        beenden(c, id.data, notfallBeendenBereiche(a.zugriff), handelnd(a), clientIp(event)),
       );
     } catch (err) {
       if (err instanceof NotfallFehler) return fail(400, { fehler: err.message });

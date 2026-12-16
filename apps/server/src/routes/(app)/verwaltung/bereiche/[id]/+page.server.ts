@@ -89,7 +89,12 @@ export const actions: Actions = {
         return b.funktionen
           .filter((f) => !g.data.funktionen.includes(f))
           .flatMap((f: Funktion) =>
-            benutzung[f] ? [`${FUNKTION_TEXT[f].name}: ${benutzung[f].text}`] : [],
+            benutzung[f]
+              ? [`${FUNKTION_TEXT[f].name}: ${benutzung[f].text}`]
+              : f === 'notfall'
+                ? // safety: switching the emergency off is always confirmed
+                  ['Notfall: Danach kann in diesem Bereich niemand mehr einen Notfall auslösen.']
+                : [],
           );
       });
       if (warnung.length > 0) return fail(409, { werte, warnung });

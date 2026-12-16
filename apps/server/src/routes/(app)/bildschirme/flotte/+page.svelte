@@ -9,7 +9,8 @@
   import { BEFEHL_TEXT } from '#lib/befehle.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import StatusChip from '#lib/components/StatusChip.svelte';
-  import { datumZeit } from '#lib/format.ts';
+  import { geraetName } from '#lib/geraet.ts';
+  import { datumZeit, meldungText } from '#lib/format.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -25,10 +26,11 @@
     { wert: 'hinweise', text: 'Mit Hinweisen' },
     { wert: 'update', text: 'Update bereit' },
   ] as const;
-  const link = (filter: string, standort: string | null) => {
+  const link = (filter: string, standort: string | null, geraet: string | null) => {
     const teile: string[] = [];
     if (filter !== 'alle') teile.push(`filter=${filter}`);
     if (standort) teile.push(`standort=${encodeURIComponent(standort)}`);
+    if (geraet) teile.push(`geraet=${encodeURIComponent(geraet)}`);
     return teile.length ? `?${teile.join('&')}` : '/bildschirme/flotte';
   };
   // chosen rows for a bulk action
@@ -129,7 +131,10 @@
 {#if data.aufmerksamkeit.length > 0}
   <section class="karte" aria-labelledby="aufmerksamkeit-titel">
     <div class="karten-kopf">
-      <h2 id="aufmerksamkeit-titel">Braucht Aufmerksamkeit</h2>
+      <div class="mit-hilfe">
+        <h2 id="aufmerksamkeit-titel">Braucht Aufmerksamkeit</h2>
+        <Hilfe thema="fehler.hinweise" name="Hinweise in Flotte und Diagnose" />
+      </div>
       <span class="sg-meta">offline zuerst</span>
     </div>
     <ul class="aufmerksamkeit">
@@ -165,21 +170,30 @@
       {#each FILTER as fi (fi.wert)}
         <a
           class="sg-pill"
-          href={link(fi.wert, data.standort)}
+          href={link(fi.wert, data.standort, data.geraet)}
           aria-current={data.filter === fi.wert ? 'true' : undefined}
         >
           {fi.text} <span class="sg-pill__count">{data.anzahl[fi.wert]}</span>
         </a>
       {/each}
     </nav>
-    {#if data.standorte.length > 1}
+    {#if data.standorte.length > 1 || data.geraete.length > 1}
       <form method="GET" class="standort" data-sveltekit-replacestate>
         <input type="hidden" name="filter" value={data.filter} />
-        <label class="vh" for="standort">Standort</label>
-        <select class="sg-field__input" id="standort" name="standort" value={data.standort ?? ''}>
-          <option value="">Alle Standorte</option>
-          {#each data.standorte as st (st)}<option value={st}>{st}</option>{/each}
-        </select>
+        {#if data.standorte.length > 1}
+          <label class="vh" for="standort">Standort</label>
+          <select class="sg-field__input" id="standort" name="standort" value={data.standort ?? ''}>
+            <option value="">Alle Standorte</option>
+            {#each data.standorte as st (st)}<option value={st}>{st}</option>{/each}
+          </select>
+        {/if}
+        {#if data.geraete.length > 1}
+          <label class="vh" for="geraet">Gerät</label>
+          <select class="sg-field__input" id="geraet" name="geraet" value={data.geraet ?? ''}>
+            <option value="">Alle Geräte</option>
+            {#each data.geraete as g (g)}<option value={g}>{g}</option>{/each}
+          </select>
+        {/if}
         <button class="sg-btn sg-btn--secondary"><Icon name="filter" />Filtern</button>
       </form>
     {/if}
@@ -228,7 +242,12 @@
                 </td>
                 <th scope="row">
                   <a class="sg-link--objekt" href={`/bildschirme/${p.id}/diagnose`}>{p.name}</a>
-                  <span class="sg-meta block">{p.kuerzel} · {p.standort}</span>
+                  <span class="sg-meta block">
+                    <span class="teil">{p.kuerzel}</span> · <span class="teil">{p.standort}</span>
+                  </span>
+                  {#if geraetName(p.geraet)}
+                    <span class="sg-meta block">{geraetName(p.geraet)}</span>
+                  {/if}
                 </th>
                 <td data-label="Zustand">
                   <StatusChip status={p.status} text={p.statusText} />
@@ -242,8 +261,9 @@
                 </td>
                 <td data-label="Software · Inhalte">
                   {p.version ?? '–'}<span class="sg-meta block">
-                    Ring {p.ring}{p.updateJetzt ? ` · Update ${p.updateJetzt} bereit` : ''} · Inhalte
-                    {SYNC[p.sync]}
+                    <span class="teil">Ring {p.ring}</span>{#if p.updateJetzt}
+                      · <span class="teil">Update {p.updateJetzt} bereit</span>{/if}
+                    · <span class="teil">Inhalte {SYNC[p.sync]}</span>
                   </span>
                 </td>
                 <td data-label="Messwerte">
@@ -258,13 +278,21 @@
                               use:stil={{ width: `${Math.max(0, Math.min(100, m.anteil))}%` }}
                             ></span>
                           </span>
-                          <span class:warn-text={m.warn}>{m.text}{m.warn ? ' (hoch)' : ''}</span>
+                          <span class="wert" class:warn-text={m.warn}>
+                            {m.text}{m.warn ? ' (hoch)' : ''}
+                          </span>
                         </dd>
                       </div>
                     {/each}
                   </dl>
                 </td>
-                <td data-label="Meldung">{datumZeit(p.letzteMeldung)}</td>
+                <td data-label="Meldung">
+                  {#if p.letzteMeldung}
+                    <time class="teil" datetime={new Date(p.letzteMeldung).toISOString()}>
+                      {meldungText(p.letzteMeldung)}
+                    </time>
+                  {:else}–{/if}
+                </td>
               </tr>
             {/each}
           </tbody>
@@ -354,6 +382,9 @@
   .sammel {
     margin-top: var(--space-4);
   }
+  .karten-kopf .mit-hilfe {
+    margin: 0;
+  }
   .karten-kopf {
     display: flex;
     flex-wrap: wrap;
@@ -391,6 +422,7 @@
   }
   .standort {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
     align-items: center;
   }
@@ -420,7 +452,7 @@
   }
   .mess div {
     display: grid;
-    grid-template-columns: 6.5rem minmax(3rem, 1fr) auto;
+    grid-template-columns: max-content minmax(3rem, 1fr) max-content;
     gap: var(--space-2);
     align-items: center;
     font-size: var(--type-meta-size);
@@ -447,6 +479,14 @@
   }
   .balken span.warn {
     background: var(--warning);
+  }
+  /* Parts of a line break only between each other, never inside („59 °C“, „Inhalte aktuell“). */
+  .teil,
+  .wert {
+    white-space: nowrap;
+  }
+  .wert {
+    text-align: right;
   }
   .warn-text {
     color: var(--warning);

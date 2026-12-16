@@ -69,6 +69,32 @@ func execute(ctx context.Context, a Action, cecDevice string) error {
 	}
 }
 
+// Anzeige switches the display (anzeige.Pruefer): the way used comes back ("RS232", "HDMI-CEC").
+type Anzeige interface {
+	Steuerbar() bool
+	Schalten(ctx context.Context, an bool) (string, error)
+}
+
+// steuerbar: the display can be switched in some way.
+func (c *Control) steuerbar() bool {
+	if c.Anzeige != nil {
+		return c.Anzeige.Steuerbar()
+	}
+	return c.On.CECDevice != ""
+}
+
+// schalten switches the display over Anzeige, else over CEC (Run).
+func (c *Control) schalten(ctx context.Context, an bool) (string, error) {
+	if c.Anzeige != nil {
+		return c.Anzeige.Schalten(ctx, an)
+	}
+	action := DisplayOff
+	if an {
+		action = DisplayOn
+	}
+	return "HDMI-CEC", c.Run(ctx, action)
+}
+
 // Status is what the player UI gets from the local server.
 type Status struct {
 	// Zustand: "koppeln" (not paired yet), "bereit", "neu_koppeln" (certificate refused or
@@ -95,6 +121,9 @@ type Control struct {
 	// Run carries out an action; replaceable in tests.
 	Run func(ctx context.Context, a Action) error
 	Now func() time.Time
+	// DisplayDa says whether a screen is connected (hdmi.Angeschlossen); nil = always. Without
+	// one the UI cannot start (no output for cage), so the watchdog leaves the kiosk alone.
+	DisplayDa func() bool
 	// RebootDelay gives the acknowledgement time to reach the server.
 	RebootDelay time.Duration
 	// DisplayDir holds files the kiosk reads at its start (readable by the kiosk user):
@@ -113,6 +142,11 @@ type Control struct {
 	BeforeReboot func()
 	// Prozesse lists the programs using the most memory and CPU; may be nil.
 	Prozesse func() (bool, string)
+	// DisplayPruefen finds out how the display can be controlled (package anzeige); may be nil.
+	DisplayPruefen func() (bool, string)
+	// Anzeige switches the display over RS232 (MDC) or HDMI-CEC (0.108.0); nil = only CEC
+	// through Run with On.CECDevice, as before.
+	Anzeige Anzeige
 
 	mu            sync.Mutex
 	zustand       string
@@ -249,6 +283,17 @@ func (c *Control) UISeen() bool {
 	return !c.lastUI.IsZero()
 }
 
+// Gesund is the rule for the health check after an image update (spec 6.6): the UI lives
+// and the gateway is reached or a manifest plays (offline with the last state counts). Without
+// a screen the UI cannot start; then the reached gateway is enough, so an update does not
+// roll back only because the display was switched off.
+func Gesund(uiSeen, gateway, manifest, display bool) bool {
+	if !display {
+		return gateway
+	}
+	return uiSeen && (gateway || manifest)
+}
+
 // MarkHealthy writes `path` once `ok` holds, checked every `every`, for the health check
 // after an image update (spec 6.6, infobildschirme-gesund). It writes once and returns.
 func (c *Control) MarkHealthy(ctx context.Context, every time.Duration, ok func() bool, path string) {
@@ -310,26 +355,23 @@ func (c *Control) Execute(id, befehl string) (ok bool, meldung string) {
 		c.mu.Unlock()
 		return true, ""
 	case "display_aus", "display_an":
-		if c.On.CECDevice == "" {
-			return false, "Display-Steuerung (HDMI-CEC) ist auf diesem Gerät nicht eingerichtet"
+		if !c.steuerbar() {
+			return false, "Keine Display-Steuerung auf diesem Gerät (weder RS232 noch HDMI-CEC) – „Display prüfen“ zeigt, woran es liegt"
 		}
 		on := befehl == "display_an"
-		action := DisplayOff
-		if on {
-			action = DisplayOn
-		}
-		if err := c.Run(context.Background(), action); err != nil {
+		weg, err := c.schalten(context.Background(), on)
+		if err != nil {
 			c.Log("Display %s: %v", map[bool]string{true: "an", false: "aus"}[on], err)
-			return false, "Das Display reagiert nicht (HDMI-CEC)"
+			return false, "Das Display reagiert nicht (weder über RS232 noch HDMI-CEC)"
 		}
 		c.mu.Lock()
 		c.manualOff = !on
 		c.displayOn = &on
 		c.mu.Unlock()
 		if on {
-			return true, ""
+			return true, "Display an per " + weg
 		}
-		return true, "Display aus bis „Display an“ oder Neustart"
+		return true, "Display aus per " + weg + " bis „Display an“ oder Neustart"
 	case "update_jetzt":
 		if c.UpdateJetzt == nil {
 			return false, "Image-Updates sind auf diesem Gerät nicht eingerichtet"
@@ -350,6 +392,11 @@ func (c *Control) Execute(id, befehl string) (ok bool, meldung string) {
 			return false, "Selbsttest ist auf diesem Gerät nicht eingerichtet"
 		}
 		return c.Selbsttest()
+	case "display_pruefen":
+		if c.DisplayPruefen == nil {
+			return false, "Display prüfen ist auf diesem Gerät nicht eingerichtet"
+		}
+		return c.DisplayPruefen()
 	case "prozesse":
 		if c.Prozesse == nil {
 			return false, "Prozessliste ist auf diesem Gerät nicht eingerichtet"
@@ -410,15 +457,11 @@ func (c *Control) LifeSign(l Lebenszeichen) {
 	if !changed {
 		return
 	}
-	if c.On.CECDevice == "" {
+	if !c.steuerbar() {
 		return
 	}
-	action := DisplayOff
-	if on {
-		action = DisplayOn
-	}
 	go func() {
-		if err := c.Run(context.Background(), action); err != nil {
+		if _, err := c.schalten(context.Background(), on); err != nil {
 			c.Log("Display %s: %v", map[bool]string{true: "an", false: "aus"}[on], err)
 		}
 	}()
@@ -464,12 +507,29 @@ func (c *Control) Bildlage(maxAge time.Duration) (aktiv bool, folien int, seit t
 	return true, w.Folien, seit
 }
 
-// Display reports whether the display can be switched (CEC configured) and whether the IT
-// switched it off; for the diagnosis in the admin UI.
-func (c *Control) Display() (steuerbar, ausGeschaltet bool) {
+// DisplaySoll says whether the display should be on now (display watch, 0.110.0): off when
+// the IT switched it off or the UI reported the shutdown time in the last two minutes; on
+// otherwise – also without a recent report, so a display in standby is woken up for the UI
+// after a start (without picture signal the kiosk cannot start).
+func (c *Control) DisplaySoll() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.On.CECDevice != "", c.manualOff
+	if c.manualOff {
+		return false
+	}
+	if !c.lastUI.IsZero() && c.Now().Sub(c.lastUI) <= 2*time.Minute && c.wiedergabe.Zustand == "aus" {
+		return false
+	}
+	return true
+}
+
+// Display reports whether the display can be switched (RS232 or CEC) and whether the IT
+// switched it off; for the diagnosis in the admin UI.
+func (c *Control) Display() (steuerbar, ausGeschaltet bool) {
+	s := c.steuerbar()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return s, c.manualOff
 }
 
 // Watchdog restarts the kiosk when the UI sent no life sign for `timeout`. After a
@@ -483,6 +543,7 @@ func (c *Control) Watchdog(ctx context.Context, every, timeout, grace time.Durat
 	c.mu.Unlock()
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
+	ohneDisplay := false
 	for {
 		select {
 		case <-ctx.Done():
@@ -492,6 +553,20 @@ func (c *Control) Watchdog(ctx context.Context, every, timeout, grace time.Durat
 		c.mu.Lock()
 		now, last := c.Now(), c.lastUI
 		c.mu.Unlock()
+		// No screen connected (switched off, cable out): restarting cannot help. Once it is
+		// back, the UI gets the grace time again before the watchdog judges.
+		if c.DisplayDa != nil && !c.DisplayDa() {
+			if !ohneDisplay {
+				c.Log("Kein Display angeschlossen – Kiosk-Neustarts ausgesetzt")
+				ohneDisplay = true
+			}
+			notBefore = now.Add(grace)
+			continue
+		}
+		if ohneDisplay {
+			c.Log("Display wieder angeschlossen")
+			ohneDisplay = false
+		}
 		if now.Before(notBefore) || now.Sub(last) < timeout {
 			continue
 		}

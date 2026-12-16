@@ -15,7 +15,17 @@
   import { BILD_TEXT, START_GRUND } from '#lib/diagnose-text.ts';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import Geraet from '#lib/components/Geraet.svelte';
-  import { ramText, signalGuete, speicherText, UNBEKANNT, versionAelter } from '#lib/diagnose.ts';
+  import {
+    eingangZeile,
+    geraetZeilen,
+    ramText,
+    secureBootZeile,
+    signalGuete,
+    speicherText,
+    steuerungZeile,
+    UNBEKANNT,
+    versionAelter,
+  } from '#lib/diagnose.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -82,8 +92,9 @@
 
   const kurz = (v: string | null) => (v ? `${v.slice(0, 8)}…` : '–');
   const v = $derived(data.verlauf);
-  const punkte = (feld: 'temperatur' | 'speicher' | 'signal' | 'latenz' | 'ram' | 'cpu') =>
-    v.punkte.map((p) => ({ zeit: new Date(p.zeit), wert: p[feld] }));
+  const punkte = (
+    feld: 'temperatur' | 'speicher' | 'signal' | 'latenz' | 'ram' | 'cpu' | 'abbrueche',
+  ) => v.punkte.map((p) => ({ zeit: new Date(p.zeit), wert: p[feld] }));
   const f0 = (n: number) => Math.round(n).toLocaleString('de-DE');
   const band = (mhz: number) => (mhz >= 5900 ? '6 GHz' : mhz >= 5000 ? '5 GHz' : '2,4 GHz');
 
@@ -287,6 +298,7 @@
     {#if data.reiter === 'system'}
       {@const hw = z.hardware}
       {@render abschnitt('Gerät', [
+        ...geraetZeilen(z.geraet, z.ramGesamtMb),
         {
           k: 'Software',
           v: `Agent ${z.version ?? '–'} · Image ${data.system.imageVersion ?? data.system.image ?? '–'}`,
@@ -327,10 +339,17 @@
               }
             : {
                 k: 'Bildschirm-Signal',
-                v: 'Kein Signal',
-                m: 'Kabel, Eingang oder Strom am Bildschirm prüfen',
+                v: 'Display aus oder nicht angeschlossen',
+                m: 'Strom, Kabel und Eingang am Bildschirm prüfen. Bis es wieder da ist, startet der Player die Anzeige nicht neu.',
                 ton: 'warn',
               },
+        steuerungZeile(z.display.steuerung),
+        eingangZeile(
+          z.display.eingangSoll,
+          z.display.korrektur,
+          z.display.steuerung?.art === 'mdc',
+        ),
+        secureBootZeile(z.hardware?.secureBoot),
         { k: 'Anzeige', v: data.system.montage, m: data.system.aufloesung },
       ])}
       {@render abschnitt('Hardware jetzt', [
@@ -588,7 +607,18 @@
               ton: z.verlustProzent > 5 ? 'warn' : '',
             },
         ns
-          ? { k: 'Verbindungsabbrüche', v: zahlDe(ns.abbrueche24h), m: '' }
+          ? ns.abbrueche2h === null
+            ? {
+                k: 'Verbindungsabbrüche',
+                v: zahlDe(ns.abbrueche24h),
+                m: 'Zählung vor Agent 0.107.0 unzuverlässig (ruhige Verbindungen endeten nach 90 s)',
+              }
+            : {
+                k: 'Verbindungsabbrüche',
+                v: `${zahlDe(ns.abbrueche2h)} in 2 Std. · ${zahlDe(ns.abbrueche24h)} in 24 Std.`,
+                m: 'ohne Neustarts des Servers · Warnung über 12 in 2 Std.',
+                ton: ns.abbrueche2h > 12 ? 'warn' : '',
+              }
           : fehlt('Verbindungsabbrüche'),
       ])}
       {@render abschnitt('Kopplung', [
@@ -626,6 +656,19 @@
               zeitraum={data.zeitraum}
               schwelle={v.signalGrenze}
               schwelleText={`schwach unter ${v.signalGrenze} dBm`}
+            />
+          {/if}
+          {#if punkte('abbrueche').some((p) => p.wert !== null)}
+            <Verlauf
+              id="abbrueche"
+              titel="Verbindungsabbrüche (je 2 Std.)"
+              einheit="Abbrüche"
+              punkte={punkte('abbrueche')}
+              von={new Date(v.von)}
+              bis={new Date(v.bis)}
+              zeitraum={data.zeitraum}
+              schwelle={12}
+              schwelleText="Warnung über 12"
             />
           {/if}
         </div>
@@ -843,6 +886,9 @@
           <button class="sg-btn sg-btn--secondary" name="befehl" value="selbsttest">
             <Icon fuer="Selbsttest" />Selbsttest
           </button>
+          <button class="sg-btn sg-btn--secondary" name="befehl" value="display_pruefen">
+            <Icon fuer="Display prüfen" />Display prüfen
+          </button>
           <button class="sg-btn sg-btn--secondary" name="befehl" value="identifizieren">
             <Icon fuer="Identifizieren" />Identifizieren
           </button>
@@ -884,13 +930,30 @@
           </Bestaetigen>
         </div>
         <p class="sg-meta">
-          Der Selbsttest prüft DNS, Uhr, Speicher, Bildschirm-Signal, Zertifikat und Inhalte. Jede
-          Aktion steht mit Person und Zeit im Protokoll.
+          Der Selbsttest prüft DNS, Uhr, Speicher, Bildschirm-Signal, Zertifikat und Inhalte.
+          „Display prüfen“ stellt fest, ob der Player das Display über RS232 (Samsung MDC) oder
+          HDMI-CEC steuern kann; das macht er sonst nur einmal nach dem Start. Jede Aktion steht mit
+          Person und Zeit im Protokoll. Vor Ort helfen die
+          <a href="/handbuch/bildschirme.geraete-info">Geräte-Info</a> (Strg+Alt+I) und die
+          <a href="/handbuch/bildschirme.notfall-konsole">Notfall-Konsole</a> (Strg+Alt+F9).
           {#if !z.display.steuerbar}
-            Display aus/an gibt es nur mit HDMI-CEC am Gerät.{/if}
+            Display aus/an gibt es nur, wenn der Player das Display über RS232 oder HDMI-CEC steuern
+            kann.{/if}
         </p>
       {:else}
         <p class="sg-meta">Kein aktives Gerät.</p>
+      {/if}
+      {#if data.displayPruefung?.punkte}
+        <h3>Letzte Display-Prüfung · {datumZeit(data.displayPruefung.zeit)}</h3>
+        <ul class="pruefungen">
+          {#each data.displayPruefung.punkte as p, i (i)}
+            <li class:fehler={!p.ok}>
+              <Icon name={p.ok ? 'check' : 'x'} /><span class="vh">
+                {p.ok ? 'Bestanden:' : 'Fehlgeschlagen:'}
+              </span>{p.text}
+            </li>
+          {/each}
+        </ul>
       {/if}
       {#if data.selbsttest?.punkte}
         <h3>Letzter Selbsttest · {datumZeit(data.selbsttest.zeit)}</h3>

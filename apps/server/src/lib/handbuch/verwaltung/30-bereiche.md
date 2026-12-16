@@ -9,12 +9,13 @@ Ein Bereich trennt Inhalte, Bildschirme, Rechte und Protokoll – in der Datenba
 
 ## So geht's
 1. Unter [Verwaltung › Bereiche](/verwaltung/bereiche) „Bereich anlegen“ mit Name, Kürzel (fest nach dem Anlegen) und Beschreibung.
-2. Die **Funktionen** anhaken. Medien und Playlists hat jeder Bereich; einschaltbar sind Seiten, Wegweiser, Kampagnen, „Produktion im Fokus“, „Produktionen im Fokus (automatisch)“, Monatsspielplan und Hinweise.
+2. Die **Funktionen** anhaken. Medien und Playlists hat jeder Bereich; einschaltbar sind Seiten, Wegweiser, Kampagnen, „Produktion im Fokus“, „Produktionen im Fokus (automatisch)“, Monatsspielplan, Hinweise und **Notfall**.
 3. SSO-Gruppen für den Bereich anlegen.
 
 ## Funktionen abschalten
 - Menüs und Anlegen zeigen nur Eingeschaltetes; der Server lehnt Neues ohne die Funktion ab.
 - **Abschalten löscht nichts:** Die Inhalte bleiben, laufen aber nicht mehr. Läuft gerade etwas davon, fragt das Speichern mit der Liste nach.
+- **Notfall abschalten:** Danach kann in diesem Bereich niemand mehr einen Notfall auslösen, auch nicht mit der Rolle „Notfall auslösen“. Das Speichern fragt deshalb immer nach. Läuft gerade ein Notfall, geht es erst nach „Notfall beenden“. Bereiche ohne Notfall nennt die Seite [Notfall-Texte](/verwaltung/notfall-texte) als bleibenden Hinweis.
 
 ## Archivieren und Löschen
 - **Archivieren** nur ohne Bildschirme: Der Bereich verschwindet aus Rechten und Auswahl, die Daten bleiben; wieder aktivierbar.

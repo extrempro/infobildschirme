@@ -129,6 +129,9 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   const selbsttest = befehle.find(
     (x) => x.art === 'selbsttest' && (x.status === 'ok' || x.status === 'fehler'),
   );
+  const displayPruefung = befehle.find(
+    (x) => x.art === 'display_pruefen' && (x.status === 'ok' || x.status === 'fehler'),
+  );
 
   return {
     reiter,
@@ -172,6 +175,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
         latenz: v.latenz_ms,
         ram: v.ram_belegt_prozent,
         cpu: v.cpu_last_prozent,
+        abbrueche: v.abbrueche_2h,
       })),
       temperaturGrenze: TEMPERATUR_GRENZE_C,
       uhrGrenze: UHR_GRENZE_S,
@@ -182,6 +186,9 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     anzahl,
     prozesse: prozesse
       ? { zeit: prozesse.erstellt_am, zeilen: prozessZeilen(prozesse.meldung) }
+      : null,
+    displayPruefung: displayPruefung
+      ? { zeit: displayPruefung.erstellt_am, punkte: selbsttestPunkte(displayPruefung.meldung) }
       : null,
     selbsttest: selbsttest
       ? { zeit: selbsttest.erstellt_am, punkte: selbsttestPunkte(selbsttest.meldung) }

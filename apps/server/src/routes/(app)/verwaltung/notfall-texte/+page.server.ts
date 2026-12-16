@@ -14,7 +14,11 @@ import type { Actions, PageServerLoad } from './$types';
 // Verwaltung › Notfall-Texte (spec 10): templates for emergencies, maintained by the IT.
 export const load: PageServerLoad = async ({ locals }) => {
   const a = requireRight(locals, 'verwaltung');
-  return { texte: await mitKontext(a, (c) => listTexte(c)), maxText: MAX_TEXT };
+  // Areas without the function „Notfall“ (0.111.0): a lasting hint, nobody should be surprised.
+  const ohneNotfall = a.zugriff.bereiche
+    .filter((b) => !b.funktionen.includes('notfall'))
+    .map((b) => ({ id: b.id, name: b.name }));
+  return { texte: await mitKontext(a, (c) => listTexte(c)), maxText: MAX_TEXT, ohneNotfall };
 };
 
 export const actions: Actions = {

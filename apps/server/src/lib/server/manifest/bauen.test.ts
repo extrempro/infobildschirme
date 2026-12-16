@@ -289,6 +289,129 @@ describe('Vorlagen im Manifest', () => {
     expect(art(b)).toContain('fokus');
   });
 
+  it('Zabbix-Folie: Quelle und Titel, ohne Spielplan und ohne Bereichsfunktion (0.113.0)', () => {
+    const b = bestand();
+    b.funktionen = { [ID(90)]: [] };
+    b.vorlagen = [
+      {
+        playlist_id: ID(30),
+        position: 9,
+        id: ID(44),
+        vorlage: 'zabbix',
+        dauer_ms: 20_000,
+        einstellungen: { ansicht: 'uebersicht', titel: '  Netz  ' },
+        datenquelle_id: ID(60),
+      },
+      {
+        playlist_id: ID(30),
+        position: 10,
+        id: ID(45),
+        vorlage: 'zabbix',
+        dauer_ms: 20_000,
+        einstellungen: { ansicht: 'uebersicht' },
+        datenquelle_id: null,
+      },
+    ];
+    const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+    const z = m.playlists[0]!.folien.filter((f) => f.art === 'vorlage');
+    expect(z).toEqual([
+      {
+        id: ID(44),
+        art: 'vorlage',
+        vorlage: 'zabbix',
+        dauer_ms: 20_000,
+        quelle: ID(60),
+        ansicht: 'uebersicht',
+        titel: 'Netz',
+      },
+    ]);
+    expect(m.spielplan).toBeUndefined();
+
+    // „Statistik“ (0.114.0): items and period; without valid items the overview
+    b.vorlagen[0]!.einstellungen = {
+      ansicht: 'statistik',
+      items: ['101', '101', 'x', '102'],
+      zeitraum: '7d',
+    };
+    b.vorlagen[1]!.datenquelle_id = ID(60);
+    b.vorlagen[1]!.einstellungen = { ansicht: 'statistik', items: [], zeitraum: '6h' };
+    const s = manifestPruefen(manifestFuer(b.bildschirme[0]!, b)).playlists[0]!.folien.filter(
+      (f) => f.art === 'vorlage',
+    );
+    expect(
+      s.map((f) =>
+        f.art === 'vorlage' && f.vorlage === 'zabbix' ? [f.ansicht, f.items, f.zeitraum] : null,
+      ),
+    ).toEqual([
+      ['statistik', ['101', '102'], '7d'],
+      ['uebersicht', undefined, undefined],
+    ]);
+    // „WAN“ (0.116.0): no settings beyond the source
+    b.vorlagen[0]!.einstellungen = { ansicht: 'wan', items: ['101'] };
+    const w = manifestPruefen(manifestFuer(b.bildschirme[0]!, b)).playlists[0]!.folien.find(
+      (f) => f.art === 'vorlage',
+    );
+    expect(w).toMatchObject({ ansicht: 'wan' });
+    expect(w).not.toHaveProperty('items');
+  });
+
+  it('Zabbix-Karte: Namen aus dem Katalog, Beschriftung, Hintergrund in den Dateien (0.115.0)', () => {
+    const b = bestand();
+    const bild = { sha256: SHA('7'), groesse: 99, mime: 'image/webp' as const };
+    b.vorlagen = [
+      {
+        playlist_id: ID(30),
+        position: 9,
+        id: ID(46),
+        vorlage: 'zabbix',
+        dauer_ms: 20_000,
+        datenquelle_id: ID(60),
+        einstellungen: {
+          ansicht: 'karte',
+          karte: {
+            format: 'quer',
+            hintergrund: ID(70),
+            knoten: [
+              { id: 'k1', hostid: '10', beschriftung: null, x: 10, y: 20 },
+              { id: 'k2', hostid: '11', beschriftung: 'Datenbank', x: 60, y: 40 },
+              { id: 'k3', hostid: '12', beschriftung: null, x: 80, y: 90 },
+            ],
+            verbindungen: [{ von: 'k1', nach: 'k2' }],
+          },
+        },
+      },
+    ];
+    b.karten = {
+      hosts: new Map([
+        [`${ID(60)}|10`, 'Router A'],
+        [`${ID(60)}|11`, 'Server A'],
+      ]),
+      hintergruende: new Map([[`${ID(70)}|quer`, bild]]),
+    };
+    const m = manifestPruefen(manifestFuer(b.bildschirme[0]!, b));
+    const f = m.playlists[0]!.folien.find((x) => x.art === 'vorlage');
+    expect(f).toMatchObject({
+      ansicht: 'karte',
+      karte: {
+        format: 'quer',
+        hintergrund: SHA('7'),
+        knoten: [
+          { id: 'k1', name: 'Router A' },
+          { id: 'k2', name: 'Datenbank' },
+          { id: 'k3', name: 'Host 12' },
+        ],
+        verbindungen: [{ von: 'k1', nach: 'k2' }],
+      },
+    });
+    expect(m.dateien).toContainEqual(bild);
+    // a broken map falls back to the overview
+    b.vorlagen[0]!.einstellungen = { ansicht: 'karte', karte: { format: 'rund' } };
+    const g = manifestPruefen(manifestFuer(b.bildschirme[0]!, b)).playlists[0]!.folien.find(
+      (x) => x.art === 'vorlage',
+    );
+    expect(g).toMatchObject({ ansicht: 'uebersicht' });
+  });
+
   it('automatische Auswahl: nächste Produktionen des Bildschirms nach Kriterien', () => {
     const b = mitVorlagen();
     const v = (e: Record<string, unknown>) => ({

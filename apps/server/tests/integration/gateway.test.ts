@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
+import { livePruefen } from '@infobildschirme/manifest';
 import {
   createIntermediate,
   createRoot,
@@ -38,6 +39,7 @@ import {
 const key = randomBytes(32);
 const admin = { id: '00000000-0000-4000-8000-000000000001', anzeigename: '[Name IT]' };
 
+let gatewayOptionen: Parameters<typeof startGateway>[0];
 let db: TestDb;
 let root: PemPaar;
 let zwischen: PemPaar;
@@ -80,9 +82,12 @@ async function koppeln(p: SimPlayer, code: string, name: string): Promise<void> 
   expect(await pickup(db.appPool, abholToken)).toEqual({ status: 'abgelehnt' });
 }
 
-function verbinden(p: { keyPem: string; zertifikat?: string }): Promise<WebSocket> {
+function verbinden(
+  p: { keyPem: string; zertifikat?: string },
+  port = gateway.port,
+): Promise<WebSocket> {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`wss://localhost:${gateway.port}/v1/verbinden`, {
+    const ws = new WebSocket(`wss://localhost:${port}/v1/verbinden`, {
       key: p.keyPem,
       cert: p.zertifikat,
       ca: root.certPem,
@@ -198,7 +203,7 @@ beforeAll(async () => {
     )
   ).rows[0]!.id;
   medien = await mkdtemp(join(tmpdir(), 'gateway-medien-'));
-  gateway = await startGateway({
+  gatewayOptionen = {
     medienRoot: medien,
     tls: {
       key: gw.keyPem,
@@ -212,7 +217,8 @@ beforeAll(async () => {
     // Frequent pings: the latency is known before the first heartbeat of a test.
     pingMs: 200,
     log: () => undefined,
-  });
+  };
+  gateway = await startGateway(gatewayOptionen);
 });
 
 afterAll(async () => {
@@ -253,6 +259,54 @@ describe('Gateway mit mTLS', () => {
       ])
     ).rows[0];
     expect(v).toEqual({ version: '0.1.0', image: 'debian-13-test' });
+
+    // Device details (agent 0.107.0) are stored with the player.
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        typ: 'hello',
+        version: '0.107.0',
+        image: 'debian-13-test',
+        geraet: { hersteller: 'Hersteller A', modell: 'Mini-PC X', ram_mb: 8000 },
+      }),
+    );
+    const g = await warten(
+      async () =>
+        (
+          await db.owner.query<{ geraet: Record<string, unknown> | null }>(
+            'SELECT geraet FROM player WHERE bildschirm_id = $1',
+            [p.bildschirmId],
+          )
+        ).rows[0]!.geraet,
+      (r) => r !== null,
+    );
+    expect(g).toEqual({ hersteller: 'Hersteller A', modell: 'Mini-PC X', ram_mb: 8000 });
+
+    // Input of the display (0.110.0): learnt from a check over RS232.
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        typ: 'heartbeat',
+        messwerte: {
+          display: {
+            steuerbar: true,
+            aus: false,
+            steuerung: { art: 'mdc', eingang: 'HDMI 2', geprueft: new Date().toISOString() },
+          },
+        },
+      }),
+    );
+    const eingang = await warten(
+      async () =>
+        (
+          await db.owner.query<{ display_eingang: string | null }>(
+            'SELECT display_eingang FROM bildschirme WHERE id = $1',
+            [p.bildschirmId],
+          )
+        ).rows[0]!.display_eingang,
+      (r) => r !== null,
+    );
+    expect(eingang).toBe('HDMI 2');
 
     // Network and playback (agent 0.17.0); the latency is measured by the gateway.
     await new Promise((r) => setTimeout(r, 500));
@@ -303,6 +357,15 @@ describe('Gateway mit mTLS', () => {
     expect(u.uhr_abweichung_s as number).toBeGreaterThan(115);
     expect(u.uhr_abweichung_s as number).toBeLessThan(125);
     ws.close();
+  });
+
+  it('kündigt den eigenen Neustart mit 1012 an (kein Abbruch für den Player)', async () => {
+    const p = await player;
+    const zweites = await startGateway({ ...gatewayOptionen, port: 0 });
+    const ws = await verbinden(p, zweites.port);
+    const code = geschlossen(ws);
+    await zweites.close();
+    expect(await code).toBe(1012);
   });
 
   it('übernimmt ein erneuertes Server-Zertifikat ohne Neustart', async () => {
@@ -375,6 +438,108 @@ describe('Gateway mit mTLS', () => {
 
     // Without a client certificate the TLS handshake already fails.
     await expect(holen({ keyPem: undefined as unknown as string })).rejects.toThrow();
+  });
+
+  it('Live-Daten: nur die Datenquellen, die das Manifest des Bildschirms nennt', async () => {
+    const p: SimPlayer = await simPlayer();
+    await koppeln(p, zufallsCode(), 'Stele');
+    const b = await db.owner.query<{ bereich_id: string }>(
+      'SELECT bereich_id FROM bildschirme WHERE id = $1',
+      [p.bildschirmId],
+    );
+    const quelle = async (name: string) =>
+      (
+        await db.owner.query<{ id: string }>(
+          `INSERT INTO datenquellen (bereich_id, art, name, adresse, geheimnis, stand, stand_am)
+           VALUES ($1, 'zabbix', $2, 'https://zabbix.example.com', 'zabbix-token',
+                   '{"version":"8.0.0","hosts":3,"probleme":[0,0,1,0,2,0]}', now())
+           RETURNING id`,
+          [b.rows[0]!.bereich_id, name],
+        )
+      ).rows[0]!.id;
+    const genannt = await quelle('Monitoring A');
+    await quelle('Monitoring B');
+    const inhalt = JSON.stringify({
+      schema: 1,
+      playlists: [
+        {
+          folien: [
+            { art: 'vorlage', vorlage: 'zabbix', quelle: genannt },
+            { art: 'vorlage', vorlage: 'fokus', quelle: '00000000-0000-4000-8000-000000000000' },
+          ],
+        },
+      ],
+    });
+    const ohne = await holen(p, {}, '/v1/live');
+    expect(ohne.status).toBe(200);
+    expect(JSON.parse(ohne.body).quellen).toEqual({});
+    await db.owner.query(
+      `INSERT INTO manifeste (bildschirm_id, version, inhalt, signatur, zertifikat)
+       VALUES ($1, $2, $3, 'c2lnbmF0dXI=', 'x')`,
+      [p.bildschirmId, 'c'.repeat(32), inhalt],
+    );
+    const r = await holen(p, {}, '/v1/live');
+    expect(r.status).toBe(200);
+    const live = livePruefen(JSON.parse(r.body));
+    expect(live).not.toBeNull();
+    expect(Object.keys(live!.quellen)).toEqual([genannt]);
+    expect(live!.quellen[genannt]).toMatchObject({
+      name: 'Monitoring A',
+      stand: { hosts: 3, probleme: [0, 0, 1, 0, 2, 0] },
+      fehler: null,
+    });
+    // no address and no secret name leave the server
+    expect(r.body).not.toContain('example.com');
+    expect(r.body).not.toContain('zabbix-token');
+
+    // „Statistik“ (0.114.0): only the series of the items and period the manifest names
+    const bereich = b.rows[0]!.bereich_id;
+    for (const [itemid, name] of [
+      ['101', 'CPU-Last'],
+      ['102', 'Freier Speicher'],
+    ]) {
+      await db.owner.query(
+        `INSERT INTO datenquellen_items (datenquelle_id, bereich_id, itemid, host, name, schluessel, einheit, wertart)
+         VALUES ($1, $2, $3, 'Server A', $4, 'k', '%', 0)`,
+        [genannt, bereich, itemid, name],
+      );
+      for (const zeitraum of ['24h', '7d']) {
+        await db.owner.query(
+          `INSERT INTO datenquellen_reihen (datenquelle_id, bereich_id, itemid, zeitraum, punkte)
+           VALUES ($1, $2, $3, $4, '[[1800000000, 12.5]]')`,
+          [genannt, bereich, itemid, zeitraum],
+        );
+      }
+    }
+    const mitStatistik = JSON.stringify({
+      schema: 1,
+      playlists: [
+        {
+          folien: [
+            {
+              art: 'vorlage',
+              vorlage: 'zabbix',
+              quelle: genannt,
+              ansicht: 'statistik',
+              items: ['101'],
+              zeitraum: '24h',
+            },
+          ],
+        },
+      ],
+    });
+    await db.owner.query(
+      'UPDATE manifeste SET inhalt = $2, version = $3 WHERE bildschirm_id = $1',
+      [p.bildschirmId, mitStatistik, 'd'.repeat(32)],
+    );
+    const s = livePruefen(JSON.parse((await holen(p, {}, '/v1/live')).body));
+    expect(Object.keys(s!.quellen[genannt]!.reihen!)).toEqual(['101|24h']);
+    expect(s!.quellen[genannt]!.reihen!['101|24h']).toMatchObject({
+      name: 'CPU-Last',
+      host: 'Server A',
+      einheit: '%',
+      punkte: [[1800000000, 12.5]],
+    });
   });
 
   it('Player lädt nur Dateien aus seinem Manifest, auch ab einer Stelle (Fortsetzen)', async () => {

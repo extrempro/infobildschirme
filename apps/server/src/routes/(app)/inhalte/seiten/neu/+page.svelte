@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Hilfe from '#lib/components/Hilfe.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import SeiteEditor from '#lib/components/SeiteEditor.svelte';
   import { untrack } from 'svelte';
@@ -24,7 +25,10 @@
     { text: 'Neue Seite' },
   ]}
 />
-<h1>Neue Seite</h1>
+<div class="mit-hilfe">
+  <h1>Neue Seite</h1>
+  <Hilfe thema="seiten.uebersicht" name="Neue Seite" />
+</div>
 
 <SeiteEditor
   daten={data.daten}

@@ -13,6 +13,7 @@ Die Geräte-Info ist der erste Griff, wenn ein Player vor Ort nicht so tut, wie 
 
 ## Was du siehst
 - **Rechnername** (`player-` und vier Stellen der MAC-Adresse) – so findest du das Gerät im VPN und beim DHCP-Server.
+- **Gerät** (Hersteller und Modell) und **Display**: ob der Player es steuern kann („steuerbar per RS232“, „per HDMI-CEC“ oder „nicht steuerbar“) und ob die IT es ausgeschaltet hat. Ist das Display schwarz und steht dort „von der IT ausgeschaltet“, ist das gewollt.
 - **Uhrzeit** und ob sie abgeglichen ist.
 - **Prüfkette** der Reihe nach: Netzwerk (Kabel oder WLAN mit Signal), IP-Adresse, Router, DNS, Uhrzeit, VPN-Server, VPN-Anmeldung, VPN-Verbindung, Verwaltung, Kopplung, Gateway.
 - Die **letzten Ereignisse** und die **Versionen**.
@@ -29,5 +30,5 @@ Die Geräte-Info ist der erste Griff, wenn ein Player vor Ort nicht so tut, wie 
 - **Kopplung ✗** – das Gerät ist nicht (mehr) gekoppelt; siehe [Koppeln](thema:bildschirme.koppeln).
 
 ## Gut zu wissen
-- Die Geräte-Info zeigt keine Geheimnisse und keine Rohtexte von Fehlern – sie darf auch vor Publikum geöffnet werden.
+- Die Geräte-Info zeigt keine Geheimnisse, keine Rohtexte von Fehlern und keinen Sicherheitsstand (Secure Boot steht nur in der Diagnose und in der Notfall-Konsole) – sie darf auch vor Publikum geöffnet werden.
 - Hilft sie nicht weiter, kommt als nächster Schritt die [Notfall-Konsole](thema:bildschirme.notfall-konsole).

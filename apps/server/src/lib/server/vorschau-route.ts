@@ -14,6 +14,7 @@ import { dateiAntwort } from './datei-antwort.ts';
 import { mitInhaltsKontext, mitKontext, requireRight, type Angemeldet } from './guard.ts';
 import { dateiPfad, medienPfad } from './medien/ablage.ts';
 import { playerWebPfad, type Format } from './vorschau.ts';
+import { liveFuer } from './live-daten.ts';
 
 /** The frame may only sit in pages of this server; the UI needs nothing from elsewhere. */
 const KOPF = {
@@ -150,6 +151,14 @@ export async function vorschauGet(
     const m = await imKontext(zugang, a, (c) => quelle(c, params.id, format));
     if (!m) error(404, 'Nicht gefunden.');
     return json(m, { headers: { ...KOPF, 'Cache-Control': 'no-store' } });
+  }
+  if (pfad === 'api/live') {
+    const live = await imKontext(zugang, a, async (c) => {
+      const m = await quelle(c, params.id, format);
+      return m ? liveFuer(c, m) : null;
+    });
+    if (!live) error(404, 'Nicht gefunden.');
+    return json(live, { headers: { ...KOPF, 'Cache-Control': 'no-store' } });
   }
   if (pfad.startsWith('medien/')) {
     const sha = pfad.slice('medien/'.length);
