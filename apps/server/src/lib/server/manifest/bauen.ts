@@ -1531,7 +1531,13 @@ function spielplanFuer(
   const seiten = playlists.flatMap((p) => p.folien).filter((f) => f.art === 'seite');
   // the next performance in a foot strip needs the dates too
   const fussVorstellung = playlists.some((p) => p.fuss?.plaetze.includes('vorstellung'));
-  if (vorlagen.length === 0 && !seiten.some(seiteBrauchtSpielplan) && !fussVorstellung) return null;
+  if (vorlagen.length === 0 && !seiten.some(seiteBrauchtSpielplan) && !fussVorstellung) {
+    // Agents up to 0.119.0 reject every template slide without a programme – also Zabbix and
+    // notes, which need none. An empty programme keeps such screens (e.g. only Zabbix slides)
+    // working with older players (0.119.1).
+    const ohneSpielplan = playlists.some((p) => p.folien.some((f) => f.art === 'vorlage'));
+    return ohneSpielplan ? { stand: null, produktionen: [], termine: [] } : null;
+  }
   // Performances some slide of this screen shows (each slide names its venues
   // and divisions; a page filters per zone in the player, so it takes all).
   const sparteVon = new Map((sp?.produktionen ?? []).map((p) => [p.id, p.sparte]));

@@ -122,6 +122,13 @@ func TestVerifyTemplates(t *testing.T) {
 	if _, err := Verify(envelope(signer, ok), ca.RootPool(), time.Now()); err != nil {
 		t.Fatal(err)
 	}
+	// Zabbix slides and notes need no programme
+	for _, v := range []string{"zabbix", "hinweis"} {
+		ohne := strings.Replace(content(""), `"folien":[`, `"folien":[{"art":"vorlage","vorlage":"`+v+`"},`, 1)
+		if _, err := Verify(envelope(signer, ohne), ca.RootPool(), time.Now()); err != nil {
+			t.Fatalf("%s ohne Spielplan: %v", v, err)
+		}
+	}
 	for name, inhalt := range map[string]string{
 		"Vorlage ohne Spielplan":    mit(""),
 		"Bild ohne Datei":           mit(`,"spielplan":{"produktionen":[{"bild":{"datei":"` + strings.Repeat("b", 64) + `"}}]}`),

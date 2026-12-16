@@ -157,13 +157,17 @@
       },
       {
         name: 'Inhalte',
-        wert: SYNC[z.sync],
-        text: z.neuerStandSeit
-          ? `neuer Stand seit ${datumZeit(z.neuerStandSeit)}`
-          : z.syncStand?.letzterAbgleich
-            ? `Abgleich ${datumZeit(z.syncStand.letzterAbgleich)}`
-            : '',
-        ton: z.sync === 'aktuell' ? 'ok' : '',
+        // the agent says why it does not take the new stand (0.119.1)
+        wert: z.sync === 'laedt' && z.syncStand?.problem ? 'Problem beim Laden' : SYNC[z.sync],
+        text:
+          z.sync === 'laedt' && z.syncStand?.problem
+            ? z.syncStand.problem
+            : z.neuerStandSeit
+              ? `neuer Stand seit ${datumZeit(z.neuerStandSeit)}`
+              : z.syncStand?.letzterAbgleich
+                ? `Abgleich ${datumZeit(z.syncStand.letzterAbgleich)}`
+                : '',
+        ton: z.sync === 'aktuell' ? 'ok' : z.sync === 'laedt' && z.syncStand?.problem ? 'warn' : '',
       },
       {
         name: 'Netz',
@@ -714,6 +718,9 @@
               : `Server ${kurz(w.manifestServer)} · Player ${kurz(w.manifestPlayer)}`,
           ton: z.sync === 'aktuell' ? 'ok' : '',
         },
+        ...(z.sync === 'laedt' && s?.problem
+          ? [{ k: 'Problem', v: 'Neuer Stand nicht übernommen', m: s.problem, ton: 'warn' }]
+          : []),
         s?.letzterAbgleich
           ? {
               k: 'Letzter Abgleich',

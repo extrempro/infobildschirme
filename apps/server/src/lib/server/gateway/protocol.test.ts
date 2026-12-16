@@ -121,6 +121,7 @@ describe('Heartbeat mit Verbindung, Hardware und Sync', () => {
       offen_bytes: 2048,
       pruefsummenfehler: 1,
       letzter_fehler: 'abcdef012345',
+      problem: 'Neuer Stand abgelehnt: Manifest: Vorlagen-Folie ohne Spielplan',
     },
   };
   it('nimmt gültige Angaben an', () => {
@@ -129,6 +130,7 @@ describe('Heartbeat mit Verbindung, Hardware und Sync', () => {
   it.each([
     { ...gut, verbindung: { abbrueche_24h: -1 } },
     { ...gut, sync: { ...gut.sync, letzter_fehler: '../etc' } },
+    { ...gut, sync: { ...gut.sync, problem: 'x'.repeat(221) } },
     { ...gut, hardware: { ssd: { verschleiss_prozent: 3 } } },
   ])('lehnt ungültige ab (%#)', (m) => {
     expect(parseEingehend(hb(m))).toBeNull();

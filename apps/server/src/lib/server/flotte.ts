@@ -182,6 +182,8 @@ export interface SyncStand {
   offenBytes: number;
   pruefsummenfehler: number;
   letzterFehler: string | null;
+  /** Why the newest stand is not taken over (agent 0.119.1); null = none. */
+  problem: string | null;
 }
 
 /** Limits of the hints. */
@@ -245,6 +247,7 @@ function syncAus(v: unknown): SyncStand | null {
     offenBytes: zahl(o.offen_bytes) ?? 0,
     pruefsummenfehler: zahl(o.pruefsummenfehler) ?? 0,
     letzterFehler: textOderNull(o.letzter_fehler),
+    problem: textOderNull(o.problem),
   };
 }
 
@@ -290,6 +293,7 @@ export function hinweise2b(z: {
     if (hw.dateisystemFehler) h.push('Dateisystem meldet Fehler');
     if (hw.wurzelSchreibgeschuetzt === false) h.push('System nicht schreibgeschützt');
   }
+  if (z.sync?.problem) h.push(`Neuer Inhaltsstand nicht übernommen: ${z.sync.problem}`);
   if (z.sync?.pruefsummenfehler) {
     h.push(
       `${de(z.sync.pruefsummenfehler)} ${z.sync.pruefsummenfehler === 1 ? 'Datei' : 'Dateien'} mit falscher Prüfsumme verworfen`,

@@ -462,6 +462,23 @@ describe('Netz, Hardware und Sync', () => {
     expect(z.hinweise.join()).not.toMatch(/Abbrüche/);
     expect(z.netzStand).toMatchObject({ abbrueche24h: 300, abbrueche2h: null });
   });
+  it('Agent nennt, warum der neue Stand nicht übernommen wird (0.119.1)', () => {
+    const z = mit({
+      manifest_version: 'b'.repeat(32),
+      sync: {
+        offen_dateien: 0,
+        offen_bytes: 0,
+        pruefsummenfehler: 0,
+        problem: 'Neuer Stand abgelehnt: Manifest: Vorlagen-Folie ohne Spielplan',
+      },
+    });
+    expect(z.syncStand?.problem).toBe(
+      'Neuer Stand abgelehnt: Manifest: Vorlagen-Folie ohne Spielplan',
+    );
+    expect(z.hinweise).toContain(
+      'Neuer Inhaltsstand nicht übernommen: Neuer Stand abgelehnt: Manifest: Vorlagen-Folie ohne Spielplan',
+    );
+  });
   it('wartender Inhaltsstand über 24 Std.', () => {
     const z = mit(
       { manifest_version: 'b'.repeat(32) },

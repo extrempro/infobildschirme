@@ -236,7 +236,9 @@ func Verify(env *Envelope, roots *x509.CertPool, now time.Time) (*Content, error
 				if f.Datei != "" {
 					return nil, errors.New("Manifest: Vorlagen-Folie mit Datei")
 				}
-				if c.Spielplan == nil {
+				// Zabbix slides and notes show no programme (0.119.1; before, a screen with only
+				// Zabbix slides rejected its manifest and stayed on the fallback screen)
+				if c.Spielplan == nil && f.Vorlage != "zabbix" && f.Vorlage != "hinweis" {
 					return nil, errors.New("Manifest: Vorlagen-Folie ohne Spielplan")
 				}
 				continue

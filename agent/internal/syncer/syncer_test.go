@@ -269,12 +269,19 @@ func TestSyncSwitchesOnlyWhenComplete(t *testing.T) {
 	if s.ActiveVersion() != "" || !exists(s, a.sha) {
 		t.Fatalf("aktiv=%q, A vorhanden=%v", s.ActiveVersion(), exists(s, a.sha))
 	}
+	// the diagnosis says why the new stand is not shown (0.119.1)
+	if p := s.Stand().Problem; !strings.HasPrefix(p, "Datei "+b.sha[:12]+"… nicht geladen") {
+		t.Fatalf("Problem: %q", p)
+	}
 	g.mu.Lock()
 	g.failFile = ""
 	g.fetched = nil
 	g.mu.Unlock()
 	if !mustSync(t, s) || s.ActiveVersion() != env.Version {
 		t.Fatal("nicht aktiviert")
+	}
+	if p := s.Stand().Problem; p != "" {
+		t.Fatalf("Problem nach Erfolg: %q", p)
 	}
 	if len(g.fetched) != 1 || g.fetched[0] != b.sha {
 		t.Fatalf("erneut geladen: %v (erwartet nur B)", g.fetched)
@@ -289,6 +296,9 @@ func TestSyncRejectsForgedManifest(t *testing.T) {
 	g.mu.Unlock()
 	if _, err := s.Sync(context.Background()); err == nil {
 		t.Fatal("verändertes Manifest angenommen")
+	}
+	if p := s.Stand().Problem; !strings.HasPrefix(p, "Neuer Stand abgelehnt: Manifest:") {
+		t.Fatalf("Problem: %q", p)
 	}
 	fremd := testca.New("Fremd")
 	g.signer = fremd.ManifestSigner(x509.ExtKeyUsageCodeSigning)
