@@ -982,7 +982,7 @@ function zabbixAnsicht(
       : [];
     return l.length ? { ansicht: 'standorte', zuordnung: l } : { ansicht: 'standorte' };
   }
-  if (e.ansicht === 'gruppen' || e.ansicht === 'engpaesse') {
+  if (e.ansicht === 'gruppen' || e.ansicht === 'engpaesse' || e.ansicht === 'netz') {
     const gruppen = Array.isArray(e.gruppen)
       ? [
           ...new Set(

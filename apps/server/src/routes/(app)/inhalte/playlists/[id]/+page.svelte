@@ -275,6 +275,11 @@
             name: 'Zabbix-Standorte',
             href: `/inhalte/playlists/${p.id}/zabbix?ansicht=standorte`,
           },
+          {
+            art: 'zabbix-netz',
+            name: 'Zabbix-Netzwerk',
+            href: `/inhalte/playlists/${p.id}/zabbix?ansicht=netz`,
+          },
         ]
       : []),
   ]);

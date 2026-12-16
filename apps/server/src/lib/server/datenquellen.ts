@@ -21,6 +21,7 @@ import {
 } from './zabbix/api.ts';
 import {
   engpaesseHolen,
+  netzHolen,
   engpassSchluessel,
   firewallsHolen,
   gruppenBauen,
@@ -316,22 +317,26 @@ export async function datenquellenAbrufen(
       if (ansichten.has('standorte')) {
         stand.standorte = await standorteHolenAlle(zugang, { holer: o.holer, log: o.log });
       }
-      // bottlenecks once per choice of groups the slides make ('' = all hosts)
-      if (ansichten.has('engpaesse')) {
+      // bottlenecks and network once per choice of groups the slides make ('' = all hosts)
+      for (const art of ['engpaesse', 'netz'] as const) {
+        if (!ansichten.has(art)) continue;
         const wahlen = await pool.query<{ gruppen: string[] | null }>(
           `SELECT DISTINCT ARRAY(SELECT jsonb_array_elements_text(
                     coalesce(einstellungen -> 'gruppen', '[]'::jsonb)) ORDER BY 1) AS gruppen
-             FROM folien WHERE datenquelle_id = $1 AND einstellungen ->> 'ansicht' = 'engpaesse'
+             FROM folien WHERE datenquelle_id = $1 AND einstellungen ->> 'ansicht' = $2
             LIMIT 20`,
-          [d.id],
+          [d.id, art],
         );
-        stand.engpaesse = {};
+        const ergebnis: Record<string, unknown> = {};
         for (const w of wahlen.rows) {
           const gruppen = (w.gruppen ?? []).filter((g) => /^[0-9]{1,20}$/.test(g));
-          stand.engpaesse[engpassSchluessel(gruppen)] = await engpaesseHolen(zugang, gruppen, {
-            holer: o.holer,
-          });
+          ergebnis[engpassSchluessel(gruppen)] =
+            art === 'netz'
+              ? await netzHolen(zugang, gruppen, { holer: o.holer })
+              : await engpaesseHolen(zugang, gruppen, { holer: o.holer });
         }
+        if (art === 'netz') stand.netz = ergebnis as typeof stand.netz;
+        else stand.engpaesse = ergebnis as typeof stand.engpaesse;
       }
       await pool.query(
         `UPDATE datenquellen SET stand = $2, stand_am = now(), letzter_abruf = now(),

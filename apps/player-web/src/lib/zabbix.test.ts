@@ -4,6 +4,7 @@ import {
   achse24,
   bitText,
   linienPfad,
+  netzDaten,
   skalaWert,
   dauerText,
   engpaesseDaten,
@@ -964,5 +965,129 @@ describe('Verlauf (0.125.0)', () => {
     expect(mitN(4, ruhig).karten[0]!.unterbrechungen).toBe('keine');
     expect(mitN(5, ruhig).ansicht).toBe('liste');
     expect(mitN(2).ansicht).toBe('liste');
+  });
+});
+
+describe('Netzwerk (0.127.0)', () => {
+  const nf: ZabbixFolie = { ...folie, ansicht: 'netz', gruppen: ['5'] };
+  const mitNetz = (netz: unknown, standAm = new Date(jetzt - 60_000).toISOString()): Live => ({
+    abgerufen_am: new Date(jetzt).toISOString(),
+    quellen: {
+      [quelle]: {
+        name: 'Monitoring A',
+        stand: {
+          version: '8.0.0',
+          hosts: 2,
+          probleme: [0, 0, 0, 0, 0, 0],
+          netz: { '5': netz },
+        } as never,
+        stand_am: standAm,
+        fehler: null,
+      },
+    },
+  });
+  const ort = (
+    name: string | null,
+    geraete: number,
+    erreichbar: number,
+    unten: string[],
+    prozent?: number,
+  ) => ({
+    name,
+    geraete,
+    erreichbar,
+    unten,
+    uplink:
+      prozent === undefined
+        ? null
+        : { geraet: `Core ${name}`, port: 'Uplink 1', prozent, speed: 1e10 },
+  });
+  const netz = {
+    geraete: 40,
+    erreichbar: 37,
+    ohneDaten: 0,
+    unten: [],
+    standorte: [
+      ort('Standort A', 16, 13, ['Switch 1', 'Switch 2'], 62),
+      ort('Standort B', 18, 18, [], 93.4),
+      ort(null, 6, 6, []),
+    ],
+    ports: [{ geraet: 'Core Standort B', port: 'Uplink 1', prozent: 93.4 }],
+    fehler: {
+      anzahl: 4,
+      liste: [
+        { geraet: 'Switch B', port: 'Port 12' },
+        { geraet: 'Switch A', port: 'Port 3' },
+        { geraet: 'Switch A', port: 'Port 7' },
+      ],
+    },
+    betrieb: { oben: 1214, gesamt: 1680 },
+  };
+
+  it('Kacheln, Standorte mit Uplink und Hinweis, Ports, Fehler je Gerät', () => {
+    const d = netzDaten(nf, mitNetz(netz), false, 'Europe/Berlin', jetzt);
+    expect(d.titel).toBe('Netzwerk');
+    expect(d.kacheln.map((k) => [k.wert, k.unter, k.zustand])).toEqual([
+      ['37 von 40', '3 Geräte nicht erreichbar', 'problem'],
+      ['93 %', 'Core Standort B · Uplink 1', 'problem'],
+      ['4', 'beim letzten Abruf', 'hinweis'],
+      ['1.214', 'von 1.680 · 72 %', 'ok'],
+    ]);
+    expect(d.standorte.map((s) => [s.name, s.zustand, s.geraete, s.hinweis, s.uplink])).toEqual([
+      [
+        'Standort A',
+        'problem',
+        '13 von 16',
+        'Switch 1, Switch 2 +1 nicht erreichbar',
+        '62 % · 10 Gbit/s',
+      ],
+      ['Standort B', 'problem', '18 von 18', '', '93 % · kritisch · 10 Gbit/s'],
+      ['Ohne Standort', 'ok', '6 von 6', '', '–'],
+    ]);
+    expect(d.ports[0]).toMatchObject({ text: '93 % · kritisch', stufe: 'kritisch' });
+    expect(d.fehler).toBe('Fehler: Switch B Port 12 · Switch A Port 3, Port 7 · +1 weitere');
+    expect(d.hinweis).toBeNull();
+  });
+
+  it('ohne Uplink, ohne Fehler, ohne Daten, ohne Hosts, alt; Standorte begrenzt', () => {
+    const ruhig = {
+      ...netz,
+      erreichbar: 40,
+      ohneDaten: 2,
+      standorte: [ort('Standort C', 4, 4, [])],
+      fehler: { anzahl: 0, liste: [] },
+    };
+    const d = netzDaten(nf, mitNetz(ruhig), false, 'Europe/Berlin', jetzt);
+    expect(d.kacheln[0]).toMatchObject({ unter: '2 ohne Daten', zustand: 'unbekannt' });
+    expect(d.kacheln[1]).toMatchObject({ wert: '–', unter: 'kein Uplink-Port' });
+    expect(d.fehler).toBe('Keine Port-Fehler');
+    expect(netzDaten(nf, null, false, 'Europe/Berlin', jetzt).hinweis).toBe(
+      'Noch keine Zahlen von Zabbix.',
+    );
+    expect(
+      netzDaten({ ...nf, gruppen: ['6'] }, mitNetz(netz), false, 'Europe/Berlin', jetzt).hinweis,
+    ).toBe('Noch keine Zahlen von Zabbix.');
+    expect(
+      netzDaten(nf, mitNetz({ ...ruhig, geraete: 0 }), false, 'Europe/Berlin', jetzt).hinweis,
+    ).toBe('Zabbix meldet keine Hosts in den gewählten Gruppen.');
+    expect(
+      netzDaten(
+        nf,
+        mitNetz(netz, new Date(jetzt - 3_600_000).toISOString()),
+        false,
+        'Europe/Berlin',
+        jetzt,
+      ).hinweis,
+    ).toMatch(/Zabbix ist gerade nicht erreichbar/);
+    const viele = {
+      ...netz,
+      standorte: Array.from({ length: 10 }, (_, i) => ort(`Standort ${i}`, 1, 1, [])),
+    };
+    expect(netzDaten(nf, mitNetz(viele), false, 'Europe/Berlin', jetzt)).toMatchObject({
+      weitere: 4,
+    });
+    expect(netzDaten(nf, mitNetz(viele), true, 'Europe/Berlin', jetzt)).toMatchObject({
+      weitere: 2,
+    });
   });
 });

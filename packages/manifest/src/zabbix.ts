@@ -27,8 +27,9 @@ export const ZABBIX_ANSICHTEN = [
   'gruppen',
   'engpaesse',
   'standorte',
+  'netz',
 ] as const;
-/** Most host groups a „Host-Gruppen“ or „Engpässe“ slide can choose (0.119.0). */
+/** Most host groups a „Host-Gruppen“, „Engpässe“ or „Netzwerk“ slide can choose (0.119.0). */
 export const ZABBIX_GRUPPEN_MAX = 20;
 
 /** Limits of a map (0.115.0). */
@@ -269,6 +270,39 @@ export const zabbixEngpaesseSchema = z
   .record(z.string().regex(/^([0-9]{1,20}(,[0-9]{1,20})*)?$/), zabbixEngpassSchema)
   .refine((r) => Object.keys(r).length <= 20, 'zu viele Auswahlen');
 
+/** „Netzwerk“ (0.127.0): devices, uplinks per site, busiest ports; per choice of groups. */
+const netzPort = z.object({
+  geraet: kurz(120),
+  port: kurz(120),
+  prozent: z.number().min(0).max(100),
+});
+export const zabbixNetzSchema = z.object({
+  geraete: anzahl,
+  erreichbar: anzahl,
+  ohneDaten: anzahl,
+  unten: z.array(z.object({ name: kurz(120), standort: kurz(60).nullable() })).max(30),
+  standorte: z
+    .array(
+      z.object({
+        name: kurz(60).nullable(),
+        geraete: anzahl,
+        erreichbar: anzahl,
+        unten: z.array(kurz(120)).max(3),
+        uplink: netzPort.extend({ speed: z.number().min(0) }).nullable(),
+      }),
+    )
+    .max(30),
+  ports: z.array(netzPort).max(5),
+  fehler: z.object({
+    anzahl,
+    liste: z.array(z.object({ geraet: kurz(120), port: kurz(120) })).max(10),
+  }),
+  betrieb: z.object({ oben: anzahl, gesamt: anzahl }),
+});
+export const zabbixNetzeSchema = z
+  .record(z.string().regex(/^([0-9]{1,20}(,[0-9]{1,20})*)?$/), zabbixNetzSchema)
+  .refine((r) => Object.keys(r).length <= 20, 'zu viele Auswahlen');
+
 /** What the worker last fetched from Zabbix. */
 export const zabbixStandSchema = z.object({
   version: z.string().max(20),
@@ -295,6 +329,8 @@ export const zabbixStandSchema = z.object({
   engpaesse: zabbixEngpaesseSchema.optional(),
   /** Only for sources with a „Standort-Verbindungen“ slide (0.120.0). */
   standorte: z.lazy(() => zabbixStandorteSchema).optional(),
+  /** Only for sources with a „Netzwerk“ slide (0.127.0). */
+  netz: zabbixNetzeSchema.optional(),
 });
 
 /** History of one item for a period: points [Unix seconds, value]. */
@@ -333,6 +369,7 @@ export type ZabbixFirewalls = z.infer<typeof zabbixFirewallsSchema>;
 export type ZabbixWlan = z.infer<typeof zabbixWlanSchema>;
 export type ZabbixGruppen = z.infer<typeof zabbixGruppenSchema>;
 export type ZabbixEngpass = z.infer<typeof zabbixEngpassSchema>;
+export type ZabbixNetz = z.infer<typeof zabbixNetzSchema>;
 
 /** Key of a choice of groups in `stand.engpaesse`: sorted IDs, '' = all hosts. */
 export function engpassSchluessel(gruppen: readonly string[] | undefined): string {

@@ -1057,3 +1057,235 @@ async function verlaufErgaenzen(
     };
   });
 }
+
+// ---------- Netzwerk-Infrastruktur (0.127.0) ----------
+
+/** Port items of the standard interface templates (generic SNMP, switches, firewalls). */
+export const PORT_SCHLUESSEL = {
+  fehlerEin: 'net.if.in.errors[',
+  fehlerAus: 'net.if.out.errors[',
+  ein: 'net.if.in[',
+  aus: 'net.if.out[',
+  speed: 'net.if.speed[',
+  status: 'net.if.status[',
+} as const;
+/** Reachability: ICMP ping (1 = up) and SNMP availability (1 = available, 0 = not). */
+export const ERREICHBAR_SCHLUESSEL = ['icmpping', 'zabbix[host,snmp,available]'] as const;
+/** A port is an uplink when its description (ifAlias, tag „description“) starts with this. */
+export const UPLINK_PRAEFIX = 'uplink';
+export const NETZ_MAX = { hosts: 2000, standorte: 30, unten: 30, ports: 5, fehler: 10 } as const;
+
+export interface NetzPort {
+  geraet: string;
+  port: string;
+  prozent: number;
+}
+
+export interface NetzStandort {
+  /** Host tag „standort“; null = without. */
+  name: string | null;
+  geraete: number;
+  erreichbar: number;
+  /** Devices not reachable (up to 3 names). */
+  unten: string[];
+  /** Highest uplink of the site, with its speed (bit/s); null = no uplink port with values. */
+  uplink: (NetzPort & { speed: number }) | null;
+}
+
+export interface NetzStand {
+  geraete: number;
+  erreichbar: number;
+  ohneDaten: number;
+  unten: { name: string; standort: string | null }[];
+  standorte: NetzStandort[];
+  /** The ports with the highest use (higher direction to speed). */
+  ports: NetzPort[];
+  /** Ports with errors in the last value (in or out). */
+  fehler: { anzahl: number; liste: { geraet: string; port: string }[] };
+  /** Ports with a state: up of all. */
+  betrieb: { oben: number; gesamt: number };
+}
+
+export interface NetzHost {
+  hostid: string;
+  name: string;
+  standort: string | null;
+}
+
+/** Port of an item: SNMP index after the column name, or the whole bracket content. */
+function portIndex(key: string): string {
+  const innen = index(key);
+  const punkt = innen.indexOf('.');
+  return punkt < 0 ? innen : innen.slice(punkt + 1);
+}
+
+function portArt(key: string): keyof typeof PORT_SCHLUESSEL | null {
+  for (const [art, p] of Object.entries(PORT_SCHLUESSEL)) {
+    if (key.startsWith(p)) return art as keyof typeof PORT_SCHLUESSEL;
+  }
+  return null;
+}
+
+/** The network view of some hosts: reachability, ports, uplinks per site, errors. */
+export function netzBauen(hosts: NetzHost[], items: NetzItem[]): NetzStand {
+  const host = new Map(hosts.map((h) => [h.hostid, h]));
+  // reachability per host: any 0 = not reachable, otherwise any 1 = reachable, else unknown
+  const erreichbar = new Map<string, boolean | null>(hosts.map((h) => [h.hostid, null]));
+  interface Port {
+    geraet: string;
+    standort: string | null;
+    name: string;
+    beschreibung: string;
+    ein: number | null;
+    aus: number | null;
+    speed: number | null;
+    status: number | null;
+    fehler: number;
+  }
+  const ports = new Map<string, Port>();
+  for (const i of items) {
+    const h = host.get(i.hostid);
+    if (!h) continue;
+    if ((ERREICHBAR_SCHLUESSEL as readonly string[]).includes(i.key)) {
+      if (i.wert === null) continue;
+      // 0 = not reachable wins; 1 = reachable; other values (2 = unknown) say nothing
+      if (i.wert === 0) erreichbar.set(i.hostid, false);
+      else if (i.wert === 1 && erreichbar.get(i.hostid) !== false) erreichbar.set(i.hostid, true);
+      continue;
+    }
+    const art = portArt(i.key);
+    if (!art) continue;
+    const id = `${i.hostid}|${portIndex(i.key)}`;
+    let p = ports.get(id);
+    if (!p) {
+      p = {
+        geraet: h.name,
+        standort: h.standort,
+        name: '',
+        beschreibung: '',
+        ein: null,
+        aus: null,
+        speed: null,
+        status: null,
+        fehler: 0,
+      };
+      ports.set(id, p);
+    }
+    p.name ||= i.tags.interface ?? '';
+    p.beschreibung ||= i.tags.description ?? '';
+    if (art === 'fehlerEin' || art === 'fehlerAus') p.fehler += Math.max(0, i.wert ?? 0);
+    else p[art] = i.wert;
+  }
+  const portName = (p: Port) => p.beschreibung || p.name || '?';
+  const auslastung = (p: Port) =>
+    p.speed && p.speed > 0 && (p.ein !== null || p.aus !== null)
+      ? Math.min(100, Math.max(0, (Math.max(p.ein ?? 0, p.aus ?? 0) / p.speed) * 100))
+      : null;
+  const liste = [...ports.values()];
+
+  const nachOrt = new Map<string | null, NetzStandort>();
+  for (const h of hosts) {
+    const s = nachOrt.get(h.standort) ?? {
+      name: h.standort,
+      geraete: 0,
+      erreichbar: 0,
+      unten: [],
+      uplink: null,
+    };
+    s.geraete++;
+    const e = erreichbar.get(h.hostid);
+    if (e !== false) s.erreichbar++;
+    else if (s.unten.length < 3) s.unten.push(h.name);
+    nachOrt.set(h.standort, s);
+  }
+  for (const p of liste) {
+    if (!p.beschreibung.toLowerCase().startsWith(UPLINK_PRAEFIX)) continue;
+    const a = auslastung(p);
+    const s = nachOrt.get(p.standort);
+    if (a === null || !s) continue;
+    if (!s.uplink || a > s.uplink.prozent) {
+      s.uplink = { geraet: p.geraet, port: portName(p), prozent: a, speed: p.speed! };
+    }
+  }
+  const standorte = [...nachOrt.values()]
+    .sort(
+      (a, b) =>
+        Number(b.erreichbar < b.geraete) - Number(a.erreichbar < a.geraete) ||
+        (a.name === null ? 1 : 0) - (b.name === null ? 1 : 0) ||
+        (a.name ?? '').localeCompare(b.name ?? '', 'de'),
+    )
+    .slice(0, NETZ_MAX.standorte);
+
+  const werte = hosts.map((h) => erreichbar.get(h.hostid));
+  const mitFehlern = liste.filter((p) => p.fehler > 0).sort((a, b) => b.fehler - a.fehler);
+  const mitStatus = liste.filter((p) => p.status !== null);
+  return {
+    geraete: hosts.length,
+    erreichbar: werte.filter((e) => e !== false).length,
+    ohneDaten: werte.filter((e) => e === null || e === undefined).length,
+    unten: hosts
+      .filter((h) => erreichbar.get(h.hostid) === false)
+      .slice(0, NETZ_MAX.unten)
+      .map((h) => ({ name: h.name, standort: h.standort })),
+    standorte,
+    ports: liste
+      .flatMap((p) => {
+        const a = auslastung(p);
+        return a === null ? [] : [{ geraet: p.geraet, port: portName(p), prozent: a }];
+      })
+      .sort((a, b) => b.prozent - a.prozent)
+      .slice(0, NETZ_MAX.ports),
+    fehler: {
+      anzahl: mitFehlern.length,
+      liste: mitFehlern
+        .slice(0, NETZ_MAX.fehler)
+        .map((p) => ({ geraet: p.geraet, port: portName(p) })),
+    },
+    betrieb: { oben: mitStatus.filter((p) => p.status === 1).length, gesamt: mitStatus.length },
+  };
+}
+
+/** Hosts of the chosen groups ('' = all) with their site, then their reachability and ports. */
+export async function netzHolen(
+  z: ZabbixZugang,
+  gruppen: readonly string[],
+  o: { holer?: Holer; jetzt?: number } = {},
+): Promise<NetzStand> {
+  const roh = await rufen<
+    { hostid?: string; name?: string; tags?: { tag?: string; value?: string }[] }[]
+  >(
+    z,
+    'host.get',
+    {
+      output: ['hostid', 'name'],
+      selectTags: ['tag', 'value'],
+      monitored_hosts: true,
+      limit: NETZ_MAX.hosts,
+      ...(gruppen.length ? { groupids: [...gruppen] } : {}),
+    },
+    { holer: o.holer },
+  );
+  const hosts: NetzHost[] = (Array.isArray(roh) ? roh : []).flatMap((h) => {
+    const hostid = String(h.hostid ?? '');
+    if (!/^[0-9]{1,20}$/.test(hostid)) return [];
+    const t = (h.tags ?? []).find((x) => text(x.tag, 40).toLowerCase() === STANDORT_TAG);
+    return [
+      {
+        hostid,
+        name: text(h.name, 120) || hostid,
+        standort: t ? text(t.value, 60) || null : null,
+      },
+    ];
+  });
+  if (hosts.length === 0) return netzBauen([], []);
+  const hostids = hosts.map((h) => h.hostid);
+  const [erreichbar, ports] = await Promise.all([
+    itemsHolen(z, [...ERREICHBAR_SCHLUESSEL], { holer: o.holer, jetzt: o.jetzt, hostids }),
+    itemsHolen(z, Object.values(PORT_SCHLUESSEL), { holer: o.holer, jetzt: o.jetzt, hostids }),
+  ]);
+  // ping and availability by exact key (the search is by prefix)
+  const genau = erreichbar.filter((i) =>
+    (ERREICHBAR_SCHLUESSEL as readonly string[]).includes(i.key),
+  );
+  return netzBauen(hosts, [...genau, ...ports]);
+}

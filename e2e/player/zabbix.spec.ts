@@ -851,3 +851,90 @@ test.describe('Zabbix-Standorte', () => {
     await page.screenshot({ path: `test-results/zabbix-standorte-karten-${ausrichtung}.png` });
   });
 });
+
+test.describe('Zabbix-Netzwerk (0.127.0)', () => {
+  let ausrichtung: Ausrichtung;
+  test.beforeEach(({ page: _page }, info) => {
+    ausrichtung = info.project.name as Ausrichtung;
+  });
+  test(`Kacheln, Uplink je Standort, Ports und Fehler; nichts ragt heraus`, async ({ page }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [{ ...folie, ansicht: 'netz', gruppen: ['5'] }];
+    const d = live(um('09:59'));
+    const port = (geraet: string, p: string, prozent: number) => ({ geraet, port: p, prozent });
+    d.quellen[QUELLE]!.stand!.netz = {
+      '5': {
+        geraete: 40,
+        erreichbar: 39,
+        ohneDaten: 0,
+        unten: [{ name: 'Switch A 2.OG', standort: 'Standort A' }],
+        standorte: [
+          {
+            name: 'Standort A',
+            geraete: 16,
+            erreichbar: 15,
+            unten: ['Switch A 2.OG'],
+            uplink: { ...port('Core-Switch A', 'Uplink 1', 62), speed: 1e10 },
+          },
+          {
+            name: 'Standort B',
+            geraete: 18,
+            erreichbar: 18,
+            unten: [],
+            uplink: { ...port('Core-Switch B', 'Uplink 1', 83), speed: 1e10 },
+          },
+          { name: 'Standort C', geraete: 6, erreichbar: 6, unten: [], uplink: null },
+        ],
+        ports: [
+          port('Core-Switch B', 'Uplink 1', 83),
+          port('Switch B 1.OG', 'Port 48', 74),
+          port('Core-Switch A', 'Uplink 1', 62),
+          port('Switch A EG', 'Port 24', 41),
+          port('Switch C', 'Uplink WAN', 12),
+        ],
+        fehler: {
+          anzahl: 3,
+          liste: [
+            { geraet: 'Switch B 1.OG', port: 'Port 12' },
+            { geraet: 'Switch A EG', port: 'Port 3' },
+            { geraet: 'Switch A EG', port: 'Port 7' },
+          ],
+        },
+        betrieb: { oben: 1214, gesamt: 1680 },
+      },
+    };
+    await page.route('**/api/live', (route) => route.fulfill({ json: d }));
+    z.manifest = m;
+    await page.clock.install({ time: um('10:00') });
+    await page.goto('/');
+    const s = page.getByTestId('zabbix-netz');
+    await expect(s.getByRole('heading', { name: 'Netzwerk', level: 2 })).toBeVisible();
+    const k = page.getByTestId('netz-kachel');
+    await expect(k).toHaveCount(4);
+    await expect(k.nth(0)).toContainText('39 von 40');
+    await expect(k.nth(0)).toContainText('1 Gerät nicht erreichbar');
+    await expect(k.nth(1)).toContainText('83 %');
+    await expect(k.nth(1)).toContainText('Core-Switch B · Uplink 1');
+    await expect(k.nth(3)).toContainText('von 1.680 · 72 %');
+    const r = page.getByTestId('netz-standort');
+    await expect(r).toHaveCount(3);
+    await expect(r.nth(0)).toContainText('Switch A 2.OG nicht erreichbar');
+    await expect(r.nth(1)).toContainText('83 % · hoch · 10 Gbit/s');
+    await expect(r.nth(2)).toContainText('–');
+    await expect(page.getByTestId('netz-port')).toHaveCount(5);
+    await expect(page.getByTestId('netz-fehler')).toHaveText(
+      'Fehler: Switch B 1.OG Port 12 · Switch A EG Port 3, Port 7',
+    );
+    const v = page.viewportSize()!;
+    for (const e of [...(await r.all()), ...(await page.getByTestId('netz-port').all())]) {
+      const b = (await e.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(v.width);
+      expect(b.y + b.height).toBeLessThanOrEqual(v.height);
+    }
+    const leg = (await s.locator('.legende').boundingBox())!;
+    expect(leg.y + leg.height).toBeLessThanOrEqual(v.height);
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/zabbix-netz-${ausrichtung}.png` });
+  });
+});
