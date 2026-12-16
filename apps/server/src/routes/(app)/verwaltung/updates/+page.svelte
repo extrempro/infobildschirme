@@ -13,7 +13,7 @@
   import { lage } from '#lib/lage.ts';
   import Bestaetigen from '#lib/components/Bestaetigen.svelte';
   import StatusChip from '#lib/components/StatusChip.svelte';
-  import { datumZeit } from '#lib/format.ts';
+  import { datum, datumZeit } from '#lib/format.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import {
     fortschrittText,
@@ -388,6 +388,15 @@
 
 {#if form && 'fehler' in form && form.fehler}
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{form.fehler}</span></div>
+{/if}
+
+{#if data.eingerichtet && data.secureBoot}
+  {@const sb = data.secureBoot}
+  <div class="sg-notice sg-notice--warn abstand" role="status" data-testid="secure-boot-hinweis">
+    <span>
+      {`Das Secure-Boot-Zertifikat von ${sb.version} ${sb.abgelaufen ? 'ist am' : 'läuft am'} ${datum(sb.gueltig_bis)} ${sb.abgelaufen ? 'abgelaufen' : 'ab'}. Die Player starten auch danach weiter. Ob du ein neues brauchst, steht in der Hilfe zu dieser Seite.`}
+    </span>
+  </div>
 {/if}
 
 <section
@@ -774,7 +783,7 @@
         <thead>
           <tr>
             <th scope="col">Version</th>
-            <th scope="col">Prüfsumme</th>
+            <th scope="col">Prüfsumme und Secure Boot</th>
             <th scope="col">Freigabe</th>
             <th scope="col">Bildschirme</th>
             <th scope="col"><span class="vh">Aktion</span></th>
@@ -788,8 +797,22 @@
                 {u.version}
                 <span class="sg-meta block">hochgeladen {datumZeit(u.erstellt_am)}</span>
               </th>
-              <td data-label="Prüfsumme">
+              <td data-label="Prüfsumme und Secure Boot">
                 {#if u.paket_sha256}<Pruefsumme wert={u.paket_sha256} />{:else}–{/if}
+                <span class="sg-meta block" data-testid="secure-boot">
+                  {#if u.secure_boot}
+                    Secure Boot bis {datum(u.secure_boot.gueltig_bis)} · Fingerabdruck
+                    <Pruefsumme wert={u.secure_boot.fingerabdruck} />
+                  {:else}
+                    Secure Boot: kein Zertifikat im Paket
+                  {/if}
+                </span>
+                {#if u.secure_boot_anders_als}
+                  <span class="warnung block">
+                    Anderes Zertifikat als {u.secure_boot_anders_als} – Geräte mit dem alten Eintrag starten
+                    diese Version nicht.
+                  </span>
+                {/if}
               </td>
               <td data-label="Freigabe">
                 {u.ring === null ? 'nicht freigegeben' : `bis ${RING[u.ring]}`}

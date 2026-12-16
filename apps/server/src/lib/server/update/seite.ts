@@ -4,6 +4,7 @@ import type { PoolClient } from 'pg';
 import { writeAudit } from '../audit.ts';
 import { sendBefehl } from '../bildschirme.ts';
 import { updateErneut, updateJetzt } from '../flotte.ts';
+import type { SecureBootZertifikat } from './paket.ts';
 import { RINGE, versionVergleich, zielFuer, type Freigabe, type Ring } from './verteilen.ts';
 
 type Handelnd = { id: string; anzeigename: string };
@@ -43,6 +44,51 @@ export interface UpdateZeile {
   staende: Record<string, number>;
   /** May be deleted: not released, on no screen running, loading or installing. */
   loeschbar: boolean;
+  /** Secure Boot certificate from the package (0.126.0); null = none or built before. */
+  secure_boot: SecureBootZertifikat | null;
+  /** Next older version with a certificate, if that certificate is another one. */
+  secure_boot_anders_als: string | null;
+}
+
+/** Remind a year before the Secure Boot certificate of the newest update ends (0.126.0). */
+export const SECURE_BOOT_ERINNERUNG_TAGE = 365;
+
+export interface SecureBootHinweis {
+  version: string;
+  gueltig_bis: string;
+  abgelaufen: boolean;
+}
+
+/**
+ * Hint for the page: the newest update (sorted newest first) that came with a certificate, if
+ * that certificate ends within a year or has ended. Players still start afterwards.
+ */
+export function secureBootHinweis(
+  updates: readonly { version: string; secure_boot: SecureBootZertifikat | null }[],
+  jetzt = new Date(),
+): SecureBootHinweis | null {
+  const neueste = updates.find((u) => u.secure_boot);
+  if (!neueste?.secure_boot) return null;
+  const bis = Date.parse(neueste.secure_boot.gueltig_bis);
+  if (bis - jetzt.getTime() > SECURE_BOOT_ERINNERUNG_TAGE * 86_400_000) return null;
+  return {
+    version: neueste.version,
+    gueltig_bis: neueste.secure_boot.gueltig_bis,
+    abgelaufen: bis <= jetzt.getTime(),
+  };
+}
+
+/** Per update (sorted newest first): the next older version signed with another certificate. */
+export function secureBootWechsel(
+  updates: readonly { version: string; secure_boot: SecureBootZertifikat | null }[],
+): (string | null)[] {
+  return updates.map((u, i) => {
+    if (!u.secure_boot) return null;
+    const aelter = updates.slice(i + 1).find((a) => a.secure_boot);
+    return aelter && aelter.secure_boot!.fingerabdruck !== u.secure_boot.fingerabdruck
+      ? aelter.version
+      : null;
+  });
 }
 
 /** States in which a screen still needs the files of an update. */
@@ -73,6 +119,7 @@ export interface UpdatesSeite {
   pruefungen: PruefungZeile[];
   updates: UpdateZeile[];
   bildschirme: BildschirmStand[];
+  secureBoot: SecureBootHinweis | null;
 }
 
 /** Agent version from „infobildschirme-agent/0.12.0“. */
@@ -125,8 +172,9 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
     freigegeben_am: Date | null;
     erstellt_am: Date;
     paket_sha256: string | null;
+    secure_boot: SecureBootZertifikat | null;
   }>(
-    `SELECT u.version, u.ring, u.freigegeben_am, u.erstellt_am,
+    `SELECT u.version, u.ring, u.freigegeben_am, u.erstellt_am, u.secure_boot,
             (SELECT p.sha256 FROM update_pruefungen p
               WHERE p.version = u.version AND p.status = 'ok'
               ORDER BY p.erstellt_am DESC LIMIT 1) AS paket_sha256
@@ -154,30 +202,37 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
     jetzt: updateJetzt(aktiv, agentVersion(b.player_version), b.update_version, b.zustand),
     erneut: updateErneut(aktiv, agentVersion(b.player_version), b.update_version, b.zustand),
   }));
+  const sortiert = updates.rows.sort((a, b) => versionVergleich(b.version, a.version));
+  const wechsel = secureBootWechsel(sortiert);
   return {
     pruefungen: pruefungen.rows,
-    updates: updates.rows
-      .sort((a, b) => versionVergleich(b.version, a.version))
-      .map((u) => {
-        const warnungen: Partial<Record<Ring, string>> = {};
-        for (const r of RINGE) {
-          const w = freigabeWarnung(u, r, bildschirme, jetzt);
-          if (w) warnungen[r] = w;
-        }
-        const staende: Record<string, number> = {};
-        for (const b of bildschirme) {
-          const z =
-            b.player_version === u.version
-              ? 'aktuell'
-              : b.update_version === u.version
-                ? b.zustand
-                : null;
-          if (z) staende[z] = (staende[z] ?? 0) + 1;
-        }
-        const loeschbar = u.ring === null && !IN_GEBRAUCH.some((z) => staende[z]);
-        return { ...u, warnungen, staende, loeschbar };
-      }),
+    updates: sortiert.map((u, i) => {
+      const warnungen: Partial<Record<Ring, string>> = {};
+      for (const r of RINGE) {
+        const w = freigabeWarnung(u, r, bildschirme, jetzt);
+        if (w) warnungen[r] = w;
+      }
+      const staende: Record<string, number> = {};
+      for (const b of bildschirme) {
+        const z =
+          b.player_version === u.version
+            ? 'aktuell'
+            : b.update_version === u.version
+              ? b.zustand
+              : null;
+        if (z) staende[z] = (staende[z] ?? 0) + 1;
+      }
+      const loeschbar = u.ring === null && !IN_GEBRAUCH.some((z) => staende[z]);
+      return {
+        ...u,
+        warnungen,
+        staende,
+        loeschbar,
+        secure_boot_anders_als: wechsel[i] ?? null,
+      };
+    }),
     bildschirme,
+    secureBoot: secureBootHinweis(sortiert, jetzt),
   };
 }
 

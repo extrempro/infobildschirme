@@ -90,3 +90,18 @@ describe('tar-Paket', () => {
     });
   }
 });
+
+describe('tar-Paket mit optionaler Datei (0.126.0)', () => {
+  const mit = new Map([...ERLAUBT, ['secure-boot.pem', 100]]);
+  const optional = new Set(['secure-boot.pem']);
+  it('optionale Datei darf fehlen, wird sonst ausgepackt', async () => {
+    await tarAuspacken(packen(gut), neu(), mit, optional);
+    const ziel = neu();
+    await tarAuspacken(packen({ ...gut, 'secure-boot.pem': 'pem' }), ziel, mit, optional);
+    expect(readFileSync(join(ziel, 'secure-boot.pem'), 'utf8')).toBe('pem');
+    await expect(tarAuspacken(packen(gut), neu(), mit)).rejects.toThrow(/secure-boot.pem“ fehlt/);
+    await expect(
+      tarAuspacken(packen({ ...gut, 'secure-boot.pem': 'p'.repeat(101) }), neu(), mit, optional),
+    ).rejects.toThrow(/zu groß/);
+  });
+});

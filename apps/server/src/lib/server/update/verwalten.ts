@@ -7,7 +7,13 @@ import type { Pool } from 'pg';
 import { writeAudit } from '../audit.ts';
 import { dateiPfad } from '../medien/ablage.ts';
 import type { Signierer } from '../manifest/signatur.ts';
-import { PaketFehler, paketPruefen, updateSignieren, type UpdateInhalt } from './paket.ts';
+import {
+  PaketFehler,
+  paketPruefen,
+  secureBootLesen,
+  updateSignieren,
+  type UpdateInhalt,
+} from './paket.ts';
 import { RINGE, type Ring } from './verteilen.ts';
 
 const AKTEUR = { id: null, anzeigename: 'IT (Kommandozeile)' };
@@ -48,16 +54,17 @@ export async function paketHochladen(
   signierer: Signierer,
 ): Promise<UpdateInhalt> {
   const { inhalt, text } = await paketPruefen(ordner);
+  const secureBoot = await secureBootLesen(ordner);
   const vorhanden = await pool.query('SELECT 1 FROM image_updates WHERE version = $1', [
     inhalt.version,
   ]);
   if (vorhanden.rowCount) throw new PaketFehler(`Update ${inhalt.version} gibt es schon`);
   await ablegen(medienRoot, join(ordner, inhalt.system.datei), inhalt.system.sha256);
   await ablegen(medienRoot, join(ordner, inhalt.kernel.datei), inhalt.kernel.sha256);
-  await pool.query('INSERT INTO image_updates (version, umschlag) VALUES ($1, $2)', [
-    inhalt.version,
-    updateSignieren(text, signierer),
-  ]);
+  await pool.query(
+    'INSERT INTO image_updates (version, umschlag, secure_boot) VALUES ($1, $2, $3)',
+    [inhalt.version, updateSignieren(text, signierer), secureBoot],
+  );
   await protokoll(pool, 'hochgeladen', inhalt.version, {
     system: inhalt.system.sha256,
     kernel: inhalt.kernel.sha256,

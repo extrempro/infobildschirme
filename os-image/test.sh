@@ -182,6 +182,22 @@ PY2
 test ! -e "$up/paket/update.json" || fehler "Paket darf beim Bau nicht signiert sein"
 [ "$(tar -tf "$up/paket.tar" | tr '\n' ' ')" = "inhalt.json system.raw.zst kernel.efi " ] || fehler "tar-Paket: $(tar -tf "$up/paket.tar")"
 tar -xOf "$up/paket.tar" kernel.efi | cmp -s - "$up/paket/kernel.efi" || fehler "tar-Paket: Kernel anders"
+# Mit Secure-Boot-Zertifikat (0.126.0): secure-boot.pem im Paket, nur das Zertifikat, nicht im
+# signierten Inhalt. Auch aus einer Datei mit Schlüssel kommt nur das Zertifikat mit.
+if command -v openssl > /dev/null; then
+  openssl req -new -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=Test Secure Boot/" \
+    -keyout "$up/sb.pem" -out "$up/sb.crt" 2> /dev/null
+  cat "$up/sb.crt" >> "$up/sb.pem"
+  SB_ZERTIFIKAT="$up/sb.pem" sh "$quelle/update-paket.sh" "$up/player.raw" 1.2.3 "$up/paket" > /dev/null
+  [ "$(tar -tf "$up/paket.tar" | tr '\n' ' ')" = "inhalt.json system.raw.zst kernel.efi secure-boot.pem " ] || fehler "tar-Paket mit Zertifikat: $(tar -tf "$up/paket.tar")"
+  fehlt "$up/paket/secure-boot.pem" "PRIVATE KEY"
+  [ "$(openssl x509 -in "$up/paket/secure-boot.pem" -noout -fingerprint -sha256)" = "$(openssl x509 -in "$up/sb.crt" -noout -fingerprint -sha256)" ] || fehler "secure-boot.pem ist ein anderes Zertifikat"
+  fehlt "$up/paket/inhalt.json" "secure"
+  if SB_ZERTIFIKAT="$up/k.efi" sh "$quelle/update-paket.sh" "$up/player.raw" 1.2.3 "$up/paket" > /dev/null 2>&1; then fehler "Kein Zertifikat angenommen"; fi
+  sh "$quelle/update-paket.sh" "$up/player.raw" 1.2.3 "$up/paket" > /dev/null
+fi
+# shellcheck disable=SC2016 # Text im Skript
+enthaelt "$quelle/build.sh" 'SB_ZERTIFIKAT="$sb_zertifikat" sh ./update-paket.sh'
 # uki-pruefen.sh: genau ein Kernel-Paket in der Startpartition.
 sh "$quelle/uki-pruefen.sh" "$up/player.raw" | grep -q "infobildschirme-player_1.2.3.efi" || fehler "uki-pruefen.sh: Kernel-Paket nicht erkannt"
 # Zwei Kernel-Pakete: nicht eindeutig.
@@ -927,7 +943,10 @@ if command -v openssl > /dev/null; then
   mkdir -p "$sb"
   openssl req -new -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=Test Secure Boot/" \
     -keyout "$sb/db.key" -out "$sb/db.crt" 2> /dev/null
-  sh "$tmp/repo/os-image/build.sh" 1.2.3 --installer > /dev/null
+  sh "$tmp/repo/os-image/build.sh" 1.2.3 --installer > "$tmp/ausgabe-sb" 2> "$tmp/hinweis"
+  # Erinnerung (0.126.0): Ablaufdatum immer, Hinweis unter 12 Monaten (hier 30 Tage).
+  enthaelt "$tmp/ausgabe-sb" "Zertifikat gültig bis"
+  enthaelt "$tmp/hinweis" "in weniger als 12 Monaten ab"
   for aufruf in "$tmp/mkosi-aufruf" "$tmp/mkosi-installer"; do
     enthaelt "$aufruf" "--secure-boot=yes --secure-boot-key=$tmp/repo/os-image/lokal/secureboot/db.key"
     enthaelt "$aufruf" "--secure-boot-certificate=$tmp/repo/os-image/lokal/secureboot/db.crt"

@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.126.0] – 2026-12-16
+
+### Neu
+
+- **Erinnerung an das Secure-Boot-Zertifikat:** Der Bau nennt, bis wann das Zertifikat gilt, und weist ein Jahr vorher darauf hin. Verwaltung › Updates zeigt je Version Ablaufdatum und Fingerabdruck, ein Jahr vor Ablauf einen Hinweis und „Anderes Zertifikat als …“, wenn eine Version mit einem anderen Schlüssel signiert ist.
+
+### Betrieb
+
+- Die Datenbank bekommt beim Start des Servers eine Spalte (Migration `0073_update_secure_boot`).
+- Ablaufdatum und Fingerabdruck erscheinen erst für Update-Pakete, die mit 0.126.0 gebaut sind; ältere Versionen zeigen „Secure Boot: kein Zertifikat im Paket“.
+- Server und Bau-Dienst gemeinsam aktualisieren: Ein Server bis 0.125.x lehnt Pakete mit `secure-boot.pem` als „unerwartete Datei“ ab. Player brauchen kein Update dafür.
+
 ## [0.125.0] – 2026-12-16
 
 ### Neu

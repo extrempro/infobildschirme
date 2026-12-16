@@ -2,7 +2,7 @@
 // package and inhalt.json; the server checks everything and signs the content like a
 // manifest. The player checks the signature against the root CA in its image (agent,
 // package update) and writes the package into its free system partition.
-import { createHash } from 'node:crypto';
+import { createHash, X509Certificate } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -14,6 +14,9 @@ import type { Signierer } from '../manifest/signatur.ts';
 
 export const SYSTEM_DATEI = 'system.raw.zst';
 export const KERNEL_DATEI = 'kernel.efi';
+/** Secure Boot certificate the image was signed with (optional, 0.126.0; not signed content). */
+export const SECURE_BOOT_DATEI = 'secure-boot.pem';
+export const MAX_SECURE_BOOT = 16 * 1024;
 /** Largest system image (partitions have 6 GB); same limit as the agent. */
 export const MAX_SYSTEM = 8 * 1024 ** 3;
 const MAX_KERNEL = 512 * 1024 ** 2;
@@ -128,6 +131,48 @@ export async function paketPruefen(
     inhalt.kernel,
   );
   return { inhalt, text: JSON.stringify(inhalt) };
+}
+
+/** What the admin UI shows of the Secure Boot certificate of an update (0.126.0). */
+export interface SecureBootZertifikat {
+  /** Common name of the subject, if any. */
+  name: string | null;
+  /** End of validity (ISO). */
+  gueltig_bis: string;
+  /** SHA-256 over the certificate (DER), lowercase hex like openssl without colons. */
+  fingerabdruck: string;
+}
+
+/**
+ * Reads secure-boot.pem from a package folder: null without the file (unsigned image or built
+ * before 0.126.0). Only a single certificate is accepted, never a private key.
+ */
+export async function secureBootLesen(ordner: string): Promise<SecureBootZertifikat | null> {
+  const st = await lstat(join(ordner, SECURE_BOOT_DATEI)).catch(() => null);
+  if (!st) return null;
+  if (!st.isFile() || st.size > MAX_SECURE_BOOT) {
+    throw new PaketFehler(`${SECURE_BOOT_DATEI} ist keine gültige Datei`);
+  }
+  const text = await readFile(join(ordner, SECURE_BOOT_DATEI), 'utf8');
+  if (/PRIVATE KEY/.test(text)) {
+    throw new PaketFehler(
+      `${SECURE_BOOT_DATEI} enthält einen Schlüssel – nur das Zertifikat gehört ins Paket`,
+    );
+  }
+  const bloecke = text.match(/-----BEGIN CERTIFICATE-----/g)?.length ?? 0;
+  let z: X509Certificate;
+  try {
+    if (bloecke !== 1) throw new Error('nicht genau ein Zertifikat');
+    z = new X509Certificate(text);
+  } catch {
+    throw new PaketFehler(`${SECURE_BOOT_DATEI} ist kein Zertifikat`);
+  }
+  const cn = /(?:^|\n)CN=([^\n]*)/.exec(z.subject)?.[1]?.trim() ?? null;
+  return {
+    name: cn ? cn.slice(0, 200) : null,
+    gueltig_bis: new Date(z.validTo).toISOString(),
+    fingerabdruck: createHash('sha256').update(z.raw).digest('hex'),
+  };
 }
 
 /** Signed envelope (update.json), same form as the manifest (spec 6.7). */

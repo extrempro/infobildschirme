@@ -1116,3 +1116,9 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Verkehr über die Schnittstelle des Tunnels** (abgestimmt): Die Vorlage misst keinen Verkehr je Tunnel. Bei IPsec heißt die Schnittstelle wie Phase 1, also passt der Name oder sein Anfang. Gezählt wird nur eine Seite, weil beide Enden denselben Verkehr sehen.
 - **Karten nur bei wenigen Verbindungen:** Bis 4 passen Karten mit beiden Verläufen auf die Folie; ab 5 wäre es zu klein, dann die Liste. Verfügbarkeit in Prozent entfällt bewusst (abgestimmt): die Kästchen zeigen, wann etwas war.
 - **Fehler im Verlauf sind kein Fehler der Folie:** Fehlt das Recht auf Trends oder schlägt die Abfrage fehl, bleibt der Zustand der Tunnel und die Folie zeigt die Liste.
+
+## 2026-12 – Erinnerung an das Secure-Boot-Zertifikat (0.126.0)
+
+- **Erinnern statt verlängern** (abgestimmt): Die Firmware prüft beim Start nur die Signatur, nicht das Ablaufdatum. Ein neues Zertifikat hieße, jedes Gerät vor Ort neu einzutragen – das lässt sich nicht automatisieren, ohne Secure Boot aufzuweichen. Deshalb nur Ablaufdatum und Hinweis ab 12 Monaten, im Bau und in der Verwaltung.
+- **Zertifikat neben dem signierten Inhalt:** Der Agent liest `inhalt.json` mit `DisallowUnknownFields`; ein neues Feld dort würde Updates auf Playern bis 0.125 scheitern lassen. `secure-boot.pem` liegt deshalb als eigene, optionale Datei im Paket und dient nur der Anzeige.
+- **Fingerabdruck je Version:** Ein Update, das mit einem anderen Schlüssel signiert ist, startet auf Geräten mit dem alten Eintrag nicht. Die Seite meldet den Wechsel gegenüber der Version davor; eine Sperre gibt es nicht, weil ein geplanter Wechsel (alle Geräte neu eingetragen) möglich bleiben muss.

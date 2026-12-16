@@ -4,8 +4,11 @@
 # Anmelde- und WLAN-Schlüssel. Signiert wird das Paket vom Server (update-cli signieren),
 # erst dann nimmt der Player es an.
 # Aufruf: update-paket.sh <player.raw> <Version> <Zielordner>   (von build.sh --update)
+# SB_ZERTIFIKAT (optional): Secure-Boot-Zertifikat, mit dem das Image signiert ist. Es kommt als
+# secure-boot.pem ins Paket (nur das Zertifikat), damit die Verwaltung Ablaufdatum und
+# Fingerabdruck zeigt (0.126.0). Nicht Teil des signierten Inhalts: ältere Player kennen es nicht.
 # Ergebnis: <Zielordner>/ und <Zielordner>.tar (dasselbe als eine Datei zum Hochladen).
-# Braucht python3, zstd, mtools (mdir, mcopy), sha256sum.
+# Braucht python3, zstd, mtools (mdir, mcopy), sha256sum; mit SB_ZERTIFIKAT auch openssl.
 set -eu
 if [ $# -ne 3 ]; then
   echo "Aufruf: $0 <player.raw> <Version> <Zielordner>" >&2
@@ -52,6 +55,16 @@ printf '{"art":"infobildschirme-update","version":"%s","system":{"datei":"system
   "$(sha "$ziel/kernel.efi")" "$(groesse "$ziel/kernel.efi")" > "$ziel/inhalt.json"
 # Eine Datei zum Hochladen in der Verwaltung (Verwaltung › Updates); die Prüfsumme zeigt die
 # Verwaltung zum Abgleich an.
-tar -C "$ziel" --owner=0 --group=0 --numeric-owner -cf "$ziel.tar" inhalt.json system.raw.zst kernel.efi
+dateien="inhalt.json system.raw.zst kernel.efi"
+if [ -n "${SB_ZERTIFIKAT:-}" ]; then
+  # Neu ausgegeben: nur das Zertifikat, nie ein Schlüssel aus derselben Datei.
+  openssl x509 -in "$SB_ZERTIFIKAT" -out "$ziel/secure-boot.pem" || {
+    echo "Fehler: $SB_ZERTIFIKAT ist kein Zertifikat." >&2
+    exit 1
+  }
+  dateien="$dateien secure-boot.pem"
+fi
+# shellcheck disable=SC2086 # Dateinamen ohne Leerzeichen
+tar -C "$ziel" --owner=0 --group=0 --numeric-owner -cf "$ziel.tar" $dateien
 echo "Fertig: Update-Paket $ziel.tar (zum Hochladen) und Ordner $ziel"
 echo "SHA-256 des Pakets: $(sha256sum "$ziel.tar" | cut -d' ' -f1)"

@@ -77,6 +77,7 @@ rm -rf "$staging/secureboot"
 sb_key="lokal/secureboot/db.key"
 sb_crt="lokal/secureboot/db.crt"
 mkosi_sb=""
+sb_zertifikat=""
 if [ -e "$sb_key" ] || [ -e "$sb_crt" ]; then
   if [ ! -f "$sb_key" ] || [ ! -f "$sb_crt" ]; then
     echo "Fehler: Secure Boot braucht beide Dateien, lokal/secureboot/db.key und db.crt (siehe README.md)." >&2
@@ -107,7 +108,14 @@ if [ -e "$sb_key" ] || [ -e "$sb_crt" ]; then
   # und db aus diesem Zertifikat auf die Startpartition (loader/keys/auto); steht die Firmware
   # im Setup-Modus, trägt systemd-boot sie beim Start ein (secure-boot-enroll in loader.conf).
   mkosi_sb="--secure-boot=yes --secure-boot-key=$PWD/$sb_key --secure-boot-certificate=$PWD/$sb_crt --secure-boot-auto-enroll=yes"
-  echo "Secure Boot: Image und Stick werden signiert."
+  sb_zertifikat="$PWD/$sb_crt"
+  sb_bis="$(openssl x509 -in "$sb_crt" -noout -enddate | cut -d= -f2)"
+  echo "Secure Boot: Image und Stick werden signiert (Zertifikat gültig bis $sb_bis)."
+  # Erinnerung (0.126.0): Die Firmware prüft das Ablaufdatum nicht, die Player starten auch
+  # danach. Rechtzeitig entscheiden, ob ein neues Zertifikat kommt (README, „Secure Boot“).
+  if ! openssl x509 -in "$sb_crt" -noout -checkend 31536000 > /dev/null; then
+    echo "Hinweis: Das Secure-Boot-Zertifikat läuft in weniger als 12 Monaten ab ($sb_bis). Die Player starten auch danach; siehe README.md, Abschnitt Zertifikat läuft ab." >&2
+  fi
 else
   echo "Hinweis: ohne lokal/secureboot/db.key und db.crt ist das Image nicht signiert (Secure Boot am Gerät aus lassen)." >&2
 fi
@@ -330,7 +338,7 @@ echo "Fertig: os-image/$ziel – auf den Datenträger schreiben, siehe README.md
 
 # Update-Paket (optional): Systempartition und Kernel-Paket dieser Version, unsigniert.
 if [ "$update" = 1 ]; then
-  sh ./update-paket.sh "$ziel" "$version" "infobildschirme-update_${version}"
+  SB_ZERTIFIKAT="$sb_zertifikat" sh ./update-paket.sh "$ziel" "$version" "infobildschirme-update_${version}"
 fi
 
 # Installations-Stick (optional): eigenes kleines Image, das das Player-Image gepackt
