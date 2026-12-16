@@ -3,6 +3,8 @@ import type { Live, ZabbixFolie } from '@infobildschirme/manifest';
 import {
   bitText,
   dauerText,
+  firewallsDaten,
+  laufzeitText,
   karteDaten,
   statistikDaten,
   wanDaten,
@@ -352,5 +354,105 @@ describe('Zabbix-WAN', () => {
     expect(bitText(2.5e7)).toBe('25 Mbit/s');
     expect(bitText(8e5)).toBe('800 kbit/s');
     expect(bitText(12)).toBe('12 bit/s');
+  });
+});
+
+describe('Zabbix-Firewalls', () => {
+  const fws: ZabbixFolie = { ...folie, ansicht: 'firewalls' };
+  const fw = (name: string, o: Record<string, unknown> = {}) => ({
+    name,
+    standort: null,
+    grad: -1,
+    cpu: 23,
+    speicher: 61,
+    platte: 40,
+    sitzungen: 48210,
+    laufzeit: 41 * 86_400,
+    ha: { modus: 'aktiv-passiv', mitglieder: 2, synchron: 2 },
+    ...o,
+  });
+  const mit = (f: unknown, standAm = new Date(jetzt - 60_000).toISOString()): Live => ({
+    abgerufen_am: new Date(jetzt).toISOString(),
+    quellen: {
+      [quelle]: {
+        name: 'Monitoring A',
+        stand: { version: '8.0.0', hosts: 2, probleme: [0, 0, 0, 0, 0, 0], firewalls: f as never },
+        stand_am: standAm,
+        fehler: null,
+      },
+    },
+  });
+
+  it('Karten mit Zustand, Auslastung in Worten, Angaben, Neustart; Probleme zuerst', () => {
+    const d = firewallsDaten(
+      fws,
+      mit([
+        fw('Firewall A', { standort: 'Standort A' }),
+        fw('Firewall B', {
+          grad: 4,
+          cpu: 86,
+          speicher: 92.4,
+          laufzeit: 2 * 3600 + 600,
+          ha: { modus: 'aktiv-passiv', mitglieder: 2, synchron: 1 },
+        }),
+      ]),
+      'Europe/Berlin',
+      jetzt,
+    );
+    expect(d.karten.map((k) => [k.name, k.wort])).toEqual([
+      ['Firewall B', 'Hoch'],
+      ['Firewall A', 'Kein Problem'],
+    ]);
+    expect(d.karten[0]!.werte.map((w) => w.text)).toEqual([
+      '86 % · hoch',
+      '92 % · kritisch',
+      '40 %',
+    ]);
+    expect(d.karten[0]!.angaben).toEqual([
+      'Läuft seit 2 Std. 10 Min.',
+      'HA aktiv-passiv · 1 von 2 nicht synchron',
+      '48.210 Sitzungen',
+    ]);
+    expect(d.karten[0]!.hinweis).toBe('Neu gestartet um 08:49 Uhr');
+    expect(d.karten[1]!.angaben[0]).toBe('Läuft seit 41 Tagen');
+    expect(d.karten[1]!.hinweis).toBeNull();
+    expect(d.zusammenfassung).toBe('2 Firewalls · 1 mit Problemen · 1 HA nicht synchron');
+    expect(d.hinweis).toBeNull();
+  });
+
+  it('ohne Werte, ohne HA, viele Firewalls', () => {
+    const viele = Array.from({ length: 6 }, (_, i) =>
+      fw(`Firewall ${i}`, { cpu: null, ha: null, grad: null, laufzeit: null, sitzungen: null }),
+    );
+    const d = firewallsDaten(fws, mit(viele), 'Europe/Berlin', jetzt);
+    expect(d.karten).toHaveLength(4);
+    expect(d.weitere).toBe(2);
+    expect(d.karten[0]!.wort).toBe('Keine Daten');
+    expect(d.karten[0]!.werte[0]!.text).toBe('keine Daten');
+    expect(d.karten[0]!.angaben).toEqual([]);
+    expect(d.zusammenfassung).toBe('6 Firewalls · keine Probleme');
+  });
+
+  it('Reihenfolge: Probleme, dann ohne Daten, dann ohne Problem', () => {
+    const d = firewallsDaten(
+      fws,
+      mit([fw('A'), fw('B', { grad: null }), fw('C', { grad: 2 })]),
+      'Europe/Berlin',
+      jetzt,
+    );
+    expect(d.karten.map((k) => k.name)).toEqual(['C', 'B', 'A']);
+  });
+
+  it('Hinweise und Laufzeit', () => {
+    expect(firewallsDaten(fws, null, 'Europe/Berlin', jetzt).hinweis).toBe(
+      'Noch keine Zahlen von Zabbix.',
+    );
+    expect(firewallsDaten(fws, mit([]), 'Europe/Berlin', jetzt).hinweis).toBe(
+      'Zabbix meldet keine Firewall mit der Vorlage „FortiGate by SNMP“.',
+    );
+    expect(laufzeitText(300)).toBe('5 Min.');
+    expect(laufzeitText(7200)).toBe('2 Std.');
+    expect(laufzeitText(86_400)).toBe('1 Tag');
+    expect(laufzeitText(1000 * 86_400)).toBe('1.000 Tagen');
   });
 });

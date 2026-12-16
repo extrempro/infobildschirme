@@ -259,4 +259,41 @@ test.describe('Zabbix-Folie', () => {
     await expect(page.getByRole('link', { name: 'Zabbix-WAN: Internet' })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
   });
+
+  test('Firewalls: ohne Auswahl von Werten, Zustand und Werte in der Vorschau', async ({
+    page,
+  }, info) => {
+    await ssoLogin(page, 'it');
+    const quelle = `Monitoring ${info.project.name} ${rand()}`;
+    await quelleAnlegen(page, quelle);
+    const name = `IT-Firewalls ${rand()}`;
+    const playlist = await playlistAnlegen(page, name);
+
+    await vorlageOeffnen(page, 'Zabbix-Firewalls');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Neue Folie: Zabbix-Firewalls' }),
+    ).toBeVisible();
+    await expect(page.getByText('FortiGate by SNMP')).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await page.getByRole('combobox', { name: 'Datenquelle' }).selectOption({ label: quelle });
+    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await toast(page, 'Folie hinzugefügt.');
+    await expect(page.getByRole('link', { name: `Zabbix-Firewalls: ${quelle}` })).toBeVisible();
+
+    const id = playlist.split('/').pop()!;
+    await expect(async () => {
+      const r = await page.request.get(`/vorschau/playlist/${id}/quer/api/live`);
+      const live = (await r.json()) as {
+        quellen: Record<
+          string,
+          { stand: { firewalls?: { standort: string | null; speicher: number | null }[] } | null }
+        >;
+      };
+      expect(Object.values(live.quellen)[0]!.stand?.firewalls?.[0]).toMatchObject({
+        standort: 'Standort A',
+        speicher: 91,
+      });
+    }).toPass({ timeout: 30_000 });
+    await expectNoSeriousA11yViolations(page);
+  });
 });

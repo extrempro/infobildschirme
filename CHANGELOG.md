@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.117.0] – 2026-12-16
+
+### Neu
+
+- **Vorlage „Zabbix-Firewalls“:** je Firewall eine Karte mit dem schwersten offenen Problem, CPU, Speicher und Platte (ab 80 % mit „hoch“, ab 90 % mit „kritisch“), Laufzeit, Hochverfügbarkeit und Sitzungen; „Neu gestartet um … Uhr“ nach einem Neustart. Firewalls mit Problemen stehen vorn. Die Werte kommen aus der Zabbix-Vorlage „FortiGate by SNMP“, ohne dass jemand sie auswählt.
+
+### Betrieb
+
+- Nichts von Hand am Server. **Reihenfolge:** erst die Player auf 0.117.0 bringen, dann Firewall-Folien anlegen – ein älterer Player lehnt ein Manifest mit Firewall-Folie ab und zeigt weiter seinen letzten Stand.
+
 ## [0.116.1] – 2026-12-16
 
 ### Behoben

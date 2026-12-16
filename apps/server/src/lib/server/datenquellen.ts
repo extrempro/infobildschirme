@@ -19,7 +19,7 @@ import {
   type ZabbixZugang,
   type Zeitraum,
 } from './zabbix/api.ts';
-import { wanHolen } from './zabbix/netz.ts';
+import { firewallsHolen, wanHolen } from './zabbix/netz.ts';
 import type { Holer } from './spielplan/holen.ts';
 
 export class DatenquelleFehler extends Error {}
@@ -279,6 +279,12 @@ export async function datenquellenAbrufen(
         ).rows.map((r) => r.ansicht),
       );
       if (ansichten.has('wan')) stand.wan = await wanHolen(zugang, { holer: o.holer });
+      if (ansichten.has('firewalls')) {
+        stand.firewalls = await firewallsHolen(zugang, {
+          holer: o.holer,
+          status: (hosts) => hoststatusHolen(zugang, hosts, o.holer),
+        });
+      }
       // maps need the state of every host on them (one call for the hosts, one for the problems)
       if (ansichten.has('karte')) {
         stand.hoststatus = await hoststatusHolen(

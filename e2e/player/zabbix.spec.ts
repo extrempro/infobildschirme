@@ -367,3 +367,76 @@ test.describe('Zabbix-WAN', () => {
     );
   });
 });
+
+test.describe('Zabbix-Firewalls', () => {
+  let ausrichtung: Ausrichtung;
+  test.beforeEach(({ page: _page }, info) => {
+    ausrichtung = info.project.name as Ausrichtung;
+  });
+
+  const fw = (name: string, o: Record<string, unknown> = {}) => ({
+    name,
+    standort: 'Standort A',
+    grad: -1,
+    cpu: 23,
+    speicher: 61,
+    platte: 40,
+    sitzungen: 48210,
+    laufzeit: 41 * 86_400,
+    ha: { modus: 'aktiv-passiv', mitglieder: 2, synchron: 2 },
+    ...o,
+  });
+
+  test('Zustand als Wort, Auslastung mit Wort ab 80 %, Probleme zuerst, nichts ragt heraus', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [{ ...folie, ansicht: 'firewalls' }];
+    const d = live(um('09:59'));
+    d.quellen[QUELLE]!.stand!.firewalls = [
+      fw('Firewall A'),
+      fw('Firewall B', {
+        standort: 'Standort B',
+        grad: 4,
+        cpu: 86,
+        speicher: 92,
+        laufzeit: 7800,
+        ha: { modus: 'aktiv-passiv', mitglieder: 2, synchron: 1 },
+      }),
+      fw('Firewall C', { grad: null, cpu: null, ha: null }),
+      fw('Firewall D'),
+      fw('Firewall E'),
+    ] as never;
+    await page.route('**/api/live', (route) => route.fulfill({ json: d }));
+    z.manifest = m;
+    await page.clock.install({ time: um('10:00') });
+    await page.goto('/');
+    const s = page.getByTestId('zabbix-firewalls');
+    await expect(s.getByRole('heading', { name: 'Firewalls', level: 2 })).toBeVisible();
+    const k = page.getByTestId('firewall-karte');
+    await expect(k).toHaveCount(4);
+    await expect(k.nth(0)).toContainText('Firewall B · Standort B');
+    await expect(k.nth(0)).toContainText('Hoch');
+    await expect(k.nth(0)).toContainText('86 % · hoch');
+    await expect(k.nth(0)).toContainText('92 % · kritisch');
+    await expect(k.nth(0)).toContainText('HA aktiv-passiv · 1 von 2 nicht synchron');
+    await expect(k.nth(0)).toContainText('Neu gestartet um 07:49 Uhr');
+    // without data right after the problems: it may be down
+    await expect(k.nth(1)).toContainText('Firewall C');
+    await expect(k.nth(1)).toContainText('Keine Daten');
+    await expect(k.nth(2)).toContainText('Kein Problem');
+    await expect(s).toContainText('+1 weitere Firewall');
+    await expect(page.getByTestId('firewalls-zusammenfassung')).toHaveText(
+      '5 Firewalls · 1 mit Problemen · 1 HA nicht synchron',
+    );
+    const v = page.viewportSize()!;
+    for (const e of await k.all()) {
+      const b = (await e.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(v.width);
+      expect(b.y + b.height).toBeLessThanOrEqual(v.height);
+    }
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/zabbix-firewalls-${ausrichtung}.png` });
+  });
+});

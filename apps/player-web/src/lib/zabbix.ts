@@ -477,3 +477,140 @@ export function wanDaten(
     hinweis,
   };
 }
+
+// ---------- „Firewalls“ (0.117.0) ----------
+
+/** From here a value counts as „hoch“ or „kritisch“ (percent). */
+export const FIREWALL_GRENZEN = { hoch: 80, kritisch: 90 } as const;
+/** Firewalls on the slide; problems first, the rest as „+N weitere“. */
+export const FIREWALLS_SICHTBAR = 4;
+
+export type Auslastung = 'normal' | 'hoch' | 'kritisch' | 'unbekannt';
+
+export interface FirewallKarte {
+  name: string;
+  standort: string | null;
+  zustand: 'ok' | 'problem' | 'unbekannt';
+  grad: number | null;
+  wort: string;
+  werte: { name: string; text: string; prozent: number | null; stufe: Auslastung }[];
+  angaben: string[];
+  hinweis: string | null;
+}
+
+export interface FirewallsDaten {
+  titel: string;
+  karten: FirewallKarte[];
+  weitere: number;
+  zusammenfassung: string;
+  stand: string | null;
+  hinweis: string | null;
+}
+
+/** For „Läuft seit …“: „41 Tagen“, „1 Tag“, „2 Std. 10 Min.“, „5 Min.“. */
+export function laufzeitText(s: number): string {
+  const min = Math.floor(s / 60);
+  if (min < 60) return `${min} Min.`;
+  const std = Math.floor(min / 60);
+  if (std < 24) return min % 60 ? `${std} Std. ${min % 60} Min.` : `${std} Std.`;
+  const tage = Math.floor(std / 24);
+  return tage === 1 ? '1 Tag' : `${deZahl(tage)} Tagen`;
+}
+
+function auslastung(name: string, p: number | null): FirewallKarte['werte'][number] {
+  if (p === null) return { name, text: 'keine Daten', prozent: null, stufe: 'unbekannt' };
+  const r = Math.round(p);
+  const stufe: Auslastung =
+    r >= FIREWALL_GRENZEN.kritisch ? 'kritisch' : r >= FIREWALL_GRENZEN.hoch ? 'hoch' : 'normal';
+  return {
+    name,
+    text: stufe === 'normal' ? `${r} %` : `${r} % · ${stufe}`,
+    prozent: r,
+    stufe,
+  };
+}
+
+export function firewallsDaten(
+  folie: ZabbixFolie,
+  live: Live | null,
+  zone: string,
+  jetzt: number,
+): FirewallsDaten {
+  const q = live?.quellen[folie.quelle];
+  const fws = q?.stand?.firewalls;
+  const stand = q?.stand_am ? new Date(q.stand_am) : null;
+  const karten = (fws ?? []).map((f): FirewallKarte => {
+    const angaben: string[] = [];
+    if (f.laufzeit !== null) angaben.push(`Läuft seit ${laufzeitText(f.laufzeit)}`);
+    if (f.ha) {
+      const modus =
+        f.ha.modus === 'einzeln'
+          ? 'Ohne HA'
+          : f.ha.modus === 'aktiv-aktiv'
+            ? 'HA aktiv-aktiv'
+            : f.ha.modus === 'aktiv-passiv'
+              ? 'HA aktiv-passiv'
+              : 'HA';
+      const offen = f.ha.mitglieder - f.ha.synchron;
+      angaben.push(
+        f.ha.modus === 'einzeln' || f.ha.mitglieder === 0
+          ? modus
+          : offen === 0
+            ? `${modus} · synchron`
+            : `${modus} · ${offen} von ${f.ha.mitglieder} nicht synchron`,
+      );
+    }
+    if (f.sitzungen !== null) angaben.push(`${deZahl(f.sitzungen)} Sitzungen`);
+    const neu =
+      f.laufzeit !== null && f.laufzeit < 86_400 && stand
+        ? `Neu gestartet um ${uhrzeit(new Date(stand.getTime() - f.laufzeit * 1000), zone)} Uhr`
+        : null;
+    return {
+      name: f.name,
+      standort: f.standort,
+      zustand: f.grad === null ? 'unbekannt' : f.grad < 0 ? 'ok' : 'problem',
+      grad: f.grad,
+      wort:
+        f.grad === null
+          ? 'Keine Daten'
+          : f.grad < 0
+            ? 'Kein Problem'
+            : ZABBIX_SCHWEREGRADE[f.grad]!,
+      werte: [
+        auslastung('CPU', f.cpu),
+        auslastung('Speicher', f.speicher),
+        auslastung('Platte', f.platte),
+      ],
+      angaben,
+      hinweis: neu,
+    };
+  });
+  // problems first, then firewalls without data (may be down), then the rest
+  const rang = (g: number | null) => (g === null ? -0.5 : g);
+  karten.sort((a, b) => rang(b.grad) - rang(a.grad) || a.name.localeCompare(b.name, 'de'));
+  let hinweis: string | null = null;
+  if (!fws || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
+  else if (fws.length === 0)
+    hinweis = 'Zabbix meldet keine Firewall mit der Vorlage „FortiGate by SNMP“.';
+  else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
+    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+  }
+  const probleme = karten.filter((k) => k.zustand === 'problem').length;
+  const asynchron = (fws ?? []).filter((f) => f.ha && f.ha.mitglieder > f.ha.synchron).length;
+  const teile =
+    fws && fws.length > 0
+      ? [
+          `${fws.length} ${fws.length === 1 ? 'Firewall' : 'Firewalls'}`,
+          probleme === 0 ? 'keine Probleme' : `${probleme} mit Problemen`,
+          ...(asynchron ? [`${asynchron} HA nicht synchron`] : []),
+        ]
+      : [];
+  return {
+    titel: folie.titel ?? 'Firewalls',
+    karten: karten.slice(0, FIREWALLS_SICHTBAR),
+    weitere: Math.max(0, karten.length - FIREWALLS_SICHTBAR),
+    zusammenfassung: teile.join(' · '),
+    stand: stand && fws ? uhrzeit(stand, zone) : null,
+    hinweis,
+  };
+}

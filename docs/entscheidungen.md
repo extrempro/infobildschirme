@@ -1003,6 +1003,12 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Sicherheit:** Ausschalten fragt immer nach und geht nicht, solange ein Notfall läuft; Beenden bleibt immer möglich. Die Datenbank lehnt ein Auslösen ohne Funktion zusätzlich ab (Trigger).
 - **Rolle nicht gesperrt:** Die Rolle „Notfall auslösen“ lässt sich weiter vergeben (Konten, SSO-Gruppen, Einladungen); ohne Funktion wirkt sie nicht. Eine Sperre an drei Stellen hätte mehr Fehlerquellen als Nutzen.
 
+## 2026-12 – Zabbix-Firewalls (0.117.0)
+
+- **Ohne Firmware-Version:** Die SNMP-Vorlage liefert sie nicht; statt einer zweiten Vorlage (HTTP/REST) bleibt die Folie bei SNMP.
+- **Zustand aus den Problemen, nicht aus eigenen Grenzen:** Das Urteil oben auf der Karte ist das schwerste offene Problem in Zabbix – dort sind die Grenzwerte gepflegt. Die Wörter „hoch“ ab 80 % und „kritisch“ ab 90 % an den Balken sind nur Lesehilfe.
+- **Ohne Daten vor den unauffälligen:** Eine Firewall ohne Werte kann ausgefallen sein; sie soll nicht hinter „+n weitere“ verschwinden.
+
 ## 2026-12 – Netz-Folien aus „FortiGate by SNMP“, zuerst WAN (0.116.0)
 
 - **Abgestimmte Auswahl:** Nach Mockups die Folien Internet/WAN, Firewalls, Standort-Verbindungen, WLAN, Engpässe und Host-Gruppen, je eine Etappe. Die Werte kommen fest aus den Schlüsseln der Standard-Vorlage „FortiGate by SNMP“ – niemand wählt einzelne Werte aus.

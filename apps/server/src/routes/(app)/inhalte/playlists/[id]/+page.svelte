@@ -250,6 +250,11 @@
             name: 'Zabbix-WAN',
             href: `/inhalte/playlists/${p.id}/zabbix?ansicht=wan`,
           },
+          {
+            art: 'zabbix-firewalls',
+            name: 'Zabbix-Firewalls',
+            href: `/inhalte/playlists/${p.id}/zabbix?ansicht=firewalls`,
+          },
         ]
       : []),
   ]);

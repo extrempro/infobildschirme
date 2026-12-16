@@ -68,6 +68,13 @@ const zabbix: Holer = async (_url, o) => {
           { tag: 'interface', value: 'wan1' },
         ],
       },
+      {
+        hostid: '10',
+        key_: 'system.cpu.util[fgSysCpuUsage.0]',
+        lastvalue: '23',
+        lastclock: String(Math.floor(Date.now() / 1000) - 30),
+        hosts: [{ hostid: '10', name: 'Router A' }],
+      },
     ]);
   }
   if (q.method === 'host.get' && q.params.selectTags) {
@@ -437,6 +444,38 @@ describe('Datenquellen', () => {
         ],
       },
     ]);
+    await als([a], (c) => removeFolie(c, pl, folie, it_, null));
+  });
+
+  it('Firewalls: Werte und Zustand nur mit Firewall-Folie', async () => {
+    const quelle = await als([a], (c) =>
+      anlegen(c, a, 'zabbix', { ...eingabe, name: 'Firewalls' }, it_, null),
+    );
+    const { id: pl } = await als([a], (c) =>
+      createPlaylist(c, { bereichId: a, name: 'IT-Firewalls', ausrichtung: 'quer' }, it_, null),
+    );
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    expect((await als([a], (c) => getDatenquelle(c, quelle)))!.stand?.firewalls).toBeUndefined();
+
+    const e = { vorlage: 'zabbix' as const, quelle, ansicht: 'firewalls' as const, titel: null };
+    const { id: folie } = await als([a], (c) => addVorlage(c, pl, e, it_, null));
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    const mit = (await als([a], (c) => getDatenquelle(c, quelle)))!;
+    expect(mit.stand?.firewalls).toEqual([
+      {
+        name: 'Router A',
+        standort: 'Standort A',
+        grad: -1,
+        cpu: 23,
+        speicher: null,
+        platte: null,
+        sitzungen: null,
+        laufzeit: null,
+        ha: null,
+      },
+    ]);
+    // the WAN data stays away without a WAN slide
+    expect(mit.stand?.wan).toBeUndefined();
     await als([a], (c) => removeFolie(c, pl, folie, it_, null));
   });
 });
