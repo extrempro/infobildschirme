@@ -3,7 +3,7 @@
 import type { PoolClient } from 'pg';
 import { writeAudit } from '../audit.ts';
 import { sendBefehl } from '../bildschirme.ts';
-import { updateJetzt } from '../flotte.ts';
+import { updateErneut, updateJetzt } from '../flotte.ts';
 import { RINGE, versionVergleich, zielFuer, type Freigabe, type Ring } from './verteilen.ts';
 
 type Handelnd = { id: string; anzeigename: string };
@@ -65,6 +65,8 @@ export interface BildschirmStand {
   seit: string | null;
   /** Version the IT can install at once (waiting or ready, agent knows the command). */
   jetzt: string | null;
+  /** Version the IT can let the device try again (error or rollback reported, 0.122.0). */
+  erneut: string | null;
 }
 
 export interface UpdatesSeite {
@@ -150,6 +152,7 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
     player_version: agentVersion(b.player_version),
     ziel: zielFuer(freigaben, b.ring)?.version ?? null,
     jetzt: updateJetzt(aktiv, agentVersion(b.player_version), b.update_version, b.zustand),
+    erneut: updateErneut(aktiv, agentVersion(b.player_version), b.update_version, b.zustand),
   }));
   return {
     pruefungen: pruefungen.rows,
@@ -346,11 +349,9 @@ export async function pruefungLoeschen(
   });
 }
 
-/**
- * „Update jetzt einspielen“ for one screen (spec 6.6): only if a released update waits for the
- * night window or is ready and the agent knows the command. Returns the version and the name.
- */
-export async function updateJetztSenden(
+/** Sends an update command to one screen if its state allows it; returns version and name. */
+async function updateBefehlSenden(
+  art: 'update_jetzt' | 'update_erneut',
   c: PoolClient,
   bildschirmId: string,
   von: Handelnd,
@@ -375,12 +376,41 @@ export async function updateJetztSenden(
   );
   const b = rows[0];
   if (!b) throw new UpdateFehler('Diesen Bildschirm gibt es nicht.');
-  const version = updateJetzt(b.aktiv, agentVersion(b.version), b.update_version, b.zustand);
+  const pruefen = art === 'update_jetzt' ? updateJetzt : updateErneut;
+  const version = pruefen(b.aktiv, agentVersion(b.version), b.update_version, b.zustand);
   if (!version) {
     throw new UpdateFehler(
-      `Für ${b.name} wartet gerade kein Update, das sich jetzt einspielen lässt.`,
+      art === 'update_jetzt'
+        ? `Für ${b.name} wartet gerade kein Update, das sich jetzt einspielen lässt.`
+        : `${b.name} meldet gerade keinen Fehler mit einem Update, der sich erneut versuchen lässt.`,
     );
   }
-  await sendBefehl(c, b, 'update_jetzt', von, ip);
+  await sendBefehl(c, b, art, von, ip);
   return { version, name: b.name };
+}
+
+/**
+ * „Update jetzt einspielen“ for one screen (spec 6.6): only if a released update waits for the
+ * night window or is ready and the agent knows the command. Returns the version and the name.
+ */
+export function updateJetztSenden(
+  c: PoolClient,
+  bildschirmId: string,
+  von: Handelnd,
+  ip: string | null,
+): Promise<{ version: string; name: string }> {
+  return updateBefehlSenden('update_jetzt', c, bildschirmId, von, ip);
+}
+
+/**
+ * „Update erneut versuchen“ for one screen (0.122.0): the device forgets the error or the
+ * rollback of this version and tries it again in the next window.
+ */
+export function updateErneutSenden(
+  c: PoolClient,
+  bildschirmId: string,
+  von: Handelnd,
+  ip: string | null,
+): Promise<{ version: string; name: string }> {
+  return updateBefehlSenden('update_erneut', c, bildschirmId, von, ip);
 }

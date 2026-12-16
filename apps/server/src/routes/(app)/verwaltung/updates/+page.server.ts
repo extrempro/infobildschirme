@@ -8,6 +8,7 @@ import { entfernen } from '#lib/server/medien/ablage.ts';
 import {
   freigabeSetzen,
   pruefungLoeschen,
+  updateErneutSenden,
   updateJetztSenden,
   updateLoeschen,
   updateRingSetzen,
@@ -16,6 +17,7 @@ import {
 } from '#lib/server/update/seite.ts';
 import type { Ring } from '#lib/server/update/verteilen.ts';
 import {
+  auftragAbbrechen,
   auftragAnlegen,
   BauFehler,
   bauEinstellungen,
@@ -94,6 +96,17 @@ export const actions: Actions = {
     return { toast: `Bau von ${APP_VERSION} gestartet. Das dauert etwa 10 bis 20 Minuten.` };
   },
 
+  bau_abbrechen: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const id = z.uuid().safeParse((await event.request.formData()).get('auftrag'));
+    if (!id.success) return fail(400, { fehler: 'Diesen Bau gibt es nicht.' });
+    const ok = await mitKontext(a, (c) =>
+      auftragAbbrechen(c, id.data, handelnd(a), clientIp(event)),
+    );
+    if (!ok) return fail(400, { fehler: 'Dieser Bau läuft nicht mehr.' });
+    return { toast: 'Bau abgebrochen. Der Bau-Dienst hält in wenigen Sekunden an.' };
+  },
+
   jetzt: async (event) => {
     const a = requireRight(event.locals, 'verwaltung');
     const id = z.uuid().safeParse((await event.request.formData()).get('bildschirm'));
@@ -106,6 +119,22 @@ export const actions: Actions = {
       throw err;
     }
     return { toast: `${r.name} lädt ${r.version} jetzt und startet danach neu.` };
+  },
+
+  erneut: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const id = z.uuid().safeParse((await event.request.formData()).get('bildschirm'));
+    if (!id.success) return fail(400, { fehler: 'Diesen Bildschirm gibt es nicht.' });
+    let r: { version: string; name: string };
+    try {
+      r = await mitKontext(a, (c) => updateErneutSenden(c, id.data, handelnd(a), clientIp(event)));
+    } catch (err) {
+      if (err instanceof UpdateFehler) return fail(400, { fehler: err.message });
+      throw err;
+    }
+    return {
+      toast: `${r.name} versucht ${r.version} erneut – im Nacht-Fenster oder mit „Jetzt einspielen“.`,
+    };
   },
 
   freigeben: async (event) => {

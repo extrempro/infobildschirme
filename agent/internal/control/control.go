@@ -136,6 +136,9 @@ type Control struct {
 	// UpdateJetzt asks for the released image update at once (command „update_jetzt“);
 	// nil = not available on this device.
 	UpdateJetzt func() (bool, string)
+	// UpdateErneut forgets a failed or rolled back update so it is tried again (command
+	// „update_erneut“, 0.122.0); nil = not available on this device.
+	UpdateErneut func() (bool, string)
 	// Selbsttest checks DNS, time, storage, display, certificate and contents (diagnosis);
 	// BeforeReboot notes a restart ordered by the IT. Both may be nil.
 	Selbsttest   func() (bool, string)
@@ -377,6 +380,11 @@ func (c *Control) Execute(id, befehl string) (ok bool, meldung string) {
 			return false, "Image-Updates sind auf diesem Gerät nicht eingerichtet"
 		}
 		return c.UpdateJetzt()
+	case "update_erneut":
+		if c.UpdateErneut == nil {
+			return false, "Image-Updates sind auf diesem Gerät nicht eingerichtet"
+		}
+		return c.UpdateErneut()
 	case "neu_laden":
 		c.mu.Lock()
 		c.reload++

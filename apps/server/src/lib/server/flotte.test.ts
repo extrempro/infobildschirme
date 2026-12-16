@@ -12,6 +12,7 @@ import {
   netzAus,
   sammelZiele,
   syncStand,
+  updateErneut,
   updateJetzt,
   versionNeuer,
   wiedergabeAus,
@@ -311,6 +312,13 @@ describe('Display und Sammelaktion', () => {
     expect(updateJetzt(true, '0.26.0', '0.27.0', 'fehler')).toBeNull();
     expect(updateJetzt(true, '0.26.0', '0.26.0', 'wartet')).toBeNull();
     expect(updateJetzt(false, '0.26.0', '0.27.0', 'wartet')).toBeNull();
+    // erneut: only after an error or a rollback, and only agents from 0.122.0 know the command
+    expect(updateErneut(true, '0.122.0', '0.123.0', 'fehler')).toBe('0.123.0');
+    expect(updateErneut(true, '0.122.0', '0.123.0', 'zurueckgesetzt')).toBe('0.123.0');
+    expect(updateErneut(true, '0.122.0', '0.123.0', 'wartet')).toBeNull();
+    expect(updateErneut(true, '0.121.0', '0.123.0', 'fehler')).toBeNull();
+    expect(updateErneut(true, '0.123.0', '0.123.0', 'fehler')).toBeNull();
+    expect(updateErneut(false, '0.122.0', '0.123.0', 'fehler')).toBeNull();
 
     const mit = flotteZeile(
       roh({

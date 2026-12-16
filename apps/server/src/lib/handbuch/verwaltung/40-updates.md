@@ -21,6 +21,9 @@ Ein Image-Update ersetzt das ganze System des Players. Es wird in die freie der 
 ## Gut zu wissen
 - Den Ring eines Bildschirms stellst du in der Tabelle „Stand je Bildschirm“ ein (anhaken, „Ring ändern“). Vorgabe Ring 2.
 - **Update jetzt einspielen** für einen Bildschirm in seiner Zeile, für mehrere als Sammelaktion der Flotte – nur für freigegebene Versionen.
+- Meldet ein Bildschirm „Fehler“ oder „Zurückgesetzt“, steht in seiner Zeile „Erneut versuchen“: Das Gerät vergisst den Fehler und versucht die Version im nächsten Nacht-Fenster noch einmal; mit „Jetzt einspielen“ sofort. Das geht ab Player 0.122.0.
+- Ziehst du eine Freigabe zurück („nicht freigeben“), bricht ein Player, der sie gerade lädt, den Download ab und löscht, was er schon geladen hat. Ein Einspielen, das schon läuft, wird nicht unterbrochen.
 - Die Seite warnt, wenn du einen Ring überspringst oder der vorige Ring Probleme meldet.
 - Der Installations-Stick aus „Image bauen“ bleibt 24 Stunden zum Herunterladen.
+- Einen wartenden oder laufenden Bau beendest du mit „Bau abbrechen“. Der Bau-Dienst hält binnen weniger Sekunden an und verwirft, was er gebaut hat; danach kannst du gleich neu bauen. Wird der Bau-Dienst während eines Baus neu gestartet (z. B. bei einem Update), endet der Bau mit „Abgebrochen: Bau-Dienst wurde während des Baus neu gestartet“.
 - Debian-Pakete kommen unabhängig davon nachts per unattended-upgrades.

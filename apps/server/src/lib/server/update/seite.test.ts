@@ -14,6 +14,7 @@ const b = (kuerzel: string, ring: 0 | 1 | 2, zustand: string | null): Bildschirm
   gesamt: null,
   seit: null,
   jetzt: null,
+  erneut: null,
   update_version: zustand ? '0.13.0' : null,
   zustand,
   meldung: null,

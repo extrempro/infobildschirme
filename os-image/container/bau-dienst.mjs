@@ -23,6 +23,8 @@ function token() {
 
 const kopf = () => ({ authorization: `Bearer ${token()}`, 'content-type': 'application/json' });
 
+class Abgebrochen extends Error {}
+
 async function senden(pfad, daten) {
   const r = await fetch(`${SERVER}/api/bau/v1/${pfad}`, {
     method: 'POST',
@@ -30,6 +32,8 @@ async function senden(pfad, daten) {
     body: daten === undefined ? undefined : JSON.stringify(daten),
   });
   if (r.status === 204) return null;
+  // 409: the job does not run any more – the IT cancelled it in the admin UI (0.122.0)
+  if (r.status === 409) throw new Abgebrochen(`${pfad}: Auftrag läuft nicht mehr`);
   if (!r.ok) throw new Error(`${pfad}: HTTP ${r.status}`);
   return r.json();
 }
@@ -63,19 +67,43 @@ async function bauen(a) {
   if (a.update) args.push('--update');
   if (a.installer) args.push('--installer');
   let puffer = [];
+  let abgebrochen = false;
+  let prozess = null;
+  // Stops the build with everything it started (own process group: mkosi, apt, …).
+  const stoppen = () => {
+    if (!prozess || prozess.exitCode !== null) return;
+    try {
+      process.kill(-prozess.pid, 'SIGTERM');
+    } catch {
+      prozess.kill('SIGTERM');
+    }
+  };
   const schicken = async () => {
-    if (puffer.length === 0) return;
-    const zeilen = puffer.splice(0, 500).map((z) => z.slice(0, 2000));
-    await senden(`auftrag/${a.id}/log`, { zeilen }).catch((err) =>
-      console.error(`Protokoll nicht gesendet: ${err.message}`),
-    );
+    try {
+      if (puffer.length > 0) {
+        const zeilen = puffer.splice(0, 500).map((z) => z.slice(0, 2000));
+        await senden(`auftrag/${a.id}/log`, { zeilen });
+      } else {
+        await senden(`auftrag/${a.id}/stand`);
+      }
+    } catch (err) {
+      if (err instanceof Abgebrochen) {
+        if (!abgebrochen) console.log(`Auftrag ${a.id}: in der Verwaltung abgebrochen.`);
+        abgebrochen = true;
+        stoppen();
+        return;
+      }
+      console.error(`Protokoll nicht gesendet: ${err.message}`);
+    }
   };
   const takt = setInterval(() => void schicken(), 5000);
   const status = await new Promise((fertig) => {
     const p = spawn('/usr/local/bin/infobildschirme-bauen', args, {
       env: { ...process.env, LOKAL: '/lokal' },
       stdio: ['ignore', 'pipe', 'pipe'],
+      detached: true,
     });
+    prozess = p;
     let rest = '';
     const lesen = (stueck) => {
       rest += stueck.toString('utf8');
@@ -98,6 +126,11 @@ async function bauen(a) {
     });
   });
   clearInterval(takt);
+  if (abgebrochen) {
+    // nothing of a cancelled build is kept; the job is already ended in the admin UI
+    await aufraeumen(a.version, []);
+    return;
+  }
   await schicken();
   const behalten = [];
   if (a.update) behalten.push(`infobildschirme-update_${a.version}.tar`);
@@ -111,6 +144,20 @@ async function bauen(a) {
 }
 
 console.log(`Bau-Dienst ${VERSION}: fragt ${SERVER} alle ${ABSTAND_MS / 1000} s nach Aufträgen.`);
+// A job still marked as running was interrupted by our own restart (e.g. an update): end it
+// at once instead of letting it hang for 3 hours (0.122.0). Retried until the server answers.
+for (;;) {
+  try {
+    const r = await senden('start');
+    if (r?.abgebrochen) console.log(`Bau-Dienst: ${r.abgebrochen} unterbrochenen Auftrag beendet.`);
+    break;
+  } catch (err) {
+    // an older server does not know the call yet: carry on as before
+    if (/HTTP 404/.test(err.message)) break;
+    console.error(`Bau-Dienst: Start nicht gemeldet: ${err.message}`);
+    await warten(ABSTAND_MS);
+  }
+}
 for (;;) {
   try {
     const a = await senden('auftrag');

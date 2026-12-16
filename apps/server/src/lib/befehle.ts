@@ -10,6 +10,7 @@ export const BEFEHL_TEXT = {
   display_aus: 'Display aus',
   display_an: 'Display an',
   update_jetzt: 'Update jetzt einspielen',
+  update_erneut: 'Update erneut versuchen',
   prozesse: 'Prozesse',
   display_pruefen: 'Display prüfen',
 } as const;

@@ -4,6 +4,27 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.122.0] – 2026-12-16
+
+### Neu
+
+- **„Bau abbrechen“** unter Verwaltung › Updates mit Bestätigung; der Bau-Dienst hält binnen Sekunden an und räumt auf.
+- **„Erneut versuchen“** in der Zeile eines Bildschirms, der für ein Update „Fehler“ oder „Zurückgesetzt“ meldet: Das Gerät versucht die Version im nächsten Nacht-Fenster noch einmal (oder sofort mit „Jetzt einspielen“).
+
+### Geändert
+
+- **Zurückziehen einer Freigabe** bricht einen laufenden Download auf den Playern sofort ab und löscht das Paket. Ein Einspielen, das schon läuft, wird nicht unterbrochen.
+
+### Behoben
+
+- Ein Bau, den ein Neustart des Bau-Dienstes unterbrochen hat (z. B. durch ein Update), endet sofort als „Abgebrochen“ statt erst nach 3 Stunden.
+
+### Betrieb
+
+- **Server und Bau-Dienst (`BAU_IMAGE`) gemeinsam auf 0.122.0 bringen.** Ein Bau-Dienst bis 0.121.x kennt „Bau abbrechen“ nicht und baut weiter; der Auftrag ist dann aber schon als abgebrochen vermerkt.
+- Datenbank-Migration `0072_update_erneut` läuft beim Start des Servers.
+- „Erneut versuchen“ und der Abbruch beim Zurückziehen wirken erst auf Playern mit 0.122.0. Reihenfolge Server/Player egal.
+
 ## [0.121.0] – 2026-12-16
 
 ### Geändert

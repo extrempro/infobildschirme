@@ -120,6 +120,60 @@ export async function logAnhaengen(c: PoolClient, id: string, zeilen: string[]):
 }
 
 /**
+ * The IT cancels a waiting or running job (0.122.0). The build service notices it at its next
+ * report (every 5 s) and stops the build; until then nothing is taken over from it.
+ */
+export async function auftragAbbrechen(
+  c: PoolClient,
+  id: string,
+  von: Handelnd,
+  ip: string | null,
+): Promise<boolean> {
+  const { rows } = await c.query<{ version: string; status: BauStatus }>(
+    `UPDATE bau_auftraege b SET status = 'fehler', beendet_am = now(),
+            meldung = left('Abgebrochen von ' || $2, 300)
+       FROM (SELECT status FROM bau_auftraege WHERE id = $1) alt
+      WHERE b.id = $1 AND b.status IN ('wartet', 'laeuft')
+      RETURNING b.version, alt.status`,
+    [id, von.anzeigename],
+  );
+  const a = rows[0];
+  if (!a) return false;
+  await writeAudit(c, {
+    benutzer: von,
+    modul: 'updates',
+    aktion: 'bau_abgebrochen',
+    objekt: a.version,
+    ergebnis: 'ok',
+    details: { vorher: a.status },
+    ip,
+  });
+  return true;
+}
+
+/** Whether a job still runs – the build service asks between its reports (0.122.0). */
+export async function auftragLaeuft(c: PoolClient, id: string): Promise<boolean> {
+  const { rowCount } = await c.query(
+    `SELECT 1 FROM bau_auftraege WHERE id = $1 AND status = 'laeuft'`,
+    [id],
+  );
+  return (rowCount ?? 0) > 0;
+}
+
+/**
+ * The build service has just started: a job still marked as running was interrupted (container
+ * restarted, e.g. by an update) and can never finish (0.122.0).
+ */
+export async function auftraegeVerwaist(c: PoolClient): Promise<number> {
+  const { rowCount } = await c.query(
+    `UPDATE bau_auftraege SET status = 'fehler', beendet_am = now(),
+            meldung = 'Abgebrochen: Bau-Dienst wurde während des Baus neu gestartet'
+      WHERE status = 'laeuft'`,
+  );
+  return rowCount ?? 0;
+}
+
+/**
  * Ends a running job. On success the update package is taken into the media inbox and
  * checked like an upload; the stick stays in the build folder for 24 hours.
  */

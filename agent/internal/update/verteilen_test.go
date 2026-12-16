@@ -273,3 +273,93 @@ func TestFortschrittMisstDateien(t *testing.T) {
 		t.Fatalf("Stand: %+v", s)
 	}
 }
+
+func TestUpdaterErneut(t *testing.T) {
+	ut := newUpdater(t, "0.10.1")
+	ctx := context.Background()
+	ut.startErr = errors.New("exit 1")
+	ut.u.Check(ctx, ut.env)
+	ut.want(t, Fehler, "")
+	if ok, msg := ut.u.Erneut(nil); ok || !strings.Contains(msg, "kein Update freigegeben") {
+		t.Fatalf("ohne Freigabe: %v %q", ok, msg)
+	}
+	if ok, msg := ut.u.Erneut(ut.env); !ok || !strings.Contains(msg, "0.11.0") {
+		t.Fatalf("Erneut: %v %q", ok, msg)
+	}
+	ut.startErr = nil
+	ut.u.Check(ctx, ut.env)
+	ut.want(t, Einspielen, "")
+	if ut.starts != 2 {
+		t.Fatalf("Dienst %d-mal gestartet", ut.starts)
+	}
+	// Nothing failed: nothing to forget.
+	if ok, msg := ut.u.Erneut(ut.env); ok || !strings.Contains(msg, "kein Fehler vermerkt") {
+		t.Fatalf("ohne Fehler: %v %q", ok, msg)
+	}
+}
+
+func TestUpdaterZurueckgezogenWaehrendDownload(t *testing.T) {
+	ut := newUpdater(t, "0.10.1")
+	gestartet := make(chan struct{})
+	weiter := make(chan struct{})
+	once := false
+	// The server hangs on the first file until the test lets it go.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !once {
+			once = true
+			close(gestartet)
+		}
+		select {
+		case <-weiter:
+		case <-r.Context().Done():
+		}
+	}))
+	defer srv.Close()
+	defer close(weiter)
+	ut.u.HTTP, ut.u.BaseURL = srv.Client(), srv.URL
+	fertig := make(chan struct{})
+	go func() {
+		ut.u.Check(context.Background(), ut.env)
+		close(fertig)
+	}()
+	<-gestartet
+	ut.u.Ziel(ut.env) // same release: goes on
+	select {
+	case <-fertig:
+		t.Fatal("Download trotz gleicher Freigabe beendet")
+	case <-time.After(50 * time.Millisecond):
+	}
+	ut.u.Ziel(nil) // withdrawn
+	select {
+	case <-fertig:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Download nicht abgebrochen")
+	}
+	if s := ut.u.Stand(); s != nil {
+		t.Fatalf("Stand nach Rückzug: %+v", s)
+	}
+	if ut.starts != 0 {
+		t.Fatal("zurückgezogenes Update eingespielt")
+	}
+	for _, f := range []string{EnvelopeFile, SystemFile + ".part", KernelFile + ".part"} {
+		if _, err := os.Stat(filepath.Join(ut.u.Dir, f)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("%s nicht gelöscht", f)
+		}
+	}
+}
+
+func TestUpdaterZurueckgezogenLoeschtPaket(t *testing.T) {
+	ut := newUpdater(t, "0.10.1")
+	ut.u.Window = func(time.Time) bool { return false }
+	jetzt := time.Now()
+	ut.u.Now = func() time.Time { return jetzt }
+	if ok, _ := ut.u.Jetzt(ut.env); !ok {
+		t.Fatal("abgelehnt")
+	}
+	ut.startErr = errors.New("exit 1")
+	ut.u.Check(context.Background(), ut.env)
+	ut.u.Check(context.Background(), nil)
+	if _, err := os.Stat(filepath.Join(ut.u.Dir, SystemFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("Paket nach Rückzug nicht gelöscht")
+	}
+}

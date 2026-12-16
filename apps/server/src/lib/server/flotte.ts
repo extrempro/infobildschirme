@@ -1036,6 +1036,25 @@ export function updateJetzt(
   return updateVersion;
 }
 
+/** First agent version that knows „update_erneut“ (0.122.0). */
+export const ERNEUT_AB = '0.122.0';
+
+/**
+ * Update the IT can let a screen try again (command „update_erneut“): the device reports an
+ * error or a rollback for a newer version and the agent knows the command. Returns the version.
+ */
+export function updateErneut(
+  aktiv: boolean,
+  version: string | null,
+  updateVersion: string | null,
+  updateZustand: string | null,
+): string | null {
+  if (!aktiv || !version || !updateVersion) return null;
+  if (updateZustand !== 'fehler' && updateZustand !== 'zurueckgesetzt') return null;
+  if (versionNeuer(ERNEUT_AB, version) || !versionNeuer(updateVersion, version)) return null;
+  return updateVersion;
+}
+
 /**
  * Selection: all, only with hints, or a group („gruppe:<uuid>“). „Update jetzt“ only goes to
  * players with an update to install.

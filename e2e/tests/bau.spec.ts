@@ -69,3 +69,54 @@ test('IT startet einen Bau, der Bau-Dienst liefert den Stick, die IT lädt ihn h
   expect(download.suggestedFilename()).toBe(`infobildschirme-installer_${version}.raw`);
   await expectNoSeriousA11yViolations(page);
 });
+
+test('IT bricht einen laufenden Bau ab, der Bau-Dienst erfährt es; Neustart beendet Verwaistes', async ({
+  page,
+  request,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'Ablauf nur einmal');
+  await ssoLogin(page, 'it');
+  await page.goto('/verwaltung/updates');
+  const karte = page.getByRole('region', { name: 'Image bauen' });
+  const kopf = { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` };
+
+  await karte.getByLabel(/Installations-Stick/).check();
+  await karte.getByRole('button', { name: `${version} bauen` }).click();
+  await expect(karte).toContainText('Wartet auf den Bau-Dienst');
+  const r = await request.post('/api/bau/v1/auftrag', { headers: kopf });
+  const auftrag = (await r.json()) as { id: string };
+  expect(
+    (await request.post(`/api/bau/v1/auftrag/${auftrag.id}/stand`, { headers: kopf })).status(),
+  ).toBe(200);
+  await expect(karte).toContainText(`Baut ${version} seit`, { timeout: 10_000 });
+
+  // cancel with confirmation
+  await karte.getByRole('button', { name: 'Bau abbrechen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Bau abbrechen?' });
+  await expect(dialog).toContainText('hält in wenigen Sekunden an');
+  await expectNoSeriousA11yViolations(page);
+  await dialog.getByRole('button', { name: 'Bau abbrechen' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Bau abgebrochen.' })).toBeVisible();
+  await expect(karte.getByRole('button', { name: `${version} bauen` })).toBeVisible();
+  await expect(karte).toContainText('Abgebrochen von');
+
+  // the build service learns it at its next report and stops
+  expect(
+    (await request.post(`/api/bau/v1/auftrag/${auftrag.id}/stand`, { headers: kopf })).status(),
+  ).toBe(409);
+  const log = await request.post(`/api/bau/v1/auftrag/${auftrag.id}/log`, {
+    headers: kopf,
+    data: { zeilen: ['zu spät'] },
+  });
+  expect(log.status()).toBe(409);
+
+  // a build interrupted by a restart of the build service ends at its next start
+  await karte.getByLabel(/Installations-Stick/).check();
+  await karte.getByRole('button', { name: `${version} bauen` }).click();
+  await expect(karte).toContainText('Wartet auf den Bau-Dienst');
+  await request.post('/api/bau/v1/auftrag', { headers: kopf });
+  const start = await request.post('/api/bau/v1/start', { headers: kopf });
+  expect(await start.json()).toEqual({ abgebrochen: 1 });
+  await page.reload();
+  await expect(karte).toContainText('Bau-Dienst wurde während des Baus neu gestartet');
+});

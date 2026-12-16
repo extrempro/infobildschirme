@@ -594,6 +594,17 @@
               .join(' und ')} · gestartet von {bauOffen.von}
           </span>
         </p>
+        <Bestaetigen
+          knopf="Bau abbrechen"
+          titel="Bau abbrechen?"
+          text={bauOffen.status === 'wartet'
+            ? 'Der Bau ist noch nicht gestartet und wird verworfen.'
+            : 'Der Bau-Dienst hält in wenigen Sekunden an und verwirft, was bisher gebaut ist. Danach kannst du neu bauen.'}
+          bestaetigen="Bau abbrechen"
+          action="?/bau_abbrechen"
+        >
+          <input type="hidden" name="auftrag" value={bauOffen.id} />
+        </Bestaetigen>
       </div>
       {#if bauOffen.zeilen.length}
         <details open>
@@ -968,6 +979,19 @@
                       text={`${b.name} (${b.kuerzel}) lädt das Update jetzt statt nachts, spielt es ein und startet neu. Der Bildschirm ist dabei einige Minuten aus. Startet die neue Version nicht, geht das Gerät von selbst auf die vorige zurück.`}
                       bestaetigen="Jetzt einspielen"
                       action="?/jetzt"
+                    >
+                      <input type="hidden" name="bildschirm" value={b.id} />
+                    </Bestaetigen>
+                  </div>
+                {/if}
+                {#if b.erneut}
+                  <div class="oben">
+                    <Bestaetigen
+                      knopf="Erneut versuchen"
+                      titel={`Update ${b.erneut} erneut versuchen?`}
+                      text={`${b.name} (${b.kuerzel}) vergisst den Fehler mit ${b.erneut} und versucht das Update im nächsten Nacht-Fenster noch einmal. Danach kannst du es auch mit „Jetzt einspielen“ sofort holen. Schlägt es wieder fehl, geht das Gerät wie gewohnt auf die vorige Version zurück.`}
+                      bestaetigen="Erneut versuchen"
+                      action="?/erneut"
                     >
                       <input type="hidden" name="bildschirm" value={b.id} />
                     </Bestaetigen>
