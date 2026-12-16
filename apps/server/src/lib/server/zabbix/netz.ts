@@ -434,6 +434,8 @@ const groesser = (a: number | null | undefined, b: number | null | undefined) =>
 /**
  * Access points of all firewalls of the source. An AP seen by several firewalls (HA members,
  * two controllers) counts once, with its best state – one controller that lost it is no outage.
+ * The same AP is the same SNMP index (its serial number as OID string), not the same name:
+ * sites often name their APs alike („AP01“), and those stay apart, each at its site (0.123.1).
  */
 export function wlanBauen(items: NetzItem[], standorte: Map<string, string | null>): WlanStand {
   // the values of one AP share the index in the key
@@ -458,16 +460,20 @@ export function wlanBauen(items: NetzItem[], standorte: Map<string, string | nul
     else if (i.key.startsWith('wc.cpu.usage[')) e.cpu = i.wert;
     else if (i.key.startsWith('wc.mem.usage[')) e.speicher = i.wert;
   }
-  const aps = new Map<string, ApWerte & { standort: string | null; zustand: ApZustand }>();
+  const aps = new Map<
+    string,
+    ApWerte & { name: string; standort: string | null; zustand: ApZustand }
+  >();
   for (const [k, e] of proIndex) {
     if (!e.name || e.zustand === undefined) continue;
-    const hostid = k.split('|')[0]!;
-    const alt = aps.get(e.name);
+    const [hostid, serie] = k.split('|') as [string, string];
+    const alt = aps.get(serie || k);
     const zustand =
       alt && (AP_RANG[alt.zustand ?? ''] ?? 0) >= (AP_RANG[e.zustand ?? ''] ?? 0)
         ? alt.zustand
         : e.zustand;
-    aps.set(e.name, {
+    aps.set(serie || k, {
+      name: alt?.name ?? e.name,
       standort: alt?.standort ?? standorte.get(hostid) ?? null,
       zustand,
       geraete: groesser(alt?.geraete, e.geraete),
@@ -485,7 +491,8 @@ export function wlanBauen(items: NetzItem[], standorte: Map<string, string | nul
   let aus: number | null = null;
   const plus = (a: number | null | undefined, b: number | null | undefined) =>
     b == null ? (a ?? null) : (a ?? 0) + b;
-  for (const [name, ap] of aps) {
+  for (const ap of aps.values()) {
+    const name = ap.name;
     const s = proStandort.get(ap.standort) ?? {
       name: ap.standort,
       online: 0,

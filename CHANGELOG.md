@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.123.1] – 2026-12-16
+
+### Behoben
+
+- **Zabbix-WLAN zeigte nur einen Standort und zu wenige Access Points:** Access Points mit gleichem Namen an verschiedenen Standorten (z. B. `AP01`) wurden zu einem zusammengelegt. Jetzt zählt die Seriennummer; HA-Paare zählen weiter einmal.
+- **Zabbix-Probleme wie in Zabbix:** Zahlen und Liste der offenen Probleme kommen aus derselben Abfrage und lassen Probleme von deaktivierten Triggern, Items oder Hosts weg – wie die Zabbix-Oberfläche. Ein dort nicht mehr sichtbares Problem steht nicht mehr auf der Folie.
+
+### Betrieb
+
+- Nur der Server. Die Folien stimmen nach dem nächsten Abruf (spätestens nach einer Minute).
+
 ## [0.123.0] – 2026-12-16
 
 ### Neu

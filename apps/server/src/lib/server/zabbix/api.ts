@@ -103,6 +103,8 @@ export interface ZabbixProblem {
 
 /** Most problems in the list of a slide. */
 export const TOP_MAX = 20;
+/** Most open problems read per fetch (the counts beyond it would be too low). */
+export const PROBLEME_MAX = 10_000;
 
 /** Summary of a source: version, monitored hosts, open problems per severity, the worst ones. */
 export interface ZabbixStand {
@@ -148,48 +150,70 @@ export async function standHolen(z: ZabbixZugang, holer?: Holer): Promise<Zabbix
     { countOutput: true, filter: { status: 0 } },
     { holer },
   );
-  const probleme = await rufen<{ severity: string }[]>(
-    z,
-    'problem.get',
-    { output: ['severity'], suppressed: false },
-    { holer },
-  );
-  const zahl: ZabbixStand['probleme'] = [0, 0, 0, 0, 0, 0];
-  for (const p of probleme) {
-    const s = Number(p.severity);
-    if (Number.isInteger(s) && s >= 0 && s <= 5) zahl[s]! += 1;
-  }
   if (typeof version !== 'string' || !/^\d+\.\d+/.test(version)) {
     throw new ZabbixFehler('Unerwartete Antwort von Zabbix.');
   }
-  // the worst triggers in problem state, with their host (problem.get knows no host)
-  const trigger = await rufen<
-    { description?: string; priority?: string; lastchange?: string; hosts?: { name?: string }[] }[]
+  // Open problems as the Zabbix web interface shows them (0.123.1): problem.get also returns
+  // problems of disabled triggers, items or hosts and of hosts not monitored – the web interface
+  // hides them. So keep only problems whose trigger trigger.get returns with „monitored“. Count
+  // and list come from the same problems, with their current severity.
+  const probleme = await rufen<
+    { objectid?: string; severity?: string; name?: string; clock?: string }[]
   >(
     z,
-    'trigger.get',
+    'problem.get',
     {
-      output: ['description', 'priority', 'lastchange'],
-      selectHosts: ['name'],
-      only_true: true,
-      monitored: true,
-      skipDependent: true,
-      expandDescription: true,
-      filter: { value: 1 },
-      sortfield: ['priority', 'lastchange'],
+      output: ['objectid', 'severity', 'name', 'clock'],
+      source: 0,
+      object: 0,
+      suppressed: false,
+      sortfield: ['eventid'],
       sortorder: 'DESC',
-      limit: TOP_MAX,
+      limit: PROBLEME_MAX,
     },
     { holer },
   );
-  const top: ZabbixProblem[] = (Array.isArray(trigger) ? trigger : [])
-    .slice(0, TOP_MAX)
-    .map((t) => ({
-      name: text(t.description, 200) || 'Problem',
-      host: text(t.hosts?.[0]?.name, 120),
-      schweregrad: Math.min(5, Math.max(0, Number(t.priority) || 0)),
-      seit: new Date((Number(t.lastchange) || 0) * 1000).toISOString(),
-    }));
+  const liste = (Array.isArray(probleme) ? probleme : []).filter((p) =>
+    /^[0-9]{1,20}$/.test(String(p.objectid)),
+  );
+  const triggerids = [...new Set(liste.map((p) => String(p.objectid)))];
+  const trigger =
+    triggerids.length === 0
+      ? []
+      : await rufen<{ triggerid?: string; hosts?: { name?: string }[] }[]>(
+          z,
+          'trigger.get',
+          {
+            output: ['triggerid'],
+            selectHosts: ['name'],
+            triggerids,
+            monitored: true,
+          },
+          { holer },
+        );
+  const hostVon = new Map<string, string>();
+  for (const t of Array.isArray(trigger) ? trigger : []) {
+    hostVon.set(String(t.triggerid), text(t.hosts?.[0]?.name, 120));
+  }
+  const zahl: ZabbixStand['probleme'] = [0, 0, 0, 0, 0, 0];
+  const sichtbar: ZabbixProblem[] = [];
+  for (const p of liste) {
+    const objekt = String(p.objectid);
+    if (!hostVon.has(objekt)) continue;
+    const s = Number(p.severity);
+    if (!Number.isInteger(s) || s < 0 || s > 5) continue;
+    zahl[s]! += 1;
+    sichtbar.push({
+      name: text(p.name, 200) || 'Problem',
+      host: hostVon.get(objekt) ?? '',
+      schweregrad: s,
+      seit: new Date((Number(p.clock) || 0) * 1000).toISOString(),
+    });
+  }
+  // the worst first, then the newest
+  const top = sichtbar
+    .sort((a, b) => b.schweregrad - a.schweregrad || b.seit.localeCompare(a.seit))
+    .slice(0, TOP_MAX);
   return { version: version.slice(0, 20), hosts: Number(hosts) || 0, probleme: zahl, top };
 }
 
