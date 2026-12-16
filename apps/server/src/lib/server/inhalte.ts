@@ -869,7 +869,7 @@ async function quellePruefen(
     // new values: wake the worker so the series are there in seconds, not at the next minute
     await c.query('SELECT datenquelle_abruf_anfordern()');
   }
-  if (e.ansicht === 'wan' || e.ansicht === 'firewalls') {
+  if (e.ansicht === 'wan' || e.ansicht === 'firewalls' || e.ansicht === 'wlan') {
     // the network data comes with the next fetch
     await c.query('SELECT datenquelle_abruf_anfordern()');
   }

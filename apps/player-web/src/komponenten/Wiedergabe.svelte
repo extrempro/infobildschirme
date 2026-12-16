@@ -15,6 +15,7 @@
   import Monat from './vorlagen/Monat.svelte';
   import Zabbix from './vorlagen/Zabbix.svelte';
   import ZabbixFirewalls from './vorlagen/ZabbixFirewalls.svelte';
+  import ZabbixWlan from './vorlagen/ZabbixWlan.svelte';
   import ZabbixWan from './vorlagen/ZabbixWan.svelte';
   import ZabbixStatistik from './vorlagen/ZabbixStatistik.svelte';
   import ZabbixKarte from './vorlagen/ZabbixKarte.svelte';
@@ -315,6 +316,8 @@
             <Hinweis folie={v.d} {hoch} />
           {:else if v?.art === 'zabbix' && v.d.ansicht === 'karte' && v.d.karte}
             <ZabbixKarte folie={v.d} {hoch} zeitzone={zone} />
+          {:else if v?.art === 'zabbix' && v.d.ansicht === 'wlan'}
+            <ZabbixWlan folie={v.d} {hoch} zeitzone={zone} />
           {:else if v?.art === 'zabbix' && v.d.ansicht === 'firewalls'}
             <ZabbixFirewalls folie={v.d} {hoch} zeitzone={zone} />
           {:else if v?.art === 'zabbix' && v.d.ansicht === 'wan'}

@@ -344,3 +344,121 @@ export async function firewallsHolen(
   const status = o.status ? await o.status(hosts.map((hostid) => ({ hostid }))) : null;
   return firewallsBauen(items, standorte, status);
 }
+
+// ---------- WLAN (0.118.0) ----------
+
+export interface WlanStand {
+  /** Access points per site (host tag „standort“ of the firewall that manages them). */
+  standorte: {
+    name: string | null;
+    online: number;
+    gesamt: number;
+    /** Without a current value (firewall not reachable, discovery gone). */
+    unbekannt: number;
+    geraete: number | null;
+  }[];
+  /** Access points that are down or load firmware. */
+  unten: { name: string; standort: string | null; grund: 'unten' | 'firmware' }[];
+  online: number;
+  gesamt: number;
+  geraete: number | null;
+}
+
+/** Keys of „FortiGate by SNMP“ for the wireless controller. */
+export const WLAN_SCHLUESSEL = [
+  'wc.conn.status[fgWcWtpSessionConnectionState',
+  'wc.clients.num[fgWcWtpSessionWtpStationCount',
+];
+export const WLAN_MAX = { standorte: 30, unten: 30 } as const;
+
+type ApZustand = 'online' | 'firmware' | 'unten' | null;
+const AP_RANG: Record<string, number> = { online: 3, firmware: 2, unten: 1 };
+
+/**
+ * Access points of all firewalls of the source. An AP seen by several firewalls (HA members,
+ * two controllers) counts once, with its best state – one controller that lost it is no outage.
+ */
+export function wlanBauen(items: NetzItem[], standorte: Map<string, string | null>): WlanStand {
+  const aps = new Map<
+    string,
+    { standort: string | null; zustand: ApZustand; geraete: number | null }
+  >();
+  // status and clients of one AP share the index in the key
+  const proIndex = new Map<
+    string,
+    { name?: string; zustand?: ApZustand; geraete?: number | null }
+  >();
+  for (const i of items) {
+    const k = `${i.hostid}|${index(i.key).split('.').pop()}`;
+    const e = proIndex.get(k) ?? {};
+    proIndex.set(k, e);
+    if (i.tags['access-point']) e.name = i.tags['access-point'];
+    if (i.key.startsWith('wc.conn.status[')) {
+      e.zustand =
+        i.wert === null
+          ? null
+          : i.wert === 2 || i.wert === 4
+            ? 'online'
+            : i.wert === 3
+              ? 'firmware'
+              : 'unten';
+    } else if (i.key.startsWith('wc.clients.num[')) e.geraete = i.wert;
+  }
+  for (const [k, e] of proIndex) {
+    if (!e.name || e.zustand === undefined) continue;
+    const hostid = k.split('|')[0]!;
+    const alt = aps.get(e.name);
+    const zustand =
+      alt && (AP_RANG[alt.zustand ?? ''] ?? 0) >= (AP_RANG[e.zustand ?? ''] ?? 0)
+        ? alt.zustand
+        : e.zustand;
+    aps.set(e.name, {
+      standort: alt?.standort ?? standorte.get(hostid) ?? null,
+      zustand,
+      geraete: alt?.geraete == null ? (e.geraete ?? null) : Math.max(alt.geraete, e.geraete ?? 0),
+    });
+  }
+  const proStandort = new Map<string | null, WlanStand['standorte'][number]>();
+  const unten: WlanStand['unten'] = [];
+  let geraete: number | null = null;
+  for (const [name, ap] of aps) {
+    const s = proStandort.get(ap.standort) ?? {
+      name: ap.standort,
+      online: 0,
+      gesamt: 0,
+      unbekannt: 0,
+      geraete: null,
+    };
+    proStandort.set(ap.standort, s);
+    s.gesamt++;
+    if (ap.zustand === 'online') s.online++;
+    else if (ap.zustand === null) s.unbekannt++;
+    else unten.push({ name, standort: ap.standort, grund: ap.zustand });
+    if (ap.geraete !== null) {
+      s.geraete = (s.geraete ?? 0) + ap.geraete;
+      geraete = (geraete ?? 0) + ap.geraete;
+    }
+  }
+  const nachName = (a: string | null, b: string | null) =>
+    a === b ? 0 : a === null ? 1 : b === null ? -1 : a.localeCompare(b, 'de');
+  const liste = [...proStandort.values()];
+  return {
+    standorte: liste.sort((a, b) => nachName(a.name, b.name)).slice(0, WLAN_MAX.standorte),
+    unten: unten
+      .sort((a, b) => nachName(a.standort, b.standort) || a.name.localeCompare(b.name, 'de'))
+      .slice(0, WLAN_MAX.unten),
+    online: liste.reduce((n, s) => n + s.online, 0),
+    gesamt: aps.size,
+    geraete,
+  };
+}
+
+/** WLAN view of a source: AP items of all firewalls, sites of the firewalls. */
+export async function wlanHolen(
+  z: ZabbixZugang,
+  o: { holer?: Holer; jetzt?: number } = {},
+): Promise<WlanStand> {
+  const items = await itemsHolen(z, WLAN_SCHLUESSEL, o);
+  const hosts = [...new Set(items.map((i) => i.hostid))];
+  return wlanBauen(items, await standorteHolen(z, hosts, o.holer));
+}

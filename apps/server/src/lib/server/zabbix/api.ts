@@ -2,7 +2,7 @@
 // Docker secret and goes only into the Authorization header – never into logs or the UI.
 // Error texts of Zabbix are mapped to own messages (no raw texts in the admin UI).
 import { HolenFehler, holen, type Holer } from '../spielplan/holen.ts';
-import type { FirewallStand, WanFirewall } from './netz.ts';
+import type { FirewallStand, WanFirewall, WlanStand } from './netz.ts';
 
 export class ZabbixFehler extends Error {}
 
@@ -111,6 +111,8 @@ export interface ZabbixStand {
   wan?: WanFirewall[];
   /** Only for sources with a „Firewalls“ slide (0.117.0). */
   firewalls?: FirewallStand[];
+  /** Only for sources with a „WLAN“ slide (0.118.0). */
+  wlan?: WlanStand;
 }
 
 /** Plain text of Zabbix, shortened, without control characters. */

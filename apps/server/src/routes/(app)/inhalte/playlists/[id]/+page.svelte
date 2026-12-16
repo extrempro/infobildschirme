@@ -255,6 +255,11 @@
             name: 'Zabbix-Firewalls',
             href: `/inhalte/playlists/${p.id}/zabbix?ansicht=firewalls`,
           },
+          {
+            art: 'zabbix-wlan',
+            name: 'Zabbix-WLAN',
+            href: `/inhalte/playlists/${p.id}/zabbix?ansicht=wlan`,
+          },
         ]
       : []),
   ]);

@@ -7,6 +7,8 @@ import {
   NETZ_ALT_S,
   wanBauen,
   wanHolen,
+  wlanBauen,
+  wlanHolen,
   type NetzItem,
 } from './netz.ts';
 
@@ -243,5 +245,72 @@ describe('Zabbix-Netz: Firewalls', () => {
     });
     expect(gefragt).toEqual([['10']]);
     expect(f[0]).toMatchObject({ name: 'Firewall A', standort: 'Standort B', grad: 2, cpu: 5 });
+  });
+});
+
+describe('Zabbix-Netz: WLAN', () => {
+  const ap = (
+    hostid: string,
+    nr: number,
+    name: string,
+    status: number | null,
+    geraete?: number,
+  ) => [
+    item(hostid, `wc.conn.status[fgWcWtpSessionConnectionState.${nr}]`, status, {
+      'access-point': name,
+    }),
+    ...(geraete === undefined
+      ? []
+      : [
+          item(hostid, `wc.clients.num[fgWcWtpSessionWtpStationCount.${nr}]`, geraete, {
+            'access-point': name,
+          }),
+        ]),
+  ];
+
+  it('je Standort, unten, doppelte APs zählen einmal mit dem besten Zustand', () => {
+    const items = [
+      ...ap('10', 1, 'AP 1', 2, 30),
+      ...ap('10', 2, 'AP 2', 1, 0),
+      ...ap('10', 3, 'AP 3', 3),
+      ...ap('10', 4, 'AP 4', null),
+      // the same AP seen by a second controller: online there
+      ...ap('11', 1, 'AP 2', 4, 5),
+      ...ap('20', 1, 'AP 9', 1),
+      // without the name tag no AP
+      item('20', 'wc.conn.status[fgWcWtpSessionConnectionState.7]', 2),
+    ];
+    const w = wlanBauen(
+      items,
+      new Map([
+        ['10', 'Standort A'],
+        ['11', 'Standort A'],
+        ['20', null],
+      ]),
+    );
+    expect(w).toEqual({
+      standorte: [
+        { name: 'Standort A', online: 2, gesamt: 4, unbekannt: 1, geraete: 35 },
+        { name: null, online: 0, gesamt: 1, unbekannt: 0, geraete: null },
+      ],
+      unten: [
+        { name: 'AP 3', standort: 'Standort A', grund: 'firmware' },
+        { name: 'AP 9', standort: null, grund: 'unten' },
+      ],
+      online: 2,
+      gesamt: 5,
+      geraete: 35,
+    });
+  });
+
+  it('ohne Access Points leer', async () => {
+    const h = holer({ 'item.get': [], 'host.get': [] });
+    expect(await wlanHolen(z, { holer: h, jetzt })).toEqual({
+      standorte: [],
+      unten: [],
+      online: 0,
+      gesamt: 0,
+      geraete: null,
+    });
   });
 });

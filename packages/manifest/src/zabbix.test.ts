@@ -4,6 +4,7 @@ import {
   zabbixFirewallsSchema,
   zabbixFolieSchema,
   zabbixWanSchema,
+  zabbixWlanSchema,
 } from './zabbix.ts';
 
 const quelle = '11111111-1111-4111-8111-111111111111';
@@ -64,6 +65,24 @@ describe('Zabbix-Folie und Live-Daten', () => {
         ansicht: 'firewalls',
       }).success,
     ).toBe(true);
+  });
+
+  it('Stand: WLAN mit Grenzen', () => {
+    const w = {
+      standorte: [{ name: null, online: 1, gesamt: 2, unbekannt: 0, geraete: 3 }],
+      unten: [{ name: 'AP 1', standort: null, grund: 'unten' }],
+      online: 1,
+      gesamt: 2,
+      geraete: 3,
+    };
+    expect(zabbixWlanSchema.parse(w)).toEqual(w);
+    expect(zabbixWlanSchema.safeParse({ ...w, unten: Array(31).fill(w.unten[0]) }).success).toBe(
+      false,
+    );
+    expect(
+      zabbixWlanSchema.safeParse({ ...w, unten: [{ ...w.unten[0], grund: 'weg' }] }).success,
+    ).toBe(false);
+    expect(zabbixWlanSchema.safeParse({ ...w, online: -1 }).success).toBe(false);
   });
 
   it('Stand: WAN mit Grenzen', () => {

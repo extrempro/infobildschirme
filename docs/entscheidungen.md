@@ -1003,6 +1003,13 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Sicherheit:** Ausschalten fragt immer nach und geht nicht, solange ein Notfall läuft; Beenden bleibt immer möglich. Die Datenbank lehnt ein Auslösen ohne Funktion zusätzlich ab (Trigger).
 - **Rolle nicht gesperrt:** Die Rolle „Notfall auslösen“ lässt sich weiter vergeben (Konten, SSO-Gruppen, Einladungen); ohne Funktion wirkt sie nicht. Eine Sperre an drei Stellen hätte mehr Fehlerquellen als Nutzen.
 
+## 2026-12 – Zabbix-WLAN (0.118.0)
+
+- **Verdichtet speichern:** Statt aller Access Points stehen je Standort die Summen und nur die ausgefallenen APs im Stand – das hält die Live-Daten klein, auch bei Hunderten APs. Die Zahl der ausgefallenen kommt aus den Summen, die Namen sind auf 30 begrenzt.
+- **Bester Zustand gewinnt:** Meldet ein AP an zwei Firewalls (HA, zwei Controller), zählt er einmal; verliert nur einer den AP, ist das kein Ausfall.
+- **Ohne Daten ist nicht unten:** Ist eine Firewall nicht erreichbar, zählen ihre APs als „ohne Daten“ – sonst sähe ein Monitoring-Ausfall wie ein WLAN-Ausfall aus.
+- **Ohne Höchststand und „seit“:** Aus dem Mockup entfallen der Höchststand des Tages und die Dauer je AP; beides bräuchte Verlauf bzw. den Zeitpunkt der Änderung. Folgt nur bei Bedarf.
+
 ## 2026-12 – Zabbix-Firewalls (0.117.0)
 
 - **Ohne Firmware-Version:** Die SNMP-Vorlage liefert sie nicht; statt einer zweiten Vorlage (HTTP/REST) bleibt die Folie bei SNMP.

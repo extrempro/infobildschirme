@@ -1,7 +1,7 @@
 ---
 id: vorlagen.zabbix
-titel: Zabbix-Übersicht, -Statistik, -Karte, -WAN und -Firewalls
-kurz: Folien mit Zahlen aus Zabbix – offene Probleme, der Verlauf einzelner Werte, eine eigene Karte mit dem Zustand der Hosts, Internet und WAN oder der Zustand der Firewalls.
+titel: Zabbix-Folien: Übersicht, Statistik, Karte, Netz
+kurz: Folien mit Zahlen aus Zabbix – offene Probleme, der Verlauf einzelner Werte, eine eigene Karte mit dem Zustand der Hosts, Internet und WAN, Firewalls oder WLAN.
 gruppe: Folien gestalten
 ---
 
@@ -84,6 +84,22 @@ Jede Firewall bekommt eine Karte:
 
 Firewalls mit Problemen stehen vorn, dann die ohne Daten, dann die übrigen. Es passen vier Karten auf die Folie, weitere stehen als „+… weitere Firewalls“ darunter. Unten die Zusammenfassung, z. B. „5 Firewalls · 1 mit Problemen · 1 HA nicht synchron“.
 
+## Zabbix-WLAN
+
+Die Access Points aller Firewalls der Datenquelle auf einen Blick, ohne dass du Werte auswählst. Die Zahlen kommen vom WLAN-Controller der Firewalls über die Zabbix-Vorlage „FortiGate by SNMP“.
+
+1. In der Playlist „Folien hinzufügen“, dann **Vorlagen** und „Zabbix-WLAN …“.
+2. **Datenquelle** wählen, optional einen **eigenen Titel**, sonst steht „WLAN“ oben.
+3. „Hinzufügen“.
+
+Auf der Folie:
+
+- Oben zwei Kacheln: **Access Points online**, z. B. `43 von 45` mit „2 Access Points unten“, und **Verbundene Geräte**.
+- **Je Standort**: Access Points online von allen und verbundene Geräte. Standorte mit ausgefallenen Access Points stehen oben. Der Standort kommt aus dem Host-Tag `standort` der Firewall, die den Access Point verwaltet; ohne Tag steht „Ohne Standort“.
+- **Unten**: die Access Points, die nicht verbunden sind („unten“) oder gerade Firmware laden („lädt Firmware“). Sind alle online, steht dort „Alle Access Points sind online.“
+
+Meldet ein Access Point an zwei Firewalls (z. B. im HA-Cluster), zählt er einmal – mit dem besseren Zustand. Hat eine Firewall keine aktuellen Werte, zählen ihre Access Points als „ohne Daten“, nicht als unten.
+
 ## Gut zu wissen
 
 - Sind die Zahlen älter als 5 Minuten, steht darüber „Zahlen von … Uhr – Zabbix ist gerade nicht erreichbar.“ Der Bildschirm zeigt weiter den letzten Stand, auch nach einem Neustart ohne Netz.
@@ -93,6 +109,6 @@ Firewalls mit Problemen stehen vorn, dann die ohne Daten, dann die übrigen. Es 
 - Hosts, die es in Zabbix nicht mehr gibt, stehen im Editor mit „gibt es in Zabbix nicht mehr“ und auf dem Bildschirm mit „Fehlt in Zabbix“. Entferne sie oder setze einen anderen Host.
 - Die Positionen gelten für das Format der Karte. Läuft die Folie auf einem Bildschirm im anderen Format, steht die Karte verkleinert in der Mitte.
 - Meldet Zabbix keine Firewall mit SD-WAN-Prüfungen, steht auf der WAN-Folie „Zabbix meldet keine Firewall mit SD-WAN-Prüfungen.“ Prüfe dann, ob die Firewalls die Vorlage „FortiGate by SNMP“ haben und SD-WAN eingerichtet ist.
-- Werte, die älter als 15 Minuten sind, zeigen WAN- und Firewall-Folie als „Keine Daten“ statt als alten Stand.
+- Werte, die älter als 15 Minuten sind, zeigen WAN-, Firewall- und WLAN-Folie als „Keine Daten“ bzw. „ohne Daten“ statt als alten Stand.
 - Steht auf der Firewall-Folie „Zabbix meldet keine Firewall mit der Vorlage „FortiGate by SNMP“.“, hat in der Datenquelle kein Host diese Vorlage.
 - Eine Datenquelle, die auf einer Folie läuft, lässt sich nicht löschen. Unter Verwaltung › Datenquellen steht bei „Genutzt in“, welche Playlists sie zeigen.
