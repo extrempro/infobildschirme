@@ -4,6 +4,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import KartenEditor from '#lib/components/KartenEditor.svelte';
   import { enhance } from '$app/forms';
+  import { tunnelZiel, type Zuordnung } from '@infobildschirme/manifest';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -13,6 +14,48 @@
   const statistik = $derived(data.ansicht === 'statistik');
   const karte = $derived(data.ansicht === 'karte');
   const mitGruppen = $derived(data.ansicht === 'gruppen' || data.ansicht === 'engpaesse');
+  const standorte = $derived(data.ansicht === 'standorte');
+  // svelte-ignore state_referenced_locally
+  let tunnelKatalog = $state([...data.tunnel]);
+  /** Choice per tunnel: '' = automatic, '-' = do not show, otherwise the site. */
+  // svelte-ignore state_referenced_locally
+  let wahlTunnel = $state<Record<string, string>>(
+    Object.fromEntries(
+      data.werte.zuordnung.map((z) => [`${z.firewall}|${z.tunnel}`, z.ziel ?? '-']),
+    ),
+  );
+  const orte = $derived(
+    [...new Set(tunnelKatalog.map((t) => t.standort).filter((s): s is string => !!s))].sort(
+      (a, b) => a.localeCompare(b, 'de'),
+    ),
+  );
+  const tunnelZeilen = $derived(
+    [
+      ...tunnelKatalog,
+      // assigned earlier, but no longer in Zabbix: still listed, so it can be reset
+      ...data.werte.zuordnung
+        .filter(
+          (z) => !tunnelKatalog.some((t) => t.firewall === z.firewall && t.tunnel === z.tunnel),
+        )
+        .map((z) => ({ firewall: z.firewall, tunnel: z.tunnel, standort: null, fehlt: true })),
+    ].map((t) => {
+      const auto = tunnelZiel(t.tunnel, orte, t.standort);
+      return { ...t, schluessel: `${t.firewall}|${t.tunnel}`, auto };
+    }),
+  );
+  const zuordnungJson = $derived(
+    JSON.stringify(
+      tunnelZeilen.flatMap((t): Zuordnung[] => {
+        const w = wahlTunnel[t.schluessel] ?? '';
+        return w === ''
+          ? []
+          : [{ firewall: t.firewall, tunnel: t.tunnel, ziel: w === '-' ? null : w }];
+      }),
+    ),
+  );
+  const ohneZiel = $derived(
+    tunnelZeilen.filter((t) => !t.auto && (wahlTunnel[t.schluessel] ?? '') === '').length,
+  );
   // svelte-ignore state_referenced_locally
   let gruppenKatalog = $state([...data.gruppen]);
   // svelte-ignore state_referenced_locally
@@ -59,6 +102,14 @@
 
   async function quelleGewechselt() {
     werte = [];
+    if (standorte) {
+      // tunnels of another source: start without manual assignments
+      wahlTunnel = {};
+      tunnelKatalog = quelle
+        ? ((await katalog({ art: 'tunnel' })) as { tunnel: typeof tunnelKatalog }).tunnel
+        : [];
+      return;
+    }
     if (mitGruppen) {
       // groups of another source: start with none (= all)
       gruppenWahl = [];
@@ -120,7 +171,11 @@
   <Hilfe thema="vorlagen.zabbix" name="Zabbix-Folie" />
 </div>
 <p class="einleitung">
-  {#if data.ansicht === 'gruppen'}
+  {#if standorte}
+    Die Verbindungen zwischen den Standorten über die VPN-Tunnel der Firewalls, je Paar von
+    Standorten mit Zustand. Den Ziel-Standort eines Tunnels erkennt die Folie am Namen des Tunnels;
+    wo das nicht klappt, ordnest du ihn hier von Hand zu.
+  {:else if data.ansicht === 'gruppen'}
     Je Host-Gruppe aus Zabbix, wie viele Hosts ohne Problem sind und wie schwer die Probleme der
     übrigen sind – Gruppen mit Problemen zuerst. Ohne Auswahl zeigt die Folie alle Gruppen.
   {:else if data.ansicht === 'engpaesse'}
@@ -199,6 +254,71 @@
           fehler={feld === 'karte' ? fehler : null}
         />
       {/key}
+    {/if}
+
+    {#if standorte}
+      <input type="hidden" name="zuordnung" value={zuordnungJson} />
+      <fieldset class="auswahl" aria-describedby={fehlerVon('zuordnung') ?? 'tunnel-hinweis'}>
+        <legend class="sg-field__label">Tunnel und Ziel-Standort</legend>
+        {#if fehlerVon('zuordnung')}
+          <span class="sg-field__hint fehler-text" id="zuordnung-fehler">{fehler}</span>
+        {:else}
+          <span class="sg-field__hint" id="tunnel-hinweis">
+            „Automatisch“ nimmt den Standort, dessen Name im Tunnelnamen steht. Den Standort einer
+            Firewall nennt ihr Host-Tag <code>standort</code> in Zabbix.
+            {#if ohneZiel > 0}{ohneZiel}
+              {ohneZiel === 1 ? 'Tunnel hat' : 'Tunnel haben'} noch kein Ziel.{/if}
+          </span>
+        {/if}
+        {#if tunnelZeilen.length === 0}
+          <p class="sg-meta" role="status">
+            Für diese Datenquelle liegen noch keine VPN-Tunnel vor. Der Server lädt sie alle 15
+            Minuten aus Zabbix (Vorlage „FortiGate by SNMP“); versuche es gleich noch einmal.
+          </p>
+        {:else}
+          <table class="sg-table tunnel">
+            <caption class="vh">Tunnel und Ziel-Standort</caption>
+            <thead>
+              <tr>
+                <th scope="col">Tunnel</th>
+                <th scope="col">Führt zu</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each tunnelZeilen as t (t.schluessel)}
+                <tr>
+                  <th scope="row">
+                    <strong class:fehlt={'fehlt' in t}>{t.tunnel}</strong>
+                    <span class="sg-meta">
+                      {t.firewall}{t.standort ? ` · ${t.standort}` : ''}{'fehlt' in t
+                        ? ' · gibt es in Zabbix nicht mehr'
+                        : ''}
+                    </span>
+                  </th>
+                  <td>
+                    <select
+                      class="sg-field__input"
+                      aria-label={`Führt zu: ${t.tunnel} auf ${t.firewall}`}
+                      value={wahlTunnel[t.schluessel] ?? ''}
+                      onchange={(ev) =>
+                        (wahlTunnel = {
+                          ...wahlTunnel,
+                          [t.schluessel]: (ev.currentTarget as HTMLSelectElement).value,
+                        })}
+                    >
+                      <option value="">Automatisch: {t.auto ?? 'nicht erkannt'}</option>
+                      {#each orte.filter((o) => o !== t.standort) as o (o)}
+                        <option value={o}>{o}</option>
+                      {/each}
+                      <option value="-">Nicht zeigen</option>
+                    </select>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+      </fieldset>
     {/if}
 
     {#if mitGruppen}
@@ -395,6 +515,11 @@
     width: 20px;
     height: 20px;
     accent-color: var(--accent);
+  }
+  .tunnel th[scope='row'] {
+    display: flex;
+    flex-direction: column;
+    font-weight: 400;
   }
   .gruppen {
     display: grid;

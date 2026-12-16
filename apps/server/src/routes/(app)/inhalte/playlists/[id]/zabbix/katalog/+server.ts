@@ -7,6 +7,7 @@ import {
   katalogGruppen,
   katalogHosts,
   katalogItems,
+  katalogTunnel,
 } from '#lib/server/datenquellen.ts';
 import { mitInhaltsKontext, requireRight } from '#lib/server/guard.ts';
 import type { RequestHandler } from './$types';
@@ -22,9 +23,11 @@ export const GET: RequestHandler = async ({ locals, url }) => {
       ? { hosts: await kartenHosts(c, quelle) }
       : url.searchParams.get('art') === 'gruppen'
         ? { gruppen: await katalogGruppen(c, quelle) }
-        : host === null
-          ? { hosts: await katalogHosts(c, quelle) }
-          : { items: await katalogItems(c, quelle, { host }) },
+        : url.searchParams.get('art') === 'tunnel'
+          ? { tunnel: await katalogTunnel(c, quelle) }
+          : host === null
+            ? { hosts: await katalogHosts(c, quelle) }
+            : { items: await katalogItems(c, quelle, { host }) },
   );
   return json(daten, { headers: { 'Cache-Control': 'no-store' } });
 };

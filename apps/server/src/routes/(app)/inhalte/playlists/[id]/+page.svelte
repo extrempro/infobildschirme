@@ -270,6 +270,11 @@
             name: 'Zabbix-Engpässe',
             href: `/inhalte/playlists/${p.id}/zabbix?ansicht=engpaesse`,
           },
+          {
+            art: 'zabbix-standorte',
+            name: 'Zabbix-Standorte',
+            href: `/inhalte/playlists/${p.id}/zabbix?ansicht=standorte`,
+          },
         ]
       : []),
   ]);

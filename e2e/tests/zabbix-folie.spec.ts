@@ -402,4 +402,55 @@ test.describe('Zabbix-Folie', () => {
     }).toPass({ timeout: 30_000 });
     await expectNoSeriousA11yViolations(page);
   });
+
+  test('Standorte: Tunnel von Hand zuordnen, Zuordnung bleibt, Stand in der Vorschau', async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    await ssoLogin(page, 'it');
+    const quelle = `Monitoring ${info.project.name} ${rand()}`;
+    await quelleAnlegen(page, quelle);
+    await page.getByRole('button', { name: 'Jetzt abrufen' }).click();
+    const name = `IT-Standorte ${rand()}`;
+    const playlist = await playlistAnlegen(page, name);
+    const id = playlist.split('/').pop()!;
+
+    const wahl = page.getByRole('combobox', { name: 'Führt zu: tunnel-x auf Router A' });
+    await expect(async () => {
+      await page.goto(playlist);
+      await vorlageOeffnen(page, 'Zabbix-Standorte');
+      await page.waitForLoadState('networkidle');
+      await page.getByRole('combobox', { name: 'Datenquelle' }).selectOption({ label: quelle });
+      await expect(wahl).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 80_000 });
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Neue Folie: Zabbix-Standorte' }),
+    ).toBeVisible();
+    // the tunnel named after its target is recognised
+    await expect(
+      page.getByRole('combobox', { name: 'Führt zu: zu-standort-b auf Router A' }),
+    ).toHaveValue('');
+    await expect(page.getByText('Automatisch: Standort B').first()).toBeAttached();
+    await expect(page.getByText('1 Tunnel hat noch kein Ziel.')).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await wahl.selectOption('Standort B');
+    await expect(page.getByText('noch kein Ziel')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    await toast(page, 'Folie hinzugefügt.');
+    const link = page.getByRole('link', { name: `Zabbix-Standorte: ${quelle}` });
+    await link.click();
+    await expect(wahl).toHaveValue('Standort B');
+    await page.getByRole('link', { name: 'Abbrechen' }).click();
+
+    await expect(async () => {
+      const r = await page.request.get(`/vorschau/playlist/${id}/quer/api/live`);
+      const live = (await r.json()) as {
+        quellen: Record<string, { stand: { standorte?: { orte: string[] } } | null }>;
+      };
+      expect(Object.values(live.quellen)[0]!.stand?.standorte?.orte).toEqual([
+        'Standort A',
+        'Standort B',
+      ]);
+    }).toPass({ timeout: 30_000 });
+  });
 });

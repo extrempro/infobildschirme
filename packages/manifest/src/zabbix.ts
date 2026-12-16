@@ -26,6 +26,7 @@ export const ZABBIX_ANSICHTEN = [
   'wlan',
   'gruppen',
   'engpaesse',
+  'standorte',
 ] as const;
 /** Most host groups a „Host-Gruppen“ or „Engpässe“ slide can choose (0.119.0). */
 export const ZABBIX_GRUPPEN_MAX = 20;
@@ -97,6 +98,8 @@ export const zabbixFolieSchema = z.strictObject({
   karte: zabbixKarteSchema.optional(),
   /** „Host-Gruppen“, „Engpässe“ (0.119.0): chosen groups; missing = all. */
   gruppen: z.array(itemIdSchema).min(1).max(ZABBIX_GRUPPEN_MAX).optional(),
+  /** „Standort-Verbindungen“ (0.120.0): tunnels assigned by hand. */
+  zuordnung: z.lazy(() => z.array(zuordnungSchema).min(1).max(ZABBIX_ZUORDNUNG_MAX)).optional(),
 });
 
 const anzahl = z.int().min(0).max(10_000_000);
@@ -252,6 +255,8 @@ export const zabbixStandSchema = z.strictObject({
   gruppen: zabbixGruppenSchema.optional(),
   /** Only for sources with an „Engpässe“ slide (0.119.0). */
   engpaesse: zabbixEngpaesseSchema.optional(),
+  /** Only for sources with a „Standort-Verbindungen“ slide (0.120.0). */
+  standorte: z.lazy(() => zabbixStandorteSchema).optional(),
 });
 
 /** History of one item for a period: points [Unix seconds, value]. */
@@ -305,4 +310,53 @@ export type Live = z.infer<typeof liveSchema>;
 export function livePruefen(daten: unknown): Live | null {
   const r = liveSchema.safeParse(daten);
   return r.success ? r.data : null;
+}
+
+// ---------- „Standort-Verbindungen“ (0.120.0) ----------
+
+/** Most manual assignments of tunnels on one slide. */
+export const ZABBIX_ZUORDNUNG_MAX = 200;
+
+const tunnelSchema = z.strictObject({
+  firewall: z.string().min(1).max(120),
+  /** Site of the firewall (host tag „standort“), null = without tag. */
+  standort: z.string().max(60).nullable(),
+  tunnel: z.string().min(1).max(120),
+  /** true up, false down, null without current value. */
+  oben: z.boolean().nullable(),
+});
+export const zabbixStandorteSchema = z.strictObject({
+  tunnel: z.array(tunnelSchema).max(2000),
+  /** All sites known from the host tags of the firewalls. */
+  orte: z.array(z.string().min(1).max(60)).max(200),
+});
+export type ZabbixStandorte = z.infer<typeof zabbixStandorteSchema>;
+
+export const zuordnungSchema = z.strictObject({
+  firewall: z.string().min(1).max(120),
+  tunnel: z.string().min(1).max(120),
+  /** Site the tunnel leads to; null = do not show this tunnel. */
+  ziel: z.string().min(1).max(60).nullable(),
+});
+export type Zuordnung = z.infer<typeof zuordnungSchema>;
+
+const normal = (s: string) => s.toLocaleLowerCase('de').replace(/[\s_\-.]+/g, '');
+
+/**
+ * Site a tunnel leads to by its name: the longest known site (other than its own) whose name is
+ * part of the tunnel name, ignoring case, spaces, „-“, „_“ and „.“. null = no match.
+ */
+export function tunnelZiel(
+  tunnel: string,
+  orte: readonly string[],
+  eigener: string | null,
+): string | null {
+  const t = normal(tunnel);
+  let best: string | null = null;
+  for (const o of orte) {
+    const n = normal(o);
+    if (!n || o === eigener || !t.includes(n)) continue;
+    if (!best || n.length > normal(best).length) best = o;
+  }
+  return best;
 }

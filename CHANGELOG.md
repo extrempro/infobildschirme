@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.120.0] – 2026-12-16
+
+### Neu
+
+- **Vorlage „Zabbix-Standorte“:** die Verbindungen zwischen den Standorten über die VPN-Tunnel der Firewalls, je Paar mit „Oben“, „Eingeschränkt“, „Unten“ oder „Keine Daten“; Ausfälle zuerst. Den Ziel-Standort eines Tunnels erkennt die Folie am Tunnelnamen; was nicht passt, ordnest du im Editor von Hand zu oder blendest es aus. Der Standort einer Firewall kommt aus ihrem Host-Tag `standort` in Zabbix.
+
+### Betrieb
+
+- Die Datenbank bekommt eine neue Tabelle (Migration läuft beim Start von selbst). Keine neue Zabbix-Methode. **Reihenfolge:** erst die Player auf 0.120.0 bringen, dann Standort-Folien anlegen – ein älterer Player lehnt ein Manifest mit ihnen ab und zeigt weiter seinen letzten Stand.
+
 ## [0.119.1] – 2026-12-16
 
 ### Behoben

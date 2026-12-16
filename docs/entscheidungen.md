@@ -1003,6 +1003,12 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Sicherheit:** Ausschalten fragt immer nach und geht nicht, solange ein Notfall läuft; Beenden bleibt immer möglich. Die Datenbank lehnt ein Auslösen ohne Funktion zusätzlich ab (Trigger).
 - **Rolle nicht gesperrt:** Die Rolle „Notfall auslösen“ lässt sich weiter vergeben (Konten, SSO-Gruppen, Einladungen); ohne Funktion wirkt sie nicht. Eine Sperre an drei Stellen hätte mehr Fehlerquellen als Nutzen.
 
+## 2026-12 – Zabbix-Standorte (0.120.0)
+
+- **Liste statt Karte** (abgestimmt): je Paar von Standorten eine Zeile mit Zustand; Positionen von Standorten zu pflegen lohnt nicht, für Netzpläne gibt es die Zabbix-Karte.
+- **Ziel am Namen, sonst von Hand** (abgestimmt): „FortiGate by SNMP“ liefert keine Gegenstelle eines Tunnels. Erkannt wird der längste bekannte Standort im Tunnelnamen; was nicht passt, ordnet die Redaktion im Editor zu oder blendet es aus (z. B. Einwahl-Tunnel). Die Zuordnung gehört zur Folie, der Player rechnet die Paare selbst – so wirkt eine Änderung ohne neuen Abruf.
+- **Beide Enden ein Paar:** Ein Tunnel von A nach B und einer von B nach A ergeben eine Verbindung; „Unten“ nur, wenn kein bekannter Tunnel oben ist, sonst „Eingeschränkt“.
+
 ## 2026-12 – Zabbix-Host-Gruppen und -Engpässe (0.119.0)
 
 - **Auswahl von Gruppen statt Hosts:** Beide Folien zeigen ohne Auswahl alles; wer weniger will, hakt Host-Gruppen an – die Gruppen pflegt die IT ohnehin in Zabbix. Der Katalog liegt wie Hosts und Werte in der Datenbank, damit die Auswahl ohne Token und ohne laufendes Zabbix geht.

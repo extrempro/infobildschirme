@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   engpassSchluessel,
   livePruefen,
+  tunnelZiel,
+  zabbixStandorteSchema,
   zabbixEngpaesseSchema,
   zabbixGruppenSchema,
   zabbixFirewallsSchema,
@@ -85,6 +87,32 @@ describe('Zabbix-Folie und Live-Daten', () => {
       zabbixEngpaesseSchema.safeParse({ '': { ...e, cpu: [{ host: 'A', wert: 101 }] } }).success,
     ).toBe(false);
     expect(engpassSchluessel(['7', '3'])).toBe('3,7');
+  });
+
+  it('Standorte: Ziel eines Tunnels am Namen, Schema', () => {
+    const orte = ['Standort A', 'Standort B', 'Standort B2'];
+    expect(tunnelZiel('vpn-zu-standort_b', orte, 'Standort A')).toBe('Standort B');
+    expect(tunnelZiel('VPN Standort B2 Backup', orte, 'Standort A')).toBe('Standort B2');
+    expect(tunnelZiel('zu-standort-a', orte, 'Standort A')).toBeNull();
+    expect(tunnelZiel('dialup', orte, null)).toBeNull();
+    const s = {
+      tunnel: [{ firewall: 'FW A', standort: null, tunnel: 't1', oben: true }],
+      orte: ['Standort A'],
+    };
+    expect(zabbixStandorteSchema.parse(s)).toEqual(s);
+    expect(zabbixStandorteSchema.safeParse({ ...s, orte: [''] }).success).toBe(false);
+    expect(
+      zabbixFolieSchema.safeParse({
+        id: '22222222-2222-4222-8222-222222222222',
+        art: 'vorlage',
+        vorlage: 'zabbix',
+        dauer_ms: 15_000,
+        quelle,
+        titel: null,
+        ansicht: 'standorte',
+        zuordnung: [{ firewall: 'FW A', tunnel: 't1', ziel: null }],
+      }).success,
+    ).toBe(true);
   });
 
   it('Stand: WLAN mit Grenzen', () => {

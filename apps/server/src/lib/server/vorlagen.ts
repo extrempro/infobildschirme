@@ -7,6 +7,8 @@ import {
   KARTE_VERBINDUNGEN_MAX,
   ZABBIX_GRUPPEN_MAX,
   ZABBIX_ITEMS_MAX,
+  ZABBIX_ZUORDNUNG_MAX,
+  zuordnungSchema,
   ZABBIX_ZEITRAEUME,
 } from '@infobildschirme/manifest';
 import { z } from 'zod';
@@ -118,6 +120,7 @@ export const ZABBIX_NAMEN = {
   // overviews of all hosts (0.119.0), optionally only some host groups
   gruppen: 'Zabbix-Host-Gruppen',
   engpaesse: 'Zabbix-Engpässe',
+  standorte: 'Zabbix-Standorte',
 } as const;
 /** Views with an optional choice of host groups. */
 export const ZABBIX_MIT_GRUPPEN = ['gruppen', 'engpaesse'] as const;
@@ -215,6 +218,16 @@ export const zabbixSchema = z.discriminatedUnion('ansicht', [
           .max(ZABBIX_GRUPPEN_MAX, `Höchstens ${ZABBIX_GRUPPEN_MAX} Host-Gruppen.`),
       ),
   }),
+  z.object({
+    vorlage: z.literal('zabbix'),
+    quelle: z.uuid('Wähle eine Datenquelle.'),
+    ansicht: z.literal('standorte'),
+    titel: optionalText(120, 'Der eigene Titel'),
+    zuordnung: z
+      .array(zuordnungSchema, 'Unbekannte Zuordnung.')
+      .max(ZABBIX_ZUORDNUNG_MAX, `Höchstens ${ZABBIX_ZUORDNUNG_MAX} Zuordnungen von Hand.`)
+      .transform((l) => [...new Map(l.map((x) => [`${x.firewall}|${x.tunnel}`, x])).values()]),
+  }),
 ]);
 export type ZabbixEinstellungen = z.infer<typeof zabbixSchema>;
 
@@ -252,6 +265,13 @@ export function zabbixAusFormular(form: FormData): ZabbixEinstellungen {
     quelle: String(form.get('quelle') ?? ''),
     titel: String(form.get('titel') ?? ''),
   };
+  if (ansicht === 'standorte') {
+    return zabbixSchema.parse({
+      ...grund,
+      ansicht,
+      zuordnung: jsonLesen(form.get('zuordnung')) ?? [],
+    });
+  }
   if (ansicht === 'gruppen' || ansicht === 'engpaesse') {
     return zabbixSchema.parse({
       ...grund,

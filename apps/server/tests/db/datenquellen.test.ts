@@ -29,6 +29,7 @@ import {
 import {
   kartenHosts,
   katalogGruppen,
+  katalogTunnel,
   katalogHosts,
   katalogItems,
   nutzung,
@@ -97,6 +98,14 @@ const zabbix: Holer = async (_url, o) => {
         lastclock: String(Math.floor(Date.now() / 1000) - 30),
         hosts: [{ hostid: '10', name: 'Router A' }],
         tags: [{ tag: 'access-point', value: 'AP 1' }],
+      },
+      {
+        hostid: '10',
+        key_: 'vpn.tunnel.status[fgVpnTunEntStatus.1]',
+        lastvalue: '2',
+        lastclock: String(Math.floor(Date.now() / 1000) - 30),
+        hosts: [{ hostid: '10', name: 'Router A' }],
+        tags: [{ tag: 'tunnel', value: 'zu-standort-b' }],
       },
     ]);
   }
@@ -562,5 +571,36 @@ describe('Datenquellen', () => {
     });
     await als([a], (c) => removeFolie(c, pl, f1, it_, null));
     await als([a], (c) => removeFolie(c, pl, f2, it_, null));
+  });
+
+  it('Standorte: Tunnel-Katalog, Zuordnung von Hand, Stand nur mit Folie', async () => {
+    const quelle = await als([a], (c) =>
+      anlegen(c, a, 'zabbix', { ...eingabe, name: 'Standorte' }, it_, null),
+    );
+    const { id: pl } = await als([a], (c) =>
+      createPlaylist(c, { bereichId: a, name: 'IT-Standorte', ausrichtung: 'quer' }, it_, null),
+    );
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    expect(await als([a], (c) => katalogTunnel(c, quelle))).toEqual([
+      { firewall: 'Router A', tunnel: 'zu-standort-b', standort: 'Standort A' },
+    ]);
+    expect(await als([b], (c) => katalogTunnel(c, quelle))).toEqual([]);
+    expect((await als([a], (c) => getDatenquelle(c, quelle)))!.stand?.standorte).toBeUndefined();
+
+    const zuordnung = [{ firewall: 'Router A', tunnel: 'zu-standort-b', ziel: 'Standort B' }];
+    const e = { vorlage: 'zabbix' as const, quelle, ansicht: 'standorte' as const, titel: null };
+    const { id: folie } = await als([a], (c) => addVorlage(c, pl, { ...e, zuordnung }, it_, null));
+    expect(await als([a], (c) => getZabbixFolie(c, pl, folie))).toMatchObject({
+      ansicht: 'standorte',
+      zuordnung,
+    });
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    expect((await als([a], (c) => getDatenquelle(c, quelle)))!.stand?.standorte).toEqual({
+      tunnel: [
+        { firewall: 'Router A', standort: 'Standort A', tunnel: 'zu-standort-b', oben: true },
+      ],
+      orte: ['Standort A'],
+    });
+    await als([a], (c) => removeFolie(c, pl, folie, it_, null));
   });
 });

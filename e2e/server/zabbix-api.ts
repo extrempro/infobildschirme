@@ -104,6 +104,14 @@ function wan() {
     item('wc.conn.status[fgWcWtpSessionConnectionState.1]', '2', { 'access-point': 'AP 1' }),
     item('wc.clients.num[fgWcWtpSessionWtpStationCount.1]', '17', { 'access-point': 'AP 1' }),
     item('wc.conn.status[fgWcWtpSessionConnectionState.2]', '1', { 'access-point': 'AP 2' }),
+    // „Standorte“ (0.120.0): one tunnel named after its target, one to assign by hand
+    item('vpn.tunnel.status[fgVpnTunEntStatus.1]', '2', { tunnel: 'zu-standort-b' }),
+    item('vpn.tunnel.status[fgVpnTunEntStatus.2]', '1', { tunnel: 'tunnel-x' }),
+    {
+      ...item('vpn.tunnel.status[fgVpnTunEntStatus.1]', '2', { tunnel: 'zu-standort-a' }),
+      hostid: '11',
+      hosts: [{ hostid: '11', name: 'Firewall B' }],
+    },
   ];
 }
 
@@ -184,7 +192,10 @@ export function startZabbixApi(port: number): Promise<Server> {
                         : wan()
                       : anfrage.method === 'host.get' &&
                           (anfrage.params as { selectTags?: unknown } | undefined)?.selectTags
-                        ? [{ hostid: '10', tags: [{ tag: 'standort', value: 'Standort A' }] }]
+                        ? [
+                            { hostid: '10', tags: [{ tag: 'standort', value: 'Standort A' }] },
+                            { hostid: '11', tags: [{ tag: 'standort', value: 'Standort B' }] },
+                          ]
                         : anfrage.method === 'host.get' &&
                             !(anfrage.params as { countOutput?: boolean } | undefined)?.countOutput
                           ? HOSTS
