@@ -520,6 +520,93 @@ test.describe('Zabbix-WLAN', () => {
     await expectNoSeriousA11yViolations(page);
     await page.screenshot({ path: `test-results/zabbix-wlan-${ausrichtung}.png` });
   });
+  test('wenige Standorte: Verlauf der Geräte und meiste Geräte darunter (0.125.0)', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [{ ...folie, ansicht: 'wlan' }];
+    const d = live(um('09:59'));
+    const jetztS = Math.floor(um('09:59') / 1000);
+    // one point every 5 minutes over 24 hours: low at night, high in the morning
+    const verlauf: [number, number][] = Array.from({ length: 288 }, (_, i) => {
+      const h = i / 12;
+      return [jetztS - (287 - i) * 300, Math.round(40 + 500 * Math.max(0, Math.sin((h - 9) / 4)))];
+    });
+    d.quellen[QUELLE]!.stand!.wlan = {
+      standorte: [
+        {
+          name: 'Standort A',
+          online: 15,
+          gesamt: 16,
+          unbekannt: 0,
+          geraete: 112,
+          ein: 5.6e6,
+          aus: 2e6,
+          auffaellig: [{ name: 'AP16', grund: 'unten' }],
+          auffaelligAnzahl: 1,
+        },
+        {
+          name: 'Standort B',
+          online: 72,
+          gesamt: 72,
+          unbekannt: 0,
+          geraete: 297,
+          ein: 2.3e7,
+          aus: 5e6,
+          auffaellig: [],
+          auffaelligAnzahl: 0,
+        },
+        {
+          name: 'Standort C',
+          online: 14,
+          gesamt: 14,
+          unbekannt: 0,
+          geraete: 18,
+          ein: 2e4,
+          aus: 1e4,
+          auffaellig: [],
+          auffaelligAnzahl: 0,
+        },
+      ] as never,
+      unten: [{ name: 'AP16', standort: 'Standort A', grund: 'unten' }],
+      online: 101,
+      gesamt: 102,
+      geraete: 427,
+      ein: 2.87e7,
+      aus: 5.77e7,
+      top: [
+        { name: 'AP07', standort: 'Standort B', geraete: 31, ein: 3.1e6, aus: 1e6 },
+        { name: 'AP12', standort: 'Standort B', geraete: 27, ein: 1.8e6, aus: 1e6 },
+        { name: 'AP03', standort: 'Standort A', geraete: 24, ein: 2.2e6, aus: 1e6 },
+        { name: 'AP41', standort: 'Standort B', geraete: 22, ein: 9e5, aus: 1e5 },
+        { name: 'AP01', standort: 'Standort C', geraete: 12, ein: 1.2e4, aus: 1e3 },
+      ],
+      verlauf,
+    } as never;
+    await page.route('**/api/live', (route) => route.fulfill({ json: d }));
+    z.manifest = m;
+    await page.clock.install({ time: um('10:00') });
+    await page.goto('/');
+    const x = page.getByTestId('wlan-extra');
+    await expect(x).toBeVisible();
+    await expect(x).toContainText('Verbundene Geräte, 24 Std.');
+    await expect(x).toContainText('Höchstwert');
+    await expect(x.getByRole('img')).toHaveAttribute(
+      'aria-label',
+      /Verbundene Geräte der letzten 24 Stunden/,
+    );
+    await expect(page.getByTestId('wlan-top')).toHaveCount(5);
+    await expect(page.getByTestId('wlan-top').first()).toContainText('AP07');
+    const v = page.viewportSize()!;
+    for (const e of [x, ...(await page.getByTestId('wlan-top').all())]) {
+      const b = (await e.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(v.width);
+      expect(b.y + b.height).toBeLessThanOrEqual(v.height);
+    }
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/zabbix-wlan-extra-${ausrichtung}.png` });
+  });
 });
 
 test.describe('Zabbix-Host-Gruppen und -Engpässe', () => {
@@ -677,5 +764,90 @@ test.describe('Zabbix-Standorte', () => {
     }
     await expectNoSeriousA11yViolations(page);
     await page.screenshot({ path: `test-results/zabbix-standorte-${ausrichtung}.png` });
+  });
+  test('wenige Verbindungen: Unterbrechungen und Verkehr der letzten 24 Stunden (0.125.0)', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [{ ...folie, ansicht: 'standorte' }];
+    const ruhig = Array.from({ length: 24 }, () => 0);
+    const gestoert = ruhig.map((_, i) => (i === 6 ? 8 : i === 7 ? 6 : 0));
+    const verkehr = (f: number) =>
+      Array.from({ length: 24 }, (_, i) => (i >= 12 ? 4e6 * f : 2e5 * f));
+    const d = live(um('09:59'));
+    d.quellen[QUELLE]!.stand!.standorte = {
+      orte: ['Standort A', 'Standort B', 'Standort C'],
+      stundenAb: new Date(um('09:59') - 23 * 3600_000).toISOString(),
+      tunnel: [
+        {
+          firewall: 'FW A',
+          standort: 'Standort A',
+          tunnel: 'zu-standort-b',
+          oben: true,
+          stunden: ruhig,
+          schnittstelle: 'zu-standort-b',
+        },
+        {
+          firewall: 'FW B',
+          standort: 'Standort B',
+          tunnel: 'zu-standort-a',
+          oben: true,
+          stunden: ruhig,
+        },
+        {
+          firewall: 'FW B',
+          standort: 'Standort B',
+          tunnel: 'zu-standort-c',
+          oben: true,
+          stunden: gestoert,
+          schnittstelle: 'zu-standort-c',
+        },
+        {
+          firewall: 'FW C',
+          standort: 'Standort C',
+          tunnel: 'zu-standort-b',
+          oben: true,
+          stunden: gestoert,
+        },
+      ],
+      schnittstellen: [
+        {
+          firewall: 'FW A',
+          name: 'zu-standort-b',
+          ein: 4.2e6,
+          aus: 1.1e6,
+          verlaufEin: verkehr(1),
+          verlaufAus: verkehr(0.3),
+        },
+        {
+          firewall: 'FW B',
+          name: 'zu-standort-c',
+          ein: 2e4,
+          aus: 3.5e4,
+          verlaufEin: verkehr(0.01),
+          verlaufAus: verkehr(0.02),
+        },
+      ],
+    } as never;
+    await page.route('**/api/live', (route) => route.fulfill({ json: d }));
+    z.manifest = m;
+    await page.clock.install({ time: um('10:00') });
+    await page.goto('/');
+    const k = page.getByTestId('verbindung-karte');
+    await expect(k).toHaveCount(2);
+    await expect(k.nth(0)).toContainText('Standort A ↔ Standort B');
+    await expect(k.nth(0)).toContainText('keine');
+    await expect(k.nth(1)).toContainText('1 · 14 Min.');
+    await expect(k.nth(0)).toContainText('↓ 4,2 Mbit/s');
+    await expect(k.nth(1).getByRole('img').first()).toHaveAttribute('aria-label', /Stunde 7 unten/);
+    const v = page.viewportSize()!;
+    for (const e of await k.all()) {
+      const b = (await e.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(v.width);
+      expect(b.y + b.height).toBeLessThanOrEqual(v.height);
+    }
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/zabbix-standorte-karten-${ausrichtung}.png` });
   });
 });

@@ -550,6 +550,9 @@ describe('Datenquellen', () => {
       geraete: null,
       ein: null,
       aus: null,
+      top: [],
+      // no point without a number of devices
+      verlauf: [],
     });
     await als([a], (c) => removeFolie(c, pl, folie, it_, null));
   });
@@ -621,6 +624,9 @@ describe('Datenquellen', () => {
         { firewall: 'Router A', standort: 'Standort A', tunnel: 'zu-standort-b', oben: true },
       ],
       orte: ['Standort A'],
+      // the mock has no trends and no interfaces
+      stundenAb: expect.any(String),
+      schnittstellen: [],
     });
     await als([a], (c) => removeFolie(c, pl, folie, it_, null));
   });

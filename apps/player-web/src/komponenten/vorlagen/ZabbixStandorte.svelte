@@ -32,18 +32,87 @@
     <p class="hinweis" data-testid="zabbix-hinweis">{d.hinweis}</p>
   {/if}
 
-  <ul class="zeilen">
-    {#each d.zeilen as z, i (i)}
-      <li class={`zeile ${farbe[z.zustand]}`} data-testid="verbindung-zeile">
-        <span class="zeichen" aria-hidden="true">{zeichen[z.zustand]}</span>
-        <span class="text">
-          <span class="name">{z.name}</span>
-          <span class="zahl">{z.zahl}</span>
-        </span>
-        <span class="wort">{z.wort}</span>
-      </li>
-    {/each}
-  </ul>
+  {#if d.ansicht === 'liste'}
+    <ul class="zeilen">
+      {#each d.zeilen as z, i (i)}
+        <li class={`zeile ${farbe[z.zustand]}`} data-testid="verbindung-zeile">
+          <span class="zeichen" aria-hidden="true">{zeichen[z.zustand]}</span>
+          <span class="text">
+            <span class="name">{z.name}</span>
+            <span class="zahl">{z.zahl}</span>
+          </span>
+          <span class="wort">{z.wort}</span>
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <ul class={`karten ${d.ansicht}`}>
+      {#each d.karten as k, i (i)}
+        <li class={`karte ${farbe[k.zustand]}`} data-testid="verbindung-karte">
+          <div class="karte-kopf">
+            <span class="zeichen" aria-hidden="true">{zeichen[k.zustand]}</span>
+            <span class="name">{k.name}</span>
+            <span class="wort">{k.wort}</span>
+            <span class="zahl">{k.zahl}</span>
+          </div>
+          <div class="bereiche" class:ohne-verkehr={!k.verkehr}>
+            <div class="bereich">
+              <p class="bereich-kopf">
+                <span class="etikett">Unterbrechungen, 24 Std.</span>
+                <span class="wert" class:gestoert={!k.stabil}>{k.unterbrechungen}</span>
+              </p>
+              <div class="stunden" role="img" aria-label={k.stundenText}>
+                {#each k.stunden as h, j (j)}
+                  <span class={`stunde ${h}`}></span>
+                {/each}
+              </div>
+              <p class="achse" aria-hidden="true">
+                {#each d.achse as a, j (j)}<span>{a}</span>{/each}
+              </p>
+            </div>
+            {#if k.verkehr}
+              <div class="bereich">
+                <p class="bereich-kopf">
+                  <span class="etikett">Datenverkehr, 24 Std.</span>
+                  <span class="werte"><strong>↓ {k.verkehr.ein}</strong> ↑ {k.verkehr.aus}</span>
+                </p>
+                <div class="diagramm">
+                  <span class="skala" aria-hidden="true">
+                    <span>{k.verkehr.skala}</span><span>0</span>
+                  </span>
+                  <svg
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    role="img"
+                    aria-label={k.verkehr.text}
+                  >
+                    <line x1="0" y1="0.5" x2="100" y2="0.5" class="hilfe"></line>
+                    <line x1="0" y1="50" x2="100" y2="50" class="hilfe"></line>
+                    <line x1="0" y1="99.5" x2="100" y2="99.5" class="grund"></line>
+                    <path d={k.verkehr.pfadAus} class="aus"></path>
+                    <path d={k.verkehr.pfadEin} class="ein"></path>
+                  </svg>
+                  <span></span>
+                  <p class="achse" aria-hidden="true">
+                    {#each d.achse as a, j (j)}<span>{a}</span>{/each}
+                  </p>
+                </div>
+              </div>
+            {/if}
+          </div>
+        </li>
+      {/each}
+    </ul>
+    <p class="legende" aria-hidden="true">
+      <span><span class="probe oben"></span>oben</span>
+      <span><span class="probe eingeschraenkt"></span>eingeschränkt</span>
+      <span><span class="probe unten"></span>unten</span>
+      {#if d.karten.some((k) => k.verkehr)}
+        <span><span class="linie ein"></span>↓ empfangen</span>
+        <span><span class="linie aus"></span>↑ gesendet</span>
+      {/if}
+    </p>
+  {/if}
   {#if d.weitere > 0}
     <p class="weitere">+{d.weitere} weitere {d.weitere === 1 ? 'Verbindung' : 'Verbindungen'}</p>
   {/if}
@@ -177,5 +246,183 @@
   }
   .zusammenfassung {
     font-weight: 600;
+  }
+  .karten {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(24 * var(--px));
+    overflow: hidden;
+  }
+  .karte {
+    display: flex;
+    flex-direction: column;
+    gap: calc(16 * var(--px));
+    border-left: calc(10 * var(--px)) solid var(--farbe);
+    background: var(--surface-subtle);
+    padding: calc(20 * var(--px)) calc(32 * var(--px));
+    font-size: max(calc(30 * var(--px)), min(calc(32 * var(--px)), 2.3cqw));
+  }
+  .karte-kopf {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: calc(8 * var(--px)) calc(24 * var(--px));
+  }
+  .karte-kopf .zeichen {
+    align-self: center;
+  }
+  .karte-kopf .name {
+    font-size: 1.15em;
+  }
+  .karte-kopf .wort {
+    text-align: left;
+  }
+  .bereiche {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: calc(16 * var(--px)) calc(72 * var(--px));
+  }
+  .bereiche.ohne-verkehr,
+  .hoch .bereiche {
+    grid-template-columns: 1fr;
+  }
+  .bereich {
+    display: flex;
+    flex-direction: column;
+    gap: calc(10 * var(--px));
+    min-width: 0;
+  }
+  .bereich-kopf {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: calc(24 * var(--px));
+    white-space: nowrap;
+  }
+  .etikett {
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+  .wert {
+    font-weight: 600;
+    color: var(--success);
+  }
+  .wert.gestoert {
+    color: var(--screen-important);
+  }
+  .werte {
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .werte strong {
+    color: var(--screen-ink);
+  }
+  .stunden {
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    gap: calc(6 * var(--px));
+    height: calc(110 * var(--px));
+  }
+  .kompakt .stunden,
+  .kompakt svg {
+    height: calc(64 * var(--px));
+  }
+  .stunde {
+    border-radius: calc(4 * var(--px));
+    background: var(--success);
+  }
+  .stunde.eingeschraenkt,
+  .probe.eingeschraenkt {
+    background: var(--warning);
+  }
+  .stunde.unten,
+  .probe.unten {
+    background: var(--danger);
+  }
+  .stunde.unbekannt {
+    background: var(--border-subtle);
+  }
+  .probe.oben {
+    background: var(--success);
+  }
+  .achse {
+    display: flex;
+    justify-content: space-between;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+    font-size: max(calc(30 * var(--px)), 0.9em);
+  }
+  .diagramm {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: calc(10 * var(--px)) calc(12 * var(--px));
+  }
+  .skala {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-end;
+    color: var(--ink-muted);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  svg {
+    width: 100%;
+    height: calc(110 * var(--px));
+    display: block;
+    background: var(--screen-ground);
+  }
+  .hilfe {
+    stroke: var(--border-subtle);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .grund {
+    stroke: var(--ink-muted);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  path {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+  }
+  path.ein {
+    stroke: var(--screen-accent);
+    stroke-width: calc(5 * var(--px));
+  }
+  path.aus {
+    stroke: var(--ink-muted);
+    stroke-width: calc(3 * var(--px));
+    stroke-dasharray: 8 6;
+  }
+  .legende {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(8 * var(--px)) calc(40 * var(--px));
+    color: var(--ink-muted);
+    font-size: max(calc(30 * var(--px)), min(calc(32 * var(--px)), 2.2cqw));
+  }
+  .legende > span {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(12 * var(--px));
+  }
+  .probe {
+    width: calc(28 * var(--px));
+    height: calc(28 * var(--px));
+    border-radius: calc(4 * var(--px));
+  }
+  .linie {
+    width: calc(36 * var(--px));
+    height: 0;
+  }
+  .linie.ein {
+    border-top: calc(5 * var(--px)) solid var(--screen-accent);
+  }
+  .linie.aus {
+    border-top: calc(3 * var(--px)) dashed var(--ink-muted);
   }
 </style>

@@ -80,6 +80,67 @@
       <p class="weitere">+{d.weitere} weitere Standorte</p>
     {/if}
   {/if}
+
+  {#if d.extra}
+    <div class="extra" data-testid="wlan-extra">
+      <section class="verlauf">
+        <p class="extra-kopf">
+          <span class="etikett">Verbundene Geräte, 24 Std.</span>
+          {#if d.extra.hoechst}<span class="leise">{d.extra.hoechst}</span>{/if}
+        </p>
+        {#if d.extra.pfad}
+          <div class="diagramm">
+            <span class="skala" aria-hidden="true"><span>{d.extra.skala}</span><span>0</span></span>
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label={d.extra.text}
+            >
+              <line x1="0" y1="0.5" x2="100" y2="0.5" class="hilfe"></line>
+              <line x1="0" y1="99.5" x2="100" y2="99.5" class="grund"></line>
+              {#if d.extra.flaeche}<path d={d.extra.flaeche} class="flaeche"></path>{/if}
+              <path d={d.extra.pfad} class="linie"></path>
+            </svg>
+            <span></span>
+            <p class="achse" aria-hidden="true">
+              {#each d.extra.achse as a, j (j)}<span class:jetzt={j === 4}>
+                  {j === 4 ? d.extra.jetzt : a}
+                </span>{/each}
+            </p>
+          </div>
+          {#if d.extra.ab}<p class="leise">{d.extra.ab}</p>{/if}
+        {:else}
+          <p class="leise">Der Verlauf beginnt mit den nächsten Abrufen.</p>
+        {/if}
+      </section>
+      {#if d.extra.top.length}
+        <section class="top">
+          <table>
+            <caption class="etikett">Meiste Geräte</caption>
+            <thead class="vh">
+              <tr>
+                <th scope="col">Access Point</th>
+                <th scope="col">Standort</th>
+                <th scope="col">Geräte</th>
+                <th scope="col">Verkehr ↓</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each d.extra.top as t, i (i)}
+                <tr data-testid="wlan-top">
+                  <th scope="row">{t.name}</th>
+                  <td class="leise">{t.standort}</td>
+                  <td class="zahl stark">{t.geraete}</td>
+                  <td class="zahl leise">{t.verkehr}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </section>
+      {/if}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -285,5 +346,116 @@
   }
   .weitere {
     color: var(--ink-muted);
+  }
+  .extra {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: calc(24 * var(--px)) calc(64 * var(--px));
+    font-size: max(calc(30 * var(--px)), min(calc(32 * var(--px)), 2.2cqw));
+  }
+  .hoch .extra {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .verlauf {
+    display: flex;
+    flex-direction: column;
+    gap: calc(8 * var(--px));
+    min-height: 0;
+  }
+  .extra-kopf {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: calc(24 * var(--px));
+    white-space: nowrap;
+  }
+  .etikett {
+    color: var(--ink-muted);
+    font-weight: 600;
+    text-align: left;
+  }
+  .leise {
+    color: var(--ink-muted);
+  }
+  .extra .diagramm {
+    flex: 1;
+    min-height: calc(120 * var(--px));
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: calc(8 * var(--px)) calc(12 * var(--px));
+  }
+  .extra .skala {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-end;
+    color: var(--ink-muted);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .extra svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .extra .hilfe {
+    stroke: var(--border-subtle);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .extra .grund {
+    stroke: var(--ink-muted);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .extra .flaeche {
+    fill: var(--screen-accent);
+    fill-opacity: 0.1;
+  }
+  .extra .linie {
+    fill: none;
+    stroke: var(--screen-accent);
+    stroke-width: calc(5 * var(--px));
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .extra .achse {
+    display: flex;
+    justify-content: space-between;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .extra .achse .jetzt {
+    color: var(--screen-ink);
+    font-weight: 600;
+  }
+  .top table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .top caption {
+    padding-bottom: calc(8 * var(--px));
+  }
+  .top th,
+  .top td {
+    padding: calc(6 * var(--px)) calc(12 * var(--px)) calc(6 * var(--px)) 0;
+    border-bottom: 1px solid var(--border-subtle);
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+  .top th {
+    font-weight: 700;
+  }
+  .top .zahl {
+    text-align: right;
+    padding-right: 0;
+  }
+  .top .stark {
+    font-weight: 700;
+    color: var(--screen-ink);
   }
 </style>

@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.125.0] – 2026-12-16
+
+### Neu
+
+- **Zabbix-WLAN mit Verlauf:** Bei wenigen Standorten zeigt die Folie unter der Tabelle die verbundenen Geräte der letzten 24 Stunden (mit Höchstwert und Uhrzeit) und die fünf Access Points mit den meisten Geräten.
+- **Zabbix-Standorte mit 24 Stunden:** Bis 4 Verbindungen bekommt jede eine Karte mit den Unterbrechungen je Stunde und dem Datenverkehr (empfangen und gesendet) mit Skala. Ab 5 bleibt die Liste.
+
+### Betrieb
+
+- Server und Player in beliebiger Reihenfolge. Player bis 0.124.x zeigen weiter die bisherige Ansicht; ein Server bis 0.124.x liefert keinen Verlauf, die neuen Player zeigen dann ebenfalls die bisherige Ansicht.
+- Der WLAN-Verlauf füllt sich ab dem Update innerhalb von 24 Stunden.
+- Die Unterbrechungen brauchen Lesezugriff des Zabbix-Benutzers auf die Trends der Tunnel (Standard bei Leserechten auf die Hosts). Der Verkehr erscheint nur, wenn die Schnittstelle des Tunnels in Zabbix so heißt wie der Tunnel (bei IPsec der Phase-1-Name, Tag `interface`).
+
 ## [0.124.0] – 2026-12-16
 
 ### Geändert

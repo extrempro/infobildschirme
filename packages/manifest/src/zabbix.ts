@@ -224,6 +224,23 @@ export const zabbixWlanSchema = z.object({
   // 0.121.0
   ein: z.number().min(0).nullable().optional(),
   aus: z.number().min(0).nullable().optional(),
+  // 0.125.0: the APs with the most devices; devices over 24 hours [unix seconds, devices]
+  top: z
+    .array(
+      z.object({
+        name: kurz(120),
+        standort: kurz(60).nullable(),
+        geraete: z.number().min(0),
+        ein: z.number().min(0).nullable(),
+        aus: z.number().min(0).nullable(),
+      }),
+    )
+    .max(5)
+    .optional(),
+  verlauf: z
+    .array(z.tuple([z.number().int().min(0), z.number().min(0)]))
+    .max(400)
+    .optional(),
 });
 
 /** „Host-Gruppen“ (0.119.0): per group hosts, hosts without problem, hosts per worst severity. */
@@ -345,11 +362,32 @@ const tunnelSchema = z.object({
   tunnel: z.string().min(1).max(120),
   /** true up, false down, null without current value. */
   oben: z.boolean().nullable(),
+  /** Minutes down per hour of the last 24 hours, oldest first (0.125.0). */
+  stunden: z.array(z.number().min(0).max(60).nullable()).length(24).optional(),
+  /** Interface of the tunnel whose traffic counts (0.125.0). */
+  schnittstelle: z.string().min(1).max(120).optional(),
 });
+const stundenwerte = z.array(z.number().min(0).nullable()).length(24);
 export const zabbixStandorteSchema = z.object({
   tunnel: z.array(tunnelSchema).max(2000),
   /** All sites known from the host tags of the firewalls. */
   orte: z.array(z.string().min(1).max(60)).max(200),
+  /** Start of the first of the 24 hours (0.125.0). */
+  stundenAb: z.iso.datetime({ offset: true }).optional(),
+  /** Traffic of the tunnel interfaces in bit/s, now and per hour (0.125.0). */
+  schnittstellen: z
+    .array(
+      z.object({
+        firewall: z.string().min(1).max(120),
+        name: z.string().min(1).max(120),
+        ein: z.number().min(0).nullable(),
+        aus: z.number().min(0).nullable(),
+        verlaufEin: stundenwerte,
+        verlaufAus: stundenwerte,
+      }),
+    )
+    .max(400)
+    .optional(),
 });
 export type ZabbixStandorte = z.infer<typeof zabbixStandorteSchema>;
 

@@ -28,6 +28,7 @@ import {
   standorteHolenAlle,
   wanHolen,
   wlanHolen,
+  wlanVerlaufFortschreiben,
 } from './zabbix/netz.ts';
 import type { Holer } from './spielplan/holen.ts';
 
@@ -264,8 +265,9 @@ export async function datenquellenAbrufen(
     adresse: string;
     geheimnis: string;
     katalog_faellig: boolean;
+    wlan_verlauf: unknown;
   }>(
-    `SELECT id, bereich_id, art, adresse, geheimnis,
+    `SELECT id, bereich_id, art, adresse, geheimnis, stand -> 'wlan' -> 'verlauf' AS wlan_verlauf,
             (items_am IS NULL OR items_am < now() - interval '15 minutes') AS katalog_faellig
        FROM datenquellen WHERE aktiv ORDER BY nummer`,
   );
@@ -288,7 +290,15 @@ export async function datenquellenAbrufen(
         ).rows.map((r) => r.ansicht),
       );
       if (ansichten.has('wan')) stand.wan = await wanHolen(zugang, { holer: o.holer });
-      if (ansichten.has('wlan')) stand.wlan = await wlanHolen(zugang, { holer: o.holer });
+      if (ansichten.has('wlan')) {
+        stand.wlan = await wlanHolen(zugang, { holer: o.holer });
+        // devices over 24 hours, continued from the last stand (0.125.0)
+        stand.wlan.verlauf = wlanVerlaufFortschreiben(
+          d.wlan_verlauf,
+          stand.wlan.geraete,
+          Math.floor(Date.now() / 1000),
+        );
+      }
       if (ansichten.has('firewalls')) {
         stand.firewalls = await firewallsHolen(zugang, {
           holer: o.holer,
@@ -304,7 +314,7 @@ export async function datenquellenAbrufen(
         }
       }
       if (ansichten.has('standorte')) {
-        stand.standorte = await standorteHolenAlle(zugang, { holer: o.holer });
+        stand.standorte = await standorteHolenAlle(zugang, { holer: o.holer, log: o.log });
       }
       // bottlenecks once per choice of groups the slides make ('' = all hosts)
       if (ansichten.has('engpaesse')) {
