@@ -111,6 +111,17 @@ function index(key: string): string {
   return key.slice(key.indexOf('[') + 1, -1);
 }
 
+/**
+ * SNMP index of an item, e.g. `16.70.80.50` in `wc.conn.status[fgWcWtpSessionConnectionState.16.70.80.50]`.
+ * The whole rest after the column name: indexes of access points are their ID as OID string
+ * (length, then one number per character), so the last number alone is not unique (0.120.1).
+ */
+function snmpIndex(key: string): string {
+  const innen = index(key);
+  const punkt = innen.indexOf('.');
+  return punkt < 0 ? '' : innen.slice(punkt + 1);
+}
+
 const nachHost = (items: NetzItem[]) => {
   const m = new Map<string, NetzItem[]>();
   for (const i of items) m.set(i.hostid, [...(m.get(i.hostid) ?? []), i]);
@@ -198,7 +209,7 @@ export function wanBauen(items: NetzItem[], standorte: Map<string, string | null
     for (const i of eigene.filter((x) => x.key.startsWith('net.if.'))) {
       const name = i.tags.interface;
       if (!name || !namen.has(name)) continue;
-      const nr = index(i.key).split('.').pop() ?? '';
+      const nr = snmpIndex(i.key);
       const l = schnittstellen.get(nr) ?? {
         name,
         beschreibung: i.tags.description ?? '',
@@ -389,7 +400,7 @@ export function wlanBauen(items: NetzItem[], standorte: Map<string, string | nul
     { name?: string; zustand?: ApZustand; geraete?: number | null }
   >();
   for (const i of items) {
-    const k = `${i.hostid}|${index(i.key).split('.').pop()}`;
+    const k = `${i.hostid}|${snmpIndex(i.key)}`;
     const e = proIndex.get(k) ?? {};
     proIndex.set(k, e);
     if (i.tags['access-point']) e.name = i.tags['access-point'];

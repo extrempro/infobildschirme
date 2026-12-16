@@ -308,6 +308,24 @@ describe('Zabbix-Netz: WLAN', () => {
     });
   });
 
+  it('APs mit gleichem Ende des Index bleiben getrennt (Index = ID als OID-Zeichenkette)', () => {
+    // „AP-11“ and „AP-21“: the last number of the index is the same character code
+    const oid = (s: string) => `${s.length}.${[...s].map((c) => c.charCodeAt(0)).join('.')}`;
+    const items = ['AP-11', 'AP-21', 'AP-31'].flatMap((name, i) => [
+      item('10', `wc.conn.status[fgWcWtpSessionConnectionState.${oid(name)}]`, i === 0 ? 1 : 2, {
+        'access-point': name,
+      }),
+      item('10', `wc.clients.num[fgWcWtpSessionWtpStationCount.${oid(name)}]`, 10 * (i + 1), {
+        'access-point': name,
+      }),
+    ]);
+    const w = wlanBauen(items, new Map([['10', 'Standort A']]));
+    expect(w.gesamt).toBe(3);
+    expect(w.online).toBe(2);
+    expect(w.geraete).toBe(60);
+    expect(w.unten).toEqual([{ name: 'AP-11', standort: 'Standort A', grund: 'unten' }]);
+  });
+
   it('ohne Access Points leer', async () => {
     const h = holer({ 'item.get': [], 'host.get': [] });
     expect(await wlanHolen(z, { holer: h, jetzt })).toEqual({
