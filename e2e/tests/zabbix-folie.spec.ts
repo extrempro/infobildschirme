@@ -351,6 +351,8 @@ test.describe('Zabbix-Folie', () => {
     const id = playlist.split('/').pop()!;
 
     await expect(async () => {
+      // every try from the playlist: the panel with the templates is only there
+      await page.goto(playlist);
       await vorlageOeffnen(page, 'Zabbix-Host-Gruppen');
       // the change handler loads the groups: only after the page is hydrated
       await page.waitForLoadState('networkidle');
