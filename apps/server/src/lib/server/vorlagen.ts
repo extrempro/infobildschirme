@@ -5,6 +5,7 @@ import {
   KARTE_KNOTEN_MAX,
   KARTE_NAME_MAX,
   KARTE_VERBINDUNGEN_MAX,
+  ZABBIX_GRUPPEN_MAX,
   ZABBIX_ITEMS_MAX,
   ZABBIX_ZEITRAEUME,
 } from '@infobildschirme/manifest';
@@ -114,7 +115,12 @@ export const ZABBIX_NAMEN = {
   wan: 'Zabbix-WAN',
   firewalls: 'Zabbix-Firewalls',
   wlan: 'Zabbix-WLAN',
+  // overviews of all hosts (0.119.0), optionally only some host groups
+  gruppen: 'Zabbix-Host-Gruppen',
+  engpaesse: 'Zabbix-Engpässe',
 } as const;
+/** Views with an optional choice of host groups. */
+export const ZABBIX_MIT_GRUPPEN = ['gruppen', 'engpaesse'] as const;
 export type ZabbixAnsicht = keyof typeof ZABBIX_NAMEN;
 /** Views with no settings beyond source and title. */
 export const ZABBIX_EINFACH = ['uebersicht', 'wan', 'firewalls', 'wlan'] as const;
@@ -195,6 +201,20 @@ export const zabbixSchema = z.discriminatedUnion('ansicht', [
     titel: optionalText(120, 'Der eigene Titel'),
     karte: karteSchema,
   }),
+  z.object({
+    vorlage: z.literal('zabbix'),
+    quelle: z.uuid('Wähle eine Datenquelle.'),
+    ansicht: z.enum(ZABBIX_MIT_GRUPPEN),
+    titel: optionalText(120, 'Der eigene Titel'),
+    gruppen: z
+      .array(z.string().regex(/^[0-9]{1,20}$/, 'Unbekannte Host-Gruppe.'))
+      .transform((l) => [...new Set(l)])
+      .pipe(
+        z
+          .array(z.string())
+          .max(ZABBIX_GRUPPEN_MAX, `Höchstens ${ZABBIX_GRUPPEN_MAX} Host-Gruppen.`),
+      ),
+  }),
 ]);
 export type ZabbixEinstellungen = z.infer<typeof zabbixSchema>;
 
@@ -232,6 +252,16 @@ export function zabbixAusFormular(form: FormData): ZabbixEinstellungen {
     quelle: String(form.get('quelle') ?? ''),
     titel: String(form.get('titel') ?? ''),
   };
+  if (ansicht === 'gruppen' || ansicht === 'engpaesse') {
+    return zabbixSchema.parse({
+      ...grund,
+      ansicht,
+      gruppen: form
+        .getAll('gruppe')
+        .map(String)
+        .filter((x) => x !== ''),
+    });
+  }
   return zabbixSchema.parse(
     ansicht === 'statistik'
       ? {

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Holer } from '../spielplan/holen.ts';
 import {
+  engpaesseHolen,
+  engpassSchluessel,
+  gruppenBauen,
+  gruppenHolen,
   firewallsBauen,
   firewallsHolen,
   itemsHolen,
@@ -312,5 +316,79 @@ describe('Zabbix-Netz: WLAN', () => {
       gesamt: 0,
       geraete: null,
     });
+  });
+});
+
+describe('Zabbix-Netz: Host-Gruppen und Engpässe', () => {
+  it('Gruppen: nur überwachte Hosts, schwerster Grad je Host, leere Gruppen fallen weg', async () => {
+    const h = holer({
+      'hostgroup.get': [
+        {
+          groupid: '2',
+          name: 'Server',
+          hosts: [{ hostid: '10' }, { hostid: '11' }, { hostid: '12' }],
+        },
+        { groupid: '3', name: 'Leer', hosts: [{ hostid: '99' }] },
+        { groupid: 'x', name: 'Kaputt', hosts: [] },
+      ],
+    });
+    const g = await gruppenHolen(z, h);
+    expect(g.map((x) => x.name)).toEqual(['Leer', 'Server']);
+    expect(gruppenBauen(g, { '10': -1, '11': 5, '12': 4 })).toEqual([
+      { id: '2', name: 'Server', hosts: 3, ok: 1, schwere: [0, 0, 0, 0, 1, 1] },
+    ]);
+  });
+
+  it('Engpässe: Top 5 je Art, Linux- und Windows-Schlüssel, Platte mit Dateisystem, Gruppen-Filter', async () => {
+    const gesehen: { methode: string; params: Record<string, unknown> }[] = [];
+    const roh = (host: string, key_: string, lastvalue: string, fs?: string) => ({
+      key_,
+      lastvalue,
+      lastclock: frisch,
+      hosts: [{ name: host }],
+      tags: fs ? [{ tag: 'filesystem', value: fs }] : [],
+    });
+    const h: Holer = async (_url, o) => {
+      const a = JSON.parse(o.body!);
+      gesehen.push({ methode: a.method, params: a.params });
+      const result = a.params.filter
+        ? [
+            ...Array.from({ length: 7 }, (_, i) =>
+              roh(`Server ${i}`, 'system.cpu.util', String(10 * i)),
+            ),
+            roh('Server A', 'vm.memory.util', '76'),
+            roh('Server B', 'vm.memory.size[pused]', '88.5'),
+            { ...roh('Alt', 'system.cpu.util', '99'), lastclock: '1' },
+          ]
+        : [
+            roh('Server E', 'vfs.fs.dependent.size[D:,pused]', '97', 'D:'),
+            roh('Server B', 'vfs.fs.dependent.size[/var,pused]', '91', '/var'),
+            roh('Server B', 'vfs.fs.dependent.size[/var,free]', '1'),
+          ];
+      return { status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: a.id, result }) };
+    };
+    const e = await engpaesseHolen(z, ['7', '3'], { holer: h, jetzt });
+    expect(e.cpu.map((x) => [x.host, x.wert])).toEqual([
+      ['Server 6', 60],
+      ['Server 5', 50],
+      ['Server 4', 40],
+      ['Server 3', 30],
+      ['Server 2', 20],
+    ]);
+    expect(e.speicher).toEqual([
+      { host: 'Server B', wert: 88.5 },
+      { host: 'Server A', wert: 76 },
+    ]);
+    expect(e.platte).toEqual([
+      { host: 'Server E', fs: 'D:', wert: 97 },
+      { host: 'Server B', fs: '/var', wert: 91 },
+    ]);
+    expect(gesehen.every((g) => JSON.stringify(g.params.groupids) === '["7","3"]')).toBe(true);
+    expect(gesehen.find((g) => g.params.search)?.params).toMatchObject({
+      search: { key_: 'vfs.fs.dependent.size[*,pused]' },
+      searchWildcardsEnabled: true,
+    });
+    expect(engpassSchluessel(['7', '3', '7'])).toBe('3,7');
+    expect(engpassSchluessel(undefined)).toBe('');
   });
 });

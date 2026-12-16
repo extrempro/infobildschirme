@@ -107,6 +107,34 @@ function wan() {
   ];
 }
 
+// „Engpässe“ (0.119.0): OS template keys, generated around the current time
+function engpaesse() {
+  const jetzt = String(Math.floor(Date.now() / 1000) - 30);
+  const i = (name: string, key_: string, lastvalue: string) => ({
+    key_,
+    lastvalue,
+    lastclock: jetzt,
+    hosts: [{ name }],
+    tags: [],
+  });
+  return [
+    i('Server A', 'system.cpu.util', '94'),
+    i('Server B', 'system.cpu.util', '35'),
+    i('Server A', 'vm.memory.util', '61'),
+  ];
+}
+function platten() {
+  return [
+    {
+      key_: 'vfs.fs.dependent.size[/var,pused]',
+      lastvalue: '91',
+      lastclock: String(Math.floor(Date.now() / 1000) - 30),
+      hosts: [{ name: 'Server B' }],
+      tags: [{ tag: 'filesystem', value: '/var' }],
+    },
+  ];
+}
+
 function verlauf(params: { itemids?: string[]; time_from?: number; time_till?: number }) {
   const bis = params.time_till ?? Math.floor(Date.now() / 1000);
   const von = params.time_from ?? bis - 86400;
@@ -139,16 +167,28 @@ export function startZabbixApi(port: number): Promise<Server> {
           : {
               result: ['history.get', 'trend.get'].includes(anfrage.method)
                 ? verlauf(anfrage.params ?? {})
-                : anfrage.method === 'item.get' &&
-                    (anfrage.params as { search?: object } | undefined)?.search
-                  ? wan()
-                  : anfrage.method === 'host.get' &&
-                      (anfrage.params as { selectTags?: unknown } | undefined)?.selectTags
-                    ? [{ hostid: '10', tags: [{ tag: 'standort', value: 'Standort A' }] }]
-                    : anfrage.method === 'host.get' &&
-                        !(anfrage.params as { countOutput?: boolean } | undefined)?.countOutput
-                      ? HOSTS
-                      : (ANTWORTEN[anfrage.method] ?? []),
+                : anfrage.method === 'hostgroup.get'
+                  ? [
+                      { groupid: '2', name: 'Server', hosts: [{ hostid: '11' }, { hostid: '12' }] },
+                      { groupid: '3', name: 'Netzwerk', hosts: [{ hostid: '10' }] },
+                    ]
+                  : anfrage.method === 'item.get' &&
+                      (anfrage.params as { filter?: { key_?: unknown } } | undefined)?.filter?.key_
+                    ? engpaesse()
+                    : anfrage.method === 'item.get' &&
+                        (anfrage.params as { search?: { key_?: unknown } } | undefined)?.search
+                      ? String(
+                          (anfrage.params as { search: { key_?: unknown } }).search.key_,
+                        ).includes('*')
+                        ? platten()
+                        : wan()
+                      : anfrage.method === 'host.get' &&
+                          (anfrage.params as { selectTags?: unknown } | undefined)?.selectTags
+                        ? [{ hostid: '10', tags: [{ tag: 'standort', value: 'Standort A' }] }]
+                        : anfrage.method === 'host.get' &&
+                            !(anfrage.params as { countOutput?: boolean } | undefined)?.countOutput
+                          ? HOSTS
+                          : (ANTWORTEN[anfrage.method] ?? []),
             };
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ jsonrpc: '2.0', id: anfrage.id, ...antwort }));

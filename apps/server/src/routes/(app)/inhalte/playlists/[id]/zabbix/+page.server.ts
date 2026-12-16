@@ -4,12 +4,14 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import {
   kartenHosts,
+  katalogGruppen,
   katalogHosts,
   katalogItems,
   zabbixQuellen,
 } from '#lib/server/datenquellen.ts';
 import { KARTE_KNOTEN_MAX } from '@infobildschirme/manifest';
 import {
+  ZABBIX_GRUPPEN_MAX,
   ZABBIX_ITEMS_MAX,
   ZABBIX_ZEITRAEUME,
   ZABBIX_ZEITRAUM_TEXT,
@@ -60,6 +62,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       quelle,
       hosts: quelle ? await katalogHosts(c, quelle) : [],
       kartenHosts: quelle ? await kartenHosts(c, quelle) : [],
+      gruppen: quelle ? await katalogGruppen(c, quelle) : [],
       bilder: p
         ? (
             await c.query<{ id: string; name: string; quer: boolean; hoch: boolean }>(
@@ -96,6 +99,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     zeitraeume: ZABBIX_ZEITRAEUME.map((z) => ({ wert: z, text: ZABBIX_ZEITRAUM_TEXT[z] })),
     itemsMax: ZABBIX_ITEMS_MAX,
     kartenHosts: d.kartenHosts,
+    gruppen: d.gruppen,
+    gruppenMax: ZABBIX_GRUPPEN_MAX,
     bilder: d.bilder,
     knotenMax: KARTE_KNOTEN_MAX,
     karte: d.f?.karte ?? {
@@ -109,6 +114,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       titel: d.f?.titel ?? '',
       zeitraum: d.f?.zeitraum ?? '24h',
       items: gewaehlt,
+      gruppen: d.f?.gruppen ?? [],
     },
   };
 };
@@ -122,6 +128,7 @@ export const actions: Actions = {
     const werte = {
       quelle: String(form.get('quelle') ?? ''),
       titel: String(form.get('titel') ?? ''),
+      gruppen: form.getAll('gruppe').map(String),
     };
     const feldVon = (pfad: PropertyKey | undefined) =>
       pfad === 'items' ? 'werte' : String(pfad ?? '');
@@ -146,7 +153,11 @@ export const actions: Actions = {
         return fail(400, {
           werte,
           karte,
-          feld: err.message.includes('Bild') ? 'karte' : 'quelle',
+          feld: err.message.includes('Bild')
+            ? 'karte'
+            : err.message.includes('Host-Gruppe')
+              ? 'gruppen'
+              : 'quelle',
           fehler: err.message,
         });
       throw err;

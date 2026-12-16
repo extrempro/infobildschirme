@@ -19,7 +19,15 @@ import {
   type ZabbixZugang,
   type Zeitraum,
 } from './zabbix/api.ts';
-import { firewallsHolen, wanHolen, wlanHolen } from './zabbix/netz.ts';
+import {
+  engpaesseHolen,
+  engpassSchluessel,
+  firewallsHolen,
+  gruppenBauen,
+  gruppenHolen,
+  wanHolen,
+  wlanHolen,
+} from './zabbix/netz.ts';
 import type { Holer } from './spielplan/holen.ts';
 
 export class DatenquelleFehler extends Error {}
@@ -286,13 +294,30 @@ export async function datenquellenAbrufen(
           status: (hosts) => hoststatusHolen(zugang, hosts, o.holer),
         });
       }
-      // maps need the state of every host on them (one call for the hosts, one for the problems)
-      if (ansichten.has('karte')) {
-        stand.hoststatus = await hoststatusHolen(
-          zugang,
-          await hostsHolen(zugang, o.holer),
-          o.holer,
+      // maps and groups need the state of every host (one call for the hosts, one for the problems)
+      if (ansichten.has('karte') || ansichten.has('gruppen')) {
+        const status = await hoststatusHolen(zugang, await hostsHolen(zugang, o.holer), o.holer);
+        if (ansichten.has('karte')) stand.hoststatus = status;
+        if (ansichten.has('gruppen')) {
+          stand.gruppen = gruppenBauen(await gruppenHolen(zugang, o.holer), status);
+        }
+      }
+      // bottlenecks once per choice of groups the slides make ('' = all hosts)
+      if (ansichten.has('engpaesse')) {
+        const wahlen = await pool.query<{ gruppen: string[] | null }>(
+          `SELECT DISTINCT ARRAY(SELECT jsonb_array_elements_text(
+                    coalesce(einstellungen -> 'gruppen', '[]'::jsonb)) ORDER BY 1) AS gruppen
+             FROM folien WHERE datenquelle_id = $1 AND einstellungen ->> 'ansicht' = 'engpaesse'
+            LIMIT 20`,
+          [d.id],
         );
+        stand.engpaesse = {};
+        for (const w of wahlen.rows) {
+          const gruppen = (w.gruppen ?? []).filter((g) => /^[0-9]{1,20}$/.test(g));
+          stand.engpaesse[engpassSchluessel(gruppen)] = await engpaesseHolen(zugang, gruppen, {
+            holer: o.holer,
+          });
+        }
       }
       await pool.query(
         `UPDATE datenquellen SET stand = $2, stand_am = now(), letzter_abruf = now(),
@@ -342,6 +367,7 @@ async function katalogSpeichern(
 ): Promise<void> {
   const items = await katalogHolen(zugang, holer);
   const hosts = await hostsHolen(zugang, holer);
+  const gruppen = await gruppenHolen(zugang, holer);
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
@@ -362,6 +388,18 @@ async function katalogSpeichern(
         `INSERT INTO datenquellen_hosts (datenquelle_id, bereich_id, hostid, name)
          SELECT $1, $2, x.hostid, x.name FROM jsonb_to_recordset($3::jsonb) AS x(hostid text, name text)`,
         [d.id, d.bereich_id, JSON.stringify(hosts)],
+      );
+    }
+    await c.query('DELETE FROM datenquellen_gruppen WHERE datenquelle_id = $1', [d.id]);
+    if (gruppen.length > 0) {
+      await c.query(
+        `INSERT INTO datenquellen_gruppen (datenquelle_id, bereich_id, groupid, name)
+         SELECT $1, $2, x.groupid, x.name FROM jsonb_to_recordset($3::jsonb) AS x(groupid text, name text)`,
+        [
+          d.id,
+          d.bereich_id,
+          JSON.stringify(gruppen.map(({ groupid, name }) => ({ groupid, name }))),
+        ],
       );
     }
     await c.query('UPDATE datenquellen SET items_am = now() WHERE id = $1', [d.id]);
@@ -414,6 +452,18 @@ async function reihenSpeichern(
       WHERE datenquelle_id = $1 AND NOT (itemid || '|' || zeitraum = ANY ($2::text[]))`,
     [d.id, behalten],
   );
+}
+
+/** Host groups of a source for the choice on „Host-Gruppen“ and „Engpässe“ (catalog). */
+export async function katalogGruppen(
+  c: PoolClient,
+  quelle: string,
+): Promise<{ groupid: string; name: string }[]> {
+  const { rows } = await c.query<{ groupid: string; name: string }>(
+    `SELECT groupid, name FROM datenquellen_gruppen WHERE datenquelle_id = $1 ORDER BY name LIMIT 2000`,
+    [quelle],
+  );
+  return rows;
 }
 
 /** Hosts of a source for the map editor (catalog of the worker). */

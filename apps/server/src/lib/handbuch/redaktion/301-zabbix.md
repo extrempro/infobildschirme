@@ -1,7 +1,7 @@
 ---
 id: vorlagen.zabbix
 titel: Zabbix-Folien: Übersicht, Statistik, Karte, Netz
-kurz: Folien mit Zahlen aus Zabbix – offene Probleme, der Verlauf einzelner Werte, eine eigene Karte mit dem Zustand der Hosts, Internet und WAN, Firewalls oder WLAN.
+kurz: Folien mit Zahlen aus Zabbix – offene Probleme, der Verlauf einzelner Werte, eine eigene Karte, Host-Gruppen, Engpässe, Internet und WAN, Firewalls oder WLAN.
 gruppe: Folien gestalten
 ---
 
@@ -51,6 +51,27 @@ Eine eigene Karte, z. B. ein Netzplan oder ein Grundriss: Hosts aus Zabbix auf e
 7. „Hinzufügen“.
 
 Auf dem Bildschirm zeigt jeder Host seinen Zustand: ein Haken bei keinem Problem, bei Problemen ein Ausrufezeichen mit dem schwersten Schweregrad als Wort, z. B. **Hoch**. Linien zu Hosts mit Problemen sind gestrichelt. Unten steht die Zusammenfassung, z. B. „1 Host mit Problemen · 12 ohne Problem“.
+
+## Zabbix-Host-Gruppen
+
+Je Host-Gruppe aus Zabbix, wie es um ihre Hosts steht – ohne einzelne Hosts auszuwählen.
+
+1. In der Playlist „Folien hinzufügen“, dann **Vorlagen** und „Zabbix-Host-Gruppen …“.
+2. **Datenquelle** wählen.
+3. Optional unter **Host-Gruppen** bis zu 20 Gruppen anhaken. Ohne Haken zeigt die Folie alle Gruppen mit überwachten Hosts.
+4. Optional einen **eigenen Titel**, sonst steht „Host-Gruppen“ oben. „Hinzufügen“.
+
+Je Gruppe eine Zeile: der Name, wie viele Hosts ohne Problem sind (z. B. `42 von 45 ohne Problem`) und rechts die Hosts nach ihrem schwersten Problem, z. B. „Katastrophe · 1, Hoch · 2“, oder **Kein Problem**. Gruppen mit Problemen stehen oben. Im Querformat passen 10 Gruppen auf die Folie, im Hochformat 14, weitere stehen als „+… weitere Gruppen“ darunter.
+
+## Zabbix-Engpässe
+
+Die Hosts, bei denen es eng wird, aus den Standard-Vorlagen von Zabbix für Linux und Windows („Linux by Zabbix agent“, „Windows by Zabbix agent“).
+
+1. In der Playlist „Folien hinzufügen“, dann **Vorlagen** und „Zabbix-Engpässe …“.
+2. **Datenquelle** wählen, optional **Host-Gruppen** anhaken (ohne Haken zählen alle Hosts) und einen **eigenen Titel**, sonst steht „Engpässe“ oben.
+3. „Hinzufügen“.
+
+Drei Listen mit je den fünf höchsten Werten: **CPU-Last**, **Arbeitsspeicher** und **Plattenplatz** (je Dateisystem, z. B. `Server B · /var`). Jeder Wert steht als Zahl und Balken; ab 80 % steht „hoch“ dabei, ab 90 % „kritisch“.
 
 ## Zabbix-WAN
 
@@ -110,5 +131,6 @@ Meldet ein Access Point an zwei Firewalls (z. B. im HA-Cluster), zählt er einma
 - Die Positionen gelten für das Format der Karte. Läuft die Folie auf einem Bildschirm im anderen Format, steht die Karte verkleinert in der Mitte.
 - Meldet Zabbix keine Firewall mit SD-WAN-Prüfungen, steht auf der WAN-Folie „Zabbix meldet keine Firewall mit SD-WAN-Prüfungen.“ Prüfe dann, ob die Firewalls die Vorlage „FortiGate by SNMP“ haben und SD-WAN eingerichtet ist.
 - Werte, die älter als 15 Minuten sind, zeigen WAN-, Firewall- und WLAN-Folie als „Keine Daten“ bzw. „ohne Daten“ statt als alten Stand.
+- Die Liste der Host-Gruppen lädt der Server alle 15 Minuten aus Zabbix. Steht dort „Für diese Datenquelle liegen noch keine Host-Gruppen vor.“, kurz warten. Gibt es eine gewählte Gruppe nicht mehr, steht sie im Editor als „Gruppe gibt es in Zabbix nicht mehr“; nimm den Haken heraus.
 - Steht auf der Firewall-Folie „Zabbix meldet keine Firewall mit der Vorlage „FortiGate by SNMP“.“, hat in der Datenquelle kein Host diese Vorlage.
 - Eine Datenquelle, die auf einer Folie läuft, lässt sich nicht löschen. Unter Verwaltung › Datenquellen steht bei „Genutzt in“, welche Playlists sie zeigen.

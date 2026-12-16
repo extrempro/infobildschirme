@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  engpassSchluessel,
   livePruefen,
+  zabbixEngpaesseSchema,
+  zabbixGruppenSchema,
   zabbixFirewallsSchema,
   zabbixFolieSchema,
   zabbixWanSchema,
@@ -65,6 +68,23 @@ describe('Zabbix-Folie und Live-Daten', () => {
         ansicht: 'firewalls',
       }).success,
     ).toBe(true);
+  });
+
+  it('Stand: Host-Gruppen und Engpässe mit Grenzen', () => {
+    const g = [{ id: '2', name: 'Server', hosts: 3, ok: 1, schwere: [0, 0, 0, 0, 1, 1] }];
+    expect(zabbixGruppenSchema.parse(g)).toEqual(g);
+    expect(zabbixGruppenSchema.safeParse([{ ...g[0], schwere: [0, 0] }]).success).toBe(false);
+    const e = {
+      cpu: [{ host: 'A', wert: 94 }],
+      speicher: [],
+      platte: [{ host: 'B', fs: '/', wert: 91 }],
+    };
+    expect(zabbixEngpaesseSchema.parse({ '': e, '3,7': e })).toEqual({ '': e, '3,7': e });
+    expect(zabbixEngpaesseSchema.safeParse({ 'x;y': e }).success).toBe(false);
+    expect(
+      zabbixEngpaesseSchema.safeParse({ '': { ...e, cpu: [{ host: 'A', wert: 101 }] } }).success,
+    ).toBe(false);
+    expect(engpassSchluessel(['7', '3'])).toBe('3,7');
   });
 
   it('Stand: WLAN mit Grenzen', () => {

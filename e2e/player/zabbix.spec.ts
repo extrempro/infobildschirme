@@ -496,3 +496,99 @@ test.describe('Zabbix-WLAN', () => {
     await page.screenshot({ path: `test-results/zabbix-wlan-${ausrichtung}.png` });
   });
 });
+
+test.describe('Zabbix-Host-Gruppen und -Engpässe', () => {
+  let ausrichtung: Ausrichtung;
+  test.beforeEach(({ page: _page }, info) => {
+    ausrichtung = info.project.name as Ausrichtung;
+  });
+
+  test('Host-Gruppen: Probleme zuerst, Schweregrade in Worten, nichts ragt heraus', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [{ ...folie, ansicht: 'gruppen' }];
+    const d = live(um('09:59'));
+    const g = (id: string, name: string, hosts: number, ok: number, schwere: number[]) => ({
+      id,
+      name,
+      hosts,
+      ok,
+      schwere,
+    });
+    d.quellen[QUELLE]!.stand!.gruppen = [
+      g('1', 'Drucker', 24, 24, [0, 0, 0, 0, 0, 0]),
+      g('2', 'Server', 45, 42, [0, 0, 0, 0, 2, 1]),
+      g('3', 'Netzwerk', 18, 16, [0, 0, 0, 0, 2, 0]),
+      g('4', 'Speicher', 6, 5, [0, 0, 1, 0, 0, 0]),
+      g('5', 'Telefonie', 12, 12, [0, 0, 0, 0, 0, 0]),
+      g('6', 'Bildschirme', 18, 18, [0, 0, 0, 0, 0, 0]),
+    ];
+    await page.route('**/api/live', (route) => route.fulfill({ json: d }));
+    z.manifest = m;
+    await page.clock.install({ time: um('10:00') });
+    await page.goto('/');
+    const s = page.getByTestId('zabbix-gruppen');
+    await expect(s.getByRole('heading', { name: 'Host-Gruppen', level: 2 })).toBeVisible();
+    const r = page.getByTestId('gruppe-zeile');
+    await expect(r).toHaveCount(6);
+    await expect(r.nth(0)).toContainText('Server');
+    await expect(r.nth(0)).toContainText('Katastrophe · 1, Hoch · 2');
+    await expect(r.nth(0)).toContainText('42 von 45 ohne Problem');
+    await expect(r.nth(5)).toContainText('Kein Problem');
+    await expect(page.getByTestId('gruppen-zusammenfassung')).toHaveText(
+      '6 Gruppen · 3 mit Problemen',
+    );
+    const v = page.viewportSize()!;
+    for (const e of await r.all()) {
+      const b = (await e.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(v.width);
+      expect(b.y + b.height).toBeLessThanOrEqual(v.height);
+    }
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/zabbix-gruppen-${ausrichtung}.png` });
+  });
+
+  test('Engpässe: drei Spalten mit fünf Hosts, Wörter ab 80 %, Auswahl der Folie', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [{ ...folie, ansicht: 'engpaesse', gruppen: ['7', '3'] }];
+    const d = live(um('09:59'));
+    const zeilen = (werte: number[], fs?: string[]) =>
+      werte.map((wert, i) => ({
+        host: `Server ${String.fromCharCode(65 + i)}`,
+        wert,
+        ...(fs ? { fs: fs[i]! } : {}),
+      }));
+    d.quellen[QUELLE]!.stand!.engpaesse = {
+      '3,7': {
+        cpu: zeilen([94, 81, 63, 48, 35]),
+        speicher: zeilen([88, 76, 71, 65, 52]),
+        platte: zeilen([97, 91, 79, 66, 58], ['D:', '/var', 'C:', '/', 'C:']) as never,
+      },
+    };
+    await page.route('**/api/live', (route) => route.fulfill({ json: d }));
+    z.manifest = m;
+    await page.clock.install({ time: um('10:00') });
+    await page.goto('/');
+    const s = page.getByTestId('zabbix-engpaesse');
+    await expect(s.getByRole('heading', { name: 'Engpässe', level: 2 })).toBeVisible();
+    const sp = page.getByTestId('engpass-spalte');
+    await expect(sp).toHaveCount(3);
+    await expect(sp.nth(0).getByRole('listitem')).toHaveCount(5);
+    await expect(sp.nth(0)).toContainText('94 % · kritisch');
+    await expect(sp.nth(0)).toContainText('81 % · hoch');
+    await expect(sp.nth(2)).toContainText('Server A · D:');
+    const v = page.viewportSize()!;
+    for (const e of await sp.all()) {
+      const b = (await e.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(v.width);
+      expect(b.y + b.height).toBeLessThanOrEqual(v.height);
+    }
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/zabbix-engpaesse-${ausrichtung}.png` });
+  });
+});

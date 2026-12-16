@@ -12,6 +12,11 @@
   const neu = $derived(data.folie === null);
   const statistik = $derived(data.ansicht === 'statistik');
   const karte = $derived(data.ansicht === 'karte');
+  const mitGruppen = $derived(data.ansicht === 'gruppen' || data.ansicht === 'engpaesse');
+  // svelte-ignore state_referenced_locally
+  let gruppenKatalog = $state([...data.gruppen]);
+  // svelte-ignore state_referenced_locally
+  let gruppenWahl = $state<string[]>([...(form?.werte?.gruppen ?? data.werte.gruppen)]);
   // after a failed save the editor keeps what was sent
   const karteStart = $derived(
     (form && 'karte' in form && form.karte && typeof form.karte === 'object'
@@ -54,6 +59,14 @@
 
   async function quelleGewechselt() {
     werte = [];
+    if (mitGruppen) {
+      // groups of another source: start with none (= all)
+      gruppenWahl = [];
+      gruppenKatalog = quelle
+        ? ((await katalog({ art: 'gruppen' })) as { gruppen: typeof gruppenKatalog }).gruppen
+        : [];
+      return;
+    }
     host = '';
     angebot = [];
     if (karte) {
@@ -107,7 +120,13 @@
   <Hilfe thema="vorlagen.zabbix" name="Zabbix-Folie" />
 </div>
 <p class="einleitung">
-  {#if data.ansicht === 'wan'}
+  {#if data.ansicht === 'gruppen'}
+    Je Host-Gruppe aus Zabbix, wie viele Hosts ohne Problem sind und wie schwer die Probleme der
+    übrigen sind – Gruppen mit Problemen zuerst. Ohne Auswahl zeigt die Folie alle Gruppen.
+  {:else if data.ansicht === 'engpaesse'}
+    Die fünf Hosts mit der höchsten CPU-Last, dem vollsten Arbeitsspeicher und dem vollsten
+    Plattenplatz – aus den Standard-Vorlagen für Linux und Windows. Ohne Auswahl zählen alle Hosts.
+  {:else if data.ansicht === 'wan'}
     Je Firewall mit SD-WAN die Leitungen mit Zustand und Verkehr und die SD-WAN-Prüfungen mit
     Latenz, Jitter und Verlust – alles aus der Zabbix-Vorlage „FortiGate by SNMP“, ohne dass du
     Werte auswählst.
@@ -180,6 +199,48 @@
           fehler={feld === 'karte' ? fehler : null}
         />
       {/key}
+    {/if}
+
+    {#if mitGruppen}
+      {@const fremd = gruppenWahl.filter((g) => !gruppenKatalog.some((k) => k.groupid === g))}
+      <fieldset class="auswahl" aria-describedby={fehlerVon('gruppen') ?? 'gruppen-hinweis'}>
+        <legend class="sg-field__label">
+          Host-Gruppen (optional, {gruppenWahl.length} von höchstens {data.gruppenMax})
+        </legend>
+        {#if fehlerVon('gruppen')}
+          <span class="sg-field__hint fehler-text" id="gruppen-fehler">{fehler}</span>
+        {:else}
+          <span class="sg-field__hint" id="gruppen-hinweis">
+            Keine gewählt: alle Gruppen bzw. alle Hosts.
+          </span>
+        {/if}
+        {#if gruppenKatalog.length === 0}
+          <p class="sg-meta" role="status">
+            Für diese Datenquelle liegen noch keine Host-Gruppen vor. Der Server lädt sie alle 15
+            Minuten aus Zabbix; versuche es gleich noch einmal.
+          </p>
+        {/if}
+        {#each fremd as g (g)}
+          <label class="haken fehlt">
+            <input type="checkbox" name="gruppe" value={g} bind:group={gruppenWahl} />
+            Gruppe gibt es in Zabbix nicht mehr
+          </label>
+        {/each}
+        <div class="gruppen">
+          {#each gruppenKatalog as g (g.groupid)}
+            <label class="haken">
+              <input
+                type="checkbox"
+                name="gruppe"
+                value={g.groupid}
+                bind:group={gruppenWahl}
+                disabled={!gruppenWahl.includes(g.groupid) && gruppenWahl.length >= data.gruppenMax}
+              />
+              {g.name}
+            </label>
+          {/each}
+        </div>
+      </fieldset>
     {/if}
 
     {#if statistik}
@@ -334,6 +395,11 @@
     width: 20px;
     height: 20px;
     accent-color: var(--accent);
+  }
+  .gruppen {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    column-gap: var(--space-4);
   }
   .gewaehlt {
     margin: 0;

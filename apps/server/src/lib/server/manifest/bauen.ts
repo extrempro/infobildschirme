@@ -30,6 +30,7 @@ import {
   MANIFEST_SCHEMA,
   TERMINE_MAX,
   KARTE_NAME_MAX,
+  ZABBIX_GRUPPEN_MAX,
   ZABBIX_ITEMS_MAX,
   ZABBIX_ZEITRAEUME,
   type ZabbixFolie,
@@ -957,7 +958,7 @@ function vorlageFolie(
 /** View of a Zabbix slide; a „Statistik“ without valid items falls back to the overview. */
 function zabbixAnsicht(
   e: Record<string, unknown>,
-): Pick<ZabbixFolie, 'ansicht' | 'items' | 'zeitraum'> {
+): Pick<ZabbixFolie, 'ansicht' | 'items' | 'zeitraum' | 'gruppen'> {
   const items = Array.isArray(e.items)
     ? [
         ...new Set(
@@ -970,6 +971,16 @@ function zabbixAnsicht(
     : '24h';
   if (e.ansicht === 'wan' || e.ansicht === 'firewalls' || e.ansicht === 'wlan') {
     return { ansicht: e.ansicht };
+  }
+  if (e.ansicht === 'gruppen' || e.ansicht === 'engpaesse') {
+    const gruppen = Array.isArray(e.gruppen)
+      ? [
+          ...new Set(
+            e.gruppen.filter((x): x is string => typeof x === 'string' && /^[0-9]{1,20}$/.test(x)),
+          ),
+        ].slice(0, ZABBIX_GRUPPEN_MAX)
+      : [];
+    return gruppen.length ? { ansicht: e.ansicht, gruppen } : { ansicht: e.ansicht };
   }
   return e.ansicht === 'statistik' && items.length > 0
     ? { ansicht: 'statistik', items, zeitraum }
