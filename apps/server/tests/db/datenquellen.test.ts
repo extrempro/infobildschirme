@@ -50,6 +50,29 @@ const eingabe = {
 
 const zabbix: Holer = async (_url, o) => {
   const q = JSON.parse(o.body!);
+  const antwort = (result: unknown) => ({
+    status: 200,
+    text: JSON.stringify({ jsonrpc: '2.0', id: q.id, result }),
+  });
+  // network views: items by key prefix, site from the host tag
+  if (q.method === 'item.get' && q.params.search?.key_) {
+    return antwort([
+      {
+        hostid: '10',
+        key_: 'sdwan_health.state[fgVWLHealthCheckLinkState.1]',
+        lastvalue: '0',
+        lastclock: String(Math.floor(Date.now() / 1000) - 30),
+        hosts: [{ hostid: '10', name: 'Router A' }],
+        tags: [
+          { tag: 'health-check', value: 'Internet' },
+          { tag: 'interface', value: 'wan1' },
+        ],
+      },
+    ]);
+  }
+  if (q.method === 'host.get' && q.params.selectTags) {
+    return antwort([{ hostid: '10', tags: [{ tag: 'standort', value: 'Standort A' }] }]);
+  }
   if (q.method === 'host.get' && !q.params.countOutput) {
     return {
       status: 200,
@@ -383,6 +406,37 @@ describe('Datenquellen', () => {
     await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
     const mit = (await als([a], (c) => getDatenquelle(c, quelle)))!;
     expect(mit.stand?.hoststatus).toEqual({ '10': -1, '11': 4 });
+    await als([a], (c) => removeFolie(c, pl, folie, it_, null));
+  });
+
+  it('WAN: Netzdaten nur mit WAN-Folie', async () => {
+    const quelle = await als([a], (c) =>
+      anlegen(c, a, 'zabbix', { ...eingabe, name: 'WAN' }, it_, null),
+    );
+    const { id: pl } = await als([a], (c) =>
+      createPlaylist(c, { bereichId: a, name: 'IT-WAN', ausrichtung: 'quer' }, it_, null),
+    );
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    expect((await als([a], (c) => getDatenquelle(c, quelle)))!.stand?.wan).toBeUndefined();
+
+    const e = { vorlage: 'zabbix' as const, quelle, ansicht: 'wan' as const, titel: null };
+    const { id: folie } = await als([a], (c) => addVorlage(c, pl, e, it_, null));
+    expect(await als([a], (c) => getZabbixFolie(c, pl, folie))).toMatchObject({ ansicht: 'wan' });
+    await datenquellenAbrufen(db.jobsPool, { geheimnisse, holer: zabbix });
+    const mit = (await als([a], (c) => getDatenquelle(c, quelle)))!;
+    expect(mit.stand?.wan).toEqual([
+      {
+        name: 'Router A',
+        standort: 'Standort A',
+        leitungen: [],
+        pruefungen: [
+          {
+            name: 'Internet',
+            leitungen: [{ name: 'wan1', lebt: true, latenz: null, jitter: null, verlust: null }],
+          },
+        ],
+      },
+    ]);
     await als([a], (c) => removeFolie(c, pl, folie, it_, null));
   });
 });

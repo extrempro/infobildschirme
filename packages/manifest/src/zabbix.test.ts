@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { livePruefen, zabbixFolieSchema } from './zabbix.ts';
+import { livePruefen, zabbixFolieSchema, zabbixWanSchema } from './zabbix.ts';
 
 const quelle = '11111111-1111-4111-8111-111111111111';
 
@@ -24,6 +24,30 @@ describe('Zabbix-Folie und Live-Daten', () => {
     expect(zabbixFolieSchema.safeParse({ ...s, items: ['abc'] }).success).toBe(false);
     expect(zabbixFolieSchema.safeParse({ ...s, zeitraum: '30d' }).success).toBe(false);
     expect(zabbixFolieSchema.safeParse({ ...f, token: 'x' }).success).toBe(false);
+    expect(zabbixFolieSchema.parse({ ...f, ansicht: 'wan' })).toMatchObject({ ansicht: 'wan' });
+  });
+
+  it('Stand: WAN mit Grenzen', () => {
+    const fw = {
+      name: 'Firewall A',
+      standort: null,
+      leitungen: [
+        { name: 'wan1', beschreibung: '', oben: true, ein: 1, aus: null, bandbreite: 1e9 },
+      ],
+      pruefungen: [
+        {
+          name: 'Internet',
+          leitungen: [{ name: 'wan1', lebt: false, latenz: null, jitter: null, verlust: null }],
+        },
+      ],
+    };
+    expect(zabbixWanSchema.parse([fw])).toEqual([fw]);
+    expect(zabbixWanSchema.safeParse(Array(21).fill(fw)).success).toBe(false);
+    expect(zabbixWanSchema.safeParse([{ ...fw, extra: 1 }]).success).toBe(false);
+    expect(
+      zabbixWanSchema.safeParse([{ ...fw, leitungen: [{ ...fw.leitungen[0], oben: 'ja' }] }])
+        .success,
+    ).toBe(false);
   });
 
   it('Live: gültige Daten, Zeit mit Bruchteilen und Versatz aus der Datenbank', () => {

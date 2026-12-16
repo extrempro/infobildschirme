@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.116.0] – 2026-12-16
+
+### Neu
+
+- **Vorlage „Zabbix-WAN“:** Internet und WAN der Firewalls auf einen Blick, ohne Werte auszuwählen. Je Firewall die Leitungen mit Oben/Unten und Verkehr und die SD-WAN-Prüfungen mit Latenz, Jitter, Verlust und Urteil („Gut“, „Erhöht“, „Keine Antwort“). Die Zahlen kommen aus der Zabbix-Vorlage „FortiGate by SNMP“; den Standort einer Firewall nennt das Host-Tag `standort`.
+
+### Betrieb
+
+- Nichts von Hand: keine neuen Secrets, Ordner oder Umgebungsvariablen. Die Rolle des API-Benutzers in Zabbix braucht `item.get` und `host.get` (schon für Statistik und Karte nötig). **Reihenfolge:** erst die Player auf 0.116.0 bringen, dann WAN-Folien anlegen. Ein älterer Player lehnt ein Manifest mit WAN-Folie ab und zeigt weiter seinen letzten Stand – nach einem Neustart nur den Rückfall.
+
 ## [0.115.0] – 2026-12-15
 
 ### Neu

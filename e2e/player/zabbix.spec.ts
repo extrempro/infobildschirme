@@ -256,3 +256,114 @@ test.describe('Zabbix-Karte', () => {
     await page.screenshot({ path: `test-results/zabbix-karte-${ausrichtung}.png` });
   });
 });
+
+test.describe('Zabbix-WAN', () => {
+  let ausrichtung: Ausrichtung;
+  test.beforeEach(({ page: _page }, info) => {
+    ausrichtung = info.project.name as Ausrichtung;
+  });
+
+  const firewall = (name: string, standort: string, unten: boolean) => ({
+    name,
+    standort,
+    leitungen: [
+      {
+        name: 'wan1',
+        beschreibung: 'Leitung 1',
+        oben: true,
+        ein: 4.12e8,
+        aus: 9.6e7,
+        bandbreite: 1e9,
+      },
+      {
+        name: 'wan2',
+        beschreibung: 'Leitung 2',
+        oben: !unten,
+        ein: 1.5e8,
+        aus: 2e7,
+        bandbreite: 2e8,
+      },
+    ],
+    pruefungen: [
+      {
+        name: 'Internet',
+        leitungen: [
+          { name: 'wan1', lebt: true, latenz: 12, jitter: 1, verlust: 0 },
+          { name: 'wan2', lebt: !unten, latenz: unten ? null : 20, jitter: null, verlust: null },
+        ],
+      },
+      {
+        name: 'Rechenzentrum',
+        leitungen: [{ name: 'wan1', lebt: true, latenz: 48, jitter: 9, verlust: 2 }],
+      },
+    ],
+  });
+
+  test('Leitungen mit Zustand und Verkehr, Prüfungen mit Urteil, Zusammenfassung', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [{ ...folie, ansicht: 'wan' }];
+    const d = live(um('09:59'));
+    d.quellen[QUELLE]!.stand!.wan = [firewall('Firewall A', 'Standort A', true)];
+    await page.route('**/api/live', (route) => route.fulfill({ json: d }));
+    z.manifest = m;
+    await page.clock.install({ time: um('10:00') });
+    await page.goto('/');
+    const s = page.getByTestId('zabbix-wan');
+    await expect(s.getByRole('heading', { name: 'Internet und WAN' })).toBeVisible();
+    await expect(page.getByTestId('zabbix-stand')).toHaveText('Stand 09:59 Uhr');
+    const l = page.getByTestId('wan-leitung');
+    await expect(l).toHaveCount(2);
+    await expect(l.nth(0)).toContainText('Leitung 1 (wan1)');
+    await expect(l.nth(0)).toContainText('Oben');
+    await expect(l.nth(0)).toContainText('↓ 412 Mbit/s · 41 %');
+    await expect(l.nth(1)).toContainText('Unten');
+    const p = page.getByTestId('wan-pruefung');
+    await expect(p.nth(0)).toContainText('Gut');
+    await expect(p.nth(0)).toContainText('1 von 2 Leitungen antworten');
+    await expect(p.nth(1)).toContainText('Erhöht');
+    await expect(page.getByTestId('wan-zusammenfassung')).toHaveText(
+      '1 von 2 Leitungen unten · 1 Prüfung mit erhöhten Werten',
+    );
+    // one firewall: no extra heading with its name
+    await expect(s.getByRole('heading', { name: 'Firewall A · Standort A' })).toHaveCount(0);
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/zabbix-wan-${ausrichtung}.png` });
+  });
+
+  test('mehrere Firewalls mit Namen, nichts ragt über den Rand; ohne Daten ein Hinweis', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [{ ...folie, ansicht: 'wan', titel: 'WAN' }];
+    let d = live(um('09:59'));
+    d.quellen[QUELLE]!.stand!.wan = [
+      firewall('Firewall A', 'Standort A', false),
+      firewall('Firewall B', 'Standort B', true),
+    ];
+    await page.route('**/api/live', (route) => route.fulfill({ json: d }));
+    z.manifest = m;
+    await page.clock.install({ time: um('10:00') });
+    await page.goto('/');
+    const s = page.getByTestId('zabbix-wan');
+    await expect(s.getByRole('heading', { name: 'Firewall B · Standort B' })).toBeVisible();
+    const v = page.viewportSize()!;
+    for (const e of await page.getByTestId('wan-leitung').all()) {
+      const b = (await e.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(v.width);
+      expect(b.y + b.height).toBeLessThanOrEqual(v.height);
+    }
+    await page.screenshot({ path: `test-results/zabbix-wan-zwei-${ausrichtung}.png` });
+
+    // no firewall with SD-WAN
+    d = live(um('09:59'));
+    d.quellen[QUELLE]!.stand!.wan = [];
+    await page.clock.runFor(31_000);
+    await expect(page.getByTestId('zabbix-hinweis')).toHaveText(
+      'Zabbix meldet keine Firewall mit SD-WAN-Prüfungen.',
+    );
+  });
+});

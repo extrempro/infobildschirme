@@ -19,6 +19,7 @@ import {
   type ZabbixZugang,
   type Zeitraum,
 } from './zabbix/api.ts';
+import { wanHolen } from './zabbix/netz.ts';
 import type { Holer } from './spielplan/holen.ts';
 
 export class DatenquelleFehler extends Error {}
@@ -267,12 +268,19 @@ export async function datenquellenAbrufen(
       const token = await geheimnisLesen(o.geheimnisse, d.geheimnis);
       const zugang = { adresse: d.adresse, token, loopback: o.loopback };
       const stand = await standHolen(zugang, o.holer);
-      // maps need the state of every host on them (one call for the hosts, one for the problems)
-      const karten = await pool.query(
-        `SELECT 1 FROM folien WHERE datenquelle_id = $1 AND einstellungen ->> 'ansicht' = 'karte' LIMIT 1`,
-        [d.id],
+      // views beyond the overview fetch only what their slides need
+      const ansichten = new Set(
+        (
+          await pool.query<{ ansicht: string }>(
+            `SELECT DISTINCT einstellungen ->> 'ansicht' AS ansicht FROM folien
+              WHERE datenquelle_id = $1`,
+            [d.id],
+          )
+        ).rows.map((r) => r.ansicht),
       );
-      if ((karten.rowCount ?? 0) > 0) {
+      if (ansichten.has('wan')) stand.wan = await wanHolen(zugang, { holer: o.holer });
+      // maps need the state of every host on them (one call for the hosts, one for the problems)
+      if (ansichten.has('karte')) {
         stand.hoststatus = await hoststatusHolen(
           zugang,
           await hostsHolen(zugang, o.holer),

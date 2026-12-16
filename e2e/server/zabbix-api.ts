@@ -60,6 +60,43 @@ const HOSTS = [
   { hostid: '12', host: 'server-b', name: 'Server B' },
 ];
 
+// „WAN“ (0.116.0): items of „FortiGate by SNMP“ by key prefix, site from the host tag
+function wan() {
+  const jetzt = String(Math.floor(Date.now() / 1000) - 30);
+  const fw = { hostid: '10', name: 'Router A' };
+  const item = (key_: string, lastvalue: string, tags: Record<string, string>) => ({
+    hostid: '10',
+    key_,
+    lastvalue,
+    lastclock: jetzt,
+    hosts: [fw],
+    tags: Object.entries(tags).map(([tag, value]) => ({ tag, value })),
+  });
+  const sd = (hc: string, ifn: string, nr: number, werte: [string, string, string, string]) =>
+    (['state', 'latency', 'jitter', 'loss'] as const).map((art, i) =>
+      item(`sdwan_health.${art}[fgVWLHealthCheckLink.${nr}]`, werte[i]!, {
+        'health-check': hc,
+        interface: ifn,
+      }),
+    );
+  const ifc = (ifn: string, nr: number, status: string, ein: string, aus: string, desc: string) =>
+    (
+      [
+        ['status', status],
+        ['in', ein],
+        ['out', aus],
+        ['speed', '1000000000'],
+      ] as const
+    ).map(([art, v]) => item(`net.if.${art}[if.${nr}]`, v, { interface: ifn, description: desc }));
+  return [
+    ...sd('Internet', 'wan1', 1, ['0', '12', '1', '0']),
+    ...sd('Internet', 'wan2', 2, ['1', '0', '0', '100']),
+    ...sd('Standort B', 'wan1', 3, ['0', '48', '9', '2']),
+    ...ifc('wan1', 3, '1', '412000000', '96000000', 'Leitung 1'),
+    ...ifc('wan2', 4, '2', '0', '0', 'Leitung 2'),
+  ];
+}
+
 function verlauf(params: { itemids?: string[]; time_from?: number; time_till?: number }) {
   const bis = params.time_till ?? Math.floor(Date.now() / 1000);
   const von = params.time_from ?? bis - 86400;
@@ -92,10 +129,16 @@ export function startZabbixApi(port: number): Promise<Server> {
           : {
               result: ['history.get', 'trend.get'].includes(anfrage.method)
                 ? verlauf(anfrage.params ?? {})
-                : anfrage.method === 'host.get' &&
-                    !(anfrage.params as { countOutput?: boolean } | undefined)?.countOutput
-                  ? HOSTS
-                  : (ANTWORTEN[anfrage.method] ?? []),
+                : anfrage.method === 'item.get' &&
+                    (anfrage.params as { search?: object } | undefined)?.search
+                  ? wan()
+                  : anfrage.method === 'host.get' &&
+                      (anfrage.params as { selectTags?: unknown } | undefined)?.selectTags
+                    ? [{ hostid: '10', tags: [{ tag: 'standort', value: 'Standort A' }] }]
+                    : anfrage.method === 'host.get' &&
+                        !(anfrage.params as { countOutput?: boolean } | undefined)?.countOutput
+                      ? HOSTS
+                      : (ANTWORTEN[anfrage.method] ?? []),
             };
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ jsonrpc: '2.0', id: anfrage.id, ...antwort }));

@@ -107,7 +107,11 @@
   <Hilfe thema="vorlagen.zabbix" name="Zabbix-Folie" />
 </div>
 <p class="einleitung">
-  {#if karte}
+  {#if data.ansicht === 'wan'}
+    Je Firewall mit SD-WAN die Leitungen mit Zustand und Verkehr und die SD-WAN-Prüfungen mit
+    Latenz, Jitter und Verlust – alles aus der Zabbix-Vorlage „FortiGate by SNMP“, ohne dass du
+    Werte auswählst.
+  {:else if karte}
     Eine eigene Karte: Hosts aus Zabbix auf einem Bild oder Raster, mit Linien verbunden. Auf dem
     Bildschirm zeigt jeder Host seinen Zustand – mit Wort und Farbe.
   {:else if statistik}

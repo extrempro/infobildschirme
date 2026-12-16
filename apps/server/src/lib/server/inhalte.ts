@@ -16,7 +16,9 @@ import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
 import {
   karteSchema,
+  ZABBIX_NAMEN,
   type KarteEinstellungen,
+  type ZabbixAnsicht,
   type VorlageArt,
   type VorlageEinstellungen,
   type ZabbixEinstellungen,
@@ -867,6 +869,10 @@ async function quellePruefen(
     // new values: wake the worker so the series are there in seconds, not at the next minute
     await c.query('SELECT datenquelle_abruf_anfordern()');
   }
+  if (e.ansicht === 'wan') {
+    // the network data comes with the next fetch
+    await c.query('SELECT datenquelle_abruf_anfordern()');
+  }
   if (e.ansicht === 'karte') {
     // the background: an image of the same area with the version of the map's format
     if (e.karte.hintergrund) {
@@ -894,7 +900,7 @@ export async function getZabbixFolie(
 ): Promise<{
   quelle: string;
   titel: string;
-  ansicht: 'uebersicht' | 'statistik' | 'karte';
+  ansicht: ZabbixAnsicht;
   items: string[];
   zeitraum: string;
   karte: KarteEinstellungen | null;
@@ -921,7 +927,8 @@ export async function getZabbixFolie(
     ? {
         quelle: z.quelle,
         titel: z.titel ?? '',
-        ansicht: z.ansicht === 'statistik' || z.ansicht === 'karte' ? z.ansicht : 'uebersicht',
+        ansicht:
+          z.ansicht && z.ansicht in ZABBIX_NAMEN ? (z.ansicht as ZabbixAnsicht) : 'uebersicht',
         items: z.items ?? [],
         zeitraum: z.zeitraum ?? '24h',
         karte: z.ansicht === 'karte' ? (karteSchema.safeParse(z.karte).data ?? null) : null,
