@@ -12,6 +12,17 @@ import (
 	"strings"
 )
 
+// DatenDatei is written by infobildschirme-daten.service (root, 0644) at boot: whether /var is
+// encrypted and why not (stage 3b, 0.123.0).
+const DatenDatei = "/run/infobildschirme-daten.json"
+
+// Daten is the state of the data partition: encrypted with the TPM or not, and why not
+// („vor-0.123“, „kein-tpm“, „secure-boot-aus“, „neu-angelegt“, „fehler: …“).
+type Daten struct {
+	Verschluesselt bool   `json:"verschluesselt"`
+	Grund          string `json:"grund,omitempty"`
+}
+
 // SmartDatei is written by infobildschirme-smart.service (root, smartctl -j), read here.
 const SmartDatei = "/run/infobildschirme-smart/smart.json"
 
@@ -31,6 +42,8 @@ type Stand struct {
 	// SecureBoot: "an" (with keys), "setup" (keys deleted, not yet enrolled), "aus";
 	// empty without UEFI variables (0.106.0).
 	SecureBoot string `json:"secure_boot,omitempty"`
+	// Daten: state of the data partition (0.123.0); nil on images before.
+	Daten *Daten `json:"daten,omitempty"`
 }
 
 // SSD is the summary of the SMART report.
@@ -47,6 +60,7 @@ type SSD struct {
 type Reader struct {
 	SysRoot, ProcRoot string
 	SmartPfad         string
+	DatenPfad         string
 }
 
 // Read collects what is available.
@@ -58,6 +72,7 @@ func (r Reader) Read() Stand {
 	s.IOFehler = summe(r.glob("block/*/device/ioerr_cnt"), 0)
 	s.WurzelSchreibgeschuetzt = r.wurzelRO()
 	s.SecureBoot = r.secureBoot()
+	s.Daten = r.daten()
 	pfad := r.SmartPfad
 	if pfad == "" {
 		pfad = SmartDatei
@@ -226,4 +241,57 @@ func (r Reader) secureBoot() string {
 		return "an"
 	}
 	return "aus"
+}
+
+// daten reads the state file of the data partition; nil if missing or broken.
+func (r Reader) daten() *Daten {
+	pfad := r.DatenPfad
+	if pfad == "" {
+		pfad = DatenDatei
+	}
+	raw, err := os.ReadFile(pfad)
+	if err != nil || len(raw) > 4096 {
+		return nil
+	}
+	var d Daten
+	if json.Unmarshal(raw, &d) != nil {
+		return nil
+	}
+	if len(d.Grund) > 160 {
+		d.Grund = d.Grund[:160]
+	}
+	return &d
+}
+
+// Text names the state of the data partition in words, plain ASCII punctuation for the text
+// console (maintenance menu): „verschlüsselt (TPM, Secure Boot)“ or why not.
+func (d *Daten) Text() string {
+	if d == nil {
+		return "unbekannt (Image vor 0.123.0)"
+	}
+	fehler, istFehler := strings.CutPrefix(d.Grund, "fehler: ")
+	if d.Verschluesselt {
+		switch {
+		case d.Grund == "":
+			return "verschlüsselt (TPM, Secure Boot)"
+		case d.Grund == "neu-angelegt":
+			return "verschlüsselt, beim Start neu angelegt (Schlüssel passte nicht mehr, neu koppeln)"
+		case d.Grund == "secure-boot-aus":
+			return "verschlossen: Secure Boot ist aus"
+		case istFehler:
+			return "verschlüsselt, Fehler: " + fehler
+		}
+		return "verschlüsselt (" + d.Grund + ")"
+	}
+	switch {
+	case d.Grund == "vor-0.123":
+		return "nicht verschlüsselt (vor 0.123.0 eingerichtet, mit dem Stick neu installieren)"
+	case d.Grund == "kein-tpm":
+		return "nicht verschlüsselt (kein TPM 2.0)"
+	case d.Grund == "secure-boot-aus":
+		return "nicht verschlüsselt (Secure Boot aus)"
+	case istFehler:
+		return "nicht verschlüsselt, Fehler: " + fehler
+	}
+	return "nicht verschlüsselt"
 }

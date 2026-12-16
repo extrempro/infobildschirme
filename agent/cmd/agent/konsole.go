@@ -60,8 +60,9 @@ func konsoleAusfuehren(ctx context.Context, befehl string, ctl *control.Control,
 	case "stand":
 		steuerbar, aus := ctl.Display()
 		v := np.Stand(ctx, "")
+		h := hw.Read()
 		s := konsole.Stand{Hersteller: g.Hersteller, Modell: g.Modell, BIOS: g.BIOS,
-			SecureBoot: hw.Read().SecureBoot, Steuerbar: steuerbar, AusVonHand: aus,
+			SecureBoot: h.SecureBoot, Daten: h.Daten.Text(), Steuerbar: steuerbar, AusVonHand: aus,
 			Abbrueche2h: v.Abbrueche2h, Abbrueche24h: v.Abbrueche24h}
 		if e := anz.Stand(); e != nil {
 			s.Pruefung, s.GeprueftUm = e.Text(), e.Zeit

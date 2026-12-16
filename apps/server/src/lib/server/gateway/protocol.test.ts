@@ -194,6 +194,15 @@ describe('Heartbeat mit Secure Boot (0.106.0)', () => {
       expect(parseEingehend(hb({ hardware: { secure_boot: z } }))?.typ).toBe('heartbeat');
     }
     expect(parseEingehend(hb({ hardware: { secure_boot: 'ja' } }))).toBeNull();
+    // Datenpartition (0.123.0)
+    expect(
+      parseEingehend(hb({ hardware: { daten: { verschluesselt: false, grund: 'kein-tpm' } } }))
+        ?.typ,
+    ).toBe('heartbeat');
+    expect(parseEingehend(hb({ hardware: { daten: { verschluesselt: 'ja' } } }))).toBeNull();
+    expect(
+      parseEingehend(hb({ hardware: { daten: { verschluesselt: true, grund: 'x'.repeat(161) } } })),
+    ).toBeNull();
   });
 });
 

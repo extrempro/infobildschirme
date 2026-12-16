@@ -14,7 +14,7 @@ Normalerweise erreichst du einen Player per SSH über das VPN. Geht das nicht un
 5. Fertig? `0` – das Menü meldet ab und schaltet zurück aufs Bild.
 
 ## Das Wartungsmenü
-- `1` **Zustand anzeigen** – Rechner, Image- und Agent-Version, Laufzeit, Temperatur, Uhr, Dienste, Netz, Speicher; vom Agent: Gerät mit BIOS, **Secure Boot**, Display (steuerbar, von der IT ausgeschaltet, letzte Display-Prüfung) und Verbindungsabbrüche der letzten 2 und 24 Stunden
+- `1` **Zustand anzeigen** – Rechner, Image- und Agent-Version, Laufzeit, Temperatur, Uhr, Dienste, Netz, Speicher; vom Agent: Gerät mit BIOS, **Secure Boot**, **Daten** (verschlüsselt oder warum nicht), Display (steuerbar, von der IT ausgeschaltet, letzte Display-Prüfung) und Verbindungsabbrüche der letzten 2 und 24 Stunden
 - `2` **Verbindung prüfen** – dieselbe Prüfkette wie die [Geräte-Info](thema:bildschirme.geraete-info): von Netzwerk bis Gateway, je Schritt OK, WARNUNG, FEHLER oder OFFEN und was zu tun ist; darunter der Stand des Displays
 - `3` **Protokolle ansehen** – die letzten 40 Zeilen von Agent, Anzeige, VPN oder alle Warnungen seit dem Start
 - `4` **Anzeige neu starten** – Kiosk neu, z. B. bei eingefrorenem Bild
@@ -35,7 +35,7 @@ Bewusst **nicht** im Menü: Entkoppeln oder Daten löschen. Das machst du in der
 - `journalctl -u infobildschirme-agent -b` – das ganze Protokoll des Agents seit dem Start.
 - `networkctl` – Netzwerk im Überblick.
 - `infobildschirme-agent pruefen` – die Prüfkette aus Punkt 2.
-- `infobildschirme-agent konsole stand` – Gerät, Secure Boot, Display und Abbrüche aus Punkt 1; `konsole display-pruefen`, `display-an`, `display-aus` wie unter `D`. Nur root erreicht den laufenden Agent so.
+- `infobildschirme-agent konsole stand` – Gerät, Secure Boot, Daten, Display und Abbrüche aus Punkt 1; `konsole display-pruefen`, `display-an`, `display-aus` wie unter `D`. Nur root erreicht den laufenden Agent so.
 
 ## Protokoll in der Verwaltung
 Jede Anmeldung am Menü steht in der [Diagnose](thema:bildschirme.diagnose) unter **Ereignisse** („An der Notfall-Konsole angemeldet“) und im Protokoll. Ohne Netz kommt der Eintrag, sobald der Player wieder verbunden ist, dann mit der Uhrzeit der Anmeldung. Was im Menü gewählt wurde, steht nur im Journal des Geräts (`journalctl -t infobildschirme-wartung`).

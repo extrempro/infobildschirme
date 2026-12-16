@@ -160,6 +160,43 @@ export function secureBootZeile(s: 'an' | 'aus' | 'setup' | null | undefined): {
   return { k, v: 'noch nicht gemeldet', m: 'meldet der Agent ab 0.116.1', ton: 'fehlt' };
 }
 
+/** Row „Datenpartition“ of the diagnosis (stage 3b, agent 0.123.0). */
+export function datenZeile(d: { verschluesselt: boolean; grund: string } | null | undefined): {
+  k: string;
+  v: string;
+  m: string;
+  ton: string;
+} {
+  const k = 'Datenpartition';
+  if (!d) return { k, v: 'noch nicht gemeldet', m: 'meldet der Agent ab 0.123.0', ton: 'fehlt' };
+  const fehler = d.grund.startsWith('fehler: ') ? d.grund.slice(8) : null;
+  if (d.verschluesselt) {
+    if (d.grund === 'neu-angelegt') {
+      return {
+        k,
+        v: 'Verschlüsselt, neu angelegt',
+        m: 'Der Schlüssel passte nicht mehr (z. B. Hauptplatine getauscht); das Gerät wurde neu eingerichtet',
+        ton: 'warn',
+      };
+    }
+    if (fehler) return { k, v: 'Verschlüsselt', m: `Fehler: ${fehler}`, ton: 'warn' };
+    return { k, v: 'Verschlüsselt', m: 'Schlüssel im TPM, nur mit Secure Boot', ton: 'ok' };
+  }
+  const m: Record<string, string> = {
+    'vor-0.123':
+      'vor 0.123.0 eingerichtet – mit dem Installations-Stick neu installieren („Gerät behalten“)',
+    'kein-tpm': 'kein TPM 2.0 gefunden – im BIOS einschalten (oft „PTT“ oder „fTPM“)',
+    'secure-boot-aus':
+      'Secure Boot ist aus – nach dem Einschalten verschlüsselt der Player beim nächsten Start',
+  };
+  return {
+    k,
+    v: 'Nicht verschlüsselt',
+    m: fehler ? `Fehler: ${fehler}` : (m[d.grund] ?? 'Grund unbekannt'),
+    ton: 'warn',
+  };
+}
+
 /** Rows „Modell“ and „Ausstattung“ of the diagnosis (System › Gerät, agent 0.107.0). */
 export function geraetZeilen(
   g: GeraetStand | null,

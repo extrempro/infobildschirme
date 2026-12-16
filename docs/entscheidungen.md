@@ -1086,3 +1086,14 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Erneut versuchen statt neue Version bauen:** Befehl `update_erneut` je Bildschirm, nur wenn das Gerät für eine neuere Version „fehler“ oder „zurückgesetzt“ meldet und der Agent ab 0.122.0 läuft. Der Agent löscht den Vermerk und das Paket; Laden, Prüfen, Gesundheitsprüfung und Zurücksetzen laufen wie immer. Keine Sammelaktion: Ein Fehler soll je Gerät angesehen werden, bevor es wieder versucht.
 - **Verworfen:** automatische Wiederholung nach Zeit – ein Image, das nicht startet, würde jede Nacht drei Neustarts auslösen.
 
+## 2026-12 – Datenpartition verschlüsseln, Stufe 3b (0.123.0)
+
+- **Bindung nur an Secure Boot (PCR 7)**, nicht an die Firmware-Version: Ein BIOS-Update soll kein Neukoppeln erzwingen. Wer ein anderes System startet oder Secure Boot ausschaltet, bekommt den Schlüssel trotzdem nicht.
+- **Bestehende Geräte nur mit Hinweis:** Verschlüsselt wird nur, was mit 0.123.0 oder neuer installiert wurde (Merker im Image). Ein Image-Update verschlüsselt kein altes Gerät – sonst könnte ein Zurücksetzen auf eine ältere Version `/var` nicht mehr öffnen. Die Flotte zeigt „Daten nicht verschlüsselt“; Abhilfe ist die Neuinstallation mit „Gerät behalten“.
+- **Ohne TPM 2.0 mit Warnung weiter** statt die Installation abzulehnen.
+- **An Ort und Stelle verschlüsseln** (`cryptsetup reencrypt`) statt im Installer: Beim Installieren ist Secure Boot meist noch nicht an (Schlüssel trägt erst das installierte System ein), PCR 7 wäre danach anders. Reencrypt übersteht einen Stromausfall und behält alle Daten.
+- **Fehlschlag:** Secure Boot an, TPM gibt nichts frei → neu anlegen (Vorlage aus dem Image für Paketstatus und Ordner), Gerät koppelt neu. Secure Boot aus → nichts löschen, Meldung im Startbild; Einschalten genügt.
+- **/var immer über `/dev/mapper`:** Eine fstab für verschlüsselt und unverschlüsselt; unverschlüsselt als einfache Abbildung (`dmsetup`).
+- **Kein Wiederherstellungsschlüssel**, keine Anzeige in der Geräte-Info (Sicherheitsstand nur in Diagnose und Notfall-Konsole).
+- **DHCP mit MAC** (`ClientIdentifier=mac`): Die Vorgabe von systemd-networkd (DUID aus der Maschinen-ID) wechselt je Start, weil die Wurzel schreibgeschützt ist und keine feste Maschinen-ID hat – der DHCP-Server vergab je Start eine neue Adresse.
+

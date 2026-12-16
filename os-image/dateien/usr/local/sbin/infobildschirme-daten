@@ -1,0 +1,270 @@
+#!/bin/sh
+# Datenpartition /var öffnen (Stufe 3b, ab 0.123.0). Läuft beim Start vor dem Einhängen von
+# /var (infobildschirme-daten.service) und stellt sie immer als
+# /dev/mapper/infobildschirme-daten bereit – verschlüsselt (LUKS2) oder unverschlüsselt (eine
+# einfache Abbildung), damit /etc/fstab für beide Fälle gleich ist.
+#
+# - Verschlüsselt: Den Schlüssel gibt der TPM nur frei, wenn Secure Boot mit unseren Schlüsseln
+#   an ist (PCR 7). Kein Wiederherstellungsschlüssel – auf /var liegt nichts, das der Player
+#   nicht neu holen kann.
+# - Unverschlüsselt und auf diesem Gerät mit 0.123.0 oder neuer eingerichtet (Merker aus dem
+#   Image): Sobald Secure Boot an ist und es einen TPM 2.0 gibt, verschlüsselt das Skript die
+#   Partition an Ort und Stelle (cryptsetup reencrypt, übersteht einen Stromausfall). Geräte, die
+#   vorher eingerichtet wurden, bleiben unverschlüsselt (Entscheidung 12/2026), bis sie mit dem
+#   Stick neu installiert werden.
+# - Lässt sich eine verschlüsselte Partition nicht öffnen, obwohl Secure Boot an ist
+#   (Hauptplatine getauscht, TPM gelöscht, andere Schlüssel): Partition neu anlegen, das Gerät
+#   zeigt danach einen Kopplungscode. Ist Secure Boot aus, bleibt sie unangetastet – Secure Boot
+#   wieder einschalten genügt.
+#
+# Zustand für den Agent: $status (JSON). Pfade und Wartezeit lassen sich für os-image/test.sh
+# umlenken.
+set -u
+teil="${DATEN_TEIL:-/dev/disk/by-partlabel/infobildschirme-var}"
+name="${DATEN_NAME:-infobildschirme-daten}"
+mapper="${DATEN_MAPPER:-/dev/mapper}"
+status="${DATEN_STATUS:-/run/infobildschirme-daten.json}"
+efivars="${DATEN_EFIVARS:-/sys/firmware/efi/efivars}"
+tpm="${DATEN_TPM:-/dev/tpmrm0}"
+arbeit="${DATEN_ARBEIT:-/run/infobildschirme-daten}"
+vorlage="${DATEN_VORLAGE:-/usr/share/infobildschirme/var-vorlage.tar.zst}"
+merker=lib/infobildschirme-daten/verschluesseln
+reserve=$((32 * 1024 * 1024))
+efi=8be4df61-93ca-11d2-aa0d-00e098032b8c
+
+log() { echo "infobildschirme-daten: $*" >&2; }
+fehlergrund=""
+scheitern() {
+  fehlergrund="$1"
+  log "$1"
+}
+melden() {
+  plymouth display-message --text="$1" > /dev/null 2>&1 || true
+  log "$1"
+}
+
+# Zustand für Agent und Diagnose: verschluesselt true/false und ein Grund (fest, ohne Freitext
+# außer bei „fehler“).
+zustand() {
+  mkdir -p "$(dirname "$status")"
+  grund="$(printf '%s' "$2" | tr -d '\042\134' | tr '\n' ' ' | cut -c1-160)"
+  printf '{"verschluesselt":%s,"grund":"%s"}\n' "$1" "$grund" > "$status.neu" &&
+    chmod 0644 "$status.neu" && mv "$status.neu" "$status"
+}
+
+# Secure Boot an (mit Schlüsseln, nicht im Setup-Modus): letztes Byte der Variablen
+efi_byte() {
+  [ -r "$efivars/$1-$efi" ] || { echo -; return; }
+  od -An -tu1 "$efivars/$1-$efi" 2> /dev/null | awk '{ for (i = 1; i <= NF; i++) b = $i } END { print b }'
+}
+secure_boot_an() { [ "$(efi_byte SecureBoot)" = 1 ] && [ "$(efi_byte SetupMode)" = 0 ]; }
+
+ist_luks() { cryptsetup isLuks "$teil" 2> /dev/null; }
+
+# Unverschlüsselt: einfache Abbildung auf die ganze Partition
+abbilden() {
+  sektoren="$(blockdev --getsz "$teil")" || return 1
+  dmsetup create "$name" --table "0 $sektoren linear $teil 0"
+}
+
+# Mit dem TPM öffnen (Token von systemd-cryptenroll, PCR 7)
+oeffnen_tpm() {
+  cryptsetup open --type luks2 --token-only --allow-discards "$teil" "$name" 2> "$arbeit/fehler"
+}
+
+# Fortschritt von cryptsetup (--progress-json) als Prozent ans Startbild
+fortschritt() {
+  while IFS= read -r zeile; do
+    b="$(printf '%s' "$zeile" | sed -n 's/.*"bytes":"\{0,1\}\([0-9]*\).*/\1/p')"
+    g="$(printf '%s' "$zeile" | sed -n 's/.*"device_bytes":"\{0,1\}\([0-9]*\).*/\1/p')"
+    if [ -n "$b" ] && [ -n "$g" ] && [ "$g" -gt 0 ]; then
+      plymouth display-message --text="Daten werden verschlüsselt: $((b * 100 / g)) % - bitte nicht ausschalten" > /dev/null 2>&1 || true
+    fi
+  done
+}
+
+# Prüft vorab an einer kleinen Testdatei, ob der TPM einen Schlüssel an PCR 7 binden und wieder
+# freigeben kann – bevor die echte Partition angefasst wird.
+tpm_probe() {
+  probe="$arbeit/probe.img"
+  rm -f "$probe"
+  truncate -s 32M "$probe" || return 1
+  cryptsetup luksFormat --type luks2 --batch-mode --pbkdf pbkdf2 --pbkdf-force-iterations 1000 \
+    --key-file "$arbeit/schluessel" "$probe" > /dev/null 2>&1 || return 1
+  systemd-cryptenroll --unlock-key-file="$arbeit/schluessel" --tpm2-device=auto --tpm2-pcrs=7 \
+    "$probe" > /dev/null 2>&1 || return 1
+  cryptsetup open --test-passphrase --token-only "$probe" > /dev/null 2>&1 || return 1
+  rm -f "$probe"
+}
+
+schluessel_neu() {
+  umask 077
+  head -c 64 /dev/urandom > "$arbeit/schluessel"
+}
+schluessel_weg() { rm -f "$arbeit/schluessel" "$arbeit/probe.img"; }
+
+# An Ort und Stelle verschlüsseln. Bis „init-only“ ist nichts verändert außer der Größe des
+# Dateisystems; danach übersteht das Verschlüsseln einen Stromausfall (beim nächsten Start
+# macht fortsetzen() weiter, mit dem TPM).
+verschluesseln() {
+  schluessel_neu
+  if ! tpm_probe; then
+    schluessel_weg
+    scheitern "TPM bindet keinen Schlüssel an Secure Boot"
+    return 2
+  fi
+  melden "Daten werden verschlüsselt - bitte nicht ausschalten"
+  e2fsck -f -p "$teil" > /dev/null 2>&1
+  [ $? -le 1 ] || { schluessel_weg; scheitern "Dateisystem fehlerhaft (e2fsck)"; return 2; }
+  groesse="$(blockdev --getsize64 "$teil")" || { schluessel_weg; scheitern "Größe der Partition unbekannt"; return 2; }
+  bs="$(dumpe2fs -h "$teil" 2> /dev/null | awk -F: '/^Block size/ { gsub(/ /, "", $2); print $2 }')"
+  bc="$(dumpe2fs -h "$teil" 2> /dev/null | awk -F: '/^Block count/ { gsub(/ /, "", $2); print $2 }')"
+  [ -n "$bs" ] && [ -n "$bc" ] || { schluessel_weg; scheitern "Größe des Dateisystems unbekannt"; return 2; }
+  ziel=$(((groesse - reserve) / bs))
+  if [ "$bc" -gt "$ziel" ]; then
+    resize2fs "$teil" "$ziel" > /dev/null 2>&1 || { schluessel_weg; scheitern "Dateisystem lässt sich nicht verkleinern (zu voll?)"; return 2; }
+  fi
+  cryptsetup reencrypt --encrypt --type luks2 --reduce-device-size 32M --init-only --batch-mode \
+    --key-file "$arbeit/schluessel" "$teil" > /dev/null 2> "$arbeit/fehler" || {
+    schluessel_weg
+    scheitern "cryptsetup init: $(tail -n 1 "$arbeit/fehler")"
+    return 2
+  }
+  # Ab hier ist die Partition LUKS2: Ohne TPM-Bindung wäre sie verloren – deshalb vor dem
+  # eigentlichen Verschlüsseln eintragen und prüfen.
+  systemd-cryptenroll --unlock-key-file="$arbeit/schluessel" --tpm2-device=auto --tpm2-pcrs=7 \
+    "$teil" > /dev/null 2> "$arbeit/fehler" || { log "TPM eintragen: $(cat "$arbeit/fehler")"; }
+  cryptsetup reencrypt --resume-only --batch-mode --key-file "$arbeit/schluessel" \
+    --progress-json "$teil" 2> "$arbeit/fehler" | fortschritt
+  if ! cryptsetup open --test-passphrase --token-only "$teil" > /dev/null 2>&1; then
+    # TPM-Bindung fehlt: mit dem Schlüssel aus dem Speicher öffnen und sie jetzt nachholen.
+    systemd-cryptenroll --unlock-key-file="$arbeit/schluessel" --tpm2-device=auto --tpm2-pcrs=7 \
+      "$teil" > /dev/null 2>&1 || true
+  fi
+  if cryptsetup open --test-passphrase --token-only "$teil" > /dev/null 2>&1; then
+    # Den Schlüssel aus dem Speicher wieder austragen: nur noch der TPM öffnet.
+    systemd-cryptenroll --wipe-slot=password "$teil" > /dev/null 2>&1 || log "Startschlüssel nicht ausgetragen"
+    schluessel_weg
+    return 0
+  fi
+  # Ohne TPM nicht zu öffnen: jetzt noch mit dem Schlüssel einhängen; beim nächsten Start legt
+  # oeffnen() die Partition neu an.
+  cryptsetup open --type luks2 --key-file "$arbeit/schluessel" "$teil" "$name" > /dev/null 2>&1
+  schluessel_weg
+  return 3
+}
+
+# Ein unterbrochenes Verschlüsseln fortsetzen (Stromausfall), mit dem TPM
+fortsetzen() {
+  if cryptsetup luksDump "$teil" 2> /dev/null | grep -q 'online-reencrypt\|reencrypt'; then
+    melden "Daten werden weiter verschlüsselt - bitte nicht ausschalten"
+    cryptsetup reencrypt --resume-only --batch-mode --token-only --progress-json "$teil" \
+      2> "$arbeit/fehler" | fortschritt
+  fi
+}
+
+# Verschlüsselte Partition neu anlegen (Inhalt verloren) und mit der Vorlage aus dem Image füllen
+neu_anlegen() {
+  melden "Daten auf diesem Gerät lassen sich nicht öffnen - Gerät wird neu eingerichtet"
+  schluessel_neu
+  cryptsetup luksFormat --type luks2 --batch-mode --key-file "$arbeit/schluessel" "$teil" \
+    > /dev/null 2> "$arbeit/fehler" || { schluessel_weg; log "luksFormat: $(cat "$arbeit/fehler")"; return 1; }
+  systemd-cryptenroll --unlock-key-file="$arbeit/schluessel" --tpm2-device=auto --tpm2-pcrs=7 \
+    "$teil" > /dev/null 2>&1 || { schluessel_weg; log "TPM eintragen fehlgeschlagen"; return 1; }
+  systemd-cryptenroll --wipe-slot=password "$teil" > /dev/null 2>&1 || true
+  schluessel_weg
+  oeffnen_tpm || { log "neu angelegt, aber nicht zu öffnen: $(cat "$arbeit/fehler")"; return 1; }
+  mkfs.ext4 -q -L infobildschirme-var "$mapper/$name" || return 1
+  mkdir -p "$arbeit/neu"
+  mount "$mapper/$name" "$arbeit/neu" || return 1
+  if [ -r "$vorlage" ]; then
+    zstd -dc "$vorlage" | tar -x -C "$arbeit/neu" || log "Vorlage für /var unvollständig entpackt"
+  else
+    log "Vorlage für /var fehlt: $vorlage"
+  fi
+  rm -f "$arbeit/neu/$merker"
+  umount "$arbeit/neu"
+}
+
+# Merker im Dateisystem: Gerät mit 0.123.0 oder neuer eingerichtet
+merker_da() {
+  mkdir -p "$arbeit/alt"
+  mount -o ro "$teil" "$arbeit/alt" 2> /dev/null || return 1
+  da=1
+  [ -e "$arbeit/alt/$merker" ] && da=0
+  umount "$arbeit/alt" 2> /dev/null || true
+  return $da
+}
+
+oeffnen() {
+  mkdir -p "$arbeit"
+  chmod 0700 "$arbeit"
+  if [ -e "$mapper/$name" ]; then
+    log "schon geöffnet"
+    return 0
+  fi
+  if ist_luks; then
+    fortsetzen
+    if oeffnen_tpm; then
+      zustand true ""
+      return 0
+    fi
+    log "TPM gibt den Schlüssel nicht frei: $(cat "$arbeit/fehler" 2> /dev/null)"
+    if ! secure_boot_an; then
+      melden "Secure Boot ist aus - die Daten bleiben verschlossen. Im BIOS Secure Boot einschalten oder mit dem Stick neu einrichten."
+      zustand true "secure-boot-aus"
+      return 1
+    fi
+    if neu_anlegen; then
+      zustand true "neu-angelegt"
+      return 0
+    fi
+    zustand false "fehler: Datenpartition ließ sich nicht neu anlegen"
+    return 1
+  fi
+
+  # Unverschlüsselt
+  grund=""
+  if ! merker_da; then
+    grund="vor-0.123"
+  elif [ ! -e "$tpm" ]; then
+    grund="kein-tpm"
+  elif ! secure_boot_an; then
+    grund="secure-boot-aus"
+  else
+    verschluesseln
+    case $? in
+      0)
+        if oeffnen_tpm; then
+          melden "Daten verschlüsselt"
+          zustand true ""
+          return 0
+        fi
+        grund="fehler: nach dem Verschlüsseln nicht zu öffnen"
+        ;;
+      3)
+        zustand true "fehler: TPM-Bindung fehlt"
+        return 0
+        ;;
+      *)
+        grund="fehler: $fehlergrund"
+        # Noch unverschlüsselt (Abbruch vor dem Schreiben des Kopfs): wie bisher einhängen.
+        if ist_luks; then
+          zustand false "$grund"
+          return 1
+        fi
+        ;;
+    esac
+  fi
+  abbilden || { zustand false "fehler: Abbildung"; return 1; }
+  zustand false "$grund"
+}
+
+case "${1:-}" in
+  oeffnen) oeffnen ;;
+  zustand) cat "$status" 2> /dev/null ;;
+  *)
+    echo "Aufruf: infobildschirme-daten oeffnen|zustand" >&2
+    exit 2
+    ;;
+esac

@@ -5,6 +5,10 @@ Type=ether
 DHCP=yes
 
 [DHCPv4]
+# Beim DHCP-Server mit der MAC melden: Die Vorgabe (DUID aus der Maschinen-ID) wechselt bei jedem
+# Start, weil die schreibgeschützte Wurzel keine feste /etc/machine-id hat – dann gäbe es je
+# Start eine neue Adresse und Reservierungen griffen nicht (0.123.0).
+ClientIdentifier=mac
 # Den Rechnernamen setzt infobildschirme-hostname (aus der MAC), nicht der DHCP-Server.
 UseHostname=no
 # Kabel vor WLAN (30-wlan.network: 600)

@@ -425,6 +425,7 @@ describe('Netz, Hardware und Sync', () => {
         io_fehler: 2,
         dateisystem_fehler: 1,
         wurzel_schreibgeschuetzt: false,
+        daten: { verschluesselt: false, grund: 'vor-0.123' },
         ssd: { gesund: false, verschleiss_prozent: 85, medienfehler: 3 },
       },
       sync: { offen_dateien: 0, offen_bytes: 0, pruefsummenfehler: 1 },
@@ -440,6 +441,7 @@ describe('Netz, Hardware und Sync', () => {
         '2 Lese-/Schreibfehler am Datenträger',
         'Dateisystem meldet Fehler',
         'System nicht schreibgeschützt',
+        'Daten nicht verschlüsselt',
         '1 Datei mit falscher Prüfsumme verworfen',
       ]),
     );
@@ -458,11 +460,15 @@ describe('Netz, Hardware und Sync', () => {
       hardware: {
         io_fehler: 0,
         wurzel_schreibgeschuetzt: true,
+        daten: { verschluesselt: true },
         ssd: { gesund: true, verschleiss_prozent: 10 },
       },
       sync: { offen_dateien: 0, offen_bytes: 0, pruefsummenfehler: 0 },
     });
-    expect(z.hinweise.join()).not.toMatch(/Paketverlust|Abbrüche|DNS|SSD|Datenträger|Prüfsumme/);
+    expect(z.hinweise.join()).not.toMatch(
+      /Paketverlust|Abbrüche|DNS|SSD|Datenträger|Prüfsumme|verschlüsselt/,
+    );
+    expect(z.hardware?.daten).toEqual({ verschluesselt: true, grund: '' });
     expect(z.netzStand).toMatchObject({ wlanKanal: 36, dnsMs: 8 });
   });
   it('ältere Agents (ohne abbrueche_2h) warnen nicht, ihre Zählung ist unzuverlässig', () => {

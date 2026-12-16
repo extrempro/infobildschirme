@@ -168,6 +168,11 @@ export interface HardwareStand {
   wurzelSchreibgeschuetzt: boolean | null;
   /** Secure Boot (agent 0.106.0): on with keys, waiting in setup mode, off; null = unknown. */
   secureBoot: 'an' | 'aus' | 'setup' | null;
+  /**
+   * Data partition (stage 3b, agent 0.123.0): encrypted with the TPM, or why not
+   * („vor-0.123“, „kein-tpm“, „secure-boot-aus“, „neu-angelegt“, „fehler: …“); null = not reported.
+   */
+  daten: { verschluesselt: boolean; grund: string } | null;
   ssd: {
     gesund: boolean;
     verschleissProzent: number | null;
@@ -216,6 +221,7 @@ function hardwareAus(v: unknown): HardwareStand | null {
   const o = objekt(v);
   if (!o) return null;
   const s = objekt(o.ssd);
+  const d = objekt(o.daten);
   return {
     drosselungen: zahl(o.drosselungen),
     taktProzent: zahl(o.takt_prozent),
@@ -225,6 +231,13 @@ function hardwareAus(v: unknown): HardwareStand | null {
     secureBoot:
       o.secure_boot === 'an' || o.secure_boot === 'aus' || o.secure_boot === 'setup'
         ? o.secure_boot
+        : null,
+    daten:
+      d && typeof d.verschluesselt === 'boolean'
+        ? {
+            verschluesselt: d.verschluesselt,
+            grund: typeof d.grund === 'string' ? d.grund.slice(0, 160) : '',
+          }
         : null,
     ssd:
       s && typeof s.gesund === 'boolean'
@@ -292,6 +305,8 @@ export function hinweise2b(z: {
     if (hw.ioFehler) h.push(`${de(hw.ioFehler)} Lese-/Schreibfehler am Datenträger`);
     if (hw.dateisystemFehler) h.push('Dateisystem meldet Fehler');
     if (hw.wurzelSchreibgeschuetzt === false) h.push('System nicht schreibgeschützt');
+    // Stufe 3b (Entscheidung 12/2026): nicht verschlüsselte Geräte nur als Hinweis
+    if (hw.daten && !hw.daten.verschluesselt) h.push('Daten nicht verschlüsselt');
   }
   if (z.sync?.problem) h.push(`Neuer Inhaltsstand nicht übernommen: ${z.sync.problem}`);
   if (z.sync?.pruefsummenfehler) {
