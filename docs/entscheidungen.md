@@ -1134,3 +1134,8 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 
 - **Variante A** (abgestimmt) statt Reiter mit Trennern (B): Auf dem Handy blieben bei B drei Zeilen Reiter. A nutzt die Seitenleiste der Verwaltung, also ein Muster für alle Bereiche mit mehr als 6 Unterpunkten.
 - **Gruppen nach Aufgabe:** Planen (was wann läuft), Bausteine (woraus es besteht), Dauerhaft (Wegweiser). „Inhalte“ öffnet die Playlists.
+
+## 2026-12 – Begriffe und Zustandsfarben (0.129.0)
+
+- **Bildschirmgruppen, Textvorlagen** (abgestimmt): Nur Menü, Titel, Pfad und Hinweise heißen so; Knöpfe wie „Gruppe anlegen“ bleiben kurz, weil die Seite den Zusammenhang gibt. Im Fließtext des Handbuchs bleibt „Gruppe“, wo klar ist, was gemeint ist.
+- **Zustandsfarben der Zabbix-Folien:** ok grün, leicht `--warning`, Hinweis `--screen-important`, Problem `--danger`, unbekannt grau. Die WLAN-Folie wich ab (Problem orange, Hinweis gelb) und folgt jetzt der Regel: ein Access Point unten ist rot.

@@ -1,14 +1,14 @@
 ---
 id: bildschirme.gruppen
-titel: Gruppen
+titel: Bildschirmgruppen
 kurz: Eine Gruppe ist Ort plus Zeitplan – Bildschirme mit gleichem Programm in einem Bereich.
 gruppe: Bildschirme
-seite: /bildschirme/gruppen | Gruppen öffnen
+seite: /bildschirme/gruppen | Bildschirmgruppen öffnen
 ---
 Die Redaktion plant Inhalte für Gruppen, nicht für einzelne Bildschirme. Gute Gruppen sparen ihr deshalb viel Arbeit.
 
 ## So geht's
-1. Unter [Bildschirme › Gruppen](/bildschirme/gruppen) „Gruppe anlegen“ mit Bereich, Name und Beschreibung.
+1. Unter [Bildschirme › Bildschirmgruppen](/bildschirme/gruppen) „Gruppe anlegen“ mit Bereich, Name und Beschreibung.
 2. Bildschirme ordnest du auf ihrer Seite oder beim Koppeln einer Gruppe zu.
 3. Den Zeitplan der Gruppe pflegt die Redaktion unter **Zeitpläne**.
 

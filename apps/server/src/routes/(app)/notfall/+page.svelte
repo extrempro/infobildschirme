@@ -10,6 +10,10 @@
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
+  // only the field of the chosen option is shown (usability 12/2026)
+  let ziel = $state('bereich');
+  // svelte-ignore state_referenced_locally
+  let textWahl = $state(data.texte[0]?.id ?? 'frei');
 
   afterNavigate(() => {
     if (data.ausgeloest) toast.show(`Notfall ausgelöst für ${data.ausgeloest} Bildschirme.`);
@@ -132,62 +136,68 @@
       <fieldset class="gruppe">
         <legend class="sg-field__label">Ziel</legend>
         <label class="haken">
-          <input type="radio" name="ziel" value="bereich" checked />
+          <input type="radio" name="ziel" value="bereich" bind:group={ziel} />
           Alle Bildschirme des Bereichs
         </label>
         <label class="haken">
-          <input type="radio" name="ziel" value="standort" />
+          <input type="radio" name="ziel" value="standort" bind:group={ziel} />
           Ein Standort
         </label>
-        <div class="sg-field einzug">
-          <label class="sg-field__label" for="standort">Standort</label>
-          <select class="sg-field__input" id="standort" name="standort">
-            {#each data.auswahl.standorte as s (s.id)}
-              <option value={s.id}>{s.name}</option>
-            {/each}
-          </select>
-        </div>
+        {#if ziel === 'standort'}
+          <div class="sg-field einzug">
+            <label class="sg-field__label" for="standort">Standort</label>
+            <select class="sg-field__input" id="standort" name="standort">
+              {#each data.auswahl.standorte as s (s.id)}
+                <option value={s.id}>{s.name}</option>
+              {/each}
+            </select>
+          </div>
+        {/if}
         <label class="haken">
-          <input type="radio" name="ziel" value="gruppe" />
+          <input type="radio" name="ziel" value="gruppe" bind:group={ziel} />
           Eine Gruppe
         </label>
-        <div class="sg-field einzug">
-          <label class="sg-field__label" for="gruppe">Gruppe</label>
-          <select class="sg-field__input" id="gruppe" name="gruppe">
-            {#each data.auswahl.gruppen as g (g.id)}
-              <option value={g.id}>
-                {g.name}{mehrereBereiche ? ` (${bereichName(g.bereichId)})` : ''}
-              </option>
-            {/each}
-          </select>
-        </div>
+        {#if ziel === 'gruppe'}
+          <div class="sg-field einzug">
+            <label class="sg-field__label" for="gruppe">Gruppe</label>
+            <select class="sg-field__input" id="gruppe" name="gruppe">
+              {#each data.auswahl.gruppen as g (g.id)}
+                <option value={g.id}>
+                  {g.name}{mehrereBereiche ? ` (${bereichName(g.bereichId)})` : ''}
+                </option>
+              {/each}
+            </select>
+          </div>
+        {/if}
       </fieldset>
 
       <fieldset class="gruppe">
         <legend class="sg-field__label">Text</legend>
-        {#each data.texte as t, i (t.id)}
+        {#each data.texte as t (t.id)}
           <label class="haken text-wahl">
-            <input type="radio" name="vorlage" value={t.id} checked={i === 0} />
+            <input type="radio" name="vorlage" value={t.id} bind:group={textWahl} />
             <span><strong>{t.titel}</strong><span class="sg-meta block">{t.text}</span></span>
           </label>
         {/each}
         <label class="haken">
-          <input type="radio" name="vorlage" value="frei" checked={data.texte.length === 0} />
+          <input type="radio" name="vorlage" value="frei" bind:group={textWahl} />
           Eigener Text
         </label>
-        <div class="sg-field einzug">
-          <label class="sg-field__label" for="freitext">Text der Meldung</label>
-          <textarea
-            class="sg-field__input"
-            id="freitext"
-            name="freitext"
-            rows="3"
-            maxlength={data.maxText}
-            aria-describedby="freitext-hinweis"></textarea>
-          <span class="sg-field__hint" id="freitext-hinweis">
-            Höchstens {data.maxText} Zeichen. Kurz und eindeutig – was sollen die Menschen tun?
-          </span>
-        </div>
+        {#if textWahl === 'frei'}
+          <div class="sg-field einzug">
+            <label class="sg-field__label" for="freitext">Text der Meldung</label>
+            <textarea
+              class="sg-field__input"
+              id="freitext"
+              name="freitext"
+              rows="3"
+              maxlength={data.maxText}
+              aria-describedby="freitext-hinweis"></textarea>
+            <span class="sg-field__hint" id="freitext-hinweis">
+              Höchstens {data.maxText} Zeichen. Kurz und eindeutig – was sollen die Menschen tun?
+            </span>
+          </div>
+        {/if}
       </fieldset>
       <div>
         <button class="sg-btn sg-btn--primary">

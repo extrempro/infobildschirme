@@ -56,7 +56,14 @@ test.describe('Notfall', () => {
     await expect(page).toHaveTitle('Notfall – Infobildschirme');
     await expectNoSeriousA11yViolations(page);
     await page.getByRole('combobox', { name: 'Bereich' }).selectOption({ label: 'Öffentlich' });
+    // only the field of the chosen target and text shows (0.129.0)
+    await expect(page.getByRole('combobox', { name: 'Gruppe' })).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Standort' })).toHaveCount(0);
+    await expect(page.getByLabel('Text der Meldung')).toHaveCount(0);
+    await page.getByLabel('Ein Standort').check();
+    await expect(page.getByRole('combobox', { name: 'Standort' })).toBeVisible();
     await page.getByLabel('Eine Gruppe').check();
+    await expect(page.getByRole('combobox', { name: 'Standort' })).toHaveCount(0);
     await page
       .getByRole('combobox', { name: 'Gruppe' })
       .selectOption({ label: `${gruppe} (Öffentlich)` });

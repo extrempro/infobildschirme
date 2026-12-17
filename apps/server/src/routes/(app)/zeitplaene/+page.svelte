@@ -74,7 +74,9 @@
       </a>
     </Leer>
   {:else}
-    <Leer text="Noch keine Gruppen. Gruppen legt die IT unter Bildschirme › Gruppen an." />
+    <Leer
+      text="Noch keine Gruppen. Gruppen legt die IT unter Bildschirme › Bildschirmgruppen an."
+    />
   {/if}
 {:else}
   <section class="karte" aria-labelledby="tag-titel">

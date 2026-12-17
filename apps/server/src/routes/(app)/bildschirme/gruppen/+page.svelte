@@ -40,12 +40,12 @@
 </script>
 
 <svelte:head>
-  <title>Gruppen – Bildschirme – Infobildschirme</title>
+  <title>Bildschirmgruppen – Bildschirme – Infobildschirme</title>
 </svelte:head>
 
 <div class="kopfzeile">
   <div class="mit-hilfe">
-    <h1>Gruppen</h1>
+    <h1>Bildschirmgruppen</h1>
     <Hilfe thema="bildschirme.gruppen" name="Gruppen" />
   </div>
   <div class="sg-titel-knoepfe">
@@ -97,7 +97,7 @@
 </section>
 
 {#if data.gruppen.length === 0}
-  <Leer text="Noch keine Gruppen. Lege die erste mit „Gruppe anlegen“ an." />
+  <Leer text="Noch keine Bildschirmgruppen. Lege die erste mit „Gruppe anlegen“ an." />
 {:else}
   {#if mehrereBereiche}
     <div class="filter abstand" role="group" aria-label="Nach Bereich filtern">

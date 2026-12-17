@@ -25,7 +25,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const id = (name: string) => {
     const v = url.searchParams.get(name);
     if (v === null) return null;
-    if (!z.uuid().safeParse(v).success) error(404, 'Diese Vorlage gibt es nicht.');
+    if (!z.uuid().safeParse(v).success) error(404, 'Diese Textvorlage gibt es nicht.');
     return v;
   };
   const vorlageId = id('vorlage');
@@ -36,7 +36,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     vorlage: vorlageId ? await vorlageLaden(c, vorlageId) : null,
     von: vonId ? await hinweisLaden(c, vonId, jetzt) : null,
   }));
-  if (vorlageId && !vorlage) error(404, 'Diese Vorlage gibt es nicht.');
+  if (vorlageId && !vorlage) error(404, 'Diese Textvorlage gibt es nicht.');
   if (vonId && !von) error(404, 'Diesen Hinweis gibt es nicht mehr.');
   const alle = bereiche.flatMap((b) => b.gruppen);
   // With a template only the groups of its area; with a single place it is chosen already.

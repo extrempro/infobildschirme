@@ -230,3 +230,10 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Erwartungskonformität:** dieselbe gruppierte Seitenleiste wie unter Verwaltung (Regel „mehr als 6 Unterpunkte“); auf dem Handy eine Zeile „Inhalte: …“ zum Aufklappen statt drei Zeilen Reiter – der Seitentitel rückt nach oben.
 - Rollen mit wenigen Rechten (nur Hinweise oder Wegweiser) sehen wie bisher nur ihre Punkte als Hauptbereiche.
 - Tests: `lib/nav.test.ts` (Gruppen, Wegfall ohne Funktion), E2E über die Seitenleiste (`unterbereich` in `e2e/tests/helpers.ts`).
+
+## 0.129.0 – Begriffe, Notfall-Formular, Zabbix-Kacheln (17.12.2026, selbst; abgestimmt)
+
+- **Selbstbeschreibungsfähigkeit:** eindeutige Begriffe – „Bildschirmgruppen“ (Menü, Titel, Pfad) neben SSO- und Host-Gruppen; „Textvorlagen“ für fertige Hinweise neben den Folien-Vorlagen.
+- **Aufgabenangemessenheit / Fehlertoleranz:** Notfall auslösen zeigt die Auswahl für Standort oder Gruppe und das Feld „Text der Meldung“ erst, wenn die Option gewählt ist – weniger Felder in einer Stresssituation.
+- **Erwartungskonformität:** Zustände der Zabbix-Folien überall in denselben Farben (Hinweis orange, Problem rot), Kacheln aus einer Komponente (`ZabbixKachel.svelte`).
+- **Richtlinie:** `docs/gestaltung.md` fasst die Gestaltungsregeln für Menschen zusammen.

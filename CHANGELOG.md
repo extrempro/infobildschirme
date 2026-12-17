@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.129.0] – 2026-12-17
+
+### Geändert
+
+- **Eindeutige Begriffe:** Die Gruppen von Bildschirmen heißen jetzt „Bildschirmgruppen“ (Menü, Titel, Pfad), die Vorlagen für Hinweise „Textvorlagen“. So sind sie nicht mehr mit SSO-Gruppen, Host-Gruppen und Folien-Vorlagen zu verwechseln.
+- **Notfall auslösen:** Die Auswahl für Standort oder Gruppe und das Feld für den eigenen Text erscheinen erst, wenn du die Option wählst.
+- **Zabbix-Folien:** Zustände haben überall dieselben Farben (Hinweis orange, Problem rot); auf der WLAN-Folie ist ein Access Point, der unten ist, jetzt rot statt orange.
+
+### Betrieb
+
+- Server und Player in beliebiger Reihenfolge; keine Schritte von Hand.
+
 ## [0.128.0] – 2026-12-17
 
 ### Geändert

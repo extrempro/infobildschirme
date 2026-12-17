@@ -27,27 +27,27 @@
     if (neuFehler) offen = true;
   });
   $effect(() => {
-    if (page.url.searchParams.get('gespeichert')) toast.show('Vorlage gespeichert.');
+    if (page.url.searchParams.get('gespeichert')) toast.show('Textvorlage gespeichert.');
   });
   const voll = $derived(data.bereiche.length === 1 && data.vorlagen.length >= data.vorlagenMax);
   const leer = { titel: '', text: '', symbol: '', bereich: '' };
 </script>
 
 <svelte:head>
-  <title>Vorlagen – Hinweise – Infobildschirme</title>
+  <title>Textvorlagen – Hinweise – Infobildschirme</title>
 </svelte:head>
 
 <Pfad
   teile={[
     { text: 'Inhalte', href: '/inhalte' },
     { text: 'Hinweise', href: '/inhalte/hinweise' },
-    { text: 'Vorlagen' },
+    { text: 'Textvorlagen' },
   ]}
 />
 <div class="titelzeile">
   <div class="mit-hilfe">
-    <h1>Vorlagen für Hinweise</h1>
-    <Hilfe thema="hinweise.vorlagen" name="Vorlagen" />
+    <h1>Textvorlagen</h1>
+    <Hilfe thema="hinweise.vorlagen" name="Textvorlagen" />
   </div>
   {#if !voll && data.bereiche.length > 0}
     <div class="sg-titel-knoepfe">
@@ -58,7 +58,7 @@
         aria-controls="vorlage-neu"
         onclick={() => (offen = !offen)}
       >
-        <Icon fuer="Vorlage anlegen" />Vorlage anlegen
+        <Icon fuer="Vorlage anlegen" />Textvorlage anlegen
       </button>
     </div>
   {/if}
@@ -74,7 +74,7 @@
 
 {#if offen}
   <section class="karte abstand" id="vorlage-neu" aria-labelledby="neu-titel">
-    <h2 id="neu-titel">Neue Vorlage</h2>
+    <h2 id="neu-titel">Neue Textvorlage</h2>
     {#if neuFehler && !neuFehler.feld}
       <div class="sg-notice sg-notice--error" role="alert"><span>{neuFehler.fehler}</span></div>
     {/if}
@@ -96,13 +96,13 @@
 {#if data.vorlagen.length === 0}
   <Leer
     text={!voll && data.bereiche.length > 0
-      ? 'Noch keine Vorlagen. Lege die erste mit „Vorlage anlegen“ an.'
-      : 'Noch keine Vorlagen.'}
+      ? 'Noch keine Textvorlagen. Lege die erste mit „Textvorlage anlegen“ an.'
+      : 'Noch keine Textvorlagen.'}
   />
 {:else}
   <div class="tabelle-rahmen">
     <table use:zeilenLinks>
-      <caption class="vh">Vorlagen für Hinweise</caption>
+      <caption class="vh">Textvorlagen</caption>
       <thead>
         <tr>
           <th scope="col">Titel</th>
@@ -125,8 +125,8 @@
             <td class="aktion">
               <Bestaetigen
                 knopf="Löschen"
-                symbol={`Vorlage „${v.titel}“ löschen`}
-                titel="Vorlage löschen?"
+                symbol={`Textvorlage „${v.titel}“ löschen`}
+                titel="Textvorlage löschen?"
                 text={`„${v.titel}“ steht dann nicht mehr zur Wahl. Laufende Hinweise bleiben.`}
                 bestaetigen="Löschen"
                 action="?/loeschen"

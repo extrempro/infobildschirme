@@ -9,7 +9,7 @@ Dieses Einstieg-Kapitel führt dich in vier kurzen Teilen durch das System. Lies
 
 ## Die Bausteine
 - **Bereich** – die oberste Trennung, z. B. Öffentlich und Intern. Du siehst und änderst nur die Bereiche, für die du Rechte hast. Inhalte eines Bereichs laufen nur auf Bildschirmen dieses Bereichs.
-- **Gruppe** – Bildschirme am selben Ort mit demselben Programm, z. B. „Foyer“ oder „Kasse“. Eine Gruppe ist Ort plus Zeitplan.
+- **Gruppe** (in der Verwaltung „Bildschirmgruppe“) – Bildschirme am selben Ort mit demselben Programm, z. B. „Foyer“ oder „Kasse“. Eine Gruppe ist Ort plus Zeitplan.
 - **Zeitplan** – sagt je Gruppe, wann welche Playlist läuft. Dazu gehören Abschaltzeit, Ausnahmen und die Wiedergabe (alle gleich oder versetzt).
 - **Playlist** – eine Folge von Folien, die in Schleife läuft. Sie kann eine Fußleiste haben, die unter allen Folien steht.
 - **Folie** – ein Bild, ein Video, eine Vorlage aus dem Spielplan, eine Seite mit Zonen oder ein Platz einer Kampagne.

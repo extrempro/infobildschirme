@@ -62,18 +62,18 @@ export const actions: Actions = {
       }
       throw err;
     }
-    return { form: 'neu', toast: `Vorlage „${r.vorlage.titel}“ angelegt.` };
+    return { form: 'neu', toast: `Textvorlage „${r.vorlage.titel}“ angelegt.` };
   },
   loeschen: async (event) => {
     const a = requireRight(event.locals, 'inhalte');
     const id = String((await event.request.formData()).get('id') ?? '');
     if (!z.uuid().safeParse(id).success)
-      return fail(400, { fehler: 'Diese Vorlage gibt es nicht.' });
+      return fail(400, { fehler: 'Diese Textvorlage gibt es nicht.' });
     try {
       const titel = await mitInhaltsKontext(a, (c) =>
         vorlageLoeschen(c, id, handelnd(a), clientIp(event)),
       );
-      return { toast: `Vorlage „${titel}“ gelöscht.` };
+      return { toast: `Textvorlage „${titel}“ gelöscht.` };
     } catch (err) {
       if (err instanceof InhaltFehler) return fail(400, { fehler: err.message });
       throw err;

@@ -13,14 +13,14 @@ import { clientIp } from '#lib/server/request.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function vorlageId(params: { id: string }): string {
-  if (!z.uuid().safeParse(params.id).success) error(404, 'Diese Vorlage gibt es nicht.');
+  if (!z.uuid().safeParse(params.id).success) error(404, 'Diese Textvorlage gibt es nicht.');
   return params.id;
 }
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   const a = requireRight(locals, 'inhalte');
   const v = await mitInhaltsKontext(a, (c) => vorlageLaden(c, vorlageId(params)));
-  if (!v) error(404, 'Diese Vorlage gibt es nicht.');
+  if (!v) error(404, 'Diese Textvorlage gibt es nicht.');
   return {
     vorlage: v,
     werte: { titel: v.titel, text: v.text ?? '', symbol: v.symbol ?? '', bereich: v.bereich_id },
@@ -40,7 +40,7 @@ export const actions: Actions = {
     try {
       await mitInhaltsKontext(a, async (c) => {
         const alt = await vorlageLaden(c, id);
-        if (!alt) throw new InhaltFehler('Diese Vorlage gibt es nicht mehr.');
+        if (!alt) throw new InhaltFehler('Diese Textvorlage gibt es nicht mehr.');
         await vorlageSpeichern(
           c,
           id,
