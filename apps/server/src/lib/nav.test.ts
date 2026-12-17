@@ -25,14 +25,14 @@ describe('Navigation', () => {
     const nav = buildNav({ verwaltung: false, bildschirme: true, inhalte: true });
     expect(nav.map((i) => i.label)).toEqual(['Übersicht', 'Bildschirme', 'Inhalte', 'Zeitpläne']);
     expect(nav[2]!.sub?.map((s) => s.label)).toEqual([
+      'Playlists',
+      'Kampagnen',
+      'Hinweise',
       'Medien',
       'Seiten',
-      'Wegweiser',
-      'Playlists',
       'Fußleisten',
-      'Hinweise',
       'Vorlagen',
-      'Kampagnen',
+      'Wegweiser',
     ]);
   });
 
@@ -93,7 +93,7 @@ describe('Funktionen im Menü', () => {
 });
 
 describe('gruppiert', () => {
-  it('fasst die Verwaltung in Gruppen, sonst nichts', () => {
+  it('fasst Verwaltung und Inhalte in Gruppen, Bildschirme nicht', () => {
     const nav = buildNav({ verwaltung: true, bildschirme: true, inhalte: true });
     const v = nav.find((i) => i.label === 'Verwaltung')!;
     expect(gruppiert(v.sub!).map((g) => [g.titel, g.items.length])).toEqual([
@@ -101,7 +101,23 @@ describe('gruppiert', () => {
       ['Haus', 3],
       ['Technik', 4],
     ]);
-    expect(gruppiert(nav.find((i) => i.label === 'Inhalte')!.sub!)).toEqual([]);
+    // Inhalte (0.128.0): what runs when, what it is made of, what stays
+    expect(
+      gruppiert(nav.find((i) => i.label === 'Inhalte')!.sub!).map((g) => [g.titel, g.items.length]),
+    ).toEqual([
+      ['Planen', 3],
+      ['Bausteine', 4],
+      ['Dauerhaft', 1],
+    ]);
+    // without a function the item drops, the group stays when it has others
+    const ohne = buildNav({
+      verwaltung: false,
+      bildschirme: true,
+      inhalte: true,
+      wegweiser: false,
+    });
+    expect(gruppiert(ohne[2]!.sub!).map((g) => g.titel)).toEqual(['Planen', 'Bausteine']);
+    expect(gruppiert(nav.find((i) => i.label === 'Bildschirme')!.sub!)).toEqual([]);
   });
 });
 

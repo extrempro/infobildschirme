@@ -1129,3 +1129,8 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Geräte über Host-Gruppen:** wie bei „Engpässe“ wählt die Folie Gruppen; je Auswahl ein Stand. Eine eigene Gerätesuche nach Vorlage entfällt, die Gruppen hat die IT schon.
 - **Fehler beim letzten Abruf:** Die Fehler-Items sind Raten je Sekunde; eine Stunde zurück bräuchte die History jedes Ports bei jedem Abruf. Die Folie nennt deshalb Ports, deren letzter Wert über 0 liegt.
 - **Grenzen 80/90 % wie Firewalls und Engpässe** statt 70/90 % aus dem Entwurf: dieselbe Bedeutung von „hoch“ und „kritisch“ auf allen Folien.
+
+## 2026-12 – Navigation „Inhalte“ als gruppierte Seitenleiste (0.128.0)
+
+- **Variante A** (abgestimmt) statt Reiter mit Trennern (B): Auf dem Handy blieben bei B drei Zeilen Reiter. A nutzt die Seitenleiste der Verwaltung, also ein Muster für alle Bereiche mit mehr als 6 Unterpunkten.
+- **Gruppen nach Aufgabe:** Planen (was wann läuft), Bausteine (woraus es besteht), Dauerhaft (Wegweiser). „Inhalte“ öffnet die Playlists.

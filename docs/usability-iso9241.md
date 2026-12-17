@@ -223,3 +223,10 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Bewusst gelassen:** Bei Medien und Updates ist die Fläche zum Hochladen offen, solange es noch nichts gibt – der erste Schritt ohne Klick.
 - Tests: `lib/bedienregeln.test.ts` (Unterstreichung, Lage des Hauptknopfs, leere Listen).
 - **Offen:** Gruppierung der Navigation „Inhalte“ (8 Unterpunkte, Entwurf auf der Design-Fläche), Begriffe „Gruppen“/„Vorlagen“, Notfall-Formular schrittweise, Test mit echten Personen.
+
+## 0.128.0 – Navigation „Inhalte“ gruppiert (17.12.2026, selbst; Entwurf Variante A abgestimmt)
+
+- **Aufgabenangemessenheit:** „Inhalte“ öffnet die Playlists (Hauptaufgabe der Redaktion) statt der Medien; die 8 Unterpunkte stehen in drei Gruppen: Planen (Playlists, Kampagnen, Hinweise), Bausteine (Medien, Seiten, Fußleisten, Vorlagen), Dauerhaft (Wegweiser).
+- **Erwartungskonformität:** dieselbe gruppierte Seitenleiste wie unter Verwaltung (Regel „mehr als 6 Unterpunkte“); auf dem Handy eine Zeile „Inhalte: …“ zum Aufklappen statt drei Zeilen Reiter – der Seitentitel rückt nach oben.
+- Rollen mit wenigen Rechten (nur Hinweise oder Wegweiser) sehen wie bisher nur ihre Punkte als Hauptbereiche.
+- Tests: `lib/nav.test.ts` (Gruppen, Wegfall ohne Funktion), E2E über die Seitenleiste (`unterbereich` in `e2e/tests/helpers.ts`).

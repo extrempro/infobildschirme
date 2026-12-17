@@ -67,6 +67,24 @@ export async function openNav(page: Page): Promise<void> {
 }
 
 /**
+ * Opens a sub item of a grouped area (Verwaltung, Inhalte): on narrow screens the side bar is
+ * folded into „Inhalte: …“ and opens first.
+ */
+export async function unterbereich(page: Page, name: string): Promise<void> {
+  const schmal = page.locator('details.leiste--schmal');
+  if ((await schmal.count()) && (await schmal.isVisible())) {
+    if (!(await schmal.evaluate((d) => (d as HTMLDetailsElement).open))) {
+      await schmal.locator('summary').click();
+    }
+  }
+  await page
+    .locator('nav[aria-label^="Unterbereiche"] a:visible')
+    .filter({ hasText: new RegExp(`^${name}$`) })
+    .first()
+    .click();
+}
+
+/**
  * A fixture image with a few random bytes after its end: the same picture, but another file.
  * Uploads of the same file are refused as duplicates (spec 7.1), and tests run in parallel.
  */
