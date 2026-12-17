@@ -1148,3 +1148,9 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 
 - Kein Assistent mit eigenen Formularen: die Seiten der Verwaltung bleiben der Ort zum Einrichten, sonst gäbe es jede Eingabe doppelt. Die Übersicht zeigt der IT eine Checkliste, deren Haken die App aus den Daten setzt.
 - Schritte lassen sich überspringen (z. B. ohne Spielplan-API oder ohne Ring 0) und die Karte ausblenden – auf Wunsch, weil nicht jede Installation alle Schritte braucht. Die Wahl gilt für die ganze IT, nicht je Person, und steht im Protokoll. Ein übersprungener Schritt zählt als erledigt; was die App als erledigt erkennt, zeigt sie nie als übersprungen.
+
+## 2026-12 – Lighthouse ruht, axe-core bleibt die Prüfung
+
+- Lighthouse braucht `puppeteer-core`, und jede Version, die älter als 14 Tage ist, zieht `chromium-bidi` in einer Version ohne Herkunftsnachweis, obwohl frühere Versionen einen hatten. `trustPolicy: no-downgrade` verhindert die Installation; die Regel wird dafür nicht aufgeweicht.
+- Die Barrierefreiheits-Bewertung von Lighthouse beruht auf axe-core. Die E2E-Tests prüfen jede Seite in drei Profilen mit axe-core und scheitern an jedem schweren Verstoß – das ist strenger als eine Punktzahl ab 95.
+- Wieder aufnehmen, wenn `puppeteer-core` eine Version mit Herkunftsnachweis zieht.

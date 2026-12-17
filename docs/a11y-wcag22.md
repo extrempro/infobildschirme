@@ -1,6 +1,6 @@
 # Barrierefreiheit – WCAG 2.2 Stufe AA
 
-Automatisch: axe-core in jedem E2E-Test (Profile Desktop, Tablet, Handy), Ziel: keine Verstöße „serious“ und „critical“ (`e2e/tests/a11y.ts`). Lighthouse CI mit Barrierefreiheit ≥ 95 folgt (offen, siehe unten).
+Automatisch: axe-core in jedem E2E-Test (Profile Desktop, Tablet, Handy), Ziel: keine Verstöße „serious“ und „critical“ (`e2e/tests/a11y.ts`). Lighthouse ruht (Entscheidung 12/2026): seine Bewertung beruht selbst auf axe-core, die E2E-Prüfung ist strenger.
 Automatische Tests finden nur einen Teil der Probleme. Diese Checkliste wird bei jedem neuen Screen manuell geprüft.
 
 > **Stand:** Etappe 1, Phase 5 (Player-Oberfläche). ✅ heißt: durch Umsetzung und automatische Tests belegt. ⚠️ heißt: umgesetzt, die manuelle Prüfung (Tastatur, Zoom, Screenreader, echte Geräte) steht aus.
@@ -109,7 +109,7 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 | Meldungen | Toast (2.2.1, 4.1.3) | ✅ | `role="status"`, 6 s, pausiert bei Maus/Fokus, Schließen-Knopf „Meldung schließen“ (44 px), kein Fokuswechsel; Fehler sind Hinweise mit `role="alert"` |
 | Seitenwechsel | Ansage bei Navigation | ✅ | SvelteKit-Ansage; ihr Verstecken steht wegen der strikten CSP in `app.css` statt inline |
 | Hilfe | Hilfe an gleicher Stelle (3.2.6) | ✅ | „i“ neben der Seitenüberschrift an derselben Stelle; ab 0.109.0 auch auf allen Seiten zum Anlegen, Bearbeiten und Prüfen (Seiten, Playlists, Kampagnen mit Schritten, Hinweise, Vorlagen, Fußleisten, Wegweiser, Medium, Gruppe, Standort, Bereich, Konto) |
-| Lighthouse | Barrierefreiheit ≥ 95 | ❌ | Lighthouse CI noch nicht eingerichtet |
+| Lighthouse | Barrierefreiheit ≥ 95 | n/a | Ruht (Entscheidung 12/2026): Abhängigkeit ohne Herkunftsnachweis; abgedeckt durch axe-core in jedem E2E-Test |
 
 
 - **Links (0.93.0, 1.4.1 / 2.4.7):** Links im Fließtext bleiben unterstrichen. Namen in Tabellen, Karten und Kacheln sind fett und stehen in ihrer Zeile oder Karte (Kontext); Linie bei Maus und bei Tastaturfokus zusätzlich zum Fokusring. „Mehr“-Links haben das Zeichen › (für Screenreader stumm, `content: '›' / ''`).
