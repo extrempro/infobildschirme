@@ -237,3 +237,7 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Aufgabenangemessenheit / Fehlertoleranz:** Notfall auslösen zeigt die Auswahl für Standort oder Gruppe und das Feld „Text der Meldung“ erst, wenn die Option gewählt ist – weniger Felder in einer Stresssituation.
 - **Erwartungskonformität:** Zustände der Zabbix-Folien überall in denselben Farben (Hinweis orange, Problem rot), Kacheln aus einer Komponente (`ZabbixKachel.svelte`).
 - **Richtlinie:** `docs/gestaltung.md` fasst die Gestaltungsregeln für Menschen zusammen.
+
+## 0.130.0 – Seitenleiste auch bei Bildschirme (17.12.2026, auf Wunsch)
+
+- **Erwartungskonformität:** Bildschirme hat für die IT jetzt dieselbe Seitenleiste wie Inhalte und Verwaltung (Liste, Bildschirmgruppen, Flotte; eine Gruppe ohne Überschrift). Preis: rund 220 px weniger Breite für Kacheln und Wand – bewusst in Kauf genommen. Die Redaktion hat nur „Liste“ und sieht weiter keine Leiste.

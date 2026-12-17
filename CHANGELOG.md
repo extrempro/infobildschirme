@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.130.0] – 2026-12-17
+
+### Geändert
+
+- **Bildschirme mit Seitenleiste:** Liste, Bildschirmgruppen und Flotte stehen für die IT jetzt links wie unter Inhalte und Verwaltung, auf dem Handy aufklappbar unter „Bildschirme: …“.
+
+### Betrieb
+
+- Nur der Server; keine Schritte von Hand.
+
 ## [0.129.0] – 2026-12-17
 
 ### Geändert

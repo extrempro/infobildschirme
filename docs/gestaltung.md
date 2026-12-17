@@ -14,7 +14,7 @@ Diese Seite fasst zusammen, wie die Verwaltung und die Bildschirm-Vorlagen ausse
 ### Aufbau einer Seite
 
 - **Höchstens fünf Hauptbereiche:** Übersicht, Bildschirme, Inhalte, Zeitpläne, Verwaltung. Die Navigation scrollt nie seitwärts.
-- **Unterpunkte:** bis 6 als Reihe unter dem Kopf; mehr als 6 als gruppierte Seitenleiste (Inhalte, Verwaltung), auf dem Handy aufklappbar („Inhalte: …“).
+- **Unterpunkte:** als Seitenleiste links (Bildschirme, Inhalte, Verwaltung; ab mehreren Gruppen mit Überschriften), auf dem Handy aufklappbar („Inhalte: …“). Bleibt nur ein Unterpunkt (z. B. „Liste“ für die Redaktion), steht er als Reihe unter dem Kopf.
 - **Titelzeile:** Überschrift mit dem „i“ der Hilfe links, rechts der Hauptknopf („… anlegen“) und Knöpfe zu anderen Seiten („… öffnen“).
 - **Pfad statt Zurück-Link:** Jede Unterseite zeigt über dem Titel „Bereich › Liste › aktuelle Seite“; auf dem Handy nur „‹ Schritt darüber“. Hauptseiten haben keinen Pfad.
 - **Inhalt bis 1.400 px breit;** die Versionszeile steht unten am Fenster.

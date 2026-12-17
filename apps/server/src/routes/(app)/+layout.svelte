@@ -22,7 +22,7 @@
 
   const pathname = $derived(page.url.pathname);
   const aktiv = $derived(activeItem(data.nav, pathname));
-  // Verwaltung and Inhalte: sub items grouped in a side bar instead of a row
+  // Verwaltung, Inhalte and Bildschirme (IT): sub items in a side bar instead of a row
   const gruppen = $derived(aktiv?.sub ? gruppiert(aktiv.sub) : []);
   const unterAktiv = $derived(aktiv?.sub ? currentSub(aktiv.sub, pathname) : undefined);
   const bereichName = $derived(
@@ -249,7 +249,7 @@
   <div class="mit-leiste">
     {#snippet gruppenListe()}
       {#each gruppen as g (g.titel)}
-        <h2 class="leiste__titel">{g.titel}</h2>
+        {#if g.titel}<h2 class="leiste__titel">{g.titel}</h2>{/if}
         <ul class="leiste__liste">
           {#each g.items as s (s.href)}
             <li>
