@@ -23,7 +23,7 @@ Die Bausteine sind so gebaut, dass du sie frei zusammensetzen kannst. Hier steht
 - **Mitnutzung:** Ein anderer Bereich darf auf einem Bildschirm in einem Zeitfenster jede 2., 3. oder 5. Folie eine eigene Playlist mitlaufen lassen. Die IT richtet das am Bildschirm ein; an deiner Playlist siehst du, wo sie mitläuft.
 
 ## Worauf du achten solltest
-- **Format:** Eine Playlist „Beides“ läuft quer und hoch. Folien ohne passende Fassung werden übersprungen – die Prüfung nennt die betroffenen Bildschirme.
+- **Format:** Eine Playlist „Quer und hoch“ läuft quer und hoch. Folien ohne passende Fassung werden übersprungen – die Prüfung nennt die betroffenen Bildschirme.
 - **Leere Vorlagen:** Eine Vorlage ohne Termine (z. B. keine Vorstellung heute) wird übersprungen. Steht nur sie in der Playlist, läuft der Rückfall.
 - **Zu viel auf einmal:** Kampagne jede 2. Folie plus Hinweis-Folien plus Mitnutzung macht die eigene Playlist sehr selten sichtbar. Lieber jede 3. oder 5. Folie wählen.
 - **Versetzt mit einer Folie:** Hat eine Playlist nur eine Folie, zeigen alle Bildschirme dasselbe.

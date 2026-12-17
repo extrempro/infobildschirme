@@ -1,5 +1,5 @@
-// Network views from Zabbix (spec 8.3, from 0.116.0): items of the standard template
-// "FortiGate by SNMP", found by their keys, so nobody picks single values. Only the worker
+// Network views from Zabbix (spec 8.3, from 0.116.0): items of the firewalls' standard
+// SNMP template, found by their keys, so nobody picks single values. Only the worker
 // calls this (the token stays there); the result goes into the source's stand.
 import type { Holer } from '../spielplan/holen.ts';
 import { rufen, type ZabbixZugang } from './api.ts';
@@ -118,7 +118,7 @@ function index(key: string): string {
 }
 
 /**
- * SNMP index of an item, e.g. `16.70.80.50` in `wc.conn.status[fgWcWtpSessionConnectionState.16.70.80.50]`.
+ * SNMP index of an item, e.g. `4.65.80.48.49` in `wc.conn.status[fgWcWtpSessionConnectionState.4.65.80.48.49]`.
  * The whole rest after the column name: indexes of access points are their ID as OID string
  * (length, then one number per character), so the last number alone is not unique (0.120.1).
  */
@@ -283,7 +283,7 @@ export interface FirewallStand {
   } | null;
 }
 
-/** Keys of „FortiGate by SNMP“ for the firewall view; the CPU item marks a firewall. */
+/** Keys of the firewalls' SNMP template for the firewall view; the CPU item marks a firewall. */
 export const FIREWALL_SCHLUESSEL = [
   'system.cpu.util[fgSysCpuUsage',
   'vm.memory.util[memoryUsedPercentage',
@@ -451,7 +451,7 @@ export function wlanVerlaufFortschreiben(
   return punkte.slice(-400);
 }
 
-/** Keys of „FortiGate by SNMP“ for the wireless controller. */
+/** Keys of the firewalls' SNMP template for the wireless controller. */
 export const WLAN_SCHLUESSEL = [
   'wc.conn.status[fgWcWtpSessionConnectionState',
   'wc.clients.num[fgWcWtpSessionWtpStationCount',

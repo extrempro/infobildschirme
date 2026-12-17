@@ -9,7 +9,7 @@ Eine **Seite** ist eine Folie mit festen Zonen. Sie eignet sich für Inhalte, di
 
 ## Raster
 - **Vollbild** – eine Zone.
-- **Haupt + Seite** – quer: Seitenleiste rechts (etwa ein Drittel); hochkant untereinander.
+- **Haupt + Seite** – quer: Seitenleiste rechts (etwa ein Drittel); hoch untereinander.
 - **Halb / halb** – zwei gleiche Zonen.
 
 ## Was in eine Zone kann
@@ -20,7 +20,7 @@ Eine **Seite** ist eine Folie mit festen Zonen. Sie eignet sich für Inhalte, di
 ## So geht's
 1. Unter [Inhalte › Seiten](/inhalte/seiten) „Seite anlegen“.
 2. Name, Raster und **Dauer** wählen (mit Video in einer Zone so lang wie das Video).
-3. Jede Zone füllen. Rechts läuft die Vorschau mit, mit Umschalter Quer/Hochkant. Ein Klick auf eine Zone in der Vorschau öffnet ihre Felder.
+3. Jede Zone füllen. Rechts läuft die Vorschau mit, mit Umschalter Quer/Hoch. Ein Klick auf eine Zone in der Vorschau öffnet ihre Felder.
 4. „Seite anlegen“. In der Playlist über „Folien hinzufügen“ einfügen.
 
 ## Gut zu wissen

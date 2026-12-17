@@ -16,7 +16,7 @@ Ein durchgehendes Beispiel: Drei Plakate und eine Vorlage aus dem Spielplan soll
 
 ## 2. Playlist anlegen
 1. Öffne [Inhalte › Playlists](/inhalte/playlists) und wähle „Playlist anlegen“.
-2. **Name**, z. B. „Foyer Alltag“. **Ausrichtung:** „Beides“, wenn die Gruppe Quer- und Hochformat-Bildschirme hat.
+2. **Name**, z. B. „Foyer Alltag“. **Ausrichtung:** „Quer und hoch“, wenn die Gruppe Quer- und Hochformat-Bildschirme hat.
 3. „Weiter: Folien“. Wähle „Folien hinzufügen“, markiere die drei Plakate in der gewünschten Reihenfolge und füge sie ein.
 4. Füge eine **Vorlage** hinzu, z. B. „Produktion im Fokus“ – sie füllt sich selbst aus dem Spielplan.
 5. Stelle die **Dauer** je Bild ein (z. B. 10 Sekunden) und „Speichern“. Videos laufen in ihrer eigenen Länge.

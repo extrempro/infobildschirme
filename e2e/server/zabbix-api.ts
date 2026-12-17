@@ -53,7 +53,7 @@ const HOSTS = [
   { hostid: '12', host: 'server-b', name: 'Server B' },
 ];
 
-// „WAN“ (0.116.0): items of „FortiGate by SNMP“ by key prefix, site from the host tag
+// „WAN“ (0.116.0): items of the firewalls' SNMP template by key prefix, site from the host tag
 function wan() {
   const jetzt = String(Math.floor(Date.now() / 1000) - 30);
   const fw = { hostid: '10', name: 'Router A' };

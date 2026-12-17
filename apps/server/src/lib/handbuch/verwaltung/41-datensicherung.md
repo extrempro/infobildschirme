@@ -12,7 +12,7 @@ seite: /verwaltung/datensicherung | Datensicherung öffnen
 
 ## Was gesichert wird
 - Die Datenbank und die neu hinzugekommenen Mediendateien, beide verschlüsselt. Zertifikate von Gateway und Manifest-Signatur nicht – sie entstehen jederzeit neu.
-- Der Schlüssel der Wurzel-CA gehört nicht in die Sicherung, sondern offline in den Passwort-Tresor; die Seite fragt nach „Ablage geprüft“.
+- Der Schlüssel der Wurzel-CA gehört nicht in die Sicherung, sondern offline in den Passwort-Tresor; auf der Seite trägst du unter „Ablage des Wurzel-CA-Schlüssels (offline, Tresor) geprüft am“ das Datum der letzten Prüfung ein und klickst „Eintragen“.
 - Player brauchen keine Sicherung: Image neu aufspielen und koppeln.
 
 ## Gut zu wissen

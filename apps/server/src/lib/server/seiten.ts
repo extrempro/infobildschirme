@@ -542,7 +542,7 @@ export async function fassungsHinweise(c: PoolClient, s: SeiteZeile): Promise<st
       const noetig = zonenAusrichtung(s.raster, format, i);
       if (!m.varianten.includes(noetig)) {
         hinweise.push(
-          `„${m.name}“ hat keine ${noetig === 'quer' ? 'Querformat' : 'Hochformat'}-Fassung für die ${ZONEN_TEXT[RASTER_ZONEN[s.raster][i]!]} auf ${format === 'quer' ? 'quer' : 'hochkant'} montierten Bildschirmen; dort wird die andere Fassung zugeschnitten.`,
+          `„${m.name}“ hat keine ${noetig === 'quer' ? 'Querformat' : 'Hochformat'}-Fassung für die ${ZONEN_TEXT[RASTER_ZONEN[s.raster][i]!]} auf ${format === 'quer' ? 'quer' : 'hoch'} montierten Bildschirmen; dort wird die andere Fassung zugeschnitten.`,
         );
       }
     }

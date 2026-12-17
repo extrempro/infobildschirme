@@ -35,7 +35,7 @@ function manifest(): Manifest {
         {
           id: X,
           titel: 'Produktion X',
-          untertitel: 'Oper in drei Akten',
+          untertitel: 'Stück in drei Akten',
           leitung: [
             { rolle: 'Musikalische Leitung', namen: ['[Name]'] },
             { rolle: 'Inszenierung', namen: ['[Name]', '[Name]'] },

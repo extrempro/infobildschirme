@@ -49,15 +49,15 @@ export function antwort(bildUrl = 'https://bilder.example.com/produktion-x.jpg')
     }),
     beispielProduktion({
       title: 'Produktion Y',
-      subtitle: 'Ballett',
-      category_name: 'Ballett',
+      subtitle: 'Sparte B',
+      category_name: 'Sparte B',
       picture: '',
       termine: [
         beispielTermin({
           auff_nr: '201',
           start: inTagen(5),
           end: '',
-          section: 'ballett',
+          section: 'sparte B',
           price: { min_price: '0.00', max_price: '' },
         }),
         // Kind of performance that the IT hides in the E2E test (Datenquelle › Terminarten).
@@ -65,7 +65,7 @@ export function antwort(bildUrl = 'https://bilder.example.com/produktion-x.jpg')
           auff_nr: '202',
           start: inTagen(25),
           end: inTagen(25, 22),
-          section: 'ballett',
+          section: 'sparte B',
           performance_type: 'Geschlossene Veranstaltung',
         }),
       ],

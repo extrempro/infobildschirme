@@ -1619,7 +1619,7 @@ function spielplanFuer(
   };
 }
 
-/** Section as shown („oper“ → „Oper“). */
+/** Section as shown („sparte A“ → „Sparte A“). */
 export function sparteText(roh: string | null | undefined): string | null {
   const t = roh?.trim();
   if (!t) return null;

@@ -29,7 +29,7 @@ function termine(n: number): SpielplanTermin[] {
       spielstaette: 'Spielstätte A',
       kartenstatus: null,
       hinweis: null,
-      sparte: i % 2 === 0 ? 'Oper' : 'Ballett',
+      sparte: i % 2 === 0 ? 'Sparte A' : 'Sparte B',
       oberzeile: i === 0 ? 'Reihe A' : null,
       preis: i % 3 === 0 ? null : i % 3 === 1 ? { min: 7, max: 122 } : { min: 12, max: 12 },
       einfuehrung:
@@ -91,7 +91,7 @@ test.describe('Monatsspielplan', () => {
     const erster = seite.locator('[data-termin="m0"]');
     await expect(erster).toContainText('Do 14');
     await expect(erster).toContainText('16:30');
-    await expect(erster).toContainText('Oper');
+    await expect(erster).toContainText('Sparte A');
     await expect(erster).toContainText('Reihe A');
     const zweiter = seite.locator('[data-termin="m1"]');
     await expect(zweiter).toContainText('€ 7 – 122');

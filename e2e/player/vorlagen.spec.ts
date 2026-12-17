@@ -73,14 +73,14 @@ function manifest(
       {
         id: X,
         titel: e.titel ?? 'Produktion X',
-        untertitel: 'Oper in drei Akten',
+        untertitel: 'Stück in drei Akten',
         leitung: [
           { rolle: 'Musikalische Leitung', namen: ['[Name]'] },
           { rolle: 'Inszenierung', namen: ['[Name]'] },
         ],
         bild: { datei: bild, nachweis: '[Name]', alt: 'Szene auf der Bühne' },
       },
-      { id: Y, titel: 'Produktion Y', untertitel: 'Ballett', leitung: [], bild: null },
+      { id: Y, titel: 'Produktion Y', untertitel: 'Sparte B', leitung: [], bild: null },
     ],
     termine: e.termine ?? [
       termin('100', X, '2027-01-12T19:00:00+01:00'),
@@ -126,7 +126,7 @@ test.describe('Vorlagen', () => {
       .getByRole('heading', { level: 1 })
       .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(groesse).toBeCloseTo(112 * (Math.min(...Object.values(page.viewportSize()!)) / 1080), 0);
-    await expect(f).toContainText('Oper in drei Akten');
+    await expect(f).toContainText('Stück in drei Akten');
     await expect(f.locator('dl.leitung dt')).toHaveText(['Musikalische Leitung', 'Inszenierung']);
     await expect(f).toContainText('Großes Haus');
     // past performance (12.1.) hidden, at most three
@@ -527,7 +527,7 @@ test.describe('Vorlagen', () => {
     const zeilen = h.locator('tbody tr');
     // 09:00 is over; 18:00 and 19:30 remain
     await expect(zeilen).toHaveCount(2);
-    await expect(zeilen.nth(0)).toHaveText(/18:00\s*Produktion Y · Ballett\s*Studio/);
+    await expect(zeilen.nth(0)).toHaveText(/18:00\s*Produktion Y · Sparte B\s*Studio/);
     await expect(zeilen.nth(1)).toHaveText(
       /19:30\s*Produktion X.*Großes Haus\s*Premiere · Restkarten/,
     );

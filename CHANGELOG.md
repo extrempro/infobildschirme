@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.131.1] – 2026-12-17
+
+### Geändert
+
+- **Netz-Folien ohne Herstellernamen:** Editor, Meldungen auf dem Bildschirm und Handbuch sprechen von der „SNMP-Vorlage der Firewalls in Zabbix“. Auf der Firewall-Folie heißt die Meldung jetzt „Zabbix meldet keine Firewall mit SNMP-Werten.“
+- **Handbuch an die Oberfläche angeglichen:** „Als Excel exportieren“ im Protokoll, das Prüfdatum der Wurzel-CA-Ablage in der Datensicherung, der Filter „Nur Produktionen mit Hinweisen …“ bei den Vorlagen, „Quer und hoch“ statt „Beides“ und „hoch“ statt „hochkant“ bei den Seiten (auch in der Warnung zu fehlenden Fassungen).
+
+### Betrieb
+
+- Nur der Server und das Player-Image (Meldungstext); keine Schritte von Hand.
+
 ## [0.131.0] – 2026-12-17
 
 ### Neu
@@ -221,7 +232,7 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ### Neu
 
-- **Vorlage „Zabbix-WLAN“:** Access Points online und verbundene Geräte, je Standort die Access Points und Geräte (Standorte mit Ausfall zuerst) und die Liste der Access Points, die unten sind oder Firmware laden. Die Zahlen kommen vom WLAN-Controller der Firewalls über die Zabbix-Vorlage „FortiGate by SNMP“; ein Access Point an zwei Firewalls zählt einmal.
+- **Vorlage „Zabbix-WLAN“:** Access Points online und verbundene Geräte, je Standort die Access Points und Geräte (Standorte mit Ausfall zuerst) und die Liste der Access Points, die unten sind oder Firmware laden. Die Zahlen kommen vom WLAN-Controller der Firewalls über die SNMP-Vorlage der Firewalls in Zabbix; ein Access Point an zwei Firewalls zählt einmal.
 
 ### Betrieb
 
@@ -231,7 +242,7 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ### Neu
 
-- **Vorlage „Zabbix-Firewalls“:** je Firewall eine Karte mit dem schwersten offenen Problem, CPU, Speicher und Platte (ab 80 % mit „hoch“, ab 90 % mit „kritisch“), Laufzeit, Hochverfügbarkeit und Sitzungen; „Neu gestartet um … Uhr“ nach einem Neustart. Firewalls mit Problemen stehen vorn. Die Werte kommen aus der Zabbix-Vorlage „FortiGate by SNMP“, ohne dass jemand sie auswählt.
+- **Vorlage „Zabbix-Firewalls“:** je Firewall eine Karte mit dem schwersten offenen Problem, CPU, Speicher und Platte (ab 80 % mit „hoch“, ab 90 % mit „kritisch“), Laufzeit, Hochverfügbarkeit und Sitzungen; „Neu gestartet um … Uhr“ nach einem Neustart. Firewalls mit Problemen stehen vorn. Die Werte kommen aus der SNMP-Vorlage der Firewalls in Zabbix, ohne dass jemand sie auswählt.
 
 ### Betrieb
 
@@ -251,7 +262,7 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ### Neu
 
-- **Vorlage „Zabbix-WAN“:** Internet und WAN der Firewalls auf einen Blick, ohne Werte auszuwählen. Je Firewall die Leitungen mit Oben/Unten und Verkehr und die SD-WAN-Prüfungen mit Latenz, Jitter, Verlust und Urteil („Gut“, „Erhöht“, „Keine Antwort“). Die Zahlen kommen aus der Zabbix-Vorlage „FortiGate by SNMP“; den Standort einer Firewall nennt das Host-Tag `standort`.
+- **Vorlage „Zabbix-WAN“:** Internet und WAN der Firewalls auf einen Blick, ohne Werte auszuwählen. Je Firewall die Leitungen mit Oben/Unten und Verkehr und die SD-WAN-Prüfungen mit Latenz, Jitter, Verlust und Urteil („Gut“, „Erhöht“, „Keine Antwort“). Die Zahlen kommen aus der SNMP-Vorlage der Firewalls in Zabbix; den Standort einer Firewall nennt das Host-Tag `standort`.
 
 ### Betrieb
 

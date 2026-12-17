@@ -242,7 +242,7 @@ test.describe('Zabbix-Folie', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Neue Folie: Zabbix-WAN' }),
     ).toBeVisible();
-    await expect(page.getByText('FortiGate by SNMP')).toBeVisible();
+    await expect(page.getByText('SNMP-Vorlage der Firewalls')).toBeVisible();
     await expectNoSeriousA11yViolations(page);
     await page.getByRole('combobox', { name: 'Datenquelle' }).selectOption({ label: quelle });
     await page.getByRole('button', { name: 'Hinzufügen' }).click();
@@ -283,7 +283,7 @@ test.describe('Zabbix-Folie', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Neue Folie: Zabbix-Firewalls' }),
     ).toBeVisible();
-    await expect(page.getByText('FortiGate by SNMP')).toBeVisible();
+    await expect(page.getByText('SNMP-Vorlage der Firewalls')).toBeVisible();
     await expectNoSeriousA11yViolations(page);
     await page.getByRole('combobox', { name: 'Datenquelle' }).selectOption({ label: quelle });
     await page.getByRole('button', { name: 'Hinzufügen' }).click();
@@ -318,7 +318,7 @@ test.describe('Zabbix-Folie', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Neue Folie: Zabbix-WLAN' }),
     ).toBeVisible();
-    await expect(page.getByText('FortiGate by SNMP')).toBeVisible();
+    await expect(page.getByText('SNMP-Vorlage der Firewalls')).toBeVisible();
     await expectNoSeriousA11yViolations(page);
     await page.getByRole('combobox', { name: 'Datenquelle' }).selectOption({ label: quelle });
     await page.getByRole('button', { name: 'Hinzufügen' }).click();

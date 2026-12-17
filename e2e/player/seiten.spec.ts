@@ -50,11 +50,11 @@ function manifest(ausrichtung: Ausrichtung, folien: SeiteFolie[]): Manifest {
       {
         id: X,
         titel: 'Produktion X',
-        untertitel: 'Oper in drei Akten',
+        untertitel: 'Stück in drei Akten',
         leitung: [{ rolle: 'Inszenierung', namen: ['[Name]'] }],
         bild: { datei: bild, nachweis: '[Name]', alt: 'Szene auf der Bühne' },
       },
-      { id: Y, titel: 'Produktion Y', untertitel: 'Ballett', leitung: [], bild: null },
+      { id: Y, titel: 'Produktion Y', untertitel: 'Sparte B', leitung: [], bild: null },
     ],
     termine: [
       termin('101', X, '2027-01-13T19:30:00+01:00', { hinweis: 'Premiere' }),

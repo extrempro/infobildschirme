@@ -199,7 +199,7 @@ describe('Vorlagen im Manifest', () => {
         {
           id: PROD,
           titel: 'Produktion X',
-          untertitel: 'Oper',
+          untertitel: 'Sparte A',
           sparte: 'Sparte A',
           besetzung: [
             { rolle: 'Partie 1', namen: ['[Name 1]', '[Name 2]'] },
@@ -614,7 +614,7 @@ describe('Vorlagen im Manifest', () => {
       },
     ];
     Object.assign(b.spielplan!.termine[0]!, {
-      sparte: 'oper',
+      sparte: 'sparte A',
       reihe: 'Reihe A',
       preis_min: '7.00',
       preis_max: '122.00',
@@ -636,7 +636,7 @@ describe('Vorlagen im Manifest', () => {
       leer: 'ueberspringen',
     });
     expect(m.spielplan!.termine[0]).toMatchObject({
-      sparte: 'Oper',
+      sparte: 'Sparte A',
       oberzeile: 'Reihe A',
       preis: { min: 7, max: 122 },
       einfuehrung: { beginn: '2027-01-13T17:15:00.000Z', art: 'Einführung' },

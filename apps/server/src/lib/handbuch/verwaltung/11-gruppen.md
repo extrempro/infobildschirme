@@ -15,7 +15,7 @@ Die Redaktion plant Inhalte für Gruppen, nicht für einzelne Bildschirme. Gute 
 ## Gute Gruppen
 - Eine Gruppe je Ort mit eigenem Programm: Foyer, Kasse, Eingang, Personaleingang.
 - Bildschirme, die nebeneinander hängen, in eine Gruppe – dann kann die Redaktion **versetzt abspielen**.
-- Nicht nach Format trennen: Eine Playlist „Beides“ läuft quer und hoch.
+- Nicht nach Format trennen: Eine Playlist „Quer und hoch“ läuft quer und hoch.
 
 ## Die Seite einer Gruppe
 - Heute im Zeitplan, Bildschirme mit Status, Abschaltzeit.

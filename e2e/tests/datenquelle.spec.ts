@@ -38,7 +38,7 @@ test.describe('Datenquelle Spielplan', () => {
         .getByRole('row'),
     ).toHaveCount(4);
 
-    await page.getByLabel('Produktion').selectOption({ label: 'Produktion Y – Ballett' });
+    await page.getByLabel('Produktion').selectOption({ label: 'Produktion Y – Sparte B' });
     await page.getByRole('button', { name: 'Anzeigen' }).click();
     await expect(vorschau).toContainText('Produktion Y');
     await expect(page).toHaveURL(/produktion=/);
