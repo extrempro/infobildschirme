@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.128.0] – 2026-12-17
+
+### Geändert
+
+- **Navigation „Inhalte“:** Die acht Unterpunkte stehen jetzt wie unter Verwaltung in einer Seitenleiste mit drei Gruppen – Planen (Playlists, Kampagnen, Hinweise), Bausteine (Medien, Seiten, Fußleisten, Vorlagen) und Dauerhaft (Wegweiser). Auf dem Handy klappt sie unter „Inhalte: …“ auf, statt drei Zeilen Reiter zu belegen.
+- „Inhalte“ öffnet die Playlists statt der Medien.
+
+### Betrieb
+
+- Nur der Server; keine Schritte von Hand.
+
 ## [0.127.1] – 2026-12-16
 
 ### Geändert

@@ -22,7 +22,7 @@
 
   const pathname = $derived(page.url.pathname);
   const aktiv = $derived(activeItem(data.nav, pathname));
-  // Verwaltung: sub items grouped in a side bar instead of a row
+  // Verwaltung and Inhalte: sub items grouped in a side bar instead of a row
   const gruppen = $derived(aktiv?.sub ? gruppiert(aktiv.sub) : []);
   const unterAktiv = $derived(aktiv?.sub ? currentSub(aktiv.sub, pathname) : undefined);
   const bereichName = $derived(

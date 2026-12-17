@@ -8,6 +8,7 @@ import {
   gruppeAnlegenSeite,
   folienHinzufuegen,
   folienListe,
+  unterbereich,
 } from './helpers.ts';
 
 const rand = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
@@ -57,6 +58,9 @@ test.describe('Inhalte und Zeitpläne', () => {
 
     await openNav(page);
     await page.getByRole('link', { name: 'Inhalte' }).first().click();
+    // „Inhalte“ opens the playlists (0.128.0); media via the grouped side bar
+    await expect(page.getByRole('heading', { level: 1, name: 'Playlists' })).toBeVisible();
+    await unterbereich(page, 'Medien');
     await expect(page.getByRole('heading', { level: 1, name: 'Medien' })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 

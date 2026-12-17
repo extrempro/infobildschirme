@@ -4,5 +4,6 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
   requireRight(locals, 'inhalte');
-  redirect(307, '/inhalte/medien');
+  // the main task first (0.128.0): playlists, not media
+  redirect(307, '/inhalte/playlists');
 };

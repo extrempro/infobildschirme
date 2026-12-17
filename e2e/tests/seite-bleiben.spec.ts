@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ssoLogin } from './helpers.ts';
+import { ssoLogin, unterbereich } from './helpers.ts';
 
 // Navigations on the same page (paging, filters) keep scroll position and focus (0.43.0).
 test('Blättern bleibt an der Stelle und behält den Fokus', async ({ page }) => {
@@ -22,7 +22,7 @@ test('Blättern bleibt an der Stelle und behält den Fokus', async ({ page }) =>
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(vorher, -1);
   await expect(weiter).toBeFocused();
   // another page starts at the top
-  await page.getByRole('link', { name: 'Kampagnen' }).first().click();
+  await unterbereich(page, 'Kampagnen');
   await expect(page.getByRole('heading', { level: 1, name: 'Kampagnen' })).toBeVisible();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });

@@ -47,15 +47,25 @@ export function buildNav(rechte: NavRechte): NavItem[] {
     items.push({
       href: '/inhalte',
       label: 'Inhalte',
+      // grouped side bar like Verwaltung (more than 6 items, 0.128.0): what runs when, what it
+      // is made of, what stays
       sub: [
-        { href: '/inhalte/medien', label: 'Medien' },
-        ...(rechte.seiten === false ? [] : [{ href: '/inhalte/seiten', label: 'Seiten' }]),
-        ...(rechte.wegweiser === false ? [] : [{ href: '/inhalte/wegweiser', label: 'Wegweiser' }]),
-        { href: '/inhalte/playlists', label: 'Playlists' },
-        { href: '/inhalte/fussleisten', label: 'Fußleisten' },
-        ...(rechte.hinweise === false ? [] : [{ href: '/inhalte/hinweise', label: 'Hinweise' }]),
-        { href: '/inhalte/vorlagen', label: 'Vorlagen' },
-        ...(rechte.kampagnen === false ? [] : [{ href: '/inhalte/kampagnen', label: 'Kampagnen' }]),
+        { href: '/inhalte/playlists', label: 'Playlists', gruppe: 'Planen' },
+        ...(rechte.kampagnen === false
+          ? []
+          : [{ href: '/inhalte/kampagnen', label: 'Kampagnen', gruppe: 'Planen' }]),
+        ...(rechte.hinweise === false
+          ? []
+          : [{ href: '/inhalte/hinweise', label: 'Hinweise', gruppe: 'Planen' }]),
+        { href: '/inhalte/medien', label: 'Medien', gruppe: 'Bausteine' },
+        ...(rechte.seiten === false
+          ? []
+          : [{ href: '/inhalte/seiten', label: 'Seiten', gruppe: 'Bausteine' }]),
+        { href: '/inhalte/fussleisten', label: 'Fußleisten', gruppe: 'Bausteine' },
+        { href: '/inhalte/vorlagen', label: 'Vorlagen', gruppe: 'Bausteine' },
+        ...(rechte.wegweiser === false
+          ? []
+          : [{ href: '/inhalte/wegweiser', label: 'Wegweiser', gruppe: 'Dauerhaft' }]),
       ],
     });
     items.push({ href: '/zeitplaene', label: 'Zeitpläne' });

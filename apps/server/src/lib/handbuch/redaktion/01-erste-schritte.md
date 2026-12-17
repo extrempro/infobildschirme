@@ -26,6 +26,12 @@ Dieses Einstieg-Kapitel führt dich in vier kurzen Teilen durch das System. Lies
 - Gilt gerade nichts, zeigt er den **Rückfall**: Logo, Uhr und Datum. Schwarz ist ein Bildschirm nur in der Abschaltzeit.
 - Änderungen erreichen die Bildschirme meist in wenigen Sekunden bis Minuten. Große Videos können länger brauchen, weil sie erst vollständig geladen werden.
 
+## Wo du was findest
+Unter **Inhalte** steht links eine Seitenleiste in drei Gruppen (auf dem Handy aufklappbar unter „Inhalte: …“):
+- **Planen:** Playlists, Kampagnen, Hinweise – was wann läuft. „Inhalte“ öffnet die Playlists.
+- **Bausteine:** Medien, Seiten, Fußleisten, Vorlagen – woraus die Folien bestehen.
+- **Dauerhaft:** Wegweiser.
+
 ## Wer darf was
 - **Redaktion:** Inhalte, Playlists, Kampagnen, Zeitpläne und Hinweise des eigenen Bereichs.
 - **Hinweise schreiben:** nur kurze Hinweise an freigegebenen Orten.
