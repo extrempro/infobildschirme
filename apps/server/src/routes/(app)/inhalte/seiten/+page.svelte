@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Leer from '#lib/components/Leer.svelte';
   import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { zeilenLinks } from '#lib/zeilen.ts';
@@ -19,25 +20,30 @@
   <title>Seiten – Inhalte – Infobildschirme</title>
 </svelte:head>
 
-<div class="mit-hilfe">
-  <h1>Seiten</h1>
-  <Hilfe thema="seiten.uebersicht" name="Seiten" />
+<div class="kopfzeile">
+  <div class="mit-hilfe">
+    <h1>Seiten</h1>
+    <Hilfe thema="seiten.uebersicht" name="Seiten" />
+  </div>
+  {#if data.darfAnlegen}
+    <div class="sg-titel-knoepfe">
+      <a class="sg-btn sg-btn--primary" href="/inhalte/seiten/neu">
+        <Icon fuer="Seite anlegen" />Seite anlegen
+      </a>
+    </div>
+  {/if}
 </div>
 <p class="einleitung">
   Eine Seite teilt den Bildschirm in Zonen: Bild oder Video, Text oder Infos aus dem Spielplan. Du
   fügst sie wie ein Medium in Playlists ein.
 </p>
 
-{#if data.darfAnlegen}
-  <p class="abstand">
-    <a class="sg-btn sg-btn--primary" href="/inhalte/seiten/neu">
-      <Icon fuer="Seite anlegen" /> Seite anlegen
-    </a>
-  </p>
-{/if}
-
 {#if data.seiten.length === 0}
-  <div class="sg-notice sg-notice--info"><span>Noch keine Seiten.</span></div>
+  <Leer
+    text={data.darfAnlegen
+      ? 'Noch keine Seiten. Lege die erste mit „Seite anlegen“ an.'
+      : 'Noch keine Seiten.'}
+  />
 {:else}
   <div class="tabelle-rahmen">
     <table use:zeilenLinks>
@@ -88,9 +94,6 @@
   .einleitung {
     margin: 0 0 var(--space-4);
     color: var(--ink-secondary);
-  }
-  .abstand {
-    margin: 0 0 var(--space-4);
   }
   .block {
     display: block;

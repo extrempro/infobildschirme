@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Leer from '#lib/components/Leer.svelte';
   import Hilfe from '#lib/components/Hilfe.svelte';
   import { lage } from '#lib/lage.ts';
   import Icon from '#lib/components/Icon.svelte';
@@ -66,9 +67,15 @@
 {/if}
 
 {#if data.gruppen.length === 0}
-  <div class="sg-notice sg-notice--info">
-    <span>Noch keine Gruppen. Gruppen legt die IT unter „Bildschirme → Gruppen“ an.</span>
-  </div>
+  {#if data.darfGruppen}
+    <Leer text="Noch keine Gruppen. Ein Zeitplan gehört immer zu einer Gruppe von Bildschirmen.">
+      <a class="sg-btn sg-btn--secondary" href="/bildschirme/gruppen">
+        <Icon fuer="Gruppe anlegen" />Gruppe anlegen
+      </a>
+    </Leer>
+  {:else}
+    <Leer text="Noch keine Gruppen. Gruppen legt die IT unter Bildschirme › Gruppen an." />
+  {/if}
 {:else}
   <section class="karte" aria-labelledby="tag-titel">
     <div class="karten-kopf">

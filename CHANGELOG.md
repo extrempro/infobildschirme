@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.127.1] – 2026-12-16
+
+### Geändert
+
+- **Einheitlichere Verwaltung:** Der Knopf „… anlegen“ steht auf allen Listen rechts in der Titelzeile (jetzt auch bei Playlists, Seiten, Kampagnen und Wegweiser). Knöpfe wie „Kampagne anlegen“ oder „Als Excel exportieren“ sind nicht mehr unterstrichen.
+- Leere Listen sagen, mit welchem Knopf es weitergeht; die Zeitpläne führen die IT ohne Gruppen direkt zu „Gruppe anlegen“.
+- Die Hinweise haben keinen Pfad mehr über dem Titel, „Bildschirm koppeln“ zeigt „Bildschirme › Koppeln“.
+- Die Versionszeile steht auch auf kurzen Seiten unten am Fenster.
+
+### Betrieb
+
+- Nur der Server; keine Schritte von Hand.
+
 ## [0.127.0] – 2026-12-16
 
 ### Neu

@@ -18,13 +18,7 @@
   <title>Bildschirm koppeln – Infobildschirme</title>
 </svelte:head>
 
-<Pfad
-  teile={[
-    { text: 'Bildschirme', href: '/bildschirme' },
-    { text: 'Flotte', href: '/bildschirme/flotte' },
-    { text: 'Koppeln' },
-  ]}
-/>
+<Pfad teile={[{ text: 'Bildschirme', href: '/bildschirme' }, { text: 'Koppeln' }]} />
 <div class="mit-hilfe">
   <h1>Bildschirm koppeln</h1>
   <Hilfe thema="bildschirme.koppeln" name="Bildschirm koppeln" />

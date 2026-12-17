@@ -214,3 +214,12 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Selbstbeschreibungsfähigkeit:** Jede Art von Link sieht gleich aus: Namen fett, „Mehr“ mit ›, Aktionen als Knopf mit Icon und Verb.
 - **Erwartungskonformität:** Unterstrichen ist nur noch, was mitten im Satz steht; Tabellen und Karten wirken ruhiger.
 
+
+## 0.127.1 – Rundgang Bedienregeln (16.12.2026, selbst)
+
+- **Erwartungskonformität:** Der Hauptknopf („… anlegen“) steht auf allen Listen rechts in der Titelzeile, auch bei Playlists, Seiten, Kampagnen und Wegweiser. Knöpfe, die Links sind, haben keine Unterstreichung mehr (wie echte Knöpfe). Hauptseiten haben keinen Pfad (Hinweise), „Bildschirm koppeln“ zeigt den Pfad „Bildschirme › Koppeln“ passend zum markierten Menüpunkt.
+- **Selbstbeschreibungsfähigkeit:** Leere Listen sagen in einem Satz, was fehlt und mit welchem Knopf es weitergeht (`Leer.svelte`); die Zeitpläne verlinken die IT direkt zu den Gruppen.
+- **Benutzerbindung:** Die Versionszeile steht auch auf kurzen Seiten unten am Fenster.
+- **Bewusst gelassen:** Bei Medien und Updates ist die Fläche zum Hochladen offen, solange es noch nichts gibt – der erste Schritt ohne Klick.
+- Tests: `lib/bedienregeln.test.ts` (Unterstreichung, Lage des Hauptknopfs, leere Listen).
+- **Offen:** Gruppierung der Navigation „Inhalte“ (8 Unterpunkte, Entwurf auf der Design-Fläche), Begriffe „Gruppen“/„Vorlagen“, Notfall-Formular schrittweise, Test mit echten Personen.
