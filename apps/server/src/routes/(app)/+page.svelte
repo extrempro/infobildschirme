@@ -1,13 +1,19 @@
 <script lang="ts">
+  import { enhance } from '$app/forms';
   import Hilfe from '#lib/components/Hilfe.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { datum, datumZeit } from '#lib/format.ts';
   import { lage } from '#lib/lage.ts';
-  import type { PageData } from './$types';
+  import { toast } from '#lib/toast.svelte.ts';
+  import type { ActionData, PageData } from './$types';
 
-  let { data }: { data: PageData } = $props();
+  let { data, form }: { data: PageData; form: ActionData } = $props();
   const u = $derived(data.uebersicht);
   const s = $derived(data.system);
+  const e = $derived(s?.einrichtung);
+  $effect(() => {
+    if (form && 'toast' in form && form.toast) toast.show(form.toast);
+  });
 
   const EBENE: Record<string, string> = {
     notfall: 'Notfall',
@@ -146,6 +152,68 @@
       </a>
     </li>
   </ul>
+{/if}
+
+{#if e && !e.ausgeblendet && !e.fertig}
+  <section class="karte einrichtung" aria-labelledby="einrichtung-titel" data-testid="einrichtung">
+    <div class="kopf">
+      <div class="mit-hilfe">
+        <h2 id="einrichtung-titel">Einrichtung</h2>
+        <Hilfe thema="tutorial.it-einrichten" name="Einrichtung" />
+      </div>
+      <div class="einrichtung__kopf-rechts">
+        <span class="sg-meta" data-testid="einrichtung-stand">
+          {e.erledigt} von {e.schritte.length} erledigt
+        </span>
+        <form method="POST" action="?/einrichtung" use:enhance data-ohne-schutz>
+          <input type="hidden" name="art" value="ausblenden" />
+          <button class="sg-btn sg-btn--ghost" type="submit">
+            <Icon fuer="Ausblenden" />Ausblenden
+          </button>
+        </form>
+      </div>
+    </div>
+    <ol class="liste" data-testid="einrichtung-schritte">
+      {#each e.schritte as schritt (schritt.id)}
+        <li data-testid={`einrichtung-${schritt.id}`}>
+          <div class="was">
+            <span
+              class={`sg-chip ${schritt.erledigt ? 'sg-chip--ok' : schritt.uebersprungen ? 'sg-chip--idle' : 'sg-chip--warn'}`}
+            >
+              {schritt.erledigt ? 'Erledigt' : schritt.uebersprungen ? 'Übersprungen' : 'Offen'}
+            </span>
+            <p>
+              {schritt.titel}
+              {#if !schritt.erledigt}<small>{schritt.text}</small>{/if}
+            </p>
+          </div>
+          {#if !schritt.erledigt}
+            <div class="einrichtung__knoepfe">
+              {#if schritt.href && schritt.knopf && !schritt.uebersprungen}
+                <a class="sg-btn sg-btn--secondary" href={schritt.href}>
+                  <Icon fuer={schritt.knopf} />{schritt.knopf}
+                </a>
+              {/if}
+              <form method="POST" action="?/einrichtung" use:enhance data-ohne-schutz>
+                <input type="hidden" name="schritt" value={schritt.id} />
+                {#if schritt.uebersprungen}
+                  <input type="hidden" name="art" value="zuruecknehmen" />
+                  <button class="sg-btn sg-btn--ghost" type="submit">
+                    <Icon fuer="Wieder aufnehmen" />Wieder aufnehmen
+                  </button>
+                {:else}
+                  <input type="hidden" name="art" value="ueberspringen" />
+                  <button class="sg-btn sg-btn--ghost" type="submit">
+                    <Icon fuer="Überspringen" />Überspringen
+                  </button>
+                {/if}
+              </form>
+            </div>
+          {/if}
+        </li>
+      {/each}
+    </ol>
+  </section>
 {/if}
 
 <div class="raster">
@@ -408,6 +476,31 @@
                 </p>
               </div>
             </li>
+            {#if e}
+              <li data-testid="system-einrichtung">
+                <div class="was">
+                  <span
+                    class={`sg-chip ${e.fertig ? 'sg-chip--ok' : e.ausgeblendet ? 'sg-chip--idle' : 'sg-chip--warn'}`}
+                  >
+                    {e.fertig ? 'Fertig' : e.ausgeblendet ? 'Ausgeblendet' : 'Offen'}
+                  </span>
+                  <p>
+                    Einrichtung
+                    <small>
+                      {e.erledigt} von {e.schritte.length} Schritten erledigt oder übersprungen
+                    </small>
+                  </p>
+                </div>
+                {#if e.ausgeblendet && !e.fertig}
+                  <form method="POST" action="?/einrichtung" use:enhance data-ohne-schutz>
+                    <input type="hidden" name="art" value="einblenden" />
+                    <button class="sg-btn sg-btn--ghost" type="submit">
+                      <Icon fuer="Einblenden" />Einblenden
+                    </button>
+                  </form>
+                {/if}
+              </li>
+            {/if}
           </ul>
         </section>
       {/if}
@@ -450,6 +543,16 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+  .einrichtung {
+    margin-bottom: var(--space-5);
+  }
+  .einrichtung__kopf-rechts,
+  .einrichtung__knoepfe {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    align-items: center;
   }
   .karte {
     background: var(--surface-card);

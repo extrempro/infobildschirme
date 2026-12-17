@@ -1,11 +1,20 @@
 ---
 id: tutorial.it-einrichten
 titel: Einstieg 2: Einrichten in der richtigen Reihenfolge
-kurz: Bereiche, Zugang, Darstellung, Datenquelle, Standorte, Gruppen, erster Player – was wovon abhängt.
+kurz: Bereiche, Zugang, Darstellung, Datenquelle, Standorte, Gruppen, erster Player – was wovon abhängt; die Karte „Einrichtung“ auf der Übersicht hakt mit.
 gruppe: Einstieg
 seite: /verwaltung/bereiche | Bereiche öffnen
 ---
 Diese Reihenfolge vermeidet Umwege, weil jeder Schritt auf dem vorigen aufbaut.
+
+## Karte „Einrichtung“ auf der Übersicht
+Für die IT steht auf der [Übersicht](/) die Karte **Einrichtung** mit den Schritten dieser Seite. Den Haken setzt die App selbst, sobald ein Schritt erledigt ist (z. B. der erste Standort angelegt oder die erste Sicherung gelaufen). Jeder offene Schritt hat einen Knopf „… öffnen“ zur passenden Seite. Anmeldung und eigene CA richtest du außerhalb der App ein (siehe `deploy/README.md`), die Karte zeigt nur, ob sie angekommen sind.
+
+- **Überspringen**: Brauchst du einen Schritt nicht (z. B. keine Spielplan-API), zählt er danach als erledigt und steht als „Übersprungen“ in der Liste. „Wieder aufnehmen“ macht das rückgängig.
+- **Ausblenden**: blendet die ganze Karte für alle in der IT aus. Unter **System** steht dann die Zeile „Einrichtung“ mit dem Knopf „Einblenden“.
+- Sind alle Schritte erledigt oder übersprungen, verschwindet die Karte von selbst.
+
+Gut zu wissen: Überspringen und Ausblenden stehen im Protokoll.
 
 ## 1. Bereiche und Funktionen
 1. Unter [Verwaltung › Bereiche](/verwaltung/bereiche) die Bereiche prüfen oder anlegen.
