@@ -42,6 +42,59 @@ test.describe('Übersicht', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
+  test('Einrichtung: Schritte überspringen und wieder aufnehmen, Liste aus- und einblenden', async ({
+    page,
+  }) => {
+    await ssoLogin(page, 'it');
+    const karte = page.getByRole('region', { name: 'Einrichtung' });
+    await expect(karte).toBeVisible();
+    await expect(page.getByTestId('einrichtung-stand')).toHaveText(/^\d+ von 11 erledigt$/);
+    // Login via the identity provider works in the test, so the step is done.
+    await expect(page.getByTestId('einrichtung-anmeldung')).toContainText('Erledigt');
+    await expectNoSeriousA11yViolations(page);
+
+    // the first open step; which one depends on the test data
+    const offen = karte.getByRole('listitem').filter({ hasText: 'Offen' }).first();
+    const id = await offen.getAttribute('data-testid');
+    const schritt = page.getByTestId(id!);
+    await expect(schritt).toContainText('Offen');
+    await schritt.getByRole('button', { name: 'Überspringen' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Schritt übersprungen.' }),
+    ).toBeVisible();
+    await expect(schritt).toContainText('Übersprungen');
+    await schritt.getByRole('button', { name: 'Wieder aufnehmen' }).click();
+    await expect(schritt).toContainText('Offen');
+
+    // Hidden for the whole IT; the row under „System“ shows it again.
+    await karte.getByRole('button', { name: 'Ausblenden' }).click();
+    await expect(karte).toHaveCount(0);
+    const zeile = page.getByTestId('system-einrichtung');
+    await expect(zeile).toContainText('Ausgeblendet');
+    await page.reload();
+    await expect(karte).toHaveCount(0);
+    await zeile.getByRole('button', { name: 'Einblenden' }).click();
+    await expect(karte).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Einrichtung eingeblendet.' }),
+    ).toBeVisible();
+  });
+
+  test('Einrichtung: ein Schritt der App führt mit „… öffnen“ zur Seite', async ({ page }) => {
+    await ssoLogin(page, 'it');
+    await page.getByTestId('einrichtung-zertifikate').waitFor();
+    const schritt = page.getByTestId('einrichtung-sicherung');
+    if (await schritt.getByText('Erledigt').count()) test.skip(true, 'Sicherung schon vorhanden');
+    await schritt.getByRole('link', { name: 'Datensicherung öffnen' }).click();
+    await expect(page).toHaveURL(/\/verwaltung\/datensicherung$/);
+  });
+
+  test('Redaktion sieht keine Einrichtung', async ({ page }) => {
+    await ssoLogin(page, 'redaktion');
+    await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Einrichtung' })).toHaveCount(0);
+  });
+
   test('Redaktion sieht keine Zertifikate, keine Geräte und kein System', async ({ page }) => {
     await ssoLogin(page, 'redaktion');
     await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();

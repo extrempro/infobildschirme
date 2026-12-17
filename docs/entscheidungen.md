@@ -1143,3 +1143,8 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 ## 2026-12 – Seitenleiste in allen Bereichen mit Unterpunkten (0.130.0)
 
 - Auf Wunsch einheitlich statt erst ab 6 Unterpunkten: Bildschirme (IT) hat jetzt auch die Seitenleiste, ohne Gruppenüberschrift (`gruppe: ''`). Ein einzelner Unterpunkt bekommt keine Leiste.
+
+## 2026-12 – Einrichtung als Checkliste statt Assistent (0.131.0)
+
+- Kein Assistent mit eigenen Formularen: die Seiten der Verwaltung bleiben der Ort zum Einrichten, sonst gäbe es jede Eingabe doppelt. Die Übersicht zeigt der IT eine Checkliste, deren Haken die App aus den Daten setzt.
+- Schritte lassen sich überspringen (z. B. ohne Spielplan-API oder ohne Ring 0) und die Karte ausblenden – auf Wunsch, weil nicht jede Installation alle Schritte braucht. Die Wahl gilt für die ganze IT, nicht je Person, und steht im Protokoll. Ein übersprungener Schritt zählt als erledigt; was die App als erledigt erkennt, zeigt sie nie als übersprungen.

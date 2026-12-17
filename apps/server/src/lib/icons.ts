@@ -116,6 +116,10 @@ const REGELN: [RegExp, IconName][] = [
   [/sperren/, 'lock'],
   [/einspielen/, 'download'],
   [/freigeben|freigabe/, 'check'],
+  [/ausblenden/, 'minus'],
+  [/einblenden/, 'eye'],
+  [/überspringen/, 'arrowdown'],
+  [/wieder aufnehmen/, 'refresh'],
   [/abbrechen|verwerfen/, 'x'],
   [
     /zur[uü]cksetzen|neu laden|neu starten|neu anmelden|angleichen|jetzt abrufen|wieder aktivieren|erneut versuchen/,

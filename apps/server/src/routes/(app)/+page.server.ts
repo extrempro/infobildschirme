@@ -1,13 +1,27 @@
-import { redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { darf, nurSchmal } from '#lib/server/auth/rights.ts';
 import { zertifikatsWarnungen } from '#lib/server/ca/stand.ts';
 import { kuerzel } from '#lib/server/bildschirme.ts';
 import { geraeteMitHinweis } from '#lib/server/geraet.ts';
-import { mitInhaltsKontext, mitKontext, requireLogin } from '#lib/server/guard.ts';
+import {
+  einrichtungAendern,
+  einrichtungLaden,
+  SCHRITTE,
+  type EinrichtungsAenderung,
+} from '#lib/server/einrichtung.ts';
+import {
+  handelnd,
+  mitInhaltsKontext,
+  mitKontext,
+  requireLogin,
+  requireRight,
+} from '#lib/server/guard.ts';
+import { clientIp } from '#lib/server/request.ts';
+import { settings } from '#lib/server/settings.ts';
 import { laeufe } from '#lib/server/sicherung/seite.ts';
 import { spielplanStand, standWarnung } from '#lib/server/spielplan/lesen.ts';
 import { uebersichtLaden } from '#lib/server/uebersicht.ts';
-import type { PageServerLoad } from './$types';
+import type { Actions, PageServerLoad } from './$types';
 
 // Overview (spec 11). The IT sees everything incl. devices and system; editors only their
 // areas and no technical figures; roles without contents only their hints.
@@ -29,7 +43,9 @@ export const load: PageServerLoad = async ({ locals }) => {
         const z = await c.query<{ bis: Date | null }>(
           "SELECT min(gueltig_bis) AS bis FROM server_zertifikate WHERE art IN ('gateway', 'manifest')",
         );
+        const konfig = settings();
         return {
+          einrichtung: await einrichtungLaden(c, { oidc: !!konfig.oidc, ca: !!konfig.ca }),
           zertifikate: await zertifikatsWarnungen(c),
           spielplanWarnung: standWarnung(stand),
           spielplanAbruf: stand.letzterGuter?.toISOString() ?? null,
@@ -52,4 +68,30 @@ export const load: PageServerLoad = async ({ locals }) => {
   // the tile „Hinweise“ only for those who may open the list
   const hinweise = darf(a.zugriff, 'hinweise');
   return { it, hinweise, uebersicht, system, jetzt: new Date().toISOString() };
+};
+
+// Setup checklist (IT): hide or show it, skip a step or take the skip back.
+export const actions: Actions = {
+  einrichtung: async (event) => {
+    const a = requireRight(event.locals, 'verwaltung');
+    const f = await event.request.formData();
+    const art = String(f.get('art') ?? '');
+    const schritt = String(f.get('schritt') ?? '');
+    let aenderung: EinrichtungsAenderung;
+    if (art === 'ausblenden' || art === 'einblenden') aenderung = { art };
+    else if (
+      (art === 'ueberspringen' || art === 'zuruecknehmen') &&
+      (SCHRITTE as readonly string[]).includes(schritt)
+    )
+      aenderung = { art, schritt: schritt as (typeof SCHRITTE)[number] };
+    else return fail(400, { einrichtungFehler: 'Unbekannte Aktion.' });
+    await mitKontext(a, (c) => einrichtungAendern(c, aenderung, handelnd(a), clientIp(event)));
+    const TOAST: Record<EinrichtungsAenderung['art'], string> = {
+      ausblenden: 'Einrichtung ausgeblendet. Unter „System“ kannst du sie wieder einblenden.',
+      einblenden: 'Einrichtung eingeblendet.',
+      ueberspringen: 'Schritt übersprungen.',
+      zuruecknehmen: 'Schritt wieder aufgenommen.',
+    };
+    return { toast: TOAST[aenderung.art] };
+  },
 };

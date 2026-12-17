@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.131.0] – 2026-12-17
+
+### Neu
+
+- **Einrichtung auf der Übersicht (IT):** Eine Checkliste mit den Schritten von „Einstieg 2“ – von Anmeldung und eigener CA über Logo, Spielplan-API, Standorte und Bildschirmgruppen bis zum ersten Bildschirm, Ring 0 und der Datensicherung. Den Haken setzt die App selbst, jeder offene Schritt hat einen Knopf „… öffnen“. Schritte, die du nicht brauchst, kannst du überspringen; die ganze Karte lässt sich ausblenden und unter „System“ wieder einblenden. Sie verschwindet von selbst, wenn alles erledigt ist.
+
+### Betrieb
+
+- Nur der Server; keine Schritte von Hand. Wer schon eingerichtet ist, blendet die Karte einmal aus oder überspringt die offenen Schritte.
+
 ## [0.130.0] – 2026-12-17
 
 ### Geändert
