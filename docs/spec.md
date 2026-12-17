@@ -534,11 +534,11 @@ Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, d
 - Ein dunkles Farbschema ist in v1 nicht vorgesehen.
 
 ## 14. Qualität und Standards
-- **Barrierefreiheit:** WCAG 2.2 Stufe AA für die Verwaltung. axe-core in jedem Playwright-Test (Profile Desktop, Tablet, Handy), Ziel: keine Verstöße „serious“/„critical“. Lighthouse CI mit Barrierefreiheit ≥ 95. Manuelle Checkliste `docs/a11y-wcag22.md` (Tastatur, Zoom 200 %, Reflow 320 px, Screenreader) bei jedem neuen Screen. Echte Tabellen, Menüs und Dialoge per Tastatur (Fokus bleibt im Dialog, Esc schließt, Fokus kehrt zurück).
+- **Barrierefreiheit:** WCAG 2.2 Stufe AA für die Verwaltung. axe-core in jedem Playwright-Test (Profile Desktop, Tablet, Handy), Ziel: keine Verstöße „serious“/„critical“. Lighthouse ruht (Entscheidung 12/2026). Manuelle Checkliste `docs/a11y-wcag22.md` (Tastatur, Zoom 200 %, Reflow 320 px, Screenreader) bei jedem neuen Screen. Echte Tabellen, Menüs und Dialoge per Tastatur (Fokus bleibt im Dialog, Esc schließt, Fokus kehrt zurück).
 - **Gebrauchstauglichkeit:** ISO 9241-110 (Interaktionsprinzipien) bei jedem größeren Feature, ISO 9241-11 (Effektivität, Effizienz, Zufriedenstellung) mit Testpersonen vor Version 1.0; Checkliste `docs/usability-iso9241.md`.
 - **Sicherheit:** OWASP ASVS 5.0 Level 2 als Ziel, Nachweis in `docs/security/asvs-l2.md`. CodeQL und Semgrep in der CI. Dependabot mit 7 Tagen Wartezeit für neue Versionen.
 - **Tests:**
-  - Verwaltung: jede Funktion mit Unit-Tests, jeder Screen mit E2E-Test in `e2e/` (Playwright, drei Profile, axe-core), Lighthouse CI.
+  - Verwaltung: jede Funktion mit Unit-Tests, jeder Screen mit E2E-Test in `e2e/` (Playwright, drei Profile, axe-core).
   - Player-Oberfläche: E2E gegen echte Manifeste – Folienwechsel, Zonen und Vorlagen, Notfall, Abschaltzeit, Abspielen ohne Netz.
   - Zeitplan-Auflösung (`packages/schedule`): umfassende Unit-Tests inkl. Sommerzeit-Wechsel, Mitternacht, Wochenende, Ausnahmen.
   - Agent (Go): Unit-Tests für Sync, Prüfsummen, Fortsetzen; Integrationstest gegen einen Test-Server mit mTLS.

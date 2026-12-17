@@ -43,7 +43,7 @@ Eigene Anwendung für Infobildschirme: Ein Server (SvelteKit, PostgreSQL) verwal
 | Anmeldung | OIDC (Identity Provider), lokal: Argon2id, SimpleWebAuthn (Passkeys), otplib v13 (TOTP) |
 | Player-Gateway | WebSocket über TLS mit mTLS, eigene CA |
 | Player | Debian 13 minimal (read-only Overlay), cage + Chromium-Kiosk, VA-API; Agent in Go; Oberfläche in Svelte |
-| Tests | Vitest, Playwright + axe-core, Lighthouse CI, Go `testing` |
+| Tests | Vitest, Playwright + axe-core, Go `testing` (Lighthouse ruht, siehe `docs/entscheidungen.md`) |
 | Sicherheit CI | CodeQL, Semgrep, Dependabot (7 Tage Wartezeit) |
 | Betrieb | Docker, fertige Images aus der Container-Registry, Prometheus-Endpunkt |
 
