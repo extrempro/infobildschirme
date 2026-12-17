@@ -644,7 +644,7 @@ export async function vorlageSpeichern(
         'UPDATE hinweis_vorlagen SET titel = $2, text = $3, symbol = $4 WHERE id = $1 AND bereich_id = $5',
         [id, v.titel, v.text, v.symbol, v.bereich],
       );
-      if (!r.rowCount) throw new InhaltFehler('Diese Vorlage gibt es nicht mehr.');
+      if (!r.rowCount) throw new InhaltFehler('Diese Textvorlage gibt es nicht mehr.');
     } else {
       const n = await c.query<{ n: number }>(
         'SELECT count(*)::int AS n FROM hinweis_vorlagen WHERE bereich_id = $1',
@@ -652,7 +652,7 @@ export async function vorlageSpeichern(
       );
       if (n.rows[0]!.n >= VORLAGEN_MAX) {
         throw new InhaltFehler(
-          `Ein Bereich hat höchstens ${VORLAGEN_MAX} Vorlagen. Lösche eine, die ihr nicht mehr braucht.`,
+          `Ein Bereich hat höchstens ${VORLAGEN_MAX} Textvorlagen. Lösche eine, die ihr nicht mehr braucht.`,
         );
       }
       const r = await c.query<{ id: string }>(
@@ -663,7 +663,7 @@ export async function vorlageSpeichern(
       neu = r.rows[0]!.id;
     }
   } catch (err) {
-    if (doppelt(err)) throw new InhaltFehler('Eine Vorlage mit diesem Titel gibt es schon.');
+    if (doppelt(err)) throw new InhaltFehler('Eine Textvorlage mit diesem Titel gibt es schon.');
     throw err;
   }
   await writeAudit(c, {
@@ -690,7 +690,7 @@ export async function vorlageLoeschen(
     [id],
   );
   const v = r.rows[0];
-  if (!v) throw new InhaltFehler('Diese Vorlage gibt es nicht mehr.');
+  if (!v) throw new InhaltFehler('Diese Textvorlage gibt es nicht mehr.');
   await writeAudit(c, {
     benutzer: von,
     bereichId: v.bereich_id,

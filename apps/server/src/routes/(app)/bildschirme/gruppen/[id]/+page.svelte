@@ -60,13 +60,13 @@
 </script>
 
 <svelte:head>
-  <title>{g.name} – Gruppen – Infobildschirme</title>
+  <title>{g.name} – Bildschirmgruppen – Infobildschirme</title>
 </svelte:head>
 
 <Pfad
   teile={[
     { text: 'Bildschirme', href: '/bildschirme' },
-    { text: 'Gruppen', href: '/bildschirme/gruppen' },
+    { text: 'Bildschirmgruppen', href: '/bildschirme/gruppen' },
     { text: g.name },
   ]}
 />

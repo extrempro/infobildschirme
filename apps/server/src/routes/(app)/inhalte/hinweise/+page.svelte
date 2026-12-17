@@ -37,7 +37,7 @@
   <div class="sg-titel-knoepfe">
     {#if data.darfVorlagen}
       <a class="sg-btn sg-btn--secondary" href="/inhalte/hinweise/vorlagen">
-        <Icon fuer="Bearbeiten" />Vorlagen bearbeiten
+        <Icon fuer="Bearbeiten" />Textvorlagen bearbeiten
       </a>
     {/if}
     {#if !data.ohneOrte}
@@ -66,8 +66,8 @@
 {:else}
   <section class="karte abstand" aria-labelledby="schnell-titel">
     <div class="mit-hilfe">
-      <h2 id="schnell-titel">Schnell aus einer Vorlage</h2>
-      <Hilfe thema="hinweise.vorlagen" name="Vorlagen" />
+      <h2 id="schnell-titel">Schnell aus einer Textvorlage</h2>
+      <Hilfe thema="hinweise.vorlagen" name="Textvorlagen" />
     </div>
     <ul class="kacheln">
       {#each data.vorlagen as v (v.id)}
@@ -86,8 +86,8 @@
     </ul>
     {#if data.vorlagen.length === 0 && data.darfVorlagen}
       <p class="sg-meta">
-        Häufige Hinweise als Vorlage sparen Tipparbeit. Du legst sie unter
-        <a href="/inhalte/hinweise/vorlagen">Vorlagen</a> an.
+        Häufige Hinweise als Textvorlage sparen Tipparbeit. Du legst sie unter
+        <a href="/inhalte/hinweise/vorlagen">Textvorlagen</a> an.
       </p>
     {/if}
   </section>

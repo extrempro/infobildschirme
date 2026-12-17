@@ -43,18 +43,16 @@ test.describe('Hinweise', () => {
     // a template
     const vorlage = `Bar zu ${rand()}`;
     await page.goto('/inhalte/hinweise/vorlagen');
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Vorlagen für Hinweise' }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Vorlage anlegen' }).click();
-    const neu = page.getByRole('region', { name: 'Neue Vorlage' });
+    await expect(page.getByRole('heading', { level: 1, name: 'Textvorlagen' })).toBeVisible();
+    await page.getByRole('button', { name: 'Textvorlage anlegen' }).click();
+    const neu = page.getByRole('region', { name: 'Neue Textvorlage' });
     const bereich = neu.getByRole('combobox', { name: 'Bereich' });
     if (await bereich.count()) await bereich.selectOption({ label: 'Öffentlich' });
     await neu.getByLabel('Titel').fill(vorlage);
     await neu.getByRole('radio', { name: 'Bar' }).check();
     await expectNoSeriousA11yViolations(page);
     await neu.getByRole('button', { name: 'Anlegen' }).click();
-    await toast(page, `Vorlage „${vorlage}“ angelegt.`);
+    await toast(page, `Textvorlage „${vorlage}“ angelegt.`);
     await expect(page.getByRole('link', { name: vorlage })).toBeVisible();
 
     // the list starts from the template
@@ -62,7 +60,7 @@ test.describe('Hinweise', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Hinweise' })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
     await page
-      .getByRole('region', { name: 'Schnell aus einer Vorlage' })
+      .getByRole('region', { name: 'Schnell aus einer Textvorlage' })
       .getByRole('link', { name: vorlage })
       .click();
     await expect(page.getByRole('heading', { level: 1, name: 'Hinweis schreiben' })).toBeVisible();
@@ -178,12 +176,12 @@ test.describe('Hinweise', () => {
 
     // clean up the template
     await page.goto('/inhalte/hinweise/vorlagen');
-    await page.getByRole('button', { name: `Vorlage „${vorlage}“ löschen` }).click();
+    await page.getByRole('button', { name: `Textvorlage „${vorlage}“ löschen` }).click();
     await page
-      .getByRole('dialog', { name: 'Vorlage löschen?' })
+      .getByRole('dialog', { name: 'Textvorlage löschen?' })
       .getByRole('button', { name: 'Löschen' })
       .click();
-    await toast(page, `Vorlage „${vorlage}“ gelöscht.`);
+    await toast(page, `Textvorlage „${vorlage}“ gelöscht.`);
   });
 
   test('Rolle „Hinweise schreiben“: nur freigegebene Orte (Ansicht als)', async ({
@@ -203,7 +201,7 @@ test.describe('Hinweise', () => {
     await rolle.getByRole('button', { name: 'Ansicht starten' }).click();
 
     await expect(page).toHaveURL(/\/inhalte\/hinweise$/);
-    await expect(page.getByRole('link', { name: 'Vorlagen bearbeiten' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Textvorlagen bearbeiten' })).toHaveCount(0);
     for (const n of ['Übersicht', 'Bildschirme', 'Inhalte', 'Zeitpläne', 'Verwaltung']) {
       await expect(page.getByRole('link', { name: n, exact: true })).toHaveCount(0);
     }

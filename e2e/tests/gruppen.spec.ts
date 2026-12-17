@@ -11,7 +11,7 @@ test.describe('Gruppen', () => {
     const name = `Gruppe ${info.project.name} ${rand()}`;
     await gruppeAnlegenSeite(page, name, 'Öffentlich');
     await expect(page.getByRole('status').filter({ hasText: 'Gruppe angelegt.' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Pfad' })).toContainText('Gruppen');
+    await expect(page.getByRole('navigation', { name: 'Pfad' })).toContainText('Bildschirmgruppen');
     await expect(page.getByRole('region', { name: 'Heute im Zeitplan' })).toContainText(
       'Noch keine Einträge',
     );
@@ -44,7 +44,7 @@ test.describe('Gruppen', () => {
     await page.getByLabel('Name', { exact: true }).fill('Entwurf');
     await page
       .getByRole('navigation', { name: 'Pfad' })
-      .getByRole('link', { name: 'Gruppen' })
+      .getByRole('link', { name: 'Bildschirmgruppen' })
       .click();
     const dialog = page.getByRole('dialog', { name: 'Seite verlassen?' });
     await expect(dialog).toBeVisible();

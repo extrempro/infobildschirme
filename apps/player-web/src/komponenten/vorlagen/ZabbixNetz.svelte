@@ -4,6 +4,7 @@
   // errors. State as word and sign, never only as colour.
   import type { ZabbixFolie } from '@infobildschirme/manifest';
   import { onMount } from 'svelte';
+  import ZabbixKachel from './ZabbixKachel.svelte';
   import { live, liveBeobachten } from '../../lib/live.svelte.ts';
   import { netzDaten, type WlanZustand } from '../../lib/zabbix.ts';
 
@@ -35,18 +36,7 @@
   {#if d.kacheln.length}
     <div class="kacheln">
       {#each d.kacheln as k (k.titel)}
-        <section class={`kachel z--${k.zustand}`} data-testid="netz-kachel">
-          <h3>{k.titel}</h3>
-          <p class="gross">{k.wert}</p>
-          <p class="unter">
-            {#if k.zustand === 'problem' || k.zustand === 'unbekannt'}<span
-                class="zeichen"
-                aria-hidden="true"
-              >
-                {zeichen(k.zustand)}
-              </span>{/if}{k.unter}
-          </p>
-        </section>
+        <ZabbixKachel {...k} eng={!hoch} testid="netz-kachel" />
       {/each}
     </div>
 
@@ -181,37 +171,6 @@
   .hoch .kacheln {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: calc(28 * var(--px)) calc(40 * var(--px));
-  }
-  .kachel {
-    border-top: calc(8 * var(--px)) solid var(--ink-muted);
-    padding-top: calc(12 * var(--px));
-    min-width: 0;
-  }
-  .kachel.z--problem,
-  .kachel.z--hinweis {
-    border-top-color: var(--farbe);
-  }
-  .kachel h3 {
-    color: var(--ink-muted);
-    font-weight: 400;
-  }
-  .gross {
-    font-size: max(calc(52 * var(--px)), min(calc(68 * var(--px)), 4.2cqw));
-    font-weight: 700;
-    line-height: 1.15;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-  .unter {
-    color: var(--ink-muted);
-    display: flex;
-    gap: calc(10 * var(--px));
-    align-items: baseline;
-    overflow-wrap: anywhere;
-  }
-  .kachel.z--problem .unter {
-    color: var(--farbe);
-    font-weight: 700;
   }
   .zeichen {
     display: inline-grid;

@@ -4,6 +4,7 @@
   // State as word and sign, never only as colour.
   import type { ZabbixFolie } from '@infobildschirme/manifest';
   import { onMount } from 'svelte';
+  import ZabbixKachel from './ZabbixKachel.svelte';
   import { live, liveBeobachten } from '../../lib/live.svelte.ts';
   import { wlanDaten, type WlanZustand } from '../../lib/zabbix.ts';
 
@@ -35,17 +36,7 @@
   {#if d.kacheln.length}
     <div class="kacheln">
       {#each d.kacheln as k (k.titel)}
-        <section class={`kachel z--${k.zustand}`} data-testid="wlan-kachel">
-          <h3>{k.titel}</h3>
-          <p class="gross">{k.wert}</p>
-          {#if k.unter}
-            <p class="unter">
-              {#if k.zustand !== 'ok'}<span class="zeichen" aria-hidden="true">
-                  {zeichen(k.zustand)}
-                </span>{/if}{k.unter}
-            </p>
-          {/if}
-        </section>
+        <ZabbixKachel {...k} eng={hoch} testid="wlan-kachel" />
       {/each}
     </div>
   {/if}
@@ -158,7 +149,6 @@
     font-family: var(--type-screen-body-family);
   }
   h2,
-  h3,
   p {
     margin: 0;
   }
@@ -189,9 +179,7 @@
   }
   .stand,
   .hinweis,
-  .weitere,
-  .unter,
-  h3 {
+  .weitere {
     font-size: max(calc(30 * var(--px)), min(calc(34 * var(--px)), 2.4cqw));
   }
   .stand {
@@ -206,11 +194,12 @@
   .z--ok {
     --farbe: var(--success);
   }
+  /* the same colours as every Zabbix slide (ZabbixKachel) */
   .z--hinweis {
-    --farbe: var(--warning);
+    --farbe: var(--screen-important);
   }
   .z--problem {
-    --farbe: var(--screen-important);
+    --farbe: var(--danger);
   }
   .z--unbekannt {
     --farbe: var(--ink-muted);
@@ -222,40 +211,6 @@
   }
   .hoch .kacheln {
     gap: calc(28 * var(--px));
-  }
-  .kachel {
-    border-top: calc(8 * var(--px)) solid var(--ink-muted);
-    padding-top: calc(14 * var(--px));
-    min-width: 0;
-  }
-  .kachel.z--problem,
-  .kachel.z--unbekannt {
-    border-top-color: var(--farbe);
-  }
-  h3 {
-    color: var(--ink-muted);
-    font-weight: 400;
-  }
-  .gross {
-    font-size: max(calc(56 * var(--px)), min(calc(80 * var(--px)), 4.8cqw));
-    font-weight: 700;
-    line-height: 1.15;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-  .hoch .gross {
-    font-size: max(calc(48 * var(--px)), min(calc(64 * var(--px)), 4.6cqw));
-  }
-  .unter {
-    color: var(--ink-muted);
-    display: flex;
-    gap: calc(10 * var(--px));
-    align-items: center;
-  }
-  .kachel.z--problem .unter,
-  .kachel.z--unbekannt .unter {
-    color: var(--farbe);
-    font-weight: 700;
   }
   .zeichen {
     display: inline-grid;

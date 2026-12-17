@@ -9,20 +9,20 @@
 </script>
 
 <svelte:head>
-  <title>{data.vorlage.titel} – Vorlagen – Hinweise – Infobildschirme</title>
+  <title>{data.vorlage.titel} – Textvorlagen – Hinweise – Infobildschirme</title>
 </svelte:head>
 
 <Pfad
   teile={[
     { text: 'Inhalte', href: '/inhalte' },
     { text: 'Hinweise', href: '/inhalte/hinweise' },
-    { text: 'Vorlagen', href: '/inhalte/hinweise/vorlagen' },
+    { text: 'Textvorlagen', href: '/inhalte/hinweise/vorlagen' },
     { text: data.vorlage.titel },
   ]}
 />
 <div class="mit-hilfe">
-  <h1>Vorlage bearbeiten</h1>
-  <Hilfe thema="hinweise.vorlagen" name="Vorlage für Hinweise" />
+  <h1>Textvorlage bearbeiten</h1>
+  <Hilfe thema="hinweise.vorlagen" name="Textvorlage" />
 </div>
 {#if allgemein}
   <div class="sg-notice sg-notice--error abstand" role="alert"><span>{allgemein}</span></div>

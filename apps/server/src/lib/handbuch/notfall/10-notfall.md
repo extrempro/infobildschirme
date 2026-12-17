@@ -8,8 +8,8 @@ seite: /notfall | Notfall öffnen
 
 ## So geht's
 1. Oben rechts **Notfall** wählen.
-2. **Bereich** und **Ziel** wählen: alle Bildschirme des Bereichs, ein Standort oder eine Gruppe.
-3. Einen vorbereiteten **Text** wählen oder selbst schreiben (höchstens 300 Zeichen). Die Vorschau zeigt ihn im Format der Bildschirme.
+2. **Bereich** und **Ziel** wählen: alle Bildschirme des Bereichs, ein Standort oder eine Gruppe. Die Auswahl für Standort oder Gruppe erscheint erst, wenn du diese Option wählst.
+3. Einen vorbereiteten **Text** wählen oder „Eigener Text“ und ihn schreiben (höchstens 300 Zeichen). Die Vorschau zeigt ihn im Format der Bildschirme.
 4. Die **Prüfung** nennt die betroffenen Bildschirme und wie viele gerade nicht verbunden sind.
 5. Bestätigen – die Meldung erscheint in der Regel nach wenigen Sekunden.
 

@@ -61,7 +61,7 @@ packages/schedule    Zeitplan-Auflösung (gemeinsam für Server und Player)
 packages/manifest    Typen und Prüfung des Manifests
 packages/design-tokens  Tokens aus den Design-Bausteinen → CSS-Variablen
 e2e                  Playwright-Tests (Verwaltung und Player-Oberfläche)
-docs                 spec.md, a11y-wcag22.md, usability-iso9241.md, datenschutz.md, security/asvs-l2.md, entscheidungen.md, gateway-protokoll.md
+docs                 spec.md, gestaltung.md, a11y-wcag22.md, usability-iso9241.md, datenschutz.md, security/asvs-l2.md, entscheidungen.md, gateway-protokoll.md
 deploy               docker-compose, README (Inbetriebnahme, Sicherung, Wiederherstellung)
 ```
 
@@ -74,6 +74,9 @@ deploy               docker-compose, README (Inbetriebnahme, Sicherung, Wiederhe
 - **Fehler:** nie Rohtexte von Ausnahmen in der Oberfläche; serverseitig loggen ohne Personendaten.
 
 ## Gestaltung
+
+Kurzfassung für Menschen: `docs/gestaltung.md` (bei Änderungen an den Regeln mitziehen).
+
 
 - Verbindlich sind die Design-Bausteine (Tokens in `packages/design-tokens/tokens.json`). Keine Farbe, Schriftgröße oder Abstand außerhalb der Tokens.
 - Bedienregeln: Klickflächen 44 px, Fokusring 3 px in `accent`, Status nie nur über Farbe, höchstens fünf Hauptbereiche, Navigation scrollt nie seitwärts, Neues über Knöpfe, Bearbeiten nur mit Recht (weglassen statt ausgrauen), Toasts unten mittig 6 s (pausieren, schließbar), keine inneren Scrollbalken in Listen, Exporte als Excel, Gefährliches mit Bestätigung.

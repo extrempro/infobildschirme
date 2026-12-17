@@ -23,7 +23,7 @@ Diese Reihenfolge vermeidet Umwege, weil jeder Schritt auf dem vorigen aufbaut.
 
 ## 4. Orte
 1. [Standorte](/verwaltung/standorte) für die räumliche Ordnung und die Rolle „Bildschirme pflegen“.
-2. [Gruppen](/bildschirme/gruppen) für Bildschirme mit gleichem Programm, je Bereich.
+2. [Bildschirmgruppen](/bildschirme/gruppen) für Bildschirme mit gleichem Programm, je Bereich.
 
 ## 5. Erster Player
 1. Player mit dem Installations-Stick aufsetzen, siehe [Einstieg 3](thema:tutorial.it-player).
