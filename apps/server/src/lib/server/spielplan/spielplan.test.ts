@@ -61,16 +61,16 @@ describe('auslesen', () => {
     const p = e.produktionen[0]!;
     expect(p).toMatchObject({
       titel: 'Produktion X',
-      untertitel: 'Oper in drei Akten',
-      kategorie: 'Oper',
-      sparte: 'oper',
+      untertitel: 'Stück in drei Akten',
+      kategorie: 'Sparte A',
+      sparte: 'sparte A',
       beschreibung: 'Eine erfundene Handlung.\nZweite Zeile & Ende.',
       bildUrl: 'https://bilder.example.com/produktion-x.jpg',
       bildnachweis: '[Name]',
       bildAlt: 'Szene auf der Bühne',
       pause: null,
     });
-    expect(p.schluessel).toBe(schluessel('Produktion X', 'Oper in drei Akten', '7'));
+    expect(p.schluessel).toBe(schluessel('Produktion X', 'Stück in drei Akten', '7'));
     expect(p.leitung).toEqual([
       { rolle: 'Musikalische Leitung', namen: ['[Name A]'] },
       { rolle: 'Inszenierung', namen: ['[Name B]'] },

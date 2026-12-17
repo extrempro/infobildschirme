@@ -76,7 +76,7 @@ Drei Listen mit je den fünf höchsten Werten: **CPU-Last**, **Arbeitsspeicher**
 
 ## Zabbix-WAN
 
-Internet und WAN der Firewalls auf einen Blick, ohne dass du Werte auswählst. Die Zahlen kommen aus der Zabbix-Vorlage „FortiGate by SNMP“: die SD-WAN-Prüfungen (Health Checks) und die Schnittstellen der Firewall.
+Internet und WAN der Firewalls auf einen Blick, ohne dass du Werte auswählst. Die Zahlen kommen aus der SNMP-Vorlage der Firewalls in Zabbix: die SD-WAN-Prüfungen (Health Checks) und die Schnittstellen der Firewall.
 
 1. In der Playlist „Folien hinzufügen“, dann **Vorlagen** und „Zabbix-WAN …“.
 2. **Datenquelle** wählen, optional einen **eigenen Titel**, sonst steht „Internet und WAN“ oben.
@@ -91,7 +91,7 @@ Unten steht die Zusammenfassung, z. B. „1 von 3 Leitungen unten · Qualität g
 
 ## Zabbix-Firewalls
 
-Der Zustand aller Firewalls auf einen Blick, ohne dass du Werte auswählst. Als Firewall zählt jeder Host mit der Zabbix-Vorlage „FortiGate by SNMP“.
+Der Zustand aller Firewalls auf einen Blick, ohne dass du Werte auswählst. Als Firewall zählt jeder Host mit der SNMP-Vorlage der Firewalls in Zabbix.
 
 1. In der Playlist „Folien hinzufügen“, dann **Vorlagen** und „Zabbix-Firewalls …“.
 2. **Datenquelle** wählen, optional einen **eigenen Titel**, sonst steht „Firewalls“ oben.
@@ -108,7 +108,7 @@ Firewalls mit Problemen stehen vorn, dann die ohne Daten, dann die übrigen. Es 
 
 ## Zabbix-WLAN
 
-Die Access Points aller Firewalls der Datenquelle auf einen Blick, ohne dass du Werte auswählst. Die Zahlen kommen vom WLAN-Controller der Firewalls über die Zabbix-Vorlage „FortiGate by SNMP“.
+Die Access Points aller Firewalls der Datenquelle auf einen Blick, ohne dass du Werte auswählst. Die Zahlen kommen vom WLAN-Controller der Firewalls über die SNMP-Vorlage der Firewalls in Zabbix.
 
 1. In der Playlist „Folien hinzufügen“, dann **Vorlagen** und „Zabbix-WLAN …“.
 2. **Datenquelle** wählen, optional einen **eigenen Titel**, sonst steht „WLAN“ oben.
@@ -130,7 +130,7 @@ Meldet ein Access Point an zwei Firewalls (z. B. im HA-Cluster), zählt er einma
 
 ## Zabbix-Standorte
 
-Die Verbindungen zwischen den Standorten über die VPN-Tunnel der Firewalls, je Paar von Standorten. Die Werte kommen aus der Zabbix-Vorlage „FortiGate by SNMP“. Den Standort einer Firewall nennt ihr Host-Tag `standort` in Zabbix.
+Die Verbindungen zwischen den Standorten über die VPN-Tunnel der Firewalls, je Paar von Standorten. Die Werte kommen aus der SNMP-Vorlage der Firewalls in Zabbix. Den Standort einer Firewall nennt ihr Host-Tag `standort` in Zabbix.
 
 1. In der Playlist „Folien hinzufügen“, dann **Vorlagen** und „Zabbix-Standorte …“.
 2. **Datenquelle** wählen.
@@ -173,7 +173,7 @@ Ein **Uplink** ist ein Port, dessen Beschreibung in Zabbix mit „Uplink“ begi
 - Gibt es einen Wert in Zabbix nicht mehr, steht im Feld „Wert fehlt“; beim Bearbeiten heißt er „Wert gibt es in Zabbix nicht mehr“ und lässt sich entfernen.
 - Hosts, die es in Zabbix nicht mehr gibt, stehen im Editor mit „gibt es in Zabbix nicht mehr“ und auf dem Bildschirm mit „Fehlt in Zabbix“. Entferne sie oder setze einen anderen Host.
 - Die Positionen gelten für das Format der Karte. Läuft die Folie auf einem Bildschirm im anderen Format, steht die Karte verkleinert in der Mitte.
-- Meldet Zabbix keine Firewall mit SD-WAN-Prüfungen, steht auf der WAN-Folie „Zabbix meldet keine Firewall mit SD-WAN-Prüfungen.“ Prüfe dann, ob die Firewalls die Vorlage „FortiGate by SNMP“ haben und SD-WAN eingerichtet ist.
+- Meldet Zabbix keine Firewall mit SD-WAN-Prüfungen, steht auf der WAN-Folie „Zabbix meldet keine Firewall mit SD-WAN-Prüfungen.“ Prüfe dann, ob die Firewalls die SNMP-Vorlage der Firewalls haben und SD-WAN eingerichtet ist.
 - Den Verlauf der WLAN-Geräte sammelt der Server erst, seit die Folie existiert; nach einem Wechsel der Datenquelle beginnt er neu.
 - Werte, die älter als 15 Minuten sind, zeigen WAN-, Firewall- und WLAN-Folie als „Keine Daten“ bzw. „ohne Daten“ statt als alten Stand.
 - Die Liste der Host-Gruppen lädt der Server alle 15 Minuten aus Zabbix. Steht dort „Für diese Datenquelle liegen noch keine Host-Gruppen vor.“, kurz warten. Gibt es eine gewählte Gruppe nicht mehr, steht sie im Editor als „Gruppe gibt es in Zabbix nicht mehr“; nimm den Haken heraus.
@@ -181,5 +181,5 @@ Ein **Uplink** ist ein Port, dessen Beschreibung in Zabbix mit „Uplink“ begi
 - Steht auf der Netzwerk-Folie „Zabbix meldet keine Hosts in den gewählten Gruppen.“, sind die Gruppen leer oder der Zabbix-Benutzer der Datenquelle darf sie nicht lesen.
 - Fehlen auf der Standorte-Folie die Unterbrechungen, darf der Zabbix-Benutzer der Datenquelle den Verlauf (Trends) nicht lesen oder die Tunnel haben keinen. Die Folie zeigt dann die Liste wie bisher.
 - Die Liste der Tunnel für die Zuordnung lädt der Server alle 15 Minuten aus Zabbix. Neue Tunnel erscheinen dort danach; auf der Folie zählen sie sofort mit, wenn ihr Name den Standort nennt.
-- Steht auf der Firewall-Folie „Zabbix meldet keine Firewall mit der Vorlage „FortiGate by SNMP“.“, hat in der Datenquelle kein Host diese Vorlage.
+- Steht auf der Firewall-Folie „Zabbix meldet keine Firewall mit SNMP-Werten.“, hat in der Datenquelle kein Host die SNMP-Vorlage der Firewalls.
 - Eine Datenquelle, die auf einer Folie läuft, lässt sich nicht löschen. Unter Verwaltung › Datenquellen steht bei „Genutzt in“, welche Playlists sie zeigen.

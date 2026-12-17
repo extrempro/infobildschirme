@@ -456,7 +456,7 @@ describe('Zabbix-Firewalls', () => {
       'Noch keine Zahlen von Zabbix.',
     );
     expect(firewallsDaten(fws, mit([]), 'Europe/Berlin', jetzt).hinweis).toBe(
-      'Zabbix meldet keine Firewall mit der Vorlage „FortiGate by SNMP“.',
+      'Zabbix meldet keine Firewall mit SNMP-Werten.',
     );
     expect(laufzeitText(300)).toBe('5 Min.');
     expect(laufzeitText(7200)).toBe('2 Std.');

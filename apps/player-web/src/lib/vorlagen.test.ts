@@ -45,7 +45,7 @@ function manifest(): Manifest {
         {
           id: X,
           titel: 'Produktion X',
-          untertitel: 'Oper in drei Akten',
+          untertitel: 'Stück in drei Akten',
           leitung: [
             { rolle: 'Musikalische Leitung', namen: ['[Name]'] },
             { rolle: 'Inszenierung', namen: ['[Name]', '[Name]'] },
@@ -205,7 +205,7 @@ describe('fokusDaten', () => {
       um('2027-01-13T12:00:00Z'),
     )!;
     expect(d.titel).toBe('Eigener Titel');
-    expect(d.untertitel).toBe('Oper in drei Akten');
+    expect(d.untertitel).toBe('Stück in drei Akten');
     expect(d.bild).toBeNull();
   });
 

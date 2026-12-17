@@ -234,7 +234,7 @@ export const spielplanSchema = z.strictObject({
         kartenstatus: z.enum(['Ausverkauft', 'Restkarten']).nullable(),
         /** Short note of the API or the kind of performance (e.g. "Premiere"). */
         hinweis: text(300).nullable(),
-        /** From 0.40.0 (Monatsspielplan): section of the performance („Oper“). */
+        /** From 0.40.0 (Monatsspielplan): section of the performance („Sparte A“). */
         sparte: text(60).nullable().optional(),
         /** Line above the title: series, else promotional line, else note. */
         oberzeile: text(300).nullable().optional(),

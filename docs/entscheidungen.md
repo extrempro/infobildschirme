@@ -1019,7 +1019,7 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 ## 2026-12 – Zabbix-Standorte (0.120.0)
 
 - **Liste statt Karte** (abgestimmt): je Paar von Standorten eine Zeile mit Zustand; Positionen von Standorten zu pflegen lohnt nicht, für Netzpläne gibt es die Zabbix-Karte.
-- **Ziel am Namen, sonst von Hand** (abgestimmt): „FortiGate by SNMP“ liefert keine Gegenstelle eines Tunnels. Erkannt wird der längste bekannte Standort im Tunnelnamen; was nicht passt, ordnet die Redaktion im Editor zu oder blendet es aus (z. B. Einwahl-Tunnel). Die Zuordnung gehört zur Folie, der Player rechnet die Paare selbst – so wirkt eine Änderung ohne neuen Abruf.
+- **Ziel am Namen, sonst von Hand** (abgestimmt): Die SNMP-Vorlage der Firewalls liefert keine Gegenstelle eines Tunnels. Erkannt wird der längste bekannte Standort im Tunnelnamen; was nicht passt, ordnet die Redaktion im Editor zu oder blendet es aus (z. B. Einwahl-Tunnel). Die Zuordnung gehört zur Folie, der Player rechnet die Paare selbst – so wirkt eine Änderung ohne neuen Abruf.
 - **Beide Enden ein Paar:** Ein Tunnel von A nach B und einer von B nach A ergeben eine Verbindung; „Unten“ nur, wenn kein bekannter Tunnel oben ist, sonst „Eingeschränkt“.
 
 ## 2026-12 – Zabbix-Host-Gruppen und -Engpässe (0.119.0)
@@ -1042,9 +1042,9 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Zustand aus den Problemen, nicht aus eigenen Grenzen:** Das Urteil oben auf der Karte ist das schwerste offene Problem in Zabbix – dort sind die Grenzwerte gepflegt. Die Wörter „hoch“ ab 80 % und „kritisch“ ab 90 % an den Balken sind nur Lesehilfe.
 - **Ohne Daten vor den unauffälligen:** Eine Firewall ohne Werte kann ausgefallen sein; sie soll nicht hinter „+n weitere“ verschwinden.
 
-## 2026-12 – Netz-Folien aus „FortiGate by SNMP“, zuerst WAN (0.116.0)
+## 2026-12 – Netz-Folien aus der SNMP-Vorlage der Firewalls, zuerst WAN (0.116.0)
 
-- **Abgestimmte Auswahl:** Nach Mockups die Folien Internet/WAN, Firewalls, Standort-Verbindungen, WLAN, Engpässe und Host-Gruppen, je eine Etappe. Die Werte kommen fest aus den Schlüsseln der Standard-Vorlage „FortiGate by SNMP“ – niemand wählt einzelne Werte aus.
+- **Abgestimmte Auswahl:** Nach Mockups die Folien Internet/WAN, Firewalls, Standort-Verbindungen, WLAN, Engpässe und Host-Gruppen, je eine Etappe. Die Werte kommen fest aus den Schlüsseln der Standard-SNMP-Vorlage der Firewalls – niemand wählt einzelne Werte aus.
 - **Suche am Schlüssel statt Katalog:** `item.get` mit Suche am Anfang des Schlüssels holt genau die Werte der Vorlage, für alle Firewalls einer Quelle in einem Aufruf. Nur Quellen mit einer passenden Folie werden so abgefragt.
 - **Leitungen aus den SD-WAN-Prüfungen:** Welche Schnittstellen Leitungen ins Internet sind, ergibt sich aus den Health Checks (Tag `interface`) – keine Auswahl von Uplinks nötig.
 - **Urteil der Prüfung nach der besten Leitung:** Das SD-WAN leitet über die beste Leitung; deren Werte bestimmen das Urteil, ausgefallene Leitungen stehen als „n von m Leitungen antworten“ daneben. Grenzen fest (40 ms, 10 ms, 1 %), bis jemand andere braucht.

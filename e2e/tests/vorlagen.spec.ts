@@ -27,7 +27,7 @@ test.describe('Vorlagen in Playlists', () => {
     await expect(produktion).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByText('Wähle eine Produktion.')).toBeVisible();
 
-    await produktion.selectOption({ label: 'Produktion X – Oper in drei Akten (3 Termine)' });
+    await produktion.selectOption({ label: 'Produktion X – Stück in drei Akten (3 Termine)' });
     await page.getByLabel('Anzahl der Termine').selectOption('2');
     await page.getByRole('button', { name: 'Hinzufügen' }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
@@ -130,7 +130,7 @@ test.describe('Vorlagen in Playlists', () => {
     await expect(page.getByRole('group', { name: 'Sparten' })).toHaveCount(0);
     await page
       .getByRole('combobox', { name: 'Produktion' })
-      .selectOption({ label: 'Produktion X – Oper in drei Akten (3 Termine)' });
+      .selectOption({ label: 'Produktion X – Stück in drei Akten (3 Termine)' });
     await page.getByRole('button', { name: 'Spielstätten wählen' }).click();
     const dlg = page.getByRole('dialog', { name: 'Spielstätten wählen' });
     // search narrows the list; Escape discards the draft

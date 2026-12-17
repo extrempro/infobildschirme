@@ -497,7 +497,7 @@
               >
                 Produktion X
               </span>
-              <span class="fokus-unter">Oper in drei Akten</span>
+              <span class="fokus-unter">Stück in drei Akten</span>
               <span class="fokus-leitung">Musikalische Leitung [Name]</span>
               <span class="fokus-termine">
                 <strong use:stil={{ color: vorschauFarbe }}>Fr 18.12.</strong> 19:30 ·

@@ -190,15 +190,15 @@
     beginnt.
   {:else if data.ansicht === 'wan'}
     Je Firewall mit SD-WAN die Leitungen mit Zustand und Verkehr und die SD-WAN-Prüfungen mit
-    Latenz, Jitter und Verlust – alles aus der Zabbix-Vorlage „FortiGate by SNMP“, ohne dass du
+    Latenz, Jitter und Verlust – alles aus der SNMP-Vorlage der Firewalls in Zabbix, ohne dass du
     Werte auswählst.
   {:else if data.ansicht === 'wlan'}
     Die Access Points aller Firewalls der Datenquelle: wie viele online sind, verbundene Geräte je
-    Standort und welche Access Points unten sind – aus der Zabbix-Vorlage „FortiGate by SNMP“, ohne
-    dass du Werte auswählst.
+    Standort und welche Access Points unten sind – aus der SNMP-Vorlage der Firewalls in Zabbix,
+    ohne dass du Werte auswählst.
   {:else if data.ansicht === 'firewalls'}
     Je Firewall CPU, Speicher, Platte, Sitzungen, Laufzeit, Hochverfügbarkeit und das schwerste
-    offene Problem – aus der Zabbix-Vorlage „FortiGate by SNMP“, ohne dass du Werte auswählst.
+    offene Problem – aus der SNMP-Vorlage der Firewalls in Zabbix, ohne dass du Werte auswählst.
   {:else if karte}
     Eine eigene Karte: Hosts aus Zabbix auf einem Bild oder Raster, mit Linien verbunden. Auf dem
     Bildschirm zeigt jeder Host seinen Zustand – mit Wort und Farbe.
@@ -280,7 +280,7 @@
         {#if tunnelZeilen.length === 0}
           <p class="sg-meta" role="status">
             Für diese Datenquelle liegen noch keine VPN-Tunnel vor. Der Server lädt sie alle 15
-            Minuten aus Zabbix (Vorlage „FortiGate by SNMP“); versuche es gleich noch einmal.
+            Minuten aus Zabbix (SNMP-Vorlage der Firewalls); versuche es gleich noch einmal.
           </p>
         {:else}
           <table class="sg-table tunnel">

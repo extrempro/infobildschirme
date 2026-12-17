@@ -113,7 +113,7 @@ export const ZABBIX_NAMEN = {
   uebersicht: ZABBIX_VORLAGE,
   statistik: ZABBIX_STATISTIK,
   karte: ZABBIX_KARTE,
-  // network views from „FortiGate by SNMP“ (0.116.0 ff.)
+  // network views from the firewalls' SNMP template (0.116.0 ff.)
   wan: 'Zabbix-WAN',
   firewalls: 'Zabbix-Firewalls',
   wlan: 'Zabbix-WLAN',

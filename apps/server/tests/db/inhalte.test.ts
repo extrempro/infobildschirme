@@ -316,7 +316,7 @@ describe('Vorlagen-Folien', () => {
   it('Fokus und Monat: anlegen, ändern, Hinweise, Dauer, Manifest mit Schnappschuss', async () => {
     const prod = await db.owner.query<{ id: string }>(
       `INSERT INTO spielplan_produktionen (schluessel, titel, untertitel, leitung)
-       VALUES (md5('vorlage-x'), 'Produktion X', 'Oper', '[{"rolle":"Inszenierung","namen":["[Name]"]}]')
+       VALUES (md5('vorlage-x'), 'Produktion X', 'Sparte A', '[{"rolle":"Inszenierung","namen":["[Name]"]}]')
        RETURNING id`,
     );
     const x = prod.rows[0]!.id;

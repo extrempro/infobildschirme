@@ -530,7 +530,7 @@ bh="$tmp/behalten"
 mkdir -p "$bh/bin" "$bh/daten"
 cp "$tmp/daten/player.sha256" "$tmp/daten/player.groesse" "$tmp/daten/version" "$bh/daten/"
 zstd -q -o "$bh/daten/player.raw.zst" "$tmp/bild.raw"
-printf 'lib/netbird\n' > "$bh/daten/behalten"
+printf 'lib/vpn-client\n' > "$bh/daten/behalten"
 # mount/umount/partx-Platzhalter: eine „Partition“ ist das Verzeichnis <gerät>.d
 cat > "$bh/bin/mount" << STUB
 #!/bin/sh
@@ -572,13 +572,13 @@ behalten_vorbereiten() {
   : > "$tmp/dev/mmcblk0p3"
   alt="$tmp/dev/mmcblk0p3.d"
   mkdir -p "$alt/lib/infobildschirme/schluessel" "$alt/lib/infobildschirme/dateien" \
-    "$alt/lib/infobildschirme-anzeige" "$alt/lib/netbird"
+    "$alt/lib/infobildschirme-anzeige" "$alt/lib/vpn-client"
   echo '{"gateway":"wss://signage.example.com"}' > "$alt/lib/infobildschirme/kopplung.json"
   echo geraeteschluessel > "$alt/lib/infobildschirme/schluessel/geraet.key"
   echo manifest > "$alt/lib/infobildschirme/manifest.json"
   echo medium > "$alt/lib/infobildschirme/dateien/abc"
   echo 270 > "$alt/lib/infobildschirme-anzeige/drehung"
-  echo peer > "$alt/lib/netbird/config.json"
+  echo peer > "$alt/lib/vpn-client/config.json"
   # neue Datenpartition aus dem Image: Anmeldeschlüssel und leere Verzeichnisse
   neu="$tmp/dev/mmcblk0p4.d"
   mkdir -p "$neu/lib/infobildschirme-vpn" "$neu/lib/infobildschirme"
@@ -600,7 +600,7 @@ cmp -s -n 40000 "$tmp/bild.raw" "$tmp/dev/mmcblk0" || fehler "Image nicht geschr
 enthaelt "$neu/lib/infobildschirme/kopplung.json" "signage.example.com"
 enthaelt "$neu/lib/infobildschirme/schluessel/geraet.key" "geraeteschluessel"
 enthaelt "$neu/lib/infobildschirme-anzeige/drehung" "270"
-enthaelt "$neu/lib/netbird/config.json" "peer"
+enthaelt "$neu/lib/vpn-client/config.json" "peer"
 test ! -e "$neu/lib/infobildschirme-vpn" || fehler "Anmeldeschlüssel des neuen Images nicht entfernt"
 test ! -e "$neu/lib/infobildschirme/dateien" || fehler "Medien mitkopiert"
 test ! -e "$neu/lib/infobildschirme/manifest.json" || fehler "Manifest mitkopiert (Medien würden fehlen)"
@@ -646,9 +646,9 @@ enthaelt "$tmp/bildschirm" "nicht gekoppelt"
 [ "$(head -c 40000 "$tmp/dev/mmcblk0" | tr -d '\0' | wc -c)" = 0 ] || fehler "ohne Kopplung geschrieben"
 # Pfad aus BEHALTEN fehlt: Abbruch vor dem Schreiben
 behalten_vorbereiten
-rm -r "$alt/lib/netbird"
+rm -r "$alt/lib/vpn-client"
 if printf '1\nJA\n\n' | assistent_bh; then fehler "fehlender VPN-Pfad angenommen"; fi
-enthaelt "$tmp/bildschirm" "fehlt lib/netbird"
+enthaelt "$tmp/bildschirm" "fehlt lib/vpn-client"
 [ "$(head -c 40000 "$tmp/dev/mmcblk0" | tr -d '\0' | wc -c)" = 0 ] || fehler "trotz fehlendem Pfad geschrieben"
 # gleiche Aufteilung wie bisher (Image ohne A/B): die Datenpartition bleibt p3
 behalten_vorbereiten
@@ -660,24 +660,24 @@ test ! -e "$alt/lib/infobildschirme-vpn" || fehler "Anmeldeschlüssel in p3 nich
 enthaelt "$alt/lib/infobildschirme/kopplung.json" "signage.example.com"
 # BEHALTEN beim Bau: nur Pfade unter lib/
 mkdir -p "$lokal"
-printf 'BEHALTEN="lib/netbird lib/vpn-client"\n' > "$lokal/bau.conf"
+printf 'BEHALTEN="lib/vpn-client lib/vpn-daten"\n' > "$lokal/bau.conf"
 sh "$tmp/repo/os-image/build.sh" --installer 1.2.5 > /dev/null
-[ "$(cat "$tmp/installer-baum/usr/share/infobildschirme-installer/behalten")" = "lib/netbird
-lib/vpn-client" ] || fehler "BEHALTEN nicht übernommen"
-for falsch in 'BEHALTEN="etc/netbird"' 'BEHALTEN="lib/../etc"' 'BEHALTEN="lib/a;b"'; do
+[ "$(cat "$tmp/installer-baum/usr/share/infobildschirme-installer/behalten")" = "lib/vpn-client
+lib/vpn-daten" ] || fehler "BEHALTEN nicht übernommen"
+for falsch in 'BEHALTEN="etc/vpn-client"' 'BEHALTEN="lib/../etc"' 'BEHALTEN="lib/a;b"'; do
   printf '%s\n' "$falsch" > "$lokal/bau.conf"
   if sh "$tmp/repo/os-image/build.sh" --installer 1.2.5 > /dev/null 2>&1; then fehler "BEHALTEN angenommen: $falsch"; fi
 done
 rm -f "$lokal/bau.conf"
 
 # Gerätedaten gehören nie ins Image: Liste beim Bau, Abbruch bei Daten aus lokal/, Leeren im Image.
-printf 'BEHALTEN="lib/netbird"\n' > "$lokal/bau.conf"
+printf 'BEHALTEN="lib/vpn-client"\n' > "$lokal/bau.conf"
 sh "$tmp/repo/os-image/build.sh" 1.2.6 > /dev/null
-[ "$(cat "$extra/usr/lib/infobildschirme/geraetedaten")" = "lib/netbird" ] || fehler "Liste der Gerätedaten falsch"
-mkdir -p "$lokal/var/lib/netbird"
-echo schluessel > "$lokal/var/lib/netbird/config.json"
+[ "$(cat "$extra/usr/lib/infobildschirme/geraetedaten")" = "lib/vpn-client" ] || fehler "Liste der Gerätedaten falsch"
+mkdir -p "$lokal/var/lib/vpn-client"
+echo schluessel > "$lokal/var/lib/vpn-client/config.json"
 if sh "$tmp/repo/os-image/build.sh" 1.2.6 > /dev/null 2>&1; then fehler "VPN-Daten aus lokal/ angenommen"; fi
-rm -rf "$lokal/var/lib/netbird" "$lokal/bau.conf"
+rm -rf "$lokal/var/lib/vpn-client" "$lokal/bau.conf"
 enthaelt "$quelle/mkosi.postinst.chroot" "/usr/lib/infobildschirme/geraetedaten-leeren"
 # Geleert wird nach Paketen und eigenen Dateien; danach nur noch Merker und Vorlage für /var
 # (die Vorlage darf keine Gerätedaten enthalten, deshalb nach dem Leeren).
@@ -687,20 +687,20 @@ grep -q '^/usr/lib/infobildschirme/geraetedaten-leeren$' "$quelle/mkosi.postinst
 printf '%s\n' "$nach" | grep -qvE '^(mkdir -p /var/lib/infobildschirme-daten|touch /var/lib/infobildschirme-daten/verschluesseln|mkdir -p /usr/share/infobildschirme|tar -C /var .*|  \| zstd .*var-vorlage.tar.zst)$' \
   && fehler "Nach dem Leeren der Gerätedaten kommt noch etwas anderes: $nach"
 gw="$tmp/geraetedaten"
-mkdir -p "$gw/usr/lib/infobildschirme" "$gw/var/lib/netbird/profil" "$gw/var/lib/infobildschirme" "$gw/var/lib/anderes"
-printf 'lib/netbird\n' > "$gw/usr/lib/infobildschirme/geraetedaten"
-echo schluessel > "$gw/var/lib/netbird/config.json"
-echo x > "$gw/var/lib/netbird/profil/.versteckt"
+mkdir -p "$gw/usr/lib/infobildschirme" "$gw/var/lib/vpn-client/profil" "$gw/var/lib/infobildschirme" "$gw/var/lib/anderes"
+printf 'lib/vpn-client\n' > "$gw/usr/lib/infobildschirme/geraetedaten"
+echo schluessel > "$gw/var/lib/vpn-client/config.json"
+echo x > "$gw/var/lib/vpn-client/profil/.versteckt"
 echo kopplung > "$gw/var/lib/infobildschirme/kopplung.json"
 echo bleibt > "$gw/var/lib/anderes/datei"
 sh "$quelle/dateien/usr/lib/infobildschirme/geraetedaten-leeren" "$gw" > /dev/null
-[ -d "$gw/var/lib/netbird" ] && [ -z "$(ls -A "$gw/var/lib/netbird")" ] || fehler "VPN-Daten nicht geleert"
+[ -d "$gw/var/lib/vpn-client" ] && [ -z "$(ls -A "$gw/var/lib/vpn-client")" ] || fehler "VPN-Daten nicht geleert"
 [ -z "$(ls -A "$gw/var/lib/infobildschirme")" ] || fehler "Kopplung nicht geleert"
 [ "$(cat "$gw/var/lib/anderes/datei")" = bleibt ] || fehler "fremde Daten geleert"
 sh "$quelle/dateien/usr/lib/infobildschirme/geraetedaten-leeren" "$gw" > /dev/null || fehler "zweiter Lauf scheitert"
-rm -rf "$gw/var/lib/netbird" && ln -s /etc "$gw/var/lib/netbird"
+rm -rf "$gw/var/lib/vpn-client" && ln -s /etc "$gw/var/lib/vpn-client"
 if sh "$quelle/dateien/usr/lib/infobildschirme/geraetedaten-leeren" "$gw" > /dev/null 2>&1; then fehler "Verweis als Gerätedaten angenommen"; fi
-rm "$gw/var/lib/netbird"
+rm "$gw/var/lib/vpn-client"
 printf 'lib/../etc\n' > "$gw/usr/lib/infobildschirme/geraetedaten"
 if sh "$quelle/dateien/usr/lib/infobildschirme/geraetedaten-leeren" "$gw" > /dev/null 2>&1; then fehler "ungültiger Pfad angenommen"; fi
 test -d "$gw/usr" || fehler "Wurzel angefasst"

@@ -8,7 +8,7 @@ seite: /verwaltung/protokoll | Protokoll öffnen
 ## So geht's
 1. Unter [Verwaltung › Protokoll](/verwaltung/protokoll) nach Zeitraum, Bereich, Art und Ergebnis filtern.
 2. Einen Eintrag öffnen für die Details (vorher/nachher).
-3. „Exportieren“ erzeugt eine Excel-Datei.
+3. „Als Excel exportieren“ lädt die gefilterten Einträge als Excel-Datei herunter.
 
 ## Was drinsteht
 - Änderungen an Inhalten, Zeitplänen, Hinweisen, Rollen und Konten.

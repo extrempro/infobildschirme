@@ -639,8 +639,7 @@ export function firewallsDaten(
   karten.sort((a, b) => rang(b.grad) - rang(a.grad) || a.name.localeCompare(b.name, 'de'));
   let hinweis: string | null = null;
   if (!fws || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
-  else if (fws.length === 0)
-    hinweis = 'Zabbix meldet keine Firewall mit der Vorlage „FortiGate by SNMP“.';
+  else if (fws.length === 0) hinweis = 'Zabbix meldet keine Firewall mit SNMP-Werten.';
   else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
     hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
   }

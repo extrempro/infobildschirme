@@ -17,7 +17,7 @@ Vorlagen holen ihre Inhalte aus dem Spielplan: Titel, Bild, Leitungsteam, Besetz
 1. Unter [Inhalte › Vorlagen](/inhalte/vorlagen) eine Vorlage wählen.
 2. **Ansicht** (eine Gruppe oder alle Gruppen eines Bereichs) und **Format** wählen – die Ansicht bestimmt, welche Termine erscheinen.
 3. Mit „Vorherige“/„Nächste“ oder „Automatisch weiter“ durch alle Produktionen blättern.
-4. Hinweise je Produktion beachten: kein Bild, kein Bildnachweis, keine Termine, kleinste Titelstufe, Besetzung gekürzt. „Nur mit Hinweisen“ filtert.
+4. Hinweise je Produktion beachten: kein Bild, kein Bildnachweis, keine Termine, kleinste Titelstufe, Besetzung gekürzt. Der Haken „Nur Produktionen mit Hinweisen (Bild, Nachweis, Termine)“ filtert.
 5. „In Playlist übernehmen“ legt die Folie mit genau diesen Einstellungen an.
 
 ## Gut zu wissen
