@@ -93,7 +93,7 @@ describe('Funktionen im Menü', () => {
 });
 
 describe('gruppiert', () => {
-  it('fasst Verwaltung und Inhalte in Gruppen, Bildschirme nicht', () => {
+  it('fasst Verwaltung und Inhalte in Gruppen, Bildschirme in eine Leiste ohne Überschrift', () => {
     const nav = buildNav({ verwaltung: true, bildschirme: true, inhalte: true });
     const v = nav.find((i) => i.label === 'Verwaltung')!;
     expect(gruppiert(v.sub!).map((g) => [g.titel, g.items.length])).toEqual([
@@ -117,7 +117,16 @@ describe('gruppiert', () => {
       wegweiser: false,
     });
     expect(gruppiert(ohne[2]!.sub!).map((g) => g.titel)).toEqual(['Planen', 'Bausteine']);
-    expect(gruppiert(nav.find((i) => i.label === 'Bildschirme')!.sub!)).toEqual([]);
+    // Bildschirme (0.130.0): side bar for the IT, one group without heading
+    expect(
+      gruppiert(nav.find((i) => i.label === 'Bildschirme')!.sub!).map((g) => [
+        g.titel,
+        g.items.length,
+      ]),
+    ).toEqual([['', 3]]);
+    // the editorial team has only „Liste“: no side bar
+    const red = buildNav({ verwaltung: false, bildschirme: true, inhalte: true });
+    expect(gruppiert(red[1]!.sub!)).toEqual([]);
   });
 });
 

@@ -1139,3 +1139,7 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 
 - **Bildschirmgruppen, Textvorlagen** (abgestimmt): Nur Menü, Titel, Pfad und Hinweise heißen so; Knöpfe wie „Gruppe anlegen“ bleiben kurz, weil die Seite den Zusammenhang gibt. Im Fließtext des Handbuchs bleibt „Gruppe“, wo klar ist, was gemeint ist.
 - **Zustandsfarben der Zabbix-Folien:** ok grün, leicht `--warning`, Hinweis `--screen-important`, Problem `--danger`, unbekannt grau. Die WLAN-Folie wich ab (Problem orange, Hinweis gelb) und folgt jetzt der Regel: ein Access Point unten ist rot.
+
+## 2026-12 – Seitenleiste in allen Bereichen mit Unterpunkten (0.130.0)
+
+- Auf Wunsch einheitlich statt erst ab 6 Unterpunkten: Bildschirme (IT) hat jetzt auch die Seitenleiste, ohne Gruppenüberschrift (`gruppe: ''`). Ein einzelner Unterpunkt bekommt keine Leiste.

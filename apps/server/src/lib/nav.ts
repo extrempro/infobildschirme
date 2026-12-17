@@ -7,7 +7,7 @@ export interface NavItem {
   href: string;
   label: string;
   sub?: NavItem[];
-  /** Heading of the sub item in a grouped side bar (Verwaltung). */
+  /** Heading of the sub item in a side bar (Verwaltung, Inhalte); '' = side bar, no heading. */
   gruppe?: string;
 }
 
@@ -38,8 +38,10 @@ export function buildNav(rechte: NavRechte): NavItem[] {
   if (rechte.bildschirme) {
     const sub: NavItem[] = [{ href: '/bildschirme', label: 'Liste' }];
     if (rechte.verwaltung) {
-      sub.push({ href: '/bildschirme/gruppen', label: 'Bildschirmgruppen' });
-      sub.push({ href: '/bildschirme/flotte', label: 'Flotte' });
+      // side bar like Inhalte and Verwaltung (0.130.0); one group without heading
+      sub[0]!.gruppe = '';
+      sub.push({ href: '/bildschirme/gruppen', label: 'Bildschirmgruppen', gruppe: '' });
+      sub.push({ href: '/bildschirme/flotte', label: 'Flotte', gruppe: '' });
     }
     items.push({ href: '/bildschirme', label: 'Bildschirme', sub });
   }
@@ -117,7 +119,7 @@ export function isCurrent(item: NavItem, pathname: string): boolean {
 export function gruppiert(items: readonly NavItem[]): { titel: string; items: NavItem[] }[] {
   const g: { titel: string; items: NavItem[] }[] = [];
   for (const i of items) {
-    if (!i.gruppe) return [];
+    if (i.gruppe === undefined) return [];
     const letzte = g.at(-1);
     if (letzte?.titel === i.gruppe) letzte.items.push(i);
     else g.push({ titel: i.gruppe, items: [i] });
