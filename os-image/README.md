@@ -273,10 +273,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.131.1 --installer
+os-image/build-im-container.sh 0.131.2 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.131.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.131.2.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
