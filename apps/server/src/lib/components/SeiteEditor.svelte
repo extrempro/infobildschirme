@@ -599,7 +599,12 @@
           <a data-verwerfen class="sg-btn sg-btn--secondary" href={abbrechen.href}>
             <Icon fuer={abbrechen.text} />{abbrechen.text}
           </a>
-          <button class="sg-btn sg-btn--primary"><Icon fuer={knopf} /> {knopf}</button>
+          <button
+            class={`sg-btn ${knopf.startsWith('Speichern') ? 'sg-btn--confirm' : 'sg-btn--primary'}`}
+          >
+            <Icon fuer={knopf} />
+            {knopf}
+          </button>
         </div>
       </div>
     </form>
@@ -716,7 +721,8 @@
   }
   .karte {
     background: var(--surface-card);
-    border: 1px solid var(--line);
+    border: 1px solid var(--line-card);
+    box-shadow: var(--shadow-card);
     border-radius: var(--radius-xl);
     padding: var(--space-5);
     min-width: 0;

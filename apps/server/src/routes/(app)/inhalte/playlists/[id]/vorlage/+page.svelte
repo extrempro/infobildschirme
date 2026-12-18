@@ -299,7 +299,7 @@
   {/if}
 
   <div class="knoepfe">
-    <button class="sg-btn sg-btn--primary">
+    <button class={`sg-btn ${neu ? 'sg-btn--primary' : 'sg-btn--confirm'}`}>
       <Icon fuer={neu ? 'Hinzufügen' : 'Speichern'} />
       {neu ? 'Hinzufügen' : 'Speichern'}
     </button>

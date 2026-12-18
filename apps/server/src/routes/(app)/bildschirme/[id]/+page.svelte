@@ -153,7 +153,7 @@
           </span>{/if}
       </div>
       <div class="knoepfe-zeile">
-        <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" />Speichern</button>
+        <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" />Speichern</button>
         <button
           type="button"
           class="sg-btn sg-btn--ghost"
@@ -339,7 +339,7 @@
             Die Gruppe bestimmt, welche Zeitpläne der Bildschirm zeigt.
           </span>
         </div>
-        <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
+        <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" /> Speichern</button>
       </form>
     </section>
   {/if}
@@ -369,7 +369,7 @@
               Wegweiser legt die Redaktion unter Inhalte › Wegweiser an.{/if}
           </span>
         </div>
-        <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
+        <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" /> Speichern</button>
       </form>
     </section>
   {/if}
@@ -555,7 +555,7 @@
             wählen.
           </span>
         </fieldset>
-        <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
+        <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" /> Speichern</button>
       </form>
     </section>
     <section class="karte" aria-labelledby="eingang-titel">
@@ -582,7 +582,7 @@
             Display beim nächsten „Display prüfen“ zeigt.
           </span>
         </label>
-        <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
+        <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" /> Speichern</button>
       </form>
     </section>
   {/if}

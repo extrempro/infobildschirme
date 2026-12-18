@@ -612,7 +612,8 @@
   .kachel2 {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--line);
+    border: 1px solid var(--line-card);
+    box-shadow: var(--shadow-card);
     border-radius: var(--radius-md);
     overflow: hidden;
     background: var(--surface-card);

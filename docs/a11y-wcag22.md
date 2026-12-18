@@ -97,7 +97,7 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen · n/a nicht anwendbar
 | Reflow | Kein Seitwärts-Scrollen bei 320 px (1.4.10) | ✅ | E2E für Übersicht, Benutzer, Anmeldung; Tabellen werden unter 640 px zu Karten (keine inneren Scrollbalken) |
 | Tabellen | Echte Tabellen | ✅ | `caption` (versteckt), `th scope="col"`/`scope="row"`; Karten am Handy behalten die Tabellensemantik, Beschriftung je Zelle per `data-label` |
 | Zoom | Text bis 200 % (1.4.4) | ❌ | Manuelle Prüfung offen |
-| Kontrast | Text 4,5:1, Bedienelemente 3:1 (1.4.3, 1.4.11) | ✅ | Farben aus den Design-Bausteinen; axe-core ohne Verstöße |
+| Kontrast | Text 4,5:1, Bedienelemente 3:1 (1.4.3, 1.4.11) | ✅ | Farben aus den Design-Bausteinen; axe-core ohne Verstöße. Ab 0.132.0 auch Rahmen sekundärer Knöpfe 3,7:1 (vorher 1,37:1, nur über den Text erkennbar); Status als Chip mit Wort, Hinweise mit Symbol |
 | Farbe | Keine Information nur über Farbe (1.4.1) | ✅ | Status als Text („Aktiv“, „Gesperrt“, „Eingeladen“); Bildschirm-Status als Chip mit Wort („Online“, „Warnung“ mit Grund, „Offline“, „Noch nie verbunden“) |
 | Aktualisierung | Inhalt ändert sich ohne Zutun (Befehlsergebnis, Umrechnen von Medien) | ⚠️ | Seite lädt nur, solange ein Befehl auf sein Ergebnis wartet (höchstens 20 s) bzw. solange Medien umgerechnet werden (alle 3 s, nur bei sichtbarem Tab); Hinweis „Wird umgerechnet“ in einem `role="status"`-Bereich; Ansage für Screenreader noch prüfen |
 | Ziehen | Keine Funktion nur durch Ziehen (2.5.7) | ✅ | Reihenfolge der Folien mit Pfeil-Knöpfen; Fokuspunkt auch per Tastatur und Zahlenfeld |

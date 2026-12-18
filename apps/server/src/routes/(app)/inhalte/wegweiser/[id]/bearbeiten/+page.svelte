@@ -249,7 +249,7 @@
   {/if}
 
   <div class="knoepfe">
-    <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
+    <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" /> Speichern</button>
     <a
       class="sg-btn sg-btn--secondary"
       href={`/inhalte/wegweiser/${data.wegweiser.id}`}

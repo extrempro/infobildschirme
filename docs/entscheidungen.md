@@ -1154,3 +1154,9 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - Lighthouse braucht `puppeteer-core`, und jede Version, die älter als 14 Tage ist, zieht `chromium-bidi` in einer Version ohne Herkunftsnachweis, obwohl frühere Versionen einen hatten. `trustPolicy: no-downgrade` verhindert die Installation; die Regel wird dafür nicht aufgeweicht.
 - Die Barrierefreiheits-Bewertung von Lighthouse beruht auf axe-core. Die E2E-Tests prüfen jede Seite in drei Profilen mit axe-core und scheitern an jedem schweren Verstoß – das ist strenger als eine Punktzahl ab 95.
 - Wieder aufnehmen, wenn `puppeteer-core` eine Version mit Herkunftsnachweis zieht.
+
+## 2026-12 – Elemente unterscheidbar statt flach (0.132.0)
+
+- Bisher lagen Karten flach auf der Seite (Kontrast 1,10:1, Rand fast unsichtbar), sekundäre Knöpfe hatten einen Rand unter 3:1, Textknöpfe sahen aus wie Links, Filter wie Knöpfe. Bedienbar war alles nur über die Beschriftung.
+- Jetzt: dunklere Seite, Karten mit Rand und leichtem Schatten; Rand sekundärer Knöpfe 3,7:1; Textknöpfe gerahmt; Filter grau gefüllt; Status immer als Chip mit Rand; Hinweise mit Symbol und Rand; Seitenleiste ohne Karte.
+- „Speichern“ und „Übernehmen“ sind grün (`sg-btn--confirm`), wie es die Design-Bausteine für Bestätigen-Knöpfe vorsahen; Blau bleibt für Neues und die Hauptaktion. Ersetzt die Regeln „Karten liegen flach, Schatten nur für Schwebendes“ und „Rand der sekundären Knöpfe bewusst unter 3:1“.

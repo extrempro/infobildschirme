@@ -556,7 +556,8 @@
   }
   .karte {
     background: var(--surface-card);
-    border: 1px solid var(--line);
+    border: 1px solid var(--line-card);
+    box-shadow: var(--shadow-card);
     border-radius: var(--radius-xl);
     padding: var(--space-5);
     min-width: 0;

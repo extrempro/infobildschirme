@@ -293,6 +293,10 @@
     /* content up to 1,400 px wide (was 1,200) */
     --inhalt-breite: 1400px;
   }
+  .handbuch-knopf:not([aria-current='page']) {
+    background: var(--surface-card);
+    border-color: var(--line-control);
+  }
   .skip {
     position: absolute;
     left: var(--space-3);
@@ -474,13 +478,11 @@
     padding: 0 0 var(--space-16);
     min-width: 0;
   }
+  /* Navigation, not content: no card of its own (12/2026). */
   .leiste--breit {
     position: sticky;
     top: var(--space-4);
-    background: var(--surface-card);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-xl);
-    padding: var(--space-3) var(--space-2);
+    padding: var(--space-1) 0;
   }
   .leiste--schmal {
     display: none;
@@ -502,6 +504,7 @@
     padding: 0;
   }
   .leiste__eintrag {
+    border: 1px solid transparent;
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -513,11 +516,23 @@
     text-decoration: none;
   }
   .leiste__eintrag:hover {
+    background: var(--surface-pill);
+  }
+  /* The chosen item lies white and framed on the page (12/2026). */
+  .leiste__eintrag[aria-current='page'] {
+    background: var(--surface-card);
+    border-color: var(--line-card);
+    box-shadow: var(--shadow-card);
+    color: var(--accent-strong);
+    font-weight: 700;
+  }
+  .leiste--schmal .leiste__eintrag:hover {
     background: var(--surface-subtle);
   }
-  .leiste__eintrag[aria-current='page'] {
+  .leiste--schmal .leiste__eintrag[aria-current='page'] {
     background: var(--accent-soft);
-    color: var(--accent-strong);
+    border-color: transparent;
+    box-shadow: none;
   }
   @media (max-width: 64rem) {
     .mit-leiste {
@@ -530,7 +545,8 @@
     .leiste--schmal {
       display: block;
       background: var(--surface-card);
-      border: 1px solid var(--line);
+      border: 1px solid var(--line-card);
+      box-shadow: var(--shadow-card);
       border-radius: var(--radius-xl);
       padding: 0 var(--space-2) var(--space-2);
     }
@@ -596,9 +612,12 @@
       display: none;
     }
     /* Very narrow: the buttons on the right may wrap instead of scrolling sideways. */
+    /* Own row under logo and menu, aligned left like them (12/2026). */
     .rechts {
+      flex: 1 0 100%;
       flex-wrap: wrap;
-      justify-content: flex-end;
+      justify-content: flex-start;
+      margin-left: 0;
     }
   }
   /* „Ansicht als …“: always visible, never covers the page. */

@@ -44,10 +44,19 @@
   background: var(--danger);
   color: var(--ink-inverse);
 }
+/* Text buttons look like small secondary buttons (12/2026): an action never looks like a
+   link; blue text with › only leads somewhere else. */
 .sg-btn--ghost {
+  background: var(--surface-card);
+  color: var(--ink);
+  border-color: var(--line-control);
+  padding: 0 var(--space-4);
+}
+/* Icon-only actions (help „i“, row actions, close) stay quiet: no frame. */
+.sg-btn--ghost.sg-btn--symbol {
   background: transparent;
+  border-color: transparent;
   color: var(--accent);
-  padding: 0 var(--space-3);
 }
 /* Icon-only row action: name in aria-label, tooltip from data-tip on mouse and
    focus; Esc hides it (WCAG 1.4.13, see lib/tipp.ts). */
@@ -152,8 +161,8 @@
   min-height: var(--size-touch);
   padding: 0 var(--space-4);
   border-radius: var(--radius-pill);
-  border: 1px solid var(--line-control);
-  background: var(--surface-card);
+  border: 1px solid transparent;
+  background: var(--surface-pill);
   color: var(--ink-secondary);
   display: inline-flex;
   align-items: center;
@@ -162,6 +171,11 @@
 }
 .sg-pill {
   text-decoration: none;
+}
+/* Menu buttons (Bereich, Konto, Menü) are buttons, not filters (12/2026). */
+.sg-pill[aria-expanded] {
+  background: var(--surface-card);
+  border-color: var(--line-control);
 }
 .sg-pill[aria-pressed='true'],
 .sg-pill[aria-current='page'] {
@@ -197,14 +211,17 @@
 .sg-chip--ok {
   background: var(--success-soft);
   color: var(--success);
+  border: 1px solid var(--success-line);
 }
 .sg-chip--warn {
   background: var(--warning-soft);
   color: var(--warning);
+  border: 1px solid var(--warning-line);
 }
 .sg-chip--off {
   background: var(--danger-soft);
   color: var(--danger);
+  border: 1px solid var(--danger-line);
 }
 .sg-chip--plan {
   background: var(--accent-soft);
@@ -213,6 +230,7 @@
 .sg-chip--idle {
   background: var(--surface-subtle);
   color: var(--ink-muted);
+  border: 1px solid var(--line-idle);
 }
 
 /* Folienart */
@@ -243,6 +261,8 @@
 /* Kennzahl */
 .sg-stat {
   background: var(--surface-card);
+  border: 1px solid var(--line-card);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-xl);
   padding: var(--space-4) var(--space-5);
   min-width: 180px;
@@ -263,7 +283,11 @@
   line-height: 18px;
   color: var(--ink-muted);
 }
-.sg-stat__hint--warn {
+a.sg-stat__hint {
+  color: var(--accent);
+}
+.sg-stat__hint--warn,
+a.sg-stat__hint--warn {
   color: var(--warning);
   font-weight: 600;
 }
@@ -278,24 +302,55 @@
   font-size: 14px;
   line-height: 20px;
 }
+/* Every notice shows its kind as a small symbol, not only by colour (12/2026). The
+   alternative text "" keeps it from screen readers; notices with their own icon skip it. */
+.sg-notice::before {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1.7px solid currentColor;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 12px/1 var(--font-sans);
+}
+.sg-notice--info::before {
+  content: 'i' / '';
+}
+.sg-notice--ok::before {
+  content: '✓' / '';
+}
+.sg-notice--warn::before,
+.sg-notice--error::before {
+  content: '!' / '';
+}
+.sg-notice:has(> svg)::before {
+  content: none;
+}
 .sg-notice strong {
   font-weight: 700;
 }
 .sg-notice--info {
   background: var(--accent-soft);
   color: var(--accent-strong);
+  border: 1px solid var(--accent-line);
 }
 .sg-notice--ok {
   background: var(--success-soft);
   color: var(--success);
+  border: 1px solid var(--success-line);
 }
 .sg-notice--warn {
   background: var(--warning-soft);
   color: var(--warning);
+  border: 1px solid var(--warning-line);
 }
 .sg-notice--error {
   background: var(--danger-soft);
   color: var(--danger-ink);
+  border: 1px solid var(--danger-line);
 }
 .sg-notice svg {
   flex: none;

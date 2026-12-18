@@ -201,7 +201,7 @@
       </span>
     </div>
     <div class="knoepfe">
-      <button class="sg-btn sg-btn--secondary"><Icon fuer="Speichern" /> Speichern</button>
+      <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" /> Speichern</button>
     </div>
   </form>
 </section>

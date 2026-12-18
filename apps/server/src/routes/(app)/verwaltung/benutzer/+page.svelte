@@ -103,7 +103,7 @@
           {data.tageMin} bis {data.tageMax} Tage
         </span>{/if}
     </div>
-    <button class="sg-btn sg-btn--secondary"><Icon fuer="Speichern" />Speichern</button>
+    <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" />Speichern</button>
   </form>
   {#if data.aufraeumen.an}
     <p class="sg-meta">
@@ -206,7 +206,11 @@
             <td data-label="Status">
               {#if b.aufraeumen}
                 <span class="sg-chip sg-chip--warn"><Icon name="history" />Wird aufgeräumt</span>
-              {:else}{b.status}{/if}
+              {:else}<span
+                  class={`sg-chip ${b.status === 'Aktiv' ? 'sg-chip--ok' : b.status === 'Gesperrt' ? 'sg-chip--warn' : b.status === 'Eingeladen' ? 'sg-chip--plan' : 'sg-chip--idle'}`}
+                >
+                  {b.status}
+                </span>{/if}
             </td>
             <td data-label="Letzte Anmeldung">{datumZeit(b.letzteAnmeldung)}</td>
           </tr>

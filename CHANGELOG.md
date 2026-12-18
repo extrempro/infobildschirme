@@ -4,6 +4,23 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.132.0] – 2026-12-18
+
+### Geändert
+
+- **Besser unterscheidbar:** Karten, Tabellen und Kennzahlen heben sich mit Rand und leichtem Schatten von der etwas dunkleren Seite ab. Sekundäre Knöpfe haben einen deutlich sichtbaren Rand.
+- **Aktionen sehen wie Knöpfe aus:** Textknöpfe wie „Ausblenden“, „Überspringen“ oder „Abbrechen“ sind jetzt gerahmt; blauer Text mit › führt nur noch weiter.
+- **Filter** sind grau gefüllte Pillen, der aktive schwarz. Menü-Knöpfe (Bereich, Konto) bleiben weiß mit Rand.
+- **„Speichern“ und „Übernehmen“ sind grün**, Neues anlegen bleibt blau.
+- **Status** steht überall als Chip, auch in der Benutzerliste („Aktiv“, „Eingeladen“, „Gesperrt“, „Deaktiviert“); Chips und Hinweise haben einen Rand, Hinweise zeigen ihre Art als Symbol.
+- **Seitenleiste** ohne eigene Karte; der gewählte Punkt liegt weiß und gerahmt auf der Seite.
+- „Mehr“-Links in den Kennzahlen der Übersicht sind blau wie überall.
+- Leere Listen halten Abstand zur Karte darunter; auf dem Handy steht die Zeile mit „Notfall“, Bereich und Konto bündig links.
+
+### Betrieb
+
+- Nur der Server; keine Schritte von Hand.
+
 ## [0.131.2] – 2026-12-18
 
 ### Behoben

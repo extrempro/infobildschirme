@@ -399,7 +399,7 @@
         <button type="button" class="sg-btn sg-btn--ghost" onclick={verwerfen}>
           <Icon fuer="Verwerfen" />Verwerfen
         </button>
-        <button class="sg-btn sg-btn--primary" form="ordnen">
+        <button class="sg-btn sg-btn--confirm" form="ordnen">
           <Icon fuer="Speichern" />Speichern
         </button>
       </div>
@@ -682,7 +682,7 @@
             <a class="sg-link--mehr" href="/inhalte/fussleisten">Fußleisten verwalten</a>
           </span>
         </div>
-        <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" />Speichern</button>
+        <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" />Speichern</button>
       </form>
       {#if p.eintraege.length === 0}
         <div class="oben">

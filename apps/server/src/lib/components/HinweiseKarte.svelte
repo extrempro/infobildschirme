@@ -41,7 +41,7 @@
         </small>
       </span>
     </label>
-    <noscript><button class="sg-btn sg-btn--secondary">Speichern</button></noscript>
+    <noscript><button class="sg-btn sg-btn--confirm">Speichern</button></noscript>
   </form>
   {#if fehler}
     <div class="sg-notice sg-notice--error" role="alert"><span>{fehler}</span></div>
