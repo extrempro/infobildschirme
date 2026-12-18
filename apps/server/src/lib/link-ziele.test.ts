@@ -15,23 +15,27 @@ function alle(dir: string): string[] {
   });
 }
 
-/** One pattern per folder with a page or endpoint; groups like `(app)` drop out. */
-function routenMuster(): RegExp[] {
+/** Segments of every folder with a page or endpoint; groups like `(app)` drop out. */
+function routen(): string[][] {
   const ordner = new Set(
     alle(ROUTEN)
       .filter((p) => /[\\/]\+(page\.svelte|page\.server\.ts|server\.ts)$/.test(p))
       .map((p) => relative(ROUTEN, join(p, '..'))),
   );
-  return [...ordner].map((o) => {
-    let rx = '';
-    for (const s of o.split(sep).filter((x) => x && !/^\(.*\)$/.test(x))) {
-      if (s.startsWith('[...')) rx += '(?:/.*)?';
-      else if (s.startsWith('[[')) rx += '(?:/[^/]+)?';
-      else if (s.startsWith('[')) rx += '/[^/]+';
-      else rx += '/' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    }
-    return new RegExp(`^${rx || ''}/?$`);
-  });
+  return [...ordner].map((o) => o.split(sep).filter((x) => x && !/^\(.*\)$/.test(x)));
+}
+
+/** Whether a path fits a route: fixed segments equal, `[x]` one segment, `[[x]]` none or
+ * one, `[...x]` the rest. */
+function passt(route: string[], teile: string[]): boolean {
+  const [r, ...rRest] = route;
+  if (r === undefined) return teile.length === 0;
+  if (r.startsWith('[...')) return true;
+  if (r.startsWith('[['))
+    return passt(rRest, teile) || (teile.length > 0 && passt(rRest, teile.slice(1)));
+  if (teile.length === 0) return false;
+  if (r.startsWith('[') || r === teile[0]) return passt(rRest, teile.slice(1));
+  return false;
 }
 
 const ZIEL =
@@ -55,19 +59,24 @@ function ziele(): [string, string][] {
 }
 
 describe('Link-Ziele', () => {
-  const muster = routenMuster();
+  const alleRouten = routen();
   const gefunden = ziele();
+  const gibt = (pfad: string) => {
+    const teile = pfad.split('/').filter(Boolean);
+    return alleRouten.some((r) => passt(r, teile));
+  };
 
   it('findet Seiten und Links (Prüfung selbst greift)', () => {
-    expect(muster.some((r) => r.test('/verwaltung/datensicherung'))).toBe(true);
-    expect(muster.some((r) => r.test('/bildschirme/abc'))).toBe(true);
-    expect(muster.some((r) => r.test('/verwaltung/sicherung'))).toBe(false);
+    expect(gibt('/verwaltung/datensicherung')).toBe(true);
+    expect(gibt('/bildschirme/abc')).toBe(true);
+    expect(gibt('/')).toBe(true);
+    expect(gibt('/verwaltung/sicherung')).toBe(false);
     expect(gefunden.length).toBeGreaterThan(100);
   });
 
   it('jedes feste Ziel führt zu einer vorhandenen Seite', () => {
     const kaputt = gefunden
-      .filter(([pfad]) => !muster.some((r) => r.test(pfad)))
+      .filter(([pfad]) => !gibt(pfad))
       .map(([pfad, datei]) => `${pfad} in ${datei}`);
     expect(kaputt).toEqual([]);
   });
