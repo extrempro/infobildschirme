@@ -132,6 +132,8 @@ tr:hover .sg-link--objekt {
 
 .karte {
   background: var(--surface-card);
+  border: 1px solid var(--line-card);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-xl);
   padding: var(--space-5);
   margin-bottom: var(--space-4);
@@ -184,6 +186,8 @@ select.sg-field__input {
 /* Tables: real tables (th scope); below 640 px each row becomes a card, no inner scrollbars. */
 .tabelle-rahmen {
   background: var(--surface-card);
+  border: 1px solid var(--line-card);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-xl);
   padding: var(--space-2) var(--space-4);
 }

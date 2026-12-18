@@ -97,7 +97,11 @@
     {#if fehlerVon('symbol')}<p class="fehlertext">{fehler}</p>{/if}
   </fieldset>
   <div class="knoepfe">
-    <button class="sg-btn sg-btn--primary"><Icon fuer={knopf} />{knopf}</button>
+    <button
+      class={`sg-btn ${knopf.startsWith('Speichern') ? 'sg-btn--confirm' : 'sg-btn--primary'}`}
+    >
+      <Icon fuer={knopf} />{knopf}
+    </button>
     {#if typeof abbrechen === 'string'}
       <a class="sg-btn sg-btn--ghost" href={abbrechen} data-verwerfen>
         <Icon fuer="Abbrechen" />Abbrechen

@@ -34,6 +34,15 @@ Diese Seite fasst zusammen, wie die Verwaltung und die Bildschirm-Vorlagen ausse
 - Drei Arten Links: Objektnamen (fett, Linie nur bei Maus/Fokus), „Mehr“-Links (Akzent, Pfeil ›), Links mitten im Satz (feine Linie). Knöpfe sind nie unterstrichen, auch wenn sie technisch Links sind.
 - Format als Icon mit Wort: „Quer“, „Hoch“ (nie „Hochkant“).
 
+### Unterscheidbar auf einen Blick (0.132.0)
+
+- **Karten** liegen auf einer etwas dunkleren Seite (`surface-page`), mit Rand `line-card` und leichtem Schatten `shadow-card` – auch auf schwachen Bildschirmen und am Tablet erkennbar.
+- **Knöpfe:** Primär blau (`accent`, Neues anlegen, Hauptaktion), Bestätigen grün (`sg-btn--confirm`: „Speichern“, „Übernehmen“), Sekundär weiß mit Rand `line-control` (3:1, WCAG 1.4.11), Gefahr rot. Es gibt keine Knöpfe, die wie Links aussehen: Textknöpfe (`sg-btn--ghost`) haben denselben Rahmen wie sekundäre. Reine Icon-Knöpfe bleiben ohne Rahmen.
+- **Filter** sind grau gefüllte Pillen ohne Rahmen (`surface-pill`), der aktive schwarz. Menü-Knöpfe (Bereich, Konto) sind Knöpfe, nicht Filter: weiß mit Rand.
+- **Status** steht immer als Chip mit Wort, Fläche und Rand im Farbton (`*-line`).
+- **Hinweise** zeigen ihre Art als Symbol (i, ✓, !) und haben einen Rand.
+- **Seitenleiste** ist Navigation, keine Karte: sie liegt auf der Seite, der gewählte Punkt weiß und gerahmt.
+
 ### Formulare und Rückmeldung
 
 - Sichtbares Label an jedem Feld; Fehler am Feld, dazu der Toast „Nicht gespeichert – prüfe die markierten Felder.“ und Fokus auf das erste Feld.

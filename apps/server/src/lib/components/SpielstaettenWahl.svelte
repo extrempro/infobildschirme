@@ -230,7 +230,7 @@
       <button type="button" class="sg-btn sg-btn--ghost" onclick={() => dialog?.close()}>
         <Icon fuer="Abbrechen" />Abbrechen
       </button>
-      <button type="button" class="sg-btn sg-btn--primary" onclick={uebernehmen}>
+      <button type="button" class="sg-btn sg-btn--confirm" onclick={uebernehmen}>
         <Icon fuer="Übernehmen" />Übernehmen
       </button>
     </div>

@@ -87,7 +87,7 @@
             abgeschaltet.{:else}Leer lassen und speichern schaltet den Abruf ab.{/if}
         </span>{/if}
     </div>
-    <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" /> Speichern</button>
+    <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" /> Speichern</button>
   </form>
 </section>
 
@@ -330,7 +330,7 @@
           </tbody>
         </table>
       </div>
-      <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" />Speichern</button>
+      <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" />Speichern</button>
     </form>
   {/if}
 </section>

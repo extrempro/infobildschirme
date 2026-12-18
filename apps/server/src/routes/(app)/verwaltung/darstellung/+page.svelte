@@ -121,7 +121,7 @@
     <span class="sg-meta stand" data-testid="darstellung-stand">
       {geaendert ? 'Ungespeicherte Änderungen' : 'Alles gespeichert'}
     </span>
-    <button class="sg-btn sg-btn--primary" form="darstellung">
+    <button class="sg-btn sg-btn--confirm" form="darstellung">
       <Icon fuer="Speichern" />Speichern
     </button>
   </div>
@@ -656,6 +656,15 @@
     min-height: 7rem;
     box-shadow: none;
     border: 2px dashed var(--line-control);
+  }
+  /* The dashed tile is the frame; the button inside fills it without one of its own. */
+  .kachel--neu .sg-btn {
+    width: 100%;
+    min-height: 7rem;
+    justify-content: center;
+    background: transparent;
+    border-color: transparent;
+    color: var(--accent);
   }
   .muster {
     display: block;

@@ -267,7 +267,11 @@
     </fieldset>
 
     <div class="knoepfe">
-      <button class="sg-btn sg-btn--primary"><Icon fuer={knopf} />{knopf}</button>
+      <button
+        class={`sg-btn ${knopf.startsWith('Speichern') ? 'sg-btn--confirm' : 'sg-btn--primary'}`}
+      >
+        <Icon fuer={knopf} />{knopf}
+      </button>
       <a class="sg-btn sg-btn--ghost" href={abbrechen} data-verwerfen>
         <Icon fuer="Abbrechen" />Abbrechen
       </a>

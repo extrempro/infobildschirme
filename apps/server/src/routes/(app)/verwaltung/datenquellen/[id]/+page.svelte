@@ -137,7 +137,7 @@
       </div>
       <form method="POST" action="?/speichern" class="formular" use:enhance={behalten} novalidate>
         <Formular {werte} {feld} {fehler} />
-        <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" />Speichern</button>
+        <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" />Speichern</button>
       </form>
     </section>
     <section class="karte" aria-labelledby="genutzt-titel">

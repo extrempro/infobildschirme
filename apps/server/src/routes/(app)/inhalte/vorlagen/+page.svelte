@@ -377,7 +377,7 @@
                 {#each data.playlists as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
               </select>
             </div>
-            <button class="sg-btn sg-btn--primary">
+            <button class="sg-btn sg-btn--confirm">
               <Icon fuer={data.art === 'fokus' ? `„$“ übernehmen` : 'Übernehmen'} />{data.art ===
               'fokus'
                 ? `„${data.blatt?.titel}“ übernehmen`

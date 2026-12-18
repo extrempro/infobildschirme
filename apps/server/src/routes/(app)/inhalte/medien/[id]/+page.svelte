@@ -502,7 +502,7 @@
             </span>{/if}
         </div>
         <div>
-          <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" />Speichern</button>
+          <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" />Speichern</button>
         </div>
       </form>
     </section>

@@ -12,7 +12,9 @@
 </div>
 
 <style>
+  /* Same distance to what follows as a card (12/2026). */
   .leer {
+    margin-bottom: var(--space-4);
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-3);

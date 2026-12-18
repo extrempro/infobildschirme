@@ -184,7 +184,7 @@
               Ein neues Kürzel ändert Links und Exporte; Bildschirme und Rechte bleiben.
             </span>{/if}
         </div>
-        <button class="sg-btn sg-btn--primary"><Icon fuer="Speichern" />Speichern</button>
+        <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" />Speichern</button>
       </form>
     </section>
 

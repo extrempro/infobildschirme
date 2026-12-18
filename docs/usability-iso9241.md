@@ -241,3 +241,10 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 ## 0.130.0 – Seitenleiste auch bei Bildschirme (17.12.2026, auf Wunsch)
 
 - **Erwartungskonformität:** Bildschirme hat für die IT jetzt dieselbe Seitenleiste wie Inhalte und Verwaltung (Liste, Bildschirmgruppen, Flotte; eine Gruppe ohne Überschrift). Preis: rund 220 px weniger Breite für Kacheln und Wand – bewusst in Kauf genommen. Die Redaktion hat nur „Liste“ und sieht weiter keine Leiste.
+
+## 0.132.0 – Elemente unterscheidbar (18.12.2026, nach Prüfung und Mockup)
+
+- **Selbstbeschreibungsfähigkeit:** Aktion, Link und Filter sehen verschieden aus: Knöpfe gerahmt oder gefüllt, „Mehr“-Links blau mit ›, Filter grau gefüllt. Bestätigen („Speichern“, „Übernehmen“) grün, Neues blau.
+- **Erwartungskonformität:** Status überall als Chip mit Wort; Hinweise zeigen ihre Art als Symbol.
+- **Wahrnehmbarkeit (ISO 9241-125):** Karten heben sich mit Rand und leichtem Schatten von der Seite ab; Rahmen sekundärer Knöpfe 3,7:1. Gemessen vorher: Karte zu Seite 1,10:1, Knopfrand 1,37:1.
+- **Offen:** Bestätigung mit echten Nutzerinnen und Nutzern im Pilot.

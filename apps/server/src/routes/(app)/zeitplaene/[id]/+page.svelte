@@ -316,7 +316,9 @@
             </div>
           {/if}
           <div class="aktionen">
-            <button class="sg-btn sg-btn--primary">
+            <button
+              class={`sg-btn ${data.panel.art === 'bearbeiten' ? 'sg-btn--confirm' : 'sg-btn--primary'}`}
+            >
               {#if data.panel.art === 'bearbeiten'}
                 <Icon name="save" />Speichern
               {:else}
