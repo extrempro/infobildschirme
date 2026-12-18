@@ -42,6 +42,7 @@ Diese Seite fasst zusammen, wie die Verwaltung und die Bildschirm-Vorlagen ausse
 - **Status** steht immer als Chip mit Wort, Fläche und Rand im Farbton (`*-line`).
 - **Hinweise** zeigen ihre Art als Symbol (i, ✓, !) und haben einen Rand.
 - **Seitenleiste** ist Navigation, keine Karte: sie liegt auf der Seite, der gewählte Punkt weiß und gerahmt.
+- **Linien:** `line-control` nur für Rahmen von Bedienelementen (3:1); feine Linien ohne Bedienbedeutung (Vorlagen auf den Bildschirmen, Diagramme, Muster) in `line-soft`, Trennlinien in Listen in `line`.
 
 ### Formulare und Rückmeldung
 

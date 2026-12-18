@@ -876,7 +876,7 @@
   .fokus-bild {
     flex: none;
     width: 52%;
-    background: linear-gradient(135deg, var(--line-control), var(--line-field));
+    background: linear-gradient(135deg, var(--line-soft), var(--line-field));
   }
   .geraet--hoch .fokus-bild {
     width: auto;

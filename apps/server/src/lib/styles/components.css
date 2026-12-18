@@ -226,6 +226,7 @@
 .sg-chip--plan {
   background: var(--accent-soft);
   color: var(--accent-strong);
+  border: 1px solid var(--accent-line);
 }
 .sg-chip--idle {
   background: var(--surface-subtle);
@@ -406,6 +407,8 @@ a.sg-stat__hint--warn {
   font: 600 14px/20px var(--font-sans);
 }
 .sg-toast .sg-btn--ghost {
+  background: transparent;
+  border-color: transparent;
   color: var(--ink-inverse);
   text-decoration: underline;
 }

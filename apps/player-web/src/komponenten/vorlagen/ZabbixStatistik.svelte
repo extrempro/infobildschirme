@@ -221,7 +221,7 @@
     vector-effect: non-scaling-stroke;
   }
   .linie .grund {
-    stroke: var(--line-control);
+    stroke: var(--line-soft);
     stroke-width: 1;
     vector-effect: non-scaling-stroke;
   }

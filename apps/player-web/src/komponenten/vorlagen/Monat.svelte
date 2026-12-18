@@ -282,7 +282,7 @@
     break-inside: avoid;
   }
   .zeile.tagbeginn {
-    border-top: calc(1 * var(--px)) solid var(--line-control);
+    border-top: calc(1 * var(--px)) solid var(--line-soft);
   }
   .monatskopf + .zeile {
     border-top: 0;
@@ -354,7 +354,7 @@
     gap: calc(40 * var(--px));
     min-height: calc(36 * var(--px));
     padding-top: calc(16 * var(--px));
-    border-top: calc(1 * var(--px)) solid var(--line-control);
+    border-top: calc(1 * var(--px)) solid var(--line-soft);
   }
   .seite {
     display: flex;

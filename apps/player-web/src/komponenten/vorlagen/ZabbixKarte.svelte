@@ -229,7 +229,7 @@
     border-style: dashed;
   }
   .knoten--unbekannt {
-    --farbe: var(--line-control);
+    --farbe: var(--line-soft);
   }
   .grad-5 {
     --farbe: var(--danger);

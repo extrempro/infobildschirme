@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.132.1] – 2026-12-18
+
+### Behoben
+
+- **Hinweis „Neue Version“:** Der Knopf „Neu laden“ war seit 0.132.0 weiß auf weiß; er steht wieder hell auf dem dunklen Hinweis.
+- **Bildschirm-Vorlagen:** Trennlinien in Listen, Monatsspielplan und Zabbix-Folien sind wieder fein (seit 0.132.0 waren sie mit dem dunkleren Knopfrand gezeichnet). Neuer Token `line-soft` für Linien ohne Bedienbedeutung, auch für die Muster in den Zeitbalken.
+- **Auswahl-Pillen** (z. B. Ausrichtung) sehen aus wie die Filter-Pillen: grau gefüllt ohne Rahmen. Der Chip „Geplant“ hat wie die anderen einen Rand.
+
+### Betrieb
+
+- Server und Player-Oberfläche (Vorlagen); keine Schritte von Hand.
+
 ## [0.132.0] – 2026-12-18
 
 ### Geändert

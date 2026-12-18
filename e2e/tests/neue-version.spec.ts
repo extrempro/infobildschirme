@@ -18,6 +18,11 @@ test('Hinweis zum Neuladen nach einem neuen Release', async ({ page }) => {
   await page.clock.runFor(61_000);
   await expect(hinweis).toContainText('Eine neue Version ist eingespielt.');
   await expect(hinweis.getByRole('button', { name: 'Neu laden' })).toBeVisible();
+  // light on the dark notice, no white button (axe missed white on white in 0.132.0)
+  const neuLaden = hinweis.getByRole('button', { name: 'Neu laden' });
+  await expect(neuLaden).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(neuLaden).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await hinweis.screenshot({ path: test.info().outputPath('hinweis.png') });
   await expectNoSeriousA11yViolations(page);
   await hinweis.getByRole('button', { name: 'Hinweis schließen' }).click();
   await expect(hinweis).toHaveCount(0);
