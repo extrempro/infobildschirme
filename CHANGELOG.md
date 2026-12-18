@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.131.2] – 2026-12-18
+
+### Behoben
+
+- **Übersicht:** Der Link „Datensicherung“ in der Karte „System“ führte auf „Seite nicht gefunden“; er öffnet jetzt die Datensicherung. Ein neuer Test prüft jedes feste Link-Ziel in Seiten, Menü und Handbuch gegen die vorhandenen Seiten.
+
+### Betrieb
+
+- Nur der Server; keine Schritte von Hand.
+
 ## [0.131.1] – 2026-12-17
 
 ### Geändert

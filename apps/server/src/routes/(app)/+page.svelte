@@ -454,7 +454,7 @@
                         : 'Keine'}
                 </span>
                 <p>
-                  <a class="sg-link--objekt" href="/verwaltung/sicherung">Datensicherung</a>
+                  <a class="sg-link--objekt" href="/verwaltung/datensicherung">Datensicherung</a>
                   <small>
                     {s.sicherung ? datumZeit(s.sicherung.zeit) : 'noch keine Sicherung'}
                   </small>
