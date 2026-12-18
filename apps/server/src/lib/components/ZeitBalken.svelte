@@ -95,7 +95,7 @@
   .ebene-abschaltzeit {
     background: repeating-linear-gradient(
       135deg,
-      var(--line-control) 0 4px,
+      var(--line-soft) 0 4px,
       var(--surface-subtle) 4px 8px
     );
     color: var(--ink-secondary);

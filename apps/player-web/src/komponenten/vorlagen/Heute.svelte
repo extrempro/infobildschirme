@@ -113,7 +113,7 @@
   }
   .liste td {
     padding: calc(14 * var(--px)) calc(24 * var(--px)) calc(14 * var(--px)) 0;
-    border-bottom: calc(2 * var(--px)) solid var(--line-control);
+    border-bottom: calc(2 * var(--px)) solid var(--line-soft);
     vertical-align: baseline;
   }
   .zeit {

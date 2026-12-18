@@ -56,8 +56,8 @@
     min-height: var(--size-touch);
     padding: 0 var(--space-4);
     border-radius: var(--radius-pill);
-    border: 1px solid var(--line-control);
-    background: var(--surface-card);
+    border: 1px solid transparent;
+    background: var(--surface-pill);
     color: var(--ink-secondary);
     font-weight: 500;
     cursor: pointer;

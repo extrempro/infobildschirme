@@ -163,7 +163,7 @@
     font-size: max(calc(30 * var(--px)), min(calc(36 * var(--px)), 4.4cqw));
   }
   .kachel.null {
-    border-top-color: var(--line-control);
+    border-top-color: var(--line-soft);
     color: var(--ink-muted);
   }
   .grad-5 {
