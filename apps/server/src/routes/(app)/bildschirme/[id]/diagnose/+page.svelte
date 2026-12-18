@@ -1081,7 +1081,6 @@
   .anzahl {
     font-variant-numeric: tabular-nums;
     color: inherit;
-    opacity: 0.8;
   }
   .zahl {
     white-space: nowrap;

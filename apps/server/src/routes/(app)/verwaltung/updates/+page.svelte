@@ -1144,8 +1144,8 @@
     border-color: var(--ink);
     color: var(--ink-inverse);
   }
+  /* No fading: on the grey filter pill it must keep 4,5:1 (0.132.0). */
   .anzahl {
-    opacity: 0.75;
     font-variant-numeric: tabular-nums;
   }
   .auswahl input {
