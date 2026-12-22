@@ -167,6 +167,7 @@ Ein **Uplink** ist ein Port, dessen Beschreibung in Zabbix mit „Uplink“ begi
 
 ## Gut zu wissen
 
+- Unten rechts füllt sich ein Kreis bis zur nächsten Folie (wie der Seitenkreis im Monatsspielplan). Läuft in der Playlist nur diese eine Folie, gibt es keinen Kreis.
 - Sind die Zahlen älter als 5 Minuten, steht darüber, woran es liegt: „Zahlen von … Uhr – keine neuen Daten vom Server.“, wenn der Bildschirm den Server nicht erreicht (dann hilft die IT mit der Geräte-Info), oder „Zahlen von … Uhr – Zabbix ist gerade nicht erreichbar.“, wenn der Server antwortet, von Zabbix aber nichts Neues bekommt. Der Bildschirm zeigt weiter den letzten Stand, auch nach einem Neustart ohne Netz.
 - Gab es noch nie Zahlen, steht dort „Noch keine Zahlen von Zabbix.“
 - Die Vorschau der Playlist zeigt die echten Zahlen der Datenquelle.

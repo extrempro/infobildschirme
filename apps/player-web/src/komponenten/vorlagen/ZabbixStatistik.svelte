@@ -83,6 +83,8 @@
     flex-direction: column;
     gap: max(2cqh, calc(20 * var(--px)));
     padding: 5cqh 5cqw;
+    /* no summary line at the bottom: room for the ring to the next slide (0.133.8) */
+    padding-bottom: calc(5cqh + var(--restzeit-platz, 0px));
     overflow: hidden;
     background: var(--screen-ground);
     color: var(--screen-ink);

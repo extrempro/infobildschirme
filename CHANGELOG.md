@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.133.8] – 2026-12-22
+
+### Neu
+
+- **Zabbix-Folien:** Unten rechts füllt sich ein Kreis bis zur nächsten Folie, wie der Seitenkreis im Monatsspielplan. Er zeigt die tatsächliche Restzeit, auch im gemeinsamen Takt mehrerer Bildschirme; läuft nur eine Folie, gibt es keinen.
+
+### Betrieb
+
+- Player aktualisieren (Oberfläche); der Server braucht nichts.
+
 ## [0.133.7] – 2026-12-22
 
 ### Behoben

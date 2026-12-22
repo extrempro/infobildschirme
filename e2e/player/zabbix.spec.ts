@@ -77,6 +77,33 @@ test.describe('Zabbix-Übersicht', () => {
     ausrichtung = info.project.name as Ausrichtung;
   });
 
+  test('Ring bis zur nächsten Folie unten rechts, nur wenn gewechselt wird (0.133.8)', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    // a single slide stays: no ring
+    await starten(page, z, ausrichtung, () => live(um('09:59')));
+    await expect(page.getByTestId('zabbix')).toBeVisible();
+    await expect(page.getByTestId('folien-uhr')).toHaveCount(0);
+    // two slides: the ring counts down to the change
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [folie, { ...folie, id: '00000000-0000-4000-8000-000000000962' }];
+    z.manifest = m;
+    await page.reload();
+    const ring = page.getByTestId('folien-uhr');
+    await expect(ring).toBeVisible();
+    // bottom right, inside the safety margin of 5 %
+    const v = page.viewportSize()!;
+    const b = (await ring.boundingBox())!;
+    expect(b.x + b.width).toBeLessThanOrEqual(v.width * 0.95 + 1);
+    expect(b.y + b.height).toBeLessThanOrEqual(v.height * 0.95 + 1);
+    expect(b.x).toBeGreaterThan(v.width * 0.8);
+    expect(b.y).toBeGreaterThan(v.height * 0.8);
+    await expect(ring.locator('.lauf')).toHaveCSS('animation-duration', '20s');
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/zabbix-ring-${ausrichtung}.png` });
+  });
+
   test('Schweregrade als Zahl und Wort, Hosts, Probleme mit Dauer, Stand', async ({ page }) => {
     const z = await agent(page, ausrichtung);
     await starten(page, z, ausrichtung, () => live(um('09:59')));
