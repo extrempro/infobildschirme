@@ -1171,3 +1171,11 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 
 - **Bildschirmfoto:** `grim` aus Debian 13 ist ohne JPEG gebaut („jpeg support disabled“); jedes Foto und damit die Bildprüfung scheiterten. Der Dienst schreibt PNG mit schwacher Kompression (`-l 1`, wenig Rechenzeit auf dem Player), der Agent wandelt es mit der Go-Standardbibliothek in JPEG (Qualität 80) um. Gespeichert und hochgeladen wird weiter JPEG; Server, Datenbank und Bildprüfung bleiben unverändert. Ein JPEG nimmt der Agent weiter unverändert an. Verworfen: ImageMagick oder ein eigenes grim im Image (mehr Pakete, mehr Angriffsfläche).
 - **Verschlüsselung der Datenpartition:** `cryptsetup reencrypt --encrypt` legt eine temporäre Kopfdatei im aktuellen Ordner an. Beim Start ist das `/` (schreibgeschützt), daher scheiterte das Verschlüsseln bei jedem Start und hielt den Start rund zwei Minuten auf. `infobildschirme-daten` wechselt vor allem anderen in seinen Arbeitsordner unter `/run` (tmpfs, nur root). Der Test in `os-image/test.sh` ruft das Skript aus einem anderen Ordner auf und schlägt fehl, wenn cryptsetup nicht im Arbeitsordner läuft.
+
+## 0.133.2 – WLAN im Dauerbetrieb
+
+- **Anlass:** Ein Player im Dauerbetrieb über WLAN wechselte innerhalb einer Stunde mehrfach den Access Point und verlor dabei jedes Mal seine Adresse („DHCP lease lost“); dazu kamen Abbrüche mit Grund 4 (`from_ap: false`, also vom Gerät selbst, auch bei gutem Signal).
+- **Adresse beim Wechsel behalten:** `IgnoreCarrierLoss=3s` in `30-wlan.network`. Ohne die Zeile folgt networkd `ConfigureWithoutCarrier=no` und verwirft Adresse und Routen beim kurzen Trägerverlust während des Wechsels. 3 s decken den Wechsel ab; ist das WLAN länger weg, wird wie bisher neu konfiguriert.
+- **Kein Stromsparen:** `[DriverQuirks] PowerSaveDisable=*` in iwd, für alle Treiber. Player hängen am Netzteil; im Stromsparbetrieb verpassen manche Karten und USB-Sticks Beacons und trennen. Für alle statt für einen Treiber, weil verschiedene Karten im Einsatz sind.
+- **Nicht geändert:** die Schwellen für den Wechsel (Vorgabe −70 bzw. −76 dBm). Die beobachteten Wechsel gingen zum stärkeren Access Point; das Hin und Her war Folge der Abbrüche.
+- **Spec:** WLAN ist nicht mehr nur Notlösung, sondern wo kein Kabel liegt auch im Dauerbetrieb zulässig; Kabel bleibt erste Wahl und hat Vorrang.

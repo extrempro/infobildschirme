@@ -114,6 +114,9 @@ test ! -e "$extra/etc/systemd/system-preset/41-infobildschirme-wlan.preset" || f
 enthaelt "$extra/etc/systemd/network/30-wlan.network" "RouteMetric=600"
 enthaelt "$extra/etc/systemd/network/20-lan.network" "RouteMetric=100"
 enthaelt "$extra/etc/iwd/main.conf" "EnableNetworkConfiguration=false"
+# Dauerbetrieb im WLAN: kein Stromsparen, Adresse bleibt beim Wechsel des Access Points (0.133.2)
+enthaelt "$extra/etc/iwd/main.conf" "PowerSaveDisable=*"
+enthaelt "$extra/etc/systemd/network/30-wlan.network" "IgnoreCarrierLoss=3s"
 enthaelt "$extra/etc/systemd/system/iwd.service.d/infobildschirme-var.conf" "RequiresMountsFor=/var/lib/iwd"
 enthaelt "$quelle/mkosi.conf" "cfg80211.ieee80211_regdom=DE"
 enthaelt "$extra/etc/systemd/system/infobildschirme-agent.service" "EnvironmentFile=-/etc/infobildschirme/vpn.env"

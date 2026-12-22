@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.133.2] – 2026-12-22
+
+### Behoben
+
+- **WLAN im Dauerbetrieb:** Beim Wechsel des Access Points verlor der Player jedes Mal seine Adresse und fragte neu per DHCP; VPN und Downloads rissen ab. Er behält Adresse und Routen jetzt bei kurzen Unterbrechungen bis 3 s.
+- **WLAN-Abbrüche bei gutem Signal:** Das Funkmodul spart keinen Strom mehr. Im Stromsparbetrieb verlieren manche Karten und USB-Sticks den Access Point und trennen die Verbindung.
+
+### Betrieb
+
+- Neues Update-Paket bzw. Image für die Player einspielen. Wirkt nur bei Playern, die über WLAN verbunden sind.
+- Prüfen nach einer Stunde: `journalctl -u iwd --since -1h | grep -c "reason: 4"` zählt Abbrüche vom Gerät; „DHCP lease lost“ sollte beim Wechsel nicht mehr erscheinen. Bleiben Abbrüche bei gutem Signal, die Hardware tauschen (siehe `os-image/README.md`, „WLAN“).
+
 ## [0.133.1] – 2026-12-22
 
 ### Behoben
