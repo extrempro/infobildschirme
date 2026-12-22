@@ -21,7 +21,7 @@ Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kios
 | Konten | `infobildschirme-agent` und `kiosk` getrennt – der Browser kann die Schlüssel nicht lesen. Der Agent darf per polkit nur neu starten, den Kiosk-Dienst neu starten, das Update einspielen lassen und ein Bildschirmfoto aufnehmen lassen (`infobildschirme-screenshot.service` läuft als `kiosk` ohne Netz, schreibt nach `/run/infobildschirme-bild`). Für die Logs in der Diagnose ist er in der Gruppe `systemd-journal` (schickt nur eine feste Auswahl). Die Gruppe `it-admin` (Wartung per SSH) darf per `sudo` ohne Passwort alles als root; jeder Aufruf steht im Journal |
 | Startbild | Plymouth mit eigenem Thema (`/usr/share/plymouth/themes/infobildschirme`): weißer Grund, Logo aus `lokal/` (beim Bau als PNG), Statuszeile über `infobildschirme-startstatus`. Bleibt stehen, bis der Kiosk zeichnet; danach zeigt die Oberfläche denselben Startbildschirm (weiß, Logo, „Anzeige startet …“), bis der Agent antwortet. Kurz schwarz bleibt nur der Moment zwischen Start von `cage` und erstem Bild von Chromium; bei einem Startfehler mit „Startfehler – bitte IT informieren“ |
 | Rechnername | `player-` und die letzten vier Hex-Stellen der MAC der ersten kabelgebundenen Netzwerkkarte, z. B. `player-1f3e` (`infobildschirme-hostname.service`, bei jedem Start vor dem Netz); ohne Netzwerkkarte `player`. DHCP setzt keinen Namen |
-| WLAN | optional, nur zum Testen bzw. als Notlösung (siehe „WLAN“): `iwd` mit WPA2-PSK, DHCP über systemd-networkd; Kabel hat Vorrang (Routen-Metrik 100 statt 600) |
+| WLAN | optional, wo kein Kabel liegt, auch im Dauerbetrieb (siehe „WLAN“): `iwd` mit WPA2-PSK, DHCP über systemd-networkd; Kabel hat Vorrang (Routen-Metrik 100 statt 600) |
 | Netz | DHCP am LAN, DNS über systemd-resolved (`/etc/resolv.conf` → Stub, fest im Image); eingehend nur SSH aus dem VPN-Netz (`/etc/nftables.conf`, Platzhalter `10.0.0.0/24`) oder über die Schnittstelle eines VPN-Clients auf dem Player (optional, siehe „VPN-Client“), nur mit Schlüssel, nur Gruppe `it-admin` |
 | Zeit | `systemd-timesyncd`; Zeitzone `Europe/Berlin` (Zeitplan und Zertifikatsprüfung brauchen die richtige Uhrzeit) |
 
@@ -96,7 +96,7 @@ Hinweis: Die Geräte melden sich mit ihrem Rechnernamen an (`player-` und vier S
 
 ### WLAN (optional)
 
-Nur zum Testen oder als Notlösung, wo kein Kabel liegt. In `os-image/lokal/bau.conf`:
+Kabel ist die erste Wahl; WLAN geht auch im Dauerbetrieb, wo kein Kabel liegt. In `os-image/lokal/bau.conf`:
 
 ```sh
 WLAN_SSID="Test A"
@@ -112,6 +112,8 @@ WLAN_PASSWORT="geheim-und-lang"
 Der Bau legt nicht das Passwort ins Image, sondern den daraus abgeleiteten Schlüssel (PSK, `/var/lib/iwd/<SSID>.psk`, bei Sonderzeichen in der SSID `=<SSID in hex>.psk` – so sucht ihn `iwd`; nur root lesbar). Mit dem Schlüssel kommt man trotzdem ins WLAN – das Image also wie beim VPN-Schlüssel behandeln. Empfehlung: ein eigenes WLAN bzw. VLAN nur für Player, das nur Gateway, Verwaltung, DNS und NTP erreicht.
 
 Firmware für gängige WLAN-Chips liegt im Image (Intel, Realtek, MediaTek/Ralink – z. B. USB-Sticks mit `mt76x0u`). Ob ein Stick erkannt wird: `journalctl -k -b | grep -iE "firmware|mt76|rtw|iwl"`; „failed to load …“ heißt, die Firmware-Datei fehlt im Image.
+
+Für den Dauerbetrieb (ab 0.133.2): Das Funkmodul spart keinen Strom (`PowerSaveDisable=*` in `/etc/iwd/main.conf`) – im Stromsparbetrieb verlieren manche Karten und Sticks die Beacons des Access Points und trennen die Verbindung. Beim Wechsel des Access Points behält der Player Adresse und Routen (`IgnoreCarrierLoss=3s`), VPN und Downloads laufen weiter. Prüfen nach einer Stunde Betrieb: `journalctl -u iwd --since -1h | grep -c "reason: 4"` zählt Abbrüche, die vom Gerät selbst ausgehen (keine Beacons mehr), „DHCP lease lost“ sollte beim Wechsel nicht mehr im Journal stehen. Bleiben Abbrüche bei gutem Signal, liegt es meist an der Hardware: eingebaute Karte statt USB-Stick, den Stick mit USB-Verlängerung weg vom Metallgehäuse oder einen Stick mit externer Antenne nehmen.
 
 Kabel und WLAN dürfen gleichzeitig verbunden sein; Verkehr geht dann übers Kabel. Die Funk-Region ist fest Deutschland (`cfg80211.ieee80211_regdom=DE`). Die Geräte-Info zeigt im Schritt „Netzwerk“ Name und Signalstärke (z. B. „WLAN „Test A“ verbunden · -62 dBm“; besser als -67 dBm ist gut, schlechter als -75 dBm wackelig). Der Rechnername kommt weiter von der kabelgebundenen Karte; ein Gerät ohne Kabelkarte heißt `player`.
 
@@ -273,10 +275,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.133.1 --installer
+os-image/build-im-container.sh 0.133.2 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.133.1.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.133.2.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
