@@ -14,6 +14,7 @@ import {
   standorteBauen,
   standorteHolenAlle,
   ausfallStunden,
+  bitRunden,
   schnittstelleFuer,
   stundenRaster,
   WOCHE_STUNDEN,
@@ -664,7 +665,7 @@ describe('Verlauf (0.125.0)', () => {
                   { itemid: '501', clock: String(ab + 3600), value_avg: '1.5' },
                   { itemid: '501', clock: String(ab24), value_avg: '1' },
                   { itemid: '601', clock: String(ab), value_avg: '2000000' },
-                  { itemid: '601', clock: String(ab24), value_avg: '3000000' },
+                  { itemid: '601', clock: String(ab24), value_avg: '3012345.8333333' },
                 ]
               : [{ itemid: '501', clock: String(aktuell + 10), value: '2' }];
       return { status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: a.id, result }) };
@@ -687,12 +688,14 @@ describe('Verlauf (0.125.0)', () => {
         name: 'zu-standort-b',
         ein: 4e6,
         aus: 1e6,
-        verlaufEin: [3e6, ...Array(22).fill(null), 4e6],
+        verlaufEin: [3010000, ...Array(22).fill(null), 4e6],
         verlaufAus: [...Array(23).fill(null), 1e6],
-        wocheEin: [2e6, ...Array(143).fill(null), 3e6, ...Array(22).fill(null), 4e6],
+        wocheEin: [2e6, ...Array(143).fill(null), 3010000, ...Array(22).fill(null), 4e6],
         wocheAus: [...Array(167).fill(null), 1e6],
       },
     ]);
+    // the average with many decimals arrives rounded (0.133.5): `3012345.8333333` → 3010000
+    expect(s.schnittstellen![0]!.verlaufEin[0]).toBe(3010000);
     // interfaces only of the firewalls with tunnels
     expect(
       gesehen.find((g) => g.methode === 'item.get' && g.params.hostids)?.params.hostids,
@@ -859,5 +862,18 @@ describe('Netzwerk (0.127.0)', () => {
       geraete: 0,
       standorte: [],
     });
+  });
+});
+
+describe('bitRunden', () => {
+  it('rundet auf drei Stellen und ganze bit/s (0.133.5)', () => {
+    expect(bitRunden(null)).toBeNull();
+    expect(bitRunden(Number.NaN)).toBeNull();
+    expect(bitRunden(-5)).toBe(0);
+    expect(bitRunden(999.6)).toBe(1000);
+    expect(bitRunden(123.4)).toBe(123);
+    expect(bitRunden(12345678.8333333)).toBe(12300000);
+    expect(bitRunden(1.2349e9)).toBe(1230000000);
+    expect(JSON.stringify(bitRunden(98765432.123456))).toBe('98800000');
   });
 });

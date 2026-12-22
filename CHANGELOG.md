@@ -4,6 +4,22 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.133.5] – 2026-12-22
+
+### Behoben
+
+- **Zabbix-Folien mit alten Zahlen:** Seit 0.133.0 wurden die Live-Daten mit den 7-Tage-Verläufen der Standort-Folien so groß, dass Player sie verwarfen und alte Zahlen zeigten. Die Verkehrswerte sind jetzt gerundet, und Player nehmen bis 2 MiB statt 256 KiB. Das Gateway warnt im Log, bevor ein Player an die Grenze kommt.
+
+### Geändert
+
+- Alte Zahlen auf Zabbix-Folien nennen die Ursache: „keine neuen Daten vom Server“ (Bildschirm erreicht den Server nicht) oder wie bisher „Zabbix ist gerade nicht erreichbar“.
+- Das Abruf-Protokoll einer Datenquelle zeigt die Dauer jedes Abrufs.
+
+### Betrieb
+
+- Server zuerst aktualisieren – die gerundeten Werte helfen sofort auch älteren Playern. Danach die Player (höhere Grenze, neuer Hinweis).
+- Im Log des Gateways auf „Live-Daten für Player … KiB“ achten.
+
 ## [0.133.4] – 2026-12-22
 
 ### Behoben

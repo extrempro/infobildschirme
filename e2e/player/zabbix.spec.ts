@@ -123,8 +123,18 @@ test.describe('Zabbix-Übersicht', () => {
     await page.clock.runFor(31_000);
     await expect(page.getByTestId('zabbix-ruhig')).toHaveText('Keine offenen Probleme.');
     await expect(page.getByTestId('zabbix-stand')).toHaveText('Stand 10:00 Uhr');
-    // the agent keeps the last answer; without new ones the figures grow old
+    // the agent keeps the last answer; without new ones from the server the figures grow old
+    // – the notice names the server, not Zabbix (0.133.5)
     await page.clock.runFor(6 * 60_000);
+    await expect(page.getByTestId('zabbix-hinweis')).toHaveText(
+      'Zahlen von 10:00 Uhr – keine neuen Daten vom Server.',
+    );
+    // new live data from the server, but its Zabbix figures are still old: then it is Zabbix
+    d = live(um('10:00'), [0, 0, 0, 0, 0, 0]);
+    d.quellen[QUELLE]!.stand!.top = [];
+    // the page clock stands at about 10:06:30
+    d.abgerufen_am = new Date(um('10:00').getTime() + 6.5 * 60_000).toISOString();
+    await page.clock.runFor(31_000);
     await expect(page.getByTestId('zabbix-hinweis')).toHaveText(
       'Zahlen von 10:00 Uhr – Zabbix ist gerade nicht erreichbar.',
     );

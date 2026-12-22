@@ -45,6 +45,13 @@ test.describe('Datenquellen', () => {
     await expect(stand).toContainText('Hosts überwacht');
     await expect(stand.getByRole('row', { name: /Hoch/ })).toContainText('1');
     await expect(page.getByRole('region', { name: 'Abruf-Protokoll' })).toContainText('OK');
+    // duration of the fetch (0.133.5)
+    await expect(
+      page
+        .getByRole('region', { name: 'Abruf-Protokoll' })
+        .getByRole('columnheader', { name: 'Dauer' }),
+    ).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Abruf-Protokoll' })).toContainText(/\d+,\d s/);
     await expectNoSeriousA11yViolations(page);
 
     // a missing secret: an own message, the last good state stays

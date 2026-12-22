@@ -37,6 +37,19 @@ const uhrzeit = (d: Date, zone: string) =>
     d,
   );
 
+/**
+ * Notice for figures older than 5 minutes (0.133.5). Two causes look the same on screen but need
+ * different help: the player gets no new live data from the server (offline, live data too big),
+ * or it does, but the server gets nothing new from Zabbix.
+ */
+export function altHinweis(stand: Date, live: Live | null, zone: string, jetzt: number): string {
+  const abgerufen = live?.abgerufen_am ? Date.parse(live.abgerufen_am) : Number.NaN;
+  if (!Number.isFinite(abgerufen) || jetzt - abgerufen > LIVE_ALT_MS) {
+    return `Zahlen von ${uhrzeit(stand, zone)} Uhr – keine neuen Daten vom Server.`;
+  }
+  return `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+}
+
 /** „seit 5 Min.“, „seit 3 Std. 10 Min.“, „seit 2 Tagen“. */
 export function dauerText(seit: string, jetzt: number): string {
   const min = Math.max(0, Math.floor((jetzt - Date.parse(seit)) / 60_000));
@@ -67,7 +80,7 @@ export function zabbixDaten(
   if (!s || !stand) {
     hinweis = 'Noch keine Zahlen von Zabbix.';
   } else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   if (!s) {
     return { titel, kacheln: null, hosts: null, probleme: [], weitere: 0, stand: null, hinweis };
@@ -226,7 +239,7 @@ export function statistikDaten(
   let hinweis: string | null = null;
   if (!stand) hinweis = 'Noch keine Zahlen von Zabbix.';
   else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   return {
     titel: folie.titel ?? q?.name ?? 'Zabbix',
@@ -308,7 +321,7 @@ export function karteDaten(
   let hinweis: string | null = null;
   if (!status || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
   else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   return {
     titel: folie.titel ?? q?.name ?? 'Zabbix',
@@ -505,7 +518,7 @@ export function wanDaten(
   if (!wan || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
   else if (wan.length === 0) hinweis = 'Zabbix meldet keine Firewall mit SD-WAN-Prüfungen.';
   else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   const teile =
     wan && wan.length > 0
@@ -641,7 +654,7 @@ export function firewallsDaten(
   if (!fws || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
   else if (fws.length === 0) hinweis = 'Zabbix meldet keine Firewall mit SNMP-Werten.';
   else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   const probleme = karten.filter((k) => k.zustand === 'problem').length;
   const asynchron = (fws ?? []).filter((f) => f.ha && f.ha.mitglieder > f.ha.synchron).length;
@@ -821,7 +834,7 @@ export function wlanDaten(
   if (!w || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
   else if (w.gesamt === 0) hinweis = 'Zabbix meldet keine Access Points.';
   else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   return {
     titel: folie.titel ?? 'WLAN',
@@ -961,7 +974,7 @@ export function gruppenDaten(
       ? 'Die gewählten Host-Gruppen gibt es in Zabbix nicht mehr oder sie haben keine überwachten Hosts.'
       : 'Zabbix meldet keine Host-Gruppen mit überwachten Hosts.';
   } else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   const probleme = zeilen.filter((z) => z.zustand === 'problem').length;
   const teile =
@@ -1024,7 +1037,7 @@ export function engpaesseDaten(
   else if (spalten.every((s) => s.zeilen.length === 0)) {
     hinweis = 'Zabbix meldet keine Werte aus den Vorlagen für Linux und Windows.';
   } else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   return {
     titel: folie.titel ?? 'Engpässe',
@@ -1168,7 +1181,7 @@ export function standorteDaten(
     hinweis =
       'Keinem Tunnel ist ein Standort zugeordnet. Prüfe die Zuordnung der Folie und das Host-Tag „standort“ der Firewalls.';
   } else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   const zahl = (z: VerbindungZustand) => zeilen.filter((x) => x.zustand === z).length;
   const teile =
@@ -1559,7 +1572,7 @@ export function netzDaten(
   let hinweis: string | null = null;
   if (n.geraete === 0) hinweis = 'Zabbix meldet keine Hosts in den gewählten Gruppen.';
   else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   return {
     titel,

@@ -1042,13 +1042,15 @@ async function verlaufErgaenzen(
     if (n) t.schnittstelle = n;
   }
   const stundenwerte = (i: NetzItem | undefined): (number | null)[] => {
+    // rounded: the hourly averages come with many decimals and made the live data too big
+    // for the players (0.133.5)
     const l: (number | null)[] = Array.from({ length: WOCHE_STUNDEN }, () => null);
     if (!i?.itemid) return l;
     for (const t of trendVon.get(i.itemid) ?? []) {
       const idx = Math.round((t.clock - ab) / 3600);
-      if (idx >= 0 && idx < WOCHE_STUNDEN - 1) l[idx] = Math.max(0, t.avg);
+      if (idx >= 0 && idx < WOCHE_STUNDEN - 1) l[idx] = bitRunden(Math.max(0, t.avg));
     }
-    l[WOCHE_STUNDEN - 1] = i.wert;
+    l[WOCHE_STUNDEN - 1] = bitRunden(i.wert);
     return l;
   };
   stand.wocheAb = new Date(ab * 1000).toISOString();
@@ -1066,14 +1068,24 @@ async function verlaufErgaenzen(
     return {
       firewall,
       name,
-      ein: ein?.wert ?? null,
-      aus: aus?.wert ?? null,
+      ein: bitRunden(ein?.wert ?? null),
+      aus: bitRunden(aus?.wert ?? null),
       verlaufEin: wocheEin.slice(-STUNDEN),
       verlaufAus: wocheAus.slice(-STUNDEN),
       wocheEin,
       wocheAus,
     };
   });
+}
+
+/**
+ * Traffic in bit/s for the slides: three significant digits are plenty for „12,3 Mbit/s“ and keep
+ * the live data small (0.133.5). Whole numbers, never negative.
+ */
+export function bitRunden(x: number | null): number | null {
+  if (x === null || !Number.isFinite(x)) return null;
+  const v = Math.max(0, x);
+  return v < 1000 ? Math.round(v) : Math.round(Number(v.toPrecision(3)));
 }
 
 // ---------- Netzwerk-Infrastruktur (0.127.0) ----------

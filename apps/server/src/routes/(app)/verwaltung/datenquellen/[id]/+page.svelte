@@ -5,7 +5,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import Pfad from '#lib/components/Pfad.svelte';
   import { behalten } from '#lib/behalten.ts';
-  import { datumZeit } from '#lib/format.ts';
+  import { abrufDauer, datumZeit } from '#lib/format.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import { enhance } from '$app/forms';
   import { afterNavigate, invalidateAll } from '$app/navigation';
@@ -109,7 +109,11 @@
         <table class="sg-table">
           <caption class="vh">Die letzten Abrufe</caption>
           <thead>
-            <tr><th scope="col">Zeit</th><th scope="col">Ergebnis</th></tr>
+            <tr>
+              <th scope="col">Zeit</th>
+              <th scope="col">Ergebnis</th>
+              <th scope="col">Dauer</th>
+            </tr>
           </thead>
           <tbody>
             {#each data.protokoll as p, i (i)}
@@ -120,6 +124,12 @@
                     {p.ergebnis === 'ok' ? 'OK' : 'Fehler'}
                   </span>
                   {#if p.meldung}<span class="sg-meta">{p.meldung}</span>{/if}
+                </td>
+                <td>
+                  {abrufDauer(p.dauer_ms)}
+                  {#if (p.dauer_ms ?? 0) >= 60_000}
+                    <span class="sg-meta block">länger als der Abruftakt von 1 Minute</span>
+                  {/if}
                 </td>
               </tr>
             {/each}
