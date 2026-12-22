@@ -180,9 +180,15 @@ if [ "$behalten" = ja ]; then
   # Ab 0.123.0 ist die Datenpartition verschlüsselt: Der TPM gibt den Schlüssel auch dem Stick
   # frei, weil er mit demselben Secure-Boot-Schlüssel signiert ist (PCR 7).
   if cryptsetup isLuks "$alt_quelle" 2> /dev/null; then
-    cryptsetup open --readonly --token-only "$alt_quelle" infobildschirme-alt 2> /dev/null || ende 1 "Die Daten des Players sind verschlüsselt und lassen sich mit diesem Stick nicht öffnen.
+    # Erst nur lesend. Wurde das Verschlüsseln unterbrochen, muss cryptsetup beim Öffnen den
+    # letzten Abschnitt reparieren – das geht nur schreibend. Der Datenträger wird danach ohnehin
+    # neu geschrieben (0.133.4).
+    if ! cryptsetup open --readonly --token-only "$alt_quelle" infobildschirme-alt 2> "$arbeit/fehler"; then
+      cryptsetup open --token-only "$alt_quelle" infobildschirme-alt 2> "$arbeit/fehler" || ende 1 "Die Daten des Players sind verschlüsselt und lassen sich mit diesem Stick nicht öffnen.
+Grund: $(tr '\n' ' ' < "$arbeit/fehler" | cut -c1-160)
 Ist Secure Boot an und der Stick mit demselben Schlüssel signiert? Nichts geschrieben.
 Zum Neueinrichten den Stick neu starten und 2 wählen."
+    fi
     alt_quelle="$dev/mapper/infobildschirme-alt"
   fi
   mount -o ro "$alt_quelle" "$arbeit/alt" || ende 1 "Die Daten des Players lassen sich nicht lesen. Nichts geschrieben.

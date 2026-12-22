@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.133.4] – 2026-12-22
+
+### Behoben
+
+- **Notfallmodus beim Verschlüsseln der Datenpartition:** Ab 0.133.1 verschlüsseln Player mit Secure Boot und TPM ihre Datenpartition beim ersten Start. systemd wartete dabei nur 90 s auf `/var` und ging dann in den Notfallmodus („Enter root password for system maintenance“); jeder weitere Start brach wieder ab. Jetzt wartet es, bis das Verschlüsseln fertig ist.
+- **Startbild beim Verschlüsseln:** Der Fortschritt wird nur noch bei neuer Prozentzahl gemeldet (vorher bei jeder Zeile von cryptsetup; das Startbild war dabei abgestürzt).
+- **Installations-Stick, „Gerät behalten“:** Eine Datenpartition, deren Verschlüsseln unterbrochen wurde, ließ sich nicht öffnen („Die Daten des Players sind verschlüsselt und lassen sich mit diesem Stick nicht öffnen.“). Der Stick öffnet sie jetzt; scheitert es trotzdem, nennt die Meldung den Grund.
+
+### Betrieb
+
+- **0.133.1 bis 0.133.3 nicht mehr an Player verteilen**, deren Datenpartition noch unverschlüsselt ist (Secure Boot an, TPM, eingerichtet mit 0.123.0 oder neuer): Freigaben dieser Versionen zurückziehen und 0.133.4 freigeben.
+- **Player im Notfallmodus:** Ein Update erreicht sie nicht (ohne `/var` läuft der Agent nicht). Stick mit 0.133.4 bauen, damit neu installieren und „Gerät behalten“ wählen; beim ersten Start verschlüsselt der Player fertig (einige Minuten, Startbild im Querformat, nicht ausschalten). Ohne Stick: so oft aus- und einschalten, bis das Verschlüsseln in einem Start fertig wird – jeder Start kommt rund 90 s weiter.
+
 ## [0.133.3] – 2026-12-22
 
 ### Behoben

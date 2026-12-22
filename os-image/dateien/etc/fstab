@@ -5,4 +5,7 @@
 # Maschinen-ID passt – die ist bei schreibgeschützter Wurzel nicht fest. x-systemd.growfs
 # vergrößert das Dateisystem, wenn die Partition beim Start gewachsen ist (systemd-repart,
 # /usr/lib/repart.d); bei LUKS vergrößert es auch die Verschlüsselung.
-/dev/mapper/infobildschirme-daten  /var  ext4  defaults,noatime,x-systemd.growfs,x-systemd.requires=infobildschirme-daten.service  0  2
+# x-systemd.device-timeout: Das Gerät gibt es erst, wenn infobildschirme-daten fertig ist – beim
+# Verschlüsseln an Ort und Stelle nach Minuten. Mit den üblichen 90 s gäbe systemd /var auf und
+# ginge in den Notfallmodus (0.133.4). So lang wie TimeoutStartSec des Dienstes.
+/dev/mapper/infobildschirme-daten  /var  ext4  defaults,noatime,x-systemd.growfs,x-systemd.requires=infobildschirme-daten.service,x-systemd.device-timeout=3h  0  2
