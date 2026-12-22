@@ -72,17 +72,37 @@ oeffnen_tpm() {
   cryptsetup open --type luks2 --token-only --allow-discards "$teil" "$name" 2> "$arbeit/fehler"
 }
 
-# Fortschritt von cryptsetup (--progress-json) als Prozent ans Startbild
+# Fortschritt von cryptsetup (--progress-json) mit Restzeit ans Startbild. Liest stdout und stderr
+# zusammen (die Hilfe sagt nicht, wohin cryptsetup schreibt); was kein Fortschritt ist, kommt in
+# $arbeit/fehler. Felder laut cryptsetup-reencrypt(8): device_bytes (bisher), device_size
+# (gesamt), eta_ms (Restzeit) – bis 0.133.5 las das Skript falsche Felder und zeigte nie eine
+# Zahl (0.133.6).
 fortschritt() {
-  # nur bei neuer Prozentzahl melden: cryptsetup schreibt viele Zeilen, plymouth soll nicht mit
-  # Meldungen überhäuft werden (0.133.4)
+  : > "$arbeit/fehler"
+  # nur bei neuem Text melden: cryptsetup schreibt alle halbe Sekunde eine Zeile, plymouth soll
+  # nicht mit Meldungen überhäuft werden (0.133.4)
   zuletzt=""
   while IFS= read -r zeile; do
-    b="$(printf '%s' "$zeile" | sed -n 's/.*"bytes":"\{0,1\}\([0-9]*\).*/\1/p')"
-    g="$(printf '%s' "$zeile" | sed -n 's/.*"device_bytes":"\{0,1\}\([0-9]*\).*/\1/p')"
-    if [ -n "$b" ] && [ -n "$g" ] && [ "$g" -gt 0 ] && [ "$((b * 100 / g))" != "$zuletzt" ]; then
-      zuletzt=$((b * 100 / g))
-      plymouth display-message --text="Daten werden verschlüsselt: $zuletzt % - bitte nicht ausschalten" > /dev/null 2>&1 || true
+    b="$(printf '%s' "$zeile" | sed -n 's/.*"device_bytes":"\{0,1\}\([0-9][0-9]*\).*/\1/p')"
+    g="$(printf '%s' "$zeile" | sed -n 's/.*"device_size":"\{0,1\}\([0-9][0-9]*\).*/\1/p')"
+    if [ -z "$b" ] || [ -z "$g" ]; then
+      printf '%s\n' "$zeile" >> "$arbeit/fehler"
+      continue
+    fi
+    [ "$g" -gt 0 ] || continue
+    e="$(printf '%s' "$zeile" | sed -n 's/.*"eta_ms":"\{0,1\}\([0-9][0-9]*\).*/\1/p')"
+    rest=""
+    if [ -n "$e" ] && [ "$b" -lt "$g" ]; then
+      if [ "$e" -lt 60000 ]; then
+        rest=" - noch unter 1 Min."
+      else
+        rest=" - noch etwa $(((e + 59999) / 60000)) Min."
+      fi
+    fi
+    text="Daten werden verschlüsselt: $((b * 100 / g)) %$rest - bitte nicht ausschalten"
+    if [ "$text" != "$zuletzt" ]; then
+      zuletzt="$text"
+      plymouth display-message --text="$text" > /dev/null 2>&1 || true
     fi
   done
 }
@@ -139,7 +159,7 @@ verschluesseln() {
   systemd-cryptenroll --unlock-key-file="$arbeit/schluessel" --tpm2-device=auto --tpm2-pcrs=7 \
     "$teil" > /dev/null 2> "$arbeit/fehler" || { log "TPM eintragen: $(cat "$arbeit/fehler")"; }
   cryptsetup reencrypt --resume-only --batch-mode --key-file "$arbeit/schluessel" \
-    --progress-json "$teil" 2> "$arbeit/fehler" | fortschritt
+    --progress-json "$teil" 2>&1 | fortschritt
   if ! cryptsetup open --test-passphrase --token-only "$teil" > /dev/null 2>&1; then
     # TPM-Bindung fehlt: mit dem Schlüssel aus dem Speicher öffnen und sie jetzt nachholen.
     systemd-cryptenroll --unlock-key-file="$arbeit/schluessel" --tpm2-device=auto --tpm2-pcrs=7 \
@@ -162,8 +182,8 @@ verschluesseln() {
 fortsetzen() {
   if cryptsetup luksDump "$teil" 2> /dev/null | grep -q 'online-reencrypt\|reencrypt'; then
     melden "Daten werden weiter verschlüsselt - bitte nicht ausschalten"
-    cryptsetup reencrypt --resume-only --batch-mode --token-only --progress-json "$teil" \
-      2> "$arbeit/fehler" | fortschritt
+    cryptsetup reencrypt --resume-only --batch-mode --token-only --progress-json "$teil" 2>&1 |
+      fortschritt
   fi
 }
 

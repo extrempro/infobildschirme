@@ -1042,7 +1042,13 @@ case "$1" in
     # beim Verschlüsseln an Ort und Stelle legt cryptsetup eine Kopfdatei im aktuellen Ordner an
     # (LUKS2-temp-….new); beim Start ist / schreibgeschützt – nur der Arbeitsordner ist beschreibbar
     case "$*" in *--encrypt*) [ "$(pwd)" = "$DZ/arbeit" ] || { echo "Cannot create temporary header file LUKS2-temp-test.new." >&2; exit 1; } ;; esac
-    case "$*" in *--init-only*) touch "$DZ/luks" ;; *--resume-only*) for b in 50 50 50 100; do echo "{\"device\":\"x\",\"bytes\":\"$b\",\"device_bytes\":\"100\"}"; done; rm -f "$DZ/reencrypt" ;; esac ;;
+    case "$*" in *--init-only*) touch "$DZ/luks" ;; *--resume-only*)
+      # Format laut cryptsetup-reencrypt(8); Fortschritt auf stdout und stderr, dazu eine Fehlerzeile
+      for z in "50 180000" "50 170000" "75 30000"; do set -- $z; echo "{\"device\":\"x\",\"device_bytes\":\"$1\",\"device_size\":\"100\",\"speed\":\"10\",\"eta_ms\":\"$2\",\"time_ms\":\"5\"}"; done
+      echo "{\"device\":\"x\",\"device_bytes\":\"100\",\"device_size\":\"100\",\"speed\":\"10\",\"eta_ms\":\"0\",\"time_ms\":\"9\"}" >&2
+      echo "Warnung aus cryptsetup" >&2
+      rm -f "$DZ/reencrypt" ;;
+    esac ;;
   open)
     case "$*" in *--token-only*) [ -e "$DZ/tpm-ok" ] || { echo "kein Token" >&2; exit 1; } ;; esac
     case "$*" in *--test-passphrase*) exit 0 ;; esac
@@ -1108,9 +1114,11 @@ enthaelt "$dz/aufrufe" "resize2fs $dz/teil 247808"
 enthaelt "$dz/aufrufe" "--reduce-device-size 32M --init-only"
 enthaelt "$dz/aufrufe" "--tpm2-pcrs=7 $dz/teil"
 enthaelt "$dz/aufrufe" "cryptenroll --wipe-slot=password $dz/teil"
-enthaelt "$dz/aufrufe" "Daten werden verschlüsselt: 50 %"
-[ "$(grep -c 'verschlüsselt: 50 %' "$dz/aufrufe")" = 1 ] || fehler "Fortschritt bei gleicher Prozentzahl mehrfach gemeldet"
-enthaelt "$dz/aufrufe" "Daten werden verschlüsselt: 100 %"
+# Fortschritt mit Restzeit, gleicher Text nur einmal, auch von stderr (0.133.6)
+enthaelt "$dz/aufrufe" "Daten werden verschlüsselt: 50 % - noch etwa 3 Min. - bitte nicht ausschalten"
+[ "$(grep -c 'verschlüsselt: 50 % - noch etwa 3 Min.' "$dz/aufrufe")" = 1 ] || fehler "Fortschritt bei gleichem Text mehrfach gemeldet"
+enthaelt "$dz/aufrufe" "Daten werden verschlüsselt: 75 % - noch unter 1 Min. - bitte nicht ausschalten"
+enthaelt "$dz/aufrufe" "Daten werden verschlüsselt: 100 % - bitte nicht ausschalten"
 [ "$(grep -n 'probe.img' "$dz/aufrufe" | head -1 | cut -d: -f1)" -lt "$(grep -n 'init-only' "$dz/aufrufe" | cut -d: -f1)" ] || fehler "TPM-Probe erst nach dem Verschlüsseln"
 [ ! -e "$dz/arbeit/schluessel" ] || fehler "Startschlüssel bleibt liegen"
 # TPM kann nicht binden: nichts anfassen, unverschlüsselt weiter.

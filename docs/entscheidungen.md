@@ -1198,3 +1198,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Grenze:** Agent 2 MiB. Das Gateway schreibt ab 192 KiB eine Warnung ins Log (je Player höchstens einmal je Stunde), mit der Grenze, die gerade überschritten wird.
 - **Hinweis nach Ursache:** Die Player-Oberfläche vergleicht `abgerufen_am` der Live-Daten mit der Uhr. Sind die Live-Daten selbst älter als 5 Minuten, heißt es „keine neuen Daten vom Server“ (offline, zu groß), sonst wie bisher „Zabbix ist gerade nicht erreichbar“.
 - **Abruf-Protokoll:** zeigt die Dauer jedes Abrufs; ab einer Minute mit Hinweis, weil dann Abrufe ausfallen.
+
+## 0.133.6 – Fortschritt beim Verschlüsseln mit Restzeit
+
+- Das Startbild zeigte beim Verschlüsseln nie eine Prozentzahl: Das Skript las aus `--progress-json` die Felder `bytes` und `device_bytes`; laut cryptsetup-reencrypt(8) heißen sie `device_bytes` (bisher) und `device_size` (gesamt). Der Test hatte dasselbe falsche Format nachgebaut. Jetzt prüft er das Beispiel aus der Hilfe.
+- Ausgewertet werden stdout und stderr zusammen, weil die Hilfe nicht sagt, wohin cryptsetup schreibt; was kein Fortschritt ist, landet in der Fehlerdatei.
+- Dazu die Restzeit aus `eta_ms` („noch etwa 4 Min.“, unter einer Minute „noch unter 1 Min.“). An plymouth geht nur ein geänderter Text.
+- Verworfen: Fortschritt aus der Ferne. Während des Verschlüsselns ist `/var` nicht eingehängt, Agent und VPN laufen nicht.
