@@ -1213,3 +1213,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - Gemessen werden Ränder, nicht der optische Eindruck (gleiche Farben nebeneinander fallen nicht auf); Rahmen nur aus Schatten zählen nicht.
 - **Abstände:** `lib/abstaende.test.ts` lässt für padding, margin und gap nur Tokens (auch über eigene Variablen und calc), 0 und auto zu; dazu Haarlinien von 1–2 px und Prozent für die Bildschirm-Vorschauen. Übrige Werte stehen mit Grund in einer Liste – vor allem aus den Design-Bausteinen übernommene Werte (Chip, Anmeldeseite), die dort zuerst geändert werden müssten.
 - **Erste Funde behoben:** Achse im Verlauf (Breite nach dem längsten Text, Werte ab 0 nicht mehr darunter), Playlist-Zeile (Fehlertext bricht um, Name mit Mindestbreite, Speicherleiste nennt ungültige Dauern), Tabellen mit Abstand zur folgenden Karte, Knöpfe in Update-Zeilen, Hinweis und Knopf in Bereiche, Laufband der Darstellungs-Vorschau mit Auslassungszeichen.
+
+## 0.133.8 – Kreis bis zur nächsten Folie auf Zabbix-Folien
+
+- **Abgestimmt:** Wie der Seitenkreis des Monatsspielplans bekommen Zabbix-Folien unten rechts einen Kreis, der sich bis zur nächsten Folie füllt – zweite bewusste Ausnahme von „keine Bewegung außer Folienwechsel“. Auf Monitoring-Wänden will man sehen, wie lange eine Ansicht noch steht.
+- Ein Baustein für beide (`FolienUhr.svelte`), gleiche Farben (Akzent auf heller Spur); auf Zabbix-Folien allein in der Ecke etwas größer (44 Design-Pixel).
+- Der Kreis zeigt die tatsächliche Zeit bis zum Wechsel: bei Bildschirmen im gemeinsamen Takt die Restzeit des Takts (er beginnt dann schon teilweise gefüllt). Läuft nur eine Folie (kein Wechsel), gibt es keinen Kreis.
+- Er steht innerhalb des Sicherheitsrands. Übersicht und Statistik haben unten keine Zusammenfassungszeile; sie halten unten Platz frei, solange der Kreis steht. Die übrigen Zabbix-Ansichten haben links unten ihre Zusammenfassung, rechts ist frei.

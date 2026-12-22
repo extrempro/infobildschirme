@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FolienUhr from '../FolienUhr.svelte';
   // Template „Monatsspielplan“ (spec 7.4, after the printed monthly programme): head with logo
   // and brand line, then the performances in columns (landscape 3, portrait 2) – month heading,
   // day, time and section, line above the title, title, subtitle, venue and introduction,
@@ -155,17 +156,7 @@
       <p class="seite" data-testid="monat-seitenzahl">
         <!-- Fills once per page (decision 12/2026: the only motion besides the change) -->
         {#key seite}
-          <svg class="uhr" viewBox="0 0 40 40" aria-hidden="true" data-testid="monat-uhr">
-            <circle class="spur" cx="20" cy="20" r="16" />
-            <circle
-              class="lauf"
-              cx="20"
-              cy="20"
-              r="16"
-              pathLength="100"
-              style:animation-duration={`${dauer_ms}ms`}
-            />
-          </svg>
+          <FolienUhr {dauer_ms} testid="monat-uhr" />
         {/key}
         {seite + 1} / {seiten!.length}
       </p>
@@ -364,30 +355,5 @@
     color: var(--ink-secondary);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-  }
-  .uhr {
-    width: calc(32 * var(--px));
-    height: calc(32 * var(--px));
-    transform: rotate(-90deg);
-  }
-  .uhr circle {
-    fill: none;
-    stroke-width: 6;
-  }
-  .spur {
-    stroke: var(--surface-subtle);
-  }
-  .lauf {
-    stroke: var(--screen-accent);
-    stroke-dasharray: 100;
-    stroke-dashoffset: 100;
-    animation-name: fuellen;
-    animation-timing-function: linear;
-    animation-fill-mode: forwards;
-  }
-  @keyframes fuellen {
-    to {
-      stroke-dashoffset: 0;
-    }
   }
 </style>

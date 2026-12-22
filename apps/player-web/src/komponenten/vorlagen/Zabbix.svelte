@@ -82,6 +82,8 @@
     gap: max(2.4cqh, calc(24 * var(--px)));
     /* safety margin 5 % (design rules) */
     padding: 5cqh 5cqw;
+    /* no summary line at the bottom: room for the ring to the next slide (0.133.8) */
+    padding-bottom: calc(5cqh + var(--restzeit-platz, 0px));
     overflow: hidden;
     background: var(--screen-ground);
     color: var(--screen-ink);

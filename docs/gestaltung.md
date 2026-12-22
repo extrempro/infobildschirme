@@ -65,7 +65,7 @@ Diese Seite fasst zusammen, wie die Verwaltung und die Bildschirm-Vorlagen ausse
 
 ## Bildschirm-Vorlagen
 
-- 1920 × 1080 bzw. 1080 × 1920, Sicherheitsrand 5 %, Mindestschrift nach Leseabstand (24/30/40 px), Titel abstufen statt kürzen, nie Text auf Bildern, keine Bewegung außer dem weichen Folienwechsel (400 ms).
+- 1920 × 1080 bzw. 1080 × 1920, Sicherheitsrand 5 %, Mindestschrift nach Leseabstand (24/30/40 px), Titel abstufen statt kürzen, nie Text auf Bildern, keine Bewegung außer dem weichen Folienwechsel (400 ms). Ausnahmen: der Seitenkreis des Monatsspielplans und der Kreis bis zur nächsten Folie unten rechts auf Zabbix-Folien (`FolienUhr.svelte`).
 - Größen relativ zum Bildschirm (`--px`, `cqw`/`cqh`), Farben aus den Bildschirm-Tokens (`--screen-ground`, `--screen-ink`, `--screen-accent`).
 - Nie ein schwarzer Bildschirm außer in der Abschaltzeit; fehlt etwas, kommt der Rückfall (Logo, Uhr, Datum).
 
