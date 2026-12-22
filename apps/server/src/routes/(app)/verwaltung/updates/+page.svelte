@@ -134,6 +134,23 @@
   );
   const updateDa = $derived(data.updates.some((u) => u.version === data.bau.version));
   const stickHinweis = $derived(page.url.searchParams.get('stick') === 'anmelden');
+  // The stick needs a login from the last 15 minutes. The page counts down and switches to
+  // „Neu anmelden zum Herunterladen“ a little early, so no click runs into a refusal (0.133.3).
+  let stickAbgelaufen = $state(false);
+  let stickBis = $state<Date | null>(null);
+  $effect(() => {
+    // 10 s early: a slightly fast or slow clock on this computer must not lead into a refusal
+    const bis = new Date(data.bau.frischBis).getTime() - 10_000;
+    const rest = bis - Date.now();
+    stickAbgelaufen = !data.bau.frisch || rest <= 0;
+    stickBis = stickAbgelaufen ? null : new Date(bis);
+    if (stickAbgelaufen) return;
+    const t = setTimeout(() => {
+      stickAbgelaufen = true;
+      stickBis = null;
+    }, rest);
+    return () => clearTimeout(t);
+  });
   $effect(() => {
     if (!bauOffen) return;
     const t = setInterval(() => void invalidateAll(), 5000);
@@ -653,7 +670,7 @@
     {/if}
     {#if bauFertig.length}
       <h3 class="bau-unter">Letzte Bauten</h3>
-      {#if stickHinweis && !data.bau.frisch}
+      {#if stickHinweis && stickAbgelaufen}
         <div class="sg-notice sg-notice--warn" role="status">
           <span>Zum Herunterladen des Sticks meldest du dich bitte neu an.</span>
         </div>
@@ -672,15 +689,19 @@
               </span>
             </div>
             {#if b.installerDatei && b.installerBis}
-              {#if data.bau.frisch}
+              {#if !stickAbgelaufen}
+                <!-- no `download` attribute: the server sends the file as an attachment anyway,
+                     and a refusal (redirect, error) must show as a page, not be saved as a file -->
                 <a
                   class="sg-btn sg-btn--secondary"
                   href={`/verwaltung/updates/bau/${b.id}/installer`}
-                  download
                   data-sveltekit-reload
                 >
                   <Icon fuer="Herunterladen" />Stick herunterladen ({gb(b.installerGroesse)})
                 </a>
+                {#if stickBis}<span class="sg-meta">
+                    mit dieser Anmeldung bis {uhrzeit(stickBis)}
+                  </span>{/if}
               {:else}
                 <form method="POST" action="/abmelden">
                   <input type="hidden" name="weiter" value="/verwaltung/updates#bau-titel" />
@@ -689,7 +710,7 @@
                   </button>
                 </form>
               {/if}
-              <span class="sg-meta">bis {datumZeit(b.installerBis)}</span>
+              <span class="sg-meta">Stick bis {datumZeit(b.installerBis)}</span>
             {/if}
             {#if b.status === 'fehler' && b.zeilen.length}
               <details>

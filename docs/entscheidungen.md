@@ -1179,3 +1179,8 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Kein Stromsparen:** `[DriverQuirks] PowerSaveDisable=*` in iwd, für alle Treiber. Player hängen am Netzteil; im Stromsparbetrieb verpassen manche Karten und USB-Sticks Beacons und trennen. Für alle statt für einen Treiber, weil verschiedene Karten im Einsatz sind.
 - **Nicht geändert:** die Schwellen für den Wechsel (Vorgabe −70 bzw. −76 dBm). Die beobachteten Wechsel gingen zum stärkeren Access Point; das Hin und Her war Folge der Abbrüche.
 - **Spec:** WLAN ist nicht mehr nur Notlösung, sondern wo kein Kabel liegt auch im Dauerbetrieb zulässig; Kabel bleibt erste Wahl und hat Vorrang.
+
+## 0.133.3 – Download des Sticks ohne `download`-Attribut
+
+- Der Link „Stick herunterladen“ hatte `download`. Lehnte der Server ab (Anmeldung älter als 15 Minuten → Weiterleitung, Stick gelöscht → 404), speicherte der Browser die Antwort als Datei (`updates.htm`) statt sie zu zeigen. Ohne das Attribut lädt der Browser den Stick trotzdem herunter (`Content-Disposition: attachment`), eine Ablehnung erscheint als Seite.
+- Die Seite bekommt das Ende der 15 Minuten als feste Zeit (`frischBis`) und tauscht den Knopf 10 s vorher gegen „Neu anmelden zum Herunterladen“. Feste Zeit statt Restdauer, damit ein Neuladen der Seitendaten die Frist nicht neu startet; die 10 s fangen eine etwas abweichende Uhr am Rechner ab. Maßgeblich bleibt die Prüfung beim Download.
