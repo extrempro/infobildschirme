@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.133.1] – 2026-12-22
+
+### Behoben
+
+- **Bildschirmfoto und Bildprüfung am Player:** `grim` aus Debian 13 kann kein JPEG schreiben („jpeg support disabled“). Dadurch scheiterte jedes Bildschirmfoto – in der Diagnose und bei der Bildprüfung alle 10 Minuten, die ein schwarzes oder hängendes Bild erkennen soll. Der Dienst schreibt jetzt PNG, der Agent wandelt es in JPEG um.
+- **Verschlüsselung der Datenpartition:** Sie scheiterte bei jedem Start mit „cryptsetup init: Cannot create temporary header file LUKS2-temp-….new.“, weil cryptsetup die Datei im schreibgeschützten `/` anlegen wollte. Das Skript arbeitet jetzt im Ordner `/run/infobildschirme-daten`.
+
+### Betrieb
+
+- Neues Update-Paket bzw. Image für die Player einspielen (Ringe wie gewohnt).
+- Beim ersten Start mit 0.133.1 verschlüsseln Player mit Secure Boot und TPM ihre Datenpartition an Ort und Stelle (nur Geräte, die mit 0.123.0 oder neuer eingerichtet wurden). Das dauert je nach Größe einige Minuten; das Startbild zeigt „Daten werden verschlüsselt - bitte nicht ausschalten“, noch ungedreht im Querformat. Nicht ausschalten – ein Stromausfall wird beim nächsten Start fortgesetzt.
+
 ## [0.133.0] – 2026-12-22
 
 ### Geändert

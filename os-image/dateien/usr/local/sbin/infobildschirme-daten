@@ -199,6 +199,9 @@ merker_da() {
 oeffnen() {
   mkdir -p "$arbeit"
   chmod 0700 "$arbeit"
+  # cryptsetup legt beim Verschlüsseln an Ort und Stelle eine temporäre Kopfdatei im aktuellen
+  # Ordner an (LUKS2-temp-….new). Beim Start ist das / und schreibgeschützt (0.133.1).
+  cd "$arbeit" || { zustand false "fehler: Arbeitsordner"; return 1; }
   if [ -e "$mapper/$name" ]; then
     log "schon geöffnet"
     return 0

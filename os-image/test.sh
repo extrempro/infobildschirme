@@ -766,7 +766,7 @@ cat > "$schuss/bin/grim" <<'STUB'
 #!/bin/sh
 echo "$WAYLAND_DISPLAY $*" > "$SCHUSS_AUFRUF"
 for a in "$@"; do ziel="$a"; done
-printf 'jpeg' > "$ziel"
+printf 'png' > "$ziel"
 STUB
 chmod +x "$schuss/bin/grim"
 aufnehmen() {
@@ -777,10 +777,12 @@ if aufnehmen 2> /dev/null; then fehler "Bildschirmfoto ohne Anzeige"; fi
 : > "$schuss/lauf/wayland-0.lock"
 python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$schuss/lauf/wayland-0"
 aufnehmen
-[ "$(cat "$schuss/aufruf")" = "wayland-0 -t jpeg -q 80 $schuss/bild/.neu.jpg" ] || fehler "grim: $(cat "$schuss/aufruf")"
-[ "$(cat "$schuss/bild/screenshot.jpg")" = jpeg ] || fehler "Bildschirmfoto fehlt"
-test ! -e "$schuss/bild/.neu.jpg" || fehler "Zwischendatei bleibt liegen"
-[ "$(stat -c %a "$schuss/bild/screenshot.jpg")" = 644 ] || fehler "Bildschirmfoto nicht lesbar für den Agent"
+# grim in Debian 13 kann kein JPEG („jpeg support disabled“): PNG, der Agent wandelt um (0.133.1)
+[ "$(cat "$schuss/aufruf")" = "wayland-0 -t png -l 1 $schuss/bild/.neu.png" ] || fehler "grim: $(cat "$schuss/aufruf")"
+[ "$(cat "$schuss/bild/screenshot.png")" = png ] || fehler "Bildschirmfoto fehlt"
+test ! -e "$schuss/bild/.neu.png" || fehler "Zwischendatei bleibt liegen"
+[ "$(stat -c %a "$schuss/bild/screenshot.png")" = 644 ] || fehler "Bildschirmfoto nicht lesbar für den Agent"
+enthaelt "$quelle/../agent/internal/fern/fern.go" '"/run/infobildschirme-bild/screenshot.png"'
 
 # SMART-Bericht: erstes Gerät aus dem Scan, JSON erst vollständig, seltsame Namen abgelehnt.
 smart="$tmp/smart"
@@ -997,7 +999,11 @@ case "$1" in
   isLuks) [ -e "$DZ/luks" ] ;;
   luksDump) [ -e "$DZ/reencrypt" ] && echo "Requirements: online-reencrypt-v2"; exit 0 ;;
   luksFormat) case "$*" in *probe.img*) exit 0 ;; esac; touch "$DZ/luks"; rm -f "$DZ/tpm-ok" ;;
-  reencrypt) case "$*" in *--init-only*) touch "$DZ/luks" ;; *--resume-only*) echo "{\"device\":\"x\",\"bytes\":\"50\",\"device_bytes\":\"100\"}"; rm -f "$DZ/reencrypt" ;; esac ;;
+  reencrypt)
+    # beim Verschlüsseln an Ort und Stelle legt cryptsetup eine Kopfdatei im aktuellen Ordner an
+    # (LUKS2-temp-….new); beim Start ist / schreibgeschützt – nur der Arbeitsordner ist beschreibbar
+    case "$*" in *--encrypt*) [ "$(pwd)" = "$DZ/arbeit" ] || { echo "Cannot create temporary header file LUKS2-temp-test.new." >&2; exit 1; } ;; esac
+    case "$*" in *--init-only*) touch "$DZ/luks" ;; *--resume-only*) echo "{\"device\":\"x\",\"bytes\":\"50\",\"device_bytes\":\"100\"}"; rm -f "$DZ/reencrypt" ;; esac ;;
   open)
     case "$*" in *--token-only*) [ -e "$DZ/tpm-ok" ] || { echo "kein Token" >&2; exit 1; } ;; esac
     case "$*" in *--test-passphrase*) exit 0 ;; esac
@@ -1035,9 +1041,10 @@ fall() {
     esac
   done
   touch "$dz/vorlage"
-  DZ="$dz" DM="$dz/mapper" PATH="$db:$PATH" DATEN_TEIL="$dz/teil" DATEN_MAPPER="$dz/mapper" \
+  # wie beim Start: aufgerufen aus einem anderen Ordner (dort / und schreibgeschützt, 0.133.1)
+  (cd "$dz/mapper" && DZ="$dz" DM="$dz/mapper" PATH="$db:$PATH" DATEN_TEIL="$dz/teil" DATEN_MAPPER="$dz/mapper" \
     DATEN_STATUS="$dz/status.json" DATEN_EFIVARS="$dz/efi" DATEN_TPM="$dz/tpmrm0" \
-    DATEN_ARBEIT="$dz/arbeit" DATEN_VORLAGE="$dz/vorlage" sh "$daten" oeffnen 2> "$dz/log" \
+    DATEN_ARBEIT="$dz/arbeit" DATEN_VORLAGE="$dz/vorlage" sh "$daten" oeffnen 2> "$dz/log") \
     && echo 0 > "$dz/rc" || echo $? > "$dz/rc"
 }
 # Vor 0.123.0 eingerichtet: bleibt unverschlüsselt, nur abgebildet.
