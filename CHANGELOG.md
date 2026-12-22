@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.133.3] – 2026-12-22
+
+### Behoben
+
+- **Installations-Stick herunterladen:** War die Anmeldung beim Klick älter als 15 Minuten, speicherte der Browser statt des Sticks die Seite als `updates.htm`. Jetzt erscheint die Seite mit dem Hinweis „Zum Herunterladen des Sticks meldest du dich bitte neu an.“ bzw. die Meldung, dass es den Stick nicht mehr gibt.
+- Neben „Stick herunterladen“ steht, bis wann die Anmeldung dafür reicht („mit dieser Anmeldung bis …“); danach wechselt der Knopf von selbst zu „Neu anmelden zum Herunterladen“. Die Löschzeit heißt jetzt „Stick bis …“.
+
+### Betrieb
+
+- Nur der Server; keine Schritte von Hand.
+
 ## [0.133.2] – 2026-12-22
 
 ### Behoben

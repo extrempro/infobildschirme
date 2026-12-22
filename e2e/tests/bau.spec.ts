@@ -65,8 +65,50 @@ test('IT startet einen Bau, der Bau-Dienst liefert den Stick, die IT lädt ihn h
   const stick = karte.getByRole('link', { name: /Stick herunterladen/ });
   await expect(stick).toBeVisible({ timeout: 10_000 });
   await expect(karte).toContainText('Fertig');
+  // no `download` attribute: a refusal must show as a page, not be saved as updates.htm (0.133.3)
+  await expect(stick).not.toHaveAttribute('download');
+  await expect(karte).toContainText(/mit dieser Anmeldung bis \d\d:\d\d/);
+  await expect(karte).toContainText(/Stick bis /);
   const [download] = await Promise.all([page.waitForEvent('download'), stick.click()]);
   expect(download.suggestedFilename()).toBe(`infobildschirme-installer_${version}.raw`);
+  await expectNoSeriousA11yViolations(page);
+
+  // a stick that is gone shows the reason as a page
+  await page.goto('/verwaltung/updates/bau/00000000-0000-4000-8000-000000000000/installer');
+  await expect(page.getByText('Den Stick gibt es nicht mehr')).toBeVisible();
+});
+
+test('Nach 15 Minuten wechselt „Stick herunterladen“ von selbst zu „Neu anmelden zum Herunterladen“', async ({
+  page,
+  request,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'Ablauf nur einmal');
+  await ssoLogin(page, 'it');
+  await page.clock.install();
+  await page.goto('/verwaltung/updates');
+  const karte = page.getByRole('region', { name: 'Image bauen' });
+  const kopf = { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` };
+  await karte.getByLabel(/Update-Paket/).uncheck();
+  await karte.getByLabel(/Installations-Stick/).check();
+  await karte.getByRole('button', { name: `${version} bauen` }).click();
+  await expect(karte).toContainText('Wartet auf den Bau-Dienst');
+  const auftrag = (await (await request.post('/api/bau/v1/auftrag', { headers: kopf })).json()) as {
+    id: string;
+  };
+  await writeFile(join(AUSGABE, `infobildschirme-installer_${version}.raw`), 'stick-inhalt');
+  await request.post(`/api/bau/v1/auftrag/${auftrag.id}/fertig`, {
+    headers: kopf,
+    data: { ok: true },
+  });
+  await page.reload();
+  await expect(karte.getByRole('link', { name: /Stick herunterladen/ }).first()).toBeVisible();
+
+  await page.clock.runFor(15 * 60_000);
+  await expect(karte.getByRole('link', { name: /Stick herunterladen/ })).toHaveCount(0);
+  await expect(
+    karte.getByRole('button', { name: 'Neu anmelden zum Herunterladen' }).first(),
+  ).toBeVisible();
+  await expect(karte).not.toContainText('mit dieser Anmeldung bis');
   await expectNoSeriousA11yViolations(page);
 });
 
