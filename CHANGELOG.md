@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.133.6] – 2026-12-22
+
+### Behoben
+
+- **Fortschritt beim Verschlüsseln:** Das Startbild zeigte keine Prozentzahl, weil das Skript die Ausgabe von cryptsetup falsch las. Jetzt steht dort z. B. „Daten werden verschlüsselt: 37 % - noch etwa 4 Min. - bitte nicht ausschalten“.
+
+### Betrieb
+
+- Player aktualisieren. Wirkt nur bei Playern, die noch nicht verschlüsselt sind.
+
 ## [0.133.5] – 2026-12-22
 
 ### Behoben
