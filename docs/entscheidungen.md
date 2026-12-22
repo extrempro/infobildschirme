@@ -1166,3 +1166,8 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - Die Karten der Folie „Standort-Verbindungen“ zeigen 7 Tage statt 24 Stunden: Unterbrechungen und Verkehr einer Woche sagen mehr über eine Verbindung als ein Tag. Auflösung bleibt die Stunde (168 Werte, Zabbix-Trends); das Band hat keine Lücken je Stunde mehr, nur an Mitternacht.
 - Fest 7 Tage, keine Auswahl auf der Folie. Die WLAN-Folie bleibt bei 24 Stunden (eigener Verlauf des Servers alle 5 Minuten).
 - Server und Player dürfen in beliebiger Reihenfolge aktualisiert werden: der Stand trägt die Woche zusätzlich, die 24-Stunden-Felder bleiben.
+
+## 0.133.1 – Bildschirmfoto als PNG, cryptsetup im Arbeitsordner
+
+- **Bildschirmfoto:** `grim` aus Debian 13 ist ohne JPEG gebaut („jpeg support disabled“); jedes Foto und damit die Bildprüfung scheiterten. Der Dienst schreibt PNG mit schwacher Kompression (`-l 1`, wenig Rechenzeit auf dem Player), der Agent wandelt es mit der Go-Standardbibliothek in JPEG (Qualität 80) um. Gespeichert und hochgeladen wird weiter JPEG; Server, Datenbank und Bildprüfung bleiben unverändert. Ein JPEG nimmt der Agent weiter unverändert an. Verworfen: ImageMagick oder ein eigenes grim im Image (mehr Pakete, mehr Angriffsfläche).
+- **Verschlüsselung der Datenpartition:** `cryptsetup reencrypt --encrypt` legt eine temporäre Kopfdatei im aktuellen Ordner an. Beim Start ist das `/` (schreibgeschützt), daher scheiterte das Verschlüsseln bei jedem Start und hielt den Start rund zwei Minuten auf. `infobildschirme-daten` wechselt vor allem anderen in seinen Arbeitsordner unter `/run` (tmpfs, nur root). Der Test in `os-image/test.sh` ruft das Skript aus einem anderen Ordner auf und schlägt fehl, wenn cryptsetup nicht im Arbeitsordner läuft.

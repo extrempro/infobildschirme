@@ -1,9 +1,13 @@
 package fern
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -55,6 +59,39 @@ func TestScreenshot(t *testing.T) {
 	}
 }
 
+// grim in Debian 13 writes no JPEG (0.133.1): the service writes PNG, the agent uploads JPEG.
+func TestScreenshotAusPNG(t *testing.T) {
+	s, e := server(t, http.StatusNoContent)
+	datei := filepath.Join(t.TempDir(), "screenshot.png")
+	img := image.NewRGBA(image.Rect(0, 0, 64, 36))
+	for i := range img.Pix {
+		img.Pix[i] = byte(i % 251)
+	}
+	var roh bytes.Buffer
+	if err := png.Encode(&roh, img); err != nil {
+		t.Fatal(err)
+	}
+	d := &Diagnose{
+		HTTP: s.Client(), BaseURL: s.URL, File: datei, ReadFile: os.ReadFile, Stat: os.Stat,
+		Run: func(context.Context, string, ...string) ([]byte, error) {
+			return nil, os.WriteFile(datei, roh.Bytes(), 0o644)
+		},
+	}
+	if err := d.Screenshot(context.Background(), "b-2"); err != nil {
+		t.Fatal(err)
+	}
+	if e.typ != "image/jpeg" || len(e.body) < 3 || e.body[0] != 0xFF || e.body[1] != 0xD8 {
+		t.Fatalf("kein JPEG hochgeladen: %q %x", e.typ, e.body[:min(4, len(e.body))])
+	}
+	bild, err := jpeg.Decode(bytes.NewReader(e.body))
+	if err != nil || bild.Bounds().Dx() != 64 || bild.Bounds().Dy() != 36 {
+		t.Fatalf("JPEG: %v %v", err, bild)
+	}
+	if ScreenshotFile != "/run/infobildschirme-bild/screenshot.png" {
+		t.Fatal(ScreenshotFile)
+	}
+}
+
 func TestScreenshotFehler(t *testing.T) {
 	s, _ := server(t, http.StatusNoContent)
 	datei := filepath.Join(t.TempDir(), "screenshot.jpg")
@@ -77,11 +114,18 @@ func TestScreenshotFehler(t *testing.T) {
 	if err := d.Screenshot(context.Background(), "b"); err == nil || !strings.Contains(err.Error(), "kein neues Bild") {
 		t.Fatal(err)
 	}
-	// Not a JPEG
-	if err := os.WriteFile(datei, []byte("PNG-oder-sonstwas"), 0o644); err != nil {
+	// Neither PNG nor JPEG
+	if err := os.WriteFile(datei, []byte("GIF89a-oder-sonstwas"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := basis().Screenshot(context.Background(), "b"); err == nil || !strings.Contains(err.Error(), "JPEG") {
+	if err := basis().Screenshot(context.Background(), "b"); err == nil || !strings.Contains(err.Error(), "weder PNG noch JPEG") {
+		t.Fatal(err)
+	}
+	// A broken PNG
+	if err := os.WriteFile(datei, []byte("\x89PNG\r\n\x1a\nkaputt"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := basis().Screenshot(context.Background(), "b"); err == nil || !strings.Contains(err.Error(), "PNG") {
 		t.Fatal(err)
 	}
 	// Gateway refuses
