@@ -1160,3 +1160,9 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - Bisher lagen Karten flach auf der Seite (Kontrast 1,10:1, Rand fast unsichtbar), sekundäre Knöpfe hatten einen Rand unter 3:1, Textknöpfe sahen aus wie Links, Filter wie Knöpfe. Bedienbar war alles nur über die Beschriftung.
 - Jetzt: dunklere Seite, Karten mit Rand und leichtem Schatten; Rand sekundärer Knöpfe 3,7:1; Textknöpfe gerahmt; Filter grau gefüllt; Status immer als Chip mit Rand; Hinweise mit Symbol und Rand; Seitenleiste ohne Karte.
 - „Speichern“ und „Übernehmen“ sind grün (`sg-btn--confirm`), wie es die Design-Bausteine für Bestätigen-Knöpfe vorsahen; Blau bleibt für Neues und die Hauptaktion. Ersetzt die Regeln „Karten liegen flach, Schatten nur für Schwebendes“ und „Rand der sekundären Knöpfe bewusst unter 3:1“.
+
+## 2026-12 – Standort-Verbindungen über 7 Tage (0.133.0)
+
+- Die Karten der Folie „Standort-Verbindungen“ zeigen 7 Tage statt 24 Stunden: Unterbrechungen und Verkehr einer Woche sagen mehr über eine Verbindung als ein Tag. Auflösung bleibt die Stunde (168 Werte, Zabbix-Trends); das Band hat keine Lücken je Stunde mehr, nur an Mitternacht.
+- Fest 7 Tage, keine Auswahl auf der Folie. Die WLAN-Folie bleibt bei 24 Stunden (eigener Verlauf des Servers alle 5 Minuten).
+- Server und Player dürfen in beliebiger Reihenfolge aktualisiert werden: der Stand trägt die Woche zusätzlich, die 24-Stunden-Felder bleiben.

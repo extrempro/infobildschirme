@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.133.0] – 2026-12-22
+
+### Geändert
+
+- **Standort-Verbindungen über 7 Tage:** Die Karten der Folie zeigen „Unterbrechungen, 7 Tage“ und „Datenverkehr, 7 Tage“ statt 24 Stunden. Die Unterbrechungen stehen als Band mit einem Abschnitt je Stunde, Mitternacht ist eine feine Lücke, darunter die Wochentage und „Heute“; im Verkehr markieren Linien die Tage.
+
+### Betrieb
+
+- Server und Player in beliebiger Reihenfolge: Player vor 0.133.0 zeigen weiter 24 Stunden, Player ab 0.133.0 mit einem Server vor 0.133.0 ebenso. Die Woche erscheint, sobald beide 0.133.0 haben und der nächste Abruf (jede Minute) gelaufen ist.
+- Der Abruf fragt bei Zabbix 7 Tage Trends statt 24 Stunden ab (bis zu 100 Tunnel, je Wert 167 Zeilen). Zabbix hält Trends standardmäßig 365 Tage; wer sie kürzer hält als 7 Tage, sieht vorne Lücken.
+
 ## [0.132.1] – 2026-12-18
 
 ### Behoben

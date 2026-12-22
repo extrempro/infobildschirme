@@ -644,6 +644,7 @@ describe('Datenquellen', () => {
       orte: ['Standort A'],
       // the mock has no trends and no interfaces
       stundenAb: expect.any(String),
+      wocheAb: expect.any(String),
       schnittstellen: [],
     });
     await als([a], (c) => removeFolie(c, pl, folie, it_, null));

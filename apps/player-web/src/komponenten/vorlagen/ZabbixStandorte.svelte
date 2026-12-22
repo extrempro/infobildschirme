@@ -21,6 +21,12 @@
   const stufe = $derived(d.titel.length <= 30 ? 1 : d.titel.length <= 55 ? 0.8 : 0.64);
   const farbe = { unten: 'schwer', eingeschraenkt: 'mittel', unbekannt: 'grau', oben: 'gut' };
   const zeichen = { unten: '!', eingeschraenkt: '!', unbekannt: '?', oben: '✓' };
+  // 7 days (0.133.0) or 24 hours from a server before 0.133.0
+  const zeitraum = $derived(d.woche ? '7 Tage' : '24 Std.');
+  const grenzen = $derived(new Set(d.woche?.grenzen ?? []));
+  const linienX = $derived(
+    (d.woche?.grenzen ?? []).map((g) => ((g / (d.woche!.stunden - 1)) * 100).toFixed(2)),
+  );
 </script>
 
 <div class="fw" class:hoch data-testid="zabbix-standorte">
@@ -58,22 +64,20 @@
           <div class="bereiche" class:ohne-verkehr={!k.verkehr}>
             <div class="bereich">
               <p class="bereich-kopf">
-                <span class="etikett">Unterbrechungen, 24 Std.</span>
+                <span class="etikett">Unterbrechungen, {zeitraum}</span>
                 <span class="wert" class:gestoert={!k.stabil}>{k.unterbrechungen}</span>
               </p>
-              <div class="stunden" role="img" aria-label={k.stundenText}>
+              <div class="stunden" class:woche={!!d.woche} role="img" aria-label={k.stundenText}>
                 {#each k.stunden as h, j (j)}
-                  <span class={`stunde ${h}`}></span>
+                  <span class={`stunde ${h}`} class:neuer-tag={grenzen.has(j)}></span>
                 {/each}
               </div>
-              <p class="achse" aria-hidden="true">
-                {#each d.achse as a, j (j)}<span>{a}</span>{/each}
-              </p>
+              {@render achse()}
             </div>
             {#if k.verkehr}
               <div class="bereich">
                 <p class="bereich-kopf">
-                  <span class="etikett">Datenverkehr, 24 Std.</span>
+                  <span class="etikett">Datenverkehr, {zeitraum}</span>
                   <span class="werte"><strong>↓ {k.verkehr.ein}</strong> ↑ {k.verkehr.aus}</span>
                 </p>
                 <div class="diagramm">
@@ -89,13 +93,14 @@
                     <line x1="0" y1="0.5" x2="100" y2="0.5" class="hilfe"></line>
                     <line x1="0" y1="50" x2="100" y2="50" class="hilfe"></line>
                     <line x1="0" y1="99.5" x2="100" y2="99.5" class="grund"></line>
+                    {#each linienX as x (x)}
+                      <line x1={x} y1="0" x2={x} y2="100" class="tag"></line>
+                    {/each}
                     <path d={k.verkehr.pfadAus} class="aus"></path>
                     <path d={k.verkehr.pfadEin} class="ein"></path>
                   </svg>
                   <span></span>
-                  <p class="achse" aria-hidden="true">
-                    {#each d.achse as a, j (j)}<span>{a}</span>{/each}
-                  </p>
+                  {@render achse()}
                 </div>
               </div>
             {/if}
@@ -120,6 +125,18 @@
     <p class="zusammenfassung" data-testid="standorte-zusammenfassung">{d.zusammenfassung}</p>
   {/if}
 </div>
+
+{#snippet achse()}
+  {#if d.woche}
+    <p class="achse tage" aria-hidden="true">
+      {#each d.woche.tage as t, j (j)}<span style:left={`${t.mitte}%`}>{t.text}</span>{/each}
+    </p>
+  {:else}
+    <p class="achse" aria-hidden="true">
+      {#each d.achse as a, j (j)}<span>{a}</span>{/each}
+    </p>
+  {/if}
+{/snippet}
 
 <style>
   .fw {
@@ -325,6 +342,17 @@
     gap: calc(6 * var(--px));
     height: calc(110 * var(--px));
   }
+  /* 168 hours: one band without gaps, a thin gap where a day begins (0.133.0) */
+  .stunden.woche {
+    grid-template-columns: repeat(168, 1fr);
+    gap: 0;
+  }
+  .stunden.woche .stunde {
+    border-radius: 0;
+  }
+  .stunden.woche .stunde.neuer-tag {
+    border-left: calc(4 * var(--px)) solid var(--screen-ground);
+  }
   .kompakt .stunden,
   .kompakt svg {
     height: calc(64 * var(--px));
@@ -353,6 +381,24 @@
     color: var(--ink-muted);
     font-variant-numeric: tabular-nums;
     font-size: max(calc(30 * var(--px)), 0.9em);
+  }
+  /* day names under the middle of their day */
+  .achse.tage {
+    position: relative;
+    display: block;
+    height: 1.3em;
+  }
+  .achse.tage span {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .tag {
+    stroke: var(--ink-muted);
+    stroke-opacity: 0.35;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
   }
   .diagramm {
     display: grid;
