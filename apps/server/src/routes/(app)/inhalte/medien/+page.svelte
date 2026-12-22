@@ -926,7 +926,7 @@
     position: absolute;
     right: 3px;
     bottom: 3px;
-    padding: 0 5px;
+    padding: 0 var(--space-1);
     border-radius: var(--radius-sm);
     background: var(--surface-card);
     color: var(--ink-secondary);
@@ -1068,6 +1068,9 @@
     flex: 1 1 16rem;
     display: flex;
     gap: var(--space-2);
+    /* never wider than the card on narrow screens (0.133.7) */
+    min-width: 0;
+    max-width: 100%;
   }
   .suche input[type='search'] {
     flex: 1;

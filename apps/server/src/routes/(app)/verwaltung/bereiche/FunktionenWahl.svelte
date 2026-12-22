@@ -69,7 +69,7 @@
     padding: var(--space-1) 0;
   }
   .haken input {
-    margin-top: 4px;
+    margin-top: var(--space-1);
     width: 20px;
     height: 20px;
     flex: none;

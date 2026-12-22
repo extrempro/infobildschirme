@@ -83,7 +83,8 @@ export function kurve(
   let unten = bereich.length ? Math.min(...bereich) : 0;
   let oben = bereich.length ? Math.max(...bereich) : 1;
   const rand = Math.max((oben - unten) * 0.1, 1);
-  unten -= rand;
+  // never below 0 for readings that cannot be negative (counts, ms): no „-5 Abbrüche“ (0.133.7)
+  unten = unten >= 0 ? Math.max(0, unten - rand) : unten - rand;
   oben += rand;
   if (opts.bereich) {
     unten = Math.min(opts.bereich[0], unten + rand);

@@ -885,7 +885,7 @@
   .fokus-text {
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: 2px;
     padding: var(--space-2);
     min-width: 0;
   }
@@ -912,7 +912,7 @@
     justify-content: flex-end;
     align-items: center;
     gap: var(--space-1);
-    padding: 0.2rem var(--space-2);
+    padding: 2px var(--space-2);
     font-size: 0.55rem;
   }
   .qr {
@@ -934,7 +934,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-    padding: 0.35rem var(--space-2);
+    padding: var(--space-1) var(--space-2);
     border-top: 2px solid var(--screen-accent);
     font-size: 0.6rem;
   }
@@ -947,6 +947,7 @@
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .leiste-uhr {
     font-weight: 700;

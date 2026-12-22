@@ -365,7 +365,8 @@ a.sg-stat__hint--warn {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-width: 360px;
+  /* not wider than its container on narrow screens (0.133.7) */
+  max-width: min(360px, 100%);
 }
 .sg-field__label {
   font: 600 14px/20px var(--font-sans);

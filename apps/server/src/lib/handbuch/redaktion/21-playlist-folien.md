@@ -16,7 +16,7 @@ Die Seite einer Playlist zeigt links die Folien mit einem **Ablaufbalken** (jede
 ## Ordnen und Dauer
 1. Reihenfolge mit dem Griff ziehen, mit den Pfeilen verschieben oder per Tastatur (Griff, Leertaste, Pfeil hoch/runter, Leertaste).
 2. **Dauer** mit − / + oder als Zahl. Videos laufen in ihrer Länge.
-3. Reihenfolge und Dauer gelten erst mit „Speichern“. Bis dahin steht die Leiste „Ungespeicherte Änderungen“ mit „Verwerfen“.
+3. Reihenfolge und Dauer gelten erst mit „Speichern“. Bis dahin steht die Leiste „Ungespeicherte Änderungen“ mit „Verwerfen“. Liegt eine Dauer außerhalb der Grenzen, nennt die Leiste die Folie („So nicht speicherbar – Folie 5: zwischen 3 und 600 Sekunden.“); bis das korrigiert ist, wird nichts gespeichert und beim Verlassen kommt „Seite verlassen?“.
 
 ## Mehrere auf einmal
 - Folien auswählen, dann „Dauer übernehmen“ oder „Entfernen“ (mit Bestätigung).

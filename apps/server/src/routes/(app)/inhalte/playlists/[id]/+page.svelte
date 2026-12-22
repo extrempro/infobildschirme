@@ -107,6 +107,10 @@
   const dauerVon = (f: (typeof p.folien)[number]) =>
     f.einstellbar && dauerOk(dauern[f.id]) ? Number(dauern[f.id]) * 1000 : (f.dauer_ms ?? 0);
   const summe = $derived(liste.reduce((a, f) => a + dauerVon(f), 0));
+  /** Numbers of the slides whose duration cannot be saved (shown in the save bar, 0.133.7). */
+  const ungueltig = $derived(
+    liste.flatMap((f, i) => (f.einstellbar && !dauerOk(dauern[f.id]) ? [i + 1] : [])),
+  );
 
   function greifen(e: PointerEvent, id: string, i: number) {
     if (e.button !== 0) return;
@@ -396,6 +400,12 @@
     {#if geaendert}
       <div class="speicherleiste" role="status" data-testid="speicherleiste">
         <strong>Ungespeicherte Änderungen an Reihenfolge und Dauer</strong>
+        {#if ungueltig.length}
+          <span class="fehlertext">
+            So nicht speicherbar – {ungueltig.length === 1 ? 'Folie' : 'Folien'}
+            {ungueltig.join(', ')}: zwischen {data.dauerGrenzen.min} und {data.dauerGrenzen.max} Sekunden.
+          </span>
+        {/if}
         <button type="button" class="sg-btn sg-btn--ghost" onclick={verwerfen}>
           <Icon fuer="Verwerfen" />Verwerfen
         </button>
@@ -838,7 +848,7 @@
     display: inline-block;
     width: 10px;
     height: 10px;
-    margin-right: 4px;
+    margin-right: var(--space-1);
     border-radius: 2px;
   }
   .punkt--medium {
@@ -886,7 +896,8 @@
   .zeile {
     position: relative;
     display: grid;
-    grid-template-columns: 44px 28px 24px 96px minmax(0, 1fr) auto auto;
+    /* the name keeps a readable width, even when the duration shows an error (0.133.7) */
+    grid-template-columns: 44px 28px 24px 96px minmax(8rem, 1fr) auto auto;
     align-items: center;
     gap: var(--space-2) var(--space-3);
     padding: var(--space-2) 0;
@@ -984,6 +995,8 @@
   }
   .dauer .fehlertext {
     flex-basis: 100%;
+    /* does not widen the column: wraps within the width of field and buttons (0.133.7) */
+    contain: inline-size;
   }
   .zahl {
     width: 5em;
