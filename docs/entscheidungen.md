@@ -1190,3 +1190,11 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Notfallmodus nach 90 s:** Ab 0.133.1 lief das Verschlüsseln an Ort und Stelle zum ersten Mal wirklich. `/var` hängt am Gerät `/dev/mapper/infobildschirme-daten`, das erst danach entsteht. systemd wartet auf Geräte aus `/etc/fstab` aber nur 90 s – unabhängig von `TimeoutStartSec` des Dienstes. Danach gab es `/var` auf, ging in den Notfallmodus und beendete dabei auch das Verschlüsseln; jeder Neustart kam wieder nur 90 s weit. Lösung: `x-systemd.device-timeout=3h` am Eintrag für `/var`, gleich `TimeoutStartSec`; `os-image/test.sh` prüft die Gleichheit.
 - **Startbild:** Der Fortschritt geht nur noch bei neuer Prozentzahl an plymouth (höchstens rund 100 Meldungen). Das Startbild war beim Verschlüsseln abgestürzt; die Ursache ist nicht sicher geklärt, die Zahl der Meldungen ist ein Verdacht.
 - **Stick, „Gerät behalten“:** Nach unterbrochenem Verschlüsseln muss cryptsetup beim Öffnen den letzten Abschnitt reparieren, was nur schreibend geht. Der Stick öffnet erst lesend, sonst schreibend – der Datenträger wird danach ohnehin neu geschrieben. Die Meldung beim Scheitern nennt den Fehler von cryptsetup.
+
+## 0.133.5 – Live-Daten: kleiner, höhere Grenze, Hinweis nach Ursache
+
+- **Anlass:** Zabbix-Folien zeigten oft „Zahlen von … Uhr – Zabbix ist gerade nicht erreichbar.“, obwohl der Server Zabbix erreichte. Seit 0.133.0 tragen die Live-Daten je Tunnel und Schnittstelle 7 Tage (168 Werte), die Verkehrswerte als ungerundete Mittelwerte aus Zabbix. Agents bis 0.133.4 nehmen höchstens 256 KiB und verwerfen größere Antworten still.
+- **Kleiner:** Verkehrswerte in bit/s auf drei signifikante Stellen und ganze Zahlen (`bitRunden`). Die 24-Stunden-Felder bleiben für Player vor 0.133.0.
+- **Grenze:** Agent 2 MiB. Das Gateway schreibt ab 192 KiB eine Warnung ins Log (je Player höchstens einmal je Stunde), mit der Grenze, die gerade überschritten wird.
+- **Hinweis nach Ursache:** Die Player-Oberfläche vergleicht `abgerufen_am` der Live-Daten mit der Uhr. Sind die Live-Daten selbst älter als 5 Minuten, heißt es „keine neuen Daten vom Server“ (offline, zu groß), sonst wie bisher „Zabbix ist gerade nicht erreichbar“.
+- **Abruf-Protokoll:** zeigt die Dauer jedes Abrufs; ab einer Minute mit Hinweis, weil dann Abrufe ausfallen.

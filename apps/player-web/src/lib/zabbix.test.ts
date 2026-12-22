@@ -7,6 +7,7 @@ import {
   linienPfad,
   netzDaten,
   skalaWert,
+  altHinweis,
   dauerText,
   engpaesseDaten,
   gruppenDaten,
@@ -1168,5 +1169,22 @@ describe('Netzwerk (0.127.0)', () => {
     expect(netzDaten(nf, mitNetz(viele), true, 'Europe/Berlin', jetzt)).toMatchObject({
       weitere: 2,
     });
+  });
+});
+
+describe('altHinweis', () => {
+  const stand = new Date('2026-12-22T09:30:00Z');
+  const jetzt = Date.parse('2026-12-22T09:40:00Z');
+  const mit = (abgerufen: string): Live => ({ abgerufen_am: abgerufen, quellen: {} });
+  it('nennt den Server, wenn keine neuen Live-Daten kommen (0.133.5)', () => {
+    expect(altHinweis(stand, mit('2026-12-22T09:31:00Z'), 'Europe/Berlin', jetzt)).toBe(
+      'Zahlen von 10:30 Uhr – keine neuen Daten vom Server.',
+    );
+    expect(altHinweis(stand, null, 'Europe/Berlin', jetzt)).toContain('vom Server');
+  });
+  it('nennt Zabbix, wenn der Server antwortet, aber nichts Neues von Zabbix hat', () => {
+    expect(altHinweis(stand, mit('2026-12-22T09:39:30Z'), 'Europe/Berlin', jetzt)).toBe(
+      'Zahlen von 10:30 Uhr – Zabbix ist gerade nicht erreichbar.',
+    );
   });
 });

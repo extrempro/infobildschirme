@@ -26,7 +26,7 @@ Unter Verwaltung › Datenquellen stehen der Spielplan und alle weiteren Quellen
 
 - **Stand:** Version von Zabbix, Zahl der überwachten Hosts und offene Probleme nach Schweregrad, mit der Zeit des letzten guten Abrufs.
 - **Genutzt in:** die Playlists mit Folien dieser Datenquelle.
-- **Abruf-Protokoll:** die letzten Abrufe mit OK oder Fehler. Es wird 14 Tage aufbewahrt.
+- **Abruf-Protokoll:** die letzten Abrufe mit OK oder Fehler und ihrer Dauer. Der Server ruft jede Minute ab; dauert ein Abruf länger („länger als der Abruftakt von 1 Minute“), fallen Abrufe aus und die Zahlen auf den Bildschirmen werden älter. Es wird 14 Tage aufbewahrt.
 - „Jetzt abrufen“ stößt einen Abruf sofort an.
 
 ## Fehler lesen
