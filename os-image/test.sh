@@ -79,6 +79,10 @@ enthaelt "$extra/etc/fstab" "x-systemd.requires=infobildschirme-daten.service"
 enthaelt "$quelle/dateien/usr/local/sbin/infobildschirme-daten" "by-partlabel/$label"
 enthaelt "$extra/etc/systemd/system/infobildschirme-daten.service" "partlabel-infobildschirme\\x2dvar.device"
 enthaelt "$extra/etc/fstab" "x-systemd.growfs"
+# Wartezeit auf /var so lang wie der Dienst (Verschlüsseln dauert Minuten; 90 s → Notfallmodus, 0.133.4)
+geraet_zeit="$(sed -n 's/.*x-systemd.device-timeout=\([^ ,]*\).*/\1/p' "$extra/etc/fstab")"
+dienst_zeit="$(sed -n 's/^TimeoutStartSec=//p' "$extra/etc/systemd/system/infobildschirme-daten.service")"
+[ -n "$geraet_zeit" ] && [ "$geraet_zeit" = "$dienst_zeit" ] || fehler "fstab: x-systemd.device-timeout ($geraet_zeit) ungleich TimeoutStartSec ($dienst_zeit)"
 enthaelt "$extra/usr/lib/repart.d/20-var.conf" "Label=$label"
 if grep -q '^SizeMaxBytes' "$extra/usr/lib/repart.d/20-var.conf"; then fehler "repart.d/20-var.conf darf nicht begrenzt sein"; fi
 for t in esp root var; do
@@ -608,6 +612,38 @@ test ! -e "$neu/lib/infobildschirme-vpn" || fehler "Anmeldeschlüssel des neuen 
 test ! -e "$neu/lib/infobildschirme/dateien" || fehler "Medien mitkopiert"
 test ! -e "$neu/lib/infobildschirme/manifest.json" || fehler "Manifest mitkopiert (Medien würden fehlen)"
 test ! -e "$bh/arbeit/sicher" || fehler "Sicherung im Arbeitsspeicher nicht gelöscht"
+# Verschlüsselte Datenpartition (ab 0.123.0): mit dem TPM öffnen. Nach unterbrochenem
+# Verschlüsseln geht das nur schreibend – dann schreibend statt Abbruch (0.133.4).
+cat > "$bh/bin/cryptsetup" << STUB
+#!/bin/sh
+echo "cryptsetup \$*" >> "$bh/crypt-aufrufe"
+case "\$1" in
+  isLuks) [ -f "$bh/luks" ] ;;
+  open)
+    [ -f "$bh/kein-token" ] && { echo "No usable token is available." >&2; exit 1; }
+    case "\$*" in *--readonly*) [ -f "$bh/nur-schreibend" ] && { echo "Device requires reencryption recovery. Run repair first." >&2; exit 1; } ;; esac
+    mkdir -p "$tmp/dev/mapper"; : > "$tmp/dev/mapper/infobildschirme-alt"
+    ln -sfn "$tmp/dev/mmcblk0p3.d" "$tmp/dev/mapper/infobildschirme-alt.d" ;;
+  close) rm -f "$tmp/dev/mapper/infobildschirme-alt" "$tmp/dev/mapper/infobildschirme-alt.d" ;;
+esac
+STUB
+chmod +x "$bh/bin/cryptsetup"
+behalten_vorbereiten
+touch "$bh/luks" "$bh/nur-schreibend"
+: > "$bh/crypt-aufrufe"
+printf '1\nJA\n\n' | assistent_bh || fehler "halb verschlüsselt behalten gescheitert: $(cat "$tmp/bildschirm")"
+enthaelt "$tmp/bildschirm" "Kopplung und VPN übernommen"
+enthaelt "$neu/lib/infobildschirme/kopplung.json" "signage.example.com"
+enthaelt "$bh/crypt-aufrufe" "open --readonly --token-only"
+enthaelt "$bh/crypt-aufrufe" "open --token-only $tmp/dev/mmcblk0p3 infobildschirme-alt"
+# TPM gibt nichts frei: Abbruch vor dem Schreiben, mit dem Grund von cryptsetup
+behalten_vorbereiten
+touch "$bh/kein-token"
+if printf '1\nJA\n\n' | assistent_bh; then fehler "ohne Token behalten"; fi
+enthaelt "$tmp/bildschirm" "Grund: No usable token is available."
+enthaelt "$tmp/bildschirm" "Nichts geschrieben."
+[ "$(head -c 40000 "$tmp/dev/mmcblk0" | tr -d '\0' | wc -c)" = 0 ] || fehler "ohne Token geschrieben"
+rm -f "$bh/luks" "$bh/nur-schreibend" "$bh/kein-token" "$bh/bin/cryptsetup"
 # Kopie kommt nicht auf der neuen Datenpartition an: klare Meldung statt „übernommen“
 behalten_vorbereiten
 touch "$bh/falsch"
@@ -1006,7 +1042,7 @@ case "$1" in
     # beim Verschlüsseln an Ort und Stelle legt cryptsetup eine Kopfdatei im aktuellen Ordner an
     # (LUKS2-temp-….new); beim Start ist / schreibgeschützt – nur der Arbeitsordner ist beschreibbar
     case "$*" in *--encrypt*) [ "$(pwd)" = "$DZ/arbeit" ] || { echo "Cannot create temporary header file LUKS2-temp-test.new." >&2; exit 1; } ;; esac
-    case "$*" in *--init-only*) touch "$DZ/luks" ;; *--resume-only*) echo "{\"device\":\"x\",\"bytes\":\"50\",\"device_bytes\":\"100\"}"; rm -f "$DZ/reencrypt" ;; esac ;;
+    case "$*" in *--init-only*) touch "$DZ/luks" ;; *--resume-only*) for b in 50 50 50 100; do echo "{\"device\":\"x\",\"bytes\":\"$b\",\"device_bytes\":\"100\"}"; done; rm -f "$DZ/reencrypt" ;; esac ;;
   open)
     case "$*" in *--token-only*) [ -e "$DZ/tpm-ok" ] || { echo "kein Token" >&2; exit 1; } ;; esac
     case "$*" in *--test-passphrase*) exit 0 ;; esac
@@ -1073,6 +1109,8 @@ enthaelt "$dz/aufrufe" "--reduce-device-size 32M --init-only"
 enthaelt "$dz/aufrufe" "--tpm2-pcrs=7 $dz/teil"
 enthaelt "$dz/aufrufe" "cryptenroll --wipe-slot=password $dz/teil"
 enthaelt "$dz/aufrufe" "Daten werden verschlüsselt: 50 %"
+[ "$(grep -c 'verschlüsselt: 50 %' "$dz/aufrufe")" = 1 ] || fehler "Fortschritt bei gleicher Prozentzahl mehrfach gemeldet"
+enthaelt "$dz/aufrufe" "Daten werden verschlüsselt: 100 %"
 [ "$(grep -n 'probe.img' "$dz/aufrufe" | head -1 | cut -d: -f1)" -lt "$(grep -n 'init-only' "$dz/aufrufe" | cut -d: -f1)" ] || fehler "TPM-Probe erst nach dem Verschlüsseln"
 [ ! -e "$dz/arbeit/schluessel" ] || fehler "Startschlüssel bleibt liegen"
 # TPM kann nicht binden: nichts anfassen, unverschlüsselt weiter.

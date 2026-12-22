@@ -202,7 +202,9 @@ Das Image hat keine `/etc/machine-id` (sonst hätten alle Geräte dieselbe). Ab 
 - **TPM gibt nichts frei, Secure Boot aus:** nichts löschen. Das Startbild meldet „Secure Boot ist aus - die Daten bleiben verschlossen“; Secure Boot wieder einschalten genügt.
 - Zustand für Diagnose und Wartungsmenü: `/run/infobildschirme-daten.json` (`verschluesselt`, `grund`: `vor-0.123`, `kein-tpm`, `secure-boot-aus`, `neu-angelegt`, `fehler: …`). Protokoll: `journalctl -u infobildschirme-daten`.
 
-**Bestehende Geräte** (vor 0.123.0 installiert) bleiben unverschlüsselt; die Flotte zeigt „Daten nicht verschlüsselt“. Verschlüsseln: Stick eines Images ab 0.123.0, „Gerät behalten“; beim nächsten Start mit Secure Boot verschlüsselt der Player. Der Stick öffnet eine schon verschlüsselte Datenpartition für „Gerät behalten“ ebenfalls mit dem TPM – das klappt nur mit Secure Boot an und einem Stick, der mit demselben Schlüssel signiert ist.
+**Bestehende Geräte** (vor 0.123.0 installiert) bleiben unverschlüsselt; die Flotte zeigt „Daten nicht verschlüsselt“. Verschlüsseln: Stick eines Images ab 0.123.0, „Gerät behalten“; beim nächsten Start mit Secure Boot verschlüsselt der Player. Der Stick öffnet eine schon verschlüsselte Datenpartition für „Gerät behalten“ ebenfalls mit dem TPM – das klappt nur mit Secure Boot an und einem Stick, der mit demselben Schlüssel signiert ist. Erst nur lesend; wurde das Verschlüsseln unterbrochen, öffnet er sie schreibend (cryptsetup muss den letzten Abschnitt reparieren). Geht beides nicht, nennt die Meldung nach „Grund:“ den Fehler von cryptsetup (ab 0.133.4).
+
+Während des Verschlüsselns wartet systemd auf `/var` so lange wie der Dienst (`x-systemd.device-timeout=3h` in `/etc/fstab`). **0.133.1 bis 0.133.3 warteten nur 90 s:** Das Gerät ging danach in den Notfallmodus („Enter root password for system maintenance“), oft nach einem Absturz des Startbilds, und jeder weitere Start brach wieder ab. Betroffene Geräte mit dem Stick ab 0.133.4 neu installieren und „Gerät behalten“ wählen, oder so lange aus- und einschalten, bis das Verschlüsseln in einem Start fertig wird.
 
 **Am ersten Gerät prüfen** (noch nicht an echter Hardware getestet):
 
@@ -275,10 +277,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.133.3 --installer
+os-image/build-im-container.sh 0.133.4 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.133.3.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.133.4.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 

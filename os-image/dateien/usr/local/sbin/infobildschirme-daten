@@ -74,11 +74,15 @@ oeffnen_tpm() {
 
 # Fortschritt von cryptsetup (--progress-json) als Prozent ans Startbild
 fortschritt() {
+  # nur bei neuer Prozentzahl melden: cryptsetup schreibt viele Zeilen, plymouth soll nicht mit
+  # Meldungen überhäuft werden (0.133.4)
+  zuletzt=""
   while IFS= read -r zeile; do
     b="$(printf '%s' "$zeile" | sed -n 's/.*"bytes":"\{0,1\}\([0-9]*\).*/\1/p')"
     g="$(printf '%s' "$zeile" | sed -n 's/.*"device_bytes":"\{0,1\}\([0-9]*\).*/\1/p')"
-    if [ -n "$b" ] && [ -n "$g" ] && [ "$g" -gt 0 ]; then
-      plymouth display-message --text="Daten werden verschlüsselt: $((b * 100 / g)) % - bitte nicht ausschalten" > /dev/null 2>&1 || true
+    if [ -n "$b" ] && [ -n "$g" ] && [ "$g" -gt 0 ] && [ "$((b * 100 / g))" != "$zuletzt" ]; then
+      zuletzt=$((b * 100 / g))
+      plymouth display-message --text="Daten werden verschlüsselt: $zuletzt % - bitte nicht ausschalten" > /dev/null 2>&1 || true
     fi
   done
 }
