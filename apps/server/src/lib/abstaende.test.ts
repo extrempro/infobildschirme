@@ -59,11 +59,21 @@ function teile(wert: string): string[] {
   return out;
 }
 
+/** calc() of custom properties and plain numbers, checked token by token (no backtracking). */
+function calcErlaubt(teil: string): boolean {
+  if (!teil.startsWith('calc(') || !teil.endsWith(')')) return false;
+  return teil
+    .slice(5, -1)
+    .split(/[\s+*/]+/)
+    .filter(Boolean)
+    .every((t) => /^-?var\(--[a-z0-9-]+\)$/.test(t) || /^-?\d+$/.test(t) || t === '-');
+}
+
 function erlaubt(teil: string): boolean {
   return (
     /^(0|auto|inherit)$/.test(teil) ||
     /^-?var\(--[a-z0-9-]+\)$/.test(teil) ||
-    /^calc\((?:[\s+*/-]|-?var\(--[a-z0-9-]+\)|\d+(?:\.\d+)?)+\)$/.test(teil) ||
+    calcErlaubt(teil) ||
     /^-?[12]px$/.test(teil) ||
     /^\d+(?:\.\d+)?%$/.test(teil)
   );
