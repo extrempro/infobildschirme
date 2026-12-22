@@ -118,6 +118,8 @@
   }
   form {
     display: grid;
+    /* as wide as the card – long options made the column wider on phones (0.133.7) */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
     justify-items: start;
   }

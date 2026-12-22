@@ -44,6 +44,9 @@
   const B = 300;
   const H = 80;
   const k = $derived(kurve(punkte, von, bis, { breite: B, hoehe: H, schwelle, bereich }));
+  const laengsterStrich = $derived(
+    k.striche.map((s) => mitEinheit(s.wert)).reduce((a, b) => (b.length > a.length ? b : a), ''),
+  );
   const f = (n: number) => Math.round(n).toLocaleString('de-DE');
   const mitEinheit = (n: number) => (einheit === '%' ? `${f(n)} %` : `${f(n)} ${einheit}`);
   const zusammenfassung = $derived(
@@ -127,6 +130,9 @@
   </figcaption>
   <div class="diagramm">
     <div class="y-achse sg-meta" aria-hidden="true">
+      <!-- the longest label sets the width of the axis; the labels themselves are positioned
+           absolutely and would otherwise run out of the card (0.133.7) -->
+      <span class="mass">{laengsterStrich}</span>
       {#each k.striche as s (s.wert)}
         {#if s.y >= -0.5 && s.y <= H + 0.5}
           <span use:stil={{ top: `${prozent(s.y)}%` }}>{mitEinheit(s.wert)}</span>
@@ -244,7 +250,14 @@
     position: relative;
     min-width: 3.5em;
   }
-  .y-achse span {
+  .y-achse .mass {
+    display: block;
+    visibility: hidden;
+    height: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .y-achse span:not(.mass) {
     position: absolute;
     right: 0;
     transform: translateY(-50%);

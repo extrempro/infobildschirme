@@ -22,7 +22,11 @@
   );
 </script>
 
-<div class="testbild" data-testid="testbild">
+<div
+  class="testbild"
+  data-testid="testbild"
+  data-verbunden="Testbild: Rahmen des Sicherheitsrands und Kreis liegen bewusst übereinander"
+>
   <div class="balken" aria-hidden="true">
     {#each BALKEN as farbe (farbe)}<span style:background={farbe}></span>{/each}
   </div>

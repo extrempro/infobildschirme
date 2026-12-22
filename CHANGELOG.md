@@ -4,6 +4,23 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.133.7] – 2026-12-22
+
+### Behoben
+
+- **Diagnose-Verlauf:** Die Beschriftung der y-Achse lief bei langen Werten („20.000 ms“, „15 Abbrüche“) aus der Karte; Werte, die nicht negativ sein können, zeigten „-5 Abbrüche“. Die Achse ist jetzt so breit wie ihr längster Text und beginnt bei 0.
+- **Playlist:** Eine Fehlermeldung an der Dauer drückte den Namen der Folie auf einen Buchstaben Breite. Die Speicherleiste nennt ungültige Dauern („So nicht speicherbar – Folie 5: zwischen 3 und 600 Sekunden.“).
+- Weitere Stellen, die die neue Layout-Prüfung fand: Tabellen mit Abstand zur folgenden Karte, Knöpfe in den Zeilen der Updates, Hinweis und Knopf unter „Anmeldung“ eines Bereichs, Suche in Medien und Felder auf dem Handy nicht breiter als die Karte, Laufband der Darstellungs-Vorschau mit Auslassungszeichen, Chips der Wegweiser mit Abstand, Datenquellen-Tabelle auf dem Handy als Karten, Flotte auf dem Tablet als Karten (breite Tabelle), „Braucht Aufmerksamkeit“ auf dem Handy, Auswahl in „Ansicht als“ nicht breiter als die Karte.
+
+### Intern
+
+- E2E-Layout-Prüfung auf jedem geprüften Screen: Überlauf aus Rahmen, Buchstaben-Umbruch, abgeschnittener Text, aneinanderklebende Rahmen.
+- Test, dass Abstände nur aus den Design-Tokens kommen (Ausnahmen mit Grund).
+
+### Betrieb
+
+- Nur der Server; keine Schritte von Hand.
+
 ## [0.133.6] – 2026-12-22
 
 ### Behoben

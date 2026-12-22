@@ -190,6 +190,8 @@ select.sg-field__input {
   box-shadow: var(--shadow-card);
   border-radius: var(--radius-xl);
   padding: var(--space-2) var(--space-4);
+  /* like .karte: a card that follows does not stick to the table (0.133.7) */
+  margin-bottom: var(--space-4);
 }
 
 table {
@@ -248,6 +250,37 @@ tbody th {
     padding: var(--space-1) 0;
   }
   .tabelle-rahmen td[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+}
+
+/* Wide tables (many columns, e.g. the fleet): rows become cards already below 900 px, so the
+   table never runs out of its frame on tablets (0.133.7). */
+@media (max-width: 900px) {
+  .tabelle-rahmen.breit thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tabelle-rahmen.breit tr {
+    display: block;
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .tabelle-rahmen.breit tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .tabelle-rahmen.breit th,
+  .tabelle-rahmen.breit td {
+    display: block;
+    border: 0;
+    padding: var(--space-1) 0;
+  }
+  .tabelle-rahmen.breit td[data-label]::before {
     content: attr(data-label) ': ';
     color: var(--ink-muted);
     font-weight: 600;

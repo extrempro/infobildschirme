@@ -1205,3 +1205,11 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - Ausgewertet werden stdout und stderr zusammen, weil die Hilfe nicht sagt, wohin cryptsetup schreibt; was kein Fortschritt ist, landet in der Fehlerdatei.
 - Dazu die Restzeit aus `eta_ms` („noch etwa 4 Min.“, unter einer Minute „noch unter 1 Min.“). An plymouth geht nur ein geänderter Text.
 - Verworfen: Fortschritt aus der Ferne. Während des Verschlüsselns ist `/var` nicht eingehängt, Agent und VPN laufen nicht.
+
+## 0.133.7 – Layout-Prüfung im E2E, Abstände nur aus Tokens
+
+- **Anlass:** Achsentexte im Diagnose-Verlauf liefen aus der Karte, und eine Fehlermeldung an der Dauer drückte den Namen einer Folie auf einen Buchstaben Breite. axe-core prüft so etwas nicht.
+- **Layout-Prüfung** (`e2e/tests/layout.ts`) hängt an `expectNoSeriousA11yViolations` und läuft damit auf jedem geprüften Screen in drei Profilen: Überlauf aus gerahmten Elementen, Buchstaben-Umbruch, abgeschnittener Text ohne Auslassungszeichen, gerahmte Elemente mit weniger als 4 px Abstand. Ausgenommen: Text nur für Screenreader, Inhalt geschlossener `details`, fest positionierte Elemente (Toasts), was ein Vorfahr selbst abschneidet. Absichtlich verbundene Gruppen tragen `data-verbunden` – die Ausnahme steht im Code, nicht im Test.
+- Gemessen werden Ränder, nicht der optische Eindruck (gleiche Farben nebeneinander fallen nicht auf); Rahmen nur aus Schatten zählen nicht.
+- **Abstände:** `lib/abstaende.test.ts` lässt für padding, margin und gap nur Tokens (auch über eigene Variablen und calc), 0 und auto zu; dazu Haarlinien von 1–2 px und Prozent für die Bildschirm-Vorschauen. Übrige Werte stehen mit Grund in einer Liste – vor allem aus den Design-Bausteinen übernommene Werte (Chip, Anmeldeseite), die dort zuerst geändert werden müssten.
+- **Erste Funde behoben:** Achse im Verlauf (Breite nach dem längsten Text, Werte ab 0 nicht mehr darunter), Playlist-Zeile (Fehlertext bricht um, Name mit Mindestbreite, Speicherleiste nennt ungültige Dauern), Tabellen mit Abstand zur folgenden Karte, Knöpfe in Update-Zeilen, Hinweis und Knopf in Bereiche, Laufband der Darstellungs-Vorschau mit Auslassungszeichen.

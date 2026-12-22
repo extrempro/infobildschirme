@@ -129,6 +129,8 @@
   }
   .spalte {
     display: grid;
+    /* one column as wide as the card – an auto column grew past it on phones (0.133.7) */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
     max-width: 36rem;
   }

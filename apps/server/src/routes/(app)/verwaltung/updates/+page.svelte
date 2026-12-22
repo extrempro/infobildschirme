@@ -856,50 +856,54 @@
                 {/if}
               </td>
               <td>
-                {#if u.loeschbar}
+                <div class="zeilen-knoepfe">
+                  {#if u.loeschbar}
+                    <Bestaetigen
+                      knopf="Löschen"
+                      titel={`Update ${u.version} löschen?`}
+                      text="Das Update und seine Dateien werden gelöscht. Es ist nicht freigegeben und läuft auf keinem Bildschirm. Das lässt sich nicht rückgängig machen; zum Wiederherstellen das Paket neu hochladen."
+                      bestaetigen="Löschen"
+                      action="?/loeschen"
+                    >
+                      <input type="hidden" name="version" value={u.version} />
+                    </Bestaetigen>
+                  {/if}
                   <Bestaetigen
-                    knopf="Löschen"
-                    titel={`Update ${u.version} löschen?`}
-                    text="Das Update und seine Dateien werden gelöscht. Es ist nicht freigegeben und läuft auf keinem Bildschirm. Das lässt sich nicht rückgängig machen; zum Wiederherstellen das Paket neu hochladen."
-                    bestaetigen="Löschen"
-                    action="?/loeschen"
+                    knopf="Freigabe ändern"
+                    titel={`Freigabe von ${u.version} ändern?`}
+                    text="Wähle, bis zu welchem Ring das Update freigegeben ist."
+                    bestaetigen={freigabeWarnung(u, wahlVon(u))
+                      ? 'Trotzdem speichern'
+                      : 'Speichern'}
+                    art="normal"
+                    warnung={freigabeWarnung(u, wahlVon(u))}
+                    action="?/freigeben"
                   >
                     <input type="hidden" name="version" value={u.version} />
-                  </Bestaetigen>
-                {/if}
-                <Bestaetigen
-                  knopf="Freigabe ändern"
-                  titel={`Freigabe von ${u.version} ändern?`}
-                  text="Wähle, bis zu welchem Ring das Update freigegeben ist."
-                  bestaetigen={freigabeWarnung(u, wahlVon(u)) ? 'Trotzdem speichern' : 'Speichern'}
-                  art="normal"
-                  warnung={freigabeWarnung(u, wahlVon(u))}
-                  action="?/freigeben"
-                >
-                  <input type="hidden" name="version" value={u.version} />
-                  <div class="sg-field">
-                    <label class="sg-field__label" for={`ring-${u.version}`}>Freigeben für</label>
-                    <select
-                      class="sg-field__input"
-                      id={`ring-${u.version}`}
-                      name="ring"
-                      aria-describedby={`ring-${u.version}-wirkung`}
-                      onchange={(e) => (freigabeWahl[u.version] = e.currentTarget.value)}
-                    >
-                      {#each [0, 1, 2] as r (r)}
-                        <option value={String(r)} selected={wahlVon(u) === String(r)}>
-                          bis {RING[r]}
+                    <div class="sg-field">
+                      <label class="sg-field__label" for={`ring-${u.version}`}>Freigeben für</label>
+                      <select
+                        class="sg-field__input"
+                        id={`ring-${u.version}`}
+                        name="ring"
+                        aria-describedby={`ring-${u.version}-wirkung`}
+                        onchange={(e) => (freigabeWahl[u.version] = e.currentTarget.value)}
+                      >
+                        {#each [0, 1, 2] as r (r)}
+                          <option value={String(r)} selected={wahlVon(u) === String(r)}>
+                            bis {RING[r]}
+                          </option>
+                        {/each}
+                        <option value="zurueck" selected={wahlVon(u) === 'zurueck'}>
+                          nicht freigeben
                         </option>
-                      {/each}
-                      <option value="zurueck" selected={wahlVon(u) === 'zurueck'}>
-                        nicht freigeben
-                      </option>
-                    </select>
-                    <span class="sg-meta" id={`ring-${u.version}-wirkung`}>
-                      {freigabeWirkung(wahlVon(u))}
-                    </span>
-                  </div>
-                </Bestaetigen>
+                      </select>
+                      <span class="sg-meta" id={`ring-${u.version}-wirkung`}>
+                        {freigabeWirkung(wahlVon(u))}
+                      </span>
+                    </div>
+                  </Bestaetigen>
+                </div>
               </td>
             </tr>
           {/each}
@@ -1403,5 +1407,10 @@
   }
   .bau-liste details {
     flex-basis: 100%;
+  }
+  .zeilen-knoepfe {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
 </style>
