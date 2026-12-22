@@ -208,7 +208,7 @@
     </div>
   {:else}
     <form method="GET" id="auswahl">
-      <div class="tabelle-rahmen innen">
+      <div class="tabelle-rahmen innen breit">
         <table use:zeilenLinks>
           <caption class="vh">Player mit Zustand, Software und Messwerten</caption>
           <thead>
@@ -401,12 +401,22 @@
   }
   .aufmerksamkeit li {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    /* the text keeps a readable width; the button moves below on narrow screens (0.133.7) */
+    grid-template-columns: auto minmax(10rem, 1fr) auto;
     gap: var(--space-3);
     align-items: center;
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-md);
     background: var(--surface-subtle);
+  }
+  @media (max-width: 640px) {
+    .aufmerksamkeit li {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .aufmerksamkeit li > a {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
   }
   .aufmerksamkeit small {
     display: block;

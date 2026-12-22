@@ -256,6 +256,37 @@ tbody th {
   }
 }
 
+/* Wide tables (many columns, e.g. the fleet): rows become cards already below 900 px, so the
+   table never runs out of its frame on tablets (0.133.7). */
+@media (max-width: 900px) {
+  .tabelle-rahmen.breit thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tabelle-rahmen.breit tr {
+    display: block;
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .tabelle-rahmen.breit tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .tabelle-rahmen.breit th,
+  .tabelle-rahmen.breit td {
+    display: block;
+    border: 0;
+    padding: var(--space-1) 0;
+  }
+  .tabelle-rahmen.breit td[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+}
+
 /* Whole rows clickable (use:zeilenLinks) */
 /* Whole cards clickable (lib/zeilen.ts kartenLinks). */
 .karten-klick [data-karte]:has(a[data-karten-link]) {

@@ -54,47 +54,51 @@
       text="Noch keine weitere Datenquelle. Lege z. B. Zabbix für das Monitoring mit „Datenquelle anlegen“ an."
     />
   {:else}
-    <table class="sg-table" use:zeilenLinks>
-      <caption class="vh">Weitere Datenquellen mit Stand</caption>
-      <thead>
-        <tr>
-          <th scope="col">Datenquelle</th>
-          <th scope="col">Art</th>
-          <th scope="col">Stand</th>
-          <th scope="col">Letzter Abruf</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each data.quellen as q (q.id)}
+    <div class="tabelle-rahmen innen">
+      <table class="sg-table" use:zeilenLinks>
+        <caption class="vh">Weitere Datenquellen mit Stand</caption>
+        <thead>
           <tr>
-            <th scope="row">
-              <a class="sg-link--objekt" href={`/verwaltung/datenquellen/${q.id}`}>{q.name}</a>
-              <span class="sg-meta block">{q.kuerzel} · {q.bereich}</span>
-            </th>
-            <td>{q.art}</td>
-            <td>
-              {#if q.hosts !== null}
-                {q.hosts.toLocaleString('de-DE')} Hosts ·
-                {q.probleme === 1 ? '1 Problem' : `${q.probleme?.toLocaleString('de-DE')} Probleme`}
-              {:else}–{/if}
-            </td>
-            <td>
-              {#if !q.aktiv}
-                <span class="sg-chip sg-chip--idle">Aus</span>
-              {:else if q.fehler}
-                <span class="sg-chip sg-chip--warn">Fehler</span>
-                <span class="sg-meta block">{q.fehler}</span>
-              {:else if q.letzterAbruf}
-                <span class="sg-chip sg-chip--ok">OK</span>
-                <span class="sg-meta block">{datumZeit(q.letzterAbruf)}</span>
-              {:else}
-                <span class="sg-chip sg-chip--idle">Noch nicht abgerufen</span>
-              {/if}
-            </td>
+            <th scope="col">Datenquelle</th>
+            <th scope="col">Art</th>
+            <th scope="col">Stand</th>
+            <th scope="col">Letzter Abruf</th>
           </tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {#each data.quellen as q (q.id)}
+            <tr>
+              <th scope="row">
+                <a class="sg-link--objekt" href={`/verwaltung/datenquellen/${q.id}`}>{q.name}</a>
+                <span class="sg-meta block">{q.kuerzel} · {q.bereich}</span>
+              </th>
+              <td data-label="Art">{q.art}</td>
+              <td data-label="Stand">
+                {#if q.hosts !== null}
+                  {q.hosts.toLocaleString('de-DE')} Hosts ·
+                  {q.probleme === 1
+                    ? '1 Problem'
+                    : `${q.probleme?.toLocaleString('de-DE')} Probleme`}
+                {:else}–{/if}
+              </td>
+              <td data-label="Letzter Abruf">
+                {#if !q.aktiv}
+                  <span class="sg-chip sg-chip--idle">Aus</span>
+                {:else if q.fehler}
+                  <span class="sg-chip sg-chip--warn">Fehler</span>
+                  <span class="sg-meta block">{q.fehler}</span>
+                {:else if q.letzterAbruf}
+                  <span class="sg-chip sg-chip--ok">OK</span>
+                  <span class="sg-meta block">{datumZeit(q.letzterAbruf)}</span>
+                {:else}
+                  <span class="sg-chip sg-chip--idle">Noch nicht abgerufen</span>
+                {/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
   {/if}
 </section>
 
@@ -127,5 +131,12 @@
   }
   .block {
     display: block;
+  }
+  /* inside the card without its own frame; on phones each row becomes a card (0.133.7) */
+  .innen {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    margin: 0;
   }
 </style>

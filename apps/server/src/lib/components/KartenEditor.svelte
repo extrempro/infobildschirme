@@ -176,6 +176,7 @@
     class:raster={!k.hintergrund}
     bind:this={flaecheEl}
     data-testid="karte-flaeche"
+    data-verbunden="frei platzierte Knoten dürfen sich berühren"
   >
     {#if k.hintergrund}
       <img src={`/inhalte/medien/${k.hintergrund}/${k.format}`} alt="" draggable="false" />

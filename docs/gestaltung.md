@@ -98,3 +98,5 @@ Jede Prüfung mit `expectNoSeriousA11yViolations` prüft auch das Layout (`e2e/t
 - Kein Text bricht Buchstabe für Buchstabe um (zu schmale Spalte).
 - Kein Text wird von seinem eigenen Kasten abgeschnitten, außer mit Auslassungszeichen (`text-overflow: ellipsis`).
 - Gerahmte Elemente nebeneinander oder untereinander haben mindestens 4 px (`space-1`) Abstand. Gehören sie absichtlich zusammen (Feld mit Knopf, Umschalter-Gruppe), bekommt die Gruppe `data-verbunden`.
+- Breite Tabellen mit vielen Spalten bekommen `tabelle-rahmen breit`: Ihre Zeilen werden schon unter 900 px zu Karten (sonst erst unter 640 px).
+- Frei platzierte Elemente (z. B. Knoten im Karten-Editor) liegen in einem Bereich mit `data-verbunden`.

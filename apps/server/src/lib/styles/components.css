@@ -381,6 +381,9 @@ a.sg-stat__hint--warn {
   background: var(--surface-card);
   color: var(--ink);
   box-sizing: border-box;
+  /* a select with long options never widens its field (0.133.7) */
+  min-width: 0;
+  max-width: 100%;
 }
 .sg-field__hint {
   font-size: 13px;
