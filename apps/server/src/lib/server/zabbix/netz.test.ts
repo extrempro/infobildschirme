@@ -16,6 +16,7 @@ import {
   ausfallStunden,
   schnittstelleFuer,
   stundenRaster,
+  WOCHE_STUNDEN,
   wlanVerlaufFortschreiben,
   WLAN_VERLAUF_DAUER_S,
   wanBauen,
@@ -611,9 +612,10 @@ describe('Verlauf (0.125.0)', () => {
     expect(schnittstelleFuer('zu-a', ['wan1', 'zu'])).toBeNull();
   });
 
-  it('Standorte: Stunden je Tunnel und Verkehr der Tunnel-Schnittstelle', async () => {
+  it('Standorte: 7 Tage je Tunnel und Verkehr der Tunnel-Schnittstelle (0.133.0)', async () => {
     const jetztS = Math.floor(jetzt / 1000);
-    const { ab, aktuell } = stundenRaster(jetztS);
+    const { ab, aktuell } = stundenRaster(jetztS, WOCHE_STUNDEN);
+    const ab24 = stundenRaster(jetztS).ab;
     const gesehen: { methode: string; params: Record<string, unknown> }[] = [];
     const h: Holer = async (_url, o) => {
       const a = JSON.parse(o.body!);
@@ -658,25 +660,37 @@ describe('Verlauf (0.125.0)', () => {
             ? [{ hostid: '10', tags: [{ tag: 'standort', value: 'Standort A' }] }]
             : a.method === 'trend.get'
               ? [
+                  // first day of the week, and the first of the last 24 hours
                   { itemid: '501', clock: String(ab + 3600), value_avg: '1.5' },
+                  { itemid: '501', clock: String(ab24), value_avg: '1' },
                   { itemid: '601', clock: String(ab), value_avg: '2000000' },
+                  { itemid: '601', clock: String(ab24), value_avg: '3000000' },
                 ]
               : [{ itemid: '501', clock: String(aktuell + 10), value: '2' }];
       return { status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: a.id, result }) };
     };
     const s = await standorteHolenAlle(z, { holer: h, jetzt });
-    expect(s.tunnel[0]!.stunden!.slice(0, 2)).toEqual([null, 30]);
-    expect(s.tunnel[0]!.stunden![23]).toBe(0);
-    expect(s.tunnel[0]!.schnittstelle).toBe('zu-standort-b');
-    expect(s.stundenAb).toBe(new Date(ab * 1000).toISOString());
+    const t = s.tunnel[0]!;
+    expect(t.woche).toHaveLength(WOCHE_STUNDEN);
+    expect(t.woche!.slice(0, 2)).toEqual([null, 30]);
+    expect(t.woche![WOCHE_STUNDEN - 1]).toBe(0);
+    // players before 0.133.0: the last 24 hours of the week
+    expect(t.stunden).toEqual(t.woche!.slice(-24));
+    expect(t.stunden![0]).toBe(60);
+    expect(t.schnittstelle).toBe('zu-standort-b');
+    expect(s.wocheAb).toBe(new Date(ab * 1000).toISOString());
+    expect(s.stundenAb).toBe(new Date(ab24 * 1000).toISOString());
+    expect(gesehen.find((g) => g.methode === 'trend.get')?.params.time_from).toBe(ab);
     expect(s.schnittstellen).toEqual([
       {
         firewall: 'Firewall A',
         name: 'zu-standort-b',
         ein: 4e6,
         aus: 1e6,
-        verlaufEin: [2e6, ...Array(22).fill(null), 4e6],
+        verlaufEin: [3e6, ...Array(22).fill(null), 4e6],
         verlaufAus: [...Array(23).fill(null), 1e6],
+        wocheEin: [2e6, ...Array(143).fill(null), 3e6, ...Array(22).fill(null), 4e6],
+        wocheAus: [...Array(167).fill(null), 1e6],
       },
     ]);
     // interfaces only of the firewalls with tunnels

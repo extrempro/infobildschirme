@@ -810,12 +810,16 @@ export interface StandorteStand {
     oben: boolean | null;
     /** Minutes down per hour of the last 24 hours, oldest first; null = no value (0.125.0). */
     stunden?: (number | null)[];
+    /** The same for the last 7 days, 168 hours (0.133.0); stunden are its last 24. */
+    woche?: (number | null)[];
     /** Interface of the tunnel on the firewall whose traffic counts (0.125.0). */
     schnittstelle?: string;
   }[];
   orte: string[];
   /** Start of the first of the 24 hours (ISO, full hour) (0.125.0). */
   stundenAb?: string;
+  /** Start of the first of the 168 hours of the week (0.133.0). */
+  wocheAb?: string;
   /** Traffic of the tunnel interfaces in bit/s: now and per hour, oldest first (0.125.0). */
   schnittstellen?: {
     firewall: string;
@@ -824,19 +828,24 @@ export interface StandorteStand {
     aus: number | null;
     verlaufEin: (number | null)[];
     verlaufAus: (number | null)[];
+    /** Per hour of the last 7 days (0.133.0); verlauf* are its last 24. */
+    wocheEin?: (number | null)[];
+    wocheAus?: (number | null)[];
   }[];
 }
 
 /** History of the tunnels only up to this many (larger setups show the list anyway). */
 export const VERLAUF_TUNNEL_MAX = 100;
 export const STUNDEN = 24;
+/** The week of the cards (0.133.0): 7 × 24 hours. Players before 0.133.0 read the last 24. */
+export const WOCHE_STUNDEN = 7 * 24;
 /** Interface traffic of the template (IF-MIB, bit/s), per interface name in the tag „interface“. */
 export const SCHNITTSTELLE_SCHLUESSEL = ['net.if.in[ifHCInOctets', 'net.if.out[ifHCOutOctets'];
 
-/** The 24 hours ending with the current one: start of the first and of the current hour. */
-export function stundenRaster(jetztS: number): { ab: number; aktuell: number } {
+/** The n hours ending with the current one: start of the first and of the current hour. */
+export function stundenRaster(jetztS: number, n = STUNDEN): { ab: number; aktuell: number } {
   const aktuell = Math.floor(jetztS / 3600) * 3600;
-  return { ab: aktuell - (STUNDEN - 1) * 3600, aktuell };
+  return { ab: aktuell - (n - 1) * 3600, aktuell };
 }
 
 /**
@@ -847,19 +856,20 @@ export function ausfallStunden(
   trends: { clock: number; avg: number }[],
   werte: { clock: number; wert: number }[],
   jetztS: number,
+  n = STUNDEN,
 ): (number | null)[] {
-  const { ab, aktuell } = stundenRaster(jetztS);
-  const stunden: (number | null)[] = Array.from({ length: STUNDEN }, () => null);
+  const { ab, aktuell } = stundenRaster(jetztS, n);
+  const stunden: (number | null)[] = Array.from({ length: n }, () => null);
   for (const t of trends) {
     const i = Math.round((t.clock - ab) / 3600);
-    if (i < 0 || i >= STUNDEN - 1 || !Number.isFinite(t.avg)) continue;
+    if (i < 0 || i >= n - 1 || !Number.isFinite(t.avg)) continue;
     stunden[i] = Math.round(Math.min(1, Math.max(0, 2 - t.avg)) * 60);
   }
   const jetzt = werte.filter((w) => w.clock >= aktuell && (w.wert === 1 || w.wert === 2));
   if (jetzt.length > 0) {
     const anteil = jetzt.filter((w) => w.wert === 1).length / jetzt.length;
     const minuten = Math.max(1, Math.ceil((jetztS - aktuell) / 60));
-    stunden[STUNDEN - 1] = Math.round(anteil * minuten);
+    stunden[n - 1] = Math.round(anteil * minuten);
   }
   return stunden;
 }
@@ -940,7 +950,8 @@ const zahlVon = (v: unknown): number | null => {
 
 /**
  * Adds the hours down per tunnel and the traffic of the tunnel interfaces (0.125.0): hourly
- * trends of the last 23 hours plus the values of the current hour – a few hundred rows.
+ * trends of the last 7 days (0.133.0, before 24 hours) plus the values of the current hour –
+ * 167 trend rows per item. The 24 hours for players before 0.133.0 are the last 24 of them.
  */
 async function verlaufErgaenzen(
   z: ZabbixZugang,
@@ -949,7 +960,7 @@ async function verlaufErgaenzen(
   o: { holer?: Holer; jetzt?: number },
 ): Promise<void> {
   const jetztS = Math.floor((o.jetzt ?? Date.now()) / 1000);
-  const { ab, aktuell } = stundenRaster(jetztS);
+  const { ab, aktuell } = stundenRaster(jetztS, WOCHE_STUNDEN);
   const itemVon = new Map<string, NetzItem>();
   for (const i of items) {
     if (i.itemid && i.tags.tunnel) itemVon.set(`${i.host}|${i.tags.tunnel}`, i);
@@ -1019,26 +1030,29 @@ async function verlaufErgaenzen(
     const k = `${t.firewall}|${t.tunnel}`;
     const item = itemVon.get(k);
     if (item?.itemid) {
-      t.stunden = ausfallStunden(
+      t.woche = ausfallStunden(
         trendVon.get(item.itemid) ?? [],
         wertVon.get(item.itemid) ?? [],
         jetztS,
+        WOCHE_STUNDEN,
       );
+      t.stunden = t.woche.slice(-STUNDEN);
     }
     const n = zuordnung.get(k);
     if (n) t.schnittstelle = n;
   }
   const stundenwerte = (i: NetzItem | undefined): (number | null)[] => {
-    const l: (number | null)[] = Array.from({ length: STUNDEN }, () => null);
+    const l: (number | null)[] = Array.from({ length: WOCHE_STUNDEN }, () => null);
     if (!i?.itemid) return l;
     for (const t of trendVon.get(i.itemid) ?? []) {
       const idx = Math.round((t.clock - ab) / 3600);
-      if (idx >= 0 && idx < STUNDEN - 1) l[idx] = Math.max(0, t.avg);
+      if (idx >= 0 && idx < WOCHE_STUNDEN - 1) l[idx] = Math.max(0, t.avg);
     }
-    l[STUNDEN - 1] = i.wert;
+    l[WOCHE_STUNDEN - 1] = i.wert;
     return l;
   };
-  stand.stundenAb = new Date(ab * 1000).toISOString();
+  stand.wocheAb = new Date(ab * 1000).toISOString();
+  stand.stundenAb = new Date(stundenRaster(jetztS).ab * 1000).toISOString();
   stand.schnittstellen = [...genutzt].map((g) => {
     const [firewall, name] = g.split('|') as [string, string];
     const ein = ifGenutzt.find(
@@ -1047,13 +1061,17 @@ async function verlaufErgaenzen(
     const aus = ifGenutzt.find(
       (i) => i.host === firewall && i.tags.interface === name && i.key.startsWith('net.if.out['),
     );
+    const wocheEin = stundenwerte(ein);
+    const wocheAus = stundenwerte(aus);
     return {
       firewall,
       name,
       ein: ein?.wert ?? null,
       aus: aus?.wert ?? null,
-      verlaufEin: stundenwerte(ein),
-      verlaufAus: stundenwerte(aus),
+      verlaufEin: wocheEin.slice(-STUNDEN),
+      verlaufAus: wocheAus.slice(-STUNDEN),
+      wocheEin,
+      wocheAus,
     };
   });
 }

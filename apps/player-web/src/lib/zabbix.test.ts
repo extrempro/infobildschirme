@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Live, ZabbixFolie } from '@infobildschirme/manifest';
 import {
   achse24,
+  wocheTage,
   bitText,
   linienPfad,
   netzDaten,
@@ -947,6 +948,84 @@ describe('Verlauf (0.125.0)', () => {
     // side A (first by name), interface counted once
     expect(k.verkehr!.ein).toBe('4,2 Mbit/s');
     expect(k.verkehr!.skala).toBe('5 Mbit/s');
+  });
+
+  it('Standorte: 7 Tage vom Server ab 0.133.0 – Band, Tagesnamen, Verkehr der Woche', () => {
+    const wocheAbMs = Math.floor(jetzt / 3_600_000) * 3_600_000 - 167 * 3_600_000;
+    const woche = Array.from({ length: 168 }, (_, i) => (i === 30 || i === 31 ? 15 : 0));
+    const mitWoche = (t: ReturnType<typeof tun>) => ({ ...t, woche });
+    const d = standorteDaten(
+      sf,
+      standMit({
+        standorte: {
+          orte: ['Standort A', 'Standort B'],
+          wocheAb: new Date(wocheAbMs).toISOString(),
+          tunnel: [mitWoche(tun('FW A', 'Standort A', 'zu-standort-b', ruhig, 'zu-standort-b'))],
+          schnittstellen: [
+            {
+              firewall: 'FW A',
+              name: 'zu-standort-b',
+              ein: 1e6,
+              aus: 1e6,
+              verlaufEin: Array(24).fill(1e6),
+              verlaufAus: Array(24).fill(1e6),
+              wocheEin: [...Array(167).fill(1e6), 8e6],
+              wocheAus: Array(168).fill(1e6),
+            },
+          ],
+        },
+      }),
+      false,
+      'Europe/Berlin',
+      jetzt,
+    );
+    expect(d.woche).not.toBeNull();
+    const k = d.karten[0]!;
+    expect(k.stunden).toHaveLength(168);
+    expect(k.stunden[30]).toBe('unten');
+    // one run of two hours
+    expect(k.unterbrechungen).toBe('1 · 30 Min.');
+    expect(k.stundenText).toMatch(/^Letzte 7 Tage: \S+ \d+ Uhr, 2 Std\. unten$/);
+    expect(k.verkehr!.text).toContain('letzten 7 Tage');
+    expect(k.verkehr!.skala).toBe('10 Mbit/s');
+    // 7 days: 6 or 7 local midnights, names only under days of at least 8 hours
+    expect(d.woche!.grenzen.length).toBeGreaterThanOrEqual(6);
+    expect(d.woche!.tage.length).toBeGreaterThanOrEqual(6);
+    expect(d.woche!.tage.every((t) => /^(Mo|Di|Mi|Do|Fr|Sa|So|Heute)$/.test(t.text))).toBe(true);
+    // 15.12.2026 10:00 UTC: today has 11 hours → „Heute“ at the end
+    expect(d.woche!.tage.at(-1)!.text).toBe('Heute');
+  });
+
+  it('Standorte: ohne Woche (Server vor 0.133.0) bleiben die 24 Stunden', () => {
+    const d = standorteDaten(
+      sf,
+      standMit({
+        standorte: {
+          orte: ['Standort A', 'Standort B'],
+          tunnel: [tun('FW A', 'Standort A', 'zu-standort-b', ruhig)],
+        },
+      }),
+      false,
+      'Europe/Berlin',
+      jetzt,
+    );
+    expect(d.woche).toBeNull();
+    expect(d.karten[0]!.stunden).toHaveLength(24);
+    expect(d.karten[0]!.stundenText).toBe('Letzte 24 Stunden: durchgehend oben');
+  });
+
+  it('wocheTage: Mitternacht in Berlin, auch über die Zeitumstellung', () => {
+    // Monday 26.10.2026 00:00 UTC = 01:00 Berlin (winter time since 25.10.)
+    const ab = Date.UTC(2026, 9, 26, 0);
+    const w = wocheTage(ab, 168, 'Europe/Berlin');
+    // local midnights: 23:00 UTC each day → index 23, 47, …
+    expect(w.grenzen.slice(0, 3)).toEqual([23, 47, 71]);
+    expect(w.tage[0]).toEqual({ text: 'Mo', mitte: Math.round((11.5 / 168) * 1000) / 10 });
+    expect(w.tage.at(-1)!.text).toBe('So');
+    // across the change in spring: a day of 23 hours
+    const fr = wocheTage(Date.UTC(2026, 2, 26, 23), 168, 'Europe/Berlin');
+    const d = fr.grenzen.map((g, i) => g - (fr.grenzen[i - 1] ?? 0)).slice(1);
+    expect(d).toContain(23);
   });
 
   it('Standorte: drei bis vier Verbindungen kompakt, mehr oder ohne Verlauf die Liste', () => {

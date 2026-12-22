@@ -403,14 +403,19 @@ const tunnelSchema = z.object({
   stunden: z.array(z.number().min(0).max(60).nullable()).length(24).optional(),
   /** Interface of the tunnel whose traffic counts (0.125.0). */
   schnittstelle: z.string().min(1).max(120).optional(),
+  /** Minutes down per hour of the last 7 days, 168 hours (0.133.0). */
+  woche: z.array(z.number().min(0).max(60).nullable()).length(168).optional(),
 });
 const stundenwerte = z.array(z.number().min(0).nullable()).length(24);
+const wochenwerte = z.array(z.number().min(0).nullable()).length(168);
 export const zabbixStandorteSchema = z.object({
   tunnel: z.array(tunnelSchema).max(2000),
   /** All sites known from the host tags of the firewalls. */
   orte: z.array(z.string().min(1).max(60)).max(200),
   /** Start of the first of the 24 hours (0.125.0). */
   stundenAb: z.iso.datetime({ offset: true }).optional(),
+  /** Start of the first of the 168 hours of the week (0.133.0). */
+  wocheAb: z.iso.datetime({ offset: true }).optional(),
   /** Traffic of the tunnel interfaces in bit/s, now and per hour (0.125.0). */
   schnittstellen: z
     .array(
@@ -421,6 +426,9 @@ export const zabbixStandorteSchema = z.object({
         aus: z.number().min(0).nullable(),
         verlaufEin: stundenwerte,
         verlaufAus: stundenwerte,
+        /** Per hour of the last 7 days (0.133.0). */
+        wocheEin: wochenwerte.optional(),
+        wocheAus: wochenwerte.optional(),
       }),
     )
     .max(400)
