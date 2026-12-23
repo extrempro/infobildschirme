@@ -40,8 +40,7 @@ const STARTSEITE = 'player/index.html';
 
 export const agentInhaltSchema = z.strictObject({
   art: z.literal('infobildschirme-agent-update'),
-  // names a folder on the player: never „.“ or „..“
-  version: versionSchema.refine((v) => /[^.]/.test(v)),
+  version: versionSchema,
   /** Interface number of the image the package needs at least (os-image: basis). */
   basis: z.number().int().min(1).max(1_000_000),
   paket: z.strictObject({

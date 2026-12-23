@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.140.0] – 2026-12-23
+
+**Betrifft:** Server, Agent
+
+### Geändert
+
+- **„Wird geprüft“ statt „Aktuell“:** Läuft ein neues Image oder Agent-Paket, ist die Gesundheitsprüfung aber noch offen, zeigen Verwaltung › Updates und die Diagnose das jetzt an. Bisher stand dort schon „Aktuell“, obwohl der Player noch zurückgehen konnte. Vor der Freigabe für den nächsten Ring nennt eine Warnung die Bildschirme, die noch geprüft werden.
+- **Versionen mit Zusatz** wie 0.41.0-rc1 lehnt die Verwaltung beim Hochladen ab. Bisher nahm sie solche Pakete an, bot dann aber kein „Jetzt einspielen“ an.
+
+### Betrieb
+
+- Zuerst den Server aktualisieren, dann ein Agent-Paket bauen und **zuerst nur für Ring 0** freigeben. „Wird geprüft“ erscheint, sobald der neue Agent läuft, also schon bei diesem Paket.
+
 ## [0.139.0] – 2026-12-23
 
 **Betrifft:** Server

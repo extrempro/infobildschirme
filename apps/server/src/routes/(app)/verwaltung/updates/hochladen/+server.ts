@@ -10,6 +10,7 @@ import { empfangen, medienPfad, ZuGross } from '#lib/server/medien/ablage.ts';
 import { limitFromEnv, uploadLimit } from '#lib/server/ratelimit.ts';
 import { clientIp } from '#lib/server/request.ts';
 import { pruefungAnlegen } from '#lib/server/update/seite.ts';
+import { istReleaseVersion, versionAusName, versionFehler } from '#lib/update-live.ts';
 import type { RequestHandler } from './$types';
 
 const MB = 1024 * 1024;
@@ -28,6 +29,8 @@ export const POST: RequestHandler = async (event) => {
       'Wähle das Paket aus dem Bau (infobildschirme-update_<Version>.tar oder infobildschirme-agent_<Version>.tar).',
     );
   }
+  const version = versionAusName(name);
+  if (version && !istReleaseVersion(version)) return fehler(400, versionFehler(version));
   if (!uploadLimit.hit(a.sitzung.benutzer.id)) {
     return fehler(429, 'Zu viele Uploads. Warte ein paar Minuten.');
   }

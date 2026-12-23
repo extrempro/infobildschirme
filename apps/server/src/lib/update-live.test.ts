@@ -13,7 +13,9 @@ import {
   rate,
   restText,
   istAgentPaket,
+  istReleaseVersion,
   versionAusName,
+  versionFehler,
   zaehlen,
 } from './update-live.ts';
 
@@ -25,6 +27,13 @@ describe('Updates live', () => {
     expect(versionAusName('infobildschirme-agent_0.136.0.tar')).toBe('0.136.0');
     expect(istAgentPaket('infobildschirme-agent_0.136.0.tar')).toBe(true);
     expect(istAgentPaket('infobildschirme-update_0.136.0.tar')).toBe(false);
+  });
+  it('nur Versionen aus drei Zahlen', () => {
+    for (const v of ['0.140.0', '1.0.0', '10.20.30']) expect(istReleaseVersion(v)).toBe(true);
+    for (const v of ['0.41.0-rc1', '0.136.1-test1', '1.0', '1.0.0.1', 'dev', '..', '12345.0.0']) {
+      expect(istReleaseVersion(v)).toBe(false);
+    }
+    expect(versionFehler('0.41.0-rc1')).toContain('Version 0.41.0-rc1 geht nicht');
   });
   it('Größen, Restzeit, Fortschritt', () => {
     expect(groesseText(850 * 1_048_576)).toBe('850 MB');
@@ -85,10 +94,19 @@ describe('Stand je Bildschirm', () => {
     expect(anzeigeZustand(stand(), '0.10.0')).toBe('noetig');
     expect(anzeigeZustand(stand(alt), '0.10.0')).toBe('noetig');
     expect(anzeigeZustand(stand({ player_version: null }), '0.10.0')).toBeNull();
-    const v = (player_version: string | null) => ({ player_version });
+    const v = (player_version: string | null, zustand: string | null = null) => ({
+      player_version,
+      zustand,
+    });
     expect(zaehlen([v('0.9.0'), v('0.10.0'), v('0.11.0'), v(null)], '0.10.0')).toEqual({
       aktuell: 2,
       noetig: 1,
+      pruefung: 0,
+    });
+    expect(zaehlen([v('0.10.0', 'pruefung'), v('0.10.0', 'aktuell')], '0.10.0')).toEqual({
+      aktuell: 1,
+      noetig: 0,
+      pruefung: 1,
     });
   });
 
@@ -108,6 +126,9 @@ describe('Stand je Bildschirm', () => {
     expect(zeigtMeldezeit(stand({ zustand: 'laedt', seit }), t + HAENGT_NACH_MS)).toBe(false);
     expect(zeigtMeldezeit(stand({ zustand: 'laedt', seit }), t + HAENGT_NACH_MS + 1)).toBe(true);
     expect(zeigtMeldezeit(stand({ zustand: 'wartet', seit }), t * 2)).toBe(false);
+    const pruefung = stand({ zustand: 'pruefung', seit });
+    expect(zeigtMeldezeit(pruefung, t + 10 * 60_000)).toBe(false);
+    expect(zeigtMeldezeit(pruefung, t + 16 * 60_000)).toBe(true);
   });
 
   it('Reihenfolge: Probleme, in Arbeit, wartet, Rest – auch beim Agent-Paket', () => {
@@ -118,6 +139,7 @@ describe('Stand je Bildschirm', () => {
     ) => rang({ ...stand(x), agent: stand(agent) }, { image: '0.9.0', agent: mindestAgent });
     expect(b({ zustand: 'laedt' }, { zustand: 'zurueckgesetzt' })).toBe(0);
     expect(b({}, { zustand: 'laedt' })).toBe(1);
+    expect(b({ zustand: 'pruefung' })).toBe(1);
     expect(b({ ziel: '0.10.0' })).toBe(2);
     expect(b({ ziel: '0.9.0' })).toBe(3);
     expect(b({}, {}, '0.10.0')).toBe(2);

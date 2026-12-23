@@ -41,6 +41,8 @@ Bei einem Agent-Paket startet nur der Agent neu; das Bild setzt kurz aus. Auch h
 - „gemeldet …“ steht nur dort, wo es hilft: nach einem Fehler, einem Zurücksetzen oder wenn sich ein Gerät beim Laden oder Einspielen länger als 5 Minuten nicht gemeldet hat.
 - Prüfsumme, Secure Boot, „Freigabe ändern“ und „Löschen“ findest du unter „Versionen“ hinter „Details“.
 - Eine Version, deren Freigabe du zurückgezogen hast, bietet die Seite nicht von selbst wieder an. Freigeben kannst du sie weiter über „Details“, „Freigabe ändern“.
+- **„Wird geprüft“** heißt: Die neue Version läuft, muss sich aber noch bewähren und kann zurückgehen. Das dauert meist wenige Minuten, höchstens etwa zehn. Gib den nächsten Ring erst frei, wenn dort „Aktuell“ steht.
+- Die Version eines Pakets besteht aus drei Zahlen, z. B. 0.140.0. Pakete mit einem Zusatz wie 0.140.0-test lehnt die Verwaltung beim Hochladen ab.
 - „Noch keine Meldung vom Gerät“ beim Agent-Paket ist beim ersten Mal normal: Agent 0.135 spielt Pakete ein, meldet den Weg aber noch nicht. Läuft die neue Version, steht dort „Aktuell“. Bleibt es länger als eine Nacht bei „Wartet“, sieh in der Diagnose des Bildschirms nach.
 - Den Ring eines Bildschirms stellst du in der Tabelle „Stand je Bildschirm“ ein (anhaken, „Ring ändern“). Vorgabe Ring 2.
 - **Update jetzt einspielen** für einen Bildschirm in seiner Zeile, für mehrere als Sammelaktion der Flotte – nur für freigegebene Versionen.

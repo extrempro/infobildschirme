@@ -10,6 +10,7 @@ import { Transform, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createZstdDecompress } from 'node:zlib';
 import { z } from 'zod';
+import { istReleaseVersion, versionFehler } from '../../update-live.ts';
 import type { Signierer } from '../manifest/signatur.ts';
 
 export const SYSTEM_DATEI = 'system.raw.zst';
@@ -23,8 +24,11 @@ const MAX_KERNEL = 512 * 1024 ** 2;
 
 export const sha = z.string().regex(/^[0-9a-f]{64}$/);
 export const groesse = (max: number) => z.number().int().positive().max(max);
-/** Part of the partition name on the player: same rule as os-image/build.sh. */
-export const versionSchema = z.string().regex(/^[A-Za-z0-9._][A-Za-z0-9._-]{0,12}$/);
+/**
+ * Part of the partition name on the player (at most 13 characters). Only three numbers, although
+ * the player accepts more: others could not be compared for „Jetzt einspielen“ (0.140.0).
+ */
+export const versionSchema = z.string().refine(istReleaseVersion);
 
 export const updateInhaltSchema = z.strictObject({
   art: z.literal('infobildschirme-update'),
@@ -106,6 +110,10 @@ export async function inhaltLesen<T>(ordner: string, schema: z.ZodType<T>): Prom
     json = JSON.parse(roh);
   } catch {
     throw new PaketFehler('inhalt.json ist kein JSON');
+  }
+  const version = (json as { version?: unknown } | null)?.version;
+  if (typeof version === 'string' && !istReleaseVersion(version)) {
+    throw new PaketFehler(versionFehler(version.slice(0, 40)));
   }
   const p = schema.safeParse(json);
   if (!p.success) {

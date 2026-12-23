@@ -241,7 +241,8 @@ func run(ctx context.Context, cfg *config.Config) error {
 		Gateway: diag.Connected, DisplayDa: ctl.DisplayDa, Bild: fd.Bild, Hell: ctl.Pruefseite,
 		Neustart: ctl.AnzeigeNeu, FotoBekannt: fotoGemerkt(cfg), Log: log.Printf, Now: time.Now,
 	}
-	go gesundMelden(ctx, cfg, ctl, probe, 5*time.Second, func() bool {
+	offen := neuePruefzeit(cfg)
+	go gesundMelden(ctx, cfg, ctl, probe, offen, 5*time.Second, func() bool {
 		return control.Gesund(ctl.UISeen(), diag.Connected(), sy.ActiveVersion() != "", ctl.DisplayDa())
 	})
 
@@ -359,10 +360,12 @@ func run(ctx context.Context, cfg *config.Config) error {
 
 	// Image updates (spec 6.6): after every sync and every ten minutes (night window).
 	upd := newUpdater(cfg, sy)
+	upd.Pruefzeit = offen.image.Load
 	upd.Init()
 	updTrigger := make(chan struct{}, 1)
 	// Agent and UI on their own (spec 6.6), after the image: a newer image restarts the device.
 	agentUpd := newAgentUpdater(cfg, sy, upd)
+	agentUpd.Pruefzeit = offen.agent.Load
 	agentUpd.Init()
 	ziele := func() (image, agent *manifest.Envelope) {
 		if _, c := sy.Active(); c != nil {

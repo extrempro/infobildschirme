@@ -136,7 +136,7 @@ export function secureBootWechsel(
 }
 
 /** States in which a screen still needs the files of an update. */
-const IN_GEBRAUCH = ['aktuell', 'laedt', 'bereit', 'einspielen'];
+const IN_GEBRAUCH = ['aktuell', 'laedt', 'bereit', 'einspielen', 'pruefung'];
 
 /** The fields of UpdateStand are those of the image; the agent package has its own. */
 export interface BildschirmStand extends UpdateStand {
@@ -184,6 +184,13 @@ export function freigabeWarnung(
   const probleme = frueher.filter(istProblem);
   if (probleme.length > 0) {
     texte.push(`Fehler oder zurückgesetzt in einem früheren Ring: ${kuerzelListe(probleme)}.`);
+  }
+  // Runs there, but may still go back.
+  const pruefung = frueher.filter(
+    (b) => b.update_version === u.version && b.zustand === 'pruefung',
+  );
+  if (pruefung.length > 0) {
+    texte.push(`Wird in einem früheren Ring noch geprüft: ${kuerzelListe(pruefung)}.`);
   }
   // Only screens that get this version and have a device; others would warn forever.
   const offen = frueher.filter(
@@ -331,7 +338,7 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
       const staende: Record<string, number> = {};
       for (const b of staendeVon) {
         const z =
-          b.player_version === u.version
+          b.player_version === u.version && b.zustand !== 'pruefung'
             ? 'aktuell'
             : b.update_version === u.version
               ? b.zustand

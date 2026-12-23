@@ -378,3 +378,27 @@ func TestUpdaterZurueckgezogenLoeschtPaket(t *testing.T) {
 		t.Fatal("Paket nach Rückzug nicht gelöscht")
 	}
 }
+
+func TestUpdaterPruefzeitNichtAktuell(t *testing.T) {
+	ut := newUpdater(t, "0.11.0")
+	offen := true
+	ut.u.Pruefzeit = func() bool { return offen }
+	ut.u.writeState(state{Version: "0.11.0", Zustand: Einspielen})
+	ut.u.Init()
+	ut.want(t, Einspielen, PruefzeitText)
+	ut.u.Check(context.Background(), ut.env)
+	ut.want(t, Einspielen, PruefzeitText)
+	// withdrawn meanwhile: the end is still reported
+	ut.u.Check(context.Background(), nil)
+	ut.want(t, Einspielen, PruefzeitText)
+	offen = false
+	ut.want(t, Aktuell, "")
+	if ut.starts != 0 {
+		t.Fatal("noch einmal eingespielt")
+	}
+	// went back: not hidden by the check of the previous version
+	offen = true
+	ut.u.Running = "0.10.1"
+	ut.u.Init()
+	ut.want(t, Zurueckgesetzt, "zurück auf 0.10.1")
+}
