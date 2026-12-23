@@ -12,7 +12,7 @@ fehlt() { if grep -qF -- "$2" "$1"; then fehler "$1 enthält: $2"; fi; }
 
 # Aufbau wie im Repository, mit Platzhalter-Programmen für go, pnpm und mkosi.
 mkdir -p "$tmp/repo/os-image" "$tmp/repo/agent" "$tmp/repo/apps/player-web/dist" "$tmp/bin"
-cp -a "$quelle/dateien" "$quelle/build.sh" "$quelle/logo-png.mjs" "$quelle/installer" "$quelle/repart" "$tmp/repo/os-image/"
+cp -a "$quelle/dateien" "$quelle/build.sh" "$quelle/agent-paket.sh" "$quelle/logo-png.mjs" "$quelle/installer" "$quelle/repart" "$tmp/repo/os-image/"
 # update-paket.sh als Platzhalter (merkt sich den Aufruf); geprüft wird es unten für sich.
 printf '#!/bin/sh\necho "$*" > "%s/update-aufruf"\n' "$tmp" > "$tmp/repo/os-image/update-paket.sh"
 # uki-pruefen.sh als Platzhalter (das Platzhalter-Image hat keine Startpartition); geprüft unten.
@@ -172,6 +172,33 @@ sh "$tmp/repo/os-image/build.sh" 1.2.3 --update > /dev/null
   || fehler "update-paket.sh falsch aufgerufen: $(cat "$tmp/update-aufruf")"
 [ "$(stat -c %a "$extra/etc/infobildschirme/update-wurzel.pem")" = 644 ] || fehler "Wurzel-Zertifikat nicht lesbar"
 rm -rf "$tmp/repo/os-image/lokal" "$tmp/update-aufruf"
+
+# 1c. Agent-Paket (Spec 6.6): allein ohne mkosi, sonst zusätzlich; nichts aus lokal/, gleicher
+# Stand ergibt dasselbe Paket.
+rm -f "$tmp/mkosi-aufruf"
+ap="$tmp/repo/os-image/infobildschirme-agent_1.2.3"
+mkdir -p "$tmp/repo/os-image/lokal/usr/share/infobildschirme/player"
+echo geheim > "$tmp/repo/os-image/lokal/usr/share/infobildschirme/player/lokal.txt"
+sh "$tmp/repo/os-image/build.sh" 1.2.3 --agent > /dev/null
+test ! -e "$tmp/mkosi-aufruf" || fehler "--agent allein baut ein Image"
+[ "$(tar -tf "$ap.tar" | tr '\n' ' ')" = "inhalt.json agent.tar.gz " ] || fehler "Agent-Paket: $(tar -tf "$ap.tar")"
+[ "$(tar -tzf "$ap/agent.tar.gz" | grep -v '/$' | tr '\n' ' ')" = "infobildschirme-agent player/index.html " ] \
+  || fehler "agent.tar.gz: $(tar -tzf "$ap/agent.tar.gz")"
+python3 - "$ap" "$quelle/dateien/usr/lib/infobildschirme/basis" <<'PY3'
+import hashlib, json, os, sys
+d, basis = sys.argv[1], int(open(sys.argv[2]).read())
+i = json.load(open(os.path.join(d, "inhalt.json")))
+roh = open(os.path.join(d, "agent.tar.gz"), "rb").read()
+assert i == {"art": "infobildschirme-agent-update", "version": "1.2.3", "basis": basis,
+             "paket": {"datei": "agent.tar.gz", "sha256": hashlib.sha256(roh).hexdigest(), "groesse": len(roh)}}, i
+PY3
+vorher="$(sha256sum < "$ap.tar")"
+rm -rf "$tmp/repo/os-image/lokal"
+sh "$tmp/repo/os-image/build.sh" 1.2.3 --agent --installer > /dev/null
+test -e "$tmp/mkosi-aufruf" || fehler "--agent --installer baut kein Image"
+[ "$(sha256sum < "$ap.tar")" = "$vorher" ] || fehler "Agent-Paket nicht reproduzierbar"
+if sh "$quelle/agent-paket.sh" "$ap/fehlt" "$tmp/repo/apps/player-web/dist" 1.2.3 "$tmp/x" > /dev/null 2>&1; then fehler "Agent-Paket ohne Agent"; fi
+rm -rf "$ap" "$ap.tar" "$tmp/mkosi-installer" "$tmp/repo/os-image/infobildschirme-installer_1.2.3.raw"
 
 # update-paket.sh: aus einem kleinen GPT-Abbild (ESP mit Kernel-Paket, System A, B).
 for p in sfdisk mformat mcopy zstd python3; do

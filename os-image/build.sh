@@ -1,8 +1,10 @@
 #!/bin/sh
 # Baut das Player-Image: Agent (Go) und Player-Oberfläche (Vite) aus diesem Repository,
-# danach das Debian-Image mit mkosi. Aufruf aus dem Repository: os-image/build.sh [Version] [--installer] [--update]
+# danach das Debian-Image mit mkosi. Aufruf aus dem Repository: os-image/build.sh [Version] [--installer] [--update] [--agent]
 # --installer baut zusätzlich den Installations-Stick mit diesem Image (installer/, README.md).
 # --update baut zusätzlich das Update-Paket für Geräte mit A/B-Aufteilung (update-paket.sh).
+# --agent baut nur das Agent-Paket (agent-paket.sh), ohne mkosi; mit --installer oder --update
+# zusätzlich zum Image.
 # Voraussetzungen: go, pnpm, mkosi (>= 25), Root-Rechte für mkosi. Ohne Debian-Rechner:
 # build-im-container.sh. Lokale Einstellungen (Server-Adresse, SSH-Schlüssel, VPN-Client …)
 # liegen in os-image/lokal/ (nicht im Repository) und überschreiben die Vorgaben aus dateien/.
@@ -11,11 +13,13 @@ cd "$(dirname "$0")"
 version="dev"
 installer=0
 update=0
+agent=0
 for arg in "$@"; do
   case "$arg" in
     --installer) installer=1 ;;
     --update) update=1 ;;
-    -*) echo "Fehler: unbekannte Option $arg (erlaubt: --installer, --update)." >&2; exit 1 ;;
+    --agent) agent=1 ;;
+    -*) echo "Fehler: unbekannte Option $arg (erlaubt: --installer, --update, --agent)." >&2; exit 1 ;;
     *) version="$arg" ;;
   esac
 done
@@ -48,6 +52,17 @@ export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}"
 
 (cd .. && pnpm install --frozen-lockfile && pnpm --filter @infobildschirme/player-web build)
 cp -r ../apps/player-web/dist "$staging/usr/share/infobildschirme/player"
+
+# Agent-Paket (optional, Spec 6.6): derselbe Agent und dieselbe Oberfläche wie im Image, vor den
+# lokalen Einstellungen. Ohne --installer und --update ist der Bau damit fertig.
+if [ "$agent" = 1 ]; then
+  sh ./agent-paket.sh "$staging/usr/local/bin/infobildschirme-agent" "$staging/usr/share/infobildschirme/player" \
+    "$version" "infobildschirme-agent_${version}"
+  if [ "$installer" = 0 ] && [ "$update" = 0 ]; then
+    exit 0
+  fi
+fi
+
 printf 'INFOBILDSCHIRME_IMAGE=debian-13-%s\n' "$version" > "$staging/etc/infobildschirme/image.env"
 
 # Lokale Einstellungen. bau.conf steuert nur den Bau und kommt nicht ins Image.

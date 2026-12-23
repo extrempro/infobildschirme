@@ -127,6 +127,16 @@ func newAgentUpdater(cfg *config.Config, sy *syncer.Syncer, image *update.Update
 	}
 }
 
+// standVon reports the state of an updater to the gateway; nil without an update.
+func standVon(u *update.Updater) func() any {
+	return func() any {
+		if s := u.Stand(); s != nil {
+			return s
+		}
+		return nil
+	}
+}
+
 // laufend names agent and image together: a start with another agent or image counts as update.
 func laufend(cfg *config.Config) string { return version.Version + "@" + imageVersion(cfg) }
 

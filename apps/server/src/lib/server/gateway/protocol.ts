@@ -283,10 +283,12 @@ export const eingehendSchema = z.discriminatedUnion('typ', [
     typ: z.literal('heartbeat'),
     messwerte: messwerteSchema,
   }),
-  // State of the image update the manifest names (spec 6.6), on change and after connecting.
+  // State of the image or agent update the manifest names (spec 6.6), on change and after connecting.
   z.object({
     v: z.literal(PROTOKOLL_VERSION),
     typ: z.literal('update_stand'),
+    /** Missing = image; agent packages are reported by agents that know them. */
+    art: z.enum(['image', 'agent']).default('image'),
     version: z.string().regex(/^[A-Za-z0-9._][A-Za-z0-9._-]{0,12}$/),
     zustand: z.enum(UPDATE_ZUSTAENDE),
     meldung: z.string().max(300).optional(),

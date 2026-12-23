@@ -752,6 +752,17 @@
               ton: updateWiderspruch || w.updateZustand === 'fehler' ? 'warn' : '',
             }
           : { k: 'Version', v: 'keine Rückmeldung', m: '' },
+        w.agentUpdateVersion
+          ? {
+              k: 'Agent-Paket',
+              v: `${w.agentUpdateVersion} ${UPDATE_TEXT[w.agentUpdateZustand ?? ''] ?? w.agentUpdateZustand ?? ''}`,
+              m: '',
+              ton:
+                w.agentUpdateZustand === 'fehler' || w.agentUpdateZustand === 'zurueckgesetzt'
+                  ? 'warn'
+                  : '',
+            }
+          : { k: 'Agent-Paket', v: 'keines', m: 'läuft mit dem Agent aus dem Image' },
       ])}
       {#if z.updateJetzt}
         <p class="sg-meta">

@@ -56,7 +56,8 @@ import type { Pool } from 'pg';
 import { kuerzel } from '../bildschirme.ts';
 import { darstellungLaden, STANDARD_FARBE } from '../darstellung.ts';
 import type { Signierer } from './signatur.ts';
-import { freigabenLaden, zielFuer, type Freigabe } from '../update/verteilen.ts';
+import { agentZielFuer, freigabenLaden, zielFuer, type Freigabe } from '../update/verteilen.ts';
+import { imageVersion } from '../../diagnose.ts';
 
 export const ZEITZONE = 'Europe/Berlin';
 
@@ -82,6 +83,8 @@ export interface BildschirmZeile {
   einlass_minuten: number;
   /** Ring for image updates (0 staging, 1 pilot, 2 all). */
   update_ring: number;
+  /** Image the active device reports („debian-13-0.135.0“); null = none or not yet. */
+  image?: string | null;
   /** Wayfinding view shown all the time; null = playlists by schedule. */
   wegweiser_id?: string | null;
   /** Position in a group that plays offset (from 0); null = all the same. */
@@ -291,6 +294,8 @@ export interface Bestand {
   spielplan: SpielplanBestand | null;
   /** Released image updates (spec 6.6); empty without. */
   updates: Freigabe[];
+  /** Released agent packages (spec 6.6); missing = none. */
+  agentUpdates?: Freigabe[];
   /** Active emergencies (spec 10); missing = none. */
   notfaelle?: NotfallZeile[];
   /** Performances from yesterday on (spec 9.1); missing = none. */
@@ -409,13 +414,14 @@ export async function bestandLaden(
             to_char(g.abschalt_von, 'HH24:MI') AS abschalt_von,
             to_char(g.abschalt_bis, 'HH24:MI') AS abschalt_bis,
             g.abschalt_wochenende, g.abschalt_verlaengern, g.abschalt_spielstaetten,
-            b.update_ring, be.einlass_minuten, b.wegweiser_id,
+            b.update_ring, be.einlass_minuten, b.wegweiser_id, p.image,
             CASE WHEN g.versetzt THEN (row_number() OVER (
               PARTITION BY b.gruppe_id
               ORDER BY coalesce(array_position(g.reihenfolge, b.id), 2147483647), b.nummer
             ) - 1)::int END AS versatz
        FROM bildschirme b JOIN gruppen g ON g.id = b.gruppe_id
        JOIN bereiche be ON be.id = b.bereich_id
+       LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
       WHERE b.ausgemustert_am IS NULL
       ORDER BY b.nummer`,
   );
@@ -1234,6 +1240,14 @@ export function manifestFuer(bildschirm: BildschirmZeile, bestand: Bestand): Man
   // Image update (spec 6.6): the highest version released for the screen's ring. The
   // player decides whether it is newer than its own.
   const update = zielFuer(bestand.updates, b.update_ring)?.umschlag ?? null;
+  // Agent package: only for devices whose image knows the field (agentZielFuer).
+  const agentUpdate =
+    agentZielFuer(
+      bestand.agentUpdates ?? [],
+      bestand.updates,
+      b.update_ring,
+      imageVersion(b.image ?? null),
+    )?.umschlag ?? null;
   const notfall = notfallFuer(b, bestand.notfaelle ?? []);
   const verlaengern = ab.verlaengern;
   const ausnahmen = ausnahmenFuer(b, bestand.ausnahmen ?? []);
@@ -1282,6 +1296,7 @@ export function manifestFuer(bildschirm: BildschirmZeile, bestand: Bestand): Man
     ...(darstellung ? { darstellung } : {}),
     ...(kampagnen.length > 0 ? { kampagnen: kampagnen.map((k) => k.manifest) } : {}),
     ...(update ? { update } : {}),
+    ...(agentUpdate ? { agent_update: agentUpdate } : {}),
     ...(wegweiser ? { wegweiser } : {}),
     ...(gaeste.length > 0
       ? {
@@ -1658,6 +1673,7 @@ export interface BauErgebnis {
 export async function manifesteBauen(pool: Pool, signierer: Signierer): Promise<BauErgebnis> {
   const bestand = await bestandLaden(pool);
   bestand.updates = await freigabenLaden(pool, signierer);
+  bestand.agentUpdates = await freigabenLaden(pool, signierer, 'agent');
   let neu = 0;
   for (const b of bestand.bildschirme) {
     const manifest = manifestPruefen(manifestFuer(b, bestand));

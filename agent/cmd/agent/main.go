@@ -590,13 +590,8 @@ func run(ctx context.Context, cfg *config.Config) error {
 				log.Printf("Mit dem Gateway verbunden")
 			}
 		},
-		OnError: diag.SetError,
-		UpdateStand: func() any {
-			if s := upd.Stand(); s != nil {
-				return s
-			}
-			return nil
-		},
+		OnError:     diag.SetError,
+		UpdateStand: standVon(upd), AgentStand: standVon(agentUpd),
 		Log: log.Printf,
 	}
 	// Renewal of the device certificate (spec 6.1): a minute after the start, then daily

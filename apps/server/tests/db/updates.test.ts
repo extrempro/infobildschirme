@@ -125,7 +125,7 @@ describe('Image-Updates', () => {
   it('lädt hoch: geprüft, signiert, Dateien im Medienspeicher, Protokoll; noch nicht freigegeben', async () => {
     const ordner = await paket('0.13.0');
     const inhalt = await paketHochladen(db.owner, medien, ordner, signierer);
-    expect(await readFile(dateiPfad(medien, inhalt.system.sha256))).toEqual(
+    expect(await readFile(dateiPfad(medien, inhalt.dateien[0]!.sha256))).toEqual(
       await readFile(join(ordner, 'system.raw.zst')),
     );
     const { rows } = await db.owner.query<{

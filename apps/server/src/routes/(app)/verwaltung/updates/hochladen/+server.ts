@@ -1,5 +1,5 @@
 // Upload of an image update package (spec 6.6, Verwaltung › Updates): the raw tar from
-// build.sh --update, streamed to the media volume while it is hashed. The worker checks,
+// build.sh --update or --agent, streamed to the media volume while it is hashed. The worker checks,
 // signs and records it (job update.pruefen).
 import { error, json } from '@sveltejs/kit';
 import { basename } from 'node:path';
@@ -23,7 +23,10 @@ export const POST: RequestHandler = async (event) => {
   if (!isSameOrigin(event.request, event.url)) error(403, 'Anfrage von fremder Seite abgelehnt.');
   const name = (event.url.searchParams.get('name') ?? '').trim();
   if (!/^[A-Za-z0-9._ -]{1,200}$/.test(name) || !name.toLowerCase().endsWith('.tar')) {
-    return fehler(400, 'Wähle das Paket aus dem Bau (infobildschirme-update_<Version>.tar).');
+    return fehler(
+      400,
+      'Wähle das Paket aus dem Bau (infobildschirme-update_<Version>.tar oder infobildschirme-agent_<Version>.tar).',
+    );
   }
   if (!uploadLimit.hit(a.sitzung.benutzer.id)) {
     return fehler(429, 'Zu viele Uploads. Warte ein paar Minuten.');

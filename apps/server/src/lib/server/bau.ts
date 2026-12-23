@@ -1,5 +1,5 @@
-// Build from the admin UI (spec 6.6): the IT starts a build of the update package
-// and/or the installation stick; the build service (own container with mkosi, runs privileged
+// Build from the admin UI (spec 6.6): the IT starts a build of the agent package, the update
+// package and/or the installation stick; the build service (own container with mkosi, runs privileged
 // next to the app) fetches the job with BAU_TOKEN, reports log lines and the result. Its output
 // lands in the shared folder BAU_AUSGABE: the update package goes into the usual check (job
 // update.pruefen), the stick stays there for download for 24 hours.
@@ -39,6 +39,7 @@ export interface BauAuftrag {
   version: string;
   mit_update: boolean;
   mit_installer: boolean;
+  mit_agent: boolean;
   status: BauStatus;
   meldung: string | null;
   log: string;
@@ -53,10 +54,10 @@ export interface BauAuftrag {
 }
 
 /** File names the build service may report (exactly the version of the job). */
-export function erwarteteDatei(art: 'update' | 'installer', version: string): string {
-  return art === 'update'
-    ? `infobildschirme-update_${version}.tar`
-    : `infobildschirme-installer_${version}.raw`;
+export function erwarteteDatei(art: 'update' | 'agent' | 'installer', version: string): string {
+  return art === 'installer'
+    ? `infobildschirme-installer_${version}.raw`
+    : `infobildschirme-${art}_${version}.tar`;
 }
 
 /** Fehler mit Meldung für die Verwaltung. */
@@ -64,17 +65,17 @@ export class BauFehler extends Error {}
 
 export async function auftragAnlegen(
   c: PoolClient,
-  e: { version: string; update: boolean; installer: boolean },
+  e: { version: string; update: boolean; installer: boolean; agent?: boolean },
   von: Handelnd,
   ip: string | null,
 ): Promise<string> {
-  if (!e.update && !e.installer)
-    throw new BauFehler('Wähle Update-Paket, Installations-Stick oder beides.');
+  if (!e.update && !e.installer && !e.agent)
+    throw new BauFehler('Wähle mindestens eines: Agent-Paket, Update-Paket oder Stick.');
   try {
     const { rows } = await c.query<{ id: string }>(
-      `INSERT INTO bau_auftraege (version, mit_update, mit_installer, erstellt_von, erstellt_von_name)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [e.version, e.update, e.installer, von.id, von.anzeigename],
+      `INSERT INTO bau_auftraege (version, mit_update, mit_installer, mit_agent, erstellt_von, erstellt_von_name)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [e.version, e.update, e.installer, e.agent ?? false, von.id, von.anzeigename],
     );
     await writeAudit(c, {
       benutzer: von,
@@ -82,7 +83,7 @@ export async function auftragAnlegen(
       aktion: 'bau_gestartet',
       objekt: e.version,
       ergebnis: 'ok',
-      details: { update: e.update, installer: e.installer },
+      details: { update: e.update, installer: e.installer, agent: e.agent ?? false },
       ip,
     });
     return rows[0]!.id;
@@ -97,14 +98,17 @@ export async function auftragAnlegen(
 /** The build service takes the oldest waiting job (null: nothing to do). */
 export async function auftragHolen(
   c: PoolClient,
-): Promise<Pick<BauAuftrag, 'id' | 'version' | 'mit_update' | 'mit_installer'> | null> {
+): Promise<Pick<
+  BauAuftrag,
+  'id' | 'version' | 'mit_update' | 'mit_installer' | 'mit_agent'
+> | null> {
   const { rows } = await c.query<
-    Pick<BauAuftrag, 'id' | 'version' | 'mit_update' | 'mit_installer'>
+    Pick<BauAuftrag, 'id' | 'version' | 'mit_update' | 'mit_installer' | 'mit_agent'>
   >(
     `UPDATE bau_auftraege SET status = 'laeuft', gestartet_am = now()
       WHERE id = (SELECT id FROM bau_auftraege WHERE status = 'wartet'
                    ORDER BY erstellt_am LIMIT 1 FOR UPDATE SKIP LOCKED)
-      RETURNING id, version, mit_update, mit_installer`,
+      RETURNING id, version, mit_update, mit_installer, mit_agent`,
   );
   return rows[0] ?? null;
 }
@@ -208,9 +212,10 @@ export async function auftragBeenden(
   if (!e.ok) return fehler(e.meldung?.trim() || 'Der Bau ist fehlgeschlagen – siehe Protokoll.');
 
   let pruefung: string | null = null;
-  if (a.mit_update) {
+  for (const art of ['update', 'agent'] as const) {
+    if (!(art === 'update' ? a.mit_update : a.mit_agent)) continue;
     if (!o.medien) return fehler('Die Medienablage ist nicht eingerichtet.');
-    const name = erwarteteDatei('update', a.version);
+    const name = erwarteteDatei(art, a.version);
     const quelle = join(o.ausgabe, name);
     let eingang;
     try {
@@ -220,14 +225,16 @@ export async function auftragBeenden(
         () => o.updateMaxBytes,
       );
     } catch {
-      return fehler(`Update-Paket ${name} fehlt oder ist zu groß.`);
+      return fehler(
+        `${art === 'agent' ? 'Agent-Paket' : 'Update-Paket'} ${name} fehlt oder ist zu groß.`,
+      );
     }
     const { rows: neu } = await c.query<{ id: string }>(
       `INSERT INTO update_pruefungen (datei, dateiname, groesse, sha256, erstellt_von, erstellt_von_name)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
       [basename(eingang.pfad), name, eingang.groesse, eingang.sha256, von.id, von.anzeigename],
     );
-    pruefung = neu[0]!.id;
+    if (art === 'update') pruefung = neu[0]!.id;
     await unlink(quelle).catch(() => undefined);
   }
   let installer: { datei: string; groesse: number } | null = null;
@@ -253,7 +260,7 @@ export async function auftragBeenden(
     aktion: 'bau_beendet',
     objekt: a.version,
     ergebnis: 'ok',
-    details: { update: a.mit_update, installer: a.mit_installer },
+    details: { update: a.mit_update, installer: a.mit_installer, agent: a.mit_agent },
   });
   return true;
 }
@@ -261,7 +268,7 @@ export async function auftragBeenden(
 /** Latest jobs for the admin page, newest first. */
 export async function bauListe(c: PoolClient, anzahl = 5): Promise<BauAuftrag[]> {
   const { rows } = await c.query<BauAuftrag>(
-    `SELECT id, version, mit_update, mit_installer, status, meldung, log, erstellt_von_name,
+    `SELECT id, version, mit_update, mit_installer, mit_agent, status, meldung, log, erstellt_von_name,
             erstellt_am, gestartet_am, beendet_am, update_pruefung, installer_datei,
             installer_groesse::text, installer_bis
        FROM bau_auftraege ORDER BY erstellt_am DESC LIMIT $1`,

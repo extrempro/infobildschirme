@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { zstdCompressSync } from 'node:zlib';
+import { gzipSync, zstdCompressSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
 import { ssoLogin } from './helpers.ts';
@@ -63,6 +63,38 @@ function paket(version: string, secureBootTage?: number): { pfad: string; sha256
   }
   execFileSync('tar', ['-C', ordner, '-cf', pfad, ...dateien]);
   return { pfad, sha256: execFileSync('sha256sum', [pfad]).toString().slice(0, 64) };
+}
+
+/** Agent package like build.sh --agent (tar with inhalt.json and agent.tar.gz). */
+function agentPaket(version: string): string {
+  const ordner = mkdtempSync(join(tmpdir(), 'e2e-agent-'));
+  mkdirSync(join(ordner, 'player'));
+  writeFileSync(join(ordner, 'infobildschirme-agent'), `agent ${version}`);
+  writeFileSync(join(ordner, 'player', 'index.html'), '<!doctype html>');
+  const archiv = gzipSync(
+    execFileSync('tar', [
+      '--format=ustar',
+      '-C',
+      ordner,
+      '-cf',
+      '-',
+      'infobildschirme-agent',
+      'player',
+    ]),
+  );
+  writeFileSync(join(ordner, 'agent.tar.gz'), archiv);
+  writeFileSync(
+    join(ordner, 'inhalt.json'),
+    JSON.stringify({
+      art: 'infobildschirme-agent-update',
+      version,
+      basis: 1,
+      paket: { datei: 'agent.tar.gz', sha256: sha(archiv), groesse: archiv.length },
+    }),
+  );
+  const pfad = join(ordner, `infobildschirme-agent_${version}.tar`);
+  execFileSync('tar', ['-C', ordner, '-cf', pfad, 'inhalt.json', 'agent.tar.gz']);
+  return pfad;
 }
 
 /** The upload is a panel behind „Paket hochladen“. */
@@ -165,6 +197,60 @@ test.describe('Verwaltung › Updates', () => {
     await loeschen.getByRole('button', { name: 'Löschen' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: `Update ${version} gelöscht.` }),
+    ).toBeVisible();
+    await expect(u).toHaveCount(0);
+  });
+
+  test('Agent-Paket: hochladen, freigeben, eigener Rollout neben dem Image, löschen', async ({
+    page,
+  }, info) => {
+    const version = { desktop: '0.95.1', tablet: '0.95.2', handy: '0.95.3' }[info.project.name]!;
+    await ssoLogin(page, 'it');
+    await page.goto('/verwaltung/updates');
+    await hochladenOeffnen(page);
+    await page.getByLabel('Datei auswählen').setInputFiles(agentPaket(version));
+    await expect(page.getByTestId('paket')).toContainText(`Agent-Paket, Version ${version}`);
+    await page.getByRole('button', { name: 'Hochladen', exact: true }).click();
+    await expect(page.getByTestId('pruefung-schritte')).toContainText(
+      `Bereit zur Freigabe (Version ${version})`,
+      { timeout: 30_000 },
+    );
+    const u = page
+      .getByRole('table', { name: 'Updates mit Freigabe und Stand der Bildschirme' })
+      .getByRole('row')
+      .filter({ has: page.getByRole('rowheader', { name: new RegExp(`^${version}`) }) });
+    await expect(u).toContainText('Agent-Paket');
+    // an agent package has nothing to do with Secure Boot
+    await expect(u.getByTestId('secure-boot')).toHaveCount(0);
+
+    await u.getByRole('button', { name: 'Freigabe ändern' }).click();
+    const dialog = page.getByRole('dialog', { name: `Freigabe von Agent ${version} ändern?` });
+    await dialog.getByLabel('Freigeben für').selectOption({ label: 'bis Ring 0 (Staging)' });
+    await expect(dialog).toContainText('Nur der Agent startet neu, nicht das Gerät.');
+    await expectNoSeriousA11yViolations(page);
+    await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: `Agent ${version} freigegeben bis Ring 0` }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: `Agent-Paket: ${version}` })).toBeVisible();
+    await expect(
+      page
+        .getByTestId('rollout-agent')
+        .getByRole('button', { name: 'Für Ring 1 (Pilot) freigeben' }),
+    ).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+
+    await u.getByRole('button', { name: 'Freigabe ändern' }).click();
+    await dialog.getByLabel('Freigeben für').selectOption({ label: 'nicht freigeben' });
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByTestId('rollout-agent')).toHaveCount(0);
+    await u.getByRole('button', { name: 'Löschen' }).click();
+    await page
+      .getByRole('dialog', { name: `Update Agent ${version} löschen?` })
+      .getByRole('button', { name: 'Löschen' })
+      .click();
+    await expect(
+      page.getByRole('status').filter({ hasText: `Agent-Update ${version} gelöscht.` }),
     ).toBeVisible();
     await expect(u).toHaveCount(0);
   });

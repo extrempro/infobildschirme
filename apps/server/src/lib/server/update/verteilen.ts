@@ -4,6 +4,7 @@
 import type { Umschlag } from '@infobildschirme/manifest';
 import type { Pool } from 'pg';
 import type { Signierer } from '../manifest/signatur.ts';
+import type { Art } from './agent-paket.ts';
 import { updateSignieren } from './paket.ts';
 
 /** Rings (spec 6.6): 0 staging device, 1 pilot, 2 all. */
@@ -52,17 +53,44 @@ export function zielFuer(freigaben: readonly Freigabe[], ring: number): Freigabe
   return ziel;
 }
 
+/** First image that can run agent packages; older player UIs reject a manifest naming one. */
+export const AGENT_UPDATE_AB = '0.135.0';
+
 /**
- * Released updates for the manifests. An envelope signed with an older manifest certificate
+ * Agent package for a screen in `ring`: the highest released one, if the image (its release
+ * version, null = unknown) can run it and neither it nor the released image brings an equally
+ * new agent anyway.
+ */
+export function agentZielFuer(
+  pakete: readonly Freigabe[],
+  images: readonly Freigabe[],
+  ring: number,
+  image: string | null,
+): Freigabe | null {
+  if (!image || versionVergleich(image, AGENT_UPDATE_AB) < 0) return null;
+  const ziel = zielFuer(pakete, ring);
+  if (!ziel || versionVergleich(ziel.version, image) <= 0) return null;
+  const neu = zielFuer(images, ring);
+  return neu && versionVergleich(neu.version, ziel.version) >= 0 ? null : ziel;
+}
+
+/**
+ * Released updates of one kind for the manifests. An envelope signed with an older manifest certificate
  * is signed again (same content and time), so it stays valid after the renewal.
  */
-export async function freigabenLaden(pool: Pool, signierer: Signierer): Promise<Freigabe[]> {
+export async function freigabenLaden(
+  pool: Pool,
+  signierer: Signierer,
+  art: Art = 'image',
+): Promise<Freigabe[]> {
   const { rows } = await pool.query<{
     id: string;
     version: string;
     ring: Ring;
     umschlag: Umschlag;
-  }>('SELECT id, version, ring, umschlag FROM image_updates WHERE ring IS NOT NULL');
+  }>('SELECT id, version, ring, umschlag FROM image_updates WHERE art = $1 AND ring IS NOT NULL', [
+    art,
+  ]);
   const freigaben: Freigabe[] = [];
   for (const r of rows) {
     let umschlag = r.umschlag;

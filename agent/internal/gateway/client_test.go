@@ -364,6 +364,40 @@ func TestBaseURLAndTLSConfig(t *testing.T) {
 }
 
 // Progress of a download goes out between heartbeats (UpdateTakt), not only every 30 s.
+func TestSendsAgentStandSeparately(t *testing.T) {
+	ca := testca.New("Test")
+	g := newGateway(t, ca)
+	done := make(chan []map[string]any, 1)
+	g.script = func(s *ws.ServerConn, g *testGateway) {
+		var staende []map[string]any
+		for len(staende) < 2 {
+			m := g.read(s)
+			if m == nil {
+				return
+			}
+			if m["typ"] == "update_stand" {
+				staende = append(staende, m)
+			}
+		}
+		_ = s.WriteClose(4003)
+		done <- staende
+	}
+	c := newClient(t, ca, g)
+	c.UpdateStand = func() any { return map[string]string{"version": "0.135.0", "zustand": "aktuell"} }
+	c.AgentStand = func() any { return map[string]string{"version": "0.136.0", "zustand": "wartet"} }
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_ = c.Run(ctx)
+	staende := <-done
+	// The image without „art“ (as before), the agent package with it.
+	if _, da := staende[0]["art"]; da || staende[0]["version"] != "0.135.0" {
+		t.Fatalf("Image-Stand: %v", staende[0])
+	}
+	if staende[1]["art"] != "agent" || staende[1]["version"] != "0.136.0" {
+		t.Fatalf("Agent-Stand: %v", staende[1])
+	}
+}
+
 func TestSendsUpdateStandBetweenHeartbeats(t *testing.T) {
 	ca := testca.New("Test")
 	g := newGateway(t, ca)

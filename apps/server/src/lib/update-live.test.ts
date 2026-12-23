@@ -5,6 +5,7 @@ import {
   prozent,
   rate,
   restText,
+  istAgentPaket,
   schritte,
   versionAusName,
 } from './update-live.ts';
@@ -14,6 +15,9 @@ describe('Updates live', () => {
     expect(versionAusName('infobildschirme-update_0.40.0.tar')).toBe('0.40.0');
     expect(versionAusName('infobildschirme-update_0.41.0-rc1.tar')).toBe('0.41.0-rc1');
     expect(versionAusName('update.tar')).toBeNull();
+    expect(versionAusName('infobildschirme-agent_0.136.0.tar')).toBe('0.136.0');
+    expect(istAgentPaket('infobildschirme-agent_0.136.0.tar')).toBe(true);
+    expect(istAgentPaket('infobildschirme-update_0.136.0.tar')).toBe(false);
   });
   it('Größen, Restzeit, Fortschritt', () => {
     expect(groesseText(850 * 1_048_576)).toBe('850 MB');
@@ -49,6 +53,8 @@ describe('Updates live', () => {
     expect(schritte('aktuell').every((s) => s.stand === 'erledigt')).toBe(true);
     expect(schritte('zurueckgesetzt')[3]).toEqual({ text: 'Zurückgesetzt', stand: 'fehler' });
     expect(schritte('fehler')[1]).toEqual({ text: 'Fehler', stand: 'fehler' });
+    // only the agent restarts
+    expect(schritte('einspielen', 'agent')[3]).toEqual({ text: 'Spielt ein', stand: 'aktiv' });
     expect(schritte(null).every((s) => s.stand === 'offen')).toBe(true);
   });
 });

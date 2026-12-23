@@ -1,24 +1,34 @@
 ---
 id: verwaltung.updates
 titel: Updates der Player
-kurz: Image bauen oder hochladen, prüfen, in Ringen freigeben – mit automatischem Zurücksetzen.
+kurz: Image oder Agent-Paket bauen oder hochladen, prüfen, in Ringen freigeben – mit automatischem Zurücksetzen.
 gruppe: Betrieb
 seite: /verwaltung/updates | Updates öffnen
 ---
 Ein Image-Update ersetzt das ganze System des Players. Es wird in die freie der zwei Systempartitionen geschrieben; Kopplung, VPN und Inhalte bleiben.
 
+## Image oder Agent-Paket?
+- **Agent-Paket:** nur Agent und Anzeige. Klein, schnell gebaut, der Player startet dafür nicht neu. Richtig für die meisten Änderungen.
+- **Update-Paket (Image):** das ganze System mit Kernel, Diensten und Rechten; der Agent ist enthalten. Steht unter „Betrieb“ in den Änderungen, dass ein neues Image nötig ist, nimm dieses.
+- Agent-Pakete gehen nur an Player mit Image ab 0.135.0. Ist für den Ring ein Image freigegeben, das gleich neu oder neuer ist, bekommt der Player nur das Image.
+
 ## So geht's
-1. Unter [Verwaltung › Updates](/verwaltung/updates) „Image bauen“ (Update-Paket für die Version des Servers) oder „Paket hochladen“.
+1. Unter [Verwaltung › Updates](/verwaltung/updates) „Image bauen“ (Agent-Paket oder Update-Paket für die Version des Servers) oder „Paket hochladen“.
 2. Der Worker prüft Aufbau und Prüfsummen und signiert das Paket. Danach steht es auf „Bereit zur Freigabe“.
 3. Für **Ring 0** (Staging) freigeben, nach einem Tag ohne Probleme **Ring 1** (Pilot), dann **Ring 2** (alle).
-4. Die Karte **Im Rollout** zeigt je Ring aktuell, bereit, lädt, Fehler, zurückgesetzt.
+4. Die Karte **Im Rollout** zeigt je Ring aktuell, bereit, lädt, Fehler, zurückgesetzt – für ein freigegebenes Agent-Paket in einer eigenen Reihe darunter.
 
 ## Was auf dem Player passiert
 1. Laden und Einspielen zwischen 1 und 3 Uhr, danach Neustart in die neue Version.
 2. **Gesundheitsprüfung:** Binnen 10 Minuten muss die Oberfläche laufen und das Gateway erreicht sein (oder ohne Netz das letzte Manifest spielen).
 3. Klappt das dreimal nicht, startet der Player wieder die vorige Version – „zurückgesetzt“.
 
+Bei einem Agent-Paket startet nur der Agent neu; das Bild setzt kurz aus. Auch hier zählt die Gesundheitsprüfung, und der Player geht notfalls auf den vorigen Agent zurück, zuletzt auf den aus dem Image.
+
 ## Gut zu wissen
+- Dieselbe Version gibt es unter „Versionen“ bis zu zweimal, als Image und als Agent-Paket. Beide gibst du getrennt frei.
+- Unter „Stand je Bildschirm“ steht zuerst das Image, darunter „Agent“, wenn er eine andere Version hat oder eine bekommt.
+- „Noch keine Meldung vom Gerät“ beim Agent-Paket ist beim ersten Mal normal: Agent 0.135 spielt Pakete ein, meldet den Weg aber noch nicht. Läuft die neue Version, steht dort „Aktuell“. Bleibt es länger als eine Nacht bei „Wartet“, sieh in der Diagnose des Bildschirms nach.
 - Den Ring eines Bildschirms stellst du in der Tabelle „Stand je Bildschirm“ ein (anhaken, „Ring ändern“). Vorgabe Ring 2.
 - **Update jetzt einspielen** für einen Bildschirm in seiner Zeile, für mehrere als Sammelaktion der Flotte – nur für freigegebene Versionen.
 - Meldet ein Bildschirm „Fehler“ oder „Zurückgesetzt“, steht in seiner Zeile „Erneut versuchen“: Das Gerät vergisst den Fehler und versucht die Version im nächsten Nacht-Fenster noch einmal; mit „Jetzt einspielen“ sofort. Das geht ab Player 0.122.0.

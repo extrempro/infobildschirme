@@ -1281,3 +1281,13 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Ursache (aus dem Quelltext, am Gerät noch zu bestätigen):** Der Kiosk sollte das Startbild selbst beenden. Sein `ExecStartPre` läuft aber als Konto `kiosk`, und plymouthd lehnt Anfragen ohne root ab; wegen des `-` davor fiel das nicht auf. Vor 0.135.2 hatte `plymouth-quit` das Startbild schon vorher beendet. Danach hielt es den Bildschirm noch, als `cage` ihn übernahm.
 - **Zurückgenommen statt nachgebessert:** Ein bekannter Stand ist hier mehr wert als ein paar Sekunden Logo. Ein neuer Versuch (Beenden als root, `ExecStartPre=-+…`) kommt erst nach einem Test auf einem echten Gerät.
 - **Warum kein Zurücksetzen:** Die Gesundheitsprüfung verlangt nur, dass die Oberfläche lebt und Gateway oder Manifest da sind. Ob ein Bild auf dem Display ankommt, prüft sie nicht. Offen, mit der Person zu klären.
+
+## 0.136.0 – Agent-Updates ohne Betriebssystem, Etappe 2 (Verwaltung)
+
+- **Dieselben Ringe, eigene Freigabe:** Ein Bildschirm hat nur einen Ring. Image und Agent-Paket derselben Version stehen als zwei Zeilen unter „Versionen“ und werden getrennt freigegeben.
+- **Nur an passende Player:** Das Manifest nennt ein Agent-Paket erst, wenn das Gerät ein Image ab 0.135.0 meldet, weil ältere Oberflächen das ganze Manifest ablehnen. Meldet ein Gerät ein anderes Image (Update, Gerätetausch), baut der Worker die Manifeste neu.
+- **Das Image geht vor:** Ist für den Ring ein Image mit gleich neuem oder neuerem Agent freigegeben, bekommt der Player kein Agent-Paket. Sonst lüde er beides, und der Agent startete zweimal neu.
+- **Version des Images statt des Agents:** Verteilung, Anzeige und Löschen von Images richten sich nach dem gemeldeten Image. Der Agent kann neuer sein; bisher galten beide als gleich.
+- **Der Server prüft das Archiv wie der Player** (Namen, keine Verweise, Größe), bevor er signiert: Ein Paket, das jeder Player ablehnt, soll nicht erst in Ring 0 auffallen.
+- **Agent 0.135.x meldet Agent-Updates noch nicht.** Bis ein neuerer Agent läuft, zeigt die Verwaltung „Wartet – Noch keine Meldung vom Gerät“ und erkennt den Erfolg an der gemeldeten Version. Ein Fehlschlag beim allerersten Paket ist deshalb nur im Journal des Geräts zu sehen.
+- **Agent-Paket allein ohne mkosi:** `build.sh --agent` baut nur Agent und Oberfläche, das dauert wenige Minuten statt 10 bis 20. Das Paket enthält nichts aus `lokal/`, also keine Schlüssel.
