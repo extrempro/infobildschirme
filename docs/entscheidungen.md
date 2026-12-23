@@ -1292,6 +1292,14 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Agent 0.135.x meldet Agent-Updates noch nicht.** Bis ein neuerer Agent läuft, zeigt die Verwaltung „Wartet – Noch keine Meldung vom Gerät“ und erkennt den Erfolg an der gemeldeten Version. Ein Fehlschlag beim allerersten Paket ist deshalb nur im Journal des Geräts zu sehen.
 - **Agent-Paket allein ohne mkosi:** `build.sh --agent` baut nur Agent und Oberfläche, das dauert wenige Minuten statt 10 bis 20. Das Paket enthält nichts aus `lokal/`, also keine Schlüssel.
 
+## 0.137.0 – Updates übersichtlicher (nach Mockup abgestimmt)
+
+- **Anlass:** In „Stand je Bildschirm“ wiederholte jede Zeile die ganze Schrittfolge, der Status stand doppelt, und mit Image und Agent untereinander wurden die Zeilen noch länger. Zwischen Rollout und Bildschirmen lag die Versionstabelle.
+- **Der nächste Schritt steht oben:** Geprüfte Pakete warten in der Karte „Rollout“ auf ihre erste Freigabe. Nicht angeboten wird, was schon einmal zurückgezogen wurde (aus dem Protokoll gelesen) oder auf einem Bildschirm war: Eine wegen eines Fehlers zurückgezogene Version soll nicht als Empfehlung wiederkommen.
+- **Warnen statt sperren:** Vor dem nächsten Ring nennt der Dialog Bildschirme früherer Ringe, die Probleme melden oder die Version noch nicht haben. Sperren würde ein ausgeschaltetes Gerät zum Hindernis für alle machen. Bildschirme ohne Gerät und solche, für die eine andere Version vorgesehen ist, zählen nicht.
+- **Reihenfolge nur beim Laden:** Probleme zuerst, aber Live-Ereignisse sortieren nicht um. Sonst spränge die Zeile unter der Maus weg, und ein offener Dialog ginge zu.
+- **Preis:** Prüfsumme und Secure Boot liegen einen Klick tiefer unter „Details“. Ein anderes Zertifikat steht weiter sichtbar an der Version und zusätzlich als Warnung vor der ersten Freigabe.
+
 ## 0.138.0 – Bildprüfung nach Updates
 
 - **Anlass:** 0.135.2 galt als gesund, obwohl die Player schwarz blieben. Die Oberfläche lebte, nur kam kein Bild an. Im Log scheiterten zwei Bildschirmfotos, danach startete die Selbstheilung die Anzeige neu.

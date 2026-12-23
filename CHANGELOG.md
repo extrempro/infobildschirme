@@ -22,6 +22,21 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 - **Zuerst nur auf einem Player in Ring 0** einspielen und das Bild selbst ansehen: Das Update auf 0.138.0 ist noch nicht durch die neue Prüfung abgesichert.
 - Vor Ring 1 dort das Zurücksetzen mit einem absichtlich kaputten Image prüfen.
 
+## [0.137.0] – 2026-12-23
+
+### Neu
+
+- **Nächster Schritt oben:** Ein geprüftes Paket steht unter Verwaltung › Updates jetzt in der Karte „Rollout“ und lässt sich dort mit „Für Ring 0 freigeben“ freigeben. Zurückgezogene Versionen bietet die Seite nicht wieder an.
+- **Warnung vor dem nächsten Ring:** Vor dem Freigeben nennt die Seite Bildschirme früherer Ringe, die einen Fehler oder ein Zurücksetzen melden oder die Version noch nicht haben. Freigeben geht trotzdem.
+
+### Geändert
+
+- **Updates übersichtlicher:** Rollout und Bildschirme stehen vor den Versionen. „Stand je Bildschirm“ hat eigene Spalten für Image und Agent, zeigt den Status nur einmal und Probleme zuerst. „Paket bauen“ (bisher „Image bauen“) und „Paket hochladen“ sind Knöpfe oben. Prüfsumme, Secure Boot, „Freigabe ändern“ und „Löschen“ stehen unter „Details“.
+
+### Betrieb
+
+- Nur den Server aktualisieren. Für die Player ist nichts zu tun.
+
 ## [0.136.0] – 2026-12-23
 
 ### Neu

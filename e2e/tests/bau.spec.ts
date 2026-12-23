@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
 import { ssoLogin } from './helpers.ts';
 import paket from '../../apps/server/package.json' with { type: 'json' };
@@ -12,13 +12,20 @@ const TOKEN = 'e2e-bau-token-nur-fuer-tests';
 const AUSGABE = fileURLToPath(new URL('../.bau-ausgabe/', import.meta.url));
 const version = paket.version;
 
+/** The build is a panel behind „Paket bauen“; it stays open for a while after a build. */
+async function bauOeffnen(page: Page) {
+  const k = page.getByRole('button', { name: 'Paket bauen', exact: true });
+  if ((await k.getAttribute('aria-expanded')) !== 'true') await k.click();
+}
+
 test('IT startet einen Bau, der Bau-Dienst liefert den Stick, die IT lädt ihn herunter', async ({
   page,
   request,
 }, info) => {
   await ssoLogin(page, 'it');
   await page.goto('/verwaltung/updates');
-  const karte = page.getByRole('region', { name: 'Image bauen' });
+  await bauOeffnen(page);
+  const karte = page.getByRole('region', { name: 'Paket bauen' });
   await expect(karte).toContainText(`Version dieses Servers (${version})`);
   await expect(karte.getByRole('button', { name: `${version} bauen` })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
@@ -87,7 +94,8 @@ test('Nach 15 Minuten wechselt „Stick herunterladen“ von selbst zu „Neu an
   await ssoLogin(page, 'it');
   await page.clock.install();
   await page.goto('/verwaltung/updates');
-  const karte = page.getByRole('region', { name: 'Image bauen' });
+  await bauOeffnen(page);
+  const karte = page.getByRole('region', { name: 'Paket bauen' });
   const kopf = { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` };
   await karte.getByLabel(/Update-Paket/).uncheck();
   await karte.getByLabel(/Installations-Stick/).check();
@@ -120,7 +128,8 @@ test('IT bricht einen laufenden Bau ab, der Bau-Dienst erfährt es; Neustart bee
   test.skip(info.project.name !== 'desktop', 'Ablauf nur einmal');
   await ssoLogin(page, 'it');
   await page.goto('/verwaltung/updates');
-  const karte = page.getByRole('region', { name: 'Image bauen' });
+  await bauOeffnen(page);
+  const karte = page.getByRole('region', { name: 'Paket bauen' });
   const kopf = { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` };
 
   await karte.getByLabel(/Installations-Stick/).check();

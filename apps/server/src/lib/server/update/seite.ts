@@ -67,6 +67,29 @@ export interface UpdateZeile {
   secure_boot: SecureBootZertifikat | null;
   /** Next older version with a certificate, if that certificate is another one. */
   secure_boot_anders_als: string | null;
+  /** Waits for its first release: offered on top of the page (0.137.0). */
+  neu: boolean;
+}
+
+/**
+ * Whether a package is offered for its first release: never released, on no screen, and newer
+ * than what is released. A withdrawn version is not offered again: it was withdrawn for a
+ * reason; releasing it stays possible under „Freigabe ändern“.
+ */
+export function wartetAufFreigabe(
+  u: Pick<UpdateZeile, 'art' | 'version' | 'ring' | 'staende'> & { zurueckgezogen: boolean },
+  alle: readonly { art: Art; version: string; ring: Ring | null }[],
+): boolean {
+  if (u.ring !== null || u.zurueckgezogen || Object.keys(u.staende).length > 0) return false;
+  // A newer package of the same kind replaces it; a released image that is as new brings the
+  // same agent anyway.
+  return !alle.some((a) => {
+    const v = versionVergleich(a.version, u.version);
+    return (
+      (a.art === u.art && v > 0) ||
+      (u.art === 'agent' && a.art === 'image' && a.ring !== null && v >= 0)
+    );
+  });
 }
 
 /** Remind a year before the Secure Boot certificate of the newest update ends (0.126.0). */
@@ -129,9 +152,17 @@ export interface UpdatesSeite {
   secureBoot: SecureBootHinweis | null;
 }
 
+/** „S-01, S-02“, at most five, then „und 3 weitere“. */
+function kuerzelListe(liste: readonly { kuerzel: string }[]): string {
+  const namen = liste.slice(0, 5).map((b) => b.kuerzel);
+  const rest = liste.length - namen.length;
+  return namen.join(', ') + (rest > 0 ? ` und ${rest} weitere` : '');
+}
+
 /**
- * Warning before releasing `version` to `ring`: a ring skipped, the previous ring released
- * only recently, or a screen of an earlier ring that failed or went back.
+ * Warning before releasing `version` to `ring`: a ring skipped, a screen of an earlier ring
+ * that failed, went back or does not run the version yet, or the previous ring released only
+ * recently. It warns, it does not block.
  */
 export function freigabeWarnung(
   u: { version: string; ring: Ring | null; freigegeben_am: Date | null },
@@ -144,22 +175,34 @@ export function freigabeWarnung(
   if (u.ring === null || u.ring < vorher) {
     return `${RING_TEXT[vorher]} hat diese Version noch nicht bekommen.`;
   }
-  const probleme = bildschirme.filter(
-    (b) =>
-      b.ring < ring &&
-      b.update_version === u.version &&
-      (b.zustand === 'fehler' || b.zustand === 'zurueckgesetzt'),
-  );
+  const texte: string[] = [];
+  const frueher = bildschirme.filter((b) => b.ring < ring);
+  const istProblem = (b: UpdateStand) =>
+    b.update_version === u.version && (b.zustand === 'fehler' || b.zustand === 'zurueckgesetzt');
+  const probleme = frueher.filter(istProblem);
   if (probleme.length > 0) {
-    return `Im vorigen Ring meldet ${probleme.map((b) => b.kuerzel).join(', ')} einen Fehler oder ein Zurücksetzen.`;
+    texte.push(`Fehler oder zurückgesetzt in einem früheren Ring: ${kuerzelListe(probleme)}.`);
+  }
+  // Only screens that get this version and have a device; others would warn forever.
+  const offen = frueher.filter(
+    (b) =>
+      !istProblem(b) &&
+      b.ziel === u.version &&
+      b.player_version !== null &&
+      versionVergleich(b.player_version, u.version) < 0,
+  );
+  if (offen.length > 0) {
+    texte.push(`Noch nicht aktuell in einem früheren Ring: ${kuerzelListe(offen)}.`);
   }
   if (u.freigegeben_am) {
     const stunden = (jetzt.getTime() - u.freigegeben_am.getTime()) / 3_600_000;
     if (stunden < RING_WARTEZEIT_STUNDEN) {
-      return `${RING_TEXT[vorher]} läuft erst seit ${Math.max(0, Math.floor(stunden))} Stunden mit dieser Version (empfohlen: ${RING_WARTEZEIT_STUNDEN}).`;
+      texte.push(
+        `${RING_TEXT[vorher]} hat die Freigabe erst seit ${Math.max(0, Math.floor(stunden))} Stunden (empfohlen: ${RING_WARTEZEIT_STUNDEN}).`,
+      );
     }
   }
-  return undefined;
+  return texte.length > 0 ? texte.join(' ') : undefined;
 }
 
 interface StandRoh {
@@ -245,8 +288,13 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
     erstellt_am: Date;
     paket_sha256: string | null;
     secure_boot: SecureBootZertifikat | null;
+    zurueckgezogen: boolean;
   }>(
     `SELECT u.art, u.version, u.ring, u.freigegeben_am, u.erstellt_am, u.secure_boot,
+            EXISTS (SELECT 1 FROM audit_log a
+              WHERE a.modul = 'updates' AND a.aktion = 'zurueckgezogen'
+                AND a.objekt = u.version AND coalesce(a.details ->> 'art', 'image') = u.art
+                AND a.zeit > u.erstellt_am) AS zurueckgezogen,
             (SELECT p.sha256 FROM update_pruefungen p
               WHERE p.version = u.version AND p.art = u.art AND p.status = 'ok'
               ORDER BY p.erstellt_am DESC LIMIT 1) AS paket_sha256
@@ -270,7 +318,7 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
   const wechsel = secureBootWechsel(images);
   return {
     pruefungen: pruefungen.rows,
-    updates: sortiert.map((u) => {
+    updates: sortiert.map(({ zurueckgezogen, ...u }) => {
       const staendeVon = bildschirme.map((b) => (u.art === 'agent' ? { ...b, ...b.agent } : b));
       const warnungen: Partial<Record<Ring, string>> = {};
       for (const r of RINGE) {
@@ -293,7 +341,11 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
         warnungen,
         staende,
         loeschbar,
-        secure_boot_anders_als: u.art === 'image' ? (wechsel[images.indexOf(u)] ?? null) : null,
+        neu: wartetAufFreigabe({ ...u, staende, zurueckgezogen }, sortiert),
+        secure_boot_anders_als:
+          u.art === 'image'
+            ? (wechsel[images.findIndex((i) => i.version === u.version)] ?? null)
+            : null,
       };
     }),
     bildschirme,

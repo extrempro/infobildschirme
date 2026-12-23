@@ -13,10 +13,10 @@ Ein Image-Update ersetzt das ganze System des Players. Es wird in die freie der 
 - Agent-Pakete gehen nur an Player mit Image ab 0.135.0. Ist für den Ring ein Image freigegeben, das gleich neu oder neuer ist, bekommt der Player nur das Image.
 
 ## So geht's
-1. Unter [Verwaltung › Updates](/verwaltung/updates) „Image bauen“ (Agent-Paket oder Update-Paket für die Version des Servers) oder „Paket hochladen“.
-2. Der Worker prüft Aufbau und Prüfsummen und signiert das Paket. Danach steht es auf „Bereit zur Freigabe“.
-3. Für **Ring 0** (Staging) freigeben, nach einem Tag ohne Probleme **Ring 1** (Pilot), dann **Ring 2** (alle).
-4. Die Karte **Im Rollout** zeigt je Ring aktuell, bereit, lädt, Fehler, zurückgesetzt – für ein freigegebenes Agent-Paket in einer eigenen Reihe darunter.
+1. Unter [Verwaltung › Updates](/verwaltung/updates) „Paket bauen“ (Agent-Paket oder Update-Paket für die Version des Servers) oder „Paket hochladen“.
+2. Der Worker prüft Aufbau und Prüfsummen und signiert das Paket. Danach steht es oben in der Karte **Rollout**: „ist geprüft und bereit zur Freigabe“.
+3. Dort mit „Für Ring 0 freigeben“ für **Ring 0** (Staging) freigeben, nach einem Tag ohne Probleme **Ring 1** (Pilot), dann **Ring 2** (alle).
+4. Die Karte **Rollout** zeigt je Ring, wie viele Bildschirme aktuell sind, laden, warten oder Probleme melden. Image und Agent-Paket haben je eine Zeile.
 
 ## Was auf dem Player passiert
 1. Laden und Einspielen zwischen 1 und 3 Uhr, danach Neustart in die neue Version.
@@ -29,16 +29,20 @@ Bei einem Agent-Paket startet nur der Agent neu; das Bild setzt kurz aus. Auch h
 - Die Prüfung mit Bildschirmfoto gibt es ab Player 0.138.0, und erst, wenn auf dem Gerät schon einmal ein Bildschirmfoto gelungen ist. Das Update **auf** 0.138.0 selbst sichert sie also noch nicht ab. Sieh dir das Bild in Ring 0 weiterhin selbst an.
 - Ist bei einem Update kein Display erkannt, gilt es ohne Foto als gesund, sobald der Player den Server erreicht. In der Diagnose steht dann „Bild noch nicht geprüft“. Ein falscher Eingang oder ein defektes Kabel fällt der Prüfung nicht auf.
 - Dieselbe Version gibt es unter „Versionen“ bis zu zweimal, als Image und als Agent-Paket. Beide gibst du getrennt frei.
-- Unter „Stand je Bildschirm“ steht zuerst das Image, darunter „Agent“, wenn er eine andere Version hat oder eine bekommt.
+- „Stand je Bildschirm“ hat je eine Spalte für Image und Agent. „wie Image“ heißt: Der Agent hat dieselbe Version wie das Image. „nichts freigegeben“: Für diesen Ring gibt es kein Update.
+- Probleme stehen beim Öffnen der Seite oben, dann laufende und wartende Updates. Während du die Seite offen hast, bleibt die Reihenfolge, damit dir keine Zeile wegspringt. Mit „Probleme“ und „In Arbeit“ filterst du.
+- „gemeldet …“ steht nur dort, wo es hilft: nach einem Fehler, einem Zurücksetzen oder wenn sich ein Gerät beim Laden oder Einspielen länger als 5 Minuten nicht gemeldet hat.
+- Prüfsumme, Secure Boot, „Freigabe ändern“ und „Löschen“ findest du unter „Versionen“ hinter „Details“.
+- Eine Version, deren Freigabe du zurückgezogen hast, bietet die Seite nicht von selbst wieder an. Freigeben kannst du sie weiter über „Details“, „Freigabe ändern“.
 - „Noch keine Meldung vom Gerät“ beim Agent-Paket ist beim ersten Mal normal: Agent 0.135 spielt Pakete ein, meldet den Weg aber noch nicht. Läuft die neue Version, steht dort „Aktuell“. Bleibt es länger als eine Nacht bei „Wartet“, sieh in der Diagnose des Bildschirms nach.
 - Den Ring eines Bildschirms stellst du in der Tabelle „Stand je Bildschirm“ ein (anhaken, „Ring ändern“). Vorgabe Ring 2.
 - **Update jetzt einspielen** für einen Bildschirm in seiner Zeile, für mehrere als Sammelaktion der Flotte – nur für freigegebene Versionen.
 - Meldet ein Bildschirm „Fehler“ oder „Zurückgesetzt“, steht in seiner Zeile „Erneut versuchen“: Das Gerät vergisst den Fehler und versucht die Version im nächsten Nacht-Fenster noch einmal; mit „Jetzt einspielen“ sofort. Das geht ab Player 0.122.0.
 - Ziehst du eine Freigabe zurück („nicht freigeben“), bricht ein Player, der sie gerade lädt, den Download ab und löscht, was er schon geladen hat. Ein Einspielen, das schon läuft, wird nicht unterbrochen.
-- Die Seite warnt, wenn du einen Ring überspringst oder der vorige Ring Probleme meldet.
-- Der Installations-Stick aus „Image bauen“ bleibt 24 Stunden zum Herunterladen. Weil er VPN- und WLAN-Schlüssel enthält, lädst du ihn nur in den ersten 15 Minuten nach der Anmeldung herunter. Neben „Stick herunterladen“ steht, bis wann („mit dieser Anmeldung bis …“; „Stick bis …“ nennt, wann er gelöscht wird); danach wechselt der Knopf von selbst zu „Neu anmelden zum Herunterladen“.
+- Vor dem Freigeben warnt die Seite, wenn du einen Ring überspringst, ein Bildschirm in einem früheren Ring einen Fehler oder ein Zurücksetzen meldet oder die Version noch nicht hat, oder wenn der vorige Ring sie erst kurz hat. Sie nennt die Bildschirme. Mit „Trotzdem freigeben“ geht es weiter.
+- Der Installations-Stick aus „Paket bauen“ bleibt 24 Stunden zum Herunterladen. Weil er VPN- und WLAN-Schlüssel enthält, lädst du ihn nur in den ersten 15 Minuten nach der Anmeldung herunter. Neben „Stick herunterladen“ steht, bis wann („mit dieser Anmeldung bis …“; „Stick bis …“ nennt, wann er gelöscht wird); danach wechselt der Knopf von selbst zu „Neu anmelden zum Herunterladen“.
 - Einen wartenden oder laufenden Bau beendest du mit „Bau abbrechen“. Der Bau-Dienst hält binnen weniger Sekunden an und verwirft, was er gebaut hat; danach kannst du gleich neu bauen. Wird der Bau-Dienst während eines Baus neu gestartet (z. B. bei einem Update), endet der Bau mit „Abgebrochen: Bau-Dienst wurde während des Baus neu gestartet“.
-- Unter **Prüfsumme und Secure Boot** steht je Version, bis wann das Secure-Boot-Zertifikat gilt, mit dem das Image signiert ist, und sein Fingerabdruck („Secure Boot bis … · Fingerabdruck“). Ohne Zertifikat (unsigniertes Image oder vor 0.126.0 gebaut) steht dort „Secure Boot: kein Zertifikat im Paket“.
-- Steht dort „Anderes Zertifikat als …“, wurde die Version mit einem anderen Schlüssel signiert als die Version davor. Geräte, auf denen noch das alte Zertifikat eingetragen ist, starten sie nicht und gehen auf die vorige Version zurück. Nur freigeben, wenn alle Geräte das neue Zertifikat haben.
+- Unter „Details“ steht je Image, bis wann das Secure-Boot-Zertifikat gilt, mit dem das Image signiert ist, und sein Fingerabdruck („Secure Boot bis … · Fingerabdruck“). Ohne Zertifikat (unsigniertes Image oder vor 0.126.0 gebaut) steht dort „Secure Boot: kein Zertifikat im Paket“.
+- Steht bei einer Version „Anderes Zertifikat als …“, wurde die Version mit einem anderen Schlüssel signiert als die Version davor. Geräte, auf denen noch das alte Zertifikat eingetragen ist, starten sie nicht und gehen auf die vorige Version zurück. Nur freigeben, wenn alle Geräte das neue Zertifikat haben.
 - **Zertifikat läuft ab:** Ein Jahr vor dem Ablauf steht oben „Das Secure-Boot-Zertifikat von … läuft am … ab.“ Die Player starten auch danach weiter, die Firmware prüft das Datum nicht. Ein neues Zertifikat heißt: jedes Gerät vor Ort neu eintragen (wie beim Einrichten, Setup-Modus). Das lohnt sich nur mit Grund, etwa wenn der Schlüssel bekannt geworden ist. Einzelheiten in der Image-Anleitung (`os-image/README.md`, „Zertifikat läuft ab“).
 - Debian-Pakete kommen unabhängig davon nachts per unattended-upgrades.
