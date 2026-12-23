@@ -257,7 +257,7 @@
     margin-top: 2px;
   }
   .einzug {
-    margin-left: calc(20px + var(--space-2));
+    margin-left: calc(var(--space-5) + var(--space-2));
   }
   .vorschau-rahmen {
     max-width: 560px;

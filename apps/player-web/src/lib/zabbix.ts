@@ -37,6 +37,19 @@ const uhrzeit = (d: Date, zone: string) =>
     d,
   );
 
+/**
+ * Notice for figures older than 5 minutes (0.133.5). Two causes look the same on screen but need
+ * different help: the player gets no new live data from the server (offline, live data too big),
+ * or it does, but the server gets nothing new from Zabbix.
+ */
+export function altHinweis(stand: Date, live: Live | null, zone: string, jetzt: number): string {
+  const abgerufen = live?.abgerufen_am ? Date.parse(live.abgerufen_am) : Number.NaN;
+  if (!Number.isFinite(abgerufen) || jetzt - abgerufen > LIVE_ALT_MS) {
+    return `Zahlen von ${uhrzeit(stand, zone)} Uhr – keine neuen Daten vom Server.`;
+  }
+  return `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+}
+
 /** „seit 5 Min.“, „seit 3 Std. 10 Min.“, „seit 2 Tagen“. */
 export function dauerText(seit: string, jetzt: number): string {
   const min = Math.max(0, Math.floor((jetzt - Date.parse(seit)) / 60_000));
@@ -67,7 +80,7 @@ export function zabbixDaten(
   if (!s || !stand) {
     hinweis = 'Noch keine Zahlen von Zabbix.';
   } else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   if (!s) {
     return { titel, kacheln: null, hosts: null, probleme: [], weitere: 0, stand: null, hinweis };
@@ -226,7 +239,7 @@ export function statistikDaten(
   let hinweis: string | null = null;
   if (!stand) hinweis = 'Noch keine Zahlen von Zabbix.';
   else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   return {
     titel: folie.titel ?? q?.name ?? 'Zabbix',
@@ -308,7 +321,7 @@ export function karteDaten(
   let hinweis: string | null = null;
   if (!status || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
   else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   return {
     titel: folie.titel ?? q?.name ?? 'Zabbix',
@@ -505,7 +518,7 @@ export function wanDaten(
   if (!wan || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
   else if (wan.length === 0) hinweis = 'Zabbix meldet keine Firewall mit SD-WAN-Prüfungen.';
   else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   const teile =
     wan && wan.length > 0
@@ -641,7 +654,7 @@ export function firewallsDaten(
   if (!fws || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
   else if (fws.length === 0) hinweis = 'Zabbix meldet keine Firewall mit SNMP-Werten.';
   else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   const probleme = karten.filter((k) => k.zustand === 'problem').length;
   const asynchron = (fws ?? []).filter((f) => f.ha && f.ha.mitglieder > f.ha.synchron).length;
@@ -821,7 +834,7 @@ export function wlanDaten(
   if (!w || !stand) hinweis = 'Noch keine Zahlen von Zabbix.';
   else if (w.gesamt === 0) hinweis = 'Zabbix meldet keine Access Points.';
   else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   return {
     titel: folie.titel ?? 'WLAN',
@@ -961,7 +974,7 @@ export function gruppenDaten(
       ? 'Die gewählten Host-Gruppen gibt es in Zabbix nicht mehr oder sie haben keine überwachten Hosts.'
       : 'Zabbix meldet keine Host-Gruppen mit überwachten Hosts.';
   } else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   const probleme = zeilen.filter((z) => z.zustand === 'problem').length;
   const teile =
@@ -1024,7 +1037,7 @@ export function engpaesseDaten(
   else if (spalten.every((s) => s.zeilen.length === 0)) {
     hinweis = 'Zabbix meldet keine Werte aus den Vorlagen für Linux und Windows.';
   } else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   return {
     titel: folie.titel ?? 'Engpässe',
@@ -1049,9 +1062,9 @@ export interface VerbindungZeile {
 
 export type StundeZustand = 'oben' | 'eingeschraenkt' | 'unten' | 'unbekannt';
 
-/** One connection with its last 24 hours (0.125.0). */
+/** One connection with its last 7 days (0.133.0; 24 hours from a server before 0.133.0). */
 export interface VerbindungKarte extends VerbindungZeile {
-  /** 24 hours, oldest first. */
+  /** 168 (or 24) hours, oldest first. */
   stunden: StundeZustand[];
   /** „keine“, „1 · 12 Min.“, „2 · zusammen 1 Std. 5 Min.“; empty without history. */
   unterbrechungen: string;
@@ -1077,7 +1090,10 @@ export interface StandorteDaten {
   /** „liste“ (0.120.0) or, with the history of 0.125.0 and few connections, cards. */
   ansicht: 'liste' | 'karten' | 'kompakt';
   karten: VerbindungKarte[];
+  /** 24 hours: labels spread evenly („13 Uhr“ … „jetzt“). */
   achse: string[];
+  /** 7 days (0.133.0): the cards show the week, labels sit under their day. */
+  woche: Woche | null;
   zeilen: VerbindungZeile[];
   weitere: number;
   zusammenfassung: string;
@@ -1165,7 +1181,7 @@ export function standorteDaten(
     hinweis =
       'Keinem Tunnel ist ein Standort zugeordnet. Prüfe die Zuordnung der Folie und das Host-Tag „standort“ der Firewalls.';
   } else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   const zahl = (z: VerbindungZustand) => zeilen.filter((x) => x.zustand === z).length;
   const teile =
@@ -1178,7 +1194,12 @@ export function standorteDaten(
           ...(ohne ? [`${ohne} Tunnel ohne Zuordnung`] : []),
         ]
       : [];
-  const mitVerlauf = zeilen.some((z) => paarTunnel.get(z.name)!.some((t) => t.stunden));
+  const mitVerlauf = zeilen.some((z) => paarTunnel.get(z.name)!.some((t) => t.stunden || t.woche));
+  // the week from a server with 0.133.0, else the 24 hours as before
+  const wocheAbMs = st?.wocheAb ? Date.parse(st.wocheAb) : NaN;
+  const mitWoche =
+    Number.isFinite(wocheAbMs) &&
+    zeilen.every((z) => paarTunnel.get(z.name)!.every((t) => !t.stunden || t.woche));
   const ansicht: StandorteDaten['ansicht'] =
     !mitVerlauf || zeilen.length === 0 || zeilen.length > STANDORTE_KOMPAKT_BIS
       ? 'liste'
@@ -1189,18 +1210,67 @@ export function standorteDaten(
   const karten =
     ansicht === 'liste'
       ? []
-      : zeilen.map((z) => verbindungKarte(z, paarTunnel.get(z.name)!, schnitt));
+      : zeilen.map((z) =>
+          verbindungKarte(
+            z,
+            paarTunnel.get(z.name)!,
+            schnitt,
+            mitWoche ? { abMs: wocheAbMs, zone } : null,
+          ),
+        );
   return {
     titel: folie.titel ?? 'Standort-Verbindungen',
     ansicht,
     karten,
     achse: achse24(jetzt, zone),
+    woche: mitWoche && karten.length > 0 ? wocheTage(wocheAbMs, 168, zone) : null,
     zeilen: zeilen.slice(0, n),
     weitere: Math.max(0, zeilen.length - n),
     zusammenfassung: teile.join(' · '),
     stand: stand && st ? uhrzeit(stand, zone) : null,
     hinweis,
   };
+}
+
+/** The week of the cards: where each day starts and its name under its middle. */
+export interface Woche {
+  /** Hours, 168. */
+  stunden: number;
+  /** Hour indexes at which a new day begins (local midnight), ascending. */
+  grenzen: number[];
+  /** Day names: text and middle of the day in % of the width (days under 8 hours unnamed). */
+  tage: { text: string; mitte: number }[];
+}
+
+/**
+ * Days of n hours from abMs in the zone: boundaries at local midnight, names in the middle,
+ * the last day „Heute“ (0.133.0).
+ */
+export function wocheTage(abMs: number, stunden: number, zone: string): Woche {
+  const stunde = new Intl.DateTimeFormat('de-DE', {
+    hour: '2-digit',
+    hourCycle: 'h23',
+    timeZone: zone,
+  });
+  const tagName = new Intl.DateTimeFormat('de-DE', { weekday: 'short', timeZone: zone });
+  const grenzen: number[] = [];
+  for (let i = 1; i < stunden; i++) {
+    const h = stunde.formatToParts(abMs + i * 3600_000).find((p) => p.type === 'hour');
+    if (Number(h?.value) === 0) grenzen.push(i);
+  }
+  const kanten = [0, ...grenzen, stunden];
+  const tage: Woche['tage'] = [];
+  for (let k = 0; k < kanten.length - 1; k++) {
+    const von = kanten[k]!;
+    const bis = kanten[k + 1]!;
+    if (bis - von < 8) continue;
+    tage.push({
+      // the day that ends now is „Heute“, so the same weekday a week ago is not confused with it
+      text: bis === stunden ? 'Heute' : tagName.format(abMs + von * 3600_000).replace('.', ''),
+      mitte: Math.round(((von + bis) / 2 / stunden) * 1000) / 10,
+    });
+  }
+  return { stunden, grenzen, tage };
 }
 
 type StandorteLive = NonNullable<NonNullable<Live['quellen'][string]['stand']>['standorte']>;
@@ -1213,8 +1283,40 @@ function minutenText(min: number): string {
   return `${h} Std.${min % 60 ? ` ${min % 60} Min.` : ''}`;
 }
 
+/** Disturbed runs of hours in words: „Mo 14 Uhr, 2 Std. unten“ (screen readers, 0.133.0). */
+function ausfallLaeufe(stunden: StundeZustand[], abMs: number, zone: string): string[] {
+  const wann = new Intl.DateTimeFormat('de-DE', {
+    weekday: 'short',
+    hour: '2-digit',
+    hourCycle: 'h23',
+    timeZone: zone,
+  });
+  const text = (ms: number) => {
+    const t = wann.formatToParts(ms);
+    const tag = t.find((p) => p.type === 'weekday')?.value.replace('.', '') ?? '';
+    return `${tag} ${Number(t.find((p) => p.type === 'hour')?.value ?? 0)} Uhr`;
+  };
+  const raus: string[] = [];
+  let i = 0;
+  while (i < stunden.length) {
+    if (stunden[i] !== 'unten' && stunden[i] !== 'eingeschraenkt') {
+      i++;
+      continue;
+    }
+    const von = i;
+    let unten = false;
+    while (i < stunden.length && (stunden[i] === 'unten' || stunden[i] === 'eingeschraenkt')) {
+      if (stunden[i] === 'unten') unten = true;
+      i++;
+    }
+    const dauer = i - von;
+    raus.push(`${text(abMs + von * 3600_000)}, ${dauer} Std. ${unten ? 'unten' : 'eingeschränkt'}`);
+  }
+  return raus;
+}
+
 /**
- * The last 24 hours of a connection from its tunnels: an hour is „unten“ when every tunnel
+ * The last 7 days (0.133.0) or 24 hours of a connection from its tunnels: an hour is „unten“ when every tunnel
  * with a value was down in it, „eingeschränkt“ when some were. Traffic from the tunnel
  * interfaces of one side only (the first site by name that has any), so nothing counts twice.
  */
@@ -1222,11 +1324,14 @@ export function verbindungKarte(
   z: VerbindungZeile,
   tunnel: StandorteLive['tunnel'],
   schnitt: Map<string, Schnittstelle>,
+  woche: { abMs: number; zone: string } | null = null,
 ): VerbindungKarte {
+  const n = woche ? 168 : 24;
+  const reihe = (t: StandorteLive['tunnel'][number]) => (woche ? t.woche : t.stunden);
   const stunden: StundeZustand[] = [];
   const minuten: number[] = [];
-  for (let h = 0; h < 24; h++) {
-    const m = tunnel.map((t) => t.stunden?.[h]).filter((x): x is number => typeof x === 'number');
+  for (let h = 0; h < n; h++) {
+    const m = tunnel.map((t) => reihe(t)?.[h]).filter((x): x is number => typeof x === 'number');
     if (m.length === 0) {
       stunden.push('unbekannt');
       minuten.push(0);
@@ -1260,18 +1365,19 @@ export function verbindungKarte(
     unten: 'unten',
     unbekannt: 'ohne Daten',
   };
-  const stundenText = bekannt
-    ? `Letzte 24 Stunden: ${
-        laeufe === 0
-          ? 'durchgehend oben'
-          : stunden
-              .map((s, i) =>
-                s === 'unten' || s === 'eingeschraenkt' ? `Stunde ${i + 1} ${wort[s]}` : '',
-              )
-              .filter(Boolean)
-              .join(', ')
-      }`
-    : 'Kein Verlauf';
+  const zeitraum = woche ? 'Letzte 7 Tage' : 'Letzte 24 Stunden';
+  const stundenText = !bekannt
+    ? 'Kein Verlauf'
+    : laeufe === 0
+      ? `${zeitraum}: durchgehend oben`
+      : woche
+        ? `${zeitraum}: ${ausfallLaeufe(stunden, woche.abMs, woche.zone).join(', ')}`
+        : `${zeitraum}: ${stunden
+            .map((s, i) =>
+              s === 'unten' || s === 'eingeschraenkt' ? `Stunde ${i + 1} ${wort[s]}` : '',
+            )
+            .filter(Boolean)
+            .join(', ')}`;
   // traffic: one side
   const seiten = [...new Set(tunnel.map((t) => t.standort ?? ''))].sort((a, b) =>
     a.localeCompare(b, 'de'),
@@ -1292,11 +1398,11 @@ export function verbindungKarte(
       l.every((x) => x === null) ? null : l.reduce<number>((a, b) => a + (b ?? 0), 0);
     const ein = summeVon(ifs.map((s) => s.ein));
     const aus = summeVon(ifs.map((s) => s.aus));
-    const vEin = Array.from({ length: 24 }, (_, h) =>
-      summeVon(ifs.map((s) => s.verlaufEin[h] ?? null)),
+    const vEin = Array.from({ length: n }, (_, h) =>
+      summeVon(ifs.map((s) => (woche ? s.wocheEin : s.verlaufEin)?.[h] ?? null)),
     );
-    const vAus = Array.from({ length: 24 }, (_, h) =>
-      summeVon(ifs.map((s) => s.verlaufAus[h] ?? null)),
+    const vAus = Array.from({ length: n }, (_, h) =>
+      summeVon(ifs.map((s) => (woche ? s.wocheAus : s.verlaufAus)?.[h] ?? null)),
     );
     const max = Math.max(0, ...[...vEin, ...vAus, ein, aus].filter((x): x is number => x !== null));
     const skala = skalaWert(max * 1.05);
@@ -1307,7 +1413,7 @@ export function verbindungKarte(
       skala: bitText(skala),
       pfadEin: linienPfad(vEin, skala),
       pfadAus: linienPfad(vAus, skala),
-      text: `Datenverkehr der letzten 24 Stunden bis ${bitText(skala)}: empfangen höchstens ${bitText(hoechst)}, jetzt ${ein === null ? 'ohne Wert' : bitText(ein)}`,
+      text: `Datenverkehr der ${woche ? 'letzten 7 Tage' : 'letzten 24 Stunden'} bis ${bitText(skala)}: empfangen höchstens ${bitText(hoechst)}, jetzt ${ein === null ? 'ohne Wert' : bitText(ein)}`,
     };
     break;
   }
@@ -1466,7 +1572,7 @@ export function netzDaten(
   let hinweis: string | null = null;
   if (n.geraete === 0) hinweis = 'Zabbix meldet keine Hosts in den gewählten Gruppen.';
   else if (jetzt - stand.getTime() > LIVE_ALT_MS) {
-    hinweis = `Zahlen von ${uhrzeit(stand, zone)} Uhr – Zabbix ist gerade nicht erreichbar.`;
+    hinweis = altHinweis(stand, live, zone, jetzt);
   }
   return {
     titel,

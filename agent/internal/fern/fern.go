@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image/jpeg"
+	"image/png"
 	"io"
 	"net/http"
 	"os"
@@ -27,12 +29,16 @@ import (
 const (
 	// MaxScreenshot is the largest screenshot accepted (the gateway has the same limit).
 	MaxScreenshot = 5 << 20
+	// MaxRohbild is the largest picture file read from the service (PNG of a 4K screen).
+	MaxRohbild = 48 << 20
 	// MaxZeilen and MaxText limit the log upload.
 	MaxZeilen = 3000
 	MaxText   = 400
 	// ScreenshotUnit takes the picture as the kiosk user (polkit allows the agent to start it).
 	ScreenshotUnit = "infobildschirme-screenshot.service"
-	ScreenshotFile = "/run/infobildschirme-bild/screenshot.jpg"
+	// ScreenshotFile is written by the screenshot service as PNG: grim in Debian 13 has no
+	// JPEG support (0.133.1). The agent turns it into a JPEG for upload and image check.
+	ScreenshotFile = "/run/infobildschirme-bild/screenshot.png"
 )
 
 // Units whose journal goes to the server, besides the VPN services of the image.
@@ -102,8 +108,9 @@ func (d *Diagnose) Screenshot(ctx context.Context, id string) error {
 	return d.upload(ctx, "/v1/screenshot", id, "image/jpeg", raw)
 }
 
-// Bild takes a new picture of the screen (JPEG) without uploading it; also used by the
-// image check of the diagnosis (black or frozen picture).
+// Bild takes a new picture of the screen and returns it as JPEG without uploading it; also
+// used by the image check of the diagnosis (black or frozen picture). The service writes PNG
+// (0.133.1); a JPEG from an older service is taken as it is.
 func (d *Diagnose) Bild(ctx context.Context) ([]byte, error) {
 	d.bild.Lock()
 	defer d.bild.Unlock()
@@ -119,17 +126,34 @@ func (d *Diagnose) Bild(ctx context.Context) ([]byte, error) {
 	if err != nil || info.ModTime().Before(start) {
 		return nil, errors.New("Screenshot nicht möglich: kein neues Bild")
 	}
-	if info.Size() <= 0 || info.Size() > MaxScreenshot {
+	if info.Size() <= 0 || info.Size() > MaxRohbild {
 		return nil, errors.New("Screenshot zu groß oder leer")
 	}
 	raw, err := d.ReadFile(file)
 	if err != nil {
 		return nil, errors.New("Screenshot nicht lesbar")
 	}
-	if len(raw) < 3 || raw[0] != 0xFF || raw[1] != 0xD8 || raw[2] != 0xFF {
-		return nil, errors.New("Screenshot ist kein JPEG")
+	if len(raw) >= 3 && raw[0] == 0xFF && raw[1] == 0xD8 && raw[2] == 0xFF {
+		if len(raw) > MaxScreenshot {
+			return nil, errors.New("Screenshot zu groß oder leer")
+		}
+		return raw, nil
 	}
-	return raw, nil
+	if !bytes.HasPrefix(raw, []byte("\x89PNG\r\n\x1a\n")) {
+		return nil, errors.New("Screenshot ist weder PNG noch JPEG")
+	}
+	img, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return nil, errors.New("Screenshot nicht lesbar (PNG)")
+	}
+	var out bytes.Buffer
+	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: 80}); err != nil {
+		return nil, errors.New("Screenshot nicht umwandelbar")
+	}
+	if out.Len() > MaxScreenshot {
+		return nil, errors.New("Screenshot zu groß oder leer")
+	}
+	return out.Bytes(), nil
 }
 
 // Zeile is one log line for the server.

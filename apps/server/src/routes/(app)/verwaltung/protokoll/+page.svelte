@@ -196,9 +196,7 @@
         value={data.aufbewahrung}
         aria-describedby="tage-hinweis"
       />
-      <span class="sg-field__hint" id="tage-hinweis">
-        30 bis 3650 Tage. Mit dem Betriebsrat abstimmen.
-      </span>
+      <span class="sg-field__hint" id="tage-hinweis"> 30 bis 3650 Tage. </span>
     </div>
     <div class="knoepfe">
       <button class="sg-btn sg-btn--confirm"><Icon fuer="Speichern" /> Speichern</button>

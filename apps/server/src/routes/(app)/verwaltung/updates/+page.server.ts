@@ -47,6 +47,9 @@ export const load: PageServerLoad = async ({ locals }) => {
       version: APP_VERSION,
       stunden: INSTALLER_STUNDEN,
       frisch: Date.now() - a.sitzung.erstelltAm.getTime() < FRISCH_MS,
+      // Until when the stick may be downloaded; the page switches the button in time instead of
+      // offering a download the server refuses (0.133.3). The server checks again on download.
+      frischBis: new Date(a.sitzung.erstelltAm.getTime() + FRISCH_MS).toISOString(),
       auftraege: auftraege.map((x) => ({
         id: x.id,
         version: x.version,

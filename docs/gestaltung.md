@@ -4,7 +4,7 @@ Diese Seite fasst zusammen, wie die Verwaltung und die Bildschirm-Vorlagen ausse
 
 ## Quellen
 
-- **Werte:** `packages/design-tokens/tokens.json` – Farben, Schriften, Abstände, Radien, Größen, Schatten. Daraus entstehen die CSS-Variablen (`packages/design-tokens`). Keine Farbe, Schriftgröße oder Abstand außerhalb der Tokens.
+- **Werte:** `packages/design-tokens/tokens.json` – Farben, Schriften, Abstände, Radien, Größen, Schatten. Daraus entstehen die CSS-Variablen (`packages/design-tokens`). Keine Farbe, Schriftgröße oder Abstand außerhalb der Tokens. Für Abstände prüft das `apps/server/src/lib/abstaende.test.ts` (Ausnahmen dort mit Grund; Haarlinien 1–2 px und Prozent für Bildschirm-Vorschauen sind erlaubt).
 - **Bedienregeln:** `CLAUDE.md`, Abschnitte „Gestaltung“ und „Barrierefreiheit und Gebrauchstauglichkeit“. Viele davon prüfen Tests (siehe unten).
 - **Design-Bausteine:** das Design-System „Infobildschirme – Design-Bausteine“ mit Komponenten und dem Abschnitt „Bildschirm“ für die Vorlagen.
 - **Nachweise:** `docs/a11y-wcag22.md` (WCAG 2.2 AA), `docs/usability-iso9241.md` (ISO 9241-110).
@@ -65,7 +65,7 @@ Diese Seite fasst zusammen, wie die Verwaltung und die Bildschirm-Vorlagen ausse
 
 ## Bildschirm-Vorlagen
 
-- 1920 × 1080 bzw. 1080 × 1920, Sicherheitsrand 5 %, Mindestschrift nach Leseabstand (24/30/40 px), Titel abstufen statt kürzen, nie Text auf Bildern, keine Bewegung außer dem weichen Folienwechsel (400 ms).
+- 1920 × 1080 bzw. 1080 × 1920, Sicherheitsrand 5 %, Mindestschrift nach Leseabstand (24/30/40 px), Titel abstufen statt kürzen, nie Text auf Bildern, keine Bewegung außer dem weichen Folienwechsel (400 ms). Ausnahmen: der Seitenkreis des Monatsspielplans und der Kreis bis zur nächsten Folie unten rechts auf Zabbix-Folien (`FolienUhr.svelte`).
 - Größen relativ zum Bildschirm (`--px`, `cqw`/`cqh`), Farben aus den Bildschirm-Tokens (`--screen-ground`, `--screen-ink`, `--screen-accent`).
 - Nie ein schwarzer Bildschirm außer in der Abschaltzeit; fehlt etwas, kommt der Rückfall (Logo, Uhr, Datum).
 
@@ -89,3 +89,14 @@ Kacheln (Titel, großer Wert, Zeile darunter) kommen aus `ZabbixKachel.svelte`.
 - `lib/links.test.ts` – Linkarten in Tabellen, Aktionen als Knöpfe
 - ein Test gegen Inline-Styles (die CSP verwirft sie)
 - E2E mit axe-core für jeden Screen; Player-Tests prüfen, dass nichts über den Rand ragt
+
+## Layout-Prüfung (ab 0.133.7)
+
+Jede Prüfung mit `expectNoSeriousA11yViolations` prüft auch das Layout (`e2e/tests/layout.ts`), in allen drei Profilen:
+
+- Nichts ragt aus einem gerahmten Element (Karte, Hinweis, Feld, Knopf).
+- Kein Text bricht Buchstabe für Buchstabe um (zu schmale Spalte).
+- Kein Text wird von seinem eigenen Kasten abgeschnitten, außer mit Auslassungszeichen (`text-overflow: ellipsis`).
+- Gerahmte Elemente nebeneinander oder untereinander haben mindestens 4 px (`space-1`) Abstand. Gehören sie absichtlich zusammen (Feld mit Knopf, Umschalter-Gruppe), bekommt die Gruppe `data-verbunden`.
+- Breite Tabellen mit vielen Spalten bekommen `tabelle-rahmen breit`: Ihre Zeilen werden schon unter 900 px zu Karten (sonst erst unter 640 px).
+- Frei platzierte Elemente (z. B. Knoten im Karten-Editor) liegen in einem Bereich mit `data-verbunden`.

@@ -53,3 +53,13 @@ export function meldungText(d: Date | string, jetzt = new Date()): string {
   }
   return `${tag}, ${uhr}`;
 }
+
+/** Duration of a fetch: „0,8 s“, „12,4 s“, „1 Min. 5 s“ (0.133.5). */
+export function abrufDauer(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return '–';
+  if (ms < 60_000) {
+    return `${(Math.round(ms / 100) / 10).toLocaleString('de-DE', { minimumFractionDigits: 1 })} s`;
+  }
+  const s = Math.round(ms / 1000);
+  return `${Math.floor(s / 60)} Min. ${s % 60} s`;
+}

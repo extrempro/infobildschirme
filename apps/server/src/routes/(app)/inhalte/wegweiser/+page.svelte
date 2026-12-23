@@ -68,9 +68,15 @@
               {w.ebenen === 1 ? 'Ebene' : 'Ebenen'} · {w.symbole} Symbole
             </td>
             <td data-label="Schaltung">
-              {#if w.aus > 0}<span class="sg-chip sg-chip--warn">{w.aus} aus</span>{/if}
-              {#if w.plan > 0}<span class="sg-chip sg-chip--idle">{w.plan} nach Zeitplan</span>{/if}
-              {#if w.aus === 0 && w.plan === 0}<span class="sg-chip sg-chip--ok">Alle an</span>{/if}
+              <span class="chips">
+                {#if w.aus > 0}<span class="sg-chip sg-chip--warn">{w.aus} aus</span>{/if}
+                {#if w.plan > 0}<span class="sg-chip sg-chip--idle">
+                    {w.plan} nach Zeitplan
+                  </span>{/if}
+                {#if w.aus === 0 && w.plan === 0}<span class="sg-chip sg-chip--ok">
+                    Alle an
+                  </span>{/if}
+              </span>
               {#if w.abweichungen > 0}
                 <span class="sg-meta block">
                   Abweichungen auf {w.abweichungen}
@@ -98,5 +104,11 @@
   }
   .block {
     display: block;
+  }
+  /* chips side by side keep a gap, also when they wrap (0.133.7) */
+  .chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
   }
 </style>

@@ -159,6 +159,28 @@ describe('Achsen (0.79.0)', () => {
     expect(schoeneStriche(5, 5)).toEqual([5, 5]);
   });
 
+  it('Werte ab 0: die Achse beginnt bei 0, nicht darunter (0.133.7)', () => {
+    const k = kurve(
+      [
+        { zeit: new Date('2027-01-13T10:00:00Z'), wert: 0 },
+        { zeit: new Date('2027-01-13T10:05:00Z'), wert: 3 },
+      ],
+      new Date('2027-01-13T09:00:00Z'),
+      new Date('2027-01-13T11:00:00Z'),
+      { breite: 100, hoehe: 100, schwelle: 12 },
+    );
+    expect(k.unten).toBe(0);
+    expect(k.striche[0]!.wert).toBe(0);
+    // negative readings (dBm) keep their margin below
+    const s = kurve(
+      [{ zeit: new Date('2027-01-13T10:00:00Z'), wert: -60 }],
+      new Date('2027-01-13T09:00:00Z'),
+      new Date('2027-01-13T11:00:00Z'),
+      { breite: 100, hoehe: 100, schwelle: -80 },
+    );
+    expect(s.unten).toBeLessThan(-80);
+  });
+
   it('feste Skala für Prozent', () => {
     const k = kurve(
       [

@@ -4,6 +4,140 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.134.1] – 2026-12-23
+
+### Geändert
+
+- Verwaltung › Protokoll: Der Hinweis bei der Aufbewahrungsdauer nennt nur noch die Grenzen (30 bis 3650 Tage). Die Mitbestimmung regelt der Betreiber außerhalb dieses Projekts; Spec und Datenschutz sind angepasst.
+
+### Betrieb
+
+- Nur der Server; keine Schritte von Hand. Die Player brauchen kein Update.
+
+## [0.134.0] – 2026-12-23
+
+### Neu
+
+- **Geräte-Info:** Die Zeile „VPN-Verbindung“ zeigt, ob der Player den Server direkt oder über ein Relay erreicht, z. B. „Verbunden (vpn0), direkt zum Server“.
+- **Netztests am Player:** `ping` und `tracepath` sind im Image, für die IT per SSH und in der Shell der Notfall-Konsole.
+
+### Betrieb
+
+- **Vor dem Bau des Images** in `os-image/lokal/bau.conf` die neue Zeile `VPN_STATUS="…"` mit dem Statusbefehl des VPN-Clients und JSON-Ausgabe eintragen (Beispiel in `os-image/README.md`, „VPN-Client“). Ohne sie bleibt die Anzeige wie bisher.
+- Danach das Update-Paket bauen und für die Player freigeben; am Server ist nichts zu tun.
+
+## [0.133.8] – 2026-12-22
+
+### Neu
+
+- **Zabbix-Folien:** Unten rechts füllt sich ein Kreis bis zur nächsten Folie, wie der Seitenkreis im Monatsspielplan. Er zeigt die tatsächliche Restzeit, auch im gemeinsamen Takt mehrerer Bildschirme; läuft nur eine Folie, gibt es keinen.
+
+### Betrieb
+
+- Player aktualisieren (Oberfläche); der Server braucht nichts.
+
+## [0.133.7] – 2026-12-22
+
+### Behoben
+
+- **Diagnose-Verlauf:** Die Beschriftung der y-Achse lief bei langen Werten („20.000 ms“, „15 Abbrüche“) aus der Karte; Werte, die nicht negativ sein können, zeigten „-5 Abbrüche“. Die Achse ist jetzt so breit wie ihr längster Text und beginnt bei 0.
+- **Playlist:** Eine Fehlermeldung an der Dauer drückte den Namen der Folie auf einen Buchstaben Breite. Die Speicherleiste nennt ungültige Dauern („So nicht speicherbar – Folie 5: zwischen 3 und 600 Sekunden.“).
+- Weitere Stellen, die die neue Layout-Prüfung fand: Tabellen mit Abstand zur folgenden Karte, Knöpfe in den Zeilen der Updates, Hinweis und Knopf unter „Anmeldung“ eines Bereichs, Suche in Medien und Felder auf dem Handy nicht breiter als die Karte, Laufband der Darstellungs-Vorschau mit Auslassungszeichen, Chips der Wegweiser mit Abstand, Datenquellen-Tabelle auf dem Handy als Karten, Flotte auf dem Tablet als Karten (breite Tabelle), „Braucht Aufmerksamkeit“ auf dem Handy, Auswahl in „Ansicht als“ nicht breiter als die Karte.
+
+### Intern
+
+- E2E-Layout-Prüfung auf jedem geprüften Screen: Überlauf aus Rahmen, Buchstaben-Umbruch, abgeschnittener Text, aneinanderklebende Rahmen.
+- Test, dass Abstände nur aus den Design-Tokens kommen (Ausnahmen mit Grund).
+
+### Betrieb
+
+- Nur der Server; keine Schritte von Hand.
+
+## [0.133.6] – 2026-12-22
+
+### Behoben
+
+- **Fortschritt beim Verschlüsseln:** Das Startbild zeigte keine Prozentzahl, weil das Skript die Ausgabe von cryptsetup falsch las. Jetzt steht dort z. B. „Daten werden verschlüsselt: 37 % - noch etwa 4 Min. - bitte nicht ausschalten“.
+
+### Betrieb
+
+- Player aktualisieren. Wirkt nur bei Playern, die noch nicht verschlüsselt sind.
+
+## [0.133.5] – 2026-12-22
+
+### Behoben
+
+- **Zabbix-Folien mit alten Zahlen:** Seit 0.133.0 wurden die Live-Daten mit den 7-Tage-Verläufen der Standort-Folien so groß, dass Player sie verwarfen und alte Zahlen zeigten. Die Verkehrswerte sind jetzt gerundet, und Player nehmen bis 2 MiB statt 256 KiB. Das Gateway warnt im Log, bevor ein Player an die Grenze kommt.
+
+### Geändert
+
+- Alte Zahlen auf Zabbix-Folien nennen die Ursache: „keine neuen Daten vom Server“ (Bildschirm erreicht den Server nicht) oder wie bisher „Zabbix ist gerade nicht erreichbar“.
+- Das Abruf-Protokoll einer Datenquelle zeigt die Dauer jedes Abrufs.
+
+### Betrieb
+
+- Server zuerst aktualisieren – die gerundeten Werte helfen sofort auch älteren Playern. Danach die Player (höhere Grenze, neuer Hinweis).
+- Im Log des Gateways auf „Live-Daten für Player … KiB“ achten.
+
+## [0.133.4] – 2026-12-22
+
+### Behoben
+
+- **Notfallmodus beim Verschlüsseln der Datenpartition:** Ab 0.133.1 verschlüsseln Player mit Secure Boot und TPM ihre Datenpartition beim ersten Start. systemd wartete dabei nur 90 s auf `/var` und ging dann in den Notfallmodus („Enter root password for system maintenance“); jeder weitere Start brach wieder ab. Jetzt wartet es, bis das Verschlüsseln fertig ist.
+- **Startbild beim Verschlüsseln:** Der Fortschritt wird nur noch bei neuer Prozentzahl gemeldet (vorher bei jeder Zeile von cryptsetup; das Startbild war dabei abgestürzt).
+- **Installations-Stick, „Gerät behalten“:** Eine Datenpartition, deren Verschlüsseln unterbrochen wurde, ließ sich nicht öffnen („Die Daten des Players sind verschlüsselt und lassen sich mit diesem Stick nicht öffnen.“). Der Stick öffnet sie jetzt; scheitert es trotzdem, nennt die Meldung den Grund.
+
+### Betrieb
+
+- **0.133.1 bis 0.133.3 nicht mehr an Player verteilen**, deren Datenpartition noch unverschlüsselt ist (Secure Boot an, TPM, eingerichtet mit 0.123.0 oder neuer): Freigaben dieser Versionen zurückziehen und 0.133.4 freigeben.
+- **Player im Notfallmodus:** Ein Update erreicht sie nicht (ohne `/var` läuft der Agent nicht). Stick mit 0.133.4 bauen, damit neu installieren und „Gerät behalten“ wählen; beim ersten Start verschlüsselt der Player fertig (einige Minuten, Startbild im Querformat, nicht ausschalten). Ohne Stick: so oft aus- und einschalten, bis das Verschlüsseln in einem Start fertig wird – jeder Start kommt rund 90 s weiter.
+
+## [0.133.3] – 2026-12-22
+
+### Behoben
+
+- **Installations-Stick herunterladen:** War die Anmeldung beim Klick älter als 15 Minuten, speicherte der Browser statt des Sticks die Seite als `updates.htm`. Jetzt erscheint die Seite mit dem Hinweis „Zum Herunterladen des Sticks meldest du dich bitte neu an.“ bzw. die Meldung, dass es den Stick nicht mehr gibt.
+- Neben „Stick herunterladen“ steht, bis wann die Anmeldung dafür reicht („mit dieser Anmeldung bis …“); danach wechselt der Knopf von selbst zu „Neu anmelden zum Herunterladen“. Die Löschzeit heißt jetzt „Stick bis …“.
+
+### Betrieb
+
+- Nur der Server; keine Schritte von Hand.
+
+## [0.133.2] – 2026-12-22
+
+### Behoben
+
+- **WLAN im Dauerbetrieb:** Beim Wechsel des Access Points verlor der Player jedes Mal seine Adresse und fragte neu per DHCP; VPN und Downloads rissen ab. Er behält Adresse und Routen jetzt bei kurzen Unterbrechungen bis 3 s.
+- **WLAN-Abbrüche bei gutem Signal:** Das Funkmodul spart keinen Strom mehr. Im Stromsparbetrieb verlieren manche Karten und USB-Sticks den Access Point und trennen die Verbindung.
+
+### Betrieb
+
+- Neues Update-Paket bzw. Image für die Player einspielen. Wirkt nur bei Playern, die über WLAN verbunden sind.
+- Prüfen nach einer Stunde: `journalctl -u iwd --since -1h | grep -c "reason: 4"` zählt Abbrüche vom Gerät; „DHCP lease lost“ sollte beim Wechsel nicht mehr erscheinen. Bleiben Abbrüche bei gutem Signal, die Hardware tauschen (siehe `os-image/README.md`, „WLAN“).
+
+## [0.133.1] – 2026-12-22
+
+### Behoben
+
+- **Bildschirmfoto und Bildprüfung am Player:** `grim` aus Debian 13 kann kein JPEG schreiben („jpeg support disabled“). Dadurch scheiterte jedes Bildschirmfoto – in der Diagnose und bei der Bildprüfung alle 10 Minuten, die ein schwarzes oder hängendes Bild erkennen soll. Der Dienst schreibt jetzt PNG, der Agent wandelt es in JPEG um.
+- **Verschlüsselung der Datenpartition:** Sie scheiterte bei jedem Start mit „cryptsetup init: Cannot create temporary header file LUKS2-temp-….new.“, weil cryptsetup die Datei im schreibgeschützten `/` anlegen wollte. Das Skript arbeitet jetzt im Ordner `/run/infobildschirme-daten`.
+
+### Betrieb
+
+- Neues Update-Paket bzw. Image für die Player einspielen (Ringe wie gewohnt).
+- Beim ersten Start mit 0.133.1 verschlüsseln Player mit Secure Boot und TPM ihre Datenpartition an Ort und Stelle (nur Geräte, die mit 0.123.0 oder neuer eingerichtet wurden). Das dauert je nach Größe einige Minuten; das Startbild zeigt „Daten werden verschlüsselt - bitte nicht ausschalten“, noch ungedreht im Querformat. Nicht ausschalten – ein Stromausfall wird beim nächsten Start fortgesetzt.
+
+## [0.133.0] – 2026-12-22
+
+### Geändert
+
+- **Standort-Verbindungen über 7 Tage:** Die Karten der Folie zeigen „Unterbrechungen, 7 Tage“ und „Datenverkehr, 7 Tage“ statt 24 Stunden. Die Unterbrechungen stehen als Band mit einem Abschnitt je Stunde, Mitternacht ist eine feine Lücke, darunter die Wochentage und „Heute“; im Verkehr markieren Linien die Tage.
+
+### Betrieb
+
+- Server und Player in beliebiger Reihenfolge: Player vor 0.133.0 zeigen weiter 24 Stunden, Player ab 0.133.0 mit einem Server vor 0.133.0 ebenso. Die Woche erscheint, sobald beide 0.133.0 haben und der nächste Abruf (jede Minute) gelaufen ist.
+- Der Abruf fragt bei Zabbix 7 Tage Trends statt 24 Stunden ab (bis zu 100 Tunnel, je Wert 167 Zeilen). Zabbix hält Trends standardmäßig 365 Tage; wer sie kürzer hält als 7 Tage, sieht vorne Lücken.
+
 ## [0.132.1] – 2026-12-18
 
 ### Behoben

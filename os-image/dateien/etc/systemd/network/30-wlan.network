@@ -4,6 +4,9 @@ Type=wlan
 
 [Network]
 DHCP=yes
+# Beim Wechsel des Access Points ist die Verbindung kurz weg (rund 2 s). Ohne diese Zeile verwirft
+# networkd dabei Adresse und Routen und fragt neu per DHCP – VPN und Downloads reißen ab (0.133.2).
+IgnoreCarrierLoss=3s
 
 [DHCPv4]
 # Beim DHCP-Server mit der MAC melden: Die Vorgabe (DUID aus der Maschinen-ID) wechselt bei jedem

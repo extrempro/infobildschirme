@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FolienUhr from './FolienUhr.svelte';
   // Plays the slides of one playlist in a loop with a soft change (400 ms). Images and
   // templates stay for their duration, videos until they end. A file that cannot be shown
   // is skipped, as is a template with nothing to show now (spec 7.4); when no slide
@@ -129,19 +130,28 @@
 
   /** Start of the slide now shown (for slides that need longer, „Monatsspielplan“). */
   let seit = 0;
+  /** Time until the next change, for the ring on Zabbix slides (0.133.8); null = no change. */
+  let wechsel = $state<{ dauer: number; vergangen: number; nr: number } | null>(null);
 
   function planen() {
     clearTimeout(timer);
     seit = Date.now();
+    wechsel = null;
     const folie = aktuell && folien[aktuell.index];
     if (!folie) return;
     // A single image simply stays; a single video loops by itself. A single template is
     // checked again after its duration (it may have nothing left to show).
     if (einzeln && (folie.art === 'bild' || folie.art === 'video')) return;
     if (versetzt()) {
-      timer = setTimeout(weiter, takt().restMs);
+      const rest = takt().restMs;
+      timer = setTimeout(weiter, rest);
+      if (!einzeln) {
+        wechsel = { dauer: folie.dauer_ms, vergangen: folie.dauer_ms - rest, nr: aktuell.nr };
+      }
       return;
     }
+    // a single template stays: no change to count down to
+    if (!einzeln) wechsel = { dauer: folie.dauer_ms, vergangen: 0, nr: aktuell.nr };
     timer = setTimeout(
       weiter,
       folie.dauer_ms + (istVideo(folie) && !standbild ? VIDEO_RESERVE_MS : 0),
@@ -266,7 +276,13 @@
   {#each sichtbar as s (s.nr)}
     {@const folie = folien[s.index]}
     {#if folie}
-      <div class="folie" class:neu={s.nr > 0} data-folie={folie.id} data-art={folie.art}>
+      <div
+        class="folie"
+        class:neu={s.nr > 0}
+        class:mit-restzeit={wechsel?.nr === s.nr}
+        data-folie={folie.id}
+        data-art={folie.art}
+      >
         {#if folie.art === 'kampagne'}
           {@const k = kampagnenStart[s.nr]}
           {#if k?.art === 'fokus'}
@@ -340,6 +356,14 @@
             <Zabbix folie={v.d} {hoch} zeitzone={zone} />
           {:else if v?.art === 'heute' && v.d}
             <Heute daten={v.d} {hoch} zeitzone={zone} dauer_ms={v.dauer} />
+          {/if}
+          {#if v?.art === 'zabbix' && wechsel && wechsel.nr === s.nr}
+            <!-- time until the next slide, bottom right within the safety margin (0.133.8) -->
+            {#key wechsel}
+              <div class="restzeit">
+                <FolienUhr dauer_ms={wechsel.dauer} vergangen_ms={wechsel.vergangen} gross />
+              </div>
+            {/key}
           {/if}
         {:else if folie.art === 'video'}
           <video
@@ -473,5 +497,15 @@
     .folie.neu {
       animation: none;
     }
+  }
+  .mit-restzeit {
+    --restzeit-platz: calc(60 * var(--px));
+  }
+  .restzeit {
+    position: absolute;
+    right: 5%;
+    bottom: 5%;
+    display: flex;
+    pointer-events: none;
   }
 </style>

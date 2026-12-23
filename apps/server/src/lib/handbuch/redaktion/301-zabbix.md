@@ -139,13 +139,13 @@ Die Verbindungen zwischen den Standorten über die VPN-Tunnel der Firewalls, je 
 
 Auf der Folie steht je Paar eine Zeile, z. B. „Standort A ↔ Standort B“ – beide Enden einer Verbindung zählen zusammen. Rechts der Zustand: **Unten** (kein Tunnel oben), **Eingeschränkt** (einer von mehreren unten), **Keine Daten** oder **Oben**, darunter z. B. `1 von 2 Tunneln oben`. Ausfälle stehen oben. Im Querformat passen 12 Verbindungen auf die Folie, im Hochformat 16. Tunnel ohne Ziel nennt die Zusammenfassung, z. B. „· 2 Tunnel ohne Zuordnung“.
 
-Bei bis zu 4 Verbindungen bekommt jede eine eigene Karte mit den letzten 24 Stunden:
+Bei bis zu 4 Verbindungen bekommt jede eine eigene Karte mit den letzten 7 Tagen:
 
-- **Unterbrechungen, 24 Std.**: ein Kästchen je Stunde, grün für oben, braun für eingeschränkt (ein Tunnel war unten), rot für unten (alle Tunnel waren unten). Darüber die Zahl, z. B. `1 · 14 Min.`, ohne Ausfall „keine“. Die Werte kommen aus dem Verlauf von Zabbix (Trends), die laufende Stunde aus den letzten Werten.
-- **Datenverkehr, 24 Std.**: empfangen (↓, Linie) und gesendet (↑, gestrichelt) mit Skala, darüber die Werte von jetzt. Zabbix misst den Verkehr nicht je Tunnel, sondern an der Schnittstelle des Tunnels auf der Firewall. Die Folie nimmt die Schnittstelle, die so heißt wie der Tunnel (oder mit der der Tunnelname beginnt), und zählt nur eine Seite der Verbindung, damit nichts doppelt zählt. Passt kein Name, fehlt der Verkehr und die Karte zeigt nur die Unterbrechungen.
+- **Unterbrechungen, 7 Tage**: ein Band mit einem Abschnitt je Stunde, grün für oben, braun für eingeschränkt (ein Tunnel war unten), rot für unten (alle Tunnel waren unten). Eine feine Lücke markiert Mitternacht, darunter stehen die Wochentage, ganz rechts „Heute“. Darüber die Zahl, z. B. `1 · 14 Min.`, ohne Ausfall „keine“. Je Stunde zählt der längste Ausfall eines Tunnels. Die Werte kommen aus dem Verlauf von Zabbix (Trends), die laufende Stunde aus den letzten Werten.
+- **Datenverkehr, 7 Tage**: empfangen (↓, Linie) und gesendet (↑, gestrichelt) mit Skala, darüber die Werte von jetzt. Zabbix misst den Verkehr nicht je Tunnel, sondern an der Schnittstelle des Tunnels auf der Firewall. Die Folie nimmt die Schnittstelle, die so heißt wie der Tunnel (oder mit der der Tunnelname beginnt), und zählt nur eine Seite der Verbindung, damit nichts doppelt zählt. Passt kein Name, fehlt der Verkehr und die Karte zeigt nur die Unterbrechungen.
 - Unten erklärt eine Legende Farben und Linien.
 
-Ab 5 Verbindungen bleibt es bei der Liste.
+Ab 5 Verbindungen bleibt es bei der Liste. Solange der Server älter als 0.133.0 ist, zeigen die Karten wie bisher die letzten 24 Stunden („Unterbrechungen, 24 Std.“).
 
 ## Zabbix-Netzwerk
 
@@ -167,7 +167,8 @@ Ein **Uplink** ist ein Port, dessen Beschreibung in Zabbix mit „Uplink“ begi
 
 ## Gut zu wissen
 
-- Sind die Zahlen älter als 5 Minuten, steht darüber „Zahlen von … Uhr – Zabbix ist gerade nicht erreichbar.“ Der Bildschirm zeigt weiter den letzten Stand, auch nach einem Neustart ohne Netz.
+- Unten rechts füllt sich ein Kreis bis zur nächsten Folie (wie der Seitenkreis im Monatsspielplan). Läuft in der Playlist nur diese eine Folie, gibt es keinen Kreis.
+- Sind die Zahlen älter als 5 Minuten, steht darüber, woran es liegt: „Zahlen von … Uhr – keine neuen Daten vom Server.“, wenn der Bildschirm den Server nicht erreicht (dann hilft die IT mit der Geräte-Info), oder „Zahlen von … Uhr – Zabbix ist gerade nicht erreichbar.“, wenn der Server antwortet, von Zabbix aber nichts Neues bekommt. Der Bildschirm zeigt weiter den letzten Stand, auch nach einem Neustart ohne Netz.
 - Gab es noch nie Zahlen, steht dort „Noch keine Zahlen von Zabbix.“
 - Die Vorschau der Playlist zeigt die echten Zahlen der Datenquelle.
 - Gibt es einen Wert in Zabbix nicht mehr, steht im Feld „Wert fehlt“; beim Bearbeiten heißt er „Wert gibt es in Zabbix nicht mehr“ und lässt sich entfernen.

@@ -10,6 +10,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { dateiPfad } from '../medien/ablage.ts';
 import { RateLimiter } from '../ratelimit.ts';
+import { liveGroesseWarnung } from './live-groesse.ts';
 import {
   commandNachricht,
   logsSchema,
@@ -90,6 +91,8 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
   const timeoutMs = opts.timeoutMs ?? 90_000;
   const verbindungen = new Map<string, Verbindung>();
   const limit = new RateLimiter(opts.anfragenProMinute ?? 600, 60_000);
+  // last size warning per player (live data, 0.133.5)
+  const liveGemeldet = new Map<string, number>();
 
   const server: Server = createServer({
     key: opts.tls.key,
@@ -294,12 +297,18 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
           'SELECT gateway_live($1) AS quellen',
           [p.playerId],
         );
-        return void res.writeHead(200, { ...kopf, 'Content-Type': 'application/json' }).end(
-          JSON.stringify({
-            abgerufen_am: new Date().toISOString(),
-            quellen: r.rows[0]?.quellen ?? {},
-          }),
+        const body = JSON.stringify({
+          abgerufen_am: new Date().toISOString(),
+          quellen: r.rows[0]?.quellen ?? {},
+        });
+        const warnung = liveGroesseWarnung(
+          p.playerId,
+          Buffer.byteLength(body),
+          Date.now(),
+          liveGemeldet,
         );
+        if (warnung) opts.log?.(warnung);
+        return void res.writeHead(200, { ...kopf, 'Content-Type': 'application/json' }).end(body);
       }
       const m = await manifestVon(p.playerId);
       if (!m) {

@@ -173,8 +173,16 @@ test.describe('Inhalte und Zeitpläne', () => {
       'aria-invalid',
       'true',
     );
+    // the save bar says why it cannot be saved (0.133.7)
+    await expect(leiste).toContainText(
+      'So nicht speicherbar – Folie 2: zwischen 3 und 600 Sekunden.',
+    );
     await leiste.getByRole('button', { name: 'Speichern' }).click();
-    await expect(page.getByText('zwischen 3 und 600 Sekunden')).toBeVisible();
+    await expect(page.getByText('zwischen 3 und 600 Sekunden').first()).toBeVisible();
+    // four digits and the error at the field: the name keeps its width (0.133.7)
+    await page.getByLabel('Dauer in Sekunden, Folie 2').fill('1200');
+    const titel = (await zeilen.nth(1).locator('.titel').boundingBox())!;
+    expect(titel.width).toBeGreaterThan(100);
     await page.getByLabel('Dauer in Sekunden, Folie 2').fill('10');
     await expectNoSeriousA11yViolations(page);
     await leiste.getByRole('button', { name: 'Speichern' }).click();

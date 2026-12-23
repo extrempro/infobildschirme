@@ -134,6 +134,23 @@
   );
   const updateDa = $derived(data.updates.some((u) => u.version === data.bau.version));
   const stickHinweis = $derived(page.url.searchParams.get('stick') === 'anmelden');
+  // The stick needs a login from the last 15 minutes. The page counts down and switches to
+  // „Neu anmelden zum Herunterladen“ a little early, so no click runs into a refusal (0.133.3).
+  let stickAbgelaufen = $state(false);
+  let stickBis = $state<Date | null>(null);
+  $effect(() => {
+    // 10 s early: a slightly fast or slow clock on this computer must not lead into a refusal
+    const bis = new Date(data.bau.frischBis).getTime() - 10_000;
+    const rest = bis - Date.now();
+    stickAbgelaufen = !data.bau.frisch || rest <= 0;
+    stickBis = stickAbgelaufen ? null : new Date(bis);
+    if (stickAbgelaufen) return;
+    const t = setTimeout(() => {
+      stickAbgelaufen = true;
+      stickBis = null;
+    }, rest);
+    return () => clearTimeout(t);
+  });
   $effect(() => {
     if (!bauOffen) return;
     const t = setInterval(() => void invalidateAll(), 5000);
@@ -653,7 +670,7 @@
     {/if}
     {#if bauFertig.length}
       <h3 class="bau-unter">Letzte Bauten</h3>
-      {#if stickHinweis && !data.bau.frisch}
+      {#if stickHinweis && stickAbgelaufen}
         <div class="sg-notice sg-notice--warn" role="status">
           <span>Zum Herunterladen des Sticks meldest du dich bitte neu an.</span>
         </div>
@@ -672,15 +689,19 @@
               </span>
             </div>
             {#if b.installerDatei && b.installerBis}
-              {#if data.bau.frisch}
+              {#if !stickAbgelaufen}
+                <!-- no `download` attribute: the server sends the file as an attachment anyway,
+                     and a refusal (redirect, error) must show as a page, not be saved as a file -->
                 <a
                   class="sg-btn sg-btn--secondary"
                   href={`/verwaltung/updates/bau/${b.id}/installer`}
-                  download
                   data-sveltekit-reload
                 >
                   <Icon fuer="Herunterladen" />Stick herunterladen ({gb(b.installerGroesse)})
                 </a>
+                {#if stickBis}<span class="sg-meta">
+                    mit dieser Anmeldung bis {uhrzeit(stickBis)}
+                  </span>{/if}
               {:else}
                 <form method="POST" action="/abmelden">
                   <input type="hidden" name="weiter" value="/verwaltung/updates#bau-titel" />
@@ -689,7 +710,7 @@
                   </button>
                 </form>
               {/if}
-              <span class="sg-meta">bis {datumZeit(b.installerBis)}</span>
+              <span class="sg-meta">Stick bis {datumZeit(b.installerBis)}</span>
             {/if}
             {#if b.status === 'fehler' && b.zeilen.length}
               <details>
@@ -835,50 +856,54 @@
                 {/if}
               </td>
               <td>
-                {#if u.loeschbar}
+                <div class="zeilen-knoepfe">
+                  {#if u.loeschbar}
+                    <Bestaetigen
+                      knopf="Löschen"
+                      titel={`Update ${u.version} löschen?`}
+                      text="Das Update und seine Dateien werden gelöscht. Es ist nicht freigegeben und läuft auf keinem Bildschirm. Das lässt sich nicht rückgängig machen; zum Wiederherstellen das Paket neu hochladen."
+                      bestaetigen="Löschen"
+                      action="?/loeschen"
+                    >
+                      <input type="hidden" name="version" value={u.version} />
+                    </Bestaetigen>
+                  {/if}
                   <Bestaetigen
-                    knopf="Löschen"
-                    titel={`Update ${u.version} löschen?`}
-                    text="Das Update und seine Dateien werden gelöscht. Es ist nicht freigegeben und läuft auf keinem Bildschirm. Das lässt sich nicht rückgängig machen; zum Wiederherstellen das Paket neu hochladen."
-                    bestaetigen="Löschen"
-                    action="?/loeschen"
+                    knopf="Freigabe ändern"
+                    titel={`Freigabe von ${u.version} ändern?`}
+                    text="Wähle, bis zu welchem Ring das Update freigegeben ist."
+                    bestaetigen={freigabeWarnung(u, wahlVon(u))
+                      ? 'Trotzdem speichern'
+                      : 'Speichern'}
+                    art="normal"
+                    warnung={freigabeWarnung(u, wahlVon(u))}
+                    action="?/freigeben"
                   >
                     <input type="hidden" name="version" value={u.version} />
-                  </Bestaetigen>
-                {/if}
-                <Bestaetigen
-                  knopf="Freigabe ändern"
-                  titel={`Freigabe von ${u.version} ändern?`}
-                  text="Wähle, bis zu welchem Ring das Update freigegeben ist."
-                  bestaetigen={freigabeWarnung(u, wahlVon(u)) ? 'Trotzdem speichern' : 'Speichern'}
-                  art="normal"
-                  warnung={freigabeWarnung(u, wahlVon(u))}
-                  action="?/freigeben"
-                >
-                  <input type="hidden" name="version" value={u.version} />
-                  <div class="sg-field">
-                    <label class="sg-field__label" for={`ring-${u.version}`}>Freigeben für</label>
-                    <select
-                      class="sg-field__input"
-                      id={`ring-${u.version}`}
-                      name="ring"
-                      aria-describedby={`ring-${u.version}-wirkung`}
-                      onchange={(e) => (freigabeWahl[u.version] = e.currentTarget.value)}
-                    >
-                      {#each [0, 1, 2] as r (r)}
-                        <option value={String(r)} selected={wahlVon(u) === String(r)}>
-                          bis {RING[r]}
+                    <div class="sg-field">
+                      <label class="sg-field__label" for={`ring-${u.version}`}>Freigeben für</label>
+                      <select
+                        class="sg-field__input"
+                        id={`ring-${u.version}`}
+                        name="ring"
+                        aria-describedby={`ring-${u.version}-wirkung`}
+                        onchange={(e) => (freigabeWahl[u.version] = e.currentTarget.value)}
+                      >
+                        {#each [0, 1, 2] as r (r)}
+                          <option value={String(r)} selected={wahlVon(u) === String(r)}>
+                            bis {RING[r]}
+                          </option>
+                        {/each}
+                        <option value="zurueck" selected={wahlVon(u) === 'zurueck'}>
+                          nicht freigeben
                         </option>
-                      {/each}
-                      <option value="zurueck" selected={wahlVon(u) === 'zurueck'}>
-                        nicht freigeben
-                      </option>
-                    </select>
-                    <span class="sg-meta" id={`ring-${u.version}-wirkung`}>
-                      {freigabeWirkung(wahlVon(u))}
-                    </span>
-                  </div>
-                </Bestaetigen>
+                      </select>
+                      <span class="sg-meta" id={`ring-${u.version}-wirkung`}>
+                        {freigabeWirkung(wahlVon(u))}
+                      </span>
+                    </div>
+                  </Bestaetigen>
+                </div>
               </td>
             </tr>
           {/each}
@@ -1382,5 +1407,10 @@
   }
   .bau-liste details {
     flex-basis: 100%;
+  }
+  .zeilen-knoepfe {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
 </style>

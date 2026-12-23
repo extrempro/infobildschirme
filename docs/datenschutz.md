@@ -1,6 +1,6 @@
 # Datenschutz (DSGVO)
 
-> Vorlage. Rechtsgrundlagen, Fristen und Bewertung sind mit dem Datenschutzbeauftragten abzustimmen. Einträge mit **[OFFEN]** sind noch nicht entschieden. Die Einführung ist mitbestimmungspflichtig (Spec 16).
+> Vorlage. Rechtsgrundlagen, Fristen und Bewertung sind mit dem Datenschutzbeauftragten abzustimmen. Einträge mit **[OFFEN]** sind noch nicht entschieden. Die Mitbestimmung regelt der Betreiber außerhalb dieses Projekts.
 
 > **Stand:** Etappen 1 bis 3 umgesetzt (Dezember 2026).
 
@@ -45,8 +45,8 @@
 | Daten auf dem Player: Geräteschlüssel, Zertifikat, Manifest, Medien, technische Logs (journald) | Datenpartition des Players | Kopplung, Synchronisation | Abspielen ohne Netz | Medien bis 7 Tage nach der letzten Verwendung; keine Personendaten außer Abgebildeten in Medien. Datenpartition verschlüsselt (LUKS2, Schlüssel im TPM, nur mit Secure Boot; ab 0.123.0 für neu installierte Geräte, ältere nach Neuinstallation) | in Betrieb |
 | Verlauf der Messwerte je Bildschirm (Temperatur, Speicher, Signal, Laufzeit, Latenz, Arbeitsspeicher, CPU-Last; im letzten Stand auch Uhr-Abweichung, Startgrund, HDMI-Modell des Bildschirms, Zähler der Oberfläche und Ergebnis der Bildprüfung – die Bildschirmfotos der Prüfung bleiben im Speicher des Players und werden nicht gespeichert oder übertragen –, Netz-, Hardware- und Sync-Kennzahlen des Geräts, auch über `/metrics` an das Monitoring der IT (nur mit Token, ohne Adressen); auf Anforderung oder bei hoher Last die Namen der größten Programme mit Speicher und CPU – technische Programmnamen, im Protokoll wie andere Geräteereignisse; ohne Personendaten); letzter Stand von Netz (Geräte-IP, Router, VPN-Zustand) und Wiedergabe (Playlist, Folie) | `player_messwerte` | Player (Heartbeat) | Fehlersuche (Diagnose) | 14 Tage (`messwerte.bereinigen`, stündlich) | in Betrieb |
 | Notfälle (Text, Ziel, wer ausgelöst und beendet hat, Zeiten) und Notfall-Vorlagen | `notfaelle`, `notfall_texte`, Protokoll | Rolle Notfall, IT | Sicherheit, Nachweis | Notfälle bleiben als Nachweis **[OFFEN: Löschfrist]**; Protokoll nach Aufbewahrung | in Betrieb |
-| Screenshots der Bildschirme (was öffentlich angezeigt wird; nur auf Anforderung der IT) | `screenshots` | Player | Fehlersuche | 30 Tage (`diagnose.bereinigen`, täglich) | in Betrieb – Nutzung erst nach Vereinbarung mit dem Betriebsrat |
-| Technische Logs (ohne Personendaten): Logs der Player auf Anforderung der IT (eigene Dienste, VPN, Netz, Kernel-Warnungen der letzten Stunde) | `player_logs`; Server: Monitoring | Player, Server | Fehlersuche, Betrieb | 14 Tage (`diagnose.bereinigen`) | in Betrieb – Nutzung erst nach Vereinbarung mit dem Betriebsrat |
+| Screenshots der Bildschirme (was öffentlich angezeigt wird; nur auf Anforderung der IT) | `screenshots` | Player | Fehlersuche | 30 Tage (`diagnose.bereinigen`, täglich) | in Betrieb |
+| Technische Logs (ohne Personendaten): Logs der Player auf Anforderung der IT (eigene Dienste, VPN, Netz, Kernel-Warnungen der letzten Stunde) | `player_logs`; Server: Monitoring | Player, Server | Fehlersuche, Betrieb | 14 Tage (`diagnose.bereinigen`) | in Betrieb |
 | Sicherungen: Kopie der ganzen Datenbank und aller Dateien (damit alle Daten dieser Liste), verschlüsselt | Volume `sicherung`, Object Storage des Hosters (Kopie außer Haus), `sicherungen` | Worker | Wiederherstellung nach Ausfall | Anzahl Läufe (Vorgabe 14, einstellbar 3–365); Gelöschtes verschwindet aus den Sicherungen erst mit dem Ablauf der Läufe, die es noch enthalten | in Betrieb |
 | Kürzel von Personen in Plänen (Bereich C) | `plaene` | Upload | Anzeige in Räumen für Beschäftigte | bis Ablauf der Gültigkeit **[OFFEN]** | Etappe 4 |
 
@@ -59,8 +59,8 @@
 - Abgelaufene Sitzungen und Anmeldeschritte werden stündlich gelöscht (`anmeldung.aufraeumen`)
 - Der **Bildnachweis** eines Mediums (optional) kann den Namen einer Fotografin oder eines Fotografen enthalten. Er dient dem Nachweis der Nutzungsrechte (berechtigtes Interesse/Vertrag), ist nur für Berechtigte des Bereichs sichtbar, geht nicht auf die Bildschirme und wird mit dem Medium gelöscht. Wer ein Medium ersetzt, steht im Protokoll.
 - Hochgeladene Bilder werden neu kodiert; Metadaten (EXIF, z. B. Ort und Kamera) und bei Videos die Tonspur werden entfernt. Die Originale bleiben bis zum Löschen des Mediums in der Medienablage (für neue Zuschnitte)
-- „Ansicht als …“: Die IT sieht nur, was sie mit ihrer Rolle ohnehin sehen darf, aus Sicht eines Kontos (nur lesen, höchstens 30 Minuten, Beginn und Ende im Protokoll). Keine Einsicht in Zugangsdaten, Passkeys, zweite Faktoren oder Sitzungen des Kontos. Für die Vereinbarung mit dem Betriebsrat aufnehmen **[OFFEN]**
-- Keine Auswertung von Personen über Protokoll, Screenshots oder Logs (Vereinbarung mit dem Betriebsrat) **[OFFEN]**
+- „Ansicht als …“: Die IT sieht nur, was sie mit ihrer Rolle ohnehin sehen darf, aus Sicht eines Kontos (nur lesen, höchstens 30 Minuten, Beginn und Ende im Protokoll). Keine Einsicht in Zugangsdaten, Passkeys, zweite Faktoren oder Sitzungen des Kontos.
+- Keine Auswertung von Personen über Protokoll, Screenshots oder Logs
 
 ## 4. Offene Punkte
 
@@ -69,4 +69,3 @@
 - Auftragsverarbeitung mit dem Cloud-Hoster **[OFFEN]**
 - Bereich C: Verantwortlichkeit klären, falls ein eigener Träger zuständig ist **[OFFEN]**
 - Bildrechte und Einwilligungen abgebildeter Personen: Verantwortung der Redaktion; Feld „Rechte bis“ mit automatischem Ausblenden gibt es bisher nur bei Kampagnen **[OFFEN]**
-- Vereinbarung mit dem Betriebsrat: Zweck, Leserechte und Aufbewahrung des Protokolls **[OFFEN]**

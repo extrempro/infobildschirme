@@ -68,6 +68,8 @@ enthaelt "$extra/etc/systemd/system-preset/50-infobildschirme.preset" "enable in
 enthaelt "$extra/etc/systemd/system/infobildschirme-bootmenue.service" "bootmenue-sichern"
 enthaelt "$extra/etc/systemd/logind.conf.d/50-infobildschirme.conf" "NAutoVTs=0"
 enthaelt "$quelle/mkosi.conf" "RootPassword=!locked"
+grep -qx "    iputils-ping" "$quelle/mkosi.conf" || fehler "Paket iputils-ping fehlt (Netztests vor Ort)"
+grep -qx "    iputils-tracepath" "$quelle/mkosi.conf" || fehler "Paket iputils-tracepath fehlt (Netztests vor Ort)"
 grep -qx "    login" "$quelle/mkosi.conf" || fehler "Paket login fehlt (Notfall-Konsole ohne Passwortabfrage)"
 fehlt "$tmp/mkosi-aufruf" "--root-password"
 if grep -rqs "debug-shell" "$extra/etc/systemd/system-preset" "$quelle/mkosi.conf"; then fehler "Debug-Shell darf nicht eingeschaltet sein"; fi
@@ -79,6 +81,10 @@ enthaelt "$extra/etc/fstab" "x-systemd.requires=infobildschirme-daten.service"
 enthaelt "$quelle/dateien/usr/local/sbin/infobildschirme-daten" "by-partlabel/$label"
 enthaelt "$extra/etc/systemd/system/infobildschirme-daten.service" "partlabel-infobildschirme\\x2dvar.device"
 enthaelt "$extra/etc/fstab" "x-systemd.growfs"
+# Wartezeit auf /var so lang wie der Dienst (Verschlüsseln dauert Minuten; 90 s → Notfallmodus, 0.133.4)
+geraet_zeit="$(sed -n 's/.*x-systemd.device-timeout=\([^ ,]*\).*/\1/p' "$extra/etc/fstab")"
+dienst_zeit="$(sed -n 's/^TimeoutStartSec=//p' "$extra/etc/systemd/system/infobildschirme-daten.service")"
+[ -n "$geraet_zeit" ] && [ "$geraet_zeit" = "$dienst_zeit" ] || fehler "fstab: x-systemd.device-timeout ($geraet_zeit) ungleich TimeoutStartSec ($dienst_zeit)"
 enthaelt "$extra/usr/lib/repart.d/20-var.conf" "Label=$label"
 if grep -q '^SizeMaxBytes' "$extra/usr/lib/repart.d/20-var.conf"; then fehler "repart.d/20-var.conf darf nicht begrenzt sein"; fi
 for t in esp root var; do
@@ -114,6 +120,9 @@ test ! -e "$extra/etc/systemd/system-preset/41-infobildschirme-wlan.preset" || f
 enthaelt "$extra/etc/systemd/network/30-wlan.network" "RouteMetric=600"
 enthaelt "$extra/etc/systemd/network/20-lan.network" "RouteMetric=100"
 enthaelt "$extra/etc/iwd/main.conf" "EnableNetworkConfiguration=false"
+# Dauerbetrieb im WLAN: kein Stromsparen, Adresse bleibt beim Wechsel des Access Points (0.133.2)
+enthaelt "$extra/etc/iwd/main.conf" "PowerSaveDisable=*"
+enthaelt "$extra/etc/systemd/network/30-wlan.network" "IgnoreCarrierLoss=3s"
 enthaelt "$extra/etc/systemd/system/iwd.service.d/infobildschirme-var.conf" "RequiresMountsFor=/var/lib/iwd"
 enthaelt "$quelle/mkosi.conf" "cfg80211.ieee80211_regdom=DE"
 enthaelt "$extra/etc/systemd/system/infobildschirme-agent.service" "EnvironmentFile=-/etc/infobildschirme/vpn.env"
@@ -273,6 +282,7 @@ VPN_DIENSTE="vpn-client.service"
 VPN_SCHNITTSTELLE="vpn0"
 VPN_UDP_PORT="51820"
 VPN_SERVER="https://vpn.example.com"
+VPN_STATUS="vpn-client status --json"
 CONF
 # Mit VPN-Client ohne BEHALTEN bricht der Bau ab (Identität im Image, Stick übernähme nichts).
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2> "$tmp/fehler"; then fehler "VPN ohne BEHALTEN angenommen"; fi
@@ -293,6 +303,12 @@ enthaelt "$extra/etc/nftables.conf" 'iifname "vpn0" tcp dport 22 accept'
 enthaelt "$extra/etc/infobildschirme/vpn.env" "INFOBILDSCHIRME_VPN_DIENSTE=vpn-client.service"
 enthaelt "$extra/etc/infobildschirme/vpn.env" "INFOBILDSCHIRME_VPN_SCHNITTSTELLE=vpn0"
 enthaelt "$extra/etc/infobildschirme/vpn.env" "INFOBILDSCHIRME_VPN_SERVER=https://vpn.example.com"
+# Weg zum Server (direkt oder über Relay) für die Geräte-Info (0.134.0)
+enthaelt "$extra/etc/infobildschirme/vpn.env" "INFOBILDSCHIRME_VPN_STATUS=vpn-client status --json"
+enthaelt "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" "enable infobildschirme-vpn-weg.service"
+enthaelt "$extra/etc/systemd/system/infobildschirme-vpn-weg.service" "ExecStart=/usr/local/bin/infobildschirme-agent vpn-weg"
+weg_datei="$(sed -n 's/^RuntimeDirectory=//p' "$extra/etc/systemd/system/infobildschirme-vpn-weg.service")"
+enthaelt "$quelle/../agent/internal/vpnweg/vpnweg.go" "\"/run/$weg_datei/weg\""
 enthaelt "$extra/etc/nftables.conf" "udp dport 51820 accept"
 fehlt "$extra/etc/nftables.conf" "# VPN-REGELN"
 # Syntax prüfen, wo nft ohne Rechte-Fehler läuft.
@@ -328,6 +344,10 @@ echo 'VPN_SERVER="vpn.example.com"' > "$lokal/bau.conf"
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "VPN_SERVER ohne https:// angenommen"; fi
 echo 'VPN_SERVER="https://vpn.example.com/;reboot"' > "$lokal/bau.conf"
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "VPN_SERVER mit Sonderzeichen angenommen"; fi
+printf 'VPN_SCHNITTSTELLE="vpn0"\nVPN_STATUS="vpn-client status; reboot"\n' > "$lokal/bau.conf"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "VPN_STATUS mit Sonderzeichen angenommen"; fi
+echo 'VPN_STATUS="vpn-client status --json"' > "$lokal/bau.conf"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "VPN_STATUS ohne VPN_SCHNITTSTELLE angenommen"; fi
 echo 'VPN_DIENSTE="vpn-ohne-endung"' > "$lokal/bau.conf"
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "Dienst ohne Endung angenommen"; fi
 echo 'VPN_SCHNITTSTELLE="vpn0"' > "$lokal/bau.conf"
@@ -605,6 +625,38 @@ test ! -e "$neu/lib/infobildschirme-vpn" || fehler "Anmeldeschlüssel des neuen 
 test ! -e "$neu/lib/infobildschirme/dateien" || fehler "Medien mitkopiert"
 test ! -e "$neu/lib/infobildschirme/manifest.json" || fehler "Manifest mitkopiert (Medien würden fehlen)"
 test ! -e "$bh/arbeit/sicher" || fehler "Sicherung im Arbeitsspeicher nicht gelöscht"
+# Verschlüsselte Datenpartition (ab 0.123.0): mit dem TPM öffnen. Nach unterbrochenem
+# Verschlüsseln geht das nur schreibend – dann schreibend statt Abbruch (0.133.4).
+cat > "$bh/bin/cryptsetup" << STUB
+#!/bin/sh
+echo "cryptsetup \$*" >> "$bh/crypt-aufrufe"
+case "\$1" in
+  isLuks) [ -f "$bh/luks" ] ;;
+  open)
+    [ -f "$bh/kein-token" ] && { echo "No usable token is available." >&2; exit 1; }
+    case "\$*" in *--readonly*) [ -f "$bh/nur-schreibend" ] && { echo "Device requires reencryption recovery. Run repair first." >&2; exit 1; } ;; esac
+    mkdir -p "$tmp/dev/mapper"; : > "$tmp/dev/mapper/infobildschirme-alt"
+    ln -sfn "$tmp/dev/mmcblk0p3.d" "$tmp/dev/mapper/infobildschirme-alt.d" ;;
+  close) rm -f "$tmp/dev/mapper/infobildschirme-alt" "$tmp/dev/mapper/infobildschirme-alt.d" ;;
+esac
+STUB
+chmod +x "$bh/bin/cryptsetup"
+behalten_vorbereiten
+touch "$bh/luks" "$bh/nur-schreibend"
+: > "$bh/crypt-aufrufe"
+printf '1\nJA\n\n' | assistent_bh || fehler "halb verschlüsselt behalten gescheitert: $(cat "$tmp/bildschirm")"
+enthaelt "$tmp/bildschirm" "Kopplung und VPN übernommen"
+enthaelt "$neu/lib/infobildschirme/kopplung.json" "signage.example.com"
+enthaelt "$bh/crypt-aufrufe" "open --readonly --token-only"
+enthaelt "$bh/crypt-aufrufe" "open --token-only $tmp/dev/mmcblk0p3 infobildschirme-alt"
+# TPM gibt nichts frei: Abbruch vor dem Schreiben, mit dem Grund von cryptsetup
+behalten_vorbereiten
+touch "$bh/kein-token"
+if printf '1\nJA\n\n' | assistent_bh; then fehler "ohne Token behalten"; fi
+enthaelt "$tmp/bildschirm" "Grund: No usable token is available."
+enthaelt "$tmp/bildschirm" "Nichts geschrieben."
+[ "$(head -c 40000 "$tmp/dev/mmcblk0" | tr -d '\0' | wc -c)" = 0 ] || fehler "ohne Token geschrieben"
+rm -f "$bh/luks" "$bh/nur-schreibend" "$bh/kein-token" "$bh/bin/cryptsetup"
 # Kopie kommt nicht auf der neuen Datenpartition an: klare Meldung statt „übernommen“
 behalten_vorbereiten
 touch "$bh/falsch"
@@ -766,7 +818,7 @@ cat > "$schuss/bin/grim" <<'STUB'
 #!/bin/sh
 echo "$WAYLAND_DISPLAY $*" > "$SCHUSS_AUFRUF"
 for a in "$@"; do ziel="$a"; done
-printf 'jpeg' > "$ziel"
+printf 'png' > "$ziel"
 STUB
 chmod +x "$schuss/bin/grim"
 aufnehmen() {
@@ -777,10 +829,12 @@ if aufnehmen 2> /dev/null; then fehler "Bildschirmfoto ohne Anzeige"; fi
 : > "$schuss/lauf/wayland-0.lock"
 python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$schuss/lauf/wayland-0"
 aufnehmen
-[ "$(cat "$schuss/aufruf")" = "wayland-0 -t jpeg -q 80 $schuss/bild/.neu.jpg" ] || fehler "grim: $(cat "$schuss/aufruf")"
-[ "$(cat "$schuss/bild/screenshot.jpg")" = jpeg ] || fehler "Bildschirmfoto fehlt"
-test ! -e "$schuss/bild/.neu.jpg" || fehler "Zwischendatei bleibt liegen"
-[ "$(stat -c %a "$schuss/bild/screenshot.jpg")" = 644 ] || fehler "Bildschirmfoto nicht lesbar für den Agent"
+# grim in Debian 13 kann kein JPEG („jpeg support disabled“): PNG, der Agent wandelt um (0.133.1)
+[ "$(cat "$schuss/aufruf")" = "wayland-0 -t png -l 1 $schuss/bild/.neu.png" ] || fehler "grim: $(cat "$schuss/aufruf")"
+[ "$(cat "$schuss/bild/screenshot.png")" = png ] || fehler "Bildschirmfoto fehlt"
+test ! -e "$schuss/bild/.neu.png" || fehler "Zwischendatei bleibt liegen"
+[ "$(stat -c %a "$schuss/bild/screenshot.png")" = 644 ] || fehler "Bildschirmfoto nicht lesbar für den Agent"
+enthaelt "$quelle/../agent/internal/fern/fern.go" '"/run/infobildschirme-bild/screenshot.png"'
 
 # SMART-Bericht: erstes Gerät aus dem Scan, JSON erst vollständig, seltsame Namen abgelehnt.
 smart="$tmp/smart"
@@ -997,7 +1051,17 @@ case "$1" in
   isLuks) [ -e "$DZ/luks" ] ;;
   luksDump) [ -e "$DZ/reencrypt" ] && echo "Requirements: online-reencrypt-v2"; exit 0 ;;
   luksFormat) case "$*" in *probe.img*) exit 0 ;; esac; touch "$DZ/luks"; rm -f "$DZ/tpm-ok" ;;
-  reencrypt) case "$*" in *--init-only*) touch "$DZ/luks" ;; *--resume-only*) echo "{\"device\":\"x\",\"bytes\":\"50\",\"device_bytes\":\"100\"}"; rm -f "$DZ/reencrypt" ;; esac ;;
+  reencrypt)
+    # beim Verschlüsseln an Ort und Stelle legt cryptsetup eine Kopfdatei im aktuellen Ordner an
+    # (LUKS2-temp-….new); beim Start ist / schreibgeschützt – nur der Arbeitsordner ist beschreibbar
+    case "$*" in *--encrypt*) [ "$(pwd)" = "$DZ/arbeit" ] || { echo "Cannot create temporary header file LUKS2-temp-test.new." >&2; exit 1; } ;; esac
+    case "$*" in *--init-only*) touch "$DZ/luks" ;; *--resume-only*)
+      # Format laut cryptsetup-reencrypt(8); Fortschritt auf stdout und stderr, dazu eine Fehlerzeile
+      for z in "50 180000" "50 170000" "75 30000"; do set -- $z; echo "{\"device\":\"x\",\"device_bytes\":\"$1\",\"device_size\":\"100\",\"speed\":\"10\",\"eta_ms\":\"$2\",\"time_ms\":\"5\"}"; done
+      echo "{\"device\":\"x\",\"device_bytes\":\"100\",\"device_size\":\"100\",\"speed\":\"10\",\"eta_ms\":\"0\",\"time_ms\":\"9\"}" >&2
+      echo "Warnung aus cryptsetup" >&2
+      rm -f "$DZ/reencrypt" ;;
+    esac ;;
   open)
     case "$*" in *--token-only*) [ -e "$DZ/tpm-ok" ] || { echo "kein Token" >&2; exit 1; } ;; esac
     case "$*" in *--test-passphrase*) exit 0 ;; esac
@@ -1035,9 +1099,10 @@ fall() {
     esac
   done
   touch "$dz/vorlage"
-  DZ="$dz" DM="$dz/mapper" PATH="$db:$PATH" DATEN_TEIL="$dz/teil" DATEN_MAPPER="$dz/mapper" \
+  # wie beim Start: aufgerufen aus einem anderen Ordner (dort / und schreibgeschützt, 0.133.1)
+  (cd "$dz/mapper" && DZ="$dz" DM="$dz/mapper" PATH="$db:$PATH" DATEN_TEIL="$dz/teil" DATEN_MAPPER="$dz/mapper" \
     DATEN_STATUS="$dz/status.json" DATEN_EFIVARS="$dz/efi" DATEN_TPM="$dz/tpmrm0" \
-    DATEN_ARBEIT="$dz/arbeit" DATEN_VORLAGE="$dz/vorlage" sh "$daten" oeffnen 2> "$dz/log" \
+    DATEN_ARBEIT="$dz/arbeit" DATEN_VORLAGE="$dz/vorlage" sh "$daten" oeffnen 2> "$dz/log") \
     && echo 0 > "$dz/rc" || echo $? > "$dz/rc"
 }
 # Vor 0.123.0 eingerichtet: bleibt unverschlüsselt, nur abgebildet.
@@ -1062,7 +1127,11 @@ enthaelt "$dz/aufrufe" "resize2fs $dz/teil 247808"
 enthaelt "$dz/aufrufe" "--reduce-device-size 32M --init-only"
 enthaelt "$dz/aufrufe" "--tpm2-pcrs=7 $dz/teil"
 enthaelt "$dz/aufrufe" "cryptenroll --wipe-slot=password $dz/teil"
-enthaelt "$dz/aufrufe" "Daten werden verschlüsselt: 50 %"
+# Fortschritt mit Restzeit, gleicher Text nur einmal, auch von stderr (0.133.6)
+enthaelt "$dz/aufrufe" "Daten werden verschlüsselt: 50 % - noch etwa 3 Min. - bitte nicht ausschalten"
+[ "$(grep -c 'verschlüsselt: 50 % - noch etwa 3 Min.' "$dz/aufrufe")" = 1 ] || fehler "Fortschritt bei gleichem Text mehrfach gemeldet"
+enthaelt "$dz/aufrufe" "Daten werden verschlüsselt: 75 % - noch unter 1 Min. - bitte nicht ausschalten"
+enthaelt "$dz/aufrufe" "Daten werden verschlüsselt: 100 % - bitte nicht ausschalten"
 [ "$(grep -n 'probe.img' "$dz/aufrufe" | head -1 | cut -d: -f1)" -lt "$(grep -n 'init-only' "$dz/aufrufe" | cut -d: -f1)" ] || fehler "TPM-Probe erst nach dem Verschlüsseln"
 [ ! -e "$dz/arbeit/schluessel" ] || fehler "Startschlüssel bleibt liegen"
 # TPM kann nicht binden: nichts anfassen, unverschlüsselt weiter.

@@ -136,7 +136,7 @@
     <section class="karte" aria-labelledby="anmeldung-titel">
       <h2 id="anmeldung-titel">Anmeldung</h2>
       {#if b.anmeldung.length === 0}
-        <div class="sg-notice sg-notice--warn">
+        <div class="sg-notice sg-notice--warn abstand-unten">
           <span>
             Noch keine SSO-Gruppe: Außer der IT kann sich niemand für diesen Bereich anmelden.
           </span>
@@ -248,5 +248,8 @@
   }
   p {
     margin: 0 0 var(--space-2);
+  }
+  .abstand-unten {
+    margin-bottom: var(--space-3);
   }
 </style>

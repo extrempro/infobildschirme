@@ -77,6 +77,33 @@ test.describe('Zabbix-Übersicht', () => {
     ausrichtung = info.project.name as Ausrichtung;
   });
 
+  test('Ring bis zur nächsten Folie unten rechts, nur wenn gewechselt wird (0.133.8)', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    // a single slide stays: no ring
+    await starten(page, z, ausrichtung, () => live(um('09:59')));
+    await expect(page.getByTestId('zabbix')).toBeVisible();
+    await expect(page.getByTestId('folien-uhr')).toHaveCount(0);
+    // two slides: the ring counts down to the change
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [folie, { ...folie, id: '00000000-0000-4000-8000-000000000962' }];
+    z.manifest = m;
+    await page.reload();
+    const ring = page.getByTestId('folien-uhr');
+    await expect(ring).toBeVisible();
+    // bottom right, inside the safety margin of 5 %
+    const v = page.viewportSize()!;
+    const b = (await ring.boundingBox())!;
+    expect(b.x + b.width).toBeLessThanOrEqual(v.width * 0.95 + 1);
+    expect(b.y + b.height).toBeLessThanOrEqual(v.height * 0.95 + 1);
+    expect(b.x).toBeGreaterThan(v.width * 0.8);
+    expect(b.y).toBeGreaterThan(v.height * 0.8);
+    await expect(ring.locator('.lauf')).toHaveCSS('animation-duration', '20s');
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/zabbix-ring-${ausrichtung}.png` });
+  });
+
   test('Schweregrade als Zahl und Wort, Hosts, Probleme mit Dauer, Stand', async ({ page }) => {
     const z = await agent(page, ausrichtung);
     await starten(page, z, ausrichtung, () => live(um('09:59')));
@@ -123,8 +150,18 @@ test.describe('Zabbix-Übersicht', () => {
     await page.clock.runFor(31_000);
     await expect(page.getByTestId('zabbix-ruhig')).toHaveText('Keine offenen Probleme.');
     await expect(page.getByTestId('zabbix-stand')).toHaveText('Stand 10:00 Uhr');
-    // the agent keeps the last answer; without new ones the figures grow old
+    // the agent keeps the last answer; without new ones from the server the figures grow old
+    // – the notice names the server, not Zabbix (0.133.5)
     await page.clock.runFor(6 * 60_000);
+    await expect(page.getByTestId('zabbix-hinweis')).toHaveText(
+      'Zahlen von 10:00 Uhr – keine neuen Daten vom Server.',
+    );
+    // new live data from the server, but its Zabbix figures are still old: then it is Zabbix
+    d = live(um('10:00'), [0, 0, 0, 0, 0, 0]);
+    d.quellen[QUELLE]!.stand!.top = [];
+    // the page clock stands at about 10:06:30
+    d.abgerufen_am = new Date(um('10:00').getTime() + 6.5 * 60_000).toISOString();
+    await page.clock.runFor(31_000);
     await expect(page.getByTestId('zabbix-hinweis')).toHaveText(
       'Zahlen von 10:00 Uhr – Zabbix ist gerade nicht erreichbar.',
     );
@@ -849,6 +886,116 @@ test.describe('Zabbix-Standorte', () => {
     }
     await expectNoSeriousA11yViolations(page);
     await page.screenshot({ path: `test-results/zabbix-standorte-karten-${ausrichtung}.png` });
+  });
+
+  test('7 Tage vom Server ab 0.133.0: Band mit Tagesgrenzen, Tagesnamen, Verkehr der Woche', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const m = manifest(ausrichtung);
+    m.playlists[0]!.folien = [{ ...folie, ansicht: 'standorte' }];
+    const ruhig = Array.from({ length: 168 }, () => 0);
+    // Wednesday night two hours down on one side
+    const gestoert = ruhig.map((_, i) => (i === 60 ? 20 : i === 61 ? 40 : 0));
+    const verkehr = (f: number) =>
+      Array.from({ length: 168 }, (_, i) => (i % 24 >= 8 && i % 24 <= 18 ? 4e6 * f : 3e5 * f));
+    const ab = Math.floor(um('09:59') / 3_600_000) * 3_600_000 - 167 * 3_600_000;
+    const d = live(um('09:59'));
+    d.quellen[QUELLE]!.stand!.standorte = {
+      orte: ['Standort A', 'Standort B', 'Standort C'],
+      stundenAb: new Date(ab + 144 * 3_600_000).toISOString(),
+      wocheAb: new Date(ab).toISOString(),
+      tunnel: [
+        {
+          firewall: 'FW A',
+          standort: 'Standort A',
+          tunnel: 'zu-standort-b',
+          oben: true,
+          stunden: ruhig.slice(-24),
+          woche: ruhig,
+          schnittstelle: 'zu-standort-b',
+        },
+        {
+          firewall: 'FW B',
+          standort: 'Standort B',
+          tunnel: 'zu-standort-a',
+          oben: true,
+          stunden: ruhig.slice(-24),
+          woche: ruhig,
+        },
+        {
+          firewall: 'FW B',
+          standort: 'Standort B',
+          tunnel: 'zu-standort-c',
+          oben: true,
+          stunden: gestoert.slice(-24),
+          woche: gestoert,
+          schnittstelle: 'zu-standort-c',
+        },
+        {
+          firewall: 'FW C',
+          standort: 'Standort C',
+          tunnel: 'zu-standort-b',
+          oben: true,
+          stunden: gestoert.slice(-24),
+          woche: gestoert,
+        },
+      ],
+      schnittstellen: [
+        {
+          firewall: 'FW A',
+          name: 'zu-standort-b',
+          ein: 4.2e6,
+          aus: 1.1e6,
+          verlaufEin: verkehr(1).slice(-24),
+          verlaufAus: verkehr(0.3).slice(-24),
+          wocheEin: verkehr(1),
+          wocheAus: verkehr(0.3),
+        },
+        {
+          firewall: 'FW B',
+          name: 'zu-standort-c',
+          ein: 2e4,
+          aus: 3.5e4,
+          verlaufEin: verkehr(0.01).slice(-24),
+          verlaufAus: verkehr(0.02).slice(-24),
+          wocheEin: verkehr(0.01),
+          wocheAus: verkehr(0.02),
+        },
+      ],
+    } as never;
+    await page.route('**/api/live', (route) => route.fulfill({ json: d }));
+    z.manifest = m;
+    await page.clock.install({ time: um('10:00') });
+    await page.goto('/');
+    const k = page.getByTestId('verbindung-karte');
+    await expect(k).toHaveCount(2);
+    await expect(k.nth(0)).toContainText('Unterbrechungen, 7 Tage');
+    await expect(k.nth(0)).toContainText('Datenverkehr, 7 Tage');
+    // per hour the longest outage counts: 20 + 40 minutes
+    await expect(k.nth(1)).toContainText('1 · 1 Std.');
+    await expect(k.nth(0).locator('.achse.tage span').last()).toHaveText('Heute');
+    await expect(k.nth(1).getByRole('img').first()).toHaveAttribute(
+      'aria-label',
+      /^Letzte 7 Tage: \S+ \d+ Uhr, 2 Std\. unten$/,
+    );
+    await expect(k.nth(0).locator('.stunde')).toHaveCount(168);
+    await expect(k.nth(0).locator('.achse.tage span').first()).toBeVisible();
+    const v = page.viewportSize()!;
+    for (const e of await k.all()) {
+      const b = (await e.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(v.width);
+      expect(b.y + b.height).toBeLessThanOrEqual(v.height);
+    }
+    // day names stay inside the card
+    for (const n of await k.nth(0).locator('.achse.tage span').all()) {
+      const b = (await n.boundingBox())!;
+      const kb = (await k.nth(0).boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(kb.x);
+      expect(b.x + b.width).toBeLessThanOrEqual(kb.x + kb.width);
+    }
+    await expectNoSeriousA11yViolations(page);
+    await page.screenshot({ path: `test-results/zabbix-standorte-woche-${ausrichtung}.png` });
   });
 });
 

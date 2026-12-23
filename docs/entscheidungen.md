@@ -1160,3 +1160,76 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - Bisher lagen Karten flach auf der Seite (Kontrast 1,10:1, Rand fast unsichtbar), sekundäre Knöpfe hatten einen Rand unter 3:1, Textknöpfe sahen aus wie Links, Filter wie Knöpfe. Bedienbar war alles nur über die Beschriftung.
 - Jetzt: dunklere Seite, Karten mit Rand und leichtem Schatten; Rand sekundärer Knöpfe 3,7:1; Textknöpfe gerahmt; Filter grau gefüllt; Status immer als Chip mit Rand; Hinweise mit Symbol und Rand; Seitenleiste ohne Karte.
 - „Speichern“ und „Übernehmen“ sind grün (`sg-btn--confirm`), wie es die Design-Bausteine für Bestätigen-Knöpfe vorsahen; Blau bleibt für Neues und die Hauptaktion. Ersetzt die Regeln „Karten liegen flach, Schatten nur für Schwebendes“ und „Rand der sekundären Knöpfe bewusst unter 3:1“.
+
+## 2026-12 – Standort-Verbindungen über 7 Tage (0.133.0)
+
+- Die Karten der Folie „Standort-Verbindungen“ zeigen 7 Tage statt 24 Stunden: Unterbrechungen und Verkehr einer Woche sagen mehr über eine Verbindung als ein Tag. Auflösung bleibt die Stunde (168 Werte, Zabbix-Trends); das Band hat keine Lücken je Stunde mehr, nur an Mitternacht.
+- Fest 7 Tage, keine Auswahl auf der Folie. Die WLAN-Folie bleibt bei 24 Stunden (eigener Verlauf des Servers alle 5 Minuten).
+- Server und Player dürfen in beliebiger Reihenfolge aktualisiert werden: der Stand trägt die Woche zusätzlich, die 24-Stunden-Felder bleiben.
+
+## 0.133.1 – Bildschirmfoto als PNG, cryptsetup im Arbeitsordner
+
+- **Bildschirmfoto:** `grim` aus Debian 13 ist ohne JPEG gebaut („jpeg support disabled“); jedes Foto und damit die Bildprüfung scheiterten. Der Dienst schreibt PNG mit schwacher Kompression (`-l 1`, wenig Rechenzeit auf dem Player), der Agent wandelt es mit der Go-Standardbibliothek in JPEG (Qualität 80) um. Gespeichert und hochgeladen wird weiter JPEG; Server, Datenbank und Bildprüfung bleiben unverändert. Ein JPEG nimmt der Agent weiter unverändert an. Verworfen: ImageMagick oder ein eigenes grim im Image (mehr Pakete, mehr Angriffsfläche).
+- **Verschlüsselung der Datenpartition:** `cryptsetup reencrypt --encrypt` legt eine temporäre Kopfdatei im aktuellen Ordner an. Beim Start ist das `/` (schreibgeschützt), daher scheiterte das Verschlüsseln bei jedem Start und hielt den Start rund zwei Minuten auf. `infobildschirme-daten` wechselt vor allem anderen in seinen Arbeitsordner unter `/run` (tmpfs, nur root). Der Test in `os-image/test.sh` ruft das Skript aus einem anderen Ordner auf und schlägt fehl, wenn cryptsetup nicht im Arbeitsordner läuft.
+
+## 0.133.2 – WLAN im Dauerbetrieb
+
+- **Anlass:** Ein Player im Dauerbetrieb über WLAN wechselte innerhalb einer Stunde mehrfach den Access Point und verlor dabei jedes Mal seine Adresse („DHCP lease lost“); dazu kamen Abbrüche mit Grund 4 (`from_ap: false`, also vom Gerät selbst, auch bei gutem Signal).
+- **Adresse beim Wechsel behalten:** `IgnoreCarrierLoss=3s` in `30-wlan.network`. Ohne die Zeile folgt networkd `ConfigureWithoutCarrier=no` und verwirft Adresse und Routen beim kurzen Trägerverlust während des Wechsels. 3 s decken den Wechsel ab; ist das WLAN länger weg, wird wie bisher neu konfiguriert.
+- **Kein Stromsparen:** `[DriverQuirks] PowerSaveDisable=*` in iwd, für alle Treiber. Player hängen am Netzteil; im Stromsparbetrieb verpassen manche Karten und USB-Sticks Beacons und trennen. Für alle statt für einen Treiber, weil verschiedene Karten im Einsatz sind.
+- **Nicht geändert:** die Schwellen für den Wechsel (Vorgabe −70 bzw. −76 dBm). Die beobachteten Wechsel gingen zum stärkeren Access Point; das Hin und Her war Folge der Abbrüche.
+- **Spec:** WLAN ist nicht mehr nur Notlösung, sondern wo kein Kabel liegt auch im Dauerbetrieb zulässig; Kabel bleibt erste Wahl und hat Vorrang.
+
+## 0.133.3 – Download des Sticks ohne `download`-Attribut
+
+- Der Link „Stick herunterladen“ hatte `download`. Lehnte der Server ab (Anmeldung älter als 15 Minuten → Weiterleitung, Stick gelöscht → 404), speicherte der Browser die Antwort als Datei (`updates.htm`) statt sie zu zeigen. Ohne das Attribut lädt der Browser den Stick trotzdem herunter (`Content-Disposition: attachment`), eine Ablehnung erscheint als Seite.
+- Die Seite bekommt das Ende der 15 Minuten als feste Zeit (`frischBis`) und tauscht den Knopf 10 s vorher gegen „Neu anmelden zum Herunterladen“. Feste Zeit statt Restdauer, damit ein Neuladen der Seitendaten die Frist nicht neu startet; die 10 s fangen eine etwas abweichende Uhr am Rechner ab. Maßgeblich bleibt die Prüfung beim Download.
+
+## 0.133.4 – Wartezeit auf /var beim Verschlüsseln, Stick öffnet halb verschlüsselte Partitionen
+
+- **Notfallmodus nach 90 s:** Ab 0.133.1 lief das Verschlüsseln an Ort und Stelle zum ersten Mal wirklich. `/var` hängt am Gerät `/dev/mapper/infobildschirme-daten`, das erst danach entsteht. systemd wartet auf Geräte aus `/etc/fstab` aber nur 90 s – unabhängig von `TimeoutStartSec` des Dienstes. Danach gab es `/var` auf, ging in den Notfallmodus und beendete dabei auch das Verschlüsseln; jeder Neustart kam wieder nur 90 s weit. Lösung: `x-systemd.device-timeout=3h` am Eintrag für `/var`, gleich `TimeoutStartSec`; `os-image/test.sh` prüft die Gleichheit.
+- **Startbild:** Der Fortschritt geht nur noch bei neuer Prozentzahl an plymouth (höchstens rund 100 Meldungen). Das Startbild war beim Verschlüsseln abgestürzt; die Ursache ist nicht sicher geklärt, die Zahl der Meldungen ist ein Verdacht.
+- **Stick, „Gerät behalten“:** Nach unterbrochenem Verschlüsseln muss cryptsetup beim Öffnen den letzten Abschnitt reparieren, was nur schreibend geht. Der Stick öffnet erst lesend, sonst schreibend – der Datenträger wird danach ohnehin neu geschrieben. Die Meldung beim Scheitern nennt den Fehler von cryptsetup.
+
+## 0.133.5 – Live-Daten: kleiner, höhere Grenze, Hinweis nach Ursache
+
+- **Anlass:** Zabbix-Folien zeigten oft „Zahlen von … Uhr – Zabbix ist gerade nicht erreichbar.“, obwohl der Server Zabbix erreichte. Seit 0.133.0 tragen die Live-Daten je Tunnel und Schnittstelle 7 Tage (168 Werte), die Verkehrswerte als ungerundete Mittelwerte aus Zabbix. Agents bis 0.133.4 nehmen höchstens 256 KiB und verwerfen größere Antworten still.
+- **Kleiner:** Verkehrswerte in bit/s auf drei signifikante Stellen und ganze Zahlen (`bitRunden`). Die 24-Stunden-Felder bleiben für Player vor 0.133.0.
+- **Grenze:** Agent 2 MiB. Das Gateway schreibt ab 192 KiB eine Warnung ins Log (je Player höchstens einmal je Stunde), mit der Grenze, die gerade überschritten wird.
+- **Hinweis nach Ursache:** Die Player-Oberfläche vergleicht `abgerufen_am` der Live-Daten mit der Uhr. Sind die Live-Daten selbst älter als 5 Minuten, heißt es „keine neuen Daten vom Server“ (offline, zu groß), sonst wie bisher „Zabbix ist gerade nicht erreichbar“.
+- **Abruf-Protokoll:** zeigt die Dauer jedes Abrufs; ab einer Minute mit Hinweis, weil dann Abrufe ausfallen.
+
+## 0.133.6 – Fortschritt beim Verschlüsseln mit Restzeit
+
+- Das Startbild zeigte beim Verschlüsseln nie eine Prozentzahl: Das Skript las aus `--progress-json` die Felder `bytes` und `device_bytes`; laut cryptsetup-reencrypt(8) heißen sie `device_bytes` (bisher) und `device_size` (gesamt). Der Test hatte dasselbe falsche Format nachgebaut. Jetzt prüft er das Beispiel aus der Hilfe.
+- Ausgewertet werden stdout und stderr zusammen, weil die Hilfe nicht sagt, wohin cryptsetup schreibt; was kein Fortschritt ist, landet in der Fehlerdatei.
+- Dazu die Restzeit aus `eta_ms` („noch etwa 4 Min.“, unter einer Minute „noch unter 1 Min.“). An plymouth geht nur ein geänderter Text.
+- Verworfen: Fortschritt aus der Ferne. Während des Verschlüsselns ist `/var` nicht eingehängt, Agent und VPN laufen nicht.
+
+## 0.133.7 – Layout-Prüfung im E2E, Abstände nur aus Tokens
+
+- **Anlass:** Achsentexte im Diagnose-Verlauf liefen aus der Karte, und eine Fehlermeldung an der Dauer drückte den Namen einer Folie auf einen Buchstaben Breite. axe-core prüft so etwas nicht.
+- **Layout-Prüfung** (`e2e/tests/layout.ts`) hängt an `expectNoSeriousA11yViolations` und läuft damit auf jedem geprüften Screen in drei Profilen: Überlauf aus gerahmten Elementen, Buchstaben-Umbruch, abgeschnittener Text ohne Auslassungszeichen, gerahmte Elemente mit weniger als 4 px Abstand. Ausgenommen: Text nur für Screenreader, Inhalt geschlossener `details`, fest positionierte Elemente (Toasts), was ein Vorfahr selbst abschneidet. Absichtlich verbundene Gruppen tragen `data-verbunden` – die Ausnahme steht im Code, nicht im Test.
+- Gemessen werden Ränder, nicht der optische Eindruck (gleiche Farben nebeneinander fallen nicht auf); Rahmen nur aus Schatten zählen nicht.
+- **Abstände:** `lib/abstaende.test.ts` lässt für padding, margin und gap nur Tokens (auch über eigene Variablen und calc), 0 und auto zu; dazu Haarlinien von 1–2 px und Prozent für die Bildschirm-Vorschauen. Übrige Werte stehen mit Grund in einer Liste – vor allem aus den Design-Bausteinen übernommene Werte (Chip, Anmeldeseite), die dort zuerst geändert werden müssten.
+- **Erste Funde behoben:** Achse im Verlauf (Breite nach dem längsten Text, Werte ab 0 nicht mehr darunter), Playlist-Zeile (Fehlertext bricht um, Name mit Mindestbreite, Speicherleiste nennt ungültige Dauern), Tabellen mit Abstand zur folgenden Karte, Knöpfe in Update-Zeilen, Hinweis und Knopf in Bereiche, Laufband der Darstellungs-Vorschau mit Auslassungszeichen.
+
+## 0.133.8 – Kreis bis zur nächsten Folie auf Zabbix-Folien
+
+- **Abgestimmt:** Wie der Seitenkreis des Monatsspielplans bekommen Zabbix-Folien unten rechts einen Kreis, der sich bis zur nächsten Folie füllt – zweite bewusste Ausnahme von „keine Bewegung außer Folienwechsel“. Auf Monitoring-Wänden will man sehen, wie lange eine Ansicht noch steht.
+- Ein Baustein für beide (`FolienUhr.svelte`), gleiche Farben (Akzent auf heller Spur); auf Zabbix-Folien allein in der Ecke etwas größer (44 Design-Pixel).
+- Der Kreis zeigt die tatsächliche Zeit bis zum Wechsel: bei Bildschirmen im gemeinsamen Takt die Restzeit des Takts (er beginnt dann schon teilweise gefüllt). Läuft nur eine Folie (kein Wechsel), gibt es keinen Kreis.
+- Er steht innerhalb des Sicherheitsrands. Übersicht und Statistik haben unten keine Zusammenfassungszeile; sie halten unten Platz frei, solange der Kreis steht. Die übrigen Zabbix-Ansichten haben links unten ihre Zusammenfassung, rechts ist frei.
+
+## 0.134.0 – Geräte-Info: direkt oder über Relay; Netztests im Image
+
+- **Anlass:** Player im WLAN verloren immer wieder die Verbindung. Dass sie den Server nur über das Relay des VPN erreichten, war ohne den Statusbefehl des Clients nicht zu sehen; `ping` und `tracepath` fehlten für die weitere Suche.
+- **Anzeige:** Die Zeile „VPN-Verbindung“ bekommt den Zusatz „direkt zum Server“ oder „über Relay zum Server“. Ein Relay ist kein Fehler: Der Schritt bleibt ✓.
+- **Weiter ohne Produkt im Repository:** Die frühere Entscheidung gegen Statusbefehle des Clients wird eingegrenzt, nicht aufgehoben. Der Befehl steht nur lokal in `bau.conf` (`VPN_STATUS`); der Agent kennt nur das Feld `connectionType` je Gerät und vergleicht Adressen, Netze und Namen mit dem Gateway. Rohtexte werden weder gezeigt noch protokolliert.
+- **Eigener Dienst als root** (`infobildschirme-vpn-weg`), weil Clients Einzelheiten nur root bzw. dem Besitzer der Verbindung nennen. Der Agent bleibt ohne zusätzliche Rechte und liest ein Wort aus `/run`; älter als 3 Minuten gilt es als unbekannt.
+- **`iputils-ping` und `iputils-tracepath`** im Image: klein, aus Debian, ohne Dienst. Nur für die IT per SSH oder in der Notfall-Konsole.
+
+## 0.134.1 – Mitbestimmung nicht Teil des Projekts
+
+- Die Mitbestimmung regelt der Betreiber außerhalb dieses Projekts. Der Hinweis bei der Aufbewahrungsdauer des Protokolls und die offenen Punkte dazu in Spec und Datenschutz entfallen; damit gilt auch die frühere Vorgabe nicht mehr, Screenshots und Logs erst nach einer Vereinbarung zu nutzen.
+- Unverändert: keine Auswertung von Personen über Protokoll, Screenshots oder Logs. Ältere Einträge hier und im CHANGELOG bleiben als Verlauf stehen.

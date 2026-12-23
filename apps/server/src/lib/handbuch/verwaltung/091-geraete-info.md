@@ -25,6 +25,7 @@ Die Geräte-Info ist der erste Griff, wenn ein Player vor Ort nicht so tut, wie 
 - **DNS ✗** – Namensauflösung im Netz.
 - **Uhrzeit !** – nur eine Warnung: Zeitabgleich (NTP, UDP 123) gesperrt. Bei Zertifikatsfehlern zuerst prüfen.
 - **VPN-Server ✗ Zeitüberschreitung** – Firewall lässt den VPN-Server nicht durch.
+- **VPN-Verbindung ✓** – „direkt zum Server“ ist der Normalfall. „über Relay zum Server“ geht auch, ist aber langsamer und anfälliger: Die Firewall lässt dann meist den UDP-Port des VPN zwischen Player und Server nicht durch. Fehlt der Zusatz, ließ sich der Weg nicht feststellen (oder das Image hat die Einstellung `VPN_STATUS` nicht).
 - **VPN-Anmeldung ✗** – Anmeldeschlüssel ungültig oder abgelaufen; Gerät neu aufsetzen.
 - **Verwaltung ✗** oder **Gateway ✗** – Server nicht erreichbar oder Port gesperrt.
 - **Kopplung ✗** – das Gerät ist nicht (mehr) gekoppelt; siehe [Koppeln](thema:bildschirme.koppeln).

@@ -17,8 +17,10 @@ import (
 	"github.com/extrempro/infobildschirme/agent/internal/store"
 )
 
-// MaxBytes limits the answer (20 problems per source, a few sources).
-const MaxBytes = 256 << 10
+// MaxBytes limits the answer. 256 KiB up to 0.133.4 were too little once the site slides carried
+// seven days per tunnel and interface (0.133.0): bigger answers were dropped and the slides kept
+// old figures. The gateway warns in its log well before (lib/server/gateway/live-groesse.ts).
+const MaxBytes = 2 << 20
 
 // Holer fetches and keeps the live figures. HTTP and BaseURL are set once the device is paired.
 type Holer struct {
