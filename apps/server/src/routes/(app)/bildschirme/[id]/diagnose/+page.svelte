@@ -85,6 +85,7 @@
     laedt: 'lädt',
     bereit: 'bereit zum Einspielen',
     einspielen: 'spielt ein',
+    pruefung: 'läuft, wird noch geprüft',
     aktuell: 'eingespielt',
     fehler: 'fehlgeschlagen',
     zurueckgesetzt: 'zurückgesetzt',

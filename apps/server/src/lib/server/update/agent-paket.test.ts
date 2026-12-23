@@ -60,7 +60,7 @@ describe('Agent-Paket', () => {
   });
 
   const falsch: [string, () => string, RegExp][] = [
-    ['Version „..“', () => paket(undefined, { version: '..' }), /version ist ungültig/],
+    ['Version „..“', () => paket(undefined, { version: '..' }), /Version \S+ geht nicht/],
     ['ohne Basis', () => paket(undefined, { basis: 0 }), /basis ist ungültig/],
     ['zusätzliches Feld', () => paket(undefined, { befehl: 'x' }), /ungültig/],
     [

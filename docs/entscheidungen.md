@@ -1321,3 +1321,12 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Der Server kennt nur Versionen bis zu seiner eigenen.** Ob es einen neueren Server gibt, zeigt er nicht; dafür müsste er nach außen fragen.
 - **Baudatum nicht signiert:** Player lesen den signierten Inhalt strikt und würden ein neues Feld ablehnen. Es dient nur der Anzeige. Images vor 0.139.0 haben keines. Es gilt für das hochgeladene Paket; ein Stick derselben Version kann an einem anderen Tag gebaut sein, deshalb steht es nicht am Bildschirm.
 - **Monatliches Image nur als Empfehlung:** Debian-Pakete kommen nachts auf die Player, Kernel und Bootloader nicht. Nur dafür altert ein Image. Grenze: Der Bau nimmt die Nummer des Servers, dieselbe Version lässt sich nicht zweimal hochladen.
+
+## 0.140.0 – „Wird geprüft“ und nur Versionen aus drei Zahlen
+
+- **Anlass:** Im Test mit absichtlich kaputten Agent-Paketen stand während der Prüfzeit schon „Aktuell“ da. Man hätte den nächsten Ring zu früh freigeben können.
+- **Kein neuer Zustand im Protokoll:** Bis zur Gesundmeldung meldet der Agent weiter `einspielen`. Läuft auf dem Gerät schon genau diese Version, zeigt der Server „Wird geprüft“. So brauchen Datenbank und ältere Server keine Änderung; ein älterer Server zeigt „Spielt ein“.
+- **Image und Agent getrennt:** Grundlage ist der Vermerk über den letzten gesunden Start (0.138.0). Nach einem Agent-Paket wird nur der Agent geprüft, das Image bleibt „Aktuell“. Gewöhnliche Neustarts zeigen nichts an.
+- **Zurückgezogen während der Prüfung:** Der Agent meldet das Ende trotzdem, sonst bliebe „Wird geprüft“ stehen.
+- **Warnt, sperrt nicht:** wie die übrigen Warnungen vor dem nächsten Ring.
+- **Nur drei Zahlen beim Hochladen:** Versionen mit Zusatz ließen sich nicht sicher vergleichen und bekamen kein „Jetzt einspielen“. Verworfen: Zusätze überall richtig vergleichen; dafür gibt es keinen Bedarf. Der Player nimmt sie weiter an, und schon hochgeladene lassen sich zurückziehen und löschen.

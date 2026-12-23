@@ -15,6 +15,14 @@ export function versionAusName(name: string): string | null {
   return PAKETNAME.exec(name.trim())?.[2] ?? null;
 }
 
+/** Whether a version is three numbers; others get no „Jetzt einspielen“ and are refused. */
+export const istReleaseVersion = (v: string): boolean =>
+  /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(v) && v.length <= 13;
+
+/** Error for a package whose version is not three numbers. */
+export const versionFehler = (v: string): string =>
+  `Version ${v} geht nicht: erlaubt sind nur drei Zahlen wie 0.140.0, ohne Zusatz.`;
+
 /** Whether the name is that of an agent package („infobildschirme-agent_0.136.0.tar“). */
 export function istAgentPaket(name: string): boolean {
   return PAKETNAME.exec(name.trim())?.[1]?.toLowerCase() === 'agent';
@@ -99,14 +107,20 @@ export function anzeigeZustand(s: StandAnzeige, mindest: string): string | null 
   return aelter(s.player_version, mindest) ? 'noetig' : 'aktuell';
 }
 
-/** How many running devices have a current version of a part, and how many do not. */
+/**
+ * How many running devices have a current version of a part, and how many do not; one still in
+ * its health check may go back and counts on its own.
+ */
 export function zaehlen(
-  staende: readonly { player_version: string | null }[],
+  staende: readonly { player_version: string | null; zustand: string | null }[],
   mindest: string,
-): { aktuell: number; noetig: number } {
+): { aktuell: number; noetig: number; pruefung: number } {
   const laufend = staende.filter((s) => s.player_version !== null);
-  const noetig = laufend.filter((s) => aelter(s.player_version!, mindest)).length;
-  return { aktuell: laufend.length - noetig, noetig };
+  const pruefung = laufend.filter((s) => s.zustand === 'pruefung').length;
+  const noetig = laufend.filter(
+    (s) => s.zustand !== 'pruefung' && aelter(s.player_version!, mindest),
+  ).length;
+  return { aktuell: laufend.length - noetig - pruefung, noetig, pruefung };
 }
 
 /** Version of the report, if it is not the one the cell shows (e.g. an error with an old one). */
@@ -120,19 +134,23 @@ export function andereVersion(s: StandAnzeige): string | null {
 export const istProblem = (s: StandAnzeige): boolean =>
   s.zustand === 'fehler' || s.zustand === 'zurueckgesetzt';
 export const inArbeit = (s: StandAnzeige): boolean =>
-  s.zustand === 'laedt' || s.zustand === 'bereit' || s.zustand === 'einspielen';
+  s.zustand === 'laedt' ||
+  s.zustand === 'bereit' ||
+  s.zustand === 'einspielen' ||
+  s.zustand === 'pruefung';
 
 /** Without a report for this long, loading or installing seems stuck. */
 export const HAENGT_NACH_MS = 5 * 60_000;
+/** The health check may take ten minutes. */
+export const PRUEFUNG_HAENGT_NACH_MS = 15 * 60_000;
 
 /** Whether to show when the device last reported: after a problem, or if it seems stuck. */
 export function zeigtMeldezeit(s: StandAnzeige, jetzt: number): boolean {
   if (!s.seit) return false;
   if (istProblem(s)) return true;
-  return (
-    (s.zustand === 'laedt' || s.zustand === 'einspielen') &&
-    jetzt - Date.parse(s.seit) > HAENGT_NACH_MS
-  );
+  const alter = jetzt - Date.parse(s.seit);
+  if (s.zustand === 'pruefung') return alter > PRUEFUNG_HAENGT_NACH_MS;
+  return (s.zustand === 'laedt' || s.zustand === 'einspielen') && alter > HAENGT_NACH_MS;
 }
 
 /** Order of the screens: problems, updates in progress, waiting or needing one, the rest. */

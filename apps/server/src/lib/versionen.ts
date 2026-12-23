@@ -22,6 +22,7 @@ export interface Release {
  * agent = agent and player UI; image = operating system, services, rights, start.
  */
 export const RELEASES: readonly Release[] = [
+  { version: '0.140.0', teile: ['server', 'agent'] },
   { version: '0.139.0', teile: ['server'] },
   { version: '0.138.0', teile: ['server', 'agent', 'image'] },
   { version: '0.137.0', teile: ['server'] },

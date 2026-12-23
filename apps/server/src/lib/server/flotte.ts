@@ -7,7 +7,7 @@ import type { GeraetStand } from '#lib/geraet.ts';
 import type { PoolClient } from 'pg';
 import { bildschirmStatus, STATUS_TEXT, type Status } from './bildschirm-status.ts';
 import { kuerzel } from './bildschirme.ts';
-import { agentStand, agentVersion, systemVersion } from './update/stand.ts';
+import { agentStand, agentVersion, anzeigeAus, systemVersion } from './update/stand.ts';
 import { BEFEHL_TEXT as BEFEHLE_TEXT } from '../befehle.ts';
 
 /** Hint when the device certificate expires this soon (renewal starts 30 days before). */
@@ -948,7 +948,11 @@ export async function diagnoseKopf(
   return {
     zeile: flotteZeile(r, now),
     updateVersion: r.update_version,
-    updateZustand: r.update_zustand,
+    updateZustand: anzeigeAus(
+      r.update_zustand,
+      r.update_version,
+      systemVersion(r.image ?? null, r.version),
+    ),
     agentUpdateVersion: agentAus(r).update_version,
     agentUpdateZustand: agentAus(r).zustand,
     manifestVersion: r.manifest_version,

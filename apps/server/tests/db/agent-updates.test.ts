@@ -250,6 +250,14 @@ describe('Agent-Pakete', () => {
 
   it('läuft das Paket, bleibt das Image seine eigene Version; löschen erst danach', async () => {
     await hallo('0.136.0', '0.135.1');
+    // runs, but the health check is still open: not current, cannot be deleted
+    await melden('0.136.0', 'einspielen');
+    const p = await seite();
+    expect(p.bildschirme[0]!.agent.zustand).toBe('pruefung');
+    expect(p.updates.find((u) => u.art === 'agent')).toMatchObject({
+      staende: { pruefung: 1 },
+      loeschbar: false,
+    });
     await melden('0.136.0', 'aktuell');
     const s = await seite();
     expect(s.bildschirme[0]).toMatchObject({ player_version: '0.135.1', ziel: null });

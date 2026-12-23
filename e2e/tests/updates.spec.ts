@@ -289,7 +289,7 @@ test.describe('Verwaltung › Updates', () => {
   }) => {
     // Invented live state instead of real devices: every state side by side.
     const leer = {
-      player_version: '0.139.0',
+      player_version: '0.140.0',
       ziel: null,
       update_version: null,
       zustand: null,
@@ -302,11 +302,11 @@ test.describe('Verwaltung › Updates', () => {
     };
     const image = (x: object) => ({
       ...leer,
-      ziel: '0.140.0',
-      update_version: '0.140.0',
+      ziel: '0.141.0',
+      update_version: '0.141.0',
       ...x,
     });
-    const fertig = image({ player_version: '0.140.0', zustand: 'aktuell' });
+    const fertig = image({ player_version: '0.141.0', zustand: 'aktuell' });
     const schirm = (n: number, ring: number, img: object, agent: object = leer) => ({
       id: `00000000-0000-4000-8000-00000000010${n}`,
       kuerzel: `S-9${n}`,
@@ -335,14 +335,14 @@ test.describe('Verwaltung › Updates', () => {
     });
     const stand = {
       pruefungen: [],
-      updates: [version('agent', '0.140.1', 0, {}), version('image', '0.140.0', 0, { 1: warnung })],
+      updates: [version('agent', '0.141.1', 0, {}), version('image', '0.141.0', 0, { 1: warnung })],
       bildschirme: [
         schirm(1, 0, image({ zustand: 'laedt', bytes: 100 * mb, gesamt: 400 * mb, seit })),
         schirm(2, 0, fertig, {
           ...leer,
-          player_version: '0.140.0',
-          ziel: '0.140.1',
-          update_version: '0.140.1',
+          player_version: '0.141.0',
+          ziel: '0.141.1',
+          update_version: '0.141.1',
           zustand: 'laedt',
           bytes: 9 * mb,
           gesamt: 18 * mb,
@@ -355,10 +355,10 @@ test.describe('Verwaltung › Updates', () => {
             zustand: 'zurueckgesetzt',
             meldung: 'Startete dreimal nicht',
             seit,
-            erneut: '0.140.0',
+            erneut: '0.141.0',
           }),
         ),
-        schirm(4, 1, image({ update_version: null, jetzt: '0.140.0' })),
+        schirm(4, 1, image({ update_version: null, jetzt: '0.141.0' })),
         schirm(5, 2, leer),
         // image and agent from before their last change, nothing released for the ring
         schirm(
@@ -367,6 +367,16 @@ test.describe('Verwaltung › Updates', () => {
           { ...leer, player_version: '0.135.0' },
           { ...leer, player_version: '0.135.1' },
         ),
+        // the new agent runs, its health check is still open (0.140.0)
+        schirm(7, 0, fertig, {
+          ...leer,
+          player_version: '0.141.1',
+          ziel: '0.141.1',
+          update_version: '0.141.1',
+          zustand: 'pruefung',
+          meldung: 'läuft, Gesundheitsprüfung noch offen',
+          seit: new Date().toISOString(),
+        }),
       ],
     };
     await page.route('**/verwaltung/updates/ereignisse', (r) =>
@@ -395,9 +405,14 @@ test.describe('Verwaltung › Updates', () => {
     await expect(s('image', 6)).toContainText(/Update nötig\s+nötig ab \d/);
     await expect(s('agent', 6)).toContainText(/Update nötig\s+nötig ab \d/);
     await expect(page.getByTestId('teil-image')).toContainText('Update nötig: 1');
-    await expect(page.getByTestId('teil-image')).toContainText('Aktuell: 5');
-    await expect(page.getByTestId('teil-image')).toContainText('Image 0.140.0');
+    await expect(page.getByTestId('teil-image')).toContainText('Aktuell: 6');
+    await expect(page.getByTestId('teil-image')).toContainText('Image 0.141.0');
     await expect(page.getByTestId('teil-agent')).toContainText('Update nötig: 1');
+    await expect(page.getByTestId('teil-agent')).toContainText('Wird geprüft: 1');
+    await expect(s('agent', 7)).toContainText('Wird geprüft');
+    await expect(s('agent', 7)).toContainText('Gesundheitsprüfung noch offen');
+    await expect(s('agent', 7)).not.toContainText('gemeldet');
+    await expect(page.getByTestId('rollout-agent')).toContainText('1 wird geprüft');
     await expect(page.getByTestId('teil-server')).toContainText(paketJson.version);
     await expect(page.getByTestId('ring-S-94')).toContainText('S-94 · Ring 1');
     await expectNoSeriousA11yViolations(page);
@@ -415,13 +430,13 @@ test.describe('Verwaltung › Updates', () => {
     await expect(tabelle.getByRole('checkbox')).toHaveCount(1);
     await expect(zeile(3)).toBeVisible();
     await filter.getByRole('button', { name: /^In Arbeit/ }).click();
-    await expect(tabelle.getByRole('checkbox')).toHaveCount(2);
+    await expect(tabelle.getByRole('checkbox')).toHaveCount(3);
 
     // The next ring: warned, not blocked.
     const rollout = page.getByTestId('rollout');
-    await expect(rollout).toContainText('1 / 3');
+    await expect(rollout).toContainText('2 / 4');
     await rollout.getByRole('button', { name: 'Für Ring 1 freigeben' }).click();
-    const dialog = page.getByRole('dialog', { name: '0.140.0 für Ring 1 (Pilot) freigeben?' });
+    const dialog = page.getByRole('dialog', { name: '0.141.0 für Ring 1 (Pilot) freigeben?' });
     await expect(dialog).toContainText(`Achtung: ${warnung}`);
     await expect(dialog.getByRole('button', { name: 'Trotzdem freigeben' })).toBeEnabled();
     await expectNoSeriousA11yViolations(page);
@@ -431,6 +446,13 @@ test.describe('Verwaltung › Updates', () => {
     await ssoLogin(page, 'it');
     await page.goto('/verwaltung/updates');
     await hochladenOeffnen(page);
+    // A suffix in the version is refused before the upload (0.140.0).
+    await page.getByLabel('Datei auswählen').setInputFiles({
+      name: 'infobildschirme-agent_0.96.1-test1.tar',
+      mimeType: 'application/x-tar',
+      buffer: Buffer.alloc(4096, 1),
+    });
+    await expect(page.locator('#paket-fehler')).toContainText('Version 0.96.1-test1 geht nicht');
     // Own name per run: rows of earlier runs must not be mistaken for this one.
     const datei = `kaputt-${info.project.name}-${Date.now().toString(36)}.tar`;
     await page.getByLabel('Datei auswählen').setInputFiles({

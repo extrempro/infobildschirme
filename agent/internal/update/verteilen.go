@@ -32,6 +32,9 @@ const (
 	Zurueckgesetzt = "zurueckgesetzt"
 )
 
+// PruefzeitText explains the state while the health check of the running version is open.
+const PruefzeitText = "läuft, Gesundheitsprüfung noch offen"
+
 // gestartet marks in the state file that the new version has run once.
 const gestartet = "gestartet"
 
@@ -136,6 +139,9 @@ type Updater struct {
 	Now     func() time.Time
 	// Window says whether downloading and installing may happen at t (night window).
 	Window func(t time.Time) bool
+	// Pruefzeit says whether the running version still has to prove itself (health check); until
+	// then Stand does not call it „aktuell“ (0.140.0). nil = never.
+	Pruefzeit func() bool
 	// Start runs the root service and returns when it failed (on success the player reboots).
 	Start func(ctx context.Context) error
 	// FreeBytes reports free space of Dir (replaceable in tests).
@@ -249,6 +255,11 @@ func (u *Updater) Stand() *Stand {
 		return nil
 	}
 	s := *u.stand
+	if s.Zustand == Aktuell && u.Pruefzeit != nil && u.Pruefzeit() {
+		// No state of its own: with the version that runs the server reads it as „wird geprüft“,
+		// and an older server still understands it.
+		s.Zustand, s.Meldung = Einspielen, PruefzeitText
+	}
 	return &s
 }
 
@@ -375,6 +386,10 @@ func (u *Updater) Check(ctx context.Context, env *manifest.Envelope) {
 		// nothing released (any more): a package of a withdrawn release goes (0.122.0)
 		if st := u.readState(); st.Zustand != Einspielen {
 			u.cleanup()
+		}
+		if s := u.Stand(); s != nil && s.Version == u.Running && (s.Zustand == Aktuell || s.Zustand == Einspielen) {
+			// withdrawn during the health check: the end of the check still has to be reported
+			return
 		}
 		u.set(nil)
 		return

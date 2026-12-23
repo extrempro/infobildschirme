@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentStand, systemVersion, type Meldung } from './stand.ts';
+import { agentStand, imageStand, systemVersion, type Meldung } from './stand.ts';
 
 const m = (zustand: string | null, version: string | null = '0.136.0'): Meldung => ({
   update_version: zustand ? version : null,
@@ -54,6 +54,20 @@ describe('Stand von Image und Agent-Paket', () => {
       jetzt: null,
       erneut: '0.136.0',
     });
+  });
+
+  it('läuft schon, meldet aber noch „einspielen“: wird geprüft', () => {
+    expect(agentStand(m('einspielen'), true, '0.136.0', '0.135.0', '0.136.0')).toMatchObject({
+      zustand: 'pruefung',
+      jetzt: null,
+      erneut: null,
+    });
+    expect(agentStand(m('einspielen'), true, '0.135.0', '0.135.0', '0.136.0').zustand).toBe(
+      'einspielen',
+    );
+    expect(imageStand(m('einspielen'), true, '0.136.0', '0.136.0').zustand).toBe('pruefung');
+    expect(imageStand(m('einspielen'), true, '0.135.0', '0.136.0').zustand).toBe('einspielen');
+    expect(imageStand(m('aktuell'), true, '0.136.0', '0.136.0').zustand).toBe('aktuell');
   });
 
   it('hat das Image aufgeholt, zählt die alte Meldung nicht mehr', () => {

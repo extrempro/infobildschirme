@@ -116,7 +116,12 @@ describe('Update-Paket', () => {
     [
       'Version mit Schrägstrich',
       () => paket({ ...inhalt(), version: '../x' }),
-      /version ist ungültig/,
+      /Version \.\.\/x geht nicht/,
+    ],
+    [
+      'Version mit Zusatz',
+      () => paket({ ...inhalt(), version: '0.41.0-rc1' }),
+      /Version 0\.41\.0-rc1 geht nicht: erlaubt sind nur drei Zahlen/,
     ],
     ['zusätzliches Feld', () => paket({ ...inhalt(), befehl: 'x' }), /ungültig/],
     [

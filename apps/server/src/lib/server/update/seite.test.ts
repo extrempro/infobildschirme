@@ -69,6 +69,10 @@ describe('Warnung vor der Freigabe', () => {
     expect(freigabeWarnung(u(1, 30), 2, [wartet('S-01', 0), wartet('S-02', 1)], jetzt)).toBe(
       'Noch nicht aktuell in einem früheren Ring: S-01, S-02.',
     );
+    const prueft = { ...fertig, kuerzel: 'S-10', zustand: 'pruefung' };
+    expect(freigabeWarnung(u(0, 30), 1, [fertig, prueft], jetzt)).toBe(
+      'Wird in einem früheren Ring noch geprüft: S-10.',
+    );
     // later rings, screens without a device or with another target do not count
     const ohne = [
       wartet('S-03', 2),

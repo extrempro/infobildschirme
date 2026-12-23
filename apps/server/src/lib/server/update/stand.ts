@@ -39,9 +39,25 @@ export interface UpdateStand extends Meldung {
   erneut: string | null;
 }
 
+/**
+ * State for display. A device that runs the version but still reports „einspielen“ has not passed
+ * the health check yet and may go back: „pruefung“ (agent 0.140.0 or newer). Not a state of the
+ * protocol, so older servers and agents keep working.
+ */
+export function anzeigeAus(
+  zustand: string | null,
+  updateVersion: string | null,
+  laeuft: string | null,
+): string | null {
+  return zustand === 'einspielen' && laeuft !== null && updateVersion === laeuft
+    ? 'pruefung'
+    : zustand;
+}
+
 function ergaenzt(m: Meldung, aktiv: boolean, laeuft: string | null, ziel: string | null) {
   return {
     ...m,
+    zustand: anzeigeAus(m.zustand, m.update_version, laeuft),
     player_version: laeuft,
     ziel,
     jetzt: updateJetzt(aktiv, laeuft, m.update_version, m.zustand),

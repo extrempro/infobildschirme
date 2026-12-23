@@ -23,11 +23,13 @@
     groesseText,
     inArbeit,
     istAgentPaket,
+    istReleaseVersion,
     istProblem,
     prozent,
     rang,
     rate,
     versionAusName,
+    versionFehler,
     zaehlen,
     zeigtMeldezeit,
     zielVersion,
@@ -52,6 +54,7 @@
     laedt: { status: 'laeuft', text: 'Lädt' },
     bereit: { status: 'laeuft', text: 'Bereit' },
     einspielen: { status: 'warnung', text: 'Spielt ein' },
+    pruefung: { status: 'laeuft', text: 'Wird geprüft' },
     aktuell: { status: 'online', text: 'Aktuell' },
     noetig: { status: 'warnung', text: 'Update nötig' },
     fehler: { status: 'offline', text: 'Fehler' },
@@ -249,11 +252,14 @@
 
   function waehlen(f: File | null) {
     datei = f;
+    const v = f && versionAusName(f.name);
     fehler = null;
     hochgeladen = null;
     if (f && !f.name.toLowerCase().endsWith('.tar')) {
       fehler =
         'Das Paket heißt infobildschirme-update_<Version>.tar oder infobildschirme-agent_<Version>.tar.';
+    } else if (v && !istReleaseVersion(v)) {
+      fehler = versionFehler(v);
     } else if (f && f.size > data.grenzeMb * 1048576) {
       fehler = `Das Paket ist größer als ${zahl.format(data.grenzeMb)} MB.`;
     }
@@ -380,7 +386,15 @@
       const n = liste.length || 1;
       let x = 0;
       const teile = (
-        ['aktuell', 'bereit', 'einspielen', 'laedt', 'fehler', 'zurueckgesetzt'] as const
+        [
+          'aktuell',
+          'pruefung',
+          'bereit',
+          'einspielen',
+          'laedt',
+          'fehler',
+          'zurueckgesetzt',
+        ] as const
       )
         .filter((art) => zahlen[art])
         .map((art) => {
@@ -1025,10 +1039,13 @@
               {#if t.noetig > 0}
                 <StatusChip status="warnung" text={`Update nötig: ${zahl.format(t.noetig)}`} />
               {/if}
+              {#if t.pruefung > 0}
+                <StatusChip status="laeuft" text={`Wird geprüft: ${zahl.format(t.pruefung)}`} />
+              {/if}
               {#if t.aktuell > 0}
                 <StatusChip status="online" text={`Aktuell: ${zahl.format(t.aktuell)}`} />
               {/if}
-              {#if t.aktuell + t.noetig === 0}
+              {#if t.aktuell + t.noetig + t.pruefung === 0}
                 <span class="sg-meta">noch kein Gerät</span>
               {/if}
             </div>
@@ -1515,7 +1532,8 @@
   }
   .teil--laedt,
   .teil--bereit,
-  .teil--einspielen {
+  .teil--einspielen,
+  .teil--pruefung {
     background: var(--accent) !important;
   }
   .teil--fehler,

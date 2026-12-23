@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/extrempro/infobildschirme/agent/internal/bildpruefung"
@@ -40,6 +41,30 @@ func bewaehrung(cfg *config.Config) (neu, nurAgent bool) {
 	return true, ok && image == imageVersion(cfg)
 }
 
+// pruefzeit tells the updaters whether agent and image still have to prove themselves: until the
+// health check is done the server must not show them as current (0.140.0).
+type pruefzeit struct{ agent, image atomic.Bool }
+
+func neuePruefzeit(cfg *config.Config) *pruefzeit {
+	p := &pruefzeit{}
+	raw, _ := os.ReadFile(filepath.Join(cfg.DataDir, bestaetigtFile))
+	agent, image, ok := strings.Cut(strings.TrimSpace(string(raw)), "@")
+	if !ok {
+		// Nothing noted yet (before 0.138.0): with an agent package only that one is new.
+		p.agent.Store(true)
+		p.image.Store(imageVersion(cfg) == version.Version)
+		return p
+	}
+	p.agent.Store(agent != version.Version)
+	p.image.Store(image != imageVersion(cfg))
+	return p
+}
+
+func (p *pruefzeit) ende() {
+	p.agent.Store(false)
+	p.image.Store(false)
+}
+
 // fotoGemerkt says whether a picture worked before; fotoMerken notes it (once).
 func fotoGemerkt(cfg *config.Config) bool {
 	_, err := os.Stat(filepath.Join(cfg.DataDir, fotoFile))
@@ -58,7 +83,7 @@ func fotoMerken(cfg *config.Config) {
 // gesundMelden writes the answer for the health check after an update (spec 6.6): after a new
 // image or agent only when the screen shows a picture, otherwise as soon as `gesund` holds.
 func gesundMelden(ctx context.Context, cfg *config.Config, ctl *control.Control, probe *bildpruefung.Startprobe,
-	takt time.Duration, gesund func() bool) {
+	offen *pruefzeit, takt time.Duration, gesund func() bool) {
 	neu, nurAgent := bewaehrung(cfg)
 	if neu {
 		if !nurAgent {
@@ -93,7 +118,11 @@ func gesundMelden(ctx context.Context, cfg *config.Config, ctl *control.Control,
 		}
 	}
 	ctl.MarkHealthy(ctx, takt, gesund, filepath.Join(cfg.RunDir, "gesund"))
-	if ctx.Err() != nil || !neu {
+	if ctx.Err() != nil {
+		return
+	}
+	offen.ende()
+	if !neu {
 		return
 	}
 	if err := store.WriteAtomic(filepath.Join(cfg.DataDir, bestaetigtFile), []byte(laufend(cfg)+"\n")); err != nil {
