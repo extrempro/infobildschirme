@@ -4,6 +4,27 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.134.2] – 2026-12-23
+
+### Neu
+
+- **Hängendes Bild heilt sich selbst:** Der Player prüft sein Bild jetzt alle 2 statt 10 Minuten. Steht es, obwohl die Folien wechseln, oder ist kein Bildschirmfoto mehr möglich, startet er die Anzeige neu – höchstens dreimal je Stunde, mit Eintrag in den Ereignissen der Diagnose.
+
+### Geändert
+
+- **Kreis bis zur nächsten Folie** (Zabbix-Folien, Monatsspielplan): Er rückt einmal je Sekunde weiter, statt ständig neu gezeichnet zu werden. Das entlastet die Bildausgabe, die sonst eher hängen bleibt.
+- **Diagnose:** Gelingt dem Player kein Bildschirmfoto, steht bei „Bildprüfung“ jetzt „Bildschirmfoto gescheitert“ statt „noch nicht gemeldet“.
+
+### Behoben
+
+- **Start ohne Netz:** Player warteten beim Start auf alle Netzwerkanschlüsse, im WLAN deshalb jedes Mal zwei Minuten auf das nicht gesteckte Kabel. Die Anzeige startet jetzt sofort mit dem letzten Inhalt, auch ganz ohne Netz.
+- Die Bildprüfung hielt ein Bild fälschlich für stehend, wenn bei zwei Prüfungen zufällig dieselbe Folie lief.
+
+### Betrieb
+
+- **Reihenfolge: zuerst den Server aktualisieren, dann die Player.** Ein älterer Server kennt den neuen Zustand der Bildprüfung nicht und lehnt die Meldungen eines Players ab, der ihn schickt.
+- Danach das Update-Paket bauen und für die Player freigeben (Agent, Oberfläche und Image ändern sich).
+
 ## [0.134.1] – 2026-12-23
 
 ### Geändert

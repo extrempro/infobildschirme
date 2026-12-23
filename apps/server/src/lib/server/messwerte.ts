@@ -108,12 +108,12 @@ export function bildschirmWerte(zeilen: readonly FlotteZeile[], now = Date.now()
     ],
     [
       'bild_gestoert',
-      'Bildprüfung: schwarz oder hängt (1), in Ordnung (0)',
+      'Bildprüfung: schwarz, hängt oder kein Bildschirmfoto (1), in Ordnung (0)',
       (z) => (z.gesundheit?.bild ? z.gesundheit.bild.zustand !== 'ok' : null),
     ],
     [
       'ui_neustarts',
-      'Neustarts der Oberfläche durch den Watchdog seit dem Start',
+      'Neustarts der Oberfläche durch Watchdog oder Bildprüfung seit dem Start',
       (z) => z.gesundheit?.uiNeustarts,
     ],
     [

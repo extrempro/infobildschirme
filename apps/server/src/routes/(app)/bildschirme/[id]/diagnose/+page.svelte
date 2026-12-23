@@ -696,10 +696,10 @@
           ? {
               k: 'Bildprüfung',
               v: g.bild.zustand === 'ok' ? 'In Ordnung' : BILD_TEXT[g.bild.zustand],
-              m: `geprüft ${datumZeit(g.bild.geprueft)} · alle 10 Minuten`,
+              m: `geprüft ${datumZeit(g.bild.geprueft)} · alle 2 Minuten`,
               ton: g.bild.zustand === 'ok' ? 'ok' : 'warn',
             }
-          : fehlt('Bildprüfung', 'prüft alle 10 Minuten auf schwarz oder hängend'),
+          : fehlt('Bildprüfung', 'prüft alle 2 Minuten auf schwarz oder hängend'),
         g
           ? {
               k: 'Oberfläche',

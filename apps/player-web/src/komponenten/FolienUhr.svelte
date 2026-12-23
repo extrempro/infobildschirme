@@ -1,12 +1,25 @@
 <script lang="ts">
   // Ring that fills until the next change (decision 12/2026: the only motion besides the
   // change). Used for the pages of „Monatsspielplan“ and, from 0.133.8, for Zabbix slides.
+  // One step per second, not a running animation (0.134.2): that drew a new picture 60 times a
+  // second, and with every picture the player risks a refused output that freezes the screen.
+  import { onMount } from 'svelte';
+  import { ringAnteil } from '../lib/uhr.ts';
+
   let {
     dauer_ms,
     vergangen_ms = 0,
     testid = 'folien-uhr',
     gross = false,
   }: { dauer_ms: number; vergangen_ms?: number; testid?: string; gross?: boolean } = $props();
+
+  let vergangen = $state(0);
+  onMount(() => {
+    const start = Date.now();
+    const t = setInterval(() => (vergangen = Date.now() - start), 1000);
+    return () => clearInterval(t);
+  });
+  const anteil = $derived(ringAnteil(vergangen_ms + vergangen, dauer_ms));
 </script>
 
 <svg class="uhr" class:gross viewBox="0 0 40 40" aria-hidden="true" data-testid={testid}>
@@ -17,8 +30,7 @@
     cy="20"
     r="16"
     pathLength="100"
-    style:animation-duration={`${dauer_ms}ms`}
-    style:animation-delay={`${-Math.max(0, Math.min(vergangen_ms, dauer_ms))}ms`}
+    style:stroke-dashoffset={100 - anteil}
   />
 </svg>
 
@@ -44,14 +56,5 @@
   .lauf {
     stroke: var(--screen-accent);
     stroke-dasharray: 100;
-    stroke-dashoffset: 100;
-    animation-name: fuellen;
-    animation-timing-function: linear;
-    animation-fill-mode: forwards;
-  }
-  @keyframes fuellen {
-    to {
-      stroke-dashoffset: 0;
-    }
   }
 </style>

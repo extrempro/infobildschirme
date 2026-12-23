@@ -25,3 +25,14 @@ export const standbild =
 export function jetzt(): Date {
   return new Date(Date.now() + versatz);
 }
+
+/**
+ * Filled share of the ring until the next change in percent, in steps of a second: empty at the
+ * start, full in the last second (0.134.2).
+ */
+export function ringAnteil(vergangenMs: number, dauerMs: number): number {
+  const schritte = Math.max(1, Math.ceil(dauerMs / 1000) - 1);
+  // timers fire a little early or late: round to the nearest second
+  const n = Math.min(schritte, Math.max(0, Math.round(vergangenMs / 1000)));
+  return Math.round((n / schritte) * 1000) / 10;
+}

@@ -10,6 +10,10 @@ Type=oneshot
 User=kiosk
 ExecStart=/usr/local/bin/infobildschirme-screenshot
 TimeoutStartSec=20
+# Läuft alle zwei Minuten für die Bildprüfung: „Starting/Finished“ nicht jedes Mal ins Journal,
+# Fehler des Skripts schon.
+LogLevelMax=notice
+SyslogLevel=warning
 RuntimeDirectory=infobildschirme-bild
 RuntimeDirectoryMode=0755
 RuntimeDirectoryPreserve=yes

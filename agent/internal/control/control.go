@@ -494,25 +494,34 @@ func (c *Control) Gesundheit() Gesundheit {
 	return c.gesundheit
 }
 
-// Bildlage is what the image check needs: content should be visible (paired, not in the
-// shutdown time, display not switched off by the IT, UI reported recently), the number of
-// slides and when the slide last changed.
-func (c *Control) Bildlage(maxAge time.Duration) (aktiv bool, folien int, seit time.Time) {
+// Bildlage is what the image check needs: what the UI shows, or nil when no content should be
+// visible (not paired, shutdown time, display switched off by the IT, no recent report).
+func (c *Control) Bildlage(maxAge time.Duration) *Wiedergabe {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	w := c.wiedergabe
 	if c.lastUI.IsZero() || c.Now().Sub(c.lastUI) > maxAge || c.manualOff {
-		return false, 0, time.Time{}
+		return nil
 	}
 	switch w.Zustand {
 	case "playlist", "wegweiser", "rueckfall", "notfall":
-	default:
-		return false, 0, time.Time{}
+		return &w
 	}
-	if w.FolieSeit != nil {
-		seit = *w.FolieSeit
+	return nil
+}
+
+// AnzeigeNeu restarts the kiosk because the picture is frozen (image check, 0.134.2); it counts
+// like a restart by the watchdog.
+func (c *Control) AnzeigeNeu(ctx context.Context) {
+	if !c.On.KioskRestart {
+		return
 	}
-	return true, w.Folien, seit
+	c.mu.Lock()
+	c.gesundheit.UINeustarts++
+	c.mu.Unlock()
+	if err := c.Run(ctx, KioskRestart); err != nil {
+		c.Log("Kiosk-Neustart fehlgeschlagen: %v", err)
+	}
 }
 
 // DisplaySoll says whether the display should be on now (display watch, 0.110.0): off when

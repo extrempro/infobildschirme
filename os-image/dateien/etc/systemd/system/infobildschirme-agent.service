@@ -1,8 +1,9 @@
 [Unit]
 Description=Infobildschirme Agent
 Documentation=https://github.com/extrempro/infobildschirme
-After=network-online.target time-sync.target
-Wants=network-online.target
+# Nicht auf das Netz warten: Die Anzeige wartet auf den Agent und soll den letzten Inhalt sofort
+# zeigen; verbinden kann er sich jederzeit später (0.134.2).
+After=time-sync.target
 
 [Service]
 User=infobildschirme-agent

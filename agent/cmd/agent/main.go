@@ -25,7 +25,6 @@ import (
 	"os/signal"
 	"os/user"
 	"path/filepath"
-	"sync"
 	"syscall"
 	"time"
 
@@ -308,41 +307,24 @@ func run(ctx context.Context, cfg *config.Config) error {
 		Stat: os.Stat, VPNUnits: cfg.VPNServices, KioskUID: kioskUID()}
 	ctl.Screenshot = fd.Screenshot
 	ctl.Logs = fd.Logs
-	// Image check (diagnosis): every 10 minutes a picture, judged on the player.
-	var bildMu sync.Mutex
-	var bildStand *bildpruefung.Stand
-	go func() {
-		pr := &bildpruefung.Pruefer{StillGrenze: 30 * time.Minute}
-		t := time.NewTicker(10 * time.Minute)
-		defer t.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
+	// Image check (diagnosis): about every 2 minutes a picture, judged on the player; a frozen
+	// output restarts the kiosk (0.134.2).
+	bw := &bildpruefung.Waechter{
+		Lage: func() bildpruefung.Lage {
+			w := ctl.Bildlage(time.Minute)
+			if w == nil {
+				return bildpruefung.Lage{}
 			}
-			aktiv, folien, seit := ctl.Bildlage(time.Minute)
-			var st *bildpruefung.Stand
-			if aktiv {
-				raw, err := fd.Bild(ctx)
-				if err != nil {
-					log.Printf("Bildprüfung: %v", err)
-					continue
-				}
-				sig, schwarz, err := bildpruefung.Analyse(raw, 16)
-				if err != nil {
-					log.Printf("Bildprüfung: Bild nicht lesbar: %v", err)
-					continue
-				}
-				st = pr.Pruefen(time.Now(), bildpruefung.Lage{Aktiv: true, Folien: folien, FolieSeit: seit}, sig, schwarz)
-			} else {
-				pr.Pruefen(time.Now(), bildpruefung.Lage{}, bildpruefung.Signatur{}, false)
+			l := bildpruefung.Lage{Aktiv: true, PlaylistID: w.PlaylistID, Folie: w.Folie, Folien: w.Folien}
+			if w.FolieSeit != nil {
+				l.FolieSeit = *w.FolieSeit
 			}
-			bildMu.Lock()
-			bildStand = st
-			bildMu.Unlock()
-		}
-	}()
+			return l
+		},
+		Bild: fd.Bild, DisplayDa: ctl.DisplayDa, Neustart: ctl.AnzeigeNeu,
+		Log: log.Printf, Now: time.Now,
+	}
+	go bw.Run(ctx)
 
 	// Image updates (spec 6.6): after every sync and every ten minutes (night window).
 	upd := newUpdater(cfg, sy)
@@ -575,9 +557,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 			v.Hardware = hw.Read()
 			v.Sync = sy.Stand()
 			g := ctl.Gesundheit()
-			bildMu.Lock()
-			v.Gesundheit = gesundheitWerte{Gesundheit: g, Bild: bildStand}
-			bildMu.Unlock()
+			v.Gesundheit = gesundheitWerte{Gesundheit: g, Bild: bw.Stand()}
 			return v
 		},
 		Execute: ctl.Execute,

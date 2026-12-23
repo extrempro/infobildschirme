@@ -126,6 +126,16 @@ enthaelt "$extra/etc/systemd/network/30-wlan.network" "IgnoreCarrierLoss=3s"
 enthaelt "$extra/etc/systemd/system/iwd.service.d/infobildschirme-var.conf" "RequiresMountsFor=/var/lib/iwd"
 enthaelt "$quelle/mkosi.conf" "cfg80211.ieee80211_regdom=DE"
 enthaelt "$extra/etc/systemd/system/infobildschirme-agent.service" "EnvironmentFile=-/etc/infobildschirme/vpn.env"
+# Offline zuerst: Agent und Anzeige warten nicht auf das Netz; wer wartet, dem reicht eine
+# verbundene Schnittstelle, höchstens 30 s (0.134.2)
+for dienst in agent kiosk; do
+  if grep -q '^[A-Z][A-Za-z]*=.*network-online' "$extra/etc/systemd/system/infobildschirme-$dienst.service"; then
+    fehler "$dienst wartet auf das Netz"
+  fi
+done
+warten="$extra/etc/systemd/system/systemd-networkd-wait-online.service.d/eine-reicht.conf"
+enthaelt "$warten" "ExecStart="
+enthaelt "$warten" "ExecStart=/usr/lib/systemd/systemd-networkd-wait-online --any --timeout=30"
 # Startbild: Thema vorhanden, ohne Logo kein logo.png.
 test -f "$extra/usr/share/plymouth/themes/infobildschirme/infobildschirme.script" || fehler "Startbild-Thema fehlt"
 enthaelt "$extra/usr/share/plymouth/themes/infobildschirme/infobildschirme.script" "Wird heruntergefahren"

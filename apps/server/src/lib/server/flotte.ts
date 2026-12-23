@@ -147,7 +147,7 @@ export interface GesundheitStand {
   uiNeustarts: number;
   uiFehler: number;
   bilderVerworfen: number;
-  bild: { zustand: 'ok' | 'schwarz' | 'haengt'; geprueft: Date } | null;
+  bild: { zustand: 'ok' | 'schwarz' | 'haengt' | 'kein_foto'; geprueft: Date } | null;
 }
 
 export interface VerbindungStand {
@@ -336,7 +336,10 @@ function gesundheitAus(v: unknown): GesundheitStand | null {
     uiFehler: zahl(g.ui_fehler) ?? 0,
     bilderVerworfen: zahl(g.bilder_verworfen) ?? 0,
     bild:
-      (zustand === 'ok' || zustand === 'schwarz' || zustand === 'haengt') &&
+      (zustand === 'ok' ||
+        zustand === 'schwarz' ||
+        zustand === 'haengt' ||
+        zustand === 'kein_foto') &&
       geprueft &&
       !Number.isNaN(geprueft.getTime())
         ? { zustand, geprueft }
@@ -778,7 +781,7 @@ export function ereignis(r: EreignisRoh): Ereignis {
       return {
         ...basis,
         art: 'Wiedergabe',
-        text: `Oberfläche neu gestartet, weil sie nicht mehr reagierte${n}`,
+        text: `Anzeige neu gestartet, weil sie nicht mehr reagierte oder das Bild hing${n}`,
       };
     }
     case 'gedrosselt':
@@ -809,7 +812,9 @@ export function ereignis(r: EreignisRoh): Ereignis {
             ? 'Bild schwarz erkannt'
             : z === 'haengt'
               ? 'Bild hängt (keine neue Folie zu sehen)'
-              : 'Bild wieder in Ordnung',
+              : z === 'kein_foto'
+                ? 'Bildschirmfoto gescheitert (die Anzeige hängt vermutlich)'
+                : 'Bild wieder in Ordnung',
       };
     }
     case 'konsole_angemeldet': {

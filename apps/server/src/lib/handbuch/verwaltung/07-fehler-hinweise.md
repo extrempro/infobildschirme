@@ -23,7 +23,8 @@ Die Flotte zeigt je Player Hinweise in Klartext. Der Filter „Mit Hinweisen“ 
 - **Display von der IT ausgeschaltet** – mit „Display aus“; bleibt aus bis „Display an“ oder Neustart des Agents.
 
 ## Wiedergabe
-- **Bild schwarz** / **Bild hängt** – die Bildprüfung auf dem Player hat ein schwarzes oder stehendes Bild erkannt. Seite neu laden, dann Player neu starten. Nicht geprüft wird in der Abschaltzeit.
+- **Bild schwarz** / **Bild hängt** – die Bildprüfung auf dem Player hat ein schwarzes oder stehendes Bild erkannt. Hängt das Bild, startet der Player die Anzeige ab 0.134.2 selbst neu, höchstens dreimal je Stunde. Bleibt es dabei: Seite neu laden, dann Player neu starten. Nicht geprüft wird in der Abschaltzeit.
+- **Bildschirmfoto gescheitert** – die Anzeige gibt kein Bild mehr heraus, das Display zeigt vermutlich eine stehende Folie. Der Player startet die Anzeige selbst neu. Kommt der Hinweis immer wieder: Logs in der Diagnose anfordern.
 - **x Dateien mit falscher Prüfsumme verworfen** – Download beschädigt, wird erneut geladen. Gehäuft: Netz oder Datenträger.
 - **Neuer Inhaltsstand seit über 24 Std. nicht übernommen** – siehe [Was der Bildschirm zeigt](thema:fehler.bildschirm).
 
