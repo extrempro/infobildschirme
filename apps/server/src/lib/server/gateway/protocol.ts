@@ -182,7 +182,7 @@ const messwerteSchema = z
         bilder_verworfen: z.number().int().min(0).max(1e12),
         bild: z
           .strictObject({
-            zustand: z.enum(['ok', 'schwarz', 'haengt']),
+            zustand: z.enum(['ok', 'schwarz', 'haengt', 'kein_foto']),
             geprueft: z.iso.datetime({ offset: true }),
           })
           .optional(),

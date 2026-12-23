@@ -26,12 +26,12 @@ Die Diagnose eines Players erreichst du über die Flotte oder die Seite des Bild
 - **Erreichbarkeit** als Streifen; Lücken über 12 Minuten zählen als nicht erreichbar.
 
 ## Reiter Wiedergabe
-- **Jetzt:** was die Oberfläche zeigt, Playlist, Folie x von n, letzter Folienwechsel, Bildprüfung.
+- **Jetzt:** was die Oberfläche zeigt, Playlist, Folie x von n, letzter Folienwechsel, Bildprüfung (alle 2 Minuten). „Letzter Folienwechsel“ gerade eben, aber das Display steht? Dann hängt die Bildausgabe; der Player startet die Anzeige nach wenigen Minuten selbst neu.
 - **Inhalte:** letzter Abgleich, noch zu ladende Dateien und Größe, verworfene Dateien, ein neuer, noch nicht übernommener Stand. Kann der Player den neuen Stand nicht übernehmen, steht dort **Problem beim Laden** mit dem Grund, z. B. „Neuer Stand abgelehnt: …“ oder „Datei … nicht geladen: …“ (ab Player 0.119.1). Steht dort nur **lädt neuen Stand**, lädt er noch oder wartet auf das Nacht-Fenster.
 - **Update:** Version jetzt und Ziel.
 
 ## Ereignisse und Logs
-- Ereignisse mit Filter (Fehler, Befehle, Verbindung): Starts, Abbrüche, Bild schwarz/hängt, Drosselung, Befehle mit Ergebnis, Anmeldungen an der [Notfall-Konsole](thema:bildschirme.notfall-konsole).
+- Ereignisse mit Filter (Fehler, Befehle, Verbindung): Starts, Abbrüche, Bild schwarz/hängt, Neustart der Anzeige, Drosselung, Befehle mit Ergebnis, Anmeldungen an der [Notfall-Konsole](thema:bildschirme.notfall-konsole).
 - „Logs der letzten Stunde anfordern“ holt das Systemprotokoll des Players.
 
 ## Fernaktionen

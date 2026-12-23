@@ -387,6 +387,7 @@ describe('Gesundheit und Erreichbarkeit', () => {
     });
     expect(mit(g('schwarz')).hinweise).toContain('Bild schwarz');
     expect(mit(g('haengt')).hinweise).toContain('Bild hängt');
+    expect(mit(g('kein_foto')).hinweise).toContain('Bildschirmfoto gescheitert');
     const ok = mit(g('ok'));
     expect(ok.hinweise).not.toContain('Bild schwarz');
     expect(ok.gesundheit).toMatchObject({ uiNeustarts: 1, bilderVerworfen: 4 });
@@ -410,6 +411,7 @@ describe('Gesundheit und Erreichbarkeit', () => {
       });
     expect(e('oberflaeche_neu_gestartet', { anzahl: 2 }).text).toContain('(2×)');
     expect(e('bild_geprueft', { zustand: 'schwarz' }).text).toBe('Bild schwarz erkannt');
+    expect(e('bild_geprueft', { zustand: 'kein_foto' }).text).toContain('gescheitert');
     expect(e('neu_gestartet', { grund: 'watchdog' }).text).toContain('Watchdog');
   });
 });

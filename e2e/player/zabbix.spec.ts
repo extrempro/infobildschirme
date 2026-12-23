@@ -99,7 +99,13 @@ test.describe('Zabbix-Übersicht', () => {
     expect(b.y + b.height).toBeLessThanOrEqual(v.height * 0.95 + 1);
     expect(b.x).toBeGreaterThan(v.width * 0.8);
     expect(b.y).toBeGreaterThan(v.height * 0.8);
-    await expect(ring.locator('.lauf')).toHaveCSS('animation-duration', '20s');
+    // one step per second instead of a running animation (0.134.2)
+    const lauf = ring.locator('.lauf');
+    await expect(lauf).toHaveCSS('animation-name', 'none');
+    const rest = () => lauf.evaluate((e) => parseFloat(getComputedStyle(e).strokeDashoffset));
+    const vorher = await rest();
+    await page.clock.runFor(5000);
+    expect(await rest()).toBeLessThan(vorher - 20);
     await expectNoSeriousA11yViolations(page);
     await page.screenshot({ path: `test-results/zabbix-ring-${ausrichtung}.png` });
   });

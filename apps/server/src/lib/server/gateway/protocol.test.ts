@@ -77,7 +77,7 @@ describe('Heartbeat mit Gesundheit', () => {
           ui_neustarts: 1,
           ui_fehler: 3,
           bilder_verworfen: 12,
-          bild: { zustand: 'haengt', geprueft: '2026-12-12T08:10:00Z' },
+          bild: { zustand: 'kein_foto', geprueft: '2026-12-12T08:10:00Z' },
         },
       }),
     );

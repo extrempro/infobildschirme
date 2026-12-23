@@ -9,4 +9,9 @@ export const START_GRUND: Record<string, string> = {
 };
 
 /** Result of the image check. */
-export const BILD_TEXT = { ok: 'In Ordnung', schwarz: 'Bild schwarz', haengt: 'Bild hängt' };
+export const BILD_TEXT = {
+  ok: 'In Ordnung',
+  schwarz: 'Bild schwarz',
+  haengt: 'Bild hängt',
+  kein_foto: 'Bildschirmfoto gescheitert',
+};

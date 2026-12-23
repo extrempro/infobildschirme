@@ -130,6 +130,19 @@ func TestWatchdogRestartsSilentKiosk(t *testing.T) {
 	}
 }
 
+func TestAnzeigeNeu(t *testing.T) {
+	c, rec := newControl(t)
+	c.AnzeigeNeu(context.Background())
+	if calls := rec.wait(t, 1); calls[0] != "kiosk restart" || c.Gesundheit().UINeustarts != 1 {
+		t.Fatalf("%v %+v", calls, c.Gesundheit())
+	}
+	c.On.KioskRestart = false
+	c.AnzeigeNeu(context.Background())
+	if c.Gesundheit().UINeustarts != 1 {
+		t.Fatal("ohne Freigabe neu gestartet")
+	}
+}
+
 func TestWatchdogKeepsQuietWhileUIReports(t *testing.T) {
 	c, rec := newControl(t)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -402,12 +415,12 @@ func TestFolieSeitUndGesundheit(t *testing.T) {
 	if g := c.Gesundheit(); g.UIFehler != 3 || g.BilderVerworfen != 7 {
 		t.Fatalf("%+v", g)
 	}
-	aktiv, folien, seit := c.Bildlage(time.Minute)
-	if !aktiv || folien != 3 || !seit.Equal(jetzt) {
+	l := c.Bildlage(time.Minute)
+	if l == nil || l.Folie != 2 || l.Folien != 3 || !l.FolieSeit.Equal(jetzt) {
 		t.Fatal("Bildlage")
 	}
 	c.LifeSign(Lebenszeichen{Wiedergabe: Wiedergabe{Zustand: "aus"}})
-	if aktiv, _, _ := c.Bildlage(time.Minute); aktiv {
+	if c.Bildlage(time.Minute) != nil {
 		t.Fatal("in der Abschaltzeit aktiv")
 	}
 }

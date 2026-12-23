@@ -1238,3 +1238,12 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 
 - Dependabot schlug Versionen nach 7 Tagen vor, `minimumReleaseAge` und `CLAUDE.md` verlangten 14: Vorschläge lagen eine Woche, bevor sie erlaubt waren. Jetzt gilt überall 7 Tage (abgestimmt).
 - Die Wartezeit schützt vor manipulierten Paketen, die meist innerhalb weniger Tage auffallen. Unverändert: feste Versionen, Prüfung des Herkunftsnachweises (`trustPolicy: no-downgrade`), Actions auf Commit-SHA.
+
+## 0.134.2 – Hängendes Bild: Selbstheilung, ruhiger Kreis, Start ohne Netz
+
+- **Anlass:** Auf einem Player blieb eine Folie stehen, während die Oberfläche weiter wechselte. Der Grafiktreiber hatte Bilder abgelehnt („Atomic commit failed: Device or resource busy“); cage prüft das Ergebnis der Ausgabe nicht und blieb auf dem alten Bild. Der Watchdog half nicht, weil die Oberfläche sich weiter meldete.
+- **Selbstheilung** (abgestimmt): Bildprüfung alle 2 Minuten (abwechselnd 17 Sekunden später, damit sie nicht im Gleichlauf mit der Playlist immer dieselbe Folie trifft). Neustart der Anzeige nur bei klarem Befund: zweimal hintereinander kein Bildschirmfoto, oder dreimal genau dasselbe Bild bei jeweils anderer Folie. Höchstens dreimal je Stunde; hilft es dreimal nicht, bleibt es bei der Meldung, bis wieder ein gutes Bild kommt.
+- **Kein Neustart**, wenn nur die Oberfläche lange dieselbe Folie zeigt: Das kann richtig sein (sonst ist gerade nichts zu zeigen). Es bleibt ein Hinweis. Auch bei schwarzem Bild bleibt es beim Hinweis.
+- **Der Kreis** rückt je Sekunde weiter. Als laufende Animation ließ er rund 60-mal je Sekunde ein neues Bild ausgeben; damit häuften sich die abgelehnten Bilder deutlich.
+- **Start:** Der Agent wartet nicht mehr auf das Netz („offline zuerst“); der Kiosk hängt am Agent und wartete mit. Wer das Netz braucht (VPN-Anmeldung), dem reicht eine verbundene Schnittstelle, höchstens 30 Sekunden.
+- **Offen:** Die Ausgabe über die ältere Schnittstelle des Treibers (`WLR_DRM_NO_ATOMIC=1`) könnte die Ursache beheben. Sie wird erst auf einem Gerät erprobt.
