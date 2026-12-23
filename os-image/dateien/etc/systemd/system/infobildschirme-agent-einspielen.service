@@ -1,0 +1,31 @@
+# Agent-Update einspielen (Spec 6.6): Agent und Player-Oberfläche ohne das Betriebssystem. Prüft
+# das Paket in /var/lib/infobildschirme-update gegen das Wurzel-Zertifikat im Image, übernimmt es
+# in die Ablage von root, startet den Agent neu und wartet, bis er gesund ist. Sonst läuft wieder
+# die vorige Version, notfalls die aus dem Image. Kein Neustart des Geräts.
+[Unit]
+Description=Infobildschirme: Agent-Update einspielen
+Documentation=https://github.com/extrempro/infobildschirme/blob/main/os-image/README.md
+# Nicht während einer Gesundheitsprüfung nach einem Image-Update oder nach einem Neustart.
+After=infobildschirme-gesund.service infobildschirme-agent-bestaetigen.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/infobildschirme-agent agent-einspielen
+# Länger als die Frist der Gesundheitsprüfung (10 Minuten)
+TimeoutStartSec=15min
+# Nur die eigene Ablage beschreiben; systemctl startet den Agent über D-Bus neu.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/infobildschirme-agentpaket
+PrivateNetwork=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native

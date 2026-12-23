@@ -252,8 +252,26 @@ enthaelt "$quelle/container/bauen.sh" "--frisch) frisch=1; continue"
 enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-agent.service" "/var/lib/infobildschirme-update"
 regeln="$quelle/dateien/etc/polkit-1/rules.d/50-infobildschirme.rules"
 enthaelt "$regeln" 'action.lookup("unit") === "infobildschirme-update.service"'
-[ "$(grep -c 'action.lookup("verb") === "start"' "$regeln")" = 3 ] || fehler "polkit: start nur für Update-, Screenshot- und SMART-Dienst"
+[ "$(grep -c 'action.lookup("verb") === "start"' "$regeln")" = 4 ] || fehler "polkit: start nur für Update-, Agent-Update-, Screenshot- und SMART-Dienst"
 enthaelt "$regeln" 'action.lookup("unit") === "infobildschirme-screenshot.service"'
+# Agent-Updates ohne Betriebssystem (Spec 6.6): Wahl der Version als root vor jedem Start, ein
+# Fehler dabei hält den Agent nicht auf; Ablage nur für root; Root-Dienste nur aus dem Image.
+ad="$quelle/dateien/etc/systemd/system/infobildschirme-agent.service"
+enthaelt "$ad" "ExecStartPre=-+/usr/local/bin/infobildschirme-agent agent-waehlen"
+enthaelt "$ad" "ExecStart=/usr/local/bin/infobildschirme-agent start"
+fehlt "$ad" "infobildschirme-agentpaket"
+enthaelt "$regeln" 'action.lookup("unit") === "infobildschirme-agent-einspielen.service"'
+for d in einspielen bestaetigen; do
+  dienst="$quelle/dateien/etc/systemd/system/infobildschirme-agent-$d.service"
+  enthaelt "$dienst" "ExecStart=/usr/local/bin/infobildschirme-agent agent-$d"
+  enthaelt "$dienst" "ReadWritePaths=/var/lib/infobildschirme-agentpaket"
+  enthaelt "$dienst" "PrivateNetwork=yes"
+done
+fehlt "$quelle/dateien/etc/systemd/system/infobildschirme-agent-einspielen.service" "[Install]"
+enthaelt "$quelle/dateien/etc/systemd/system-preset/50-infobildschirme.preset" "enable infobildschirme-agent-bestaetigen.service"
+enthaelt "$quelle/dateien/usr/lib/tmpfiles.d/infobildschirme.conf" "d /var/lib/infobildschirme-agentpaket 0755 root root -"
+grep -qE '^[1-9][0-9]*$' "$quelle/dateien/usr/lib/infobildschirme/basis" || fehler "basis: keine Zahl"
+if grep -rn '/run/infobildschirme-agentpaket' "$quelle/dateien/etc/systemd"; then fehler "Dienst startet ein Programm aus einem Agent-Paket"; fi
 # Diagnose (Spec 6.3): Bildschirmfoto als Kiosk-Benutzer, Logs über die Journal-Gruppe.
 bild="$quelle/dateien/etc/systemd/system/infobildschirme-screenshot.service"
 enthaelt "$bild" "User=kiosk"

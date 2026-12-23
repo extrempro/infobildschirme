@@ -103,9 +103,9 @@ func Parse(env *manifest.Envelope, roots *x509.CertPool, now time.Time) (*Inhalt
 	return &in, nil
 }
 
-// openFile opens a regular file without following a symlink (the folder belongs to the
+// OpenFile opens a regular file without following a symlink (the folder belongs to the
 // agent; root only reads what is really there).
-func openFile(path string) (*os.File, error) {
+func OpenFile(path string) (*os.File, error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
 	if err != nil {
 		return nil, err
@@ -135,8 +135,9 @@ func hashReader(r io.Reader, size int64) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-func checkFile(dir string, d Datei) error {
-	f, err := openFile(filepath.Join(dir, d.Datei))
+// CheckFile compares size and checksum of a downloaded file.
+func CheckFile(dir string, d Datei) error {
+	f, err := OpenFile(filepath.Join(dir, d.Datei))
 	if err != nil {
 		return fmt.Errorf("Update: %s: %w", d.Datei, err)
 	}
@@ -151,33 +152,42 @@ func checkFile(dir string, d Datei) error {
 	return nil
 }
 
-// Load reads update.json from dir, checks it against the root CA and compares both
-// files with the signed sizes and checksums.
-func Load(dir string, roots *x509.CertPool, now time.Time) (*Inhalt, error) {
-	f, err := openFile(filepath.Join(dir, EnvelopeFile))
+// ReadEnvelope reads the signed envelope of a package from dir.
+func ReadEnvelope(dir, name string) (*manifest.Envelope, error) {
+	f, err := OpenFile(filepath.Join(dir, name))
 	if err != nil {
-		return nil, fmt.Errorf("Update: %s: %w", EnvelopeFile, err)
+		return nil, fmt.Errorf("Update: %s: %w", name, err)
 	}
 	data, err := io.ReadAll(io.LimitReader(f, maxEnvelope+1))
 	f.Close()
 	if err != nil {
-		return nil, fmt.Errorf("Update: %s: %w", EnvelopeFile, err)
+		return nil, fmt.Errorf("Update: %s: %w", name, err)
 	}
 	if len(data) > maxEnvelope {
-		return nil, fmt.Errorf("Update: %s ist zu groß", EnvelopeFile)
+		return nil, fmt.Errorf("Update: %s ist zu groß", name)
 	}
 	var env manifest.Envelope
 	if err := json.Unmarshal(data, &env); err != nil {
-		return nil, fmt.Errorf("Update: %s nicht lesbar: %w", EnvelopeFile, err)
+		return nil, fmt.Errorf("Update: %s nicht lesbar: %w", name, err)
 	}
-	in, err := Parse(&env, roots, now)
+	return &env, nil
+}
+
+// Load reads update.json from dir, checks it against the root CA and compares both
+// files with the signed sizes and checksums.
+func Load(dir string, roots *x509.CertPool, now time.Time) (*Inhalt, error) {
+	env, err := ReadEnvelope(dir, EnvelopeFile)
 	if err != nil {
 		return nil, err
 	}
-	if err := checkFile(dir, in.System.Datei); err != nil {
+	in, err := Parse(env, roots, now)
+	if err != nil {
 		return nil, err
 	}
-	if err := checkFile(dir, in.Kernel); err != nil {
+	if err := CheckFile(dir, in.System.Datei); err != nil {
+		return nil, err
+	}
+	if err := CheckFile(dir, in.Kernel); err != nil {
 		return nil, err
 	}
 	return in, nil

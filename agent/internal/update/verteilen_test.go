@@ -28,6 +28,7 @@ type updaterTest struct {
 // newUpdater serves the files of a signed package (version 0.11.0) like the gateway.
 func newUpdater(t *testing.T, running string) *updaterTest {
 	t.Helper()
+	startFrist = 10 * time.Millisecond
 	ca := testca.New("Test")
 	src := writePackage(t, ca.ManifestSigner(x509.ExtKeyUsageCodeSigning), nil)
 	var env manifest.Envelope
@@ -139,7 +140,7 @@ func TestUpdaterWindow(t *testing.T) {
 		t.Fatal("außerhalb des Fensters geladen")
 	}
 	// Loaded (e.g. last night), the window closed before installing: ready, waits.
-	in, err := Parse(ut.env, ut.u.Roots, time.Now())
+	in, err := imageArt.Parse(ut.env, ut.u.Roots, time.Now())
 	must(t, err)
 	must(t, ut.u.fetch(ctx, ut.env, in))
 	ut.u.Check(ctx, ut.env)
@@ -254,10 +255,7 @@ func TestFortschrittMisstDateien(t *testing.T) {
 	defer func() { fortschrittTakt = alt }()
 	dir := t.TempDir()
 	u := &Updater{Dir: dir}
-	in := &Inhalt{
-		System: System{Datei: Datei{Datei: "system.zst", Groesse: 300}},
-		Kernel: Datei{Datei: "kernel.efi", Groesse: 100},
-	}
+	in := &Paket{Dateien: []Datei{{Datei: "system.zst", Groesse: 300}, {Datei: "kernel.efi", Groesse: 100}}}
 	// kernel finished, system half loaded
 	if err := os.WriteFile(filepath.Join(dir, "kernel.efi"), make([]byte, 100), 0o600); err != nil {
 		t.Fatal(err)

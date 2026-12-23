@@ -262,7 +262,10 @@ func (s *Server) static() http.Handler {
 		if strings.HasPrefix(clean, "/assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
-			w.Header().Set("Cache-Control", "no-cache")
+			// Never from the cache: after an agent update (or going back to the image) the
+			// files may be older than the cached ones, and „not modified“ would keep the page
+			// of the other version.
+			w.Header().Set("Cache-Control", "no-store")
 		}
 		if info, err := os.Stat(filepath.Join(s.WebDir, clean)); err != nil || info.IsDir() && clean != "/" {
 			if strings.HasPrefix(clean, "/api/") || strings.HasPrefix(clean, "/assets/") {

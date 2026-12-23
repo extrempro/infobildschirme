@@ -507,6 +507,23 @@ test.describe('Player-Oberfläche', () => {
     await expect(oben(page)).toHaveAttribute('data-folie', FOLIE.a);
   });
 
+  test('lädt nach einem Agent-Update die neue Oberfläche und meldet ihre Version', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    const vorher = z.status.agent;
+    await starten(page, um('10:00'));
+    await expect.poll(() => z.letzteMeldung).toMatchObject({ agent: vorher });
+    const geladen = page.waitForEvent('load');
+    z.status.agent = 'infobildschirme-agent/99.0.0';
+    await page.clock.runFor(2_500);
+    await geladen;
+    await expect
+      .poll(() => z.letzteMeldung)
+      .toMatchObject({ agent: 'infobildschirme-agent/99.0.0' });
+    await expect(oben(page)).toHaveAttribute('data-folie', FOLIE.a);
+  });
+
   test('hält den Sicherheitsrand ein und scrollt nicht', async ({ page }) => {
     await agent(page, ausrichtung, false);
     await starten(page, um('10:00'));

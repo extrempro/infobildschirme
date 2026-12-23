@@ -35,6 +35,11 @@ type Config struct {
 	LogoPath string
 	// Image identifies the OS image in the hello message.
 	Image string
+	// ImageVersion is the version of the agent in the image; it differs from the running one
+	// when an agent package runs (set by „infobildschirme-agent start“). Empty = the same.
+	ImageVersion string
+	// BasisFile holds the number of the interface the image offers to agent packages.
+	BasisFile string
 	// NightOnly loads large videos only between 1 and 5 o'clock (spec 6.5); off until
 	// the admin UI can request "sofort".
 	NightOnly bool
@@ -101,18 +106,20 @@ func Load(getenv func(string) string) (*Config, error) {
 		return def
 	}
 	c := &Config{
-		ServerURL:  get("SERVER_URL", ""),
-		DataDir:    get("DATA_DIR", "/var/lib/infobildschirme"),
-		DisplayDir: get("ANZEIGE_DIR", "/var/lib/infobildschirme-anzeige"),
-		RunDir:     get("RUN_DIR", "/run/infobildschirme"),
-		UpdateDir:  get("UPDATE_DIR", "/var/lib/infobildschirme-update"),
-		UpdateRoot: get("UPDATE_WURZEL", "/etc/infobildschirme/update-wurzel.pem"),
-		Listen:     get("LISTEN", "127.0.0.1:8173"),
-		WebDir:     get("WEB_DIR", "/usr/share/infobildschirme/player"),
-		LogoPath:   get("LOGO", "/etc/infobildschirme/logo.svg"),
-		Image:      get("IMAGE", "unbekannt"),
-		Actions:    control.Enabled{CECDevice: get("CEC_DEVICE", "")},
-		MDCPort:    get("MDC_PORT", ""),
+		ServerURL:    get("SERVER_URL", ""),
+		DataDir:      get("DATA_DIR", "/var/lib/infobildschirme"),
+		DisplayDir:   get("ANZEIGE_DIR", "/var/lib/infobildschirme-anzeige"),
+		RunDir:       get("RUN_DIR", "/run/infobildschirme"),
+		UpdateDir:    get("UPDATE_DIR", "/var/lib/infobildschirme-update"),
+		UpdateRoot:   get("UPDATE_WURZEL", "/etc/infobildschirme/update-wurzel.pem"),
+		Listen:       get("LISTEN", "127.0.0.1:8173"),
+		WebDir:       get("WEB_DIR", "/usr/share/infobildschirme/player"),
+		LogoPath:     get("LOGO", "/etc/infobildschirme/logo.svg"),
+		Image:        get("IMAGE", "unbekannt"),
+		ImageVersion: get("IMAGE_VERSION", ""),
+		BasisFile:    get("BASIS_DATEI", "/usr/lib/infobildschirme/basis"),
+		Actions:      control.Enabled{CECDevice: get("CEC_DEVICE", "")},
+		MDCPort:      get("MDC_PORT", ""),
 	}
 	// The programs behind these actions are fixed (package control); the settings only
 	// switch them on.

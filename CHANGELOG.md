@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Agent-Updates ohne Betriebssystem, Etappe 1 (Player):** Player können Agent und Oberfläche getrennt vom Image aktualisieren, ohne Neustart des Geräts und mit automatischem Zurücksetzen. Bauen und Freigeben in der Verwaltung folgt; bis dahin ändert sich im Betrieb nichts.
+
+### Betrieb
+
+- Das Update-Paket (Image) bauen und für die Player freigeben. Erst Player mit diesem Image können später reine Agent-Updates annehmen.
+
 ## [0.134.2] – 2026-12-23
 
 ### Neu

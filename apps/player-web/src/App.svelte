@@ -50,6 +50,8 @@
 
   let geladeneVersion: string | undefined;
   let neuLaden: number | undefined;
+  /** Agent this page came from; another one brings its own UI (agent update). */
+  let agent: string | undefined;
 
   const anzeige = $derived(anzeigeFuer(manifest, jetzt));
   const koppeln = $derived(status?.zustand === 'koppeln');
@@ -104,6 +106,11 @@
       return;
     }
     neuLaden = s.neu_laden;
+    if (agent !== undefined && s.agent !== agent) {
+      location.reload();
+      return;
+    }
+    agent = s.agent;
     if (s.manifest_version !== geladeneVersion) {
       try {
         const m = await manifestHolen();
@@ -134,7 +141,7 @@
   function melden() {
     bilderPruefen(document.querySelectorAll('video'));
     const g = gesundheitStand();
-    void lebenszeichen(zustand, stand, g)
+    void lebenszeichen(zustand, stand, g, agent)
       .then((ok) => {
         if (ok) quittieren(g);
       })

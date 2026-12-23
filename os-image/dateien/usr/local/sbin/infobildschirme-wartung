@@ -113,7 +113,7 @@ zustand() {
   echo
   echo "  Rechner:      $(uname -n)"
   echo "  Image:        $(wert "$ETC/image.env" INFOBILDSCHIRME_IMAGE)"
-  echo "  Agent:        $(infobildschirme-agent -version 2>/dev/null || echo unbekannt)"
+  echo "  Agent:        $(infobildschirme-agent version-aktiv 2>/dev/null || echo unbekannt)"
   echo "  Laufzeit:     $(laufzeit)"
   echo "  Temperatur:   $(temperatur)"
   echo "  Uhrzeit:      $(date '+%d.%m.%Y %H:%M:%S') ($(uhr_text))"

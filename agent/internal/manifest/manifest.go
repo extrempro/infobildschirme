@@ -83,6 +83,9 @@ type Content struct {
 	// Update is the signed envelope of the image update for this screen (spec 6.6), checked
 	// by package update against the root CA in the image; nil without.
 	Update *Envelope `json:"update"`
+	// AgentUpdate is the signed envelope of an agent package (agent and player UI without the
+	// operating system), checked by package agentpaket like Update; nil without.
+	AgentUpdate *Envelope `json:"agent_update"`
 }
 
 var eingangRe = regexp.MustCompile(`^[A-Za-z0-9 ]{1,20}$`)
@@ -174,6 +177,23 @@ func VerifySignature(env *Envelope, roots *x509.CertPool, now time.Time) error {
 		return errors.New("Version passt nicht zum Inhalt")
 	}
 	return nil
+}
+
+// Ausgestellt is the time at which all certificates of the envelope were already valid (the
+// latest „not before“). A package accepted once is checked against it at every start, so
+// neither an expired signing certificate nor a wrong clock stops the player.
+func (env *Envelope) Ausgestellt() (time.Time, error) {
+	certs, err := parseChain(env.Zertifikat)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var t time.Time
+	for _, c := range certs {
+		if c.NotBefore.After(t) {
+			t = c.NotBefore
+		}
+	}
+	return t, nil
 }
 
 // Verify checks the envelope against the root CA from the pairing (VerifySignature) and

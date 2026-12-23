@@ -1247,3 +1247,15 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Der Kreis** rückt je Sekunde weiter. Als laufende Animation ließ er rund 60-mal je Sekunde ein neues Bild ausgeben; damit häuften sich die abgelehnten Bilder deutlich.
 - **Start:** Der Agent wartet nicht mehr auf das Netz („offline zuerst“); der Kiosk hängt am Agent und wartete mit. Wer das Netz braucht (VPN-Anmeldung), dem reicht eine verbundene Schnittstelle, höchstens 30 Sekunden.
 - **Offen:** Die Ausgabe über die ältere Schnittstelle des Treibers (`WLR_DRM_NO_ATOMIC=1`) könnte die Ursache beheben. Sie wird erst auf einem Gerät erprobt.
+
+## 2026-12 – Agent-Updates ohne Betriebssystem, Etappe 1 (Player)
+
+- **Anlass:** Die meisten Änderungen betreffen nur Agent und Oberfläche, brauchten aber jedes Mal ein ganzes Image samt Neustart; im WLAN dauert der Download lange. Vor 1.0 (abgestimmt), weil in der Zeit des Rollouts die meisten Korrekturen anfallen.
+- **Ein Paket für Agent und Oberfläche**, weil beide zusammenpassen müssen. Image-Updates bleiben: Kernel, Dienste und Rechte kommen nur damit.
+- **Root nur aus dem Image:** Ein fehlerhaftes Paket kann den Weg für Image-Updates nicht beschädigen. Das Paket läuft nur mit dem Konto und der Härtung des Agents.
+- **Prüfen bei jedem Start, aber ohne Uhr:** Die Datenpartition ist beschreibbar und nicht auf jedem Gerät verschlüsselt. Beim Übernehmen muss das Signatur-Zertifikat gültig sein; danach zählt nur noch die Signatur, sonst fiele der Player nach Ablauf des Zertifikats (397 Tage) oder mit falscher Uhr auf das Image zurück.
+- **Entpackt nach `/run`** statt auf die Datenpartition: Was läuft, ist genau das eben Geprüfte. Kosten: einige MB Arbeitsspeicher.
+- **Oberfläche nie aus dem Zwischenspeicher** (`no-store` für `index.html`): Nach dem Zurücksetzen sind die Dateien älter als die gemerkten; „nicht geändert“ hätte die Seite der gescheiterten Version stehen lassen.
+- **Zwei Versionen:** Das Image-Update vergleicht mit der Version des Images, nicht mehr mit der des laufenden Agents. Sonst würde ein Player nach einem Agent-Update das Image derselben Version überspringen.
+- **Nicht gewählt:** `systemd-sysext` (legt sich schreibgeschützt über `/usr`, stört die nächtlichen apt-Updates), Debian-Paket per apt (keine Ringe, kein Zurücksetzen).
+- **Reihenfolge:** Ältere Oberflächen lehnen ein Manifest mit `agent_update` ganz ab. Etappe 2 darf das Feld nur Playern schicken, deren Image es kennt. Den Stand eines Agent-Updates meldet der Player bis dahin nur im Journal.
