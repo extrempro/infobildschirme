@@ -1248,7 +1248,7 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Start:** Der Agent wartet nicht mehr auf das Netz („offline zuerst“); der Kiosk hängt am Agent und wartete mit. Wer das Netz braucht (VPN-Anmeldung), dem reicht eine verbundene Schnittstelle, höchstens 30 Sekunden.
 - **Offen:** Die Ausgabe über die ältere Schnittstelle des Treibers (`WLR_DRM_NO_ATOMIC=1`) könnte die Ursache beheben. Sie wird erst auf einem Gerät erprobt.
 
-## 2026-12 – Agent-Updates ohne Betriebssystem, Etappe 1 (Player)
+## 0.135.0 – Agent-Updates ohne Betriebssystem, Etappe 1 (Player)
 
 - **Anlass:** Die meisten Änderungen betreffen nur Agent und Oberfläche, brauchten aber jedes Mal ein ganzes Image samt Neustart; im WLAN dauert der Download lange. Vor 1.0 (abgestimmt), weil in der Zeit des Rollouts die meisten Korrekturen anfallen.
 - **Ein Paket für Agent und Oberfläche**, weil beide zusammenpassen müssen. Image-Updates bleiben: Kernel, Dienste und Rechte kommen nur damit.

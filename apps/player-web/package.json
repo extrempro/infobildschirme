@@ -1,6 +1,6 @@
 {
   "name": "@infobildschirme/player-web",
-  "version": "0.134.2",
+  "version": "0.135.0",
   "private": true,
   "license": "MIT",
   "type": "module",
