@@ -270,6 +270,28 @@ func TestReconnectsAfterDrop(t *testing.T) {
 	}
 }
 
+// After a long outage the player is back soon: with the default limit the pause stays at 30 s
+// plus jitter, however many attempts failed before.
+func TestPauseIsLimited(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var waits []int
+	c := &Client{
+		URL: "wss://127.0.0.1:1/v1/verbinden", TLS: &tls.Config{MinVersion: tls.VersionTLS13},
+		MinBackoff: time.Hour, // far beyond the limit
+		Log: func(_ string, args ...any) {
+			waits = append(waits, args[1].(int))
+			cancel()
+		},
+	}
+	if err := c.Run(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Run endete mit %v", err)
+	}
+	if len(waits) != 1 || waits[0] < 30 || waits[0] > 45 {
+		t.Fatalf("Wartezeit %v s, erwartet 30 bis 45", waits)
+	}
+}
+
 func TestReportsUntrustedGateway(t *testing.T) {
 	ca := testca.New("Test")
 	g := newGateway(t, ca)

@@ -104,8 +104,13 @@ type Client struct {
 	UpdateTakt time.Duration
 	ReadIdle   time.Duration // 90 s without any frame: reconnect
 	MinBackoff time.Duration // 1 s
-	MaxBackoff time.Duration // 5 min
+	MaxBackoff time.Duration // 30 s, see maxPause
 }
+
+// maxPause limits the wait between two attempts. The agent does not notice when the network
+// is back, so this is about how long a player stays offline for nothing (0.135.1: before,
+// 5 min).
+const maxPause = 30 * time.Second
 
 type incoming struct {
 	V       int    `json:"v"`
@@ -146,8 +151,8 @@ func Geplant(err error) bool {
 
 // Run connects and reconnects until the context ends or the device is locked.
 func (c *Client) Run(ctx context.Context) error {
-	minB, maxB := orDefault(c.MinBackoff, time.Second), orDefault(c.MaxBackoff, 5*time.Minute)
-	pause := minB
+	minB, maxB := orDefault(c.MinBackoff, time.Second), orDefault(c.MaxBackoff, maxPause)
+	pause := min(minB, maxB)
 	for {
 		start := time.Now()
 		err := c.session(ctx)
@@ -166,12 +171,12 @@ func (c *Client) Run(ctx context.Context) error {
 		if c.OnError != nil {
 			c.OnError(err)
 		}
-		c.Log("Gateway: %v", err)
 		// A session that lasted a while starts again with the short pause.
 		if time.Since(start) > time.Minute {
 			pause = minB
 		}
 		wait := pause + jitter(pause/2)
+		c.Log("Gateway: %v – nächster Versuch in %d s", err, int(wait.Round(time.Second).Seconds()))
 		select {
 		case <-ctx.Done():
 			return ctx.Err()

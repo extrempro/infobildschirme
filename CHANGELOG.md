@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.135.1] – 2026-12-23
+
+### Geändert
+
+- **Schneller wieder verbunden:** Nach einem Netzausfall wartet der Player zwischen zwei Verbindungsversuchen höchstens 45 Sekunden. Bisher konnten es bis zu 7,5 Minuten sein, obwohl das Netz längst wieder da war. Im Log steht jetzt, wann der nächste Versuch kommt.
+
+### Betrieb
+
+- Die Änderung steckt im Agent: Server aktualisieren, dann das Update-Paket (Image) bauen und freigeben, **zuerst nur für Ring 0**.
+
 ## [0.135.0] – 2026-12-23
 
 ### Neu

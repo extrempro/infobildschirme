@@ -1259,3 +1259,10 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Zwei Versionen:** Das Image-Update vergleicht mit der Version des Images, nicht mehr mit der des laufenden Agents. Sonst würde ein Player nach einem Agent-Update das Image derselben Version überspringen.
 - **Nicht gewählt:** `systemd-sysext` (legt sich schreibgeschützt über `/usr`, stört die nächtlichen apt-Updates), Debian-Paket per apt (keine Ringe, kein Zurücksetzen).
 - **Reihenfolge:** Ältere Oberflächen lehnen ein Manifest mit `agent_update` ganz ab. Etappe 2 darf das Feld nur Playern schicken, deren Image es kennt. Den Stand eines Agent-Updates meldet der Player bis dahin nur im Journal.
+
+## 0.135.1 – Schneller wieder verbunden
+
+- **Anlass:** Nach WLAN-Ausfällen stand das VPN wieder, der Player blieb aber noch mehrere Minuten offline: Die Pause zwischen zwei Versuchen verdoppelte sich bis auf 5 Minuten (mit Zufall 7,5), und der Agent merkt nicht, dass das Netz zurück ist.
+- **Pause höchstens 30 Sekunden**, dazu bis zu 50 % Zufall (abgestimmt). Der Zufall bleibt, damit nach einem Neustart des Servers nicht alle Player gleichzeitig kommen; ein Versuch alle 30 bis 45 Sekunden belastet das Gateway kaum.
+- **Nicht geändert:** 90 Sekunden bis zum Abbruch einer stillen Verbindung. Kürzer würde im schwachen WLAN mehr Abbrüche auslösen.
+- **Nicht gewählt:** auf das Betriebssystem hören (Netz wieder da). Das WLAN steht oft schon, bevor das VPN den Server erreicht; die kurze Pause deckt beides ab.
