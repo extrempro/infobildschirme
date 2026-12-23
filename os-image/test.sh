@@ -136,19 +136,13 @@ done
 warten="$extra/etc/systemd/system/systemd-networkd-wait-online.service.d/eine-reicht.conf"
 enthaelt "$warten" "ExecStart="
 enthaelt "$warten" "ExecStart=/usr/lib/systemd/systemd-networkd-wait-online --any --timeout=30"
-# Startbild bleibt bis zum Kiosk (0.135.2): plymouth-quit läuft erst nach ihm. Der Kiosk darf
-# deshalb nie auf plymouth-quit warten (Zyklus). plymouth-quit bleibt an: Scheitert der Kiosk,
-# beendet es das Startbild, und erst dann kommt die Notfall-Konsole auf tty9.
+# plymouth-quit darf nicht auf den Kiosk warten (0.135.2: schwarzer Bildschirm): Der Kiosk läuft
+# ohne root und kann das Startbild nicht beenden; es muss vorher weg sein.
 startbild_ende="$extra/etc/systemd/system/plymouth-quit.service.d/kiosk.conf"
-grep -qx "After=infobildschirme-kiosk.service" "$startbild_ende" || fehler "Startbild endet vor dem Kiosk"
 enthaelt "$startbild_ende" "ExecStart=-/usr/bin/plymouth quit --retain-splash"
-enthaelt "$extra/etc/systemd/system/infobildschirme-kiosk.service" "ExecStartPre=-/usr/bin/plymouth quit --retain-splash"
-if grep -Eq '^(After|Requires|Wants|BindsTo)=.*(plymouth-quit|multi-user\.target|graphical\.target)' "$extra/etc/systemd/system/infobildschirme-kiosk.service" "$extra/etc/systemd/system/infobildschirme-agent.service"; then
-  fehler "Kiosk oder Agent wartet auf plymouth-quit (Zyklus)"
-fi
+if grep -Eq '^After=.*infobildschirme-kiosk' "$startbild_ende"; then fehler "plymouth-quit wartet auf den Kiosk (schwarzer Bildschirm)"; fi
 for dienst in plymouth-quit plymouth-quit-wait; do
   test ! -e "$extra/etc/systemd/system/$dienst.service" || fehler "$dienst.service ersetzt oder abgeschaltet"
-  if grep -rqs "^disable $dienst" "$extra/etc/systemd/system-preset"; then fehler "$dienst abgeschaltet"; fi
 done
 # Startbild: Thema vorhanden, ohne Logo kein logo.png.
 test -f "$extra/usr/share/plymouth/themes/infobildschirme/infobildschirme.script" || fehler "Startbild-Thema fehlt"

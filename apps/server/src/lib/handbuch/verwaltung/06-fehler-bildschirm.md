@@ -11,7 +11,7 @@ Der Reihe nach:
 - **Display im Standby, obwohl es an sein soll** – in der Diagnose „Display prüfen“, dann „Display an“. Vor Ort geht dasselbe in der [Notfall-Konsole](thema:bildschirme.notfall-konsole) unter `D`. Lässt sich ein Samsung-Display über RS232 aus-, aber nicht wieder einschalten, die Standby-Einstellung am Display prüfen.
 - **Kein Signal** – Flotte zeigt „Display aus oder nicht angeschlossen“: Strom, Kabel und Eingang des Displays prüfen. Erst wenn das Display wieder da ist, kommt das Bild (bis zu etwa 4 Minuten).
 - **„Bild schwarz“** in der Flotte – der Player prüft alle 10 Minuten ein Bildschirmfoto. Seite neu laden, sonst Player neu starten.
-- **Kurz schwarz beim Start** – normal: Zwischen Startbild und erster Folie lädt die Anzeige einige Sekunden. Dauert es viel länger, den Player aktualisieren (vor 0.135.2 endete das Startbild zu früh).
+- **Kurz schwarz beim Start** – normal: Zwischen Startbild und erster Folie lädt die Anzeige einige Sekunden. Bleibt er schwarz und läuft Version 0.135.2, den Player auf 0.135.3 aktualisieren: Diese Version zeigt nach dem Start kein Bild.
 - Gar nichts, auch kein Startbild: Strom oder Hardware des Players.
 
 ## Logo, Uhr und Datum (Rückfall)
