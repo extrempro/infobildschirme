@@ -146,6 +146,7 @@ describe('Update jetzt einspielen', () => {
     expect(await voll((c) => updateJetztSenden(c, id, it_, null))).toEqual({
       version: '0.41.0',
       name: 'Foyer',
+      paket: 'image',
     });
     const b = await db.owner.query<{ art: string }>(
       'SELECT art FROM befehle WHERE bildschirm_id = $1',
@@ -187,6 +188,7 @@ describe('Update jetzt einspielen', () => {
     expect(await voll((c) => updateErneutSenden(c, id, it_, null))).toEqual({
       version: '0.123.0',
       name: 'Foyer',
+      paket: 'image',
     });
     const b = await db.owner.query<{ art: string }>(
       'SELECT art FROM befehle WHERE bildschirm_id = $1 ORDER BY erstellt_am',

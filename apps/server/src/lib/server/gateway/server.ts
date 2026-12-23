@@ -406,8 +406,16 @@ export async function startGateway(opts: GatewayOptions): Promise<Gateway> {
           }
         } else if (n.typ === 'update_stand') {
           const r = await opts.pool.query(
-            'SELECT gateway_update_stand($1, $2, $3, $4, $5, $6) AS ok',
-            [playerId, n.version, n.zustand, n.meldung ?? null, n.bytes ?? null, n.gesamt ?? null],
+            'SELECT gateway_update_stand($1, $2, $3, $4, $5, $6, $7) AS ok',
+            [
+              playerId,
+              n.version,
+              n.zustand,
+              n.meldung ?? null,
+              n.bytes ?? null,
+              n.gesamt ?? null,
+              n.art,
+            ],
           );
           if (!r.rows[0]?.ok) ws.close(SCHLIESSEN.gesperrt, 'Gesperrt');
         } else {

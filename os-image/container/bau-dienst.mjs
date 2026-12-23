@@ -66,6 +66,7 @@ async function bauen(a) {
   const args = [a.version];
   if (a.update) args.push('--update');
   if (a.installer) args.push('--installer');
+  if (a.agent) args.push('--agent');
   let puffer = [];
   let abgebrochen = false;
   let prozess = null;
@@ -134,6 +135,7 @@ async function bauen(a) {
   await schicken();
   const behalten = [];
   if (a.update) behalten.push(`infobildschirme-update_${a.version}.tar`);
+  if (a.agent) behalten.push(`infobildschirme-agent_${a.version}.tar`);
   if (a.installer) behalten.push(`infobildschirme-installer_${a.version}.raw`);
   await aufraeumen(a.version, status === 0 ? behalten : []);
   await senden(`auftrag/${a.id}/fertig`, {
@@ -163,7 +165,7 @@ for (;;) {
     const a = await senden('auftrag');
     if (a) {
       console.log(
-        `Auftrag ${a.id}: ${a.version}${a.update ? ' Update' : ''}${a.installer ? ' Stick' : ''}`,
+        `Auftrag ${a.id}: ${a.version}${a.update ? ' Update' : ''}${a.installer ? ' Stick' : ''}${a.agent ? ' Agent-Paket' : ''}`,
       );
       await bauen(a);
       continue;

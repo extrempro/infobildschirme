@@ -4,6 +4,20 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Agent-Pakete in der Verwaltung:** Unter Verwaltung › Updates baust du jetzt auch reine Agent-Pakete (Agent und Anzeige), lädst sie hoch und gibst sie in Ringen frei. Der Player startet dafür nicht neu. Die Seite zeigt Image und Agent je Bildschirm getrennt, mit „Jetzt einspielen“ und „Erneut versuchen“.
+
+### Geändert
+
+- **Updates:** Der Stand eines Images richtet sich nach dem Image, das der Player meldet, nicht mehr nach der Version seines Agents.
+
+### Betrieb
+
+- Zuerst Server **und Bau-Dienst** aktualisieren (Migration 0074 läuft von selbst). Erst danach Pakete für die Player freigeben.
+- Agent-Pakete gehen nur an Player mit Image ab 0.135.0. Das erste **nur für Ring 0** freigeben: Bis der neue Agent läuft, steht dort „Noch keine Meldung vom Gerät“.
+- Ohne Bau-Dienst: `os-image/build-im-container.sh <Version> --agent`.
+
 ## [0.135.1] – 2026-12-23
 
 ### Geändert

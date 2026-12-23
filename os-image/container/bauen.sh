@@ -4,10 +4,14 @@
 set -eu
 version="dev"
 frisch=0
+agent=0
+image=0
 weiter=""
 for arg in "$@"; do
   case "$arg" in
     --frisch) frisch=1; continue ;;
+    --agent) agent=1 ;;
+    --installer | --update) image=1 ;;
     -*) ;;
     *) version="$arg" ;;
   esac
@@ -22,7 +26,9 @@ set -- $weiter
 # veralten aber, vor allem der Kernel (kommt nur mit Images): Nach höchstens sieben Tagen
 # oder mit --frisch wird er neu aufgebaut.
 stand=/cache/mkosi/.angelegt
-if [ "$frisch" = 1 ] || [ ! -f "$stand" ] || [ -n "$(find "$stand" -mtime +6 2> /dev/null)" ]; then
+if [ "$agent" = 1 ] && [ "$image" = 0 ]; then
+  echo "Nur Agent-Paket: ohne Image und Paket-Zwischenspeicher."
+elif [ "$frisch" = 1 ] || [ ! -f "$stand" ] || [ -n "$(find "$stand" -mtime +6 2> /dev/null)" ]; then
   # Mit dem Zwischenspeicher auch die heruntergeladenen Pakete leeren, sonst sammeln sich
   # alte Paketstände ohne Ende an.
   rm -rf /cache/mkosi /cache/pakete
@@ -78,8 +84,9 @@ for art in player installer; do
   fi
   echo "Fertig: os-image/ausgabe/$datei"
 done
-paket="infobildschirme-update_${version}"
-if [ -d "os-image/$paket" ]; then
+for art in update agent; do
+  paket="infobildschirme-${art}_${version}"
+  [ -d "os-image/$paket" ] || continue
   rm -rf "/ausgabe/$paket"
   cp -r "os-image/$paket" /ausgabe/
   if [ -n "${HOST_UID:-}" ]; then
@@ -90,4 +97,4 @@ if [ -d "os-image/$paket" ]; then
     chown "${HOST_UID}:${HOST_GID:-$HOST_UID}" "/ausgabe/$paket.tar"
   fi
   echo "Fertig: os-image/ausgabe/$paket.tar – in der Verwaltung unter Updates hochladen"
-fi
+done

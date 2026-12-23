@@ -9,6 +9,18 @@ import {
 
 const jetzt = new Date('2026-12-10T12:00:00Z');
 const vor = (stunden: number) => new Date(jetzt.getTime() - stunden * 3_600_000);
+const ohneAgent: BildschirmStand['agent'] = {
+  player_version: null,
+  ziel: null,
+  bytes: null,
+  gesamt: null,
+  seit: null,
+  jetzt: null,
+  erneut: null,
+  update_version: null,
+  zustand: null,
+  meldung: null,
+};
 const b = (kuerzel: string, ring: 0 | 1 | 2, zustand: string | null): BildschirmStand => ({
   id: kuerzel,
   kuerzel,
@@ -24,6 +36,7 @@ const b = (kuerzel: string, ring: 0 | 1 | 2, zustand: string | null): Bildschirm
   update_version: zustand ? '0.13.0' : null,
   zustand,
   meldung: null,
+  agent: ohneAgent,
 });
 
 describe('Warnung vor der Freigabe', () => {

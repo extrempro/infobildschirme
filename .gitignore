@@ -27,4 +27,6 @@ os-image/mkosi.builddir/
 os-image/lokal/
 os-image/ausgabe/
 os-image/infobildschirme-update_*/
+os-image/infobildschirme-agent_*/
+os-image/infobildschirme-agent_*.tar
 e2e/.bau-ausgabe/

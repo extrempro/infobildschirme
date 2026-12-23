@@ -96,7 +96,9 @@ type Client struct {
 	// UpdateStand returns the state of the image update (message update_stand, spec 6.6)
 	// or nil; sent after connecting and with a heartbeat when it changed. Optional.
 	UpdateStand func() any
-	Log         func(format string, args ...any)
+	// AgentStand is the same for the agent package; sent with „art“: „agent“. Optional.
+	AgentStand func() any
+	Log        func(format string, args ...any)
 
 	Heartbeat time.Duration // 30 s
 	// UpdateTakt is how often a changed update state (e.g. download progress) goes out
@@ -208,7 +210,7 @@ func (c *Client) session(ctx context.Context) error {
 	if err := c.send(conn, hallo); err != nil {
 		return err
 	}
-	var last string
+	var last gemeldet
 	if err := c.heartbeat(conn, &last); err != nil {
 		return err
 	}
@@ -280,8 +282,11 @@ func (c *Client) session(ctx context.Context) error {
 	}
 }
 
+// gemeldet are the update states sent last on this connection.
+type gemeldet struct{ image, agent string }
+
 // heartbeat sends the measurements and, when it changed since `last`, the update state.
-func (c *Client) heartbeat(conn *ws.Conn, last *string) error {
+func (c *Client) heartbeat(conn *ws.Conn, last *gemeldet) error {
 	if err := c.send(conn, map[string]any{"v": 1, "typ": "heartbeat", "messwerte": c.Metrics()}); err != nil {
 		return err
 	}
@@ -290,11 +295,19 @@ func (c *Client) heartbeat(conn *ws.Conn, last *string) error {
 
 // updateStand sends the update state when it changed since `last` (between heartbeats too,
 // so the admin UI follows a download almost live).
-func (c *Client) updateStand(conn *ws.Conn, last *string) error {
-	if c.UpdateStand == nil {
+func (c *Client) updateStand(conn *ws.Conn, last *gemeldet) error {
+	if err := c.standSenden(conn, "", c.UpdateStand, &last.image); err != nil {
+		return err
+	}
+	return c.standSenden(conn, "agent", c.AgentStand, &last.agent)
+}
+
+// standSenden sends one update state; art "" is the image (the field came with 0.136.0).
+func (c *Client) standSenden(conn *ws.Conn, art string, stand func() any, last *string) error {
+	if stand == nil {
 		return nil
 	}
-	st := c.UpdateStand()
+	st := stand()
 	if st == nil {
 		return nil
 	}
@@ -307,6 +320,9 @@ func (c *Client) updateStand(conn *ws.Conn, last *string) error {
 		return err
 	}
 	msg["v"], msg["typ"] = 1, "update_stand"
+	if art != "" {
+		msg["art"] = art
+	}
 	if err := c.send(conn, msg); err != nil {
 		return err
 	}

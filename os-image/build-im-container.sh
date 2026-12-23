@@ -1,6 +1,6 @@
 #!/bin/sh
 # Baut das Player-Image in einem Docker-Container – ohne Debian-Rechner (siehe README.md).
-# Aufruf aus dem Repository: os-image/build-im-container.sh [Version] [--installer] [--update] [--frisch]
+# Aufruf aus dem Repository: os-image/build-im-container.sh [Version] [--installer] [--update] [--agent] [--frisch]
 # --frisch: Zwischenspeicher verwerfen und alle Pakete neu laden (sonst spätestens nach 7 Tagen).
 # Voraussetzung: Docker (unter Windows: Docker Desktop mit WSL2, Aufruf aus WSL oder Git Bash).
 set -eu

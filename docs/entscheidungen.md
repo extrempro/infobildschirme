@@ -1260,6 +1260,16 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Nicht gewählt:** `systemd-sysext` (legt sich schreibgeschützt über `/usr`, stört die nächtlichen apt-Updates), Debian-Paket per apt (keine Ringe, kein Zurücksetzen).
 - **Reihenfolge:** Ältere Oberflächen lehnen ein Manifest mit `agent_update` ganz ab. Etappe 2 darf das Feld nur Playern schicken, deren Image es kennt. Den Stand eines Agent-Updates meldet der Player bis dahin nur im Journal.
 
+## Agent-Updates ohne Betriebssystem, Etappe 2 (Verwaltung)
+
+- **Dieselben Ringe, eigene Freigabe:** Ein Bildschirm hat nur einen Ring. Image und Agent-Paket derselben Version stehen als zwei Zeilen unter „Versionen“ und werden getrennt freigegeben.
+- **Nur an passende Player:** Das Manifest nennt ein Agent-Paket erst, wenn das Gerät ein Image ab 0.135.0 meldet, weil ältere Oberflächen das ganze Manifest ablehnen. Meldet ein Gerät ein anderes Image (Update, Gerätetausch), baut der Worker die Manifeste neu.
+- **Das Image geht vor:** Ist für den Ring ein Image mit gleich neuem oder neuerem Agent freigegeben, bekommt der Player kein Agent-Paket. Sonst lüde er beides, und der Agent startete zweimal neu.
+- **Version des Images statt des Agents:** Verteilung, Anzeige und Löschen von Images richten sich nach dem gemeldeten Image. Der Agent kann neuer sein; bisher galten beide als gleich.
+- **Der Server prüft das Archiv wie der Player** (Namen, keine Verweise, Größe), bevor er signiert: Ein Paket, das jeder Player ablehnt, soll nicht erst in Ring 0 auffallen.
+- **Agent 0.135.x meldet Agent-Updates noch nicht.** Bis ein neuerer Agent läuft, zeigt die Verwaltung „Wartet – Noch keine Meldung vom Gerät“ und erkennt den Erfolg an der gemeldeten Version. Ein Fehlschlag beim allerersten Paket ist deshalb nur im Journal des Geräts zu sehen.
+- **Agent-Paket allein ohne mkosi:** `build.sh --agent` baut nur Agent und Oberfläche, das dauert wenige Minuten statt 10 bis 20. Das Paket enthält nichts aus `lokal/`, also keine Schlüssel.
+
 ## 0.135.1 – Schneller wieder verbunden
 
 - **Anlass:** Nach WLAN-Ausfällen stand das VPN wieder, der Player blieb aber noch mehrere Minuten offline: Die Pause zwischen zwei Versuchen verdoppelte sich bis auf 5 Minuten (mit Zufall 7,5), und der Agent merkt nicht, dass das Netz zurück ist.

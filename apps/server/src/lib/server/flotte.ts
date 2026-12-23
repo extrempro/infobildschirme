@@ -7,7 +7,7 @@ import type { GeraetStand } from '#lib/geraet.ts';
 import type { PoolClient } from 'pg';
 import { bildschirmStatus, STATUS_TEXT, type Status } from './bildschirm-status.ts';
 import { kuerzel } from './bildschirme.ts';
-import { agentVersion } from './update/seite.ts';
+import { agentStand, agentVersion, systemVersion } from './update/stand.ts';
 import { BEFEHL_TEXT as BEFEHLE_TEXT } from '../befehle.ts';
 
 /** Hint when the device certificate expires this soon (renewal starts 30 days before). */
@@ -30,6 +30,10 @@ export interface FlotteRoh {
   zertifikat_gueltig_bis: Date | null;
   update_version: string | null;
   update_zustand: string | null;
+  /** Reported image („debian-13-0.135.0“) and state of the agent package (0.136.0). */
+  image?: string | null;
+  agent_update_version?: string | null;
+  agent_update_zustand?: string | null;
   manifest_version: string | null;
   gesperrt: boolean;
   /** Reachability over 7 days (seconds observed and without heartbeat); null without device. */
@@ -382,6 +386,24 @@ export const SYNC_TEXT: Record<Sync, string> = {
 };
 
 /** One row of the fleet with status and all hints (status never only by colour). */
+/** What the device reported about its agent package, corrected by the running version. */
+function agentAus(r: FlotteRoh) {
+  return agentStand(
+    {
+      update_version: r.agent_update_version ?? null,
+      zustand: r.agent_update_zustand ?? null,
+      meldung: null,
+      bytes: null,
+      gesamt: null,
+      seit: null,
+    },
+    r.aktiv,
+    agentVersion(r.version),
+    systemVersion(r.image ?? null, r.version),
+    null,
+  );
+}
+
 export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
   const s = bildschirmStatus(
     { letzterHeartbeat: r.letzter_heartbeat, messwerte: r.messwerte, gesperrt: r.gesperrt },
@@ -400,6 +422,13 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
   }
   if (r.update_zustand === 'zurueckgesetzt' && r.update_version) {
     hinweise.push(`Update ${r.update_version} zurückgesetzt`);
+  }
+  const agent = agentAus(r);
+  if (agent.zustand === 'fehler') {
+    hinweise.push(`Agent-Update ${agent.update_version} fehlgeschlagen`);
+  }
+  if (agent.zustand === 'zurueckgesetzt') {
+    hinweise.push(`Agent-Update ${agent.update_version} zurückgesetzt`);
   }
   if (
     r.zertifikat_gueltig_bis &&
@@ -473,7 +502,13 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
     bereichId: r.bereich_id,
     aktiv: r.aktiv,
     display,
-    updateJetzt: updateJetzt(r.aktiv, agentVersion(r.version), r.update_version, r.update_zustand),
+    updateJetzt:
+      updateJetzt(
+        r.aktiv,
+        systemVersion(r.image ?? null, r.version),
+        r.update_version,
+        r.update_zustand,
+      ) ?? agent.jetzt,
     kuerzel: kuerzel(r.nummer),
     name: r.name,
     gruppe: r.gruppe,
@@ -513,8 +548,9 @@ export function flotteZeile(r: FlotteRoh, now = Date.now()): FlotteZeile {
 
 const SELECT_FLOTTE = `
   SELECT b.id, b.gruppe_id, b.bereich_id, (p.id IS NOT NULL) AS aktiv, b.nummer, b.name, g.name AS gruppe, s.name AS standort, br.name AS bereich,
-         b.letzter_heartbeat, b.messwerte, b.update_ring, b.display_eingang, p.version, p.geraet, p.zertifikat_gueltig_bis,
-         us.version AS update_version, us.zustand AS update_zustand, m.version AS manifest_version,
+         b.letzter_heartbeat, b.messwerte, b.update_ring, b.display_eingang, p.version, p.image, p.geraet, p.zertifikat_gueltig_bis,
+         us.version AS update_version, us.zustand AS update_zustand,
+         ua.version AS agent_update_version, ua.zustand AS agent_update_zustand, m.version AS manifest_version,
          (p.id IS NULL AND EXISTS (SELECT 1 FROM player x WHERE x.bildschirm_id = b.id AND x.gesperrt_am IS NOT NULL)) AS gesperrt,
          v.gesamt_s, v.ausfall_s, m.erstellt_am AS manifest_seit
     FROM bildschirme b
@@ -522,7 +558,8 @@ const SELECT_FLOTTE = `
     JOIN bereiche br ON br.id = b.bereich_id
     LEFT JOIN gruppen g ON g.id = b.gruppe_id
     LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
-    LEFT JOIN player_update_stand us ON us.player_id = p.id
+    LEFT JOIN player_update_stand us ON us.player_id = p.id AND us.art = 'image'
+    LEFT JOIN player_update_stand ua ON ua.player_id = p.id AND ua.art = 'agent'
     LEFT JOIN manifeste m ON m.bildschirm_id = b.id
     -- Reachability over 7 days (since pairing at most): gaps between samples longer than
     -- 12 minutes, before the first and after the last sample (as verfuegbarkeit() in verlauf.ts).
@@ -890,6 +927,9 @@ export interface DiagnoseKopf {
   zeile: FlotteZeile;
   updateVersion: string | null;
   updateZustand: string | null;
+  /** The same for the agent package (0.136.0); null = none reported. */
+  agentUpdateVersion: string | null;
+  agentUpdateZustand: string | null;
   manifestVersion: string | null;
   playerManifest: string | null;
   netz: NetzStand;
@@ -909,6 +949,8 @@ export async function diagnoseKopf(
     zeile: flotteZeile(r, now),
     updateVersion: r.update_version,
     updateZustand: r.update_zustand,
+    agentUpdateVersion: agentAus(r).update_version,
+    agentUpdateZustand: agentAus(r).zustand,
     manifestVersion: r.manifest_version,
     playerManifest: typeof pm === 'string' && pm ? pm : null,
     netz: netzAus(r.messwerte),

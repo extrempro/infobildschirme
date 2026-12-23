@@ -317,9 +317,15 @@ cli freigeben 0.12.1 zurueck                           # Freigabe zurückziehen
 
 Der Player lädt und spielt nachts zwischen 1 und 3 Uhr ein (vor dem nächtlichen Neustart). Für das Staging-Gerät in `lokal/etc/infobildschirme/agent.env` `INFOBILDSCHIRME_UPDATE_SOFORT=1` setzen: dann sofort. Es geht auch einzeln aus der Verwaltung: Diagnose › Wiedergabe › „Update … jetzt einspielen“ oder Flotte › Sammelaktion „Update jetzt einspielen“. Die Verwaltung bzw. `cli stand` zeigt je Bildschirm `wartet`, `laedt`, `bereit`, `einspielen`, `aktuell`, `fehler` (mit Meldung) oder `zurueckgesetzt`. Eine Version, die fehlschlug oder zurückgesetzt wurde, versucht der Player nicht noch einmal – Fehler beheben und eine neue Version bauen.
 
-### Agent-Update ohne Image (Etappe 1)
+### Agent-Update ohne Image
 
-Der Player kann Agent und Oberfläche getrennt vom Betriebssystem aktualisieren (Spec 6.6). Bau und Freigabe in der Verwaltung folgen mit Etappe 2; bis dahin läuft immer der Agent des Images.
+Der Player kann Agent und Oberfläche getrennt vom Betriebssystem aktualisieren (Spec 6.6), ab Image 0.135.0. Bauen über die Verwaltung („Image bauen“, Agent-Paket) oder selbst:
+
+```sh
+os-image/build-im-container.sh <Version> --agent   # nur das Agent-Paket, ohne Image
+```
+
+Ergebnis: `os-image/ausgabe/infobildschirme-agent_<Version>.tar`, unter **Verwaltung › Updates** hochladen und freigeben wie ein Image. Im Worker-Container geht es ebenso: `cli hochladen /updates/infobildschirme-agent_<Version>`, dann `cli freigeben <Version> 0 agent`. Das Paket enthält nichts aus `lokal/`. Neue Debian-Pakete, Dienste, Rechte und der Kernel kommen weiter nur mit einem Image.
 
 - **`dateien/usr/lib/infobildschirme/basis`** ist die Schnittstelle zwischen Image und Agent. Erhöhe die Zahl um 1, wenn der Agent etwas Neues vom Image braucht (Dienst, polkit-Regel, Programm, Datei).
 - Laufende Version: `infobildschirme-agent version-aktiv`; Version im Image: `infobildschirme-agent -version`.

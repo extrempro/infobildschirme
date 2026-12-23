@@ -21,13 +21,14 @@ export const MAX_SECURE_BOOT = 16 * 1024;
 export const MAX_SYSTEM = 8 * 1024 ** 3;
 const MAX_KERNEL = 512 * 1024 ** 2;
 
-const sha = z.string().regex(/^[0-9a-f]{64}$/);
-const groesse = (max: number) => z.number().int().positive().max(max);
+export const sha = z.string().regex(/^[0-9a-f]{64}$/);
+export const groesse = (max: number) => z.number().int().positive().max(max);
+/** Part of the partition name on the player: same rule as os-image/build.sh. */
+export const versionSchema = z.string().regex(/^[A-Za-z0-9._][A-Za-z0-9._-]{0,12}$/);
 
 export const updateInhaltSchema = z.strictObject({
   art: z.literal('infobildschirme-update'),
-  // Part of the partition name on the player: same rule as os-image/build.sh.
-  version: z.string().regex(/^[A-Za-z0-9._][A-Za-z0-9._-]{0,12}$/),
+  version: versionSchema,
   system: z.strictObject({
     datei: z.literal(SYSTEM_DATEI),
     sha256: sha,
@@ -70,14 +71,16 @@ class Zaehler extends Writable {
   }
 }
 
-async function datei(ordner: string, name: string): Promise<string> {
+/** Path of a regular file in the package folder. */
+export async function datei(ordner: string, name: string): Promise<string> {
   const pfad = join(ordner, name);
   const st = await lstat(pfad).catch(() => null);
   if (!st?.isFile()) throw new PaketFehler(`${name} fehlt oder ist keine Datei`);
   return pfad;
 }
 
-async function pruefen(
+/** Checks size and checksum of what comes out of `quelle` after the given steps. */
+export async function pruefen(
   quelle: NodeJS.ReadableStream,
   stufen: Transform[],
   name: string,
@@ -93,13 +96,8 @@ async function pruefen(
   }
 }
 
-/**
- * Reads inhalt.json from a package folder and checks both files, the system image also
- * unpacked. Returns the content and the text to sign (canonical JSON).
- */
-export async function paketPruefen(
-  ordner: string,
-): Promise<{ inhalt: UpdateInhalt; text: string }> {
+/** Reads inhalt.json from a package folder; the schema decides what is allowed. */
+export async function inhaltLesen<T>(ordner: string, schema: z.ZodType<T>): Promise<T> {
   const roh = await readFile(await datei(ordner, 'inhalt.json'), 'utf8');
   let json: unknown;
   try {
@@ -107,12 +105,22 @@ export async function paketPruefen(
   } catch {
     throw new PaketFehler('inhalt.json ist kein JSON');
   }
-  const p = updateInhaltSchema.safeParse(json);
+  const p = schema.safeParse(json);
   if (!p.success) {
     const feld = p.error.issues[0]?.path.join('.') || 'inhalt.json';
     throw new PaketFehler(`inhalt.json: ${feld} ist ungültig`);
   }
-  const inhalt = p.data;
+  return p.data;
+}
+
+/**
+ * Reads inhalt.json from a package folder and checks both files, the system image also
+ * unpacked. Returns the content and the text to sign (canonical JSON).
+ */
+export async function paketPruefen(
+  ordner: string,
+): Promise<{ inhalt: UpdateInhalt; text: string }> {
+  const inhalt = await inhaltLesen(ordner, updateInhaltSchema);
   const system = await datei(ordner, SYSTEM_DATEI);
   await pruefen(createReadStream(system), [], SYSTEM_DATEI, inhalt.system);
   try {

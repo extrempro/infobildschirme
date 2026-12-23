@@ -18,6 +18,7 @@
   import {
     fortschrittText,
     groesseText,
+    istAgentPaket,
     prozent,
     rate,
     schritte,
@@ -55,15 +56,21 @@
 
   // Release dialog: effect and warning follow the chosen ring.
   let freigabeWahl = $state<Record<string, string>>({});
-  const wahlVon = (u: { version: string; ring: number | null }) =>
-    freigabeWahl[u.version] ?? (u.ring === null ? 'zurueck' : String(u.ring));
-  function freigabeWirkung(wahl: string): string {
+  type Art = PageData['updates'][number]['art'];
+  /** Same version as image and as agent package: both have their own release. */
+  const schluessel = (u: { art: Art; version: string }) => `${u.art}-${u.version}`;
+  /** „0.136.0“ or „Agent 0.136.0“ */
+  const nameVon = (u: { art: Art; version: string }) =>
+    u.art === 'agent' ? `Agent ${u.version}` : u.version;
+  const wahlVon = (u: { art: Art; version: string; ring: number | null }) =>
+    freigabeWahl[schluessel(u)] ?? (u.ring === null ? 'zurueck' : String(u.ring));
+  const NUR_AGENT = ' Nur der Agent startet neu, nicht das Gerät.';
+  function freigabeWirkung(wahl: string, art: Art): string {
     if (wahl === 'zurueck')
       return 'Player, die das Update noch nicht haben, laden es nicht mehr; eingespielte bleiben.';
     const r = Number(wahl);
-    return r === 0
-      ? `Die Player in ${RING[0]} laden das Update und spielen es im Nacht-Fenster ein.`
-      : `Die Player in Ring 0 bis ${r} laden das Update und spielen es im Nacht-Fenster ein.`;
+    const wer = r === 0 ? RING[0] : `Ring 0 bis ${r}`;
+    return `Die Player in ${wer} laden das Update und spielen es im Nacht-Fenster ein.${art === 'agent' ? NUR_AGENT : ''}`;
   }
   function freigabeWarnung(
     u: { ring: number | null; warnungen: Partial<Record<number, string>> },
@@ -84,25 +91,31 @@
   let live = $state<Stand | null>(null);
   const d = $derived(live ?? data);
   let verbindung = $state<'verbindet' | 'live' | 'getrennt'>('verbindet');
+  type Bildschirm = Stand['bildschirme'][number];
+  type UpdateStand = Bildschirm['agent'];
   /** Last progress per screen, for the speed (not shown, so not reactive). */
   const vorher: Record<string, { bytes: number; zeit: number }> = {};
   let raten = $state<Record<string, number | null>>({});
 
   function uebernehmen(neu: Stand) {
     const r: Record<string, number | null> = {};
-    for (const b of neu.bildschirme) {
-      if (b.zustand !== 'laedt' || b.bytes === null || !b.seit) {
-        delete vorher[b.id];
+    const staende = neu.bildschirme.flatMap((b) => [
+      { id: b.id, s: b as UpdateStand },
+      { id: `${b.id}-agent`, s: b.agent },
+    ]);
+    for (const { id, s } of staende) {
+      if (s.zustand !== 'laedt' || s.bytes === null || !s.seit) {
+        delete vorher[id];
         continue;
       }
-      const jetzt = { bytes: b.bytes, zeit: Date.parse(b.seit) };
-      const alt = vorher[b.id];
+      const jetzt = { bytes: s.bytes, zeit: Date.parse(s.seit) };
+      const alt = vorher[id];
       if (alt && alt.zeit === jetzt.zeit) {
-        r[b.id] = raten[b.id] ?? null;
+        r[id] = raten[id] ?? null;
         continue;
       }
-      r[b.id] = rate(alt, jetzt) ?? raten[b.id] ?? null;
-      vorher[b.id] = jetzt;
+      r[id] = rate(alt, jetzt) ?? raten[id] ?? null;
+      vorher[id] = jetzt;
     }
     raten = r;
     live = neu;
@@ -132,7 +145,10 @@
   const bauFertig = $derived(
     data.bau.auftraege.filter((b) => b.status === 'fertig' || b.status === 'fehler').slice(0, 3),
   );
-  const updateDa = $derived(data.updates.some((u) => u.version === data.bau.version));
+  const gebaut = (art: Art) =>
+    data.updates.some((u) => u.art === art && u.version === data.bau.version);
+  const updateDa = $derived(gebaut('image'));
+  const agentDa = $derived(gebaut('agent'));
   const stickHinweis = $derived(page.url.searchParams.get('stick') === 'anmelden');
   // The stick needs a login from the last 15 minutes. The page counts down and switches to
   // „Neu anmelden zum Herunterladen“ a little early, so no click runs into a refusal (0.133.3).
@@ -156,6 +172,7 @@
     const t = setInterval(() => void invalidateAll(), 5000);
     return () => clearInterval(t);
   });
+  const aufzaehlung = new Intl.ListFormat('de-DE');
   const uhrzeitFmt = new Intl.DateTimeFormat('de-DE', {
     hour: '2-digit',
     minute: '2-digit',
@@ -187,15 +204,21 @@
   let anfrage: XMLHttpRequest | null = null;
 
   const version = $derived(datei ? versionAusName(datei.name) : null);
-  const vorhanden = $derived(version ? d.updates.some((u) => u.version === version) : false);
-  const juengste = $derived(d.updates.find((u) => u.ring !== null)?.version ?? null);
+  const dateiArt = $derived<Art>(datei && istAgentPaket(datei.name) ? 'agent' : 'image');
+  const vorhanden = $derived(
+    version ? d.updates.some((u) => u.art === dateiArt && u.version === version) : false,
+  );
+  const juengste = $derived(
+    d.updates.find((u) => u.art === dateiArt && u.ring !== null)?.version ?? null,
+  );
 
   function waehlen(f: File | null) {
     datei = f;
     fehler = null;
     hochgeladen = null;
     if (f && !f.name.toLowerCase().endsWith('.tar')) {
-      fehler = 'Das Paket heißt infobildschirme-update_<Version>.tar.';
+      fehler =
+        'Das Paket heißt infobildschirme-update_<Version>.tar oder infobildschirme-agent_<Version>.tar.';
     } else if (f && f.size > data.grenzeMb * 1048576) {
       fehler = `Das Paket ist größer als ${zahl.format(data.grenzeMb)} MB.`;
     }
@@ -282,18 +305,33 @@
     if (datei || fortschritt || hochgeladen) hochladenOffen = true;
   });
 
+  const aelter = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true }) < 0;
+
   // The version in rollout: the youngest released one, per ring screens and stages, live.
-  const rollout = $derived(d.updates.find((u) => u.ring !== null) ?? null);
-  const ringe = $derived(
-    ([0, 1, 2] as const).map((r) => {
-      const liste = d.bildschirme.filter((b) => b.ring === r);
-      const v = rollout?.version;
+  const rollout = $derived(d.updates.find((u) => u.art === 'image' && u.ring !== null) ?? null);
+  // The agent package in rollout, unless the released image brings an equally new agent anyway.
+  const agentRollout = $derived.by(() => {
+    const a = d.updates.find((u) => u.art === 'agent' && u.ring !== null);
+    if (!a) return null;
+    const imImage = d.updates.some(
+      (u) =>
+        u.art === 'image' && u.ring !== null && u.ring >= a.ring! && !aelter(u.version, a.version),
+    );
+    return imImage ? null : a;
+  });
+  type Rollout = Stand['updates'][number];
+  const standVon = (b: Bildschirm, art: Art): UpdateStand => (art === 'agent' ? b.agent : b);
+  function ringeVon(rollout: Rollout) {
+    return ([0, 1, 2] as const).map((r) => {
+      const liste = d.bildschirme.filter((b) => b.ring === r).map((b) => standVon(b, rollout.art));
+      const v = rollout.version;
       const zahlen: Record<string, number> = {};
       for (const b of liste) {
         const z =
           b.update_version === v
             ? (b.zustand ?? 'wartet')
-            : b.player_version === v
+            : b.player_version === v ||
+                (rollout.art === 'agent' && b.player_version && aelter(v, b.player_version))
               ? 'aktuell'
               : 'wartet';
         zahlen[z] = (zahlen[z] ?? 0) + 1;
@@ -315,7 +353,7 @@
           x += breite;
           return t;
         });
-      const frei = rollout?.ring != null && rollout.ring >= r;
+      const frei = rollout.ring !== null && rollout.ring >= r;
       const text = !frei
         ? 'noch nicht freigegeben'
         : Object.entries(zahlen)
@@ -331,21 +369,17 @@
         aktuell: zahlen.aktuell ?? 0,
         frei,
         fertig: frei && liste.length > 0 && (zahlen.aktuell ?? 0) === liste.length,
-        naechster: rollout?.ring != null && r === rollout.ring + 1,
+        naechster: rollout.ring !== null && r === rollout.ring + 1,
         teile,
         text,
       };
-    }),
-  );
-  const probleme = $derived(
-    rollout
-      ? d.bildschirme.filter(
-          (b) =>
-            b.update_version === rollout.version &&
-            (b.zustand === 'fehler' || b.zustand === 'zurueckgesetzt'),
-        )
-      : [],
-  );
+    });
+  }
+  const istProblem = (s: UpdateStand) => s.zustand === 'fehler' || s.zustand === 'zurueckgesetzt';
+  const problemeVon = (rollout: Rollout) =>
+    d.bildschirme
+      .map((b) => ({ id: b.id, name: b.name, stand: standVon(b, rollout.art) }))
+      .filter((b) => b.stand.update_version === rollout.version && istProblem(b.stand));
 
   // Filter and selection of „Stand je Bildschirm“
   const FILTER = [
@@ -361,8 +395,8 @@
   function passt(b: (typeof d.bildschirme)[number], f: string): boolean {
     if (f === 'alle') return true;
     if (f.startsWith('ring')) return b.ring === Number(f.slice(4));
-    if (f === 'laedt') return b.zustand === 'laedt';
-    return b.zustand === 'fehler' || b.zustand === 'zurueckgesetzt';
+    if (f === 'laedt') return b.zustand === 'laedt' || b.agent.zustand === 'laedt';
+    return istProblem(b) || istProblem(b.agent);
   }
   const anzahl = (f: string) => d.bildschirme.filter((b) => passt(b, f)).length;
   const sichtbar = $derived(d.bildschirme.filter((b) => passt(b, filter)));
@@ -380,6 +414,125 @@
 <svelte:head>
   <title>Updates – Verwaltung – Infobildschirme</title>
 </svelte:head>
+
+{#snippet ringListe(v: Rollout)}
+  {@const probleme = problemeVon(v)}
+  <ul class="ringe" data-testid={v.art === 'agent' ? 'rollout-agent' : 'rollout'}>
+    {#each ringeVon(v) as r (r.ring)}
+      <li class="ring" class:ring--frei={r.frei} class:ring--fertig={r.fertig}>
+        <button
+          type="button"
+          class="ring__knopf"
+          aria-pressed={filter === `ring${r.ring}`}
+          onclick={() => (filter = filter === `ring${r.ring}` ? 'alle' : `ring${r.ring}`)}
+        >
+          <span class="ring__titel">{RING[r.ring]}</span>
+          <span class="ring__zahl">{r.aktuell} / {r.gesamt}</span>
+          <span class="sg-meta">{r.text}</span>
+          <span class="leiste-teile" aria-hidden="true">
+            {#each r.teile as t (t.art)}<span class={`teil teil--${t.art}`} use:lage={t.lage}
+              ></span>{/each}
+          </span>
+        </button>
+        {#if r.naechster}
+          <Bestaetigen
+            knopf={`Für ${RING[r.ring]} freigeben`}
+            titel={`${nameVon(v)} für ${RING[r.ring]} freigeben?`}
+            text={`Die Player dieses Rings laden das Update und spielen es im Nacht-Fenster ein.${v.art === 'agent' ? NUR_AGENT : ''}`}
+            warnung={v.warnungen[r.ring]}
+            bestaetigen={v.warnungen[r.ring] ? 'Trotzdem freigeben' : 'Freigeben'}
+            art="normal"
+            action="?/freigeben"
+          >
+            <input type="hidden" name="art" value={v.art} />
+            <input type="hidden" name="version" value={v.version} />
+            <input type="hidden" name="ring" value={String(r.ring)} />
+          </Bestaetigen>
+        {/if}
+      </li>
+    {/each}
+  </ul>
+  {#if probleme.length > 0}
+    <div class="sg-notice sg-notice--warn oben" role="status">
+      <span>
+        {probleme.length === 1
+          ? 'Ein Bildschirm braucht'
+          : `${probleme.length} Bildschirme brauchen`}
+        Aufmerksamkeit:
+        {#each probleme as b, i (b.id)}{i > 0 ? ', ' : ''}<a href={`/bildschirme/${b.id}`}>
+            {b.name}
+          </a>
+          ({STAND[b.stand.zustand ?? '']?.text ?? b.stand.zustand}){/each}
+      </span>
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet standZeile(b: Bildschirm, s: UpdateStand, art: Art)}
+  {@const id = art === 'agent' ? `${b.id}-agent` : b.id}
+  {@const wer = `${b.name} (${b.kuerzel})`}
+  <div class:agent-stand={art === 'agent'} data-testid={`stand-${art}-${b.kuerzel}`}>
+    {#if s.zustand && s.update_version}
+      <StatusChip
+        status={STAND[s.zustand]?.status ?? 'nie_verbunden'}
+        text={`${art === 'agent' ? 'Agent: ' : ''}${STAND[s.zustand]?.text ?? s.zustand} (${s.update_version})`}
+      />
+      {#if s.zustand !== 'aktuell'}
+        <ol
+          class="schritte klein"
+          aria-label={`Weg des ${art === 'agent' ? 'Agent-Updates' : 'Updates'} auf ${b.name}`}
+        >
+          {#each schritte(s.zustand, art) as x (x.text)}
+            <li class={x.stand} aria-current={x.stand === 'aktiv' ? 'step' : undefined}>
+              {x.text}
+            </li>
+          {/each}
+        </ol>
+      {/if}
+      {#if s.zustand === 'laedt' && s.bytes !== null && s.gesamt}
+        <div class="fortschritt klein">
+          <label for={`laden-${id}`}>
+            {prozent(s.bytes, s.gesamt)} %
+            <span class="sg-meta">
+              · {fortschrittText(s.bytes, s.gesamt, raten[id] ?? null)}
+            </span>
+          </label>
+          <progress id={`laden-${id}`} max={s.gesamt} value={s.bytes}></progress>
+        </div>
+      {/if}
+      {#if s.meldung}<span class="sg-meta block">{s.meldung}</span>{/if}
+      {#if s.seit}<span class="sg-meta block">gemeldet {datumZeit(s.seit)}</span>{/if}
+    {:else}–{/if}
+    {#if s.jetzt}
+      <div class="oben">
+        <Bestaetigen
+          knopf="Jetzt einspielen"
+          titel={`Update ${nameVon({ art, version: s.jetzt })} jetzt einspielen?`}
+          text={art === 'agent'
+            ? `${wer} lädt das Agent-Paket jetzt statt nachts und spielt es ein. Das Gerät startet nicht neu, das Bild setzt nur kurz aus. Läuft der neue Agent nicht, geht das Gerät von selbst auf den vorigen zurück.`
+            : `${wer} lädt das Update jetzt statt nachts, spielt es ein und startet neu. Der Bildschirm ist dabei einige Minuten aus. Startet die neue Version nicht, geht das Gerät von selbst auf die vorige zurück.`}
+          bestaetigen="Jetzt einspielen"
+          action="?/jetzt"
+        >
+          <input type="hidden" name="bildschirm" value={b.id} />
+        </Bestaetigen>
+      </div>
+    {/if}
+    {#if s.erneut}
+      <div class="oben">
+        <Bestaetigen
+          knopf="Erneut versuchen"
+          titel={`Update ${nameVon({ art, version: s.erneut })} erneut versuchen?`}
+          text={`${wer} vergisst den Fehler mit ${s.erneut} und versucht das Update im nächsten Nacht-Fenster noch einmal. Danach kannst du es auch mit „Jetzt einspielen“ sofort holen. Schlägt es wieder fehl, geht das Gerät wie gewohnt auf die vorige Version zurück.`}
+          bestaetigen="Erneut versuchen"
+          action="?/erneut"
+        >
+          <input type="hidden" name="bildschirm" value={b.id} />
+        </Bestaetigen>
+      </div>
+    {/if}
+  </div>
+{/snippet}
 
 <div class="kopfzeile">
   <div class="mit-hilfe">
@@ -399,8 +552,8 @@
   {/if}
 </div>
 <p class="einleitung">
-  Player-Images in Ringen ausrollen: Staging → Pilot → alle. Die Player laden und spielen nachts
-  ein; startet eine Version nicht, gehen sie von selbst auf die vorige zurück.
+  Images und Agent-Pakete in Ringen ausrollen: Staging → Pilot → alle. Die Player laden und spielen
+  nachts ein; startet eine Version nicht, gehen sie von selbst auf die vorige zurück.
 </p>
 
 {#if form && 'fehler' in form && form.fehler}
@@ -451,8 +604,9 @@
         </svg>
         <p class="ablage-titel" id="ablage-text">Paket hierher ziehen</p>
         <p class="sg-meta" id="paket-hinweis">
-          <code>infobildschirme-update_&lt;Version&gt;.tar</code> aus
-          <code>build.sh --update</code>, bis {zahl.format(data.grenzeMb)} MB
+          <code>infobildschirme-update_&lt;Version&gt;.tar</code> oder
+          <code>infobildschirme-agent_&lt;Version&gt;.tar</code> aus <code>build.sh</code>, bis
+          {zahl.format(data.grenzeMb)} MB
         </p>
         <input
           class="vh datei-feld"
@@ -483,11 +637,12 @@
             <p class="paket-name">{datei.name}</p>
             <p class="sg-meta">
               {groesseText(datei.size)}
-              {#if version}· Version {version}{:else}· Version im Namen nicht erkannt{/if}
+              {#if version}· {dateiArt === 'agent' ? 'Agent-Paket, ' : ''}Version {version}{:else}·
+                Version im Namen nicht erkannt{/if}
             </p>
             {#if vorhanden}
               <p class="warnung">Version {version} ist schon hochgeladen.</p>
-            {:else if version && juengste && version.localeCompare( juengste, undefined, { numeric: true } ) < 0}
+            {:else if version && juengste && aelter(version, juengste)}
               <p class="warnung">Älter als die freigegebene Version {juengste}.</p>
             {/if}
           </div>
@@ -591,9 +746,9 @@
 <section class="karte" aria-labelledby="bau-titel">
   <h2 id="bau-titel">Image bauen</h2>
   <p class="sg-meta">
-    Baut Update-Paket und Installations-Stick für die Version dieses Servers ({data.bau.version})
-    mit euren Einstellungen. Das Update-Paket landet geprüft und signiert unter „Versionen“ – noch
-    nicht freigegeben.
+    Baut Pakete und Installations-Stick für die Version dieses Servers ({data.bau.version}) mit
+    euren Einstellungen. Die Pakete landen geprüft und signiert unter „Versionen“ – noch nicht
+    freigegeben.
   </p>
   {#if !data.bau.eingerichtet}
     <div class="sg-notice sg-notice--info">
@@ -612,12 +767,11 @@
               : `Baut ${bauOffen.version} seit ${uhrzeit(bauOffen.gestartetAm)} Uhr …`}
           </strong>
           <span class="sg-meta">
-            {[
-              bauOffen.update ? 'Update-Paket' : '',
-              bauOffen.installer ? 'Installations-Stick' : '',
-            ]
-              .filter(Boolean)
-              .join(' und ')} · gestartet von {bauOffen.von}
+            {aufzaehlung.format([
+              ...(bauOffen.agent ? ['Agent-Paket'] : []),
+              ...(bauOffen.update ? ['Update-Paket'] : []),
+              ...(bauOffen.installer ? ['Installations-Stick'] : []),
+            ])} · gestartet von {bauOffen.von}
           </span>
         </p>
         <Bestaetigen
@@ -643,13 +797,24 @@
         <fieldset>
           <legend class="sg-field__label">Was soll gebaut werden?</legend>
           <label class="wahl">
+            <input type="checkbox" name="agent" value="ja" />
+            <span>
+              Agent-Paket
+              <span class="sg-meta block">
+                {agentDa
+                  ? `${data.bau.version} gibt es unter „Versionen“ schon.`
+                  : 'Nur Agent und Anzeige: schnell gebaut, der Player startet dafür nicht neu.'}
+              </span>
+            </span>
+          </label>
+          <label class="wahl">
             <input type="checkbox" name="update" value="ja" checked={!updateDa} />
             <span>
-              Update-Paket
+              Update-Paket (Image)
               <span class="sg-meta block">
                 {updateDa
                   ? `${data.bau.version} gibt es unter „Versionen“ schon.`
-                  : 'Für die Verteilung über die Ringe.'}
+                  : 'Das ganze System mit Agent, für die Verteilung über die Ringe.'}
               </span>
             </span>
           </label>
@@ -742,54 +907,11 @@
   {#if !rollout}
     <p class="sg-meta">Noch keine Version freigegeben.</p>
   {:else}
-    <ul class="ringe" data-testid="rollout">
-      {#each ringe as r (r.ring)}
-        <li class="ring" class:ring--frei={r.frei} class:ring--fertig={r.fertig}>
-          <button
-            type="button"
-            class="ring__knopf"
-            aria-pressed={filter === `ring${r.ring}`}
-            onclick={() => (filter = filter === `ring${r.ring}` ? 'alle' : `ring${r.ring}`)}
-          >
-            <span class="ring__titel">{RING[r.ring]}</span>
-            <span class="ring__zahl">{r.aktuell} / {r.gesamt}</span>
-            <span class="sg-meta">{r.text}</span>
-            <span class="leiste-teile" aria-hidden="true">
-              {#each r.teile as t (t.art)}<span class={`teil teil--${t.art}`} use:lage={t.lage}
-                ></span>{/each}
-            </span>
-          </button>
-          {#if r.naechster}
-            <Bestaetigen
-              knopf={`Für ${RING[r.ring]} freigeben`}
-              titel={`${rollout.version} für ${RING[r.ring]} freigeben?`}
-              text="Die Player dieses Rings laden das Update und spielen es im Nacht-Fenster ein."
-              warnung={rollout.warnungen[r.ring]}
-              bestaetigen={rollout.warnungen[r.ring] ? 'Trotzdem freigeben' : 'Freigeben'}
-              art="normal"
-              action="?/freigeben"
-            >
-              <input type="hidden" name="version" value={rollout.version} />
-              <input type="hidden" name="ring" value={String(r.ring)} />
-            </Bestaetigen>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-    {#if probleme.length > 0}
-      <div class="sg-notice sg-notice--warn oben" role="status">
-        <span>
-          {probleme.length === 1
-            ? 'Ein Bildschirm braucht'
-            : `${probleme.length} Bildschirme brauchen`}
-          Aufmerksamkeit:
-          {#each probleme as b, i (b.id)}{i > 0 ? ', ' : ''}<a href={`/bildschirme/${b.id}`}>
-              {b.name}
-            </a>
-            ({STAND[b.zustand ?? '']?.text ?? b.zustand}){/each}
-        </span>
-      </div>
-    {/if}
+    {@render ringListe(rollout)}
+  {/if}
+  {#if agentRollout}
+    <h3 class="agent-titel">Agent-Paket: {agentRollout.version}</h3>
+    {@render ringListe(agentRollout)}
   {/if}
 </section>
 
@@ -811,23 +933,24 @@
           </tr>
         </thead>
         <tbody>
-          {#each d.updates as u (u.version)}
+          {#each d.updates as u (schluessel(u))}
             {@const aktuell = u.staende.aktuell ?? 0}
             <tr>
               <th scope="row">
                 {u.version}
+                <span class="sg-meta block">{u.art === 'agent' ? 'Agent-Paket' : 'Image'}</span>
                 <span class="sg-meta block">hochgeladen {datumZeit(u.erstellt_am)}</span>
               </th>
               <td data-label="Prüfsumme und Secure Boot">
                 {#if u.paket_sha256}<Pruefsumme wert={u.paket_sha256} />{:else}–{/if}
-                <span class="sg-meta block" data-testid="secure-boot">
-                  {#if u.secure_boot}
-                    Secure Boot bis {datum(u.secure_boot.gueltig_bis)} · Fingerabdruck
-                    <Pruefsumme wert={u.secure_boot.fingerabdruck} />
-                  {:else}
-                    Secure Boot: kein Zertifikat im Paket
-                  {/if}
-                </span>
+                {#if u.art === 'image'}<span class="sg-meta block" data-testid="secure-boot">
+                    {#if u.secure_boot}
+                      Secure Boot bis {datum(u.secure_boot.gueltig_bis)} · Fingerabdruck
+                      <Pruefsumme wert={u.secure_boot.fingerabdruck} />
+                    {:else}
+                      Secure Boot: kein Zertifikat im Paket
+                    {/if}
+                  </span>{/if}
                 {#if u.secure_boot_anders_als}
                   <span class="warnung block">
                     Anderes Zertifikat als {u.secure_boot_anders_als} – Geräte mit dem alten Eintrag starten
@@ -860,17 +983,18 @@
                   {#if u.loeschbar}
                     <Bestaetigen
                       knopf="Löschen"
-                      titel={`Update ${u.version} löschen?`}
+                      titel={`Update ${nameVon(u)} löschen?`}
                       text="Das Update und seine Dateien werden gelöscht. Es ist nicht freigegeben und läuft auf keinem Bildschirm. Das lässt sich nicht rückgängig machen; zum Wiederherstellen das Paket neu hochladen."
                       bestaetigen="Löschen"
                       action="?/loeschen"
                     >
+                      <input type="hidden" name="art" value={u.art} />
                       <input type="hidden" name="version" value={u.version} />
                     </Bestaetigen>
                   {/if}
                   <Bestaetigen
                     knopf="Freigabe ändern"
-                    titel={`Freigabe von ${u.version} ändern?`}
+                    titel={`Freigabe von ${nameVon(u)} ändern?`}
                     text="Wähle, bis zu welchem Ring das Update freigegeben ist."
                     bestaetigen={freigabeWarnung(u, wahlVon(u))
                       ? 'Trotzdem speichern'
@@ -879,15 +1003,18 @@
                     warnung={freigabeWarnung(u, wahlVon(u))}
                     action="?/freigeben"
                   >
+                    <input type="hidden" name="art" value={u.art} />
                     <input type="hidden" name="version" value={u.version} />
                     <div class="sg-field">
-                      <label class="sg-field__label" for={`ring-${u.version}`}>Freigeben für</label>
+                      <label class="sg-field__label" for={`ring-${schluessel(u)}`}>
+                        Freigeben für
+                      </label>
                       <select
                         class="sg-field__input"
-                        id={`ring-${u.version}`}
+                        id={`ring-${schluessel(u)}`}
                         name="ring"
-                        aria-describedby={`ring-${u.version}-wirkung`}
-                        onchange={(e) => (freigabeWahl[u.version] = e.currentTarget.value)}
+                        aria-describedby={`ring-${schluessel(u)}-wirkung`}
+                        onchange={(e) => (freigabeWahl[schluessel(u)] = e.currentTarget.value)}
                       >
                         {#each [0, 1, 2] as r (r)}
                           <option value={String(r)} selected={wahlVon(u) === String(r)}>
@@ -898,8 +1025,8 @@
                           nicht freigeben
                         </option>
                       </select>
-                      <span class="sg-meta" id={`ring-${u.version}-wirkung`}>
-                        {freigabeWirkung(wahlVon(u))}
+                      <span class="sg-meta" id={`ring-${schluessel(u)}-wirkung`}>
+                        {freigabeWirkung(wahlVon(u), u.art)}
                       </span>
                     </div>
                   </Bestaetigen>
@@ -989,62 +1116,21 @@
                   >
                     →
                   </span><span class="vh"> wird </span><strong>{b.ziel}</strong>{/if}
+                {#if b.agent.player_version && (b.agent.ziel || b.agent.player_version !== b.player_version)}
+                  <span class="sg-meta block" data-testid={`agent-${b.kuerzel}`}>
+                    Agent {b.agent
+                      .player_version}{#if b.agent.ziel && b.agent.ziel !== b.agent.player_version}<span
+                        class="pfeil"
+                        aria-hidden="true"
+                      >
+                        →
+                      </span><span class="vh"> wird </span><strong>{b.agent.ziel}</strong>{/if}
+                  </span>
+                {/if}
               </td>
               <td data-label="Stand" data-testid={`stand-${b.kuerzel}`}>
-                {#if b.zustand && b.update_version}
-                  <StatusChip
-                    status={STAND[b.zustand]?.status ?? 'nie_verbunden'}
-                    text={`${STAND[b.zustand]?.text ?? b.zustand} (${b.update_version})`}
-                  />
-                  {#if b.zustand !== 'aktuell'}
-                    <ol class="schritte klein" aria-label={`Weg des Updates auf ${b.name}`}>
-                      {#each schritte(b.zustand) as s (s.text)}
-                        <li class={s.stand} aria-current={s.stand === 'aktiv' ? 'step' : undefined}>
-                          {s.text}
-                        </li>
-                      {/each}
-                    </ol>
-                  {/if}
-                  {#if b.zustand === 'laedt' && b.bytes !== null && b.gesamt}
-                    <div class="fortschritt klein">
-                      <label for={`laden-${b.id}`}>
-                        {prozent(b.bytes, b.gesamt)} %
-                        <span class="sg-meta">
-                          · {fortschrittText(b.bytes, b.gesamt, raten[b.id] ?? null)}
-                        </span>
-                      </label>
-                      <progress id={`laden-${b.id}`} max={b.gesamt} value={b.bytes}></progress>
-                    </div>
-                  {/if}
-                  {#if b.meldung}<span class="sg-meta block">{b.meldung}</span>{/if}
-                  {#if b.seit}<span class="sg-meta block">gemeldet {datumZeit(b.seit)}</span>{/if}
-                {:else}–{/if}
-                {#if b.jetzt}
-                  <div class="oben">
-                    <Bestaetigen
-                      knopf="Jetzt einspielen"
-                      titel={`Update ${b.jetzt} jetzt einspielen?`}
-                      text={`${b.name} (${b.kuerzel}) lädt das Update jetzt statt nachts, spielt es ein und startet neu. Der Bildschirm ist dabei einige Minuten aus. Startet die neue Version nicht, geht das Gerät von selbst auf die vorige zurück.`}
-                      bestaetigen="Jetzt einspielen"
-                      action="?/jetzt"
-                    >
-                      <input type="hidden" name="bildschirm" value={b.id} />
-                    </Bestaetigen>
-                  </div>
-                {/if}
-                {#if b.erneut}
-                  <div class="oben">
-                    <Bestaetigen
-                      knopf="Erneut versuchen"
-                      titel={`Update ${b.erneut} erneut versuchen?`}
-                      text={`${b.name} (${b.kuerzel}) vergisst den Fehler mit ${b.erneut} und versucht das Update im nächsten Nacht-Fenster noch einmal. Danach kannst du es auch mit „Jetzt einspielen“ sofort holen. Schlägt es wieder fehl, geht das Gerät wie gewohnt auf die vorige Version zurück.`}
-                      bestaetigen="Erneut versuchen"
-                      action="?/erneut"
-                    >
-                      <input type="hidden" name="bildschirm" value={b.id} />
-                    </Bestaetigen>
-                  </div>
-                {/if}
+                {@render standZeile(b, b, 'image')}
+                {#if b.agent.zustand}{@render standZeile(b, b.agent, 'agent')}{/if}
               </td>
             </tr>
           {:else}
@@ -1181,6 +1267,12 @@
   .pfeil {
     margin: 0 var(--space-1);
     color: var(--ink-muted);
+  }
+  .agent-titel {
+    margin: var(--space-5) 0 var(--space-3);
+  }
+  .agent-stand {
+    margin-top: var(--space-3);
   }
   .abstand {
     margin-bottom: var(--space-4);

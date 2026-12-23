@@ -3,9 +3,27 @@
 import type { PoolClient } from 'pg';
 import { writeAudit } from '../audit.ts';
 import { sendBefehl } from '../bildschirme.ts';
-import { updateErneut, updateJetzt } from '../flotte.ts';
+import { imageVersion } from '../../diagnose.ts';
 import type { SecureBootZertifikat } from './paket.ts';
-import { RINGE, versionVergleich, zielFuer, type Freigabe, type Ring } from './verteilen.ts';
+import type { Art } from './agent-paket.ts';
+import {
+  agentStand,
+  agentVersion,
+  imageStand,
+  systemVersion,
+  type Meldung,
+  type UpdateStand,
+} from './stand.ts';
+import {
+  agentZielFuer,
+  RINGE,
+  versionVergleich,
+  zielFuer,
+  type Freigabe,
+  type Ring,
+} from './verteilen.ts';
+
+export { agentVersion };
 
 type Handelnd = { id: string; anzeigename: string };
 
@@ -33,6 +51,7 @@ export interface PruefungZeile {
 }
 
 export interface UpdateZeile {
+  art: Art;
   version: string;
   ring: Ring | null;
   freigegeben_am: Date | null;
@@ -94,25 +113,13 @@ export function secureBootWechsel(
 /** States in which a screen still needs the files of an update. */
 const IN_GEBRAUCH = ['aktuell', 'laedt', 'bereit', 'einspielen'];
 
-export interface BildschirmStand {
+/** The fields of UpdateStand are those of the image; the agent package has its own. */
+export interface BildschirmStand extends UpdateStand {
   id: string;
   kuerzel: string;
   name: string;
   ring: Ring;
-  player_version: string | null;
-  ziel: string | null;
-  update_version: string | null;
-  zustand: string | null;
-  meldung: string | null;
-  /** Progress while loading; null = not reported. */
-  bytes: number | null;
-  gesamt: number | null;
-  /** When the state was last reported (ISO). */
-  seit: string | null;
-  /** Version the IT can install at once (waiting or ready, agent knows the command). */
-  jetzt: string | null;
-  /** Version the IT can let the device try again (error or rollback reported, 0.122.0). */
-  erneut: string | null;
+  agent: UpdateStand;
 }
 
 export interface UpdatesSeite {
@@ -122,11 +129,6 @@ export interface UpdatesSeite {
   secureBoot: SecureBootHinweis | null;
 }
 
-/** Agent version from „infobildschirme-agent/0.12.0“. */
-export function agentVersion(v: string | null): string | null {
-  return v ? v.replace(/^infobildschirme-agent\//, '') : null;
-}
-
 /**
  * Warning before releasing `version` to `ring`: a ring skipped, the previous ring released
  * only recently, or a screen of an earlier ring that failed or went back.
@@ -134,7 +136,7 @@ export function agentVersion(v: string | null): string | null {
 export function freigabeWarnung(
   u: { version: string; ring: Ring | null; freigegeben_am: Date | null },
   ring: Ring,
-  bildschirme: readonly BildschirmStand[],
+  bildschirme: readonly (Pick<BildschirmStand, 'kuerzel' | 'ring'> & UpdateStand)[],
   jetzt = new Date(),
 ): string | undefined {
   if (ring === 0 || (u.ring !== null && u.ring >= ring)) return undefined;
@@ -160,6 +162,75 @@ export function freigabeWarnung(
   return undefined;
 }
 
+interface StandRoh {
+  aktiv: boolean;
+  version: string | null;
+  image: string | null;
+  ring: Ring;
+  image_stand: Meldung | null;
+  agent_stand: Meldung | null;
+}
+
+const MELDUNG = (tabelle: string) => `
+  CASE WHEN ${tabelle}.player_id IS NOT NULL THEN jsonb_build_object(
+    'update_version', ${tabelle}.version, 'zustand', ${tabelle}.zustand,
+    'meldung', ${tabelle}.meldung, 'bytes', ${tabelle}.bytes, 'gesamt', ${tabelle}.gesamt,
+    'seit', to_char(${tabelle}.aktualisiert_am AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+  ) END`;
+
+/** Columns and joins of StandRoh, for a query with the screen as „b“. */
+const STAND_SPALTEN = `(p.id IS NOT NULL) AS aktiv, p.version, p.image, b.update_ring AS ring,
+  ${MELDUNG('si')} AS image_stand, ${MELDUNG('sa')} AS agent_stand`;
+const STAND_JOINS = `
+  LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
+  LEFT JOIN player_update_stand si ON si.player_id = p.id AND si.art = 'image'
+  LEFT JOIN player_update_stand sa ON sa.player_id = p.id AND sa.art = 'agent'`;
+
+const OHNE_MELDUNG: Meldung = {
+  update_version: null,
+  zustand: null,
+  meldung: null,
+  bytes: null,
+  gesamt: null,
+  seit: null,
+};
+
+function freigabenAus(
+  zeilen: readonly { art: Art; version: string; ring: Ring | null }[],
+  art: Art,
+): Freigabe[] {
+  return zeilen
+    .filter((u) => u.art === art && u.ring !== null)
+    .map((u) => ({ version: u.version, ring: u.ring }) as Freigabe);
+}
+
+/** State of image and agent package of a screen against the releases. */
+function standAus(
+  r: StandRoh,
+  updates: readonly { art: Art; version: string; ring: Ring | null }[],
+): { image: UpdateStand; agent: UpdateStand } {
+  const images = freigabenAus(updates, 'image');
+  const system = systemVersion(r.image, r.version);
+  const image = imageStand(
+    r.image_stand ?? OHNE_MELDUNG,
+    r.aktiv,
+    system,
+    zielFuer(images, r.ring)?.version ?? null,
+  );
+  const agent = agentStand(
+    r.agent_stand ?? OHNE_MELDUNG,
+    r.aktiv,
+    agentVersion(r.version),
+    system,
+    agentZielFuer(freigabenAus(updates, 'agent'), images, r.ring, imageVersion(r.image))?.version ??
+      null,
+  );
+  // The device has one command for both: with an image waiting, that one comes first.
+  if (image.jetzt) agent.jetzt = null;
+  if (image.erneut) agent.erneut = null;
+  return { image, agent };
+}
+
 export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<UpdatesSeite> {
   const pruefungen = await c.query<PruefungZeile>(
     `SELECT id, dateiname, groesse::text, sha256, status, meldung, version, erstellt_von_name,
@@ -167,6 +238,7 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
        FROM update_pruefungen ORDER BY erstellt_am DESC LIMIT 10`,
   );
   const updates = await c.query<{
+    art: Art;
     version: string;
     ring: Ring | null;
     freigegeben_am: Date | null;
@@ -174,46 +246,39 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
     paket_sha256: string | null;
     secure_boot: SecureBootZertifikat | null;
   }>(
-    `SELECT u.version, u.ring, u.freigegeben_am, u.erstellt_am, u.secure_boot,
+    `SELECT u.art, u.version, u.ring, u.freigegeben_am, u.erstellt_am, u.secure_boot,
             (SELECT p.sha256 FROM update_pruefungen p
-              WHERE p.version = u.version AND p.status = 'ok'
+              WHERE p.version = u.version AND p.art = u.art AND p.status = 'ok'
               ORDER BY p.erstellt_am DESC LIMIT 1) AS paket_sha256
        FROM image_updates u`,
   );
-  const zeilen = await c.query<Omit<BildschirmStand, 'ziel' | 'jetzt'> & { aktiv: boolean }>(
-    `SELECT b.id, 'S-' || lpad(b.nummer::text, 2, '0') AS kuerzel, b.name, b.update_ring AS ring,
-            p.version AS player_version, (p.id IS NOT NULL) AS aktiv,
-            s.version AS update_version, s.zustand, s.meldung,
-            s.bytes::float8 AS bytes, s.gesamt::float8 AS gesamt,
-            to_char(s.aktualisiert_am AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS seit
-       FROM bildschirme b
-       LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
-       LEFT JOIN player_update_stand s ON s.player_id = p.id
+  const zeilen = await c.query<StandRoh & { id: string; kuerzel: string; name: string }>(
+    `SELECT b.id, 'S-' || lpad(b.nummer::text, 2, '0') AS kuerzel, b.name, ${STAND_SPALTEN}
+       FROM bildschirme b ${STAND_JOINS}
       WHERE b.ausgemustert_am IS NULL
       ORDER BY b.nummer`,
   );
-  const freigaben = updates.rows
-    .filter((u) => u.ring !== null)
-    .map((u) => ({ version: u.version, ring: u.ring }) as Freigabe);
-  const bildschirme: BildschirmStand[] = zeilen.rows.map(({ aktiv, ...b }) => ({
-    ...b,
-    player_version: agentVersion(b.player_version),
-    ziel: zielFuer(freigaben, b.ring)?.version ?? null,
-    jetzt: updateJetzt(aktiv, agentVersion(b.player_version), b.update_version, b.zustand),
-    erneut: updateErneut(aktiv, agentVersion(b.player_version), b.update_version, b.zustand),
-  }));
-  const sortiert = updates.rows.sort((a, b) => versionVergleich(b.version, a.version));
-  const wechsel = secureBootWechsel(sortiert);
+  const bildschirme: BildschirmStand[] = zeilen.rows.map((r) => {
+    const { image, agent } = standAus(r, updates.rows);
+    return { id: r.id, kuerzel: r.kuerzel, name: r.name, ring: r.ring, ...image, agent };
+  });
+  // Newest first; the same version: image before agent package.
+  const sortiert = updates.rows.sort(
+    (a, b) => versionVergleich(b.version, a.version) || (a.art === 'image' ? -1 : 1),
+  );
+  const images = sortiert.filter((u) => u.art === 'image');
+  const wechsel = secureBootWechsel(images);
   return {
     pruefungen: pruefungen.rows,
-    updates: sortiert.map((u, i) => {
+    updates: sortiert.map((u) => {
+      const staendeVon = bildschirme.map((b) => (u.art === 'agent' ? { ...b, ...b.agent } : b));
       const warnungen: Partial<Record<Ring, string>> = {};
       for (const r of RINGE) {
-        const w = freigabeWarnung(u, r, bildschirme, jetzt);
+        const w = freigabeWarnung(u, r, staendeVon, jetzt);
         if (w) warnungen[r] = w;
       }
       const staende: Record<string, number> = {};
-      for (const b of bildschirme) {
+      for (const b of staendeVon) {
         const z =
           b.player_version === u.version
             ? 'aktuell'
@@ -228,11 +293,11 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
         warnungen,
         staende,
         loeschbar,
-        secure_boot_anders_als: wechsel[i] ?? null,
+        secure_boot_anders_als: u.art === 'image' ? (wechsel[images.indexOf(u)] ?? null) : null,
       };
     }),
     bildschirme,
-    secureBoot: secureBootHinweis(sortiert, jetzt),
+    secureBoot: secureBootHinweis(images, jetzt),
   };
 }
 
@@ -265,14 +330,15 @@ export async function freigabeSetzen(
   ring: Ring | null,
   von: Handelnd,
   ip: string | null,
+  art: Art = 'image',
 ): Promise<void> {
   const r = await c.query<{ ring: Ring | null }>(
     `UPDATE image_updates u SET ring = $2,
             freigegeben_am = CASE WHEN $2::smallint IS NULL THEN NULL ELSE now() END
-       FROM (SELECT ring FROM image_updates WHERE version = $1) alt
-      WHERE u.version = $1
+       FROM (SELECT ring FROM image_updates WHERE version = $1 AND art = $3) alt
+      WHERE u.version = $1 AND u.art = $3
       RETURNING alt.ring`,
-    [version, ring],
+    [version, ring, art],
   );
   if (r.rowCount === 0) throw new UpdateFehler('Dieses Update gibt es nicht mehr.');
   await writeAudit(c, {
@@ -281,7 +347,7 @@ export async function freigabeSetzen(
     aktion: ring === null ? 'zurueckgezogen' : 'freigegeben',
     objekt: version,
     ergebnis: 'ok',
-    details: { vorher: r.rows[0]!.ring, nachher: ring },
+    details: { art, vorher: r.rows[0]!.ring, nachher: ring },
     ip,
   });
 }
@@ -324,10 +390,12 @@ export async function updateLoeschen(
   version: string,
   von: Handelnd,
   ip: string | null,
+  art: Art = 'image',
 ): Promise<string[]> {
   const u = await c.query<{ ring: Ring | null; inhalt: string }>(
-    `SELECT ring, umschlag ->> 'inhalt' AS inhalt FROM image_updates WHERE version = $1 FOR UPDATE`,
-    [version],
+    `SELECT ring, umschlag ->> 'inhalt' AS inhalt FROM image_updates
+      WHERE version = $1 AND art = $2 FOR UPDATE`,
+    [version, art],
   );
   const zeile = u.rows[0];
   if (!zeile) throw new UpdateFehler('Dieses Update gibt es nicht mehr.');
@@ -336,15 +404,21 @@ export async function updateLoeschen(
       'Ein freigegebenes Update lässt sich nicht löschen. Ziehe die Freigabe zuerst zurück.',
     );
   }
-  const genutzt = await c.query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM player p
-       LEFT JOIN player_update_stand s ON s.player_id = p.id
-      WHERE p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
-        AND (p.version = 'infobildschirme-agent/' || $1
-             OR (s.version = $1 AND s.zustand = ANY ($2::text[])))`,
-    [version, IN_GEBRAUCH],
+  const geraete = await c.query<{
+    version: string | null;
+    image: string | null;
+    in_arbeit: boolean;
+  }>(
+    `SELECT p.version, p.image,
+            coalesce(s.version = $1 AND s.zustand = ANY ($2::text[]), false) AS in_arbeit
+       FROM player p
+       LEFT JOIN player_update_stand s ON s.player_id = p.id AND s.art = $3
+      WHERE p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL`,
+    [version, IN_GEBRAUCH, art],
   );
-  if (genutzt.rows[0]!.n > 0) {
+  const laeuft = (g: { version: string | null; image: string | null }) =>
+    art === 'agent' ? agentVersion(g.version) : systemVersion(g.image, g.version);
+  if (geraete.rows.some((g) => g.in_arbeit || laeuft(g) === version)) {
     throw new UpdateFehler(
       'Dieses Update läuft auf einem Bildschirm oder wird gerade geladen oder eingespielt.',
     );
@@ -354,15 +428,16 @@ export async function updateLoeschen(
     const i = JSON.parse(zeile.inhalt) as {
       system?: { sha256?: string };
       kernel?: { sha256?: string };
+      paket?: { sha256?: string };
     };
-    dateien = [i.system?.sha256, i.kernel?.sha256].filter(
+    dateien = [i.system?.sha256, i.kernel?.sha256, i.paket?.sha256].filter(
       (x): x is string => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x),
     );
   } catch {
     // Without readable content only the record goes.
   }
-  await c.query('DELETE FROM image_updates WHERE version = $1', [version]);
-  await c.query('DELETE FROM update_pruefungen WHERE version = $1', [version]);
+  await c.query('DELETE FROM image_updates WHERE version = $1 AND art = $2', [version, art]);
+  await c.query('DELETE FROM update_pruefungen WHERE version = $1 AND art = $2', [version, art]);
   // Files another update still needs (same kernel, say) stay.
   const andere = await c.query<{ inhalt: string }>(
     `SELECT umschlag ->> 'inhalt' AS inhalt FROM image_updates`,
@@ -375,7 +450,7 @@ export async function updateLoeschen(
     aktion: 'geloescht',
     objekt: version,
     ergebnis: 'ok',
-    details: { dateien: frei.length },
+    details: { art, dateien: frei.length },
     ip,
   });
   return frei;
@@ -411,28 +486,27 @@ async function updateBefehlSenden(
   bildschirmId: string,
   von: Handelnd,
   ip: string | null,
-): Promise<{ version: string; name: string }> {
-  const { rows } = await c.query<{
-    id: string;
-    bereich_id: string;
-    name: string;
-    aktiv: boolean;
-    version: string | null;
-    update_version: string | null;
-    zustand: string | null;
-  }>(
-    `SELECT b.id, b.bereich_id, b.name, (p.id IS NOT NULL) AS aktiv, p.version,
-            s.version AS update_version, s.zustand
-       FROM bildschirme b
-       LEFT JOIN player p ON p.bildschirm_id = b.id AND p.gesperrt_am IS NULL AND p.ersetzt_am IS NULL
-       LEFT JOIN player_update_stand s ON s.player_id = p.id
+): Promise<{ version: string; name: string; paket: Art }> {
+  const { rows } = await c.query<
+    StandRoh & {
+      id: string;
+      bereich_id: string;
+      name: string;
+    }
+  >(
+    `SELECT b.id, b.bereich_id, b.name, ${STAND_SPALTEN}
+       FROM bildschirme b ${STAND_JOINS}
       WHERE b.id = $1 AND b.ausgemustert_am IS NULL`,
     [bildschirmId],
   );
   const b = rows[0];
   if (!b) throw new UpdateFehler('Diesen Bildschirm gibt es nicht.');
-  const pruefen = art === 'update_jetzt' ? updateJetzt : updateErneut;
-  const version = pruefen(b.aktiv, agentVersion(b.version), b.update_version, b.zustand);
+  const updates = await c.query<{ art: Art; version: string; ring: Ring | null }>(
+    'SELECT art, version, ring FROM image_updates WHERE ring IS NOT NULL',
+  );
+  const stand = standAus(b, updates.rows);
+  const feld = art === 'update_jetzt' ? 'jetzt' : 'erneut';
+  const version = stand.image[feld] ?? stand.agent[feld];
   if (!version) {
     throw new UpdateFehler(
       art === 'update_jetzt'
@@ -441,7 +515,7 @@ async function updateBefehlSenden(
     );
   }
   await sendBefehl(c, b, art, von, ip);
-  return { version, name: b.name };
+  return { version, name: b.name, paket: stand.image[feld] ? 'image' : 'agent' };
 }
 
 /**
@@ -453,7 +527,7 @@ export function updateJetztSenden(
   bildschirmId: string,
   von: Handelnd,
   ip: string | null,
-): Promise<{ version: string; name: string }> {
+): Promise<{ version: string; name: string; paket: Art }> {
   return updateBefehlSenden('update_jetzt', c, bildschirmId, von, ip);
 }
 
@@ -466,6 +540,6 @@ export function updateErneutSenden(
   bildschirmId: string,
   von: Handelnd,
   ip: string | null,
-): Promise<{ version: string; name: string }> {
+): Promise<{ version: string; name: string; paket: Art }> {
   return updateBefehlSenden('update_erneut', c, bildschirmId, von, ip);
 }

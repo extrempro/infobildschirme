@@ -667,6 +667,28 @@ describe('Gateway mit mTLS', () => {
     );
     expect(zuviel?.bytes).toBeNull();
     // Unknown state or version with a path: ignored (counts as invalid message).
+    // The agent package has its own row (0.136.0).
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        typ: 'update_stand',
+        art: 'agent',
+        version: '0.13.0',
+        zustand: 'bereit',
+      }),
+    );
+    const agent = await warten(
+      async () =>
+        (
+          await db.owner.query<{ version: string }>(
+            `SELECT s.version FROM player_update_stand s JOIN player pl ON pl.id = s.player_id
+              WHERE pl.bildschirm_id = $1 AND s.art = 'agent' AND s.zustand = 'bereit'`,
+            [p.bildschirmId],
+          )
+        ).rows[0],
+      (r) => !!r,
+    );
+    expect(agent?.version).toBe('0.13.0');
     ws.send(JSON.stringify({ v: 1, typ: 'update_stand', version: '../x', zustand: 'aktuell' }));
     ws.close();
     await geschlossen(ws);

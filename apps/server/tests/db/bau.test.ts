@@ -100,6 +100,27 @@ describe('Bau-Aufträge', () => {
     expect(await app((c) => auftragBeenden(c, a.id, { ok: true }, opts()))).toBe(false);
   });
 
+  it('nur Agent-Paket: kommt wie ein Update-Paket in die Prüfung (0.136.0)', async () => {
+    await app((c) =>
+      auftragAnlegen(
+        c,
+        { version: '1.2.3', update: false, installer: false, agent: true },
+        von,
+        null,
+      ),
+    );
+    const a = (await app((c) => auftragHolen(c)))!;
+    expect(a).toMatchObject({ mit_update: false, mit_installer: false, mit_agent: true });
+    await writeFile(join(ausgabe, 'infobildschirme-agent_1.2.3.tar'), 'paket');
+    await app((c) => auftragBeenden(c, a.id, { ok: true }, opts()));
+    expect((await app((c) => bauListe(c)))[0]).toMatchObject({ status: 'fertig', mit_agent: true });
+    const p = await db.owner.query<{ status: string }>(
+      "SELECT status FROM update_pruefungen WHERE dateiname = 'infobildschirme-agent_1.2.3.tar'",
+    );
+    expect(p.rows).toEqual([{ status: 'pruefen' }]);
+    expect(await readdir(ausgabe)).not.toContain('infobildschirme-agent_1.2.3.tar');
+  });
+
   it('fehlende Datei oder Fehler des Baus enden als Fehler', async () => {
     await app((c) =>
       auftragAnlegen(c, { version: '1.2.4', update: false, installer: true }, von, null),

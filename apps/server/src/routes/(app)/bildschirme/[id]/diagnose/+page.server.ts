@@ -160,6 +160,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       manifestPlayer: kopf.playerManifest,
       updateVersion: kopf.updateVersion,
       updateZustand: kopf.updateZustand,
+      agentUpdateVersion: kopf.agentUpdateVersion,
+      agentUpdateZustand: kopf.agentUpdateZustand,
       ...kopf.wiedergabe,
     },
     zeitraum,

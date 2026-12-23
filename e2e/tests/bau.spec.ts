@@ -34,6 +34,7 @@ test('IT startet einen Bau, der Bau-Dienst liefert den Stick, die IT lädt ihn h
   expect((await request.post('/api/bau/v1/auftrag', { headers: kopf })).status()).toBe(204);
 
   await karte.getByLabel(/Update-Paket/).uncheck();
+  await expect(karte.getByLabel(/Agent-Paket/)).not.toBeChecked();
   await karte.getByLabel(/Installations-Stick/).check();
   await karte.getByRole('button', { name: `${version} bauen` }).click();
   await expect(
@@ -45,7 +46,7 @@ test('IT startet einen Bau, der Bau-Dienst liefert den Stick, die IT lädt ihn h
   const r = await request.post('/api/bau/v1/auftrag', { headers: kopf });
   expect(r.status()).toBe(200);
   const auftrag = (await r.json()) as { id: string; version: string; installer: boolean };
-  expect(auftrag).toMatchObject({ version, installer: true, update: false });
+  expect(auftrag).toMatchObject({ version, installer: true, update: false, agent: false });
   const log = await request.post(`/api/bau/v1/auftrag/${auftrag.id}/log`, {
     headers: kopf,
     data: { zeilen: ['Pakete werden geladen', 'Image wird geschrieben'] },

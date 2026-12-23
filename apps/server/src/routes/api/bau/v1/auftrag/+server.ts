@@ -8,5 +8,11 @@ export const POST: RequestHandler = async (event) => {
   bauZugang(event);
   const a = await bauDb((c) => auftragHolen(c));
   if (!a) return new Response(null, { status: 204 });
-  return json({ id: a.id, version: a.version, update: a.mit_update, installer: a.mit_installer });
+  return json({
+    id: a.id,
+    version: a.version,
+    update: a.mit_update,
+    installer: a.mit_installer,
+    agent: a.mit_agent,
+  });
 };

@@ -15,6 +15,7 @@ import {
   UpdateFehler,
   updatesSeite,
 } from '#lib/server/update/seite.ts';
+import { ARTEN, updateName, type Art } from '#lib/server/update/agent-paket.ts';
 import type { Ring } from '#lib/server/update/verteilen.ts';
 import {
   auftragAbbrechen,
@@ -55,6 +56,7 @@ export const load: PageServerLoad = async ({ locals }) => {
         version: x.version,
         update: x.mit_update,
         installer: x.mit_installer,
+        agent: x.mit_agent,
         status: x.status,
         meldung: x.meldung,
         zeilen: letzteZeilen(x.log),
@@ -70,6 +72,8 @@ export const load: PageServerLoad = async ({ locals }) => {
   };
 };
 
+const artSchema = z.enum(ARTEN).default('image');
+const versionSchema = z.string().regex(/^[A-Za-z0-9._][A-Za-z0-9._-]{0,12}$/);
 const ringSchema = z.enum(['0', '1', '2']).transform((r) => Number(r) as Ring);
 
 export const actions: Actions = {
@@ -87,6 +91,7 @@ export const actions: Actions = {
             version: APP_VERSION,
             update: f.get('update') === 'ja',
             installer: f.get('installer') === 'ja',
+            agent: f.get('agent') === 'ja',
           },
           handelnd(a),
           clientIp(event),
@@ -96,7 +101,10 @@ export const actions: Actions = {
       if (err instanceof BauFehler) return fail(400, { fehler: err.message });
       throw err;
     }
-    return { toast: `Bau von ${APP_VERSION} gestartet. Das dauert etwa 10 bis 20 Minuten.` };
+    const image = f.get('update') === 'ja' || f.get('installer') === 'ja';
+    return {
+      toast: `Bau von ${APP_VERSION} gestartet. Das dauert ${image ? 'etwa 10 bis 20' : 'wenige'} Minuten.`,
+    };
   },
 
   bau_abbrechen: async (event) => {
@@ -114,21 +122,26 @@ export const actions: Actions = {
     const a = requireRight(event.locals, 'verwaltung');
     const id = z.uuid().safeParse((await event.request.formData()).get('bildschirm'));
     if (!id.success) return fail(400, { fehler: 'Diesen Bildschirm gibt es nicht.' });
-    let r: { version: string; name: string };
+    let r: { version: string; name: string; paket: Art };
     try {
       r = await mitKontext(a, (c) => updateJetztSenden(c, id.data, handelnd(a), clientIp(event)));
     } catch (err) {
       if (err instanceof UpdateFehler) return fail(400, { fehler: err.message });
       throw err;
     }
-    return { toast: `${r.name} lädt ${r.version} jetzt und startet danach neu.` };
+    return {
+      toast:
+        r.paket === 'agent'
+          ? `${r.name} lädt den Agent ${r.version} jetzt. Danach lädt die Anzeige kurz neu.`
+          : `${r.name} lädt ${r.version} jetzt und startet danach neu.`,
+    };
   },
 
   erneut: async (event) => {
     const a = requireRight(event.locals, 'verwaltung');
     const id = z.uuid().safeParse((await event.request.formData()).get('bildschirm'));
     if (!id.success) return fail(400, { fehler: 'Diesen Bildschirm gibt es nicht.' });
-    let r: { version: string; name: string };
+    let r: { version: string; name: string; paket: Art };
     try {
       r = await mitKontext(a, (c) => updateErneutSenden(c, id.data, handelnd(a), clientIp(event)));
     } catch (err) {
@@ -145,38 +158,45 @@ export const actions: Actions = {
     const f = await event.request.formData();
     const p = z
       .object({
-        version: z.string().regex(/^[A-Za-z0-9._][A-Za-z0-9._-]{0,12}$/),
+        art: artSchema,
+        version: versionSchema,
         ring: z.union([ringSchema, z.literal('zurueck').transform(() => null)]),
       })
-      .safeParse({ version: f.get('version'), ring: f.get('ring') });
+      .safeParse({
+        art: f.get('art') ?? undefined,
+        version: f.get('version'),
+        ring: f.get('ring'),
+      });
     if (!p.success) return fail(400, { fehler: 'Wähle, für welchen Ring das Update gelten soll.' });
     try {
       await mitKontext(a, (c) =>
-        freigabeSetzen(c, p.data.version, p.data.ring, handelnd(a), clientIp(event)),
+        freigabeSetzen(c, p.data.version, p.data.ring, handelnd(a), clientIp(event), p.data.art),
       );
     } catch (err) {
       if (err instanceof UpdateFehler) return fail(400, { fehler: err.message });
       throw err;
     }
+    const was = `${p.data.art === 'agent' ? 'Agent ' : ''}${p.data.version}`;
     return {
       toast:
         p.data.ring === null
-          ? `Freigabe von ${p.data.version} zurückgezogen.`
-          : `${p.data.version} freigegeben bis Ring ${p.data.ring}. Die Player laden es im Nacht-Fenster.`,
+          ? `Freigabe von ${was} zurückgezogen.`
+          : `${was} freigegeben bis Ring ${p.data.ring}. Die Player laden es im Nacht-Fenster.`,
     };
   },
 
   loeschen: async (event) => {
     const a = requireRight(event.locals, 'verwaltung');
-    const version = z
-      .string()
-      .regex(/^[A-Za-z0-9._][A-Za-z0-9._-]{0,12}$/)
-      .safeParse((await event.request.formData()).get('version'));
-    if (!version.success) return fail(400, { fehler: 'Dieses Update gibt es nicht.' });
+    const f = await event.request.formData();
+    const p = z
+      .object({ art: artSchema, version: versionSchema })
+      .safeParse({ art: f.get('art') ?? undefined, version: f.get('version') });
+    if (!p.success) return fail(400, { fehler: 'Dieses Update gibt es nicht.' });
+    const { art, version } = p.data;
     let frei: string[];
     try {
       frei = await mitKontext(a, (c) =>
-        updateLoeschen(c, version.data, handelnd(a), clientIp(event)),
+        updateLoeschen(c, version, handelnd(a), clientIp(event), art),
       );
     } catch (err) {
       if (err instanceof UpdateFehler) return fail(400, { fehler: err.message });
@@ -185,7 +205,7 @@ export const actions: Actions = {
     // After the commit: files no update needs any more.
     const root = medienPfad();
     if (root) for (const sha of frei) await entfernen(root, sha).catch(() => undefined);
-    return { toast: `Update ${version.data} gelöscht.` };
+    return { toast: `${updateName(art, version)} gelöscht.` };
   },
 
   pruefung_loeschen: async (event) => {
