@@ -56,6 +56,7 @@ VPN_DIENSTE=""
 VPN_SCHNITTSTELLE=""
 VPN_UDP_PORT=""
 VPN_SERVER=""
+VPN_STATUS=""
 WLAN_SSID=""
 WLAN_PASSWORT=""
 WARTUNG_PASSWORT_HASH=""
@@ -163,6 +164,14 @@ esac
 case "$VPN_SERVER" in
   *[!A-Za-z0-9:/._-]*) echo "Fehler: VPN_SERVER enthält ungültige Zeichen." >&2; exit 1 ;;
 esac
+# Statusbefehl des Clients mit JSON-Ausgabe (optional): läuft am Gerät als root, ohne Shell.
+case "$VPN_STATUS" in
+  -* | *[!A-Za-z0-9\ /._=-]*) echo "Fehler: VPN_STATUS: nur ein Befehl mit einfachen Argumenten, z. B. vpn-client status --json." >&2; exit 1 ;;
+esac
+if [ -n "$VPN_STATUS" ] && [ -z "$VPN_SCHNITTSTELLE" ]; then
+  echo "Fehler: VPN_STATUS braucht VPN_SCHNITTSTELLE." >&2
+  exit 1
+fi
 case "$VPN_UDP_PORT" in
   *[!0-9]*) echo "Fehler: VPN_UDP_PORT muss eine Zahl sein." >&2; exit 1 ;;
 esac
@@ -207,6 +216,10 @@ fi
 if [ -n "$VPN_DIENSTE" ] || [ -n "$VPN_SCHNITTSTELLE" ]; then
   printf 'INFOBILDSCHIRME_VPN_DIENSTE=%s\nINFOBILDSCHIRME_VPN_SCHNITTSTELLE=%s\nINFOBILDSCHIRME_VPN_SERVER=%s\n' \
     "$VPN_DIENSTE" "$VPN_SCHNITTSTELLE" "$VPN_SERVER" > "$staging/etc/infobildschirme/vpn.env"
+  if [ -n "$VPN_STATUS" ]; then
+    printf 'INFOBILDSCHIRME_VPN_STATUS=%s\n' "$VPN_STATUS" >> "$staging/etc/infobildschirme/vpn.env"
+    printf 'enable infobildschirme-vpn-weg.service\n' >> "$staging/etc/systemd/system-preset/40-infobildschirme-vpn.preset"
+  fi
 fi
 # WLAN (optional, WPA2 mit Passwort, os-image/README.md): iwd mit dem daraus abgeleiteten
 # Schlüssel (PBKDF2 wie WPA2). Das Passwort selbst kommt nicht ins Image.

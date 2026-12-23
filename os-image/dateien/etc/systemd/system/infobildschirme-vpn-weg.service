@@ -1,0 +1,35 @@
+# Stellt jede Minute fest, ob der Player den Server im VPN direkt oder über ein Relay erreicht,
+# für die Geräte-Info (Strg+Alt+I, 0.134.0). Nur eingeschaltet, wenn VPN_STATUS in bau.conf steht.
+# Eigener Dienst, weil der VPN-Client Einzelheiten nur root nennt; der Agent liest nur ein Wort.
+[Unit]
+Description=Infobildschirme: Weg im VPN feststellen
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/infobildschirme/agent.env
+EnvironmentFile=/etc/infobildschirme/vpn.env
+# systemd setzt HOME für root nicht; manche Clients brauchen es
+Environment=HOME=/root
+ExecStart=/usr/local/bin/infobildschirme-agent vpn-weg
+Restart=on-failure
+RestartSec=60
+RuntimeDirectory=infobildschirme-vpn-weg
+RuntimeDirectoryMode=0755
+NoNewPrivileges=yes
+# kopplung.json (Adresse des Gateways) gehört dem Agent-Konto: lesen ja, sonst keine Sonderrechte
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

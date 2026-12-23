@@ -49,6 +49,7 @@ import (
 	"github.com/extrempro/infobildschirme/agent/internal/syncer"
 	"github.com/extrempro/infobildschirme/agent/internal/update"
 	"github.com/extrempro/infobildschirme/agent/internal/version"
+	"github.com/extrempro/infobildschirme/agent/internal/vpnweg"
 	"github.com/extrempro/infobildschirme/agent/internal/wartung"
 )
 
@@ -64,6 +65,9 @@ func main() {
 	}
 	if len(os.Args) == 2 && os.Args[1] == "bootmenue-sichern" {
 		os.Exit(bootmenueCommand(update.Standard(bootmenueRunDir), os.Stdout, os.Stderr))
+	}
+	if len(os.Args) == 2 && os.Args[1] == "vpn-weg" {
+		os.Exit(vpnWegCommand(os.Getenv, os.Stderr))
 	}
 	showVersion := flag.Bool("version", false, "Version ausgeben und beenden")
 	flag.Parse()
@@ -174,6 +178,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 		Services: cfg.VPNServices, Interface: cfg.VPNInterface,
 		EnrolDir: "/var/lib/infobildschirme-vpn", EnrolUnit: "infobildschirme-vpn-anmelden.service",
 		Server: cfg.VPNServer, ErrorFile: "/run/infobildschirme-vpn/fehler",
+		WayFile: vpnweg.Datei,
 	}
 	geraetName := geraet.Lesen("/sys", "/proc").Name()
 	info := func() any {

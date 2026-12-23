@@ -68,6 +68,8 @@ enthaelt "$extra/etc/systemd/system-preset/50-infobildschirme.preset" "enable in
 enthaelt "$extra/etc/systemd/system/infobildschirme-bootmenue.service" "bootmenue-sichern"
 enthaelt "$extra/etc/systemd/logind.conf.d/50-infobildschirme.conf" "NAutoVTs=0"
 enthaelt "$quelle/mkosi.conf" "RootPassword=!locked"
+grep -qx "    iputils-ping" "$quelle/mkosi.conf" || fehler "Paket iputils-ping fehlt (Netztests vor Ort)"
+grep -qx "    iputils-tracepath" "$quelle/mkosi.conf" || fehler "Paket iputils-tracepath fehlt (Netztests vor Ort)"
 grep -qx "    login" "$quelle/mkosi.conf" || fehler "Paket login fehlt (Notfall-Konsole ohne Passwortabfrage)"
 fehlt "$tmp/mkosi-aufruf" "--root-password"
 if grep -rqs "debug-shell" "$extra/etc/systemd/system-preset" "$quelle/mkosi.conf"; then fehler "Debug-Shell darf nicht eingeschaltet sein"; fi
@@ -280,6 +282,7 @@ VPN_DIENSTE="vpn-client.service"
 VPN_SCHNITTSTELLE="vpn0"
 VPN_UDP_PORT="51820"
 VPN_SERVER="https://vpn.example.com"
+VPN_STATUS="vpn-client status --json"
 CONF
 # Mit VPN-Client ohne BEHALTEN bricht der Bau ab (Identität im Image, Stick übernähme nichts).
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2> "$tmp/fehler"; then fehler "VPN ohne BEHALTEN angenommen"; fi
@@ -300,6 +303,12 @@ enthaelt "$extra/etc/nftables.conf" 'iifname "vpn0" tcp dport 22 accept'
 enthaelt "$extra/etc/infobildschirme/vpn.env" "INFOBILDSCHIRME_VPN_DIENSTE=vpn-client.service"
 enthaelt "$extra/etc/infobildschirme/vpn.env" "INFOBILDSCHIRME_VPN_SCHNITTSTELLE=vpn0"
 enthaelt "$extra/etc/infobildschirme/vpn.env" "INFOBILDSCHIRME_VPN_SERVER=https://vpn.example.com"
+# Weg zum Server (direkt oder über Relay) für die Geräte-Info (0.134.0)
+enthaelt "$extra/etc/infobildschirme/vpn.env" "INFOBILDSCHIRME_VPN_STATUS=vpn-client status --json"
+enthaelt "$extra/etc/systemd/system-preset/40-infobildschirme-vpn.preset" "enable infobildschirme-vpn-weg.service"
+enthaelt "$extra/etc/systemd/system/infobildschirme-vpn-weg.service" "ExecStart=/usr/local/bin/infobildschirme-agent vpn-weg"
+weg_datei="$(sed -n 's/^RuntimeDirectory=//p' "$extra/etc/systemd/system/infobildschirme-vpn-weg.service")"
+enthaelt "$quelle/../agent/internal/vpnweg/vpnweg.go" "\"/run/$weg_datei/weg\""
 enthaelt "$extra/etc/nftables.conf" "udp dport 51820 accept"
 fehlt "$extra/etc/nftables.conf" "# VPN-REGELN"
 # Syntax prüfen, wo nft ohne Rechte-Fehler läuft.
@@ -335,6 +344,10 @@ echo 'VPN_SERVER="vpn.example.com"' > "$lokal/bau.conf"
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "VPN_SERVER ohne https:// angenommen"; fi
 echo 'VPN_SERVER="https://vpn.example.com/;reboot"' > "$lokal/bau.conf"
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "VPN_SERVER mit Sonderzeichen angenommen"; fi
+printf 'VPN_SCHNITTSTELLE="vpn0"\nVPN_STATUS="vpn-client status; reboot"\n' > "$lokal/bau.conf"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "VPN_STATUS mit Sonderzeichen angenommen"; fi
+echo 'VPN_STATUS="vpn-client status --json"' > "$lokal/bau.conf"
+if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "VPN_STATUS ohne VPN_SCHNITTSTELLE angenommen"; fi
 echo 'VPN_DIENSTE="vpn-ohne-endung"' > "$lokal/bau.conf"
 if sh "$tmp/repo/os-image/build.sh" 1.2.3 > /dev/null 2>&1; then fehler "Dienst ohne Endung angenommen"; fi
 echo 'VPN_SCHNITTSTELLE="vpn0"' > "$lokal/bau.conf"

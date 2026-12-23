@@ -1,6 +1,6 @@
 {
   "name": "@infobildschirme/manifest",
-  "version": "0.133.8",
+  "version": "0.134.0",
   "private": true,
   "license": "MIT",
   "type": "module",

@@ -49,7 +49,7 @@ Der Player kann selbst Teil eures VPN sein: Dann erreicht ihn die IT per SSH von
 
 | Datei in `os-image/lokal/` | Inhalt |
 |---|---|
-| `bau.conf` | `VPN_PAKETE` (Paketnamen), `VPN_DIENSTE` (systemd-Dienste, die beim Start laufen sollen), `VPN_SCHNITTSTELLE` (Netzwerk-Schnittstelle des Clients; SSH nur darüber), `VPN_UDP_PORT` (optional: eingehender UDP-Port für direkte Verbindungen), `VPN_SERVER` (optional: Adresse des VPN-Servers, z. B. `https://vpn.example.com`; die Geräte-Info prüft damit DNS und Erreichbarkeit von außerhalb des VPN), `BEHALTEN` (Daten des Clients unter `/var`, z. B. `lib/vpn-client`; der Installations-Stick übernimmt sie bei „Gerät behalten“, siehe dort. Der Bau **leert diese Pfade im Image** – samt Kopplung und Anzeige –, damit kein Gerät die Identität eines anderen bekommt, z. B. wenn das Paket des Clients beim Installieren schon einen Schlüssel anlegt; liegen sie in `lokal/var/`, bricht der Bau ab. **Mit VPN-Client Pflicht** – ist `VPN_PAKETE` gesetzt und `BEHALTEN` leer, bricht der Bau ab) |
+| `bau.conf` | `VPN_PAKETE` (Paketnamen), `VPN_DIENSTE` (systemd-Dienste, die beim Start laufen sollen), `VPN_SCHNITTSTELLE` (Netzwerk-Schnittstelle des Clients; SSH nur darüber), `VPN_UDP_PORT` (optional: eingehender UDP-Port für direkte Verbindungen), `VPN_SERVER` (optional: Adresse des VPN-Servers, z. B. `https://vpn.example.com`; die Geräte-Info prüft damit DNS und Erreichbarkeit von außerhalb des VPN), `VPN_STATUS` (optional, ab 0.134.0: Statusbefehl des Clients mit JSON-Ausgabe; die Geräte-Info zeigt damit, ob der Server direkt oder über ein Relay erreicht wird, siehe unten), `BEHALTEN` (Daten des Clients unter `/var`, z. B. `lib/vpn-client`; der Installations-Stick übernimmt sie bei „Gerät behalten“, siehe dort. Der Bau **leert diese Pfade im Image** – samt Kopplung und Anzeige –, damit kein Gerät die Identität eines anderen bekommt, z. B. wenn das Paket des Clients beim Installieren schon einen Schlüssel anlegt; liegen sie in `lokal/var/`, bricht der Bau ab. **Mit VPN-Client Pflicht** – ist `VPN_PAKETE` gesetzt und `BEHALTEN` leer, bricht der Bau ab) |
 | `etc/infobildschirme/vpn-fehler.conf` | optional: eigene Muster für den Grund einer gescheiterten Anmeldung (Vorgabe im Image: allgemeine Fehlerwörter). Je Zeile erweiterter regulärer Ausdruck, TAB, Meldung; die erste passende Zeile gewinnt |
 | `etc/apt/sources.list.d/vpn.sources` | Paketquelle des Clients mit `Signed-By: /usr/share/keyrings/vpn.gpg` |
 | `usr/share/keyrings/vpn.gpg` | öffentlicher Schlüssel der Paketquelle (binär, `gpg --dearmor`). Fingerabdruck mit der Angabe des Herstellers vergleichen |
@@ -65,6 +65,7 @@ VPN_DIENSTE="vpn-client.service"
 VPN_SCHNITTSTELLE="vpn0"
 VPN_UDP_PORT="51820"
 VPN_SERVER="https://vpn.example.com"
+VPN_STATUS="vpn-client status --json"
 ```
 
 Beispiel `anmelden` (Platzhalter – die Befehle hängen vom Client ab):
@@ -87,6 +88,8 @@ Unattended-Upgrade::Origins-Pattern {
 Die Werte stehen auf einem Rechner mit eingebundener Paketquelle in `apt-cache policy` (Zeile `release o=…,a=…`). Manche Paketquellen melden als Herkunft nur den Namen ihres Hosting-Produkts; dann `origin` immer mit `archive` und `site` kombinieren, sonst passt das Muster auch auf fremde Quellen. Die Liste wird mit den Debian-Quellen des Images zusammengeführt. Am Gerät prüfen: `unattended-upgrade --dry-run --debug 2>&1 | grep -i "allowed origins"`.
 
 Ablauf am Gerät: Der Dienst `infobildschirme-vpn-anmelden` startet nach dem Netz und nach `VPN_DIENSTE`, führt `anmelden` aus und wiederholt das jede Minute, bis es klappt. Danach löscht er `/var/lib/infobildschirme-vpn/` samt Schlüssel. Der Client selbst speichert seine Daten auf der Datenpartition und wird nachts mit aktualisiert.
+
+**Direkt oder über Relay (`VPN_STATUS`, ab 0.134.0):** Der Dienst `infobildschirme-vpn-weg` ruft den Befehl jede Minute als root auf (ohne Shell; nur einfache Argumente, keine Anführungszeichen). Er sucht in der JSON-Ausgabe die Geräte mit einem Feld `connectionType` und nimmt das, dessen Adresse, Name oder Netz zum Gateway passt (vor der Kopplung: zur Verwaltung). Gespeichert wird nur ein Wort (`direkt` oder `relay`) unter `/run/infobildschirme-vpn-weg/`; im Journal steht jeder Wechsel (`journalctl -u infobildschirme-vpn-weg`), nie die Ausgabe des Clients. Ohne `VPN_STATUS` läuft der Dienst nicht und die Geräte-Info zeigt nur „Verbunden“.
 
 **Zum Anmeldeschlüssel:** Er steckt in jedem gebauten Image. Deshalb einen Schlüssel nehmen, der nur für wenige Geräte und wenige Tage gilt und die Geräte automatisch einer eigenen Gruppe zuordnet. Die Freigaben im VPN so setzen, dass Player nur Gateway und Verwaltung erreichen und nur die IT die Player per SSH. Das Image nach dem Ausrollen löschen.
 
@@ -277,10 +280,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.133.8 --installer
+os-image/build-im-container.sh 0.134.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.133.8.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.134.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -362,7 +365,8 @@ Abgelehnt wird: falsche Signatur oder fremde Wurzel, veränderte Dateien, diesel
 | Watchdog | `sudo pkill chromium` – der Kiosk startet neu; Oberfläche „einfrieren“ (`kill -STOP`) – nach etwa 90 Sekunden Neustart des Kiosks |
 | Installations-Stick | Stick am Gerät mit eMMC starten: Assistent zeigt nur `/dev/mmcblk0` (nicht den Stick, nicht `boot0`/`boot1`), Größe und Modell stimmen. Etwas anderes als `JA` → „Abgebrochen. Nichts geschrieben.“. Mit `JA`: Fortschritt, dann „geschrieben und geprüft“. Stick ab, Player startet vom eMMC. Gerät mit eingebauter SSD und eMMC → Auswahl per Nummer |
 | WLAN | Image mit `WLAN_SSID`/`WLAN_PASSWORT`, Kabel ziehen: nach wenigen Sekunden „Online“ über WLAN, Geräte-Info „Netzwerk ✓ WLAN „…“ verbunden · -NN dBm“. Falsches Passwort → „Netzwerk ✗ kein Kabel, WLAN „…“ nicht verbunden“. Kabel wieder einstecken → Verkehr übers Kabel (`ip route`: Metrik 100 vor 600) |
-| Geräte-Info | Tastatur anschließen, `Strg+Alt+I`: Prüfkette von Netzwerk bis Gateway. Kabel ziehen (ohne WLAN) → „Netzwerk ✗ kein Netzwerkkabel erkannt“, Rest „nicht geprüft“. Falscher Anmeldeschlüssel → „VPN-Anmeldung ✗ fehlgeschlagen: Anmeldedaten ungültig oder abgelaufen (n Versuche)“. TCP zum VPN-Server in der Firewall sperren → „VPN-Server ✗ Zeitüberschreitung“ mit Hinweis auf die Firewall. NTP sperren → „Uhrzeit !“. `T` prüft sofort neu; schließt mit `Esc` und nach einer Minute. `Strg+Shift+I` öffnet **keine** Entwicklerwerkzeuge |
+| Netztests | Per SSH oder in der Shell der Notfall-Konsole (ab 0.134.0): `sudo ping -c 3 -M do -s 1472 <Router>` (großes Paket, unzerteilt) und `sudo tracepath -n <Server>` (MTU auf dem Weg) laufen |
+| Geräte-Info | Tastatur anschließen, `Strg+Alt+I`: Prüfkette von Netzwerk bis Gateway. Kabel ziehen (ohne WLAN) → „Netzwerk ✗ kein Netzwerkkabel erkannt“, Rest „nicht geprüft“. Falscher Anmeldeschlüssel → „VPN-Anmeldung ✗ fehlgeschlagen: Anmeldedaten ungültig oder abgelaufen (n Versuche)“. TCP zum VPN-Server in der Firewall sperren → „VPN-Server ✗ Zeitüberschreitung“ mit Hinweis auf die Firewall. NTP sperren → „Uhrzeit !“. Mit `VPN_STATUS`: „VPN-Verbindung ✓ Verbunden (…), direkt zum Server“ bzw. „über Relay zum Server“. `T` prüft sofort neu; schließt mit `Esc` und nach einer Minute. `Strg+Shift+I` öffnet **keine** Entwicklerwerkzeuge |
 | Notfall-Konsole | Image mit `WARTUNG_PASSWORT_HASH`: `Strg+Alt+F9` zeigt eine Anmeldung, root mit dem Wartungspasswort klappt, falsches Passwort nicht; `Strg+Alt+F2` zeigt keine Anmeldung; `Strg+Alt+F1` führt zurück zum Kiosk. Ohne Hash: Anmeldung als root scheitert. `systemctl rescue` in der Notfall-Konsole: Der Rettungsmodus fragt nach dem Wartungspasswort |
 | Bootmenü | Beim Start eine Taste halten (z. B. Leertaste): Das Menü erscheint, `e` öffnet **keinen** Editor; kein Eintrag „Reboot into Firmware“. `loader/loader.conf` auf der Startpartition enthält `editor no`. Datei auf einem alten Gerät löschen → nach dem nächsten Start wieder da |
 | Secure Boot | Image und Stick mit `lokal/secureboot/` bauen (Meldung „Secure Boot: Image und Stick werden signiert.“). Ein Gerät neu installieren, im BIOS alle Schlüssel löschen, neu starten: Gerät startet ein zweites Mal von selbst, `bootctl status` zeigt `Secure Boot: enabled (user)`. BIOS-Bild bleibt sichtbar. Fremder Stick (z. B. ein Linux-Live-System) startet nicht, auch bei erlaubtem USB-Start. Image-Update auf diesem Gerät startet weiter. Unsignierter Stick startet nicht |

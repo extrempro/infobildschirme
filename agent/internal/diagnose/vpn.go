@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/extrempro/infobildschirme/agent/internal/vpnweg"
 )
 
 // VPNConfig describes the optional VPN client of the image (os-image, bau.conf).
@@ -21,6 +23,8 @@ type VPNConfig struct {
 	Server string
 	// ErrorFile holds the reason of the last failed enrolment (written by the wrapper).
 	ErrorFile string
+	// WayFile says whether the server is reached directly or over a relay (package vpnweg).
+	WayFile string
 }
 
 // Enabled: the image has a VPN client.
@@ -63,6 +67,18 @@ func activeText(a string) string {
 		return "wird beendet"
 	default:
 		return "Zustand unbekannt"
+	}
+}
+
+// wayText is the addition to "Verbunden"; empty when the way is not known.
+func wayText(way string) string {
+	switch way {
+	case vpnweg.Direkt:
+		return ", direkt zum Server"
+	case vpnweg.Relay:
+		return ", über Relay zum Server"
+	default:
+		return ""
 	}
 }
 
@@ -109,7 +125,8 @@ func (sys System) VPN(ifaces []Interface) *VPNStatus {
 		if len(i.Addresses) == 0 {
 			return &VPNStatus{State: VPNNoLink, Text: "Dienst läuft, aber " + v.Interface + " hat keine Adresse"}
 		}
-		return &VPNStatus{State: VPNConnected, Text: "Verbunden (" + v.Interface + ")", Address: i.Addresses[0]}
+		return &VPNStatus{State: VPNConnected, Text: "Verbunden (" + v.Interface + ")" + wayText(vpnweg.Lesen(v.WayFile, time.Now())),
+			Address: i.Addresses[0]}
 	}
 	return &VPNStatus{State: VPNNoLink, Text: "Dienst läuft, aber nicht verbunden (keine Schnittstelle " + v.Interface + ")"}
 }
