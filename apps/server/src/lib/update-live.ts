@@ -67,43 +67,67 @@ export function rate(
   return dt > 0 && db >= 0 ? db / dt : null;
 }
 
-export type SchrittStand = 'erledigt' | 'aktiv' | 'offen' | 'fehler';
+/** Whether version `a` is older than `b`. */
+export const aelter = (a: string, b: string): boolean =>
+  a.localeCompare(b, undefined, { numeric: true }) < 0;
 
-/** Way of an update on a screen (spec 6.6). */
-export const SCHRITTE = [
-  { zustand: 'wartet', text: 'Wartet' },
-  { zustand: 'laedt', text: 'Lädt' },
-  { zustand: 'bereit', text: 'Bereit' },
-  { zustand: 'einspielen', text: 'Spielt ein und startet neu' },
-  { zustand: 'aktuell', text: 'Aktuell' },
-] as const;
+/** What the page needs of the state of an image or agent package on a screen. */
+export interface StandAnzeige {
+  player_version: string | null;
+  ziel: string | null;
+  update_version: string | null;
+  zustand: string | null;
+  seit: string | null;
+}
+
+/** Version the screen will get; null if it runs it already or a newer one. */
+export function zielVersion(s: StandAnzeige): string | null {
+  if (!s.ziel || (s.player_version && !aelter(s.player_version, s.ziel))) return null;
+  return s.ziel;
+}
 
 /**
- * The steps of a screen for its state; an error or a rollback marks the step where it
- * happened (after loading: at „Spielt ein“, otherwise at the step reached).
+ * State shown once per cell. An old „aktuell“ does not hide that a newer version waits; a
+ * target the device has not reported on counts as waiting. null = nothing to say.
  */
-export function schritte(
-  zustand: string | null,
-  art: 'image' | 'agent' = 'image',
-): { text: string; stand: SchrittStand }[] {
-  // An agent package restarts only the agent, not the device.
-  const alle = SCHRITTE.map((s) => ({
-    zustand: s.zustand,
-    text: art === 'agent' && s.zustand === 'einspielen' ? 'Spielt ein' : s.text,
-  }));
-  const index = alle.findIndex((s) => s.zustand === zustand);
-  if (index >= 0) {
-    return alle.map((s, i) => ({
-      text: s.text,
-      stand: i < index || zustand === 'aktuell' ? 'erledigt' : i === index ? 'aktiv' : 'offen',
-    }));
-  }
-  if (zustand === 'fehler' || zustand === 'zurueckgesetzt') {
-    const bei = zustand === 'zurueckgesetzt' ? 3 : 1;
-    return alle.map((s, i) => ({
-      text: i === bei ? (zustand === 'zurueckgesetzt' ? 'Zurückgesetzt' : 'Fehler') : s.text,
-      stand: i < bei ? 'erledigt' : i === bei ? 'fehler' : 'offen',
-    }));
-  }
-  return alle.map((s) => ({ text: s.text, stand: 'offen' }));
+export function anzeigeZustand(s: StandAnzeige): string | null {
+  const ziel = zielVersion(s);
+  if (s.zustand && s.update_version && !(s.zustand === 'aktuell' && ziel)) return s.zustand;
+  if (ziel) return 'wartet';
+  return s.ziel && s.ziel === s.player_version ? 'aktuell' : null;
+}
+
+/** Version of the report, if it is not the one the cell shows (e.g. an error with an old one). */
+export function andereVersion(s: StandAnzeige): string | null {
+  const gezeigt = zielVersion(s) ?? s.player_version;
+  const z = anzeigeZustand(s);
+  return z === s.zustand && z !== 'aktuell' && s.update_version !== gezeigt
+    ? s.update_version
+    : null;
+}
+
+export const istProblem = (s: StandAnzeige): boolean =>
+  s.zustand === 'fehler' || s.zustand === 'zurueckgesetzt';
+export const inArbeit = (s: StandAnzeige): boolean =>
+  s.zustand === 'laedt' || s.zustand === 'bereit' || s.zustand === 'einspielen';
+
+/** Without a report for this long, loading or installing seems stuck. */
+export const HAENGT_NACH_MS = 5 * 60_000;
+
+/** Whether to show when the device last reported: after a problem, or if it seems stuck. */
+export function zeigtMeldezeit(s: StandAnzeige, jetzt: number): boolean {
+  if (!s.seit) return false;
+  if (istProblem(s)) return true;
+  return (
+    (s.zustand === 'laedt' || s.zustand === 'einspielen') &&
+    jetzt - Date.parse(s.seit) > HAENGT_NACH_MS
+  );
+}
+
+/** Order of the screens: problems, updates in progress, waiting, the rest. */
+export function rang(b: StandAnzeige & { agent: StandAnzeige }): number {
+  const beide = [b, b.agent];
+  if (beide.some(istProblem)) return 0;
+  if (beide.some(inArbeit)) return 1;
+  return beide.some((s) => anzeigeZustand(s) === 'wartet') ? 2 : 3;
 }

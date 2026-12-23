@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  andereVersion,
+  anzeigeZustand,
+  HAENGT_NACH_MS,
+  rang,
+  type StandAnzeige,
+  zeigtMeldezeit,
+  zielVersion,
   fortschrittText,
   groesseText,
   prozent,
   rate,
   restText,
   istAgentPaket,
-  schritte,
   versionAusName,
 } from './update-live.ts';
 
@@ -42,19 +48,60 @@ describe('Updates live', () => {
     expect(rate({ bytes: 0, zeit: 0 }, { bytes: 10_000, zeit: 2000 })).toBe(5000);
     expect(rate({ bytes: 100, zeit: 0 }, { bytes: 50, zeit: 1000 })).toBeNull();
   });
-  it('Schritte je Zustand', () => {
-    expect(schritte('laedt').map((s) => s.stand)).toEqual([
-      'erledigt',
-      'aktiv',
-      'offen',
-      'offen',
-      'offen',
-    ]);
-    expect(schritte('aktuell').every((s) => s.stand === 'erledigt')).toBe(true);
-    expect(schritte('zurueckgesetzt')[3]).toEqual({ text: 'Zurückgesetzt', stand: 'fehler' });
-    expect(schritte('fehler')[1]).toEqual({ text: 'Fehler', stand: 'fehler' });
-    // only the agent restarts
-    expect(schritte('einspielen', 'agent')[3]).toEqual({ text: 'Spielt ein', stand: 'aktiv' });
-    expect(schritte(null).every((s) => s.stand === 'offen')).toBe(true);
+});
+
+describe('Stand je Bildschirm', () => {
+  const stand = (x: Partial<StandAnzeige> = {}): StandAnzeige => ({
+    player_version: '0.9.0',
+    ziel: null,
+    update_version: null,
+    zustand: null,
+    seit: null,
+    ...x,
+  });
+
+  it('Ziel nur, wenn es neuer ist als die laufende Version', () => {
+    expect(zielVersion(stand({ ziel: '0.10.0' }))).toBe('0.10.0');
+    expect(zielVersion(stand({ ziel: '0.9.0' }))).toBeNull();
+    expect(zielVersion(stand({ ziel: '0.8.0' }))).toBeNull();
+    expect(zielVersion(stand({ player_version: null, ziel: '0.8.0' }))).toBe('0.8.0');
+  });
+
+  it('ein Zustand je Zelle; ein altes „aktuell“ verdeckt kein wartendes Update', () => {
+    expect(anzeigeZustand(stand())).toBeNull();
+    expect(anzeigeZustand(stand({ ziel: '0.9.0' }))).toBe('aktuell');
+    expect(anzeigeZustand(stand({ ziel: '0.10.0' }))).toBe('wartet');
+    const alt = { update_version: '0.9.0', zustand: 'aktuell' };
+    expect(anzeigeZustand(stand(alt))).toBe('aktuell');
+    expect(anzeigeZustand(stand({ ...alt, ziel: '0.10.0' }))).toBe('wartet');
+    const laedt = { ziel: '0.10.0', update_version: '0.10.0', zustand: 'laedt' };
+    expect(anzeigeZustand(stand(laedt))).toBe('laedt');
+  });
+
+  it('nennt die Version, wenn die Meldung eine andere betrifft', () => {
+    const fehler = { update_version: '0.10.0', zustand: 'fehler' };
+    expect(andereVersion(stand({ ...fehler, ziel: '0.10.0' }))).toBeNull();
+    expect(andereVersion(stand({ ...fehler, ziel: '0.11.0' }))).toBe('0.10.0');
+    expect(andereVersion(stand(fehler))).toBe('0.10.0');
+    expect(andereVersion(stand({ update_version: '0.8.0', zustand: 'aktuell' }))).toBeNull();
+  });
+
+  it('Meldezeit nur nach einem Problem oder wenn es hängt', () => {
+    const seit = '2026-12-10T12:00:00Z';
+    const t = Date.parse(seit);
+    expect(zeigtMeldezeit(stand({ zustand: 'fehler', seit }), t)).toBe(true);
+    expect(zeigtMeldezeit(stand({ zustand: 'fehler' }), t)).toBe(false);
+    expect(zeigtMeldezeit(stand({ zustand: 'laedt', seit }), t + HAENGT_NACH_MS)).toBe(false);
+    expect(zeigtMeldezeit(stand({ zustand: 'laedt', seit }), t + HAENGT_NACH_MS + 1)).toBe(true);
+    expect(zeigtMeldezeit(stand({ zustand: 'wartet', seit }), t * 2)).toBe(false);
+  });
+
+  it('Reihenfolge: Probleme, in Arbeit, wartet, Rest – auch beim Agent-Paket', () => {
+    const b = (x: Partial<StandAnzeige>, agent: Partial<StandAnzeige> = {}) =>
+      rang({ ...stand(x), agent: stand(agent) });
+    expect(b({ zustand: 'laedt' }, { zustand: 'zurueckgesetzt' })).toBe(0);
+    expect(b({}, { zustand: 'laedt' })).toBe(1);
+    expect(b({ ziel: '0.10.0' })).toBe(2);
+    expect(b({ ziel: '0.9.0' })).toBe(3);
   });
 });

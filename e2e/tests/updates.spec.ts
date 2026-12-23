@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync, zstdCompressSync } from 'node:zlib';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
 import { ssoLogin } from './helpers.ts';
 
@@ -98,9 +98,19 @@ function agentPaket(version: string): string {
 }
 
 /** The upload is a panel behind „Paket hochladen“. */
-async function hochladenOeffnen(page: import('@playwright/test').Page) {
+async function hochladenOeffnen(page: Page) {
   const k = page.getByRole('button', { name: 'Paket hochladen' });
   if ((await k.getAttribute('aria-expanded')) !== 'true') await k.click();
+}
+
+/** Opens „Details“ of a version and returns the row below with checksum and actions. */
+async function detailsOeffnen(page: Page, art: 'image' | 'agent', version: string) {
+  const k = page.getByRole('button', {
+    name: `Details zu ${art === 'agent' ? 'Agent ' : ''}${version}`,
+    exact: true,
+  });
+  if ((await k.getAttribute('aria-expanded')) !== 'true') await k.click();
+  return page.getByTestId(`details-${art}-${version}`);
 }
 
 const VERSION: Record<string, string> = { desktop: '0.90.1', tablet: '0.90.2', handy: '0.90.3' };
@@ -155,15 +165,17 @@ test.describe('Verwaltung › Updates', () => {
     await expect(u).toContainText('nicht freigegeben');
     // Secure Boot (0.126.0): end of validity and fingerprint per version; a year before the
     // end a hint on the page (after reloading, it is not part of the live data).
-    await expect(u.getByTestId('secure-boot')).toContainText(
+    let details = await detailsOeffnen(page, 'image', version);
+    await expect(details.getByTestId('secure-boot')).toContainText(
       /Secure Boot bis \d+\.\d+\.\d{4} · Fingerabdruck/,
     );
     await page.reload();
+    details = await detailsOeffnen(page, 'image', version);
     await expect(page.getByTestId('secure-boot-hinweis')).toContainText(
       /Das Secure-Boot-Zertifikat von 0\.90\.\d läuft am \d+\.\d+\.\d{4} ab\. Die Player starten auch danach weiter\./,
     );
     await expectNoSeriousA11yViolations(page);
-    await u.getByRole('button', { name: 'Freigabe ändern' }).click();
+    await details.getByRole('button', { name: 'Freigabe ändern' }).click();
     const dialog = page.getByRole('dialog', { name: `Freigabe von ${version} ändern?` });
     await expect(dialog).toBeVisible();
     // Effect and warning follow the chosen ring; saving is not red.
@@ -182,15 +194,15 @@ test.describe('Verwaltung › Updates', () => {
     ).toBeVisible();
     await expect(u).toContainText('bis Ring 0 (Staging)');
     // Released: cannot be deleted.
-    await expect(u.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
+    await expect(details.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
     await expectNoSeriousA11yViolations(page);
 
     // Withdrawn and on no screen: can be deleted.
-    await u.getByRole('button', { name: 'Freigabe ändern' }).click();
+    await details.getByRole('button', { name: 'Freigabe ändern' }).click();
     await dialog.getByLabel('Freigeben für').selectOption({ label: 'nicht freigeben' });
     await dialog.getByRole('button', { name: 'Speichern' }).click();
     await expect(u).toContainText('nicht freigegeben');
-    await u.getByRole('button', { name: 'Löschen' }).click();
+    await details.getByRole('button', { name: 'Löschen' }).click();
     const loeschen = page.getByRole('dialog', { name: `Update ${version} löschen?` });
     await expect(loeschen).toBeVisible();
     await expectNoSeriousA11yViolations(page);
@@ -221,9 +233,21 @@ test.describe('Verwaltung › Updates', () => {
       .filter({ has: page.getByRole('rowheader', { name: new RegExp(`^${version}`) }) });
     await expect(u).toContainText('Agent-Paket');
     // an agent package has nothing to do with Secure Boot
-    await expect(u.getByTestId('secure-boot')).toHaveCount(0);
+    await expect(page.getByTestId(`details-agent-${version}`)).toBeHidden();
+    const details = await detailsOeffnen(page, 'agent', version);
+    await expect(details.getByTestId('secure-boot')).toHaveCount(0);
 
-    await u.getByRole('button', { name: 'Freigabe ändern' }).click();
+    // Checked and never released: offered on top, for Ring 0 only.
+    const neu = page.getByTestId('neu-agent');
+    await expect(neu).toContainText(`Agent-Paket ${version} ist geprüft und bereit zur Freigabe.`);
+    await neu.getByRole('button', { name: 'Für Ring 0 freigeben' }).click();
+    const erste = page.getByRole('dialog', {
+      name: `Agent ${version} für Ring 0 (Staging) freigeben?`,
+    });
+    await expect(erste).toContainText('Nur der Agent startet neu, nicht das Gerät.');
+    await erste.getByRole('button', { name: 'Abbrechen' }).click();
+
+    await details.getByRole('button', { name: 'Freigabe ändern' }).click();
     const dialog = page.getByRole('dialog', { name: `Freigabe von Agent ${version} ändern?` });
     await dialog.getByLabel('Freigeben für').selectOption({ label: 'bis Ring 0 (Staging)' });
     await expect(dialog).toContainText('Nur der Agent startet neu, nicht das Gerät.');
@@ -232,19 +256,21 @@ test.describe('Verwaltung › Updates', () => {
     await expect(
       page.getByRole('status').filter({ hasText: `Agent ${version} freigegeben bis Ring 0` }),
     ).toBeVisible();
-    await expect(page.getByRole('heading', { name: `Agent-Paket: ${version}` })).toBeVisible();
+    await expect(page.getByTestId('rollout-agent')).toContainText(`Agent ${version}`);
+    await expect(neu).toHaveCount(0);
     await expect(
-      page
-        .getByTestId('rollout-agent')
-        .getByRole('button', { name: 'Für Ring 1 (Pilot) freigeben' }),
+      page.getByTestId('rollout-agent').getByRole('button', { name: 'Für Ring 1 freigeben' }),
     ).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
-    await u.getByRole('button', { name: 'Freigabe ändern' }).click();
+    await details.getByRole('button', { name: 'Freigabe ändern' }).click();
     await dialog.getByLabel('Freigeben für').selectOption({ label: 'nicht freigeben' });
     await dialog.getByRole('button', { name: 'Speichern' }).click();
     await expect(page.getByTestId('rollout-agent')).toHaveCount(0);
-    await u.getByRole('button', { name: 'Löschen' }).click();
+    // Withdrawn: not offered again.
+    await expect(u).toContainText('nicht freigegeben');
+    await expect(neu).toHaveCount(0);
+    await details.getByRole('button', { name: 'Löschen' }).click();
     await page
       .getByRole('dialog', { name: `Update Agent ${version} löschen?` })
       .getByRole('button', { name: 'Löschen' })
@@ -253,6 +279,133 @@ test.describe('Verwaltung › Updates', () => {
       page.getByRole('status').filter({ hasText: `Agent-Update ${version} gelöscht.` }),
     ).toBeVisible();
     await expect(u).toHaveCount(0);
+  });
+
+  test('Stand je Bildschirm: Image und Agent getrennt, Filter, Warnung vor dem nächsten Ring', async ({
+    page,
+  }) => {
+    // Invented live state instead of real devices: every state side by side.
+    const leer = {
+      player_version: '0.139.0',
+      ziel: null,
+      update_version: null,
+      zustand: null,
+      meldung: null,
+      bytes: null,
+      gesamt: null,
+      seit: null,
+      jetzt: null,
+      erneut: null,
+    };
+    const image = (x: object) => ({
+      ...leer,
+      ziel: '0.140.0',
+      update_version: '0.140.0',
+      ...x,
+    });
+    const fertig = image({ player_version: '0.140.0', zustand: 'aktuell' });
+    const schirm = (n: number, ring: number, img: object, agent: object = leer) => ({
+      id: `00000000-0000-4000-8000-00000000010${n}`,
+      kuerzel: `S-9${n}`,
+      name: `Bildschirm ${n}`,
+      ring,
+      ...img,
+      agent,
+    });
+    const seit = '2026-12-10T12:00:00.000Z';
+    const mb = 1_048_576;
+    const warnung = 'Fehler oder zurückgesetzt in einem früheren Ring: S-93.';
+    const version = (art: string, v: string, ring: number, warnungen: object) => ({
+      art,
+      version: v,
+      ring,
+      freigegeben_am: seit,
+      erstellt_am: seit,
+      paket_sha256: null,
+      warnungen,
+      staende: {},
+      loeschbar: false,
+      neu: false,
+      secure_boot: null,
+      secure_boot_anders_als: null,
+    });
+    const stand = {
+      pruefungen: [],
+      updates: [version('agent', '0.140.1', 0, {}), version('image', '0.140.0', 0, { 1: warnung })],
+      bildschirme: [
+        schirm(1, 0, image({ zustand: 'laedt', bytes: 100 * mb, gesamt: 400 * mb, seit })),
+        schirm(2, 0, fertig, {
+          ...leer,
+          player_version: '0.140.0',
+          ziel: '0.140.1',
+          update_version: '0.140.1',
+          zustand: 'laedt',
+          bytes: 9 * mb,
+          gesamt: 18 * mb,
+          seit: new Date().toISOString(),
+        }),
+        schirm(
+          3,
+          0,
+          image({
+            zustand: 'zurueckgesetzt',
+            meldung: 'Startete dreimal nicht',
+            seit,
+            erneut: '0.140.0',
+          }),
+        ),
+        schirm(4, 1, image({ update_version: null, jetzt: '0.140.0' })),
+        schirm(5, 2, leer),
+      ],
+    };
+    await page.route('**/verwaltung/updates/ereignisse', (r) =>
+      r.fulfill({
+        contentType: 'text/event-stream',
+        body: `event: stand\ndata: ${JSON.stringify(stand)}\n\n`,
+      }),
+    );
+    await ssoLogin(page, 'it');
+    await page.goto('/verwaltung/updates');
+
+    const s = (art: string, n: number) => page.getByTestId(`stand-${art}-S-9${n}`);
+    await expect(s('image', 1)).toContainText('Lädt 25 %');
+    await expect(s('image', 1)).toContainText('100 MB von 400 MB');
+    // silent for long: seems stuck
+    await expect(s('image', 1)).toContainText('gemeldet');
+    await expect(s('agent', 1)).toContainText('wie Image');
+    await expect(s('image', 2)).toContainText('Aktuell');
+    await expect(s('agent', 2)).toContainText('Lädt 50 %');
+    await expect(s('agent', 2)).not.toContainText('gemeldet');
+    await expect(s('image', 3)).toContainText('Zurückgesetzt');
+    await expect(s('image', 3)).toContainText('Startete dreimal nicht');
+    await expect(s('image', 4)).toContainText('Wartet');
+    await expect(s('image', 5)).toContainText('nichts freigegeben');
+    await expect(page.getByTestId('ring-S-94')).toContainText('S-94 · Ring 1');
+    await expectNoSeriousA11yViolations(page);
+
+    // one table row per screen, actions in the last column
+    const tabelle = page.getByRole('table', {
+      name: 'Bildschirme mit Ring und Stand von Image und Agent',
+    });
+    const zeile = (n: number) => tabelle.getByRole('row').filter({ hasText: `Bildschirm ${n}` });
+    await expect(zeile(3).getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
+    await expect(zeile(4).getByRole('button', { name: 'Jetzt einspielen' })).toBeVisible();
+
+    const filter = page.getByRole('group', { name: 'Bildschirme filtern' });
+    await filter.getByRole('button', { name: /^Probleme/ }).click();
+    await expect(tabelle.getByRole('checkbox')).toHaveCount(1);
+    await expect(zeile(3)).toBeVisible();
+    await filter.getByRole('button', { name: /^In Arbeit/ }).click();
+    await expect(tabelle.getByRole('checkbox')).toHaveCount(2);
+
+    // The next ring: warned, not blocked.
+    const rollout = page.getByTestId('rollout');
+    await expect(rollout).toContainText('1 / 3');
+    await rollout.getByRole('button', { name: 'Für Ring 1 freigeben' }).click();
+    const dialog = page.getByRole('dialog', { name: '0.140.0 für Ring 1 (Pilot) freigeben?' });
+    await expect(dialog).toContainText(`Achtung: ${warnung}`);
+    await expect(dialog.getByRole('button', { name: 'Trotzdem freigeben' })).toBeEnabled();
+    await expectNoSeriousA11yViolations(page);
   });
 
   test('ein kaputtes Paket wird bei der Prüfung abgelehnt', async ({ page }, info) => {

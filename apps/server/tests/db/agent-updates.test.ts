@@ -164,6 +164,8 @@ describe('Agent-Pakete', () => {
       ['image', '0.136.0', null],
       ['agent', '0.136.0', null],
     ]);
+    // both wait for their first release (0.137.0)
+    expect(s.updates.map((u) => u.neu)).toEqual([true, true]);
     expect(await hochladen('0.136.0')).toMatchObject({
       status: 'fehler',
       meldung: 'Agent-Update 0.136.0 gibt es schon',
@@ -267,6 +269,11 @@ describe('Agent-Pakete', () => {
     await expect(weg()).rejects.toThrow('läuft auf einem Bildschirm');
     await hallo('0.137.0', '0.137.0');
     await db.owner.query("DELETE FROM player_update_stand WHERE art = 'agent'");
+    // withdrawn and on no screen any more: still not offered as new (0.137.0)
+    expect((await seite()).updates.map((u) => [u.art, u.neu])).toEqual([
+      ['image', true],
+      ['agent', false],
+    ]);
     expect(await weg()).toEqual([paketSha]);
     const { rows } = await db.owner.query('SELECT art FROM image_updates');
     expect(rows).toEqual([{ art: 'image' }]);

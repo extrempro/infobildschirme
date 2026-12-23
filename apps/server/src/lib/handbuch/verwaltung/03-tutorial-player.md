@@ -6,7 +6,7 @@ gruppe: Einstieg
 seite: /bildschirme/koppeln | Player koppeln
 ---
 ## Installieren
-1. Unter [Verwaltung › Updates](/verwaltung/updates) mit „Image bauen“ einen **Installations-Stick** erzeugen (24 Stunden zum Herunterladen) und mit balenaEtcher auf einen Stick schreiben.
+1. Unter [Verwaltung › Updates](/verwaltung/updates) mit „Paket bauen“ einen **Installations-Stick** erzeugen (24 Stunden zum Herunterladen) und mit balenaEtcher auf einen Stick schreiben.
 2. Den Player vom Stick starten. Der Installer bietet nur eingebaute Datenträger an, schreibt erst nach Eingabe „JA“ und prüft das Geschriebene.
 3. Stick ziehen und neu starten.
 
