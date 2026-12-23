@@ -1275,6 +1275,13 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Geprüft:** `systemd-analyze verify` findet mit den Diensten aus dem Image und den Plymouth-Diensten keinen Zyklus. Die Dauer am Gerät ist noch zu messen.
 - **Offen gelassen:** die wenigen Sekunden, bis Chromium zeichnet. Sie zu überbrücken bräuchte ein eigenes Fenster in `cage`; erst, wenn es noch stört.
 
+## 0.135.3 – Startbild-Änderung aus 0.135.2 zurückgenommen
+
+- **Anlass:** Nach dem Update auf 0.135.2 blieben Player schwarz.
+- **Ursache (aus dem Quelltext, am Gerät noch zu bestätigen):** Der Kiosk sollte das Startbild selbst beenden. Sein `ExecStartPre` läuft aber als Konto `kiosk`, und plymouthd lehnt Anfragen ohne root ab; wegen des `-` davor fiel das nicht auf. Vor 0.135.2 hatte `plymouth-quit` das Startbild schon vorher beendet. Danach hielt es den Bildschirm noch, als `cage` ihn übernahm.
+- **Zurückgenommen statt nachgebessert:** Ein bekannter Stand ist hier mehr wert als ein paar Sekunden Logo. Ein neuer Versuch (Beenden als root, `ExecStartPre=-+…`) kommt erst nach einem Test auf einem echten Gerät.
+- **Warum kein Zurücksetzen:** Die Gesundheitsprüfung verlangt nur, dass die Oberfläche lebt und Gateway oder Manifest da sind. Ob ein Bild auf dem Display ankommt, prüft sie nicht. Offen, mit der Person zu klären.
+
 ## 0.136.0 – Agent-Updates ohne Betriebssystem, Etappe 2 (Verwaltung)
 
 - **Dieselben Ringe, eigene Freigabe:** Ein Bildschirm hat nur einen Ring. Image und Agent-Paket derselben Version stehen als zwei Zeilen unter „Versionen“ und werden getrennt freigegeben.
