@@ -166,6 +166,8 @@ export interface GelesenesPaket {
   /** Files for the media store. */
   dateien: { name: string; sha256: string }[];
   secureBoot: SecureBootZertifikat | null;
+  /** Build time of an image (ISO); null = agent package or built before 0.139.0. */
+  gebautAm: string | null;
 }
 
 /** Reads and checks a package folder of either kind; inhalt.json says which one it is. */
@@ -185,9 +187,10 @@ export async function paketLesen(ordner: string): Promise<GelesenesPaket> {
       text,
       dateien: [{ name: AGENT_DATEI, sha256: inhalt.paket.sha256 }],
       secureBoot: null,
+      gebautAm: null,
     };
   }
-  const { inhalt, text } = await paketPruefen(ordner);
+  const { inhalt, text, gebautAm } = await paketPruefen(ordner);
   return {
     art,
     version: inhalt.version,
@@ -197,6 +200,7 @@ export async function paketLesen(ordner: string): Promise<GelesenesPaket> {
       { name: KERNEL_DATEI, sha256: inhalt.kernel.sha256 },
     ],
     secureBoot: await secureBootLesen(ordner),
+    gebautAm,
   };
 }
 

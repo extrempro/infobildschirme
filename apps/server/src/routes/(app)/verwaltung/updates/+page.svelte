@@ -28,9 +28,11 @@
     rang,
     rate,
     versionAusName,
+    zaehlen,
     zeigtMeldezeit,
     zielVersion,
   } from '#lib/update-live.ts';
+  import { bauVorschlag } from '#lib/versionen.ts';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -51,6 +53,7 @@
     bereit: { status: 'laeuft', text: 'Bereit' },
     einspielen: { status: 'warnung', text: 'Spielt ein' },
     aktuell: { status: 'online', text: 'Aktuell' },
+    noetig: { status: 'warnung', text: 'Update nötig' },
     fehler: { status: 'offline', text: 'Fehler' },
     zurueckgesetzt: { status: 'offline', text: 'Zurückgesetzt' },
   };
@@ -179,6 +182,8 @@
   });
   const updateDa = $derived(gebaut('image'));
   const agentDa = $derived(gebaut('agent'));
+  /** Ticked in the build form: only what the players lack. */
+  const vorschlag = $derived(bauVorschlag(data.updates, data.mindest));
   const stickHinweis = $derived(page.url.searchParams.get('stick') === 'anmelden');
   // The stick needs a login from the last 15 minutes. The page counts down and switches to
   // „Neu anmelden zum Herunterladen“ a little early, so no click runs into a refusal (0.133.3).
@@ -417,6 +422,31 @@
     ),
   );
 
+  // Card „Versionsstände“: per part how many screens are current, and the next step if not.
+  const teile = $derived(
+    (['image', 'agent'] as const).map((art) => {
+      const mindest = data.mindest[art];
+      // an image brings the agent, too
+      const pakete = d.updates.filter(
+        (u) => (u.art === art || u.art === 'image') && !aelter(u.version, mindest),
+      );
+      const paket = pakete.find((u) => u.ring === 2) ?? pakete[0];
+      return {
+        art,
+        mindest,
+        ...zaehlen(
+          d.bildschirme.map((b) => standVon(b, art)),
+          mindest,
+        ),
+        schritt: !paket
+          ? `${art === 'image' ? 'Update-Paket (Image)' : 'Agent-Paket'} bauen, dann in Ringen freigeben.`
+          : paket.ring === 2
+            ? 'Freigegeben, die Player laden es im Nacht-Fenster.'
+            : `${paket.art === 'agent' ? 'Agent-Paket' : 'Image'} ${paket.version} in der Karte „Rollout“ oder unter „Versionen“ freigeben.`,
+      };
+    }),
+  );
+
   // Filter and selection of „Stand je Bildschirm“
   const FILTER = [
     { wert: 'alle', text: 'Alle' },
@@ -440,7 +470,7 @@
   const reihenfolge = $derived(
     new Map(
       data.bildschirme
-        .map((b, i) => ({ id: b.id, r: rang(b), i }))
+        .map((b, i) => ({ id: b.id, r: rang(b, data.mindest), i }))
         .sort((a, b) => a.r - b.r || a.i - b.i)
         .map((x, i) => [x.id, i]),
     ),
@@ -463,7 +493,9 @@
   });
 
   function standText(s: Record<string, number>): string {
-    const teile = Object.entries(s).map(([z, n]) => `${STAND[z]?.text ?? z}: ${n}`);
+    const teile = Object.entries(s)
+      .filter(([z]) => z !== 'aktuell')
+      .map(([z, n]) => `${STAND[z]?.text ?? z}: ${n}`);
     return teile.length ? teile.join(', ') : '–';
   }
 </script>
@@ -518,7 +550,7 @@
 
 {#snippet standZelle(b: Bildschirm, s: UpdateStand, art: Art)}
   {@const id = art === 'agent' ? `${b.id}-agent` : b.id}
-  {@const zustand = anzeigeZustand(s)}
+  {@const zustand = anzeigeZustand(s, data.mindest[art])}
   {@const ziel = zielVersion(s)}
   {@const andere = andereVersion(s)}
   {@const laedt = zustand === 'laedt' && s.bytes !== null && s.gesamt ? s.gesamt : null}
@@ -553,12 +585,10 @@
     {#if zeigtMeldezeit(s, uhr)}
       <span class="sg-meta block">gemeldet {datumZeit(s.seit!)}</span>
     {/if}
-    {#if !zustand && s.player_version}
-      <span class="sg-meta block">
-        {art === 'agent' && s.player_version === b.player_version
-          ? 'wie Image'
-          : 'nichts freigegeben'}
-      </span>
+    {#if zustand === 'noetig'}
+      <span class="sg-meta block">nötig ab {data.mindest[art]}</span>
+    {:else if zustand === 'aktuell' && art === 'agent' && s.player_version === b.player_version}
+      <span class="sg-meta block">wie Image</span>
     {/if}
   </div>
 {/snippet}
@@ -865,8 +895,14 @@
       <form method="POST" action="?/bauen" class="bau-form" use:enhance data-ohne-schutz>
         <fieldset>
           <legend class="sg-field__label">Was soll gebaut werden?</legend>
+          {#if vorschlag === null}
+            <p class="sg-meta">
+              Für die Player ist nichts zu bauen: Das letzte geänderte Image ({data.mindest.image})
+              und der letzte geänderte Agent ({data.mindest.agent}) sind da.
+            </p>
+          {/if}
           <label class="wahl">
-            <input type="checkbox" name="agent" value="ja" />
+            <input type="checkbox" name="agent" value="ja" checked={vorschlag === 'agent'} />
             <span>
               Agent-Paket
               <span class="sg-meta block">
@@ -877,7 +913,7 @@
             </span>
           </label>
           <label class="wahl">
-            <input type="checkbox" name="update" value="ja" checked={!updateDa} />
+            <input type="checkbox" name="update" value="ja" checked={vorschlag === 'image'} />
             <span>
               Update-Paket (Image)
               <span class="sg-meta block">
@@ -957,6 +993,51 @@
       </ul>
     {/if}
   {/if}
+</section>
+
+<section class="karte" aria-labelledby="teile-titel">
+  <h2 id="teile-titel">Versionsstände</h2>
+  <p class="hinweis">
+    {#if data.betrifft}{data.version} betrifft: {data.betrifft}.{/if} Eine ältere Nummer ist in Ordnung,
+    solange sich an diesem Teil seitdem nichts geändert hat.
+  </p>
+  <table class="rollout">
+    <caption class="vh">Server, Image und Agent mit Version und Stand</caption>
+    <thead>
+      <tr>
+        <th scope="col">Teil</th>
+        <th scope="col">Version</th>
+        <th scope="col">Stand</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr data-testid="teil-server">
+        <th scope="row">Server</th>
+        <td data-label="Version">{data.version}</td>
+        <td data-label="Stand">diese Verwaltung</td>
+      </tr>
+      {#each teile as t (t.art)}
+        <tr data-testid={`teil-${t.art}`}>
+          <th scope="row">{t.art === 'agent' ? 'Agent' : 'Image'}</th>
+          <td data-label="Version">nötig ab {t.mindest}</td>
+          <td data-label="Stand">
+            <div class="stand">
+              {#if t.noetig > 0}
+                <StatusChip status="warnung" text={`Update nötig: ${zahl.format(t.noetig)}`} />
+              {/if}
+              {#if t.aktuell > 0}
+                <StatusChip status="online" text={`Aktuell: ${zahl.format(t.aktuell)}`} />
+              {/if}
+              {#if t.aktuell + t.noetig === 0}
+                <span class="sg-meta">noch kein Gerät</span>
+              {/if}
+            </div>
+            {#if t.noetig > 0}<span class="sg-meta block">{t.schritt}</span>{/if}
+          </td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
 </section>
 
 <section class="karte" aria-labelledby="rollout-titel">
@@ -1146,6 +1227,7 @@
                 {u.version}
                 <span class="sg-meta block">{u.art === 'agent' ? 'Agent-Paket' : 'Image'}</span>
                 <span class="sg-meta block">hochgeladen {datumZeit(u.erstellt_am)}</span>
+                {#if u.gebaut_am}<span class="sg-meta block">gebaut {datum(u.gebaut_am)}</span>{/if}
                 {#if u.secure_boot_anders_als}
                   <span class="warnung block">
                     Anderes Zertifikat als {u.secure_boot_anders_als} – Geräte mit dem alten Eintrag starten
@@ -1160,7 +1242,7 @@
                   </span>{/if}
               </td>
               <td data-label="Bildschirme">
-                {aktuell} von {zahl.format(d.bildschirme.length)} aktuell
+                läuft auf {aktuell} von {zahl.format(d.bildschirme.length)}
                 <span class="balken" aria-hidden="true">
                   <span
                     use:lage={{

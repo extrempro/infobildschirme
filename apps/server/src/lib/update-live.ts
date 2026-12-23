@@ -87,21 +87,32 @@ export function zielVersion(s: StandAnzeige): string | null {
 }
 
 /**
- * State shown once per cell. An old „aktuell“ does not hide that a newer version waits; a
- * target the device has not reported on counts as waiting. null = nothing to say.
+ * State shown once per cell. An update on its way or with a problem comes first; a target the
+ * device has not reported on counts as waiting. Otherwise `mindest` decides, the last release
+ * that changed this part (versionen.ts): a lower number than the newest release is not by
+ * itself out of date. null = no device.
  */
-export function anzeigeZustand(s: StandAnzeige): string | null {
-  const ziel = zielVersion(s);
-  if (s.zustand && s.update_version && !(s.zustand === 'aktuell' && ziel)) return s.zustand;
-  if (ziel) return 'wartet';
-  return s.ziel && s.ziel === s.player_version ? 'aktuell' : null;
+export function anzeigeZustand(s: StandAnzeige, mindest: string): string | null {
+  if (s.zustand && s.update_version && s.zustand !== 'aktuell') return s.zustand;
+  if (zielVersion(s)) return 'wartet';
+  if (!s.player_version) return null;
+  return aelter(s.player_version, mindest) ? 'noetig' : 'aktuell';
+}
+
+/** How many running devices have a current version of a part, and how many do not. */
+export function zaehlen(
+  staende: readonly { player_version: string | null }[],
+  mindest: string,
+): { aktuell: number; noetig: number } {
+  const laufend = staende.filter((s) => s.player_version !== null);
+  const noetig = laufend.filter((s) => aelter(s.player_version!, mindest)).length;
+  return { aktuell: laufend.length - noetig, noetig };
 }
 
 /** Version of the report, if it is not the one the cell shows (e.g. an error with an old one). */
 export function andereVersion(s: StandAnzeige): string | null {
   const gezeigt = zielVersion(s) ?? s.player_version;
-  const z = anzeigeZustand(s);
-  return z === s.zustand && z !== 'aktuell' && s.update_version !== gezeigt
+  return s.zustand && s.zustand !== 'aktuell' && s.update_version !== gezeigt
     ? s.update_version
     : null;
 }
@@ -124,10 +135,14 @@ export function zeigtMeldezeit(s: StandAnzeige, jetzt: number): boolean {
   );
 }
 
-/** Order of the screens: problems, updates in progress, waiting, the rest. */
-export function rang(b: StandAnzeige & { agent: StandAnzeige }): number {
+/** Order of the screens: problems, updates in progress, waiting or needing one, the rest. */
+export function rang(
+  b: StandAnzeige & { agent: StandAnzeige },
+  mindest: { image: string; agent: string },
+): number {
   const beide = [b, b.agent];
   if (beide.some(istProblem)) return 0;
   if (beide.some(inArbeit)) return 1;
-  return beide.some((s) => anzeigeZustand(s) === 'wartet') ? 2 : 3;
+  const z = [anzeigeZustand(b, mindest.image), anzeigeZustand(b.agent, mindest.agent)];
+  return z.includes('wartet') || z.includes('noetig') ? 2 : 3;
 }

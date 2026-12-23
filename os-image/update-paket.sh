@@ -47,12 +47,15 @@ mcopy -n -i "$tmp/esp.img" "$(cat "$tmp/kernel")" "$ziel/kernel.efi"
 entpackt_sha="$(lesen "$sys_anfang" "$sys_laenge" | sha256sum | cut -d' ' -f1)"
 lesen "$sys_anfang" "$sys_laenge" | zstd -q -T0 -9 -o "$ziel/system.raw.zst"
 
+# gebaut_am: Baudatum für die Verwaltung (0.139.0). Der Server signiert es nicht mit, weil der
+# Player den signierten Inhalt strikt liest.
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 groesse() { stat -c %s "$1"; }
-printf '{"art":"infobildschirme-update","version":"%s","system":{"datei":"system.raw.zst","sha256":"%s","groesse":%s,"entpackt_sha256":"%s","entpackt_groesse":%s},"kernel":{"datei":"kernel.efi","sha256":"%s","groesse":%s}}\n' \
+printf '{"art":"infobildschirme-update","version":"%s","system":{"datei":"system.raw.zst","sha256":"%s","groesse":%s,"entpackt_sha256":"%s","entpackt_groesse":%s},"kernel":{"datei":"kernel.efi","sha256":"%s","groesse":%s},"gebaut_am":"%s"}\n' \
   "$version" \
   "$(sha "$ziel/system.raw.zst")" "$(groesse "$ziel/system.raw.zst")" "$entpackt_sha" "$sys_laenge" \
-  "$(sha "$ziel/kernel.efi")" "$(groesse "$ziel/kernel.efi")" > "$ziel/inhalt.json"
+  "$(sha "$ziel/kernel.efi")" "$(groesse "$ziel/kernel.efi")" \
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$ziel/inhalt.json"
 # Eine Datei zum Hochladen in der Verwaltung (Verwaltung › Updates); die Prüfsumme zeigt die
 # Verwaltung zum Abgleich an.
 dateien="inhalt.json system.raw.zst kernel.efi"

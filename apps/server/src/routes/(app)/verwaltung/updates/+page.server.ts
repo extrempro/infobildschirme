@@ -28,6 +28,7 @@ import {
   letzteZeilen,
 } from '#lib/server/bau.ts';
 import { APP_VERSION } from '#lib/server/version.ts';
+import { betrifftText, mindestVersion } from '#lib/versionen.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Verwaltung › Updates (spec 6.6, step 5): only the IT.
@@ -41,6 +42,10 @@ export const load: PageServerLoad = async ({ locals }) => {
   return {
     ...seite,
     eingerichtet: medienPfad() !== null,
+    // Which version of a part is still current (spec 15.1)
+    version: APP_VERSION,
+    betrifft: betrifftText(APP_VERSION),
+    mindest: { image: mindestVersion('image'), agent: mindestVersion('agent') },
     grenzeMb: limitFromEnv('UPDATE_MAX_MB', 4096),
     // Build from the admin UI
     bau: {

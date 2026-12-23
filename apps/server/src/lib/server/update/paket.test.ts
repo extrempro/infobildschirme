@@ -75,6 +75,17 @@ describe('Update-Paket', () => {
     expect(signaturPruefen(u.inhalt, u.signatur, u.zertifikat, wurzel.certPem)).toBe(true);
   });
 
+  it('Baudatum: gelesen, aber nicht signiert (Player lesen den Inhalt strikt)', async () => {
+    expect((await paketPruefen(paket())).gebautAm).toBeNull();
+    const gebaut_am = '2026-12-23T10:00:00Z';
+    const p = await paketPruefen(paket({ ...inhalt(), gebaut_am }));
+    expect(p.gebautAm).toBe(gebaut_am);
+    expect(p.text).toBe(JSON.stringify(inhalt()));
+    await expect(paketPruefen(paket({ ...inhalt(), gebaut_am: 'gestern' }))).rejects.toThrow(
+      'gebaut_am ist ungültig',
+    );
+  });
+
   const falsch: [string, () => string, RegExp][] = [
     [
       'Kernel verändert',

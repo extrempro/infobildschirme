@@ -4,7 +4,28 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.139.0] – 2026-12-23
+
+**Betrifft:** Server
+
+### Neu
+
+- **Versionsstände je Teil:** Verwaltung › Updates zeigt für Image und Agent, ab welcher Version sie aktuell sind, und je Bildschirm „Aktuell“ oder „Update nötig“. Eine ältere Nummer zählt nicht mehr als Rückstand, solange sich an diesem Teil nichts geändert hat.
+- **Baudatum des Images** unter „Versionen“, für Images ab 0.139.0.
+- **Änderungsliste:** Jede Version ab 0.135.0 nennt unter „Betrifft“ die Teile, die sie ändert: Server, Agent, Image.
+
+### Geändert
+
+- **Paket bauen:** Vorausgewählt ist nur noch, was den Playern fehlt. Fehlt nichts, sagt die Seite das.
+
+### Betrieb
+
+- Server und Bau-Dienst wie gewohnt auf dieselbe Version bringen (Migration 0075 läuft von selbst). Diese Version ändert an den Playern nichts. Haben sie 0.138.0 noch nicht, baue das Image jetzt als 0.139.0; die Hinweise zu Ring 0 unter 0.138.0 gelten dafür genauso.
+- Update-Pakete, die mit 0.139.0 oder neuer gebaut sind, nimmt ein älterer Server nicht an.
+
 ## [0.138.0] – 2026-12-23
+
+**Betrifft:** Server, Agent, Image
 
 ### Neu
 
@@ -24,6 +45,8 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [0.137.0] – 2026-12-23
 
+**Betrifft:** Server
+
 ### Neu
 
 - **Nächster Schritt oben:** Ein geprüftes Paket steht unter Verwaltung › Updates jetzt in der Karte „Rollout“ und lässt sich dort mit „Für Ring 0 freigeben“ freigeben. Zurückgezogene Versionen bietet die Seite nicht wieder an.
@@ -38,6 +61,8 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 - Nur den Server aktualisieren. Für die Player ist nichts zu tun.
 
 ## [0.136.0] – 2026-12-23
+
+**Betrifft:** Server, Agent
 
 ### Neu
 
@@ -55,6 +80,8 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [0.135.3] – 2026-12-23
 
+**Betrifft:** Image
+
 ### Behoben
 
 - **Kein Bild nach dem Update auf 0.135.2:** Player blieben nach dem Start schwarz. Die Änderung am Startbild aus 0.135.2 ist zurückgenommen; der Bildschirm kann beim Start wieder einige Sekunden schwarz sein.
@@ -64,6 +91,8 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 - **0.135.2 nicht freigeben** und eine bestehende Freigabe zurückziehen. Update-Paket (Image) 0.135.3 bauen, **zuerst auf einem einzelnen Player in Ring 0** einspielen, neu starten und das Bild ansehen, erst dann weiter freigeben. Die Gesundheitsprüfung erkennt diesen Fehler nicht.
 
 ## [0.135.2] – 2026-12-23
+
+**Betrifft:** Image
 
 ### Behoben
 
@@ -75,6 +104,8 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [0.135.1] – 2026-12-23
 
+**Betrifft:** Agent
+
 ### Geändert
 
 - **Schneller wieder verbunden:** Nach einem Netzausfall wartet der Player zwischen zwei Verbindungsversuchen höchstens 45 Sekunden. Bisher konnten es bis zu 7,5 Minuten sein, obwohl das Netz längst wieder da war. Im Log steht jetzt, wann der nächste Versuch kommt.
@@ -84,6 +115,8 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 - Die Änderung steckt im Agent: Server aktualisieren, dann das Update-Paket (Image) bauen und freigeben, **zuerst nur für Ring 0**.
 
 ## [0.135.0] – 2026-12-23
+
+**Betrifft:** Server, Agent, Image
 
 ### Neu
 
