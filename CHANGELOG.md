@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.134.1] – 2026-12-23
+
+### Geändert
+
+- Verwaltung › Protokoll: Der Hinweis bei der Aufbewahrungsdauer nennt nur noch die Grenzen (30 bis 3650 Tage). Die Mitbestimmung regelt der Betreiber außerhalb dieses Projekts; Spec und Datenschutz sind angepasst.
+
+### Betrieb
+
+- Nur der Server; keine Schritte von Hand. Die Player brauchen kein Update.
+
 ## [0.134.0] – 2026-12-23
 
 ### Neu
