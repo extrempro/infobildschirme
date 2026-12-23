@@ -48,7 +48,7 @@ Eigene Anwendung für Infobildschirme: Ein Server (SvelteKit, PostgreSQL) verwal
 | Betrieb | Docker, fertige Images aus der Container-Registry, Prometheus-Endpunkt |
 
 - Paketmanager: pnpm-Workspace für JavaScript/TypeScript, Go-Module für den Agent.
-- Neue Abhängigkeiten nur, wenn nötig, aktiv gepflegt, mit passender Lizenz – vorher kurz begründen. Versionen pinnen; keine Version, die jünger als 14 Tage ist.
+- Neue Abhängigkeiten nur, wenn nötig, aktiv gepflegt, mit passender Lizenz – vorher kurz begründen. Versionen pinnen; keine Version, die jünger als 7 Tage ist.
 
 ## Repository-Struktur
 

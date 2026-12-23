@@ -45,7 +45,7 @@ sh os-image/test.sh      # Zusammenbau des Player-Images (ohne mkosi)
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
-Neue Abhängigkeiten: pnpm installiert keine Version, die jünger als 14 Tage ist (`minimumReleaseAge`).
+Neue Abhängigkeiten: pnpm installiert keine Version, die jünger als 7 Tage ist (`minimumReleaseAge`).
 
 ## Lizenz
 
