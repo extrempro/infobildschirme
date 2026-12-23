@@ -1233,3 +1233,8 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 
 - Die Mitbestimmung regelt der Betreiber außerhalb dieses Projekts. Der Hinweis bei der Aufbewahrungsdauer des Protokolls und die offenen Punkte dazu in Spec und Datenschutz entfallen; damit gilt auch die frühere Vorgabe nicht mehr, Screenshots und Logs erst nach einer Vereinbarung zu nutzen.
 - Unverändert: keine Auswertung von Personen über Protokoll, Screenshots oder Logs. Ältere Einträge hier und im CHANGELOG bleiben als Verlauf stehen.
+
+## 2026-12 – Wartezeit für neue Versionen: 7 statt 14 Tage
+
+- Dependabot schlug Versionen nach 7 Tagen vor, `minimumReleaseAge` und `CLAUDE.md` verlangten 14: Vorschläge lagen eine Woche, bevor sie erlaubt waren. Jetzt gilt überall 7 Tage (abgestimmt).
+- Die Wartezeit schützt vor manipulierten Paketen, die meist innerhalb weniger Tage auffallen. Unverändert: feste Versionen, Prüfung des Herkunftsnachweises (`trustPolicy: no-downgrade`), Actions auf Commit-SHA.

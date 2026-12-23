@@ -3,9 +3,9 @@ packages:
   - packages/*
   - e2e
 
-# Keine Version installieren, die jünger als 14 Tage ist (CLAUDE.md). Angabe in Minuten.
-minimumReleaseAge: 20160
-# Bewusste Ausnahmen (Sicherheitsfix jünger als 14 Tage) hier mit Datum zum Entfernen:
+# Keine Version installieren, die jünger als 7 Tage ist (CLAUDE.md). Angabe in Minuten.
+minimumReleaseAge: 10080
+# Bewusste Ausnahmen (Sicherheitsfix jünger als 7 Tage) hier mit Datum zum Entfernen:
 # minimumReleaseAgeExclude:
 #   - paket
 
@@ -16,7 +16,7 @@ blockExoticSubdeps: true
 # (z. B. ohne Provenienz, wo die Vorgänger sie hatten).
 trustPolicy: no-downgrade
 
-# Sicherheitsfunde in Unterabhängigkeiten (Dependabot), nur Versionen älter als 14 Tage.
+# Sicherheitsfunde in Unterabhängigkeiten (Dependabot), nur Versionen älter als 7 Tage.
 # Entfernen, sobald die direkten Abhängigkeiten selbst reparierte Versionen ziehen.
 overrides:
   # node-pg-migrate 9.0.0 zieht glob 13 (GHSA ignore-Muster); 9.0.1 mit glob 14 ist noch zu jung.
