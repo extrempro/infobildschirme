@@ -82,6 +82,7 @@ export interface AgentZustand {
     neu_laden: number;
     identifizieren_bis?: string;
     testbild_bis?: string;
+    pruefseite_bis?: string;
     manifest_version?: string;
     logo: boolean;
     /** Wide word mark instead of the round test logo. */

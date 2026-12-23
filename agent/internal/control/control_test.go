@@ -294,6 +294,23 @@ func TestTestbild(t *testing.T) {
 	}
 }
 
+func TestPruefseite(t *testing.T) {
+	jetzt := time.Date(2027, 1, 13, 1, 30, 0, 0, time.UTC)
+	c := New(Enabled{}, func(string, ...any) {})
+	c.Now = func() time.Time { return jetzt }
+	c.Pruefseite(jetzt.Add(30 * time.Second))
+	if c.Status().PruefseiteBis == nil {
+		t.Fatal("Prüfseite fehlt")
+	}
+	c.Pruefseite(time.Time{})
+	if c.Status().PruefseiteBis != nil {
+		t.Fatal("Prüfseite endet nicht")
+	}
+	if s := UngesundText("infobildschirme-agent/0.1.0"); s != "ungesund infobildschirme-agent/0.1.0\n" {
+		t.Fatalf("%q", s)
+	}
+}
+
 func TestDisplayVonHand(t *testing.T) {
 	c := New(Enabled{}, func(string, ...any) {})
 	if ok, msg := c.Execute("id", "display_aus"); ok || !strings.Contains(msg, "HDMI-CEC") {

@@ -101,6 +101,23 @@ func TestUpdaterInstalls(t *testing.T) {
 	}
 }
 
+func TestUpdaterRolledBackNenntDenGrund(t *testing.T) {
+	for version, want := range map[string]string{
+		"0.11.0": "Version 0.11.0 ist nicht gesund (kein Bildschirmfoto möglich), zurück auf 0.10.1",
+		"0.9.0":  "Version 0.11.0 ist nicht gestartet oder nicht gesund, zurück auf 0.10.1",
+	} {
+		ut := newUpdater(t, "0.10.1")
+		ut.u.GrundPath = filepath.Join(t.TempDir(), "grund.json")
+		raw := []byte(`{"version":"` + version + `","grund":"kein Bildschirmfoto möglich"}`)
+		if err := os.WriteFile(ut.u.GrundPath, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		ut.u.Check(context.Background(), ut.env)
+		ut.u.Init()
+		ut.want(t, Zurueckgesetzt, want)
+	}
+}
+
 func TestUpdaterRolledBack(t *testing.T) {
 	ut := newUpdater(t, "0.10.1")
 	ctx := context.Background()

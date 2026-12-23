@@ -20,12 +20,14 @@ Ein Image-Update ersetzt das ganze System des Players. Es wird in die freie der 
 
 ## Was auf dem Player passiert
 1. Laden und Einspielen zwischen 1 und 3 Uhr, danach Neustart in die neue Version.
-2. **Gesundheitsprüfung:** Binnen 10 Minuten muss die Oberfläche laufen und das Gateway erreicht sein (oder ohne Netz das letzte Manifest spielen).
+2. **Gesundheitsprüfung:** Binnen 10 Minuten muss die Oberfläche laufen und das Gateway erreicht sein (oder ohne Netz das letzte Manifest spielen). Außerdem macht der Player bis zu 2 Minuten lang Bildschirmfotos: Eines muss ein Bild zeigen. Nachts kann dafür kurz eine helle Seite „Update wird geprüft. Gleich geht es weiter.“ erscheinen.
 3. Klappt das dreimal nicht, startet der Player wieder die vorige Version – „zurückgesetzt“.
 
 Bei einem Agent-Paket startet nur der Agent neu; das Bild setzt kurz aus. Auch hier zählt die Gesundheitsprüfung, und der Player geht notfalls auf den vorigen Agent zurück, zuletzt auf den aus dem Image.
 
 ## Gut zu wissen
+- Die Prüfung mit Bildschirmfoto gibt es ab Player 0.138.0, und erst, wenn auf dem Gerät schon einmal ein Bildschirmfoto gelungen ist. Das Update **auf** 0.138.0 selbst sichert sie also noch nicht ab. Sieh dir das Bild in Ring 0 weiterhin selbst an.
+- Ist bei einem Update kein Display erkannt, gilt es ohne Foto als gesund, sobald der Player den Server erreicht. In der Diagnose steht dann „Bild noch nicht geprüft“. Ein falscher Eingang oder ein defektes Kabel fällt der Prüfung nicht auf.
 - Dieselbe Version gibt es unter „Versionen“ bis zu zweimal, als Image und als Agent-Paket. Beide gibst du getrennt frei.
 - Unter „Stand je Bildschirm“ steht zuerst das Image, darunter „Agent“, wenn er eine andere Version hat oder eine bekommt.
 - „Noch keine Meldung vom Gerät“ beim Agent-Paket ist beim ersten Mal normal: Agent 0.135 spielt Pakete ein, meldet den Weg aber noch nicht. Läuft die neue Version, steht dort „Aktuell“. Bleibt es länger als eine Nacht bei „Wartet“, sieh in der Diagnose des Bildschirms nach.

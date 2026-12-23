@@ -4,6 +4,24 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.138.0] – 2026-12-23
+
+### Neu
+
+- **Bildprüfung nach Updates:** Ein neues Image oder Agent-Paket gilt erst als gesund, wenn der Bildschirm nachweislich ein Bild zeigt. Bleibt er schwarz, geht der Player von selbst auf die vorige Version zurück, und unter Verwaltung › Updates steht der Grund. Nachts kann dafür kurz eine helle Prüfseite erscheinen.
+- **„Bild noch nicht geprüft“** steht in der Diagnose, solange der Player kein Bild prüfen konnte, zum Beispiel ohne erkanntes Display.
+
+### Behoben
+
+- **Fehlalarm „Namensauflösung (DNS) fehlgeschlagen“** nach dem Start: Der Player prüft den Namen jetzt noch einmal, sobald er verbunden ist.
+- Nach dem Zurücksetzen eines Agent-Pakets startet auch die Anzeige neu und bleibt nicht auf der kaputten Seite stehen.
+
+### Betrieb
+
+- Zuerst den Server aktualisieren, dann ein Update-Paket (**Image**) bauen: Das sofortige Zurücksetzen steckt teils im Image. Ein Agent-Paket allein bringt die Bildprüfung und die DNS-Korrektur, geht im Fehlerfall aber erst nach 10 Minuten zurück.
+- **Zuerst nur auf einem Player in Ring 0** einspielen und das Bild selbst ansehen: Das Update auf 0.138.0 ist noch nicht durch die neue Prüfung abgesichert.
+- Vor Ring 1 dort das Zurücksetzen mit einem absichtlich kaputten Image prüfen.
+
 ## [0.136.0] – 2026-12-23
 
 ### Neu

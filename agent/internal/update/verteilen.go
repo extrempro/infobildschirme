@@ -124,6 +124,8 @@ type Updater struct {
 	Art *Paketart
 	// Dir is the package folder, StatePath the state file on the data partition.
 	Dir, StatePath string
+	// GrundPath holds the reason (Grund) an unhealthy version left behind; empty = none.
+	GrundPath string
 	// Running is the own version (internal/version), e.g. "0.12.0".
 	Running string
 	// Roots is the root CA from the image; nil when the image has none (RootErr says why).
@@ -277,6 +279,24 @@ func (u *Updater) writeState(st state) {
 	}
 }
 
+// Grund is what a new version notes before it goes back because it is not healthy.
+type Grund struct {
+	Version string `json:"version"`
+	Grund   string `json:"grund"`
+}
+
+// ruecksetzText says why version v does not run; the reason helps only if it is about v.
+func (u *Updater) ruecksetzText(v string) string {
+	var g Grund
+	if u.GrundPath != "" {
+		_, _ = store.ReadJSON(u.GrundPath, &g)
+	}
+	if g.Version == v && g.Grund != "" && len(g.Grund) <= 150 {
+		return fmt.Sprintf("Version %s ist nicht gesund (%s), zurück auf %s", v, g.Grund, u.Running)
+	}
+	return fmt.Sprintf("Version %s ist nicht gestartet oder nicht gesund, zurück auf %s", v, u.Running)
+}
+
 // Init runs once at start: after an update it tells whether the new version runs or the boot
 // menu went back to the previous one (health check failed three times).
 func (u *Updater) Init() {
@@ -290,7 +310,7 @@ func (u *Updater) Init() {
 		u.writeState(state{Version: st.Version, Zustand: gestartet})
 		u.set(&Stand{Version: st.Version, Zustand: Aktuell})
 	case CompareVersions(u.Running, st.Version) < 0:
-		meldung := fmt.Sprintf("Version %s ist nicht gestartet oder nicht gesund, zurück auf %s", st.Version, u.Running)
+		meldung := u.ruecksetzText(st.Version)
 		u.writeState(state{Version: st.Version, Zustand: Zurueckgesetzt, Meldung: meldung})
 		u.set(&Stand{Version: st.Version, Zustand: Zurueckgesetzt, Meldung: meldung})
 	default:

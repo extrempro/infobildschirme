@@ -82,7 +82,8 @@ func updateCommand(name string, args []string, stdout, stderr io.Writer) int {
 func newUpdater(cfg *config.Config, sy *syncer.Syncer) *update.Updater {
 	u := &update.Updater{
 		Dir: cfg.UpdateDir, StatePath: filepath.Join(cfg.DataDir, "update-stand.json"),
-		Running: imageVersion(cfg), HTTP: sy.HTTP, BaseURL: sy.BaseURL, Log: log.Printf,
+		GrundPath: filepath.Join(cfg.DataDir, grundFile),
+		Running:   imageVersion(cfg), HTTP: sy.HTTP, BaseURL: sy.BaseURL, Log: log.Printf,
 		Start: func(ctx context.Context) error {
 			// the next start reports „update“ (diagnosis)
 			// (counts only if a different version starts, see start.Begin)

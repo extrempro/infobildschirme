@@ -126,3 +126,24 @@ func TestWaechterOhneDisplayUndAbschaltzeit(t *testing.T) {
 		t.Fatalf("neustarts=%d stand=%+v", p.neustarts, p.w.Stand())
 	}
 }
+
+func TestWaechterPausiertUndMerktFoto(t *testing.T) {
+	p := neueProbe(t)
+	pause, gemerkt := true, 0
+	p.w.Pause = func() bool { return pause }
+	p.w.FotoGelungen = func() { gemerkt++ }
+	p.err = errors.New("Dienst fehlgeschlagen")
+	for range 5 {
+		if d := p.schritt(); d != Nachfrage {
+			t.Fatalf("d=%v", d)
+		}
+	}
+	if p.neustarts != 0 || p.w.Stand() != nil || gemerkt != 0 {
+		t.Fatalf("trotz Pause geprüft: %d %+v", p.neustarts, p.w.Stand())
+	}
+	pause, p.err = false, nil
+	p.schritt()
+	if gemerkt != 1 || p.w.Stand() == nil {
+		t.Fatalf("gemerkt=%d", gemerkt)
+	}
+}

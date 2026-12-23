@@ -416,6 +416,24 @@ test.describe('Player-Oberfläche', () => {
     await expect(bild).toHaveCount(0);
   });
 
+  test('Nach einem Update erscheint die helle Prüfseite auch in der Abschaltzeit', async ({
+    page,
+  }) => {
+    const z = await agent(page, ausrichtung);
+    await starten(page, um('23:30'));
+    z.status.pruefseite_bis = new Date(um('23:30').getTime() + 30_000).toISOString();
+    await page.clock.runFor(2_500);
+    const seite = page.getByTestId('pruefseite');
+    await expect(seite).toContainText('Update wird geprüft');
+    const farbe = await seite.evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(Math.min(...(farbe.match(/\d+/g) ?? ['0']).slice(0, 3).map(Number))).toBeGreaterThan(
+      200,
+    );
+    await expectNoSeriousA11yViolations(page);
+    await page.clock.runFor(30_000);
+    await expect(seite).toHaveCount(0);
+  });
+
   test('Strg+Alt+I zeigt die Prüfkette und schließt sie wieder', async ({ page }) => {
     const z = await agent(page, ausrichtung, false);
     z.status.zustand = 'koppeln';

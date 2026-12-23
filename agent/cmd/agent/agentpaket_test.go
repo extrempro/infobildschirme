@@ -60,7 +60,7 @@ func TestAgentEinspielen(t *testing.T) {
 	meldet := true
 	var gestartet []string
 	neustart := func() error {
-		if err := agentpaketAusfuehren(context.Background(), "agent-waehlen", a, "", gesund, 0, 0, nil, &bytes.Buffer{}); err != nil {
+		if err := agentpaketAusfuehren(context.Background(), "agent-waehlen", a, "", gesund, 0, 0, nil, nil, &bytes.Buffer{}); err != nil {
 			return err
 		}
 		v, _, _, _ := agentpaket.Aktiv(a.Lauf)
@@ -70,9 +70,11 @@ func TestAgentEinspielen(t *testing.T) {
 		}
 		return nil
 	}
+	anzeigen := 0
+	anzeige := func() error { anzeigen++; return nil }
 	spielen := func(v string) error {
 		return agentpaketAusfuehren(context.Background(), "agent-einspielen", a, agentPaketOrdner(t, ca, v), gesund,
-			50*time.Millisecond, time.Millisecond, neustart, &bytes.Buffer{})
+			50*time.Millisecond, time.Millisecond, neustart, anzeige, &bytes.Buffer{})
 	}
 	if err := spielen("0.11.0"); err != nil {
 		t.Fatal(err)
@@ -84,8 +86,11 @@ func TestAgentEinspielen(t *testing.T) {
 	if !slices.Equal(gestartet, []string{"0.11.0", "0.12.0", "0.11.0"}) {
 		t.Fatalf("gestartet: %v", gestartet)
 	}
+	if anzeigen != 1 {
+		t.Fatalf("Anzeige nach dem Zurücksetzen %d-mal neu gestartet", anzeigen)
+	}
 	// Nothing open: the check after a reboot is done at once.
-	if err := agentpaketAusfuehren(context.Background(), "agent-bestaetigen", a, "", gesund, 0, 0, neustart, &bytes.Buffer{}); err != nil {
+	if err := agentpaketAusfuehren(context.Background(), "agent-bestaetigen", a, "", gesund, 0, 0, neustart, anzeige, &bytes.Buffer{}); err != nil {
 		t.Fatal(err)
 	}
 }

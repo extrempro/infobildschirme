@@ -29,8 +29,12 @@ type Waechter struct {
 	DisplayDa func() bool
 	// Neustart restarts the UI.
 	Neustart func(ctx context.Context)
-	Log      func(string, ...any)
-	Now      func() time.Time
+	// Pause: the check after an update runs (Startprobe); no picture and no restart meanwhile.
+	// FotoGelungen is called after every picture that worked. Both may be nil.
+	Pause        func() bool
+	FotoGelungen func()
+	Log          func(string, ...any)
+	Now          func() time.Time
 
 	pruefer    Pruefer
 	fehlFotos  int
@@ -72,6 +76,9 @@ func (w *Waechter) Run(ctx context.Context) {
 
 // Schritt does one check and returns when to do the next one.
 func (w *Waechter) Schritt(ctx context.Context) time.Duration {
+	if w.Pause != nil && w.Pause() {
+		return Nachfrage
+	}
 	w.gerade = !w.gerade
 	naechster := Takt
 	if w.gerade {
@@ -104,6 +111,9 @@ func (w *Waechter) Schritt(ctx context.Context) time.Duration {
 		return naechster
 	}
 	w.fehlFotos = 0
+	if w.FotoGelungen != nil {
+		w.FotoGelungen()
+	}
 	st, eingefroren := w.pruefer.Pruefen(w.Now(), l, raw, schwarz)
 	w.setzen(st)
 	if !eingefroren {

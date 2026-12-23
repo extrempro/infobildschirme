@@ -228,10 +228,22 @@ func run(ctx context.Context, cfg *config.Config) error {
 	log.Printf("%s gestartet, Oberfläche auf http://%s", version.String(), listener.Addr())
 	ctl.DisplayDa = func() bool { return hdmi.Angeschlossen("/sys") }
 	go ctl.Watchdog(ctx, 15*time.Second, 90*time.Second, 3*time.Minute)
-	// Healthy for the check after an image update (control.Gesund, spec 6.6).
-	go ctl.MarkHealthy(ctx, 5*time.Second, func() bool {
+	// Screenshot and logs on request of the IT (spec 6.3), uploaded over the gateway (HTTP and
+	// BaseURL follow once paired); the checks of the picture use the screenshot, too.
+	fd := &fern.Diagnose{Run: fern.Run, ReadFile: os.ReadFile,
+		Stat: os.Stat, VPNUnits: cfg.VPNServices, KioskUID: kioskUID()}
+	// Healthy for the check after an update (control.Gesund, spec 6.6): a new image or agent
+	// has to show a picture first.
+	probe := &bildpruefung.Startprobe{
+		Lebt: func() bool {
+			return control.Gesund(ctl.UISeen(), diag.Connected(), sy.ActiveVersion() != "", true)
+		},
+		Gateway: diag.Connected, DisplayDa: ctl.DisplayDa, Bild: fd.Bild, Hell: ctl.Pruefseite,
+		Neustart: ctl.AnzeigeNeu, FotoBekannt: fotoGemerkt(cfg), Log: log.Printf, Now: time.Now,
+	}
+	go gesundMelden(ctx, cfg, ctl, probe, 5*time.Second, func() bool {
 		return control.Gesund(ctl.UISeen(), diag.Connected(), sy.ActiveVersion() != "", ctl.DisplayDa())
-	}, filepath.Join(cfg.RunDir, "gesund"))
+	})
 
 	p, err := dir.LoadPairing()
 	if err != nil {
@@ -322,9 +334,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 		return c != nil && c.HatLive()
 	})
 
-	// Screenshot and logs on request of the IT (spec 6.3), uploaded over the gateway.
-	fd := &fern.Diagnose{HTTP: sy.HTTP, BaseURL: base, Run: fern.Run, ReadFile: os.ReadFile,
-		Stat: os.Stat, VPNUnits: cfg.VPNServices, KioskUID: kioskUID()}
+	fd.HTTP, fd.BaseURL = sy.HTTP, base
 	ctl.Screenshot = fd.Screenshot
 	ctl.Logs = fd.Logs
 	// Image check (diagnosis): about every 2 minutes a picture, judged on the player; a frozen
@@ -342,6 +352,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 			return l
 		},
 		Bild: fd.Bild, DisplayDa: ctl.DisplayDa, Neustart: ctl.AnzeigeNeu,
+		Pause: probe.Laeuft, FotoGelungen: func() { fotoMerken(cfg) },
 		Log: log.Printf, Now: time.Now,
 	}
 	go bw.Run(ctx)
@@ -437,6 +448,8 @@ func run(ctx context.Context, cfg *config.Config) error {
 	reader := metrics.Reader{SysRoot: "/sys", ProcRoot: "/proc", DataDir: cfg.DataDir}
 	// Network, sync and hardware for the diagnosis.
 	np := &netzpruefung.Pruefer{IW: netzpruefung.IW}
+	// Checks the name again: the first check at the start runs before the VPN is up.
+	dnsNeu := make(chan struct{}, 1)
 	hw := hardware.Reader{SysRoot: "/sys", ProcRoot: "/proc"}
 	// The maintenance menu (root on tty9) asks the agent through a socket only it and root reach.
 	go func() {
@@ -467,6 +480,10 @@ func run(ctx context.Context, cfg *config.Config) error {
 			select {
 			case <-ctx.Done():
 				return
+			case <-dnsNeu:
+				if host != "" {
+					np.DNS(ctx, host)
+				}
 			case <-dns.C:
 				if host != "" {
 					np.DNS(ctx, host)
@@ -588,6 +605,10 @@ func run(ctx context.Context, cfg *config.Config) error {
 			diag.SetConnected(on)
 			if on {
 				log.Printf("Mit dem Gateway verbunden")
+				select {
+				case dnsNeu <- struct{}{}:
+				default:
+				}
 			}
 		},
 		OnError:     diag.SetError,
