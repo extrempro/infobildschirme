@@ -279,7 +279,9 @@ func (b *begrenzt) Write(p []byte) (int, error) {
 
 func ausfuehren(ctx context.Context, befehl []string) ([]byte, error) {
 	var out begrenzt
-	// #nosec G204 -- the command is part of the image (vpn.env, root only) and checked by Befehl
+	// The command is part of the read-only image (vpn.env from bau.conf), never input from the
+	// network, runs without a shell and passed the allow list in Befehl.
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	cmd := exec.CommandContext(ctx, befehl[0], befehl[1:]...)
 	cmd.Stdout = &out
 	cmd.WaitDelay = time.Second
