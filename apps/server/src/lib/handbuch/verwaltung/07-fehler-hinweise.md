@@ -8,7 +8,7 @@ seite: /bildschirme/flotte | Flotte öffnen
 Die Flotte zeigt je Player Hinweise in Klartext. Der Filter „Mit Hinweisen“ zeigt nur diese Player.
 
 ## Verbindung
-- **Keine Meldung seit mehr als 5 Minuten** – offline. Der Player spielt den letzten Stand. Strom, Netz, VPN prüfen; spielt er sichtbar weiter, liegt es meist am Netz.
+- **Keine Meldung seit mehr als 5 Minuten** – offline. Der Player spielt den letzten Stand. Strom, Netz, VPN prüfen; spielt er sichtbar weiter, liegt es meist am Netz. Ist das Netz wieder da, verbindet er sich von selbst, meist innerhalb einer Minute.
 - **Noch nie verbunden** – gekoppelt, aber nie mit dem Gateway verbunden. Gateway-Port, VPN und Uhrzeit des Geräts prüfen.
 - **VPN …** – der VPN-Client meldet ein Problem (Dienst läuft nicht, Anmeldung fehlgeschlagen, nicht verbunden).
 - **Nur x % erreichbar in 7 Tagen** – häufige Aussetzer. Diagnose › Netzwerk zeigt den Streifen je Stunde.
