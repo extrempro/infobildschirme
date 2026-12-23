@@ -280,10 +280,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.134.2 --installer
+os-image/build-im-container.sh 0.135.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.134.2.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.135.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -316,6 +316,15 @@ cli freigeben 0.12.1 zurueck                           # Freigabe zurückziehen
 ```
 
 Der Player lädt und spielt nachts zwischen 1 und 3 Uhr ein (vor dem nächtlichen Neustart). Für das Staging-Gerät in `lokal/etc/infobildschirme/agent.env` `INFOBILDSCHIRME_UPDATE_SOFORT=1` setzen: dann sofort. Es geht auch einzeln aus der Verwaltung: Diagnose › Wiedergabe › „Update … jetzt einspielen“ oder Flotte › Sammelaktion „Update jetzt einspielen“. Die Verwaltung bzw. `cli stand` zeigt je Bildschirm `wartet`, `laedt`, `bereit`, `einspielen`, `aktuell`, `fehler` (mit Meldung) oder `zurueckgesetzt`. Eine Version, die fehlschlug oder zurückgesetzt wurde, versucht der Player nicht noch einmal – Fehler beheben und eine neue Version bauen.
+
+### Agent-Update ohne Image (Etappe 1)
+
+Der Player kann Agent und Oberfläche getrennt vom Betriebssystem aktualisieren (Spec 6.6). Bau und Freigabe in der Verwaltung folgen mit Etappe 2; bis dahin läuft immer der Agent des Images.
+
+- **`dateien/usr/lib/infobildschirme/basis`** ist die Schnittstelle zwischen Image und Agent. Erhöhe die Zahl um 1, wenn der Agent etwas Neues vom Image braucht (Dienst, polkit-Regel, Programm, Datei).
+- Laufende Version: `infobildschirme-agent version-aktiv`; Version im Image: `infobildschirme-agent -version`.
+- Verlauf: `journalctl -u infobildschirme-agent-einspielen -u infobildschirme-agent-bestaetigen`.
+- Zurück zum Agent des Images: als root `/var/lib/infobildschirme-agentpaket/stand.json` löschen und den Agent neu starten.
 
 ### Image-Update von Hand
 

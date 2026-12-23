@@ -57,10 +57,71 @@ type state struct {
 
 const spaceReserve = 500 << 20
 
+// startFrist: a service that restarts this agent also ends „systemctl start“ (same control
+// group). Wait this long for the own stop signal before calling the installation failed.
+var startFrist = 3 * time.Second
+
+// Paket is a checked package as the updater needs it: version and files.
+type Paket struct {
+	Version string
+	Dateien []Datei
+}
+
+// Groesse is the size of all files.
+func (p *Paket) Groesse() int64 {
+	var n int64
+	for _, d := range p.Dateien {
+		n += d.Groesse
+	}
+	return n
+}
+
+// Paketart says how one kind of package is checked and stored: the image (default) or the agent
+// with its UI (package agentpaket).
+type Paketart struct {
+	// Name for the messages, Envelope the file name of the signed envelope in Dir.
+	Name, Envelope string
+	// Files are all file names of the package, for cleaning up.
+	Files []string
+	// Unit is the root service that installs it, named in the error message.
+	Unit string
+	// Parse checks signature and content of the envelope.
+	Parse func(env *manifest.Envelope, roots *x509.CertPool, now time.Time) (*Paket, error)
+	// Load checks the downloaded package in dir.
+	Load func(dir string, roots *x509.CertPool, now time.Time) error
+	// Danach says what happens after installing (answer to „update now“).
+	Danach string
+}
+
+var imageArt = &Paketart{
+	Name: "Update", Envelope: EnvelopeFile, Files: []string{SystemFile, KernelFile},
+	Unit: "infobildschirme-update", Danach: "danach startet das Gerät neu",
+	Parse: func(env *manifest.Envelope, roots *x509.CertPool, now time.Time) (*Paket, error) {
+		in, err := Parse(env, roots, now)
+		if err != nil {
+			return nil, err
+		}
+		return &Paket{Version: in.Version, Dateien: []Datei{in.System.Datei, in.Kernel}}, nil
+	},
+	Load: func(dir string, roots *x509.CertPool, now time.Time) error {
+		_, err := Load(dir, roots, now)
+		return err
+	},
+}
+
+func (u *Updater) art() *Paketart {
+	if u.Art != nil {
+		return u.Art
+	}
+	return imageArt
+}
+
 // Updater fetches the image update the manifest names, checks it and lets the root service
 // (infobildschirme-update.service) write it, inside the maintenance window. It never
 // retries a version that failed or was rolled back: that needs a new version.
 type Updater struct {
+	// Art is the kind of package; nil = image.
+	Art *Paketart
 	// Dir is the package folder, StatePath the state file on the data partition.
 	Dir, StatePath string
 	// Running is the own version (internal/version), e.g. "0.12.0".
@@ -102,7 +163,7 @@ func (u *Updater) Ziel(env *manifest.Envelope) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.laedt != "" && u.laedt != ziel && u.stopLaden != nil {
-		u.logf("Update %s: Freigabe zurückgezogen, Download abgebrochen", u.laedt)
+		u.logf(u.art().Name+" %s: Freigabe zurückgezogen, Download abgebrochen", u.laedt)
 		u.stopLaden()
 		u.stopLaden = nil
 	}
@@ -124,7 +185,7 @@ func (u *Updater) Erneut(env *manifest.Envelope) (bool, string) {
 	}
 	u.cleanup()
 	u.set(nil)
-	u.logf("Update %s: Fehler-Vermerk gelöscht, wird erneut versucht", v)
+	u.logf(u.art().Name+" %s: Fehler-Vermerk gelöscht, wird erneut versucht", v)
 	return true, "Version " + v + " wird erneut versucht – im Nacht-Fenster oder mit „Update jetzt einspielen“"
 }
 
@@ -141,7 +202,7 @@ func (u *Updater) Jetzt(env *manifest.Envelope) (bool, string) {
 	if u.Roots == nil {
 		return false, "Image ohne Wurzel-Zertifikat für Updates"
 	}
-	in, err := Parse(env, u.Roots, u.now())
+	in, err := u.art().Parse(env, u.Roots, u.now())
 	if err != nil {
 		return false, err.Error()
 	}
@@ -155,8 +216,8 @@ func (u *Updater) Jetzt(env *manifest.Envelope) (bool, string) {
 	u.mu.Lock()
 	u.jetzt, u.jetztBis = v, u.now().Add(JetztFrist)
 	u.mu.Unlock()
-	u.logf("Update %s: soll sofort eingespielt werden", v)
-	return true, "Update " + v + " wird geladen und eingespielt; danach startet das Gerät neu"
+	u.logf(u.art().Name+" %s: soll sofort eingespielt werden", v)
+	return true, "Update " + v + " wird geladen und eingespielt; " + u.art().Danach
 }
 
 func (u *Updater) jetztFuer(v string, t time.Time) bool {
@@ -199,7 +260,7 @@ func (u *Updater) set(s *Stand) {
 		if s.Meldung != "" {
 			msg = ": " + s.Meldung
 		}
-		u.logf("Update %s: %s%s", s.Version, s.Zustand, msg)
+		u.logf(u.art().Name+" %s: %s%s", s.Version, s.Zustand, msg)
 	}
 }
 
@@ -240,8 +301,10 @@ func (u *Updater) Init() {
 
 // cleanup removes the package from Dir (also files the root service left, see README).
 func (u *Updater) cleanup() {
-	for _, name := range []string{EnvelopeFile, SystemFile, KernelFile, SystemFile + ".part", KernelFile + ".part"} {
+	_ = os.Remove(filepath.Join(u.Dir, u.art().Envelope))
+	for _, name := range u.art().Files {
 		_ = os.Remove(filepath.Join(u.Dir, name))
+		_ = os.Remove(filepath.Join(u.Dir, name+".part"))
 	}
 }
 
@@ -270,12 +333,12 @@ func diskFree(dir string) (int64, error) {
 }
 
 // present says whether the checked package for this envelope is already in Dir.
-func (u *Updater) present(env *manifest.Envelope, in *Inhalt) bool {
+func (u *Updater) present(env *manifest.Envelope, in *Paket) bool {
 	var stored manifest.Envelope
-	if ok, err := store.ReadJSON(filepath.Join(u.Dir, EnvelopeFile), &stored); err != nil || !ok || stored.Inhalt != env.Inhalt {
+	if ok, err := store.ReadJSON(filepath.Join(u.Dir, u.art().Envelope), &stored); err != nil || !ok || stored.Inhalt != env.Inhalt {
 		return false
 	}
-	for _, d := range []Datei{in.System.Datei, in.Kernel} {
+	for _, d := range in.Dateien {
 		if info, err := os.Stat(filepath.Join(u.Dir, d.Datei)); err != nil || info.Size() != d.Groesse {
 			return false
 		}
@@ -300,7 +363,7 @@ func (u *Updater) Check(ctx context.Context, env *manifest.Envelope) {
 		u.set(&Stand{Version: reportedVersion(env), Zustand: Fehler, Meldung: "Image ohne Wurzel-Zertifikat für Updates (update-wurzel.pem)"})
 		return
 	}
-	in, err := Parse(env, u.Roots, u.now())
+	in, err := u.art().Parse(env, u.Roots, u.now())
 	if err != nil {
 		u.set(&Stand{Version: reportedVersion(env), Zustand: Fehler, Meldung: err.Error()})
 		return
@@ -330,7 +393,7 @@ func (u *Updater) Check(ctx context.Context, env *manifest.Envelope) {
 			u.set(&Stand{Version: v, Zustand: Wartet, Meldung: "lädt im Nacht-Fenster"})
 			return
 		}
-		u.set(&Stand{Version: v, Zustand: Laedt, Gesamt: in.System.Groesse + in.Kernel.Groesse})
+		u.set(&Stand{Version: v, Zustand: Laedt, Gesamt: in.Groesse()})
 		stop := u.fortschritt(v, in)
 		lctx, abbrechen := context.WithCancel(ctx)
 		u.mu.Lock()
@@ -356,7 +419,7 @@ func (u *Updater) Check(ctx context.Context, env *manifest.Envelope) {
 			return
 		}
 	}
-	if _, err := Load(u.Dir, u.Roots, now); err != nil {
+	if err := u.art().Load(u.Dir, u.Roots, now); err != nil {
 		u.cleanup()
 		u.set(&Stand{Version: v, Zustand: Fehler, Meldung: err.Error()})
 		return
@@ -368,10 +431,12 @@ func (u *Updater) Check(ctx context.Context, env *manifest.Envelope) {
 	u.writeState(state{Version: v, Zustand: Einspielen})
 	u.set(&Stand{Version: v, Zustand: Einspielen})
 	if err := u.Start(ctx); err != nil {
-		if ctx.Err() != nil {
+		select {
+		case <-ctx.Done():
 			return
+		case <-time.After(startFrist):
 		}
-		meldung := "Einspielen fehlgeschlagen (journalctl -u infobildschirme-update)"
+		meldung := "Einspielen fehlgeschlagen (journalctl -u " + u.art().Unit + ")"
 		u.writeState(state{Version: v, Zustand: Fehler, Meldung: meldung})
 		u.set(&Stand{Version: v, Zustand: Fehler, Meldung: meldung})
 		u.cleanup()
@@ -380,11 +445,11 @@ func (u *Updater) Check(ctx context.Context, env *manifest.Envelope) {
 
 // fortschritt measures the bytes on disk (finished files and the .part files) while the
 // download runs and puts them into the state; the returned function stops it.
-func (u *Updater) fortschritt(v string, in *Inhalt) func() {
-	gesamt := in.System.Groesse + in.Kernel.Groesse
+func (u *Updater) fortschritt(v string, in *Paket) func() {
+	gesamt := in.Groesse()
 	messen := func() int64 {
 		var n int64
-		for _, d := range []Datei{in.System.Datei, in.Kernel} {
+		for _, d := range in.Dateien {
 			pfad := filepath.Join(u.Dir, d.Datei)
 			if info, err := os.Stat(pfad); err == nil {
 				n += info.Size()
@@ -422,21 +487,21 @@ func (u *Updater) setQuiet(s *Stand) {
 	u.mu.Unlock()
 }
 
-func (u *Updater) fetch(ctx context.Context, env *manifest.Envelope, in *Inhalt) error {
+func (u *Updater) fetch(ctx context.Context, env *manifest.Envelope, in *Paket) error {
 	if err := os.MkdirAll(u.Dir, 0o700); err != nil {
 		return err
 	}
 	// The previous package (other version) goes first.
-	_ = os.Remove(filepath.Join(u.Dir, EnvelopeFile))
+	_ = os.Remove(filepath.Join(u.Dir, u.art().Envelope))
 	free := u.FreeBytes
 	if free == nil {
 		free = diskFree
 	}
-	need := in.System.Groesse + in.Kernel.Groesse + spaceReserve
+	need := in.Groesse() + spaceReserve
 	if avail, err := free(u.Dir); err == nil && avail < need {
 		return errors.New("zu wenig Speicherplatz für das Update")
 	}
-	for _, d := range []Datei{in.System.Datei, in.Kernel} {
+	for _, d := range in.Dateien {
 		f := manifest.File{SHA256: d.SHA256, Groesse: d.Groesse}
 		if err := syncer.Download(ctx, u.HTTP, u.BaseURL, f, filepath.Join(u.Dir, d.Datei)); err != nil {
 			return fmt.Errorf("%s: %w", d.Datei, err)
@@ -446,7 +511,7 @@ func (u *Updater) fetch(ctx context.Context, env *manifest.Envelope, in *Inhalt)
 	if err != nil {
 		return err
 	}
-	return store.WriteAtomic(filepath.Join(u.Dir, EnvelopeFile), raw)
+	return store.WriteAtomic(filepath.Join(u.Dir, u.art().Envelope), raw)
 }
 
 // CompareVersions orders versions like 0.9.0 < 0.10.0 < 0.10.1; a suffix (0.11.0-rc1)

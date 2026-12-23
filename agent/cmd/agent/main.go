@@ -28,6 +28,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/extrempro/infobildschirme/agent/internal/agentpaket"
 	"github.com/extrempro/infobildschirme/agent/internal/anzeige"
 	"github.com/extrempro/infobildschirme/agent/internal/config"
 	"github.com/extrempro/infobildschirme/agent/internal/control"
@@ -68,6 +69,24 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "vpn-weg" {
 		os.Exit(vpnWegCommand(os.Getenv, os.Stderr))
 	}
+	if len(os.Args) == 2 && (os.Args[1] == "agent-waehlen" || os.Args[1] == "agent-einspielen" || os.Args[1] == "agent-bestaetigen") {
+		os.Exit(agentpaketCommand(os.Args[1], os.Stdout, os.Stderr))
+	}
+	if len(os.Args) == 2 && os.Args[1] == "version-aktiv" {
+		v := version.Version
+		if paket, _, _, ok := agentpaket.Aktiv(agentpaket.Lauf); ok {
+			v = paket
+		}
+		fmt.Println("infobildschirme-agent/" + v)
+		return
+	}
+	if len(os.Args) == 2 && os.Args[1] == "start" {
+		// journald adds the time itself.
+		log.SetFlags(0)
+		// The path comes from root (agent-waehlen, checked signature), not from the agent.
+		agentStarten(agentpaket.Lauf, os.Environ(), syscall.Exec)
+		os.Args = os.Args[:1]
+	}
 	showVersion := flag.Bool("version", false, "Version ausgeben und beenden")
 	flag.Parse()
 	if *showVersion {
@@ -84,7 +103,7 @@ func main() {
 	defer stop()
 	// why this start happened (diagnosis): the markers of the last run tell it
 	marker := start.Markers{Dir: cfg.DataDir, SysRoot: "/sys"}
-	startInfo = marker.Begin(time.Now(), version.Version)
+	startInfo = marker.Begin(time.Now(), laufend(cfg))
 	log.Printf("Start: %s", startInfo.Grund)
 	err = run(ctx, cfg)
 	// a stop by systemd or a planned restart is clean; a crash never gets here
@@ -142,6 +161,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 		return fmt.Errorf("Schlüssel: %w", err)
 	}
 	ctl := control.New(cfg.Actions, log.Printf)
+	ctl.Version = version.String()
 	// Display control (0.105.0 check, 0.108.0 switching): set before the local server starts.
 	anz := &anzeige.Pruefer{SysRoot: "/sys", DevRoot: "/dev", MDCPort: cfg.MDCPort,
 		CECGeraet: cfg.Actions.CECDevice, Merker: filepath.Join(cfg.DataDir, "display-mdc"),
@@ -330,34 +350,31 @@ func run(ctx context.Context, cfg *config.Config) error {
 	upd := newUpdater(cfg, sy)
 	upd.Init()
 	updTrigger := make(chan struct{}, 1)
-	ctl.UpdateErneut = func() (bool, string) {
-		var env *manifest.Envelope
+	// Agent and UI on their own (spec 6.6), after the image: a newer image restarts the device.
+	agentUpd := newAgentUpdater(cfg, sy, upd)
+	agentUpd.Init()
+	ziele := func() (image, agent *manifest.Envelope) {
 		if _, c := sy.Active(); c != nil {
-			env = c.Update
+			return c.Update, c.AgentUpdate
 		}
-		ok, meldung := upd.Erneut(env)
-		if ok {
-			select {
-			case updTrigger <- struct{}{}:
-			default:
-			}
-		}
-		return ok, meldung
+		return nil, nil
 	}
-	ctl.UpdateJetzt = func() (bool, string) {
-		var env *manifest.Envelope
-		if _, c := sy.Active(); c != nil {
-			env = c.Update
-		}
-		ok, meldung := upd.Jetzt(env)
-		if ok {
-			select {
-			case updTrigger <- struct{}{}:
-			default:
+	anstossen := func(image, agent func(*manifest.Envelope) (bool, string)) func() (bool, string) {
+		return func() (bool, string) {
+			env, agentEnv := ziele()
+			ok, meldung := beide(env != nil, agentEnv != nil, func() (bool, string) { return image(env) },
+				func() (bool, string) { return agent(agentEnv) })
+			if ok {
+				select {
+				case updTrigger <- struct{}{}:
+				default:
+				}
 			}
+			return ok, meldung
 		}
-		return ok, meldung
 	}
+	ctl.UpdateErneut = anstossen(upd.Erneut, agentUpd.Erneut)
+	ctl.UpdateJetzt = anstossen(upd.Jetzt, agentUpd.Jetzt)
 	go func() {
 		tick := time.NewTicker(10 * time.Minute)
 		defer tick.Stop()
@@ -368,11 +385,9 @@ func run(ctx context.Context, cfg *config.Config) error {
 			case <-updTrigger:
 			case <-tick.C:
 			}
-			var env *manifest.Envelope
-			if _, c := sy.Active(); c != nil {
-				env = c.Update
-			}
+			env, agentEnv := ziele()
 			upd.Check(ctx, env)
+			agentUpd.Check(ctx, agentEnv)
 		}
 	}()
 
@@ -409,6 +424,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 			// a withdrawn release stops a running download at once (0.122.0)
 			if _, c := sy.Active(); c != nil {
 				upd.Ziel(c.Update)
+				agentUpd.Ziel(c.AgentUpdate)
 			}
 			select {
 			case updTrigger <- struct{}{}:

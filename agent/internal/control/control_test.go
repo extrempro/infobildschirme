@@ -573,3 +573,18 @@ func TestDisplaySoll(t *testing.T) {
 		t.Fatal("von der IT aus: aus")
 	}
 }
+
+func TestUISeenOnlyOwnVersion(t *testing.T) {
+	c := New(Enabled{}, t.Logf)
+	c.Version = "infobildschirme-agent/0.2.0"
+	w := Wiedergabe{Zustand: "playlist"}
+	c.LifeSign(Lebenszeichen{Wiedergabe: w})
+	c.LifeSign(Lebenszeichen{Wiedergabe: w, Agent: "infobildschirme-agent/0.1.0"})
+	if c.UISeen() {
+		t.Fatal("Seite der vorigen Version zählt")
+	}
+	c.LifeSign(Lebenszeichen{Wiedergabe: w, Agent: c.Version})
+	if !c.UISeen() {
+		t.Fatal("eigene Seite zählt nicht")
+	}
+}

@@ -18,7 +18,6 @@ import (
 	"github.com/extrempro/infobildschirme/agent/internal/manifest"
 	"github.com/extrempro/infobildschirme/agent/internal/syncer"
 	"github.com/extrempro/infobildschirme/agent/internal/update"
-	"github.com/extrempro/infobildschirme/agent/internal/version"
 )
 
 // Defaults of the update commands (os-image: infobildschirme-update.service).
@@ -83,11 +82,11 @@ func updateCommand(name string, args []string, stdout, stderr io.Writer) int {
 func newUpdater(cfg *config.Config, sy *syncer.Syncer) *update.Updater {
 	u := &update.Updater{
 		Dir: cfg.UpdateDir, StatePath: filepath.Join(cfg.DataDir, "update-stand.json"),
-		Running: version.Version, HTTP: sy.HTTP, BaseURL: sy.BaseURL, Log: log.Printf,
+		Running: imageVersion(cfg), HTTP: sy.HTTP, BaseURL: sy.BaseURL, Log: log.Printf,
 		Start: func(ctx context.Context) error {
 			// the next start reports „update“ (diagnosis)
 			// (counts only if a different version starts, see start.Begin)
-			start.Markers{Dir: cfg.DataDir}.UpdateStarted(version.Version)
+			start.Markers{Dir: cfg.DataDir}.UpdateStarted(laufend(cfg))
 			// Writes the free partition and reboots; returns only when it failed.
 			return exec.CommandContext(ctx, "systemctl", "start", "infobildschirme-update.service").Run()
 		},

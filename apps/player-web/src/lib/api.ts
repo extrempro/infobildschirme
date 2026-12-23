@@ -49,11 +49,13 @@ export async function lebenszeichen(
   zustand: Lebenszeichen,
   stand?: WiedergabeStand | null,
   gesundheit?: { fehler: number; verworfen: number },
+  /** Agent version this page was loaded from (health check after an agent update). */
+  agent?: string,
 ): Promise<boolean> {
   const res = await fetch('api/lebenszeichen', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ zustand, ...(stand ?? {}), ...(gesundheit ?? {}) }),
+    body: JSON.stringify({ zustand, ...(stand ?? {}), ...(gesundheit ?? {}), agent }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   return res.ok;

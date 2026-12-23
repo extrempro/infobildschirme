@@ -116,8 +116,11 @@ const TestbildFor = 60 * time.Second
 
 // Control is safe for concurrent use.
 type Control struct {
-	On  Enabled
-	Log func(format string, args ...any)
+	// Version of the agent as in the status; when set, only a UI loaded from this version
+	// counts for UISeen (health check after an update).
+	Version string
+	On      Enabled
+	Log     func(format string, args ...any)
 	// Run carries out an action; replaceable in tests.
 	Run func(ctx context.Context, a Action) error
 	Now func() time.Time
@@ -161,6 +164,7 @@ type Control struct {
 	// again until "display_an" (or a restart of the agent).
 	manualOff  bool
 	lastUI     time.Time
+	uiPasst    bool
 	displayOn  *bool
 	wiedergabe Wiedergabe
 	// health of the UI since the agent started (diagnosis)
@@ -181,6 +185,8 @@ type Lebenszeichen struct {
 	Wiedergabe
 	Fehler    int `json:"fehler,omitempty"`
 	Verworfen int `json:"verworfen,omitempty"`
+	// Agent is the agent version from the first status the UI got: the version it was loaded from.
+	Agent string `json:"agent,omitempty"`
 }
 
 // Wiedergabe is what the player UI reports with its life sign (diagnosis, spec 6.4):
@@ -279,11 +285,12 @@ func (c *Control) SetDrehung(d int) (bool, error) {
 	return true, nil
 }
 
-// UISeen says whether the player UI has sent a life sign since the start.
+// UISeen says whether the player UI of this version has sent a life sign since the start. The
+// page of the previous version may still be open after an agent update; it does not count.
 func (c *Control) UISeen() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return !c.lastUI.IsZero()
+	return c.uiPasst
 }
 
 // Gesund is the rule for the health check after an image update (spec 6.6): the UI lives
@@ -297,6 +304,10 @@ func Gesund(uiSeen, gateway, manifest, display bool) bool {
 	return uiSeen && (gateway || manifest)
 }
 
+// GesundText is the content of the health file: it names the version that is healthy, so the
+// check after an agent update does not take the answer of the previous agent.
+func GesundText(version string) string { return strings.TrimSpace("gesund "+version) + "\n" }
+
 // MarkHealthy writes `path` once `ok` holds, checked every `every`, for the health check
 // after an image update (spec 6.6, infobildschirme-gesund). It writes once and returns.
 func (c *Control) MarkHealthy(ctx context.Context, every time.Duration, ok func() bool, path string) {
@@ -304,7 +315,7 @@ func (c *Control) MarkHealthy(ctx context.Context, every time.Duration, ok func(
 	defer ticker.Stop()
 	for {
 		if ok() {
-			if err := os.WriteFile(path, []byte("gesund\n"), 0o644); err != nil {
+			if err := os.WriteFile(path, []byte(GesundText(c.Version)), 0o644); err != nil {
 				c.Log("Gesund-Meldung nicht geschrieben: %v", err)
 			}
 			return
@@ -439,6 +450,9 @@ func (c *Control) LifeSign(l Lebenszeichen) {
 	c.mu.Lock()
 	now := c.Now()
 	c.lastUI = now
+	if c.Version == "" || l.Agent == c.Version {
+		c.uiPasst = true
+	}
 	vorher := c.wiedergabe
 	if vorher.FolieSeit == nil || vorher.Zustand != w.Zustand || vorher.PlaylistID != w.PlaylistID ||
 		vorher.Folie != w.Folie {

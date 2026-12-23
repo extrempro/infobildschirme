@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.135.0] – 2026-12-23
+
+### Neu
+
+- **Agent-Updates ohne Betriebssystem, Etappe 1 (Player):** Player können Agent und Oberfläche getrennt vom Image aktualisieren, ohne Neustart des Geräts und mit automatischem Zurücksetzen. Bauen und Freigeben in der Verwaltung folgt; bis dahin ändert sich im Betrieb nichts.
+
+### Betrieb
+
+- Den Server aktualisieren, dann das Update-Paket (Image) bauen und **zuerst nur für Ring 0** freigeben: Der Agent startet auf jedem Player über einen neuen Weg. Erst Player mit diesem Image können später reine Agent-Updates annehmen.
+
 ## [0.134.2] – 2026-12-23
 
 ### Neu

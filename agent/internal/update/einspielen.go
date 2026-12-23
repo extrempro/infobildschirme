@@ -256,7 +256,7 @@ func flush(f *os.File) {
 
 // writeSystem unpacks the image into the partition and reads it back from the disk.
 func (d *Device) writeSystem(ctx context.Context, dir string, p partition, s System) error {
-	src, err := openFile(filepath.Join(dir, s.Datei.Datei))
+	src, err := OpenFile(filepath.Join(dir, s.Datei.Datei))
 	if err != nil {
 		return err
 	}
@@ -311,7 +311,7 @@ func (d *Device) writeSystem(ctx context.Context, dir string, p partition, s Sys
 // installKernel copies the kernel package into EFI/Linux, checks the copy and only then
 // gives it its name.
 func installKernel(dir, linux string, k Datei, name string) error {
-	src, err := openFile(filepath.Join(dir, k.Datei))
+	src, err := OpenFile(filepath.Join(dir, k.Datei))
 	if err != nil {
 		return err
 	}

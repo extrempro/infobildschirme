@@ -479,6 +479,11 @@ export const manifestSchema = z
      * checks it against the root CA in its image. Only for players that know updates.
      */
     update: umschlagSchema.optional(),
+    /**
+     * Agent package for this screen (agent and player UI without the operating system, spec
+     * 6.6). Older player UIs refuse a manifest with it: only for images that know it.
+     */
+    agent_update: umschlagSchema.optional(),
     /** Wayfinding view shown instead of the playlists. */
     wegweiser: wegweiserSchema.optional(),
     /** Other areas sharing the screen; their playlists are in `playlists`. */

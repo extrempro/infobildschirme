@@ -50,6 +50,8 @@ var Units = []string{
 	"infobildschirme-kiosk.service",
 	"infobildschirme-update.service",
 	"infobildschirme-gesund.service",
+	"infobildschirme-agent-einspielen.service",
+	"infobildschirme-agent-bestaetigen.service",
 	"infobildschirme-vpn-anmelden.service",
 	"systemd-networkd.service",
 	"iwd.service",

@@ -17,7 +17,11 @@ EnvironmentFile=-/etc/infobildschirme/wlan.env
 # Mit HDMI-CEC meldet sich der Player am Display an; das Gerät steht in agent.env ($$ geht an
 # die Shell, leer = kein CEC).
 ExecStartPre=+/bin/sh -c 'd="$${INFOBILDSCHIRME_CEC_DEVICE:-}"; [ -z "$$d" ] || cec-ctl -d "$$d" --playback >/dev/null 2>&1 || true'
-ExecStart=/usr/local/bin/infobildschirme-agent
+# Eigene Agent-Updates (Spec 6.6): Als root wählt und prüft das Programm aus dem Image vor jedem
+# Start die Version und legt sie nach /run; „start“ ruft sie auf. Geht dabei etwas schief, läuft
+# der Agent des Images.
+ExecStartPre=-+/usr/local/bin/infobildschirme-agent agent-waehlen
+ExecStart=/usr/local/bin/infobildschirme-agent start
 Restart=always
 RestartSec=5
 # Der Agent braucht nur sein Datenverzeichnis, das Netz und die Messwerte aus /sys und /proc.
