@@ -505,7 +505,7 @@ Die Auflösung ist eine gemeinsame, getestete Funktion in `packages/schedule`, d
 - **Sicht:** IT alles, Bereichsverwaltung nur der eigene Bereich (RLS), Redaktion kein Zugriff.
 - Seite „Verwaltung › Protokoll“: Filter nach Zeitraum, Bereich, Art, Suche; Details je Eintrag; **Excel-Export** (der Export steht selbst im Protokoll).
 - **Technische Logs** getrennt und ohne Personendaten: Player-Logs (journald, in der Diagnose), Server-Logs (Monitoring), je 14 Tage.
-- Das Protokoll ist personenbezogen; Zweck, Leserechte und Aufbewahrung regelt die Vereinbarung mit dem Betriebsrat.
+- Das Protokoll ist personenbezogen: Leserechte nach Rolle, Aufbewahrung einstellbar, keine Auswertung von Personen.
 -  Seite „Verwaltung › Protokoll“ nur für die Rolle Verwaltung (IT); eine Rolle „Bereichsverwaltung“ gibt es in 4.2 nicht, die Trennung nach Bereich bleibt in der Datenbank (RLS) trotzdem wirksam. Filter: Von/Bis (ganze Tage, Ortszeit), Bereich (auch „ohne Bereich“ für Anmeldung und Verwaltung), Art, Ergebnis, Suche in Person, Aktion, Objekt und Details. 50 Einträge je Seite, neueste zuerst; Details und gekürzte IP aufklappbar. Excel-Export mit demselben Filter, höchstens 50.000 Zeilen, Eintrag „Protokoll exportiert“ mit Anzahl und Filter. Aufbewahrung auf derselben Seite (30–3650 Tage, im Protokoll).
 
 ### 12.2 Datensicherung
@@ -588,12 +588,12 @@ Handbuch in der App (je Rolle). Bei jeder Änderung prüfen, ob das Handbuch ang
 - **Inhalte** als Markdown-Dateien im Repo (`apps/server/src/lib/handbuch/<rolle>/<nr>-<thema>.md`, Kopf mit Kennung, Titel, Kurzsatz, Gruppe, Seite). Erlaubt ist nur eine sichere Teilmenge (Absätze, `##`, Schritte, Listen, „Gut zu wissen“, fett, Links auf eigene Seiten oder `thema:<kennung>`); kein HTML. Ein Test prüft, dass jedes „i“ ein Thema hat und jeder Link auf eine vorhandene Seite zeigt.
 - **Ausführlich mit Einstieg (0.99.0):** Jedes Kapitel beginnt mit einer Gruppe **Einstieg**, die man der Reihe nach liest (Weiterblättern): Redaktion in vier Teilen (So denkt das System, erste Playlist, prüfen was läuft, typische Aufgaben), IT in vier Teilen (Aufbau, Einrichten in der richtigen Reihenfolge, Player vom Auspacken bis Betrieb, täglicher Betrieb), dazu je ein kurzer Einstieg für „Hinweise schreiben“. Die Redaktion hat zusätzlich **Kombinieren** (was mit was zusammenspielt, Rezepte für typische Orte, Rangfolge der Ebenen), die IT **Fehlersuche** (Vorgehen, was der Bildschirm zeigt, jeder Hinweis der Flotte erklärt, Inhalt erscheint nicht, Anmeldung und Rechte). Alle Themen nennen, was die Funktion ist, wann man sie braucht, die Schritte, Grenzen und typische Fehler. Neue „i“ an Diagnose, Bildschirm, Ansicht als, Notfall-Texte und Wegweiser. Notfall-Konsole und Geräte-Info am Player kommen ins Handbuch, sobald die Notfall-Konsole abgesichert ist.
 
-## 16. Datenschutz und Mitbestimmung
+## 16. Datenschutz
 - Auf Bildschirmen keine personenbezogenen Daten außer Bildnachweisen und Namen aus dem Spielplan (Leitung, Besetzung); Kürzel von Personen aus Plänen (Bereich C) nur auf Bildschirmen in Räumen für Beschäftigte.
 - Löschfristen: Screenshots 30 Tage, technische Logs 14 Tage, Protokoll 90 Tage (einstellbar), Sicherungen 14 Läufe.
 - IP-Adressen im Protokoll gekürzt.
 - Verarbeitungsverzeichnis; Auftragsverarbeitung mit dem Hoster; für Bereich C klären, falls ein eigener Träger verantwortlich ist.
-- Screenshots, Logs und Protokoll machen das System mitbestimmungspflichtig: Einführung mit dem Betriebsrat vereinbaren, keine Auswertung von Personen.
+- Keine Auswertung von Personen über Screenshots, Logs oder Protokoll. Die Mitbestimmung regelt der Betreiber außerhalb dieses Projekts.
 
 ## 17. Rechte an Inhalten
 - Bilder und Trailer müssen für Bildschirme freigegeben sein; Rechte-Ende je Kampagne ist Pflicht.

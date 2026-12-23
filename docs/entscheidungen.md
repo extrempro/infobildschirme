@@ -1228,3 +1228,8 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Weiter ohne Produkt im Repository:** Die frühere Entscheidung gegen Statusbefehle des Clients wird eingegrenzt, nicht aufgehoben. Der Befehl steht nur lokal in `bau.conf` (`VPN_STATUS`); der Agent kennt nur das Feld `connectionType` je Gerät und vergleicht Adressen, Netze und Namen mit dem Gateway. Rohtexte werden weder gezeigt noch protokolliert.
 - **Eigener Dienst als root** (`infobildschirme-vpn-weg`), weil Clients Einzelheiten nur root bzw. dem Besitzer der Verbindung nennen. Der Agent bleibt ohne zusätzliche Rechte und liest ein Wort aus `/run`; älter als 3 Minuten gilt es als unbekannt.
 - **`iputils-ping` und `iputils-tracepath`** im Image: klein, aus Debian, ohne Dienst. Nur für die IT per SSH oder in der Notfall-Konsole.
+
+## 0.134.1 – Mitbestimmung nicht Teil des Projekts
+
+- Die Mitbestimmung regelt der Betreiber außerhalb dieses Projekts. Der Hinweis bei der Aufbewahrungsdauer des Protokolls und die offenen Punkte dazu in Spec und Datenschutz entfallen; damit gilt auch die frühere Vorgabe nicht mehr, Screenshots und Logs erst nach einer Vereinbarung zu nutzen.
+- Unverändert: keine Auswertung von Personen über Protokoll, Screenshots oder Logs. Ältere Einträge hier und im CHANGELOG bleiben als Verlauf stehen.
