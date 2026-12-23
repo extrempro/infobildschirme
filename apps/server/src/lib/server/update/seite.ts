@@ -56,6 +56,8 @@ export interface UpdateZeile {
   ring: Ring | null;
   freigegeben_am: Date | null;
   erstellt_am: Date;
+  /** Build time of an image; null = agent package or built before 0.139.0. */
+  gebaut_am: Date | null;
   /** SHA-256 of the uploaded package, if it came through the admin UI. */
   paket_sha256: string | null;
   /** Warning per ring the update could be released to next (empty = none). */
@@ -286,11 +288,12 @@ export async function updatesSeite(c: PoolClient, jetzt = new Date()): Promise<U
     ring: Ring | null;
     freigegeben_am: Date | null;
     erstellt_am: Date;
+    gebaut_am: Date | null;
     paket_sha256: string | null;
     secure_boot: SecureBootZertifikat | null;
     zurueckgezogen: boolean;
   }>(
-    `SELECT u.art, u.version, u.ring, u.freigegeben_am, u.erstellt_am, u.secure_boot,
+    `SELECT u.art, u.version, u.ring, u.freigegeben_am, u.erstellt_am, u.gebaut_am, u.secure_boot,
             EXISTS (SELECT 1 FROM audit_log a
               WHERE a.modul = 'updates' AND a.aktion = 'zurueckgezogen'
                 AND a.objekt = u.version AND coalesce(a.details ->> 'art', 'image') = u.art

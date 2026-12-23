@@ -14,6 +14,7 @@ import {
   restText,
   istAgentPaket,
   versionAusName,
+  zaehlen,
 } from './update-live.ts';
 
 describe('Updates live', () => {
@@ -68,14 +69,27 @@ describe('Stand je Bildschirm', () => {
   });
 
   it('ein Zustand je Zelle; ein altes „aktuell“ verdeckt kein wartendes Update', () => {
-    expect(anzeigeZustand(stand())).toBeNull();
-    expect(anzeigeZustand(stand({ ziel: '0.9.0' }))).toBe('aktuell');
-    expect(anzeigeZustand(stand({ ziel: '0.10.0' }))).toBe('wartet');
+    const z = (x: Partial<StandAnzeige> = {}, mindest = '0.9.0') =>
+      anzeigeZustand(stand(x), mindest);
+    expect(z({ ziel: '0.9.0' })).toBe('aktuell');
+    expect(z({ ziel: '0.10.0' })).toBe('wartet');
     const alt = { update_version: '0.9.0', zustand: 'aktuell' };
-    expect(anzeigeZustand(stand(alt))).toBe('aktuell');
-    expect(anzeigeZustand(stand({ ...alt, ziel: '0.10.0' }))).toBe('wartet');
-    const laedt = { ziel: '0.10.0', update_version: '0.10.0', zustand: 'laedt' };
-    expect(anzeigeZustand(stand(laedt))).toBe('laedt');
+    expect(z(alt)).toBe('aktuell');
+    expect(z({ ...alt, ziel: '0.10.0' })).toBe('wartet');
+    expect(z({ ziel: '0.10.0', update_version: '0.10.0', zustand: 'laedt' })).toBe('laedt');
+  });
+
+  it('aktuell heißt: seitdem hat sich an dem Teil nichts geändert', () => {
+    const alt = { update_version: '0.9.0', zustand: 'aktuell' };
+    expect(anzeigeZustand(stand(), '0.8.0')).toBe('aktuell');
+    expect(anzeigeZustand(stand(), '0.10.0')).toBe('noetig');
+    expect(anzeigeZustand(stand(alt), '0.10.0')).toBe('noetig');
+    expect(anzeigeZustand(stand({ player_version: null }), '0.10.0')).toBeNull();
+    const v = (player_version: string | null) => ({ player_version });
+    expect(zaehlen([v('0.9.0'), v('0.10.0'), v('0.11.0'), v(null)], '0.10.0')).toEqual({
+      aktuell: 2,
+      noetig: 1,
+    });
   });
 
   it('nennt die Version, wenn die Meldung eine andere betrifft', () => {
@@ -97,11 +111,15 @@ describe('Stand je Bildschirm', () => {
   });
 
   it('Reihenfolge: Probleme, in Arbeit, wartet, Rest – auch beim Agent-Paket', () => {
-    const b = (x: Partial<StandAnzeige>, agent: Partial<StandAnzeige> = {}) =>
-      rang({ ...stand(x), agent: stand(agent) });
+    const b = (
+      x: Partial<StandAnzeige>,
+      agent: Partial<StandAnzeige> = {},
+      mindestAgent = '0.9.0',
+    ) => rang({ ...stand(x), agent: stand(agent) }, { image: '0.9.0', agent: mindestAgent });
     expect(b({ zustand: 'laedt' }, { zustand: 'zurueckgesetzt' })).toBe(0);
     expect(b({}, { zustand: 'laedt' })).toBe(1);
     expect(b({ ziel: '0.10.0' })).toBe(2);
     expect(b({ ziel: '0.9.0' })).toBe(3);
+    expect(b({}, {}, '0.10.0')).toBe(2);
   });
 });

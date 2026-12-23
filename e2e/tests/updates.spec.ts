@@ -7,6 +7,7 @@ import { gzipSync, zstdCompressSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './a11y.ts';
 import { ssoLogin } from './helpers.ts';
+import paketJson from '../../apps/server/package.json' with { type: 'json' };
 
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 
@@ -34,6 +35,7 @@ function paket(version: string, secureBootTage?: number): { pfad: string; sha256
         entpackt_groesse: system.length,
       },
       kernel: { datei: 'kernel.efi', sha256: sha(kernel), groesse: kernel.length },
+      gebaut_am: '2026-12-20T10:00:00Z',
     }),
   );
   const pfad = join(ordner, `infobildschirme-update_${version}.tar`);
@@ -163,6 +165,7 @@ test.describe('Verwaltung › Updates', () => {
       .getByRole('row')
       .filter({ has: page.getByRole('rowheader', { name: new RegExp(`^${version}`) }) });
     await expect(u).toContainText('nicht freigegeben');
+    await expect(u).toContainText(/gebaut \d+\.\d+\.2026/);
     // Secure Boot (0.126.0): end of validity and fingerprint per version; a year before the
     // end a hint on the page (after reloading, it is not part of the live data).
     let details = await detailsOeffnen(page, 'image', version);
@@ -321,6 +324,7 @@ test.describe('Verwaltung › Updates', () => {
       ring,
       freigegeben_am: seit,
       erstellt_am: seit,
+      gebaut_am: null,
       paket_sha256: null,
       warnungen,
       staende: {},
@@ -356,6 +360,13 @@ test.describe('Verwaltung › Updates', () => {
         ),
         schirm(4, 1, image({ update_version: null, jetzt: '0.140.0' })),
         schirm(5, 2, leer),
+        // image and agent from before their last change, nothing released for the ring
+        schirm(
+          6,
+          2,
+          { ...leer, player_version: '0.135.0' },
+          { ...leer, player_version: '0.135.1' },
+        ),
       ],
     };
     await page.route('**/verwaltung/updates/ereignisse', (r) =>
@@ -379,7 +390,15 @@ test.describe('Verwaltung › Updates', () => {
     await expect(s('image', 3)).toContainText('Zurückgesetzt');
     await expect(s('image', 3)).toContainText('Startete dreimal nicht');
     await expect(s('image', 4)).toContainText('Wartet');
-    await expect(s('image', 5)).toContainText('nichts freigegeben');
+    // an older number is fine as long as nothing changed since (0.139.0)
+    await expect(s('image', 5)).toContainText('Aktuell');
+    await expect(s('image', 6)).toContainText(/Update nötig\s+nötig ab \d/);
+    await expect(s('agent', 6)).toContainText(/Update nötig\s+nötig ab \d/);
+    await expect(page.getByTestId('teil-image')).toContainText('Update nötig: 1');
+    await expect(page.getByTestId('teil-image')).toContainText('Aktuell: 5');
+    await expect(page.getByTestId('teil-image')).toContainText('Image 0.140.0');
+    await expect(page.getByTestId('teil-agent')).toContainText('Update nötig: 1');
+    await expect(page.getByTestId('teil-server')).toContainText(paketJson.version);
     await expect(page.getByTestId('ring-S-94')).toContainText('S-94 · Ring 1');
     await expectNoSeriousA11yViolations(page);
 

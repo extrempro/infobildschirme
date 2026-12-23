@@ -41,8 +41,10 @@ export const updateInhaltSchema = z.strictObject({
     sha256: sha,
     groesse: groesse(MAX_KERNEL),
   }),
+  /** Build time (from 0.139.0); not part of the signed content, players read that strictly. */
+  gebaut_am: z.iso.datetime().optional(),
 });
-export type UpdateInhalt = z.infer<typeof updateInhaltSchema>;
+export type UpdateInhalt = Omit<z.infer<typeof updateInhaltSchema>, 'gebaut_am'>;
 
 export interface UpdateUmschlag {
   version: string;
@@ -115,12 +117,12 @@ export async function inhaltLesen<T>(ordner: string, schema: z.ZodType<T>): Prom
 
 /**
  * Reads inhalt.json from a package folder and checks both files, the system image also
- * unpacked. Returns the content and the text to sign (canonical JSON).
+ * unpacked. Returns the content, the text to sign (canonical JSON) and the build time.
  */
 export async function paketPruefen(
   ordner: string,
-): Promise<{ inhalt: UpdateInhalt; text: string }> {
-  const inhalt = await inhaltLesen(ordner, updateInhaltSchema);
+): Promise<{ inhalt: UpdateInhalt; text: string; gebautAm: string | null }> {
+  const { gebaut_am, ...inhalt } = await inhaltLesen(ordner, updateInhaltSchema);
   const system = await datei(ordner, SYSTEM_DATEI);
   await pruefen(createReadStream(system), [], SYSTEM_DATEI, inhalt.system);
   try {
@@ -138,7 +140,7 @@ export async function paketPruefen(
     KERNEL_DATEI,
     inhalt.kernel,
   );
-  return { inhalt, text: JSON.stringify(inhalt) };
+  return { inhalt, text: JSON.stringify(inhalt), gebautAm: gebaut_am ?? null };
 }
 
 /** What the admin UI shows of the Secure Boot certificate of an update (0.126.0). */

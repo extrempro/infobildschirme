@@ -1312,3 +1312,12 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Grenzen:** Kabel, Eingang und defekte Displays fallen nicht auf. Das erste Update auf 0.138.0 ist noch nicht abgesichert, weil der Vermerk über ein gelungenes Foto fehlt.
 - **DNS-Fehlalarm:** Die erste Namensauflösung lief vor dem VPN, die nächste erst nach 5 Minuten. Jetzt wiederholt der Agent sie nach jedem Verbinden.
 - **Noch zu prüfen:** Zurücksetzen mit einem absichtlich kaputten Image auf einem echten Gerät in Ring 0.
+
+## 0.139.0 – Eine Versionsnummer, Angabe je Teil
+
+- **Anlass:** Server, Image und Agent haben nach den Agent-Paketen verschiedene Nummern. Ohne weitere Angabe sieht eine ältere Nummer wie ein Rückstand aus.
+- **Eine gemeinsame Nummer statt drei Zähler** (abgestimmt): Alles kommt aus einem Repo und wird zusammen getestet. Mit drei Zählern müsste man nachschlagen, was zusammenpasst. Preis: Die Nummern je Teil haben Lücken.
+- **„Betrifft“ im CHANGELOG und als Liste im Code** (`lib/versionen.ts`), ein Test vergleicht beide und die laufende Version. Verworfen: das CHANGELOG zur Laufzeit lesen (gehört nicht ins Server-Image) oder die Teile aus geänderten Dateien ableiten (Versionsnummern und Tests ändern sich immer mit).
+- **Der Server kennt nur Versionen bis zu seiner eigenen.** Ob es einen neueren Server gibt, zeigt er nicht; dafür müsste er nach außen fragen.
+- **Baudatum nicht signiert:** Player lesen den signierten Inhalt strikt und würden ein neues Feld ablehnen. Es dient nur der Anzeige. Images vor 0.139.0 haben keines. Es gilt für das hochgeladene Paket; ein Stick derselben Version kann an einem anderen Tag gebaut sein, deshalb steht es nicht am Bildschirm.
+- **Monatliches Image nur als Empfehlung:** Debian-Pakete kommen nachts auf die Player, Kernel und Bootloader nicht. Nur dafür altert ein Image. Grenze: Der Bau nimmt die Nummer des Servers, dieselbe Version lässt sich nicht zweimal hochladen.

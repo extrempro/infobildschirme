@@ -222,7 +222,7 @@ sh "$quelle/update-paket.sh" "$up/player.raw" 1.2.3 "$up/paket" > /dev/null
 erwartet="$(dd if="$up/player.raw" bs=1M skip=5 count=4 status=none | sha256sum | cut -d' ' -f1)"
 [ "$(zstd -dcq "$up/paket/system.raw.zst" | sha256sum | cut -d' ' -f1)" = "$erwartet" ] || fehler "Systempartition falsch"
 python3 - "$up/paket" "$erwartet" <<'PY2'
-import hashlib, json, os, sys
+import datetime, hashlib, json, os, sys
 d, erwartet = sys.argv[1], sys.argv[2]
 i = json.load(open(os.path.join(d, "inhalt.json")))
 s, k = i["system"], i["kernel"]
@@ -232,6 +232,8 @@ assert s["datei"] == "system.raw.zst" and s["sha256"] == sha("system.raw.zst"), 
 assert s["groesse"] == os.path.getsize(os.path.join(d, "system.raw.zst")), s
 assert s["entpackt_sha256"] == erwartet and s["entpackt_groesse"] == 4 << 20, s
 assert k["datei"] == "kernel.efi" and k["sha256"] == sha("kernel.efi") and k["groesse"] == 7, k
+gebaut = datetime.datetime.strptime(i["gebaut_am"], "%Y-%m-%dT%H:%M:%SZ")
+assert abs((datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - gebaut).total_seconds()) < 3600, i
 PY2
 test ! -e "$up/paket/update.json" || fehler "Paket darf beim Bau nicht signiert sein"
 [ "$(tar -tf "$up/paket.tar" | tr '\n' ' ')" = "inhalt.json system.raw.zst kernel.efi " ] || fehler "tar-Paket: $(tar -tf "$up/paket.tar")"

@@ -12,6 +12,13 @@ Ein Image-Update ersetzt das ganze System des Players. Es wird in die freie der 
 - **Update-Paket (Image):** das ganze System mit Kernel, Diensten und Rechten; der Agent ist enthalten. Steht unter „Betrieb“ in den Änderungen, dass ein neues Image nötig ist, nimm dieses.
 - Agent-Pakete gehen nur an Player mit Image ab 0.135.0. Ist für den Ring ein Image freigegeben, das gleich neu oder neuer ist, bekommt der Player nur das Image.
 
+## Welche Version ist nötig?
+- Server, Agent und Image haben eine gemeinsame Versionsnummer. Jede Version ändert aber nur einen Teil davon; welchen, steht in der Änderungsliste unter „Betrifft“.
+- Spiele nur ein, was betroffen ist. Verschiedene Nummern nebeneinander sind normal: Ein Image 0.138.0 ist neben einem Server 0.139.0 in Ordnung, solange sich am Image nichts geändert hat.
+- Die Karte **Versionsstände** oben auf der Seite zeigt je Teil, ab welcher Version er aktuell ist („nötig ab …“) und wie viele Bildschirme „Aktuell“ sind oder „Update nötig“ haben, mit dem nächsten Schritt.
+- **Zuerst der Server, dann die Player:** Spiele auf Player nichts ein, was neuer ist als der Server.
+- **Im Normalfall das Agent-Paket.** Ein Image nur, wenn „Betrifft“ das Image nennt, oder etwa einmal im Monat für Kernel und Bootloader.
+
 ## So geht's
 1. Unter [Verwaltung › Updates](/verwaltung/updates) „Paket bauen“ (Agent-Paket oder Update-Paket für die Version des Servers) oder „Paket hochladen“.
 2. Der Worker prüft Aufbau und Prüfsummen und signiert das Paket. Danach steht es oben in der Karte **Rollout**: „ist geprüft und bereit zur Freigabe“.
@@ -29,7 +36,7 @@ Bei einem Agent-Paket startet nur der Agent neu; das Bild setzt kurz aus. Auch h
 - Die Prüfung mit Bildschirmfoto gibt es ab Player 0.138.0, und erst, wenn auf dem Gerät schon einmal ein Bildschirmfoto gelungen ist. Das Update **auf** 0.138.0 selbst sichert sie also noch nicht ab. Sieh dir das Bild in Ring 0 weiterhin selbst an.
 - Ist bei einem Update kein Display erkannt, gilt es ohne Foto als gesund, sobald der Player den Server erreicht. In der Diagnose steht dann „Bild noch nicht geprüft“. Ein falscher Eingang oder ein defektes Kabel fällt der Prüfung nicht auf.
 - Dieselbe Version gibt es unter „Versionen“ bis zu zweimal, als Image und als Agent-Paket. Beide gibst du getrennt frei.
-- „Stand je Bildschirm“ hat je eine Spalte für Image und Agent. „wie Image“ heißt: Der Agent hat dieselbe Version wie das Image. „nichts freigegeben“: Für diesen Ring gibt es kein Update.
+- „Stand je Bildschirm“ hat je eine Spalte für Image und Agent. „wie Image“ heißt: Der Agent hat dieselbe Version wie das Image. „Aktuell“: Seit dieser Version hat sich an dem Teil nichts geändert. „Update nötig“ mit „nötig ab …“: Es gibt eine Änderung, aber für diesen Ring ist noch nichts Passendes freigegeben.
 - Probleme stehen beim Öffnen der Seite oben, dann laufende und wartende Updates. Während du die Seite offen hast, bleibt die Reihenfolge, damit dir keine Zeile wegspringt. Mit „Probleme“ und „In Arbeit“ filterst du.
 - „gemeldet …“ steht nur dort, wo es hilft: nach einem Fehler, einem Zurücksetzen oder wenn sich ein Gerät beim Laden oder Einspielen länger als 5 Minuten nicht gemeldet hat.
 - Prüfsumme, Secure Boot, „Freigabe ändern“ und „Löschen“ findest du unter „Versionen“ hinter „Details“.
@@ -45,4 +52,6 @@ Bei einem Agent-Paket startet nur der Agent neu; das Bild setzt kurz aus. Auch h
 - Unter „Details“ steht je Image, bis wann das Secure-Boot-Zertifikat gilt, mit dem das Image signiert ist, und sein Fingerabdruck („Secure Boot bis … · Fingerabdruck“). Ohne Zertifikat (unsigniertes Image oder vor 0.126.0 gebaut) steht dort „Secure Boot: kein Zertifikat im Paket“.
 - Steht bei einer Version „Anderes Zertifikat als …“, wurde die Version mit einem anderen Schlüssel signiert als die Version davor. Geräte, auf denen noch das alte Zertifikat eingetragen ist, starten sie nicht und gehen auf die vorige Version zurück. Nur freigeben, wenn alle Geräte das neue Zertifikat haben.
 - **Zertifikat läuft ab:** Ein Jahr vor dem Ablauf steht oben „Das Secure-Boot-Zertifikat von … läuft am … ab.“ Die Player starten auch danach weiter, die Firmware prüft das Datum nicht. Ein neues Zertifikat heißt: jedes Gerät vor Ort neu eintragen (wie beim Einrichten, Setup-Modus). Das lohnt sich nur mit Grund, etwa wenn der Schlüssel bekannt geworden ist. Einzelheiten in der Image-Anleitung (`os-image/README.md`, „Zertifikat läuft ab“).
-- Debian-Pakete kommen unabhängig davon nachts per unattended-upgrades.
+- „Paket bauen“ wählt vor, was den Playern fehlt. Steht dort „Für die Player ist nichts zu bauen“, reicht das Update des Servers.
+- **Baudatum:** Unter „Versionen“ steht je Image „gebaut …“ (ab 0.139.0, bei älteren fehlt es).
+- Debian-Pakete kommen unabhängig davon nachts per unattended-upgrades. **Kernel und Bootloader nicht:** Die kommen nur mit einem neuen Image. Baue deshalb etwa einmal im Monat eines, auch wenn „Betrifft“ das Image nicht nennt. Das geht nur mit einer Serverversion, für die es noch kein Image gibt, denn gebaut wird immer mit der Nummer des Servers. Von selbst passiert das nicht.

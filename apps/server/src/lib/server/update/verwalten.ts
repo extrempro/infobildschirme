@@ -56,8 +56,9 @@ export async function paketHochladen(
   if (vorhanden.rowCount) throw new PaketFehler(`${updateName(u.art, u.version)} gibt es schon`);
   for (const d of u.dateien) await ablegen(medienRoot, join(ordner, d.name), d.sha256);
   await pool.query(
-    'INSERT INTO image_updates (art, version, umschlag, secure_boot) VALUES ($1, $2, $3, $4)',
-    [u.art, u.version, updateSignieren(u.text, signierer), u.secureBoot],
+    `INSERT INTO image_updates (art, version, umschlag, secure_boot, gebaut_am)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [u.art, u.version, updateSignieren(u.text, signierer), u.secureBoot, u.gebautAm],
   );
   await protokoll(pool, 'hochgeladen', u.version, {
     art: u.art,

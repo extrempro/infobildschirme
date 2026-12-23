@@ -309,10 +309,16 @@ describe('Image-Updates', () => {
     );
   });
 
-  it('Secure Boot: Zertifikat aus dem Paket gespeichert und auf der Seite (0.126.0)', async () => {
+  it('Secure Boot und Baudatum: aus dem Paket gespeichert und auf der Seite', async () => {
     const ordner = await paket('9.0.0');
     const sb = await createRoot('Test Secure Boot', 3);
     await writeFile(join(ordner, 'secure-boot.pem'), sb.certPem);
+    // build time (0.139.0): stored, not part of the signed content
+    const inhalt = JSON.parse(await readFile(join(ordner, 'inhalt.json'), 'utf8')) as object;
+    await writeFile(
+      join(ordner, 'inhalt.json'),
+      JSON.stringify({ ...inhalt, gebaut_am: '2026-12-20T10:00:00Z' }),
+    );
     const tar = join(ordner, 'paket.tar');
     execFileSync('tar', [
       '-C',
@@ -348,6 +354,12 @@ describe('Image-Updates', () => {
     const u = seite.updates.find((x) => x.version === '9.0.0')!;
     expect(u.secure_boot).toMatchObject({ name: 'Test Secure Boot', fingerabdruck: fp });
     expect(u.secure_boot_anders_als).toBeNull();
+    expect(u.gebaut_am?.toISOString()).toBe('2026-12-20T10:00:00.000Z');
+    const signiert = await db.owner.query<{ inhalt: string }>(
+      "SELECT umschlag ->> 'inhalt' AS inhalt FROM image_updates WHERE version = '9.0.0'",
+    );
+    expect(JSON.parse(signiert.rows[0]!.inhalt)).toEqual(inhalt);
+    expect(seite.updates.find((x) => x.version === '0.14.0')!.gebaut_am).toBeNull();
     // older versions without a certificate show none; three years ahead: no hint yet
     expect(seite.updates.find((x) => x.version === '0.14.0')!.secure_boot).toBeNull();
     expect(seite.secureBoot).toBeNull();
