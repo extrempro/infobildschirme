@@ -18,6 +18,16 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 - Agent-Pakete gehen nur an Player mit Image ab 0.135.0. Das erste **nur für Ring 0** freigeben: Bis der neue Agent läuft, steht dort „Noch keine Meldung vom Gerät“.
 - Ohne Bau-Dienst: `os-image/build-im-container.sh <Version> --agent`.
 
+## [0.135.2] – 2026-12-23
+
+### Behoben
+
+- **Schwarzer Bildschirm beim Start:** Das Startbild mit Logo bleibt jetzt stehen, bis die Anzeige startet. Bisher endete es zu früh, und der Bildschirm blieb so lange schwarz. Einige Sekunden Schwarz bleiben, bis das erste Bild kommt.
+
+### Betrieb
+
+- Die Änderung steckt im Image: Update-Paket (Image) bauen und freigeben, **zuerst nur für Ring 0**. Am Server ist dafür nichts zu tun.
+
 ## [0.135.1] – 2026-12-23
 
 ### Geändert
