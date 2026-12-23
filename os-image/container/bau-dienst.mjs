@@ -1,5 +1,5 @@
 // Bau-Dienst (Spec 6.6): läuft als eigener Container neben der Anwendung, holt
-// sich Bau-Aufträge aus der Verwaltung (Verwaltung › Updates › „Image bauen“) und baut mit
+// sich Bau-Aufträge aus der Verwaltung (Verwaltung › Updates › „Paket bauen“) und baut mit
 // dem Quellstand, der in diesem Image steckt – also immer genau die Version des Images.
 // Einstellungen der IT (SSH-Schlüssel, VPN, WLAN, Update-Zertifikat) kommen aus /lokal.
 // Er nimmt keine Verbindungen an, sondern fragt alle 15 s mit dem Token BAU_TOKEN nach.

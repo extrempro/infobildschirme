@@ -2,7 +2,7 @@
 
 Debian 13 (trixie) minimal für die Player (Spec 3.3): `cage` + Chromium im Kiosk-Modus, Agent als systemd-Dienst, Systempartition schreibgeschützt, automatische Updates nachts.
 
-> **Stand:** Im Betrieb auf allen Playern. Gebaut wird über den Bau-Dienst aus der Verwaltung (Verwaltung › Updates › „Image bauen“) oder lokal mit `build.sh`; `test.sh` prüft den Dateibaum (in der CI mit shellcheck). Agent und Oberfläche sind eigens getestet (`agent/`, `e2e/player`, `e2e/tests/zusammenspiel.spec.ts`).
+> **Stand:** Im Betrieb auf allen Playern. Gebaut wird über den Bau-Dienst aus der Verwaltung (Verwaltung › Updates › „Paket bauen“) oder lokal mit `build.sh`; `test.sh` prüft den Dateibaum (in der CI mit shellcheck). Agent und Oberfläche sind eigens getestet (`agent/`, `e2e/player`, `e2e/tests/zusammenspiel.spec.ts`).
 
 ## Aufbau
 
@@ -280,10 +280,10 @@ Beide Wege sind auf Wiederholbarkeit angelegt (feste Paketquelle trixie, `SOURCE
 Für Geräte, deren Datenträger sich nicht ausbauen lässt (fest verlöteter eMMC), oder um ohne Schrauben neu zu bespielen: Der Bau erzeugt mit `--installer` zusätzlich einen Stick, der das Player-Image mitbringt und am Gerät schreibt.
 
 ```sh
-os-image/build-im-container.sh 0.136.0 --installer
+os-image/build-im-container.sh 0.137.0 --installer
 ```
 
-Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.136.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
+Ergebnis neben dem Player-Image: `os-image/ausgabe/infobildschirme-installer_0.137.0.raw` (Stick ab 8 GB; das Player-Image liegt gepackt darauf). Mit balenaEtcher auf einen USB-Stick schreiben, Player per Boot-Menü vom Stick starten. Ein Stick aus einem signierten Image startet auch mit eingeschaltetem Secure Boot (eigene Schlüssel); ein unsignierter nur mit Secure Boot aus.
 
 Am Gerät startet ein Assistent statt einer Anmeldung:
 
@@ -300,7 +300,7 @@ Der Stick wird nie verändert und lässt sich für beliebig viele Geräte nutzen
 
 ### Image-Update über das Gateway
 
-Das Bauen geht auch ohne eigenen Rechner direkt aus der Verwaltung (Verwaltung › Updates › „Image bauen“, Bau-Dienst siehe [`deploy/README.md`](../deploy/README.md#bau-dienst-update-und-stick-aus-der-verwaltung)); `build.sh` bleibt für Tests und ohne Bau-Dienst.
+Das Bauen geht auch ohne eigenen Rechner direkt aus der Verwaltung (Verwaltung › Updates › „Paket bauen“, Bau-Dienst siehe [`deploy/README.md`](../deploy/README.md#bau-dienst-update-und-stick-aus-der-verwaltung)); `build.sh` bleibt für Tests und ohne Bau-Dienst.
 
 Der Player holt sich freigegebene Updates selbst. `build.sh --update` legt dafür zusätzlich `infobildschirme-update_<Version>.tar` an und gibt dessen Prüfsumme aus. Dieses Paket in der Verwaltung unter **Verwaltung › Updates** hochladen: Der Server prüft und signiert es, die Prüfsumme steht zum Abgleich daneben. Dort auch freigeben (erst Ring 0, dann 1 und 2), Ring je Bildschirm setzen und den Stand sehen.
 
@@ -319,7 +319,7 @@ Der Player lädt und spielt nachts zwischen 1 und 3 Uhr ein (vor dem nächtliche
 
 ### Agent-Update ohne Image
 
-Der Player kann Agent und Oberfläche getrennt vom Betriebssystem aktualisieren (Spec 6.6), ab Image 0.135.0. Bauen über die Verwaltung („Image bauen“, Agent-Paket) oder selbst:
+Der Player kann Agent und Oberfläche getrennt vom Betriebssystem aktualisieren (Spec 6.6), ab Image 0.135.0. Bauen über die Verwaltung („Paket bauen“, Agent-Paket) oder selbst:
 
 ```sh
 os-image/build-im-container.sh <Version> --agent   # nur das Agent-Paket, ohne Image
