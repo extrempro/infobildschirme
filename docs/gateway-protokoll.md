@@ -106,7 +106,7 @@ Lehnt das Gateway das Zertifikat ab (`403`) oder ist es abgelaufen, fragt der Ag
 
 Der Agent wartet höchstens 90 Sekunden auf **irgendeinen** Rahmen; jeder Rahmen, auch der Ping des Gateways alle 15 Sekunden, startet die Wartezeit neu (ab 0.107.0; vorher endete eine ruhige Verbindung nach 90 Sekunden und zählte als Abbruch). Als Abbruch zählt jedes Ende einer Verbindung außer 1001, 1012 und Sperre; `verbindung.abbrueche_2h` nennt die der letzten zwei Stunden.
 
-Nach Verbindungsabbruch verbindet der Agent mit wachsender Pause neu (1 s bis 5 min, mit Zufall). Ohne Verbindung spielt er den letzten Stand weiter.
+Nach Verbindungsabbruch verbindet der Agent mit wachsender Pause neu (1 s bis 30 s, dazu bis zu 50 % Zufall; ab 0.135.1, vorher bis 5 min). Ohne Verbindung spielt er den letzten Stand weiter.
 
 ## 3. Manifest holen (HTTPS, mTLS)
 
