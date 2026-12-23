@@ -109,6 +109,9 @@ type Status struct {
 	IdentifizierenBis *time.Time `json:"identifizieren_bis,omitempty"`
 	// TestbildBis is set while the screen should show the test pattern.
 	TestbildBis *time.Time `json:"testbild_bis,omitempty"`
+	// PruefseiteBis is set while the screen should show the bright page of the check after an
+	// update (bildpruefung.Startprobe).
+	PruefseiteBis *time.Time `json:"pruefseite_bis,omitempty"`
 }
 
 // TestbildFor is how long the test pattern stays (command "testbild").
@@ -160,6 +163,7 @@ type Control struct {
 	reload        int
 	identifyUntil time.Time
 	testbildUntil time.Time
+	pruefseiteBis time.Time
 	// manualOff: the IT switched the display off; the UI's life signs do not switch it on
 	// again until "display_an" (or a restart of the agent).
 	manualOff  bool
@@ -308,6 +312,14 @@ func Gesund(uiSeen, gateway, manifest, display bool) bool {
 // check after an agent update does not take the answer of the previous agent.
 func GesundText(version string) string { return strings.TrimSpace("gesund "+version) + "\n" }
 
+// UngesundFile lies next to the health file when the check after an update failed for good, so
+// the player goes back at once; UngesundText names the version.
+const UngesundFile = "ungesund"
+
+func UngesundText(version string) string {
+	return strings.TrimSpace("ungesund "+version) + "\n"
+}
+
 // MarkHealthy writes `path` once `ok` holds, checked every `every`, for the health check
 // after an image update (spec 6.6, infobildschirme-gesund). It writes once and returns.
 func (c *Control) MarkHealthy(ctx context.Context, every time.Duration, ok func() bool, path string) {
@@ -328,6 +340,13 @@ func (c *Control) MarkHealthy(ctx context.Context, every time.Duration, ok func(
 	}
 }
 
+// Pruefseite shows the bright check page until t; the zero time ends it.
+func (c *Control) Pruefseite(t time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.pruefseiteBis = t
+}
+
 // Status returns the snapshot for the player UI.
 func (c *Control) Status() Status {
 	c.mu.Lock()
@@ -340,6 +359,10 @@ func (c *Control) Status() Status {
 	if c.Now().Before(c.testbildUntil) {
 		t := c.testbildUntil
 		s.TestbildBis = &t
+	}
+	if c.Now().Before(c.pruefseiteBis) {
+		t := c.pruefseiteBis
+		s.PruefseiteBis = &t
 	}
 	return s
 }

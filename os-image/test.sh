@@ -826,12 +826,19 @@ gs="$quelle/dateien/usr/local/bin/infobildschirme-gesund"
 ev="$tmp/efivars"
 mkdir -p "$ev"
 pruefen() {
-  INFOBILDSCHIRME_EFIVARS="$ev" INFOBILDSCHIRME_GESUND="$tmp/gesund" INFOBILDSCHIRME_GESUND_FRIST=1 \
+  INFOBILDSCHIRME_EFIVARS="$ev" INFOBILDSCHIRME_GESUND="$tmp/gesund" \
+    INFOBILDSCHIRME_UNGESUND="$tmp/ungesund" INFOBILDSCHIRME_GESUND_FRIST="${1:-1}" \
     sh "$gs" > /dev/null 2>&1
 }
 pruefen || fehler "ohne Startzählung darf die Prüfung nicht scheitern"
 touch "$ev/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
 if pruefen; then fehler "ohne Rückmeldung des Agents gesund"; fi
+# „ungesund“ vom Agent beendet die Prüfung sofort (nicht erst nach der Frist)
+touch "$tmp/ungesund"
+vorher=$(date +%s)
+if pruefen 30; then fehler "trotz Datei ungesund als gesund gewertet"; fi
+[ $(($(date +%s) - vorher)) -lt 10 ] || fehler "Datei ungesund beendet die Prüfung nicht sofort"
+rm "$tmp/ungesund"
 touch "$tmp/gesund"
 pruefen || fehler "mit Rückmeldung nicht gesund"
 enthaelt "$quelle/dateien/etc/systemd/system/infobildschirme-gesund.service" "RequiredBy=boot-complete.target"

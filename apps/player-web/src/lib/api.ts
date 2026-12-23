@@ -7,6 +7,8 @@ export interface Status {
   neu_laden: number;
   identifizieren_bis?: string;
   testbild_bis?: string;
+  /** Bright page of the check after an update (agent bildpruefung). */
+  pruefseite_bis?: string;
   manifest_version?: string;
   logo: boolean;
   agent: string;

@@ -68,7 +68,11 @@ func agentpaketCommand(name string, stdout, stderr io.Writer) int {
 	neustart := func() error {
 		return exec.Command("systemctl", "restart", "infobildschirme-agent.service").Run()
 	}
-	if err := agentpaketAusfuehren(ctx, name, a, updateDir, gesundFile, agentpaket.Frist, time.Second, neustart, stdout); err != nil {
+	// A broken page asks nobody and would stay until the watchdog of the previous agent.
+	anzeige := func() error {
+		return exec.Command("systemctl", "restart", "--no-block", "infobildschirme-kiosk.service").Run()
+	}
+	if err := agentpaketAusfuehren(ctx, name, a, updateDir, gesundFile, agentpaket.Frist, time.Second, neustart, anzeige, stdout); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
@@ -76,7 +80,7 @@ func agentpaketCommand(name string, stdout, stderr io.Writer) int {
 }
 
 func agentpaketAusfuehren(ctx context.Context, name string, a *agentpaket.Ablage, quelle, gesund string,
-	frist, takt time.Duration, neustart func() error, stdout io.Writer) error {
+	frist, takt time.Duration, neustart, anzeige func() error, stdout io.Writer) error {
 	var v string
 	switch name {
 	case "agent-waehlen":
@@ -106,6 +110,9 @@ func agentpaketAusfuehren(ctx context.Context, name string, a *agentpaket.Ablage
 		if rerr := neustart(); rerr != nil {
 			return errors.Join(err, rerr)
 		}
+		if aerr := anzeige(); aerr != nil {
+			fmt.Fprintf(stdout, "Neustart der Anzeige: %v\n", aerr)
+		}
 	}
 	if err == nil {
 		fmt.Fprintf(stdout, "Agent-Update %s ist gesund und bestätigt\n", v)
@@ -118,7 +125,8 @@ func newAgentUpdater(cfg *config.Config, sy *syncer.Syncer, image *update.Update
 	return &update.Updater{
 		Art: agentpaket.Paketart(agentpaket.Basis(cfg.BasisFile)),
 		Dir: cfg.UpdateDir, StatePath: filepath.Join(cfg.DataDir, "agent-update-stand.json"),
-		Running: version.Version, HTTP: sy.HTTP, BaseURL: sy.BaseURL, Log: log.Printf,
+		GrundPath: filepath.Join(cfg.DataDir, grundFile),
+		Running:   version.Version, HTTP: sy.HTTP, BaseURL: sy.BaseURL, Log: log.Printf,
 		Roots: image.Roots, RootErr: image.RootErr, Window: image.Window,
 		Start: func(ctx context.Context) error {
 			start.Markers{Dir: cfg.DataDir}.UpdateStarted(laufend(cfg))

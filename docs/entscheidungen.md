@@ -1299,3 +1299,16 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Warnen statt sperren:** Vor dem nächsten Ring nennt der Dialog Bildschirme früherer Ringe, die Probleme melden oder die Version noch nicht haben. Sperren würde ein ausgeschaltetes Gerät zum Hindernis für alle machen. Bildschirme ohne Gerät und solche, für die eine andere Version vorgesehen ist, zählen nicht.
 - **Reihenfolge nur beim Laden:** Probleme zuerst, aber Live-Ereignisse sortieren nicht um. Sonst spränge die Zeile unter der Maus weg, und ein offener Dialog ginge zu.
 - **Preis:** Prüfsumme und Secure Boot liegen einen Klick tiefer unter „Details“. Ein anderes Zertifikat steht weiter sichtbar an der Version und zusätzlich als Warnung vor der ersten Freigabe.
+
+## 0.138.0 – Bildprüfung nach Updates
+
+- **Anlass:** 0.135.2 galt als gesund, obwohl die Player schwarz blieben. Die Oberfläche lebte, nur kam kein Bild an. Im Log scheiterten zwei Bildschirmfotos, danach startete die Selbstheilung die Anzeige neu.
+- **Gewählt:** Der Agent meldet sich nach einem neuen Image oder Agent-Paket erst gesund, wenn ein Bildschirmfoto ein Bild zeigt. Weil die Prüfung vor der Gesundmeldung sitzt, gilt sie für beide Arten von Updates.
+- **Neu ist, was zuletzt nicht gesund lief:** Der Agent merkt sich Agent- und Image-Version des letzten gesunden Starts. Gewöhnliche Neustarts prüft er deshalb nicht, und nachts erscheint dann keine helle Seite.
+- **Schutz vor falschem Zurücksetzen:** Die 2 Minuten zählen erst ab dem Lebenszeichen; bei dunklem Inhalt gibt es eine helle Prüfseite; ohne Display genügt das Gateway; ein Foto zählt nur, wenn auf dem Gerät schon eines gelungen ist (bis 0.133.1 war die Funktion selbst defekt).
+- **Selbstheilung pausiert** während der Prüfung. Bei einem Image startet die Anzeige nicht neu, weil der Fehler beim nächsten Start wiederkäme. Bei einem Agent-Paket einmal, weil `cage` weiterläuft und schon vorher gehangen haben kann.
+- **Sofort zurück:** Eine Datei `ungesund` beendet das Warten, statt die 10 Minuten abzuwarten. Eine ältere Aufsicht im Image kennt sie nicht und wartet die Frist ab.
+- **Keine neuen Felder im Protokoll:** Der Grund steht in der vorhandenen Meldung, „Bild noch nicht geprüft“ folgt aus dem fehlenden Ergebnis.
+- **Grenzen:** Kabel, Eingang und defekte Displays fallen nicht auf. Das erste Update auf 0.138.0 ist noch nicht abgesichert, weil der Vermerk über ein gelungenes Foto fehlt.
+- **DNS-Fehlalarm:** Die erste Namensauflösung lief vor dem VPN, die nächste erst nach 5 Minuten. Jetzt wiederholt der Agent sie nach jedem Verbinden.
+- **Noch zu prüfen:** Zurücksetzen mit einem absichtlich kaputten Image auf einem echten Gerät in Ring 0.

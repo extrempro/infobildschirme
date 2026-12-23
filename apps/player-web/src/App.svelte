@@ -12,6 +12,7 @@
   import type { Manifest, Playlist } from '@infobildschirme/manifest';
   import { onMount } from 'svelte';
   import Identifizieren from './komponenten/Identifizieren.svelte';
+  import Pruefseite from './komponenten/Pruefseite.svelte';
   import Testbild from './komponenten/Testbild.svelte';
   import Info from './komponenten/Info.svelte';
   import NeuKoppeln from './komponenten/NeuKoppeln.svelte';
@@ -88,6 +89,9 @@
   );
   const testbild = $derived(
     !!status?.testbild_bis && new Date(status.testbild_bis).getTime() > jetzt.getTime(),
+  );
+  const pruefseite = $derived(
+    !!status?.pruefseite_bis && new Date(status.pruefseite_bis).getTime() > jetzt.getTime(),
   );
   const identifizieren = $derived(
     !!status?.identifizieren_bis && new Date(status.identifizieren_bis).getTime() > jetzt.getTime(),
@@ -224,6 +228,10 @@
     kuerzel={manifest?.bildschirm.kuerzel ?? null}
     name={manifest?.bildschirm.name ?? null}
   />
+{/if}
+
+{#if pruefseite}
+  <Pruefseite />
 {/if}
 
 <!-- Strg+Alt+I: device info for the IT on site, above everything. -->

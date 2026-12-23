@@ -699,7 +699,14 @@
               m: `geprüft ${datumZeit(g.bild.geprueft)} · alle 2 Minuten`,
               ton: g.bild.zustand === 'ok' ? 'ok' : 'warn',
             }
-          : fehlt('Bildprüfung', 'prüft alle 2 Minuten auf schwarz oder hängend'),
+          : g
+            ? {
+                k: 'Bildprüfung',
+                v: 'Bild noch nicht geprüft',
+                m: 'prüft alle 2 Minuten, solange Inhalt läuft und ein Display erkannt ist',
+                ton: 'fehlt',
+              }
+            : fehlt('Bildprüfung', 'prüft alle 2 Minuten auf schwarz oder hängend'),
         g
           ? {
               k: 'Oberfläche',

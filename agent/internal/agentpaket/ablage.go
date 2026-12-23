@@ -401,7 +401,7 @@ func (a *Ablage) Offen() string {
 }
 
 // Beaufsichtigen waits until version v reports healthy in the file `gesund` and confirms it.
-// After `frist` it goes back; ErrZurueck asks the caller to restart the agent.
+// When v reports unhealthy (file next to it) or after `frist` it goes back; ErrZurueck asks the caller to restart the agent.
 func (a *Ablage) Beaufsichtigen(ctx context.Context, v, gesund string, frist, takt time.Duration) error {
 	ende := time.NewTimer(frist)
 	defer ende.Stop()
@@ -411,7 +411,13 @@ func (a *Ablage) Beaufsichtigen(ctx context.Context, v, gesund string, frist, ta
 		if a.Offen() != v {
 			return fmt.Errorf("Agent-Update %s: %w", v, ErrZurueck)
 		}
-		if meldet(gesund, v) {
+		if meldet(filepath.Join(filepath.Dir(gesund), control.UngesundFile), control.UngesundText("infobildschirme-agent/"+v)) {
+			if err := a.abschliessen(v, zurueck); err != nil {
+				return err
+			}
+			return fmt.Errorf("Agent-Update %s meldet sich nicht gesund: %w", v, ErrZurueck)
+		}
+		if meldet(gesund, control.GesundText("infobildschirme-agent/"+v)) {
 			return a.abschliessen(v, func(s stand) stand {
 				s.Bestaetigt, s.Starts = true, 0
 				return s
@@ -443,16 +449,16 @@ func (a *Ablage) abschliessen(v string, aendern func(stand) stand) error {
 	return a.schreiben(aendern(s))
 }
 
-// meldet reads the health file of the agent (control.MarkHealthy); it belongs to the agent, so
+// meldet compares a health file of the agent (control.MarkHealthy); it belongs to the agent, so
 // no symlinks and only a few bytes.
-func meldet(pfad, v string) bool {
+func meldet(pfad, text string) bool {
 	f, err := update.OpenFile(pfad)
 	if err != nil {
 		return false
 	}
 	defer f.Close()
 	raw, err := io.ReadAll(io.LimitReader(f, 100))
-	return err == nil && string(raw) == control.GesundText("infobildschirme-agent/"+v)
+	return err == nil && string(raw) == text
 }
 
 // Aktiv returns version, program and UI folder that Waehlen prepared for this start.

@@ -13,7 +13,7 @@ Die Flotte zeigt je Player Hinweise in Klartext. Der Filter „Mit Hinweisen“ 
 - **VPN …** – der VPN-Client meldet ein Problem (Dienst läuft nicht, Anmeldung fehlgeschlagen, nicht verbunden).
 - **Nur x % erreichbar in 7 Tagen** – häufige Aussetzer. Diagnose › Netzwerk zeigt den Streifen je Stunde.
 - **Paketverlust x %** (über 5 %) und **x Verbindungsabbrüche in 2 Std.** (mehr als 12, also anhaltend über 6 je Stunde) – Leitung, WLAN-Signal, Switch. Einzelne Abbrüche, etwa wenn ein Access Point nachts neu startet, warnen nicht; Neustarts des Servers zählen nicht mit. Den Verlauf siehst du in der Diagnose unter Netzwerk.
-- **Namensauflösung (DNS) fehlgeschlagen** – der Player findet den Server nicht. DNS im Netz des Standorts prüfen.
+- **Namensauflösung (DNS) fehlgeschlagen** – der Player findet den Server nicht. DNS im Netz des Standorts prüfen. Bis Player 0.137 erschien der Hinweis auch kurz nach jedem Start, bevor das VPN stand; er verschwand nach 5 Minuten.
 
 ## Gerät und Zertifikat
 - **Gerät gesperrt** – bewusst gesperrt; verbindet sich nicht mehr.
@@ -24,13 +24,14 @@ Die Flotte zeigt je Player Hinweise in Klartext. Der Filter „Mit Hinweisen“ 
 
 ## Wiedergabe
 - **Bild schwarz** / **Bild hängt** – die Bildprüfung auf dem Player hat ein schwarzes oder stehendes Bild erkannt. Hängt das Bild, startet der Player die Anzeige ab 0.134.2 selbst neu, höchstens dreimal je Stunde. Bleibt es dabei: Seite neu laden, dann Player neu starten. Nicht geprüft wird in der Abschaltzeit.
+- **Bild noch nicht geprüft** (Diagnose) – seit dem Start gab es noch keine Prüfung: Abschaltzeit, kein Display erkannt oder gerade erst gestartet. Bleibt es im Betrieb dabei, prüfe Strom und Kabel des Displays.
 - **Bildschirmfoto gescheitert** – die Anzeige gibt kein Bild mehr heraus, das Display zeigt vermutlich eine stehende Folie. Der Player startet die Anzeige selbst neu. Kommt der Hinweis immer wieder: Logs in der Diagnose anfordern.
 - **x Dateien mit falscher Prüfsumme verworfen** – Download beschädigt, wird erneut geladen. Gehäuft: Netz oder Datenträger.
 - **Neuer Inhaltsstand seit über 24 Std. nicht übernommen** – siehe [Was der Bildschirm zeigt](thema:fehler.bildschirm).
 
 ## Updates
 - **Update x fehlgeschlagen** – Laden oder Einspielen ging schief. Unter Verwaltung › Updates steht der Grund.
-- **Update x zurückgesetzt** – die neue Version startete dreimal nicht sauber; der Player läuft wieder auf der vorigen. Version nicht weiter ausrollen, Logs prüfen.
+- **Update x zurückgesetzt** – die neue Version startete dreimal nicht sauber oder zeigte kein Bild; der Player läuft wieder auf der vorigen. Unter Verwaltung › Updates steht der Grund, zum Beispiel „kein Bildschirmfoto möglich“. Version nicht weiter ausrollen, Logs prüfen.
 
 ## Datenträger
 - **SSD meldet Fehler (SMART)**, **SSD zu x % verschlissen** (ab 80 %), **SSD: x Medienfehler**, **Lese-/Schreibfehler am Datenträger**, **Dateisystem meldet Fehler** – Austausch planen. Bis dahin läuft der Player meist weiter.

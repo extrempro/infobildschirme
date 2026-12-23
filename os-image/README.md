@@ -354,7 +354,7 @@ Ohne Gateway (z. B. ein Gerät, das das Gateway nicht erreicht) spielt die IT ei
    ssh it@player-1f3e 'sudo infobildschirme-agent update-pruefen && sudo systemctl start infobildschirme-update'
    ```
    `update-pruefen` prüft Signatur (gegen `update-wurzel.pem`) und Prüfsummen, ohne etwas zu schreiben. Der Dienst schreibt in die freie Systempartition (dauert einige Minuten), prüft sie vom Datenträger und startet den Player neu. Bei einem Fehler startet er **nicht** neu: `journalctl -u infobildschirme-update`.
-4. **Nach dem Neustart** prüft `infobildschirme-gesund` die neue Version (bis 10 Minuten). Klappt das nicht, startet der Player neu; nach drei Versuchen nimmt das Bootmenü die vorige Version. Das Paket danach löschen: `sudo rm /var/lib/infobildschirme-update/*`.
+4. **Nach dem Neustart** prüft `infobildschirme-gesund` die neue Version (bis 10 Minuten). Ab 0.138.0 gehört dazu ein Bildschirmfoto, das ein Bild zeigt; `journalctl -u infobildschirme-agent | grep "Prüfung nach dem Update"` zeigt das Ergebnis. Klappt das nicht, startet der Player neu; nach drei Versuchen nimmt das Bootmenü die vorige Version. Das Paket danach löschen: `sudo rm /var/lib/infobildschirme-update/*`.
 
 Abgelehnt wird: falsche Signatur oder fremde Wurzel, veränderte Dateien, dieselbe Version wie die laufende, ein Gerät ohne A/B-Aufteilung, und solange die laufende Version noch nicht bestätigt ist (Gesundheitsprüfung nach dem letzten Update läuft).
 

@@ -175,6 +175,23 @@ func TestNichtGesundGehtAufVorigeZurueck(t *testing.T) {
 	f.waehlen(t, "0.11.0")
 }
 
+func TestUngesundGehtSofortZurueck(t *testing.T) {
+	f := neu(t)
+	f.einspielen(t, "0.11.0")
+	f.waehlen(t, "0.11.0")
+	f.bestaetigen(t, "0.11.0")
+	f.einspielen(t, "0.12.0")
+	f.waehlen(t, "0.12.0")
+	datei := filepath.Join(filepath.Dir(f.gesund), control.UngesundFile)
+	must(t, os.WriteFile(datei, []byte(control.UngesundText("infobildschirme-agent/0.12.0")), 0o644))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := f.a.Beaufsichtigen(ctx, "0.12.0", f.gesund, time.Hour, time.Millisecond); !errors.Is(err, ErrZurueck) {
+		t.Fatalf("Fehler: %v", err)
+	}
+	f.waehlen(t, "0.11.0")
+}
+
 func TestAbstuerzeOhneAufsicht(t *testing.T) {
 	f := neu(t)
 	f.einspielen(t, "0.11.0")
