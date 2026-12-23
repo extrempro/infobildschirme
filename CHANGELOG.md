@@ -4,6 +4,8 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.136.0] – 2026-12-23
+
 ### Neu
 
 - **Agent-Pakete in der Verwaltung:** Unter Verwaltung › Updates baust du jetzt auch reine Agent-Pakete (Agent und Anzeige), lädst sie hoch und gibst sie in Ringen frei. Der Player startet dafür nicht neu. Die Seite zeigt Image und Agent je Bildschirm getrennt, mit „Jetzt einspielen“ und „Erneut versuchen“.

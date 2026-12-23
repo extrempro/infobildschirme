@@ -44,8 +44,10 @@ async function hochladen(version: string) {
   await mkdir(join(o, 'player'));
   await writeFile(join(o, 'infobildschirme-agent'), `agent ${version}`);
   await writeFile(join(o, 'player', 'index.html'), '<!doctype html>');
+  // Fixed time: the same version packed twice must keep its checksum.
+  const inhalt = ['infobildschirme-agent', 'player'];
   const archiv = gzipSync(
-    execFileSync('tar', ['--format=ustar', '-C', o, '-cf', '-', 'infobildschirme-agent', 'player']),
+    execFileSync('tar', ['--format=ustar', '--mtime=@0', '-C', o, '-cf', '-', ...inhalt]),
   );
   paketSha = sha(archiv);
   await writeFile(join(o, 'agent.tar.gz'), archiv);
