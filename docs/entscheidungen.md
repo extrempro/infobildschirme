@@ -1259,3 +1259,11 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Zwei Versionen:** Das Image-Update vergleicht mit der Version des Images, nicht mehr mit der des laufenden Agents. Sonst würde ein Player nach einem Agent-Update das Image derselben Version überspringen.
 - **Nicht gewählt:** `systemd-sysext` (legt sich schreibgeschützt über `/usr`, stört die nächtlichen apt-Updates), Debian-Paket per apt (keine Ringe, kein Zurücksetzen).
 - **Reihenfolge:** Ältere Oberflächen lehnen ein Manifest mit `agent_update` ganz ab. Etappe 2 darf das Feld nur Playern schicken, deren Image es kennt. Den Stand eines Agent-Updates meldet der Player bis dahin nur im Journal.
+
+## 0.135.2 – Startbild bleibt bis zum Start der Anzeige
+
+- **Anlass:** Nach dem Logo blieb der Bildschirm rund 20 Sekunden schwarz.
+- **Ursache:** `plymouth-quit.service` wartete nicht auf den Kiosk und beendete das Startbild gleich nach den Grunddiensten. `--retain-splash` hält das Bild danach vermutlich nicht, weil beim Schließen der Grafikausgabe die leere Konsole zurückkommt (aus dem Quelltext abgeleitet, nicht am Gerät gemessen).
+- **Gewählt:** `plymouth-quit` läuft erst nach dem Kiosk (`After=`). **Nicht abgeschaltet**, wie zuerst vorgeschlagen: `getty@tty9` (Notfall-Konsole) wartet auf `plymouth-quit-wait`. Käme der Kiosk nie so weit, das Startbild zu beenden, fehlte ohne diesen Dienst auch die Konsole.
+- **Geprüft:** `systemd-analyze verify` findet mit den Diensten aus dem Image und den Plymouth-Diensten keinen Zyklus. Die Dauer am Gerät ist noch zu messen.
+- **Offen gelassen:** die wenigen Sekunden, bis Chromium zeichnet. Sie zu überbrücken bräuchte ein eigenes Fenster in `cage`; erst, wenn es noch stört.
