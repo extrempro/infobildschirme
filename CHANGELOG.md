@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+## [0.134.0] – 2026-12-23
+
+### Neu
+
+- **Geräte-Info:** Die Zeile „VPN-Verbindung“ zeigt, ob der Player den Server direkt oder über ein Relay erreicht, z. B. „Verbunden (vpn0), direkt zum Server“.
+- **Netztests am Player:** `ping` und `tracepath` sind im Image, für die IT per SSH und in der Shell der Notfall-Konsole.
+
+### Betrieb
+
+- **Vor dem Bau des Images** in `os-image/lokal/bau.conf` die neue Zeile `VPN_STATUS="…"` mit dem Statusbefehl des VPN-Clients und JSON-Ausgabe eintragen (Beispiel in `os-image/README.md`, „VPN-Client“). Ohne sie bleibt die Anzeige wie bisher.
+- Danach das Update-Paket bauen und für die Player freigeben; am Server ist nichts zu tun.
+
 ## [0.133.8] – 2026-12-22
 
 ### Neu

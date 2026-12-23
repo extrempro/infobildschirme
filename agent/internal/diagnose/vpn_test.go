@@ -2,6 +2,8 @@ package diagnose
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -67,6 +69,25 @@ func TestVPNStates(t *testing.T) {
 	got := vpnSystem(map[string]Unit{"vpn.service": running}, false).VPN([]Interface{{Name: "vpn0", Addresses: []string{"100.64.0.5/16"}}})
 	if got.Address != "100.64.0.5/16" {
 		t.Fatalf("%+v", got)
+	}
+}
+
+func TestVPNWay(t *testing.T) {
+	sys := vpnSystem(map[string]Unit{"vpn.service": running}, false)
+	sys.VPNConf.WayFile = filepath.Join(t.TempDir(), "weg")
+	ifaces := []Interface{{Name: "vpn0", Addresses: []string{"100.64.0.5/16"}}}
+	for inhalt, text := range map[string]string{
+		"direkt\n": "Verbunden (vpn0), direkt zum Server",
+		"relay\n":  "Verbunden (vpn0), über Relay zum Server",
+		"etwas\n":  "Verbunden (vpn0)",
+	} {
+		if err := os.WriteFile(sys.VPNConf.WayFile, []byte(inhalt), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		// a relay is no fault: the step stays fine
+		if got := sys.VPN(ifaces); got.State != VPNConnected || got.Text != text {
+			t.Errorf("%q: %+v", inhalt, got)
+		}
 	}
 }
 

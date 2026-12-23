@@ -1220,3 +1220,11 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - Ein Baustein für beide (`FolienUhr.svelte`), gleiche Farben (Akzent auf heller Spur); auf Zabbix-Folien allein in der Ecke etwas größer (44 Design-Pixel).
 - Der Kreis zeigt die tatsächliche Zeit bis zum Wechsel: bei Bildschirmen im gemeinsamen Takt die Restzeit des Takts (er beginnt dann schon teilweise gefüllt). Läuft nur eine Folie (kein Wechsel), gibt es keinen Kreis.
 - Er steht innerhalb des Sicherheitsrands. Übersicht und Statistik haben unten keine Zusammenfassungszeile; sie halten unten Platz frei, solange der Kreis steht. Die übrigen Zabbix-Ansichten haben links unten ihre Zusammenfassung, rechts ist frei.
+
+## 0.134.0 – Geräte-Info: direkt oder über Relay; Netztests im Image
+
+- **Anlass:** Player im WLAN verloren immer wieder die Verbindung. Dass sie den Server nur über das Relay des VPN erreichten, war ohne den Statusbefehl des Clients nicht zu sehen; `ping` und `tracepath` fehlten für die weitere Suche.
+- **Anzeige:** Die Zeile „VPN-Verbindung“ bekommt den Zusatz „direkt zum Server“ oder „über Relay zum Server“. Ein Relay ist kein Fehler: Der Schritt bleibt ✓.
+- **Weiter ohne Produkt im Repository:** Die frühere Entscheidung gegen Statusbefehle des Clients wird eingegrenzt, nicht aufgehoben. Der Befehl steht nur lokal in `bau.conf` (`VPN_STATUS`); der Agent kennt nur das Feld `connectionType` je Gerät und vergleicht Adressen, Netze und Namen mit dem Gateway. Rohtexte werden weder gezeigt noch protokolliert.
+- **Eigener Dienst als root** (`infobildschirme-vpn-weg`), weil Clients Einzelheiten nur root bzw. dem Besitzer der Verbindung nennen. Der Agent bleibt ohne zusätzliche Rechte und liest ein Wort aus `/run`; älter als 3 Minuten gilt es als unbekannt.
+- **`iputils-ping` und `iputils-tracepath`** im Image: klein, aus Debian, ohne Dienst. Nur für die IT per SSH oder in der Notfall-Konsole.

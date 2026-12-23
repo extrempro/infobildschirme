@@ -34,6 +34,8 @@ Bewusst **nicht** im Menü: Entkoppeln oder Daten löschen. Das machst du in der
 ## Nützliche Befehle in der Shell
 - `journalctl -u infobildschirme-agent -b` – das ganze Protokoll des Agents seit dem Start.
 - `networkctl` – Netzwerk im Überblick.
+- `ping -c 3 10.0.0.1` – antwortet ein Gerät? Mit `-M do -s 1472` als großes, unzerteiltes Paket: Kommt nur ein kleineres an (z. B. `-s 1372`), gehen große Pakete auf dem Weg verloren (ab 0.134.0).
+- `tracepath -n signage.example.com` – der Weg zum Server und die größte Paketgröße (`pmtu`) (ab 0.134.0).
 - `infobildschirme-agent pruefen` – die Prüfkette aus Punkt 2.
 - `infobildschirme-agent konsole stand` – Gerät, Secure Boot, Daten, Display und Abbrüche aus Punkt 1; `konsole display-pruefen`, `display-an`, `display-aus` wie unter `D`. Nur root erreicht den laufenden Agent so.
 
