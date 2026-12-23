@@ -1266,3 +1266,11 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Pause höchstens 30 Sekunden**, dazu bis zu 50 % Zufall (abgestimmt). Der Zufall bleibt, damit nach einem Neustart des Servers nicht alle Player gleichzeitig kommen; ein Versuch alle 30 bis 45 Sekunden belastet das Gateway kaum.
 - **Nicht geändert:** 90 Sekunden bis zum Abbruch einer stillen Verbindung. Kürzer würde im schwachen WLAN mehr Abbrüche auslösen.
 - **Nicht gewählt:** auf das Betriebssystem hören (Netz wieder da). Das WLAN steht oft schon, bevor das VPN den Server erreicht; die kurze Pause deckt beides ab.
+
+## 0.135.2 – Startbild bleibt bis zum Start der Anzeige
+
+- **Anlass:** Nach dem Logo blieb der Bildschirm rund 20 Sekunden schwarz.
+- **Ursache:** `plymouth-quit.service` wartete nicht auf den Kiosk und beendete das Startbild gleich nach den Grunddiensten. `--retain-splash` hält das Bild danach vermutlich nicht, weil beim Schließen der Grafikausgabe die leere Konsole zurückkommt (aus dem Quelltext abgeleitet, nicht am Gerät gemessen).
+- **Gewählt:** `plymouth-quit` läuft erst nach dem Kiosk (`After=`). **Nicht abgeschaltet**, wie zuerst vorgeschlagen: `getty@tty9` (Notfall-Konsole) wartet auf `plymouth-quit-wait`. Käme der Kiosk nie so weit, das Startbild zu beenden, fehlte ohne diesen Dienst auch die Konsole.
+- **Geprüft:** `systemd-analyze verify` findet mit den Diensten aus dem Image und den Plymouth-Diensten keinen Zyklus. Die Dauer am Gerät ist noch zu messen.
+- **Offen gelassen:** die wenigen Sekunden, bis Chromium zeichnet. Sie zu überbrücken bräuchte ein eigenes Fenster in `cage`; erst, wenn es noch stört.
