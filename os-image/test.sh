@@ -836,8 +836,8 @@ if pruefen; then fehler "ohne Rückmeldung des Agents gesund"; fi
 # „ungesund“ vom Agent beendet die Prüfung sofort (nicht erst nach der Frist)
 touch "$tmp/ungesund"
 vorher=$(date +%s)
-if pruefen 30; then fehler "trotz „ungesund“ gesund"; fi
-[ $(($(date +%s) - vorher)) -lt 10 ] || fehler "„ungesund“ beendet die Prüfung nicht sofort"
+if pruefen 30; then fehler "trotz Datei ungesund als gesund gewertet"; fi
+[ $(($(date +%s) - vorher)) -lt 10 ] || fehler "Datei ungesund beendet die Prüfung nicht sofort"
 rm "$tmp/ungesund"
 touch "$tmp/gesund"
 pruefen || fehler "mit Rückmeldung nicht gesund"
