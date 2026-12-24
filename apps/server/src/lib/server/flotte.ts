@@ -896,6 +896,12 @@ export function ereignis(r: EreignisRoh): Ereignis {
       return { ...basis, art: 'Einstellung', text: 'Gruppe geändert' };
     case 'montage_geaendert':
       return { ...basis, art: 'Einstellung', text: 'Montage geändert' };
+    case 'bedienung_geaendert':
+      return {
+        ...basis,
+        art: 'Einstellung',
+        text: d.nachher ? 'Als Terminal eingestellt' : 'Als Bildschirm eingestellt',
+      };
     case 'ring_gesetzt':
       return {
         ...basis,

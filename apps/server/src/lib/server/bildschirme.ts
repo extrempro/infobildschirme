@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import { writeAudit } from './audit.ts';
 import type { Handelnd } from './auth/einladungen.ts';
 import type { Befehl } from './gateway/protocol.ts';
+import type { Geraeteart, Terminal, TerminalProfil } from '../bedienung.ts';
 import { MONTAGEN, montageVon, type Montage } from '../montage.ts';
 
 export class BildschirmFehler extends Error {}
@@ -20,6 +21,10 @@ export interface BildschirmZeile {
   aufloesung: string;
   /** Input of the display (0.110.0): null = learn at the next check, 'nicht' = do not correct. */
   display_eingang: string | null;
+  geraeteart: Geraeteart;
+  /** Only set for a terminal (check in the database). */
+  terminal_profil: TerminalProfil | null;
+  terminal_adresse: string | null;
   letzter_heartbeat: Date | null;
   messwerte: Record<string, unknown>;
   player_id: string | null;
@@ -38,7 +43,8 @@ export function kuerzel(nummer: number): string {
 
 const SELECT_BILDSCHIRM = `
   SELECT b.id, b.nummer, b.name, b.bereich_id, b.gruppe_id, g.name AS gruppe, b.standort_id,
-         s.name AS standort, b.ausrichtung, b.drehung, b.aufloesung, b.display_eingang, b.letzter_heartbeat, b.messwerte,
+         s.name AS standort, b.ausrichtung, b.drehung, b.aufloesung, b.display_eingang,
+         b.geraeteart, b.terminal_profil, b.terminal_adresse, b.letzter_heartbeat, b.messwerte,
          p.id AS player_id, p.geraetekennung, p.zertifikat_gueltig_bis, p.zertifikat_erneuert_am,
          p.gekoppelt_am, p.version,
          (p.id IS NULL AND EXISTS (SELECT 1 FROM player x WHERE x.bildschirm_id = b.id AND x.gesperrt_am IS NOT NULL)) AS gesperrt
@@ -313,6 +319,51 @@ export async function setDisplayEingang(
     objekt: b.id,
     ergebnis: 'ok',
     details: { bildschirm: b.name, vorher: b.display_eingang, nachher: eingang },
+    ip,
+  });
+}
+
+/** Profile and address of a stored terminal; null for an ordinary screen. */
+export function terminalVon(
+  b: Pick<BildschirmZeile, 'terminal_profil' | 'terminal_adresse'>,
+): Terminal | null {
+  return b.terminal_profil && b.terminal_adresse
+    ? { profil: b.terminal_profil, adresse: b.terminal_adresse }
+    : null;
+}
+
+/**
+ * Makes a screen a terminal, changes its address or makes it an ordinary screen again (null).
+ * The address must have passed terminalAdresse(). Logged; not in the manifest yet.
+ */
+export async function setBedienung(
+  c: PoolClient,
+  b: Pick<BildschirmZeile, 'id' | 'bereich_id' | 'name' | 'terminal_profil' | 'terminal_adresse'>,
+  terminal: Terminal | null,
+  von: Handelnd,
+  ip: string | null,
+): Promise<void> {
+  const vorher = terminalVon(b);
+  if (vorher?.profil === terminal?.profil && vorher?.adresse === terminal?.adresse) return;
+  const r = await c.query(
+    `UPDATE bildschirme SET geraeteart = $2, terminal_profil = $3, terminal_adresse = $4
+      WHERE id = $1 AND ausgemustert_am IS NULL`,
+    [
+      b.id,
+      terminal ? 'terminal' : 'bildschirm',
+      terminal?.profil ?? null,
+      terminal?.adresse ?? null,
+    ],
+  );
+  if (r.rowCount === 0) throw new BildschirmFehler('Diesen Bildschirm gibt es nicht mehr.');
+  await writeAudit(c, {
+    benutzer: von,
+    bereichId: b.bereich_id,
+    modul: 'bildschirme',
+    aktion: 'bedienung_geaendert',
+    objekt: b.id,
+    ergebnis: 'ok',
+    details: { bildschirm: b.name, vorher, nachher: terminal },
     ip,
   });
 }

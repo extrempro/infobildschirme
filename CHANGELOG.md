@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an der App. Versionen nach [SemVer](https://semve
 
 ## [Unveröffentlicht]
 
+**Betrifft:** Server
+
+### Neu
+
+- **Geräteart „Terminal“:** Unter Bildschirm › „Bedienung öffnen“ legt die IT fest, dass ein Gerät ein Touch-Terminal für das Intranet ist, und trägt die Adresse der Terminalansicht ein. Am Gerät ändert das noch nichts; die Anzeige folgt mit einem späteren Player-Update.
+
 ## [0.140.0] – 2026-12-23
 
 **Betrifft:** Server, Agent

@@ -1,13 +1,14 @@
 ---
 id: bildschirme.einstellungen
 titel: Einstellungen eines Bildschirms
-kurz: Umbenennen, Gruppe, Montage, Eingang am Display, Anzeige (Wegweiser), Mitnutzung, Befehle und Verlauf.
+kurz: Umbenennen, Bedienung, Gruppe, Montage, Eingang am Display, Anzeige (Wegweiser), Mitnutzung, Befehle und Verlauf.
 gruppe: Bildschirme
 ---
 Die Seite eines Bildschirms bündelt alles, was nur diesen einen betrifft.
 
 ## Was du dort einstellst
 - **Umbenennen** – Knopf in der Titelzeile; das Kürzel bleibt.
+- **Bedienung** – Knopf „Bedienung öffnen“ in der Titelzeile: Bildschirm oder Touch-Terminal, siehe [Bedienung](thema:bildschirme.bedienung).
 - **Gruppe** – bestimmt Zeitplan und Bereich.
 - **Montage** – Ausrichtung und Drehung, siehe [Koppeln](thema:bildschirme.koppeln).
 - **Eingang am Display** – nur mit Samsung-Display am seriellen Kabel (RS232): Der Player prüft alle 5 Minuten, ob das Display den richtigen Eingang zeigt, und stellt ihn sonst zurück, z. B. wenn jemand am Display umgeschaltet hat. Vorgabe: Er übernimmt den Eingang, den das Display beim ersten „Display prüfen“ zeigt. Du kannst einen anderen wählen oder „Nicht korrigieren“.

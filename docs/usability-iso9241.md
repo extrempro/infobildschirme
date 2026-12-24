@@ -248,3 +248,9 @@ Status: ✅ erfüllt · ⚠️ teilweise · ❌ offen
 - **Erwartungskonformität:** Status überall als Chip mit Wort; Hinweise zeigen ihre Art als Symbol.
 - **Wahrnehmbarkeit (ISO 9241-125):** Karten heben sich mit Rand und leichtem Schatten von der Seite ab; Rahmen sekundärer Knöpfe 3,7:1. Gemessen vorher: Karte zu Seite 1,10:1, Knopfrand 1,37:1.
 - **Offen:** Bestätigung mit echten Nutzerinnen und Nutzern im Pilot.
+
+## Bedienung eines Bildschirms (12/2026)
+
+- **Selbstbeschreibungsfähigkeit:** Jede Geräteart mit einem Satz erklärt; ein bleibender Hinweis sagt, dass ein Terminal am Gerät noch nicht wirkt.
+- **Aufgabenangemessenheit:** Das Adressfeld erscheint nur bei „Terminal“. Ein Profil steht nicht zur Auswahl, solange es nur eines gibt.
+- **Fehlertoleranz:** Vor dem Zurückstellen auf „Bildschirm“ steht da, dass die Adresse gelöscht wird; Fehlermeldungen nennen ein Beispiel.

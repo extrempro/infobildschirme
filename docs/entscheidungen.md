@@ -1330,3 +1330,12 @@ Seit Phase 4 meldet sich der Worker für die Aufträge mit der eigenen Rolle `si
 - **Zurückgezogen während der Prüfung:** Der Agent meldet das Ende trotzdem, sonst bliebe „Wird geprüft“ stehen.
 - **Warnt, sperrt nicht:** wie die übrigen Warnungen vor dem nächsten Ring.
 - **Nur drei Zahlen beim Hochladen:** Versionen mit Zusatz ließen sich nicht sicher vergleichen und bekamen kein „Jetzt einspielen“. Verworfen: Zusätze überall richtig vergleichen; dafür gibt es keinen Bedarf. Der Player nimmt sie weiter an, und schon hochgeladene lassen sich zurückziehen und löschen.
+
+## Touch-Terminals, Teil Verwaltung (12/2026)
+
+- **Anlass:** Terminals mit Touch-Display sollen das Intranet zeigen, später auch zum Surfen mit Lesezeichen dienen. Bisher schloss die Spec Touch aus (Entscheidung der Person).
+- **Geräteart am Bildschirm statt eigener Geräte:** Koppeln, Gruppe, Updates und Diagnose bleiben gleich.
+- **Verwaltung zuerst:** Sie hängt nicht vom Test am Touch-Gerät ab. Bis der Player es kann, sagt die Seite, dass die Einstellung am Gerät noch nicht wirkt.
+- **Nicht im Manifest:** Ältere Player prüfen es strikt und würden ein neues Feld ablehnen, also gar keine neuen Inhalte mehr übernehmen. Das Feld kommt mit dem Player-Teil.
+- **Profil nur „Intranet“:** In der Datenbank angelegt, in der Oberfläche ohne Auswahl, solange es nur eines gibt.
+- **Adresse ohne Teil ab „?“ oder „#“:** Dort könnten Zugangsschlüssel stehen, und die Adresse erscheint in Verwaltung und Protokoll.

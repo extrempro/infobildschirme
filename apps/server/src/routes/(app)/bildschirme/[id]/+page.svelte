@@ -117,6 +117,11 @@
     <a class="sg-btn sg-btn--secondary" href={`/bildschirme/${b.id}/gross`}>
       <Icon name="maximize" />Großansicht öffnen
     </a>
+    {#if data.darfBedienung}
+      <a class="sg-btn sg-btn--secondary" href={`/bildschirme/${b.id}/bedienung`}>
+        <Icon fuer="Bedienung öffnen" />Bedienung öffnen
+      </a>
+    {/if}
     {#if data.darfDiagnose}
       <a class="sg-btn sg-btn--secondary" href={`/bildschirme/${b.id}/diagnose`}>
         <Icon name="activity" />Diagnose öffnen
@@ -189,6 +194,8 @@
   <section class="karte" aria-labelledby="fakten-titel">
     <h2 id="fakten-titel">Fakten</h2>
     <dl class="daten">
+      <dt>Geräteart</dt>
+      <dd>{b.geraeteart}</dd>
       <dt>Montage</dt>
       <dd>{MONTAGEN[b.montage].text}</dd>
       <dt>Auflösung</dt>

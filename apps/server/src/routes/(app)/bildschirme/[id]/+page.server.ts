@@ -17,7 +17,9 @@ import {
   umbenennen,
   DISPLAY_EINGAENGE,
   setDisplayEingang,
+  terminalVon,
 } from '#lib/server/bildschirme.ts';
+import { geraeteartText } from '#lib/bedienung.ts';
 import { MONTAGE_WERTE, montageVon } from '#lib/montage.ts';
 import { STEUER_BEFEHLE } from '#lib/server/gateway/protocol.ts';
 import { serverCa } from '#lib/server/ca/instance.ts';
@@ -136,6 +138,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       standort: b.standort,
       ausrichtung: b.ausrichtung,
       montage: montageVon(b.ausrichtung, b.drehung),
+      geraeteart: geraeteartText(terminalVon(b)),
       displayEingang: b.display_eingang,
       aufloesung: b.aufloesung.replace('x', ' × '),
       letzteMeldung: b.letzter_heartbeat,
@@ -175,6 +178,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     darfSteuern: darfSteuern(a.zugriff, b) && !!b.player_id,
     darfSperren: darf(a.zugriff, 'verwaltung') && !!b.player_id,
     darfMontage: darf(a.zugriff, 'verwaltung'),
+    darfBedienung: verwaltung,
     darfUmbenennen: darf(a.zugriff, 'verwaltung'),
     nameMax: BILDSCHIRM_NAME_MAX,
     anzeige,

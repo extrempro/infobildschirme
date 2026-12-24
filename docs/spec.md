@@ -12,7 +12,8 @@ Alle Beispiele in diesem Repository verwenden **Platzhalter** (Standort A, B, �
 - Eigene Anwendung zur Steuerung von Infobildschirmen: mehrere öffentliche Bildschirme (Foyer, Kasse, Eingänge), dazu Bildschirme für das Intranet (Kantine, Flure, Personaleingang) und für einen weiteren Bereich C mit eigener Redaktion.
 - Inhalte: Trailer und Marketing-Videos **ohne Ton**, Plakate, Spielplan-Daten aus einer API, Intranet-News, Pläne aus Excel- und PDF-Dateien (Bereich C), Hinweise von Hand.
 - Randbedingungen vor Ort: unterschiedliche Display-Größen und Ausrichtungen (quer und hoch), teils **wenig Lüftung**, teils **schlechtes WLAN**. Daraus folgt: lüfterlose Player, alles wird vorab geladen und lokal abgespielt, ohne Netz läuft der letzte Stand weiter.
-- Nicht im Umfang (v1): Touch und Interaktion, Ton, Abspielnachweis (siehe 20), Anbindung an weitere Tools der IT, Verzeichnis-Synchronisation über SCIM.
+- **Touch-Terminals** als eigene Geräteart (Entscheidung 12/2026), zuerst zum Ansehen des Intranets; Stand in Abschnitt 6.8.
+- Nicht im Umfang (v1): Interaktion auf gewöhnlichen Bildschirmen, Ton, Abspielnachweis (siehe 20), Anbindung an weitere Tools der IT, Verzeichnis-Synchronisation über SCIM.
 
 ## 2. Begriffe
 
@@ -22,6 +23,7 @@ Alle Beispiele in diesem Repository verwenden **Platzhalter** (Standort A, B, �
 | Mandant | Unterteilung im Bereich Intern. Jeder interne Bildschirm gehört einem Mandanten. |
 | Gruppe | Bildschirme mit gleichem Zweck und gleichem Zeitplan, z. B. „Foyer“, „Kantine“. Zeitpläne und Layouts gelten je Gruppe. |
 | Bildschirm | Ein Display mit genau einem Player, Ausrichtung quer oder hoch; die **Montage** sagt zusätzlich, um wie viel Grad der Player das Bild dreht (Hochformat 90° oder 270°, Querformat 0° oder 180°). |
+| Terminal | Bildschirm, der sich per Touch bedienen lässt (Geräteart). Das Profil sagt, was er öffnet; bisher nur „Intranet“. |
 | Player | Lüfterloser Mini-PC am Bildschirm mit Debian, Agent und Player-Oberfläche. |
 | Folie | Ein Element einer Playlist: Video, Bild, Dynamisch (Daten), Vorlage oder PDF-Seite, mit Dauer. |
 | Playlist | Geordnete Liste von Folien eines Bereichs. |
@@ -262,6 +264,11 @@ JSON je Bildschirm, versioniert und signiert:
 - Notfall-Zustand.
 Der Player berechnet daraus selbst, was gerade gilt (Abschnitt 9.2).
 - **Signatur:** ECDSA P-256 über den Manifest-Text mit einem eigenen Zertifikat aus der Zwischen-CA (Verwendungszweck codeSigning); der Player prüft gegen die Wurzel-CA aus der Kopplung. Der Agent holt das Manifest über das Gateway (mTLS). Format und Prüfschritte: `docs/gateway-protokoll.md`.
+
+### 6.8 Geräteart und Terminals
+- **Bildschirm › Bedienung** (nur Verwaltung, Knopf „Bedienung öffnen“): Geräteart **Bildschirm** (Vorgabe, zeigt nur Inhalte) oder **Terminal** (lässt sich per Touch bedienen). Ein Terminal hat das Profil **Intranet** und die Adresse der Terminalansicht: nur `https://`, ohne Zugangsdaten und ohne Teil ab „?“ oder „#“, höchstens 500 Zeichen. Zurück auf „Bildschirm“ löscht Profil und Adresse. Jede Änderung steht im Protokoll (`bedienung_geaendert`). Die Seite des Bildschirms nennt die Geräteart unter „Fakten“.
+- **Stand:** Umgesetzt ist nur die Verwaltung. Geräteart und Adresse stehen **nicht im Manifest**, weil ältere Player unbekannte Felder ablehnen; das Gerät zeigt weiter seine Inhalte, und die Seite sagt das.
+- **Offen:** Anzeige der Terminalansicht auf dem Player (nach dem Test am Touch-Gerät) und ein Profil zum Surfen im Internet mit Lesezeichen.
 
 ## 7. Inhalte
 
@@ -617,7 +624,7 @@ Alle Tabellen mit Bereichsbezug tragen `bereich_id` und unterliegen RLS.
 | `bereiche`, `mandanten`, `standorte` | Name, Kürzel |
 | `gruppen` | bereich_id, Name, Beschreibung, layout_id, Abschaltzeit (von, bis, Wochenende, verlängern, Spielstätten fürs Verlängern), Anzeigegruppen (ohne Wirkung) |
 | `terminarten` | Terminart, ausblenden, Anzahl im letzten Abruf |
-| `bildschirme` | bereich_id, gruppe_id, standort_id, mandant_id, Name, Ausrichtung, Drehung, Auflösung, Status, letzter Heartbeat, Update-Ring (`update_ring`) |
+| `bildschirme` | bereich_id, gruppe_id, standort_id, mandant_id, Name, Ausrichtung, Drehung, Auflösung, Status, letzter Heartbeat, Update-Ring (`update_ring`), Geräteart (`geraeteart`), Profil und Adresse eines Terminals |
 | `player` | bildschirm_id, Gerätekennung (TPM), Zertifikat (Fingerabdruck, gültig bis, erneuert am), Version, Image, gesperrt |
 | `kopplungen` | Art (neu, erneut, Tausch), Code (gehasht), CSR, Gerätekennung, Netz der Anfrage, läuft ab, Versuche, Status |
 | `dateien` | sha256, MIME, Größe, Breite, Höhe, Dauer (Ablage nach Inhalt, ohne Bereich) |
