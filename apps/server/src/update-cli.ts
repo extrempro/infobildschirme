@@ -1,4 +1,4 @@
-// Image updates (spec 6.6) on the command line, until the admin pages follow (step 5).
+// Image and agent updates (spec 6.6) on the command line: Verwaltung › Updates without a browser.
 // Runs in the worker container (database as owner, media store, manifest certificate):
 //   update-cli hochladen <ordner>          check, sign, store (not released yet)
 //   update-cli freigeben <version> <ring> [agent]

@@ -1,7 +1,6 @@
 // Schedule resolution shared by server preview and player (spec 9.2).
-// Stage 1 implements steps 4 (shutdown time), 6 (fixed standard entry) and 7 (fallback).
-// Steps 1 (emergency), 2 (special entry), 3 (exceptions) and 5 (entry from the performance
-// schedule) follow in stage 2; their place in the order is fixed below.
+// The first step that applies wins: 1 emergency, 2 special entry, 3 exception, 4 shutdown
+// time, 5 entry from the performance schedule, 6 fixed standard entry, 7 fallback.
 import {
   ALLE_TAGE,
   MINUTEN_PRO_TAG,
