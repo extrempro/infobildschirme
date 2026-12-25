@@ -68,7 +68,8 @@ deploy               docker-compose, README (Inbetriebnahme, Sicherung, Wiederhe
 
 ## Konventionen
 
-- **Sprache:** Bezeichner, Dateinamen und Code-Kommentare englisch; Oberfläche, Fehlermeldungen, Doku und Commits deutsch.
+- **Sprache:** Code-Kommentare englisch; Oberfläche, Fehlermeldungen, Doku und Commits deutsch. Bezeichner und Dateinamen: Fachbegriffe deutsch wie in Oberfläche und Spec (`Bildschirm`, `Spielplan`, `abschaltzeit`), technische Begriffe dürfen englisch sein (`pool`, `client`, `listener`), auch gemischt (`createEintrag`). Je Sache ein Wort: vorhandene Namen weiterverwenden, keine zweite Übersetzung einführen. Bestehendes nicht allein wegen der Sprache umbenennen.
+- **Kommentare aktuell halten:** Wer Verhalten ändert, passt die Kommentare dazu mit an, auch den am Dateianfang. Nichts für später ankündigen („follows in stage 2“), das veraltet; Geplantes steht in der Spec.
 - **Texte in der Oberfläche:** „du“, kurz und konkret, Knöpfe als Verben („Speichern“, „Veröffentlichen“), Fehlermeldungen sagen, was fehlt und was zu tun ist. Zahlen und Daten deutsch (`23.1.`, `19:00`, Tausenderpunkt).
 - **Zeit:** intern UTC, Anzeige und Zeitpläne in `Europe/Berlin`. Spielzeit (Geschäftsjahr) einstellbar, Vorgabe 01.08. bis 31.07.
 - **IDs:** UUID in der Datenbank; sichtbare Kürzel (z. B. `S-03`, `P-4821`) zusätzlich.

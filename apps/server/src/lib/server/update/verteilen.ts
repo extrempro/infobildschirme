@@ -1,6 +1,6 @@
-// Distribution of image updates (spec 6.6, step 4): releases in rings, the target per screen
-// for the manifest, and re-signing when the manifest certificate changes. Uploads and the
-// admin pages follow in step 5; until then update-cli does it.
+// Distribution of image updates and agent packages (spec 6.6): releases in rings, the target
+// per screen for the manifest, and re-signing when the manifest certificate changes.
+// Uploading and releasing are in verwalten.ts.
 import type { Umschlag } from '@infobildschirme/manifest';
 import type { Pool } from 'pg';
 import type { Signierer } from '../manifest/signatur.ts';
