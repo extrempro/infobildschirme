@@ -2,6 +2,13 @@
 
 Kurze Begründungen für Entscheidungen, die die Spec offen lässt. Neueste oben.
 
+## 2026-12 – E2E in parallelen Jobs
+
+- Anlass: Die E2E-Tests liefen nacheinander und bestimmten mit rund 20 Minuten fast allein, wie lange ein Release dauert.
+- **Ein Job je Profil** (Desktop, Tablet, Handy) und einer für die Player-Oberfläche, jeder mit eigener Testdatenbank und eigenem Server. Innerhalb eines Jobs laufen die Tests der Verwaltung weiter nacheinander, weil sie sich Datenbank und Einstellungen teilen.
+- **Kein Test entfällt:** Tablet und Handy erst nach dem Zusammenführen zu prüfen wäre schneller, aber das Release wartet nicht auf diese Prüfung.
+- **Sammeljob „E2E und Barrierefreiheit“** trägt den Namen der Pflichtprüfung für `main` und ist nur grün, wenn alle Teile grün sind. So bleibt der Schutz von `main` unverändert, auch wenn sich die Aufteilung ändert.
+
 ## 2026-12 – Bau aus der Verwaltung (0.84.0)
 
 - Anlass: Update und Stick sollten nicht mehr auf einem eigenen Rechner mit `build.sh` entstehen; dabei war es schon vorgekommen, dass ein älterer Agent unter einer neueren Image-Version gebaut wurde.
