@@ -61,9 +61,29 @@ jobs:
       - run: pnpm test:db
       - run: pnpm --filter @infobildschirme/server test:integration
 
-  e2e:
-    name: E2E und Barrierefreiheit
+  # One job per profile plus the player UI, side by side: each has its own database and server,
+  # because the tests of one run share them and go in order (e2e/playwright.config.ts).
+  # A new project in playwright.config.ts needs an entry here.
+  e2e-teile:
+    name: E2E (${{ matrix.teil }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - teil: desktop
+            befehl: pnpm e2e --project=desktop
+            browser: chromium
+          - teil: tablet
+            befehl: pnpm e2e --project=tablet
+            browser: chromium
+          - teil: handy
+            befehl: pnpm e2e --project=handy
+            browser: chromium
+          # Chrome for the player UI: the kiosk plays H.264
+          - teil: player
+            befehl: pnpm e2e:player
+            browser: chrome
     services:
       postgres:
         image: postgres:19
@@ -84,23 +104,36 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @infobildschirme/design-tokens build
-      # Go für den Test mit dem echten Agent (e2e/tests/zusammenspiel.spec.ts)
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      # Go für den Test mit dem echten Agent (e2e/tests/zusammenspiel.spec.ts, nur Desktop)
+      - if: matrix.teil == 'desktop'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: agent/go.mod
           cache-dependency-path: agent/go.mod
-      # Chrome für die Player-Oberfläche: der Kiosk spielt H.264
-      - run: pnpm --filter @infobildschirme/e2e exec playwright install --with-deps chromium chrome
-      - run: pnpm e2e
-      - run: pnpm e2e:player
+      - run: pnpm --filter @infobildschirme/e2e exec playwright install --with-deps ${{ matrix.browser }}
+      - run: ${{ matrix.befehl }}
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.teil }}
           path: |
             e2e/playwright-report
             e2e/playwright-report-player
           retention-days: 7
+
+  # Required check of the branch protection: green only if every part is. Without always() a
+  # failed part would skip this job, and GitHub counts a skipped check as passed.
+  e2e:
+    name: E2E und Barrierefreiheit
+    needs: e2e-teile
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          ERGEBNIS: ${{ needs.e2e-teile.result }}
+        run: |
+          echo "E2E-Teile: $ERGEBNIS"
+          test "$ERGEBNIS" = success
 
   agent:
     name: Agent (Go)
