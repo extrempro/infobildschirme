@@ -38,20 +38,18 @@ test.describe('Datenquellen', () => {
 
     // the worker fetches at once (woken by the database)
     const stand = page.getByRole('region', { name: 'Stand' });
+    const protokoll = page.getByRole('region', { name: 'Abruf-Protokoll' });
+    // The worker writes the state first and the log entry at the end of the fetch: wait for both.
     await expect(async () => {
       await page.reload();
       await expect(stand).toContainText('Version 8.0.0', { timeout: 1000 });
+      await expect(protokoll).toContainText('OK', { timeout: 1000 });
     }).toPass({ timeout: 30_000 });
     await expect(stand).toContainText('Hosts überwacht');
     await expect(stand.getByRole('row', { name: /Hoch/ })).toContainText('1');
-    await expect(page.getByRole('region', { name: 'Abruf-Protokoll' })).toContainText('OK');
     // duration of the fetch (0.133.5)
-    await expect(
-      page
-        .getByRole('region', { name: 'Abruf-Protokoll' })
-        .getByRole('columnheader', { name: 'Dauer' }),
-    ).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Abruf-Protokoll' })).toContainText(/\d+,\d s/);
+    await expect(protokoll.getByRole('columnheader', { name: 'Dauer' })).toBeVisible();
+    await expect(protokoll).toContainText(/\d+,\d s/);
     await expectNoSeriousA11yViolations(page);
 
     // a missing secret: an own message, the last good state stays
